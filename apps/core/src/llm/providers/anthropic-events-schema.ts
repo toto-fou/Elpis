@@ -82,7 +82,17 @@ function streamErrorDetail(error: unknown): { readonly type: string; readonly me
 const knownEvents = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("message_start"),
-    message: z.object({ model: nullishText, usage: z.unknown().optional() }).nullish(),
+    message: z
+      .object({
+        model: nullishText,
+        usage: z.unknown().optional(),
+        // Informational: thinking blocks the API left out of the prompt.
+        input_transformations: z
+          .array(z.object({ reason: nullishText }))
+          .nullish()
+          .catch(null),
+      })
+      .nullish(),
   }),
   z.object({ type: z.literal("content_block_start"), index, content_block: contentBlock.nullish() }),
   z.object({

@@ -52,6 +52,7 @@ import {
 import { contentText, textContent } from "../context/history-message";
 import { aDialecteEtendu, texteReflexion } from "../llm/profils";
 import { noterObservation } from "../llm/sonde-moteur";
+import { cacheTrace } from "../llm/usage";
 import type { DecodeProgress } from "../llm/usage";
 import {
   llmErrorDetail,
@@ -484,8 +485,21 @@ export async function llamaChatWithToolsStream(
   const targetModel = o.modelOverride || target.model || config.LLAMA_MODEL;
   const msgs = coalesceSystemMessages(stripInternalKeys([...messages]));
 
+  const reqId = randomUUID().replace(/-/gu, "").slice(0, 8);
   if (target.wire === "anthropic") {
-    return anthropicChatWithToolsStream(coalesceSystemMessages([...messages]), toolsPayload ?? [], {
+    const call = {
+      reqId,
+      userId,
+      chatId,
+      model: targetModel,
+      path: "tools",
+      requestPayload: {
+        model: targetModel,
+        messages: msgs.map((m) => (estDict(m) ? { ...m, reasoning_content: undefined } : m)),
+        tools: toolsPayload ?? [],
+      },
+    };
+    const reply = anthropicChatWithToolsStream(coalesceSystemMessages([...messages]), toolsPayload ?? [], {
       target,
       model: targetModel,
       onThinkingToken: o.onThinkingToken ?? null,
@@ -497,9 +511,32 @@ export async function llamaChatWithToolsStream(
       chatId,
       signal: o.signal,
     } as Parameters<typeof anthropicChatWithToolsStream>[2]);
+    try {
+      const res = await reply;
+      const choice = (res["choices"] as Dict[])[0]!;
+      const message = choice["message"] as Dict;
+      const { usage, timings } = res;
+      log.info(`[LLM_REQ ${reqId}] END_TOOLS user=${userId} ${cacheTrace(usage, timings)}`);
+      detacher(
+        captureLlmExchange({
+          ...call,
+          content: message["content"] as string | null,
+          toolCalls: (message["tool_calls"] as unknown[] | undefined) ?? [],
+          usage,
+          timings,
+          finishReason: choice["finish_reason"] as string,
+        }),
+      );
+      return res;
+    } catch (e) {
+      if (!estErreurAnnulation(e) && !o.signal?.aborted)
+        detacher(
+          captureLlmExchange({ ...call, status: "error", error: safeSlice(llmErrorDetail(e), 0, 1000) }),
+        );
+      throw e;
+    }
   }
 
-  const reqId = randomUUID().replace(/-/gu, "").slice(0, 8);
   const promptChars = msgs.reduce<number>((n, m) => {
     return n + (textContent(m)?.length ?? 0);
   }, 0);
@@ -713,7 +750,7 @@ export async function llamaChatWithToolsStream(
         } else if (thinkingParts.join("").trim()) noterObservation(currentEngine(), "outils_avales");
       }
       log.info(
-        `[LLM_REQ ${reqId}] END_TOOLS user=${userId} n_tool_calls=${builtTcs.length} content_chars=${finalContent.length} finish=${finishReason || "stop"}`,
+        `[LLM_REQ ${reqId}] END_TOOLS user=${userId} n_tool_calls=${builtTcs.length} content_chars=${finalContent.length} finish=${finishReason || "stop"} ${cacheTrace(usage, timings)}`,
       );
       if (silentCut && !builtTcs.length && !finalContent.trim() && !thinkingParts.join("").trim())
         throw new Error("flux SSE terminé sans finish_reason (0 token)");

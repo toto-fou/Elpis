@@ -77,13 +77,19 @@ function toolCallArgsWeight(msg: Dict): number {
   return total;
 }
 
+/** Weight of the reasoning of a round: its text and its signed blocks (Claude). */
+function reasoningWeight(msg: Dict): number {
+  const signed = msg["_anthropic_thinking"];
+  return (reasoningContent(msg)?.length ?? 0) + (signed ? poidsJson(signed) : 0);
+}
+
 /** Poids d'un message de la `tool_history`, arguments et réflexion compris. */
 export function toolMsgWeight(msg: Dict): number {
   const c = msg["content"];
   let total = 0;
   if (typeof c === "string") total += c.length;
   else if (c !== null && c !== undefined) total += poidsJson(c);
-  return total + toolCallArgsWeight(msg) + (reasoningContent(msg)?.length ?? 0);
+  return total + toolCallArgsWeight(msg) + reasoningWeight(msg);
 }
 
 /** Borne la `tool_history` d'un run : vieux résultats, vieux arguments puis vieilles réflexions élagués, structure intacte. */
@@ -136,11 +142,11 @@ export function capRunToolHistory(hist: Dict[], maxBytes = RUN_TOOL_HISTORY_MAX_
     }
   }
   for (let i = 0; total > maxBytes && i < Math.max(0, out.length - 8); i++) {
-    const reasoning = reasoningContent(out[i]);
-    if (reasoning === null) continue;
-    const { reasoning_content: _dropped, ...step } = out[i]!;
+    const weight = reasoningWeight(out[i]!);
+    if (weight === 0) continue;
+    const { reasoning_content: _text, _anthropic_thinking: _signed, ...step } = out[i]!;
     out[i] = step;
-    total -= reasoning.length;
+    total -= weight;
   }
   if (total > maxBytes)
     log.warn(`[run_chat_multi_mcp] tool_history encore à ${total} o après élagage (budget ${maxBytes} o)`);

@@ -174,6 +174,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           if (!c) throw new HttpError(404, "chat not found");
           const answer: Dict = { ...c };
           delete answer["memory_snapshot"];
+          delete answer["head_date"];
           const coupe = dep.reveilCoupe ? await dep.reveilCoupe(uid, c.id) : null;
           if (coupe !== null) answer["wake_disabled"] = coupe;
           rep.headers(SANS_CACHE_STRICT);

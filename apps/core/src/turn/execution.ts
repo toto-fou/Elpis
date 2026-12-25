@@ -333,7 +333,12 @@ export async function* runTurn(
   let erreurTour: Dict | null = null;
   let nouvelEtatCompression: Dict = {};
   let nouvellesClesElaguees: string[] = [];
-  const suffixeTour = suffixeDeQuestion(plan.secretsSuffix, plan.jobSuffix, plan.memorySuffix);
+  const suffixeTour = suffixeDeQuestion(
+    plan.secretsSuffix,
+    plan.jobSuffix,
+    plan.memorySuffix,
+    plan.dateSuffix,
+  );
   const nouveauSuffixe: { text?: string } = suffixeTour ? { text: suffixeTour } : {};
   const issueJobs = { message: false, reponse: false, suffixe: false };
   const drapeaux = { detache: false, lecteurParti: false, outils: false, finalEnvoye: false };
@@ -702,10 +707,11 @@ export async function* runTurn(
       }
       const doMemory =
         persisted && plan.memorySnapshot !== undefined && !(plan.memorySuffix && suffixes === null);
+      const headDate = persisted && plan.headDate !== plan.existingChat?.head_date ? plan.headDate : null;
       let planDone = false;
       if (persisted && plan.isContinue)
         for (const run of plan.runsAnnonces ?? []) marquerAnnonce(uid, chatId, run);
-      if (doPrune || doTools || planOff || doCtx || suffixes || doMemory) {
+      if (doPrune || doTools || planOff || doCtx || suffixes || doMemory || headDate) {
         try {
           const ok = await finalizeTurnMeta(db, uid, chatEffectif, {
             prunedKeys: doPrune ? [...nouvellesClesElaguees] : null,
@@ -717,6 +723,7 @@ export async function* runTurn(
             userSuffixes: suffixes,
             suffixDropFromRank: rangSuffixe,
             ...(doMemory ? { memorySnapshot: plan.memorySnapshot } : {}),
+            headDate,
           });
           planDone = ok && planOff;
           if (suffixes) {
@@ -821,9 +828,10 @@ export async function* runTurn(
             if (r === false) erreur = "conflict";
             else persiste = issueJobs.message = issueJobs.reponse = true;
             if (persiste) titrePartiel = await rattraperTitre(titrePartiel, chatId);
-            if (persiste && nouvellesClesElaguees.length)
+            const headDate = plan.headDate !== plan.existingChat?.head_date ? plan.headDate : null;
+            if (persiste && (nouvellesClesElaguees.length || headDate))
               await bestEffortUnlessAborted("[turn] partial pruned keys", () =>
-                finalizeTurnMeta(db, uid, chatId, { prunedKeys: [...nouvellesClesElaguees] }),
+                finalizeTurnMeta(db, uid, chatId, { prunedKeys: [...nouvellesClesElaguees], headDate }),
               );
           } catch (e) {
             erreur = "db";

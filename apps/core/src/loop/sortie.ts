@@ -6,7 +6,8 @@ import type { Dict } from "@elpis/common";
 
 import { contentText, reasoningContent } from "../context/history-message";
 import { indexPrunedToolOutputs } from "../context/compresseur";
-import { fitContext, selectPruneKeys } from "../context/elagage";
+import { fitContext, pruneDue, selectPruneKeys } from "../context/elagage";
+import { compactionGate, resolveThreshold } from "../context/porte-compaction";
 import { currentTarget } from "../llm/cible";
 import { measureThinkingTokens } from "../llm/jetons-raisonnement";
 import { currentEngine } from "../llm/moteurs";
@@ -89,18 +90,23 @@ function effacerCapture(ctx: RunContext): void {
 
 /** Élagage de fin de tour : marques du run et de la passe finale, émises en `prune_state` (best-effort, l'annulation remonte). */
 async function elagageFinDeTour(ctx: RunContext, rec: RunRecord, workingMessages: Dict[]): Promise<void> {
-  const { onEvent, signal } = ctx.c;
+  const { onEvent, signal, thinkingMode } = ctx.c;
   try {
-    const nouvelles = await rec.guardCancel(
-      onEvent,
-      selectPruneKeys(workingMessages, {
-        ctxSize: rec.ctxSize,
-        modelId: modeleDe(ctx) || null,
-        alreadyMarked: rec.runPruneKeys,
-        signal,
-      }),
-      signal,
-    );
+    const threshold = ctx.c.compactionThreshold ?? resolveThreshold();
+    const { triggerTokens } = compactionGate(rec.ctxSize, { thinkingMode, threshold });
+    const nouvelles = pruneDue(rec.lastUsage.prompt, triggerTokens)
+      ? await rec.guardCancel(
+          onEvent,
+          selectPruneKeys(workingMessages, {
+            ctxSize: rec.ctxSize,
+            modelId: modeleDe(ctx) || null,
+            alreadyMarked: rec.runPruneKeys,
+            triggerTokens,
+            signal,
+          }),
+          signal,
+        )
+      : [];
     const fraiches = nouvelles.filter((k) => !rec.runPruneKeys.has(k));
     if (fraiches.length)
       await rec.guardCancel(
@@ -396,7 +402,8 @@ export async function finishOnLimit(
           isCancelled: ctx.c.isCancelled,
           signal,
           samplingOverride,
-          thinkingMode: false,
+          // Claude API: a request that turns thinking off no longer reads the cached messages.
+          thinkingMode: ctx.c.thinkingMode && currentTarget().wire === "anthropic",
           chatId,
           ...ctx.optionsSlot(),
           toolChoice: "none",

@@ -43,6 +43,10 @@ const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-4-6";
 /** Default `max_tokens` of a streamed request, as the Claude API advises; capped by the model's announced output limit. */
 const DEFAULT_MAX_TOKENS = 64_000;
 const DEFAULT_THINKING_BUDGET = 10000;
+/** Lets a request drop the thinking blocks written before a change of the history, instead of a 400. */
+const BINDING_BETA = "thinking-binding-controls-2026-08-01";
+/** API roots that refused `block_binding` (gateways): not sent there again. */
+const withoutBinding = new Set<string>();
 
 /** Type d'un événement `error` du flux → code HTTP que l'API aurait rendu. */
 const STREAM_ERROR_STATUS: Readonly<Record<string, number>> = {
@@ -149,13 +153,17 @@ function callArgumentsOf(fn: Readonly<Dict> | null): unknown {
   }
 }
 
+function isThinkingBlock(b: unknown): b is Dict {
+  return estDict(b) && (b["type"] === "thinking" || b["type"] === "redacted_thinking");
+}
+
 /** Assistant message → blocks: its content, thinking given back before its calls (with tools), then each call that is an object as `tool_use` or as text. */
 function assistantBlocks(m: Readonly<Dict>, withTools: boolean): Dict[] {
   let blocks = contentToAnthropicBlocks(m["content"]);
   const calls = toolCallsOf(m);
   const thinking = withTools ? m["_anthropic_thinking"] : null;
   if (Array.isArray(thinking) && Array.isArray(calls))
-    blocks = [...thinking.filter(estDict).map((b) => ({ ...b })), ...blocks];
+    blocks = [...thinking.filter(isThinkingBlock).map((b) => ({ ...b })), ...blocks];
   for (const tc of Array.isArray(calls) ? calls : []) {
     if (!estDict(tc)) continue;
     const args = callArgumentsOf(callFunction(tc));
@@ -259,7 +267,7 @@ function inputSchema(parameters: unknown): Dict {
     : { type: "object", properties: {} };
 }
 
-/** `tools[]` OpenAI → schéma d'outils Anthropic (pure). */
+/** OpenAI `tools[]` → Anthropic tool schema, sorted by name: the order is part of the cached prefix (pure). */
 export function toAnthropicTools(toolsPayload: readonly unknown[] | null | undefined): Dict[] {
   const sortie: Dict[] = [];
   for (const t of toolsPayload ?? []) {
@@ -275,7 +283,8 @@ export function toAnthropicTools(toolsPayload: readonly unknown[] | null | undef
       input_schema: inputSchema(fn["parameters"]),
     });
   }
-  return sortie;
+  const name = (t: Dict): string => t["name"] as string;
+  return sortie.sort((a, b) => (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0));
 }
 
 /** The user's `max_tokens` (or `max_completion_tokens`), else the default; never above `outputCap` when the model announced one (0 = unknown). */
@@ -365,20 +374,32 @@ export function thinkingConfig(model: string, maxTokens: number): Dict | null {
   return { type: "enabled", budget_tokens: budget };
 }
 
-/** Points de cache éphémère (5 min) : fin du système (outils et système), puis dernier bloc marquable de la conversation ; mute `corps`. */
+const FABLE_VERSION_RE = /claude-(?:fable|mythos)-(\d+)(?:-(\d{1,2}))?(?!\d)/u;
+
+/** Models that tie a thinking block to what precedes it (Opus, Sonnet, Haiku 5.5, Fable, Mythos 5.1 and later); they think even without the `thinking` parameter. */
+export function bindsThinking(model: string): boolean {
+  const fable = FABLE_VERSION_RE.exec(model);
+  const v = fable ? [Number(fable[1]), Number(fable[2] ?? 0)] : claudeVersion(model);
+  return v !== null && (v[0]! > 5 || (v[0] === 5 && v[1]! >= (fable ? 1 : 5)));
+}
+
+/** Ephemeral cache breakpoints (5 min): end of the system (tools and system), last two questions (fallback when what follows changes), last block that can carry one; mutates `corps`. */
 export function poserPointsCache(corps: Dict): void {
   const systeme = corps["system"];
   if (typeof systeme === "string" && systeme)
     corps["system"] = [{ type: "text", text: systeme, cache_control: { type: "ephemeral" } }];
   const msgs = corps["messages"];
-  const dernier: unknown = Array.isArray(msgs) ? msgs.at(-1) : undefined;
-  const blocs = estDict(dernier) ? dernier["content"] : null;
-  if (!Array.isArray(blocs)) return;
-  for (let i = blocs.length - 1; i >= 0; i--) {
-    const b: unknown = blocs[i];
-    if (!estDict(b) || b["type"] === "thinking" || b["type"] === "redacted_thinking") continue;
-    blocs[i] = { ...b, cache_control: { type: "ephemeral" } };
-    return;
+  if (!Array.isArray(msgs)) return;
+  const isQuestion = (m: unknown): boolean =>
+    estDict(m) &&
+    m["role"] === "user" &&
+    Array.isArray(m["content"]) &&
+    !m["content"].some((b) => estDict(b) && b["type"] === "tool_result");
+  for (const m of new Set<unknown>([...msgs.filter(isQuestion).slice(-2), msgs.at(-1)])) {
+    const blocks = estDict(m) ? m["content"] : null;
+    if (!Array.isArray(blocks)) continue;
+    const i = blocks.findLastIndex((b) => estDict(b) && !isThinkingBlock(b));
+    if (i >= 0) blocks[i] = { ...(blocks[i] as Dict), cache_control: { type: "ephemeral" } };
   }
 }
 
@@ -394,6 +415,8 @@ export function buildBody(
     stream?: boolean;
     cache?: boolean;
     outputCap?: number;
+    /** Drop the thinking blocks a change of the history made invalid (models that bind them). */
+    dropStaleThinking?: boolean;
   } = {},
 ): Dict {
   const outils = toAnthropicTools(options.toolsPayload ?? null);
@@ -410,6 +433,12 @@ export function buildBody(
     const cfg = thinkingConfig(corps["model"] as string, corps["max_tokens"] as number);
     if (cfg && (outils.length === 0 || cfg["type"] === "adaptive")) corps["thinking"] = cfg;
   }
+  if (options.dropStaleThinking && bindsThinking(corps["model"] as string))
+    corps["thinking"] = {
+      type: "adaptive",
+      ...(corps["thinking"] as Dict | undefined),
+      block_binding: { prefix_mismatch_behavior: "drop_block" },
+    };
   const effort = estDict(options.samplingOverride) ? options.samplingOverride["reasoning_effort"] : null;
   if (typeof effort === "string" && effortsClaude(corps["model"] as string).includes(effort))
     corps["output_config"] = { effort };
@@ -621,6 +650,14 @@ function warnOpenToolBlocks(r: Reading): void {
     );
 }
 
+/** Thinking dropped because the history before it changed: the cache is written again from there, so it is traced. */
+function warnDroppedThinking(
+  entries: readonly { readonly reason?: string | null }[] | null | undefined,
+): void {
+  const n = (entries ?? []).filter((e) => e.reason === "prefix_binding_mismatch").length;
+  if (n > 0) log.warn(`[llm] anthropic dropped ${n} thinking block(s): the history before them changed`);
+}
+
 async function readEvent(
   r: Reading,
   event: Exclude<AnthropicEvent, { type: "error" | "message_stop" }>,
@@ -629,6 +666,7 @@ async function readEvent(
   switch (event.type) {
     case "message_start":
       if (event.message?.model) r.model = event.message.model;
+      warnDroppedThinking(event.message?.input_transformations);
       r.usage = mergeUsage(r.usage, readAnthropicUsage(event.message?.usage, event.type));
       return;
     case "content_block_start":
@@ -676,6 +714,9 @@ export async function consumeStream(
 ): Promise<AnthropicReply> {
   const client = getLlmClient(target.baseUrl || "https://api.anthropic.com");
   const url = messagesUrl(target);
+  const thinking = body["thinking"];
+  const headers = buildHeaders(target);
+  if (estDict(thinking) && "block_binding" in thinking) headers["anthropic-beta"] = BINDING_BETA;
   const r: Reading = {
     content: [],
     thinking: [],
@@ -689,35 +730,29 @@ export async function consumeStream(
     truncatedArgs: false,
     nextToolIndex: 0,
   };
-  await avecFlux(
-    client,
-    "POST",
-    url,
-    { json: body, headers: buildHeaders(target), signal: callbacks.signal },
-    async (resp) => {
-      if (resp.statusCode >= 400) {
-        const text = new TextDecoder("utf-8").decode(await resp.aread());
-        throw providerHttpError(resp.statusCode, text, {
-          url,
-          headers: resp.headers,
-          message: `Anthropic ${resp.statusCode}: ${[...text].slice(0, 500).join("")}`,
-        });
+  await avecFlux(client, "POST", url, { json: body, headers, signal: callbacks.signal }, async (resp) => {
+    if (resp.statusCode >= 400) {
+      const text = new TextDecoder("utf-8").decode(await resp.aread());
+      throw providerHttpError(resp.statusCode, text, {
+        url,
+        headers: resp.headers,
+        message: `Anthropic ${resp.statusCode}: ${[...text].slice(0, 500).join("")}`,
+      });
+    }
+    for await (const raw of iterSse(resp)) {
+      if (callbacks.isCancelled?.() || callbacks.signal?.aborted) {
+        await resp.aclose();
+        throw new CancelledError("User cancelled mid-stream");
       }
-      for await (const raw of iterSse(resp)) {
-        if (callbacks.isCancelled?.() || callbacks.signal?.aborted) {
-          await resp.aclose();
-          throw new CancelledError("User cancelled mid-stream");
-        }
-        const event = parseAnthropicEvent(raw);
-        if (event.type === "message_stop") break;
-        if (event.type === "error") throw streamError(event.error, raw, url);
-        await readEvent(r, event, callbacks);
-      }
-      // The reply is declined: its partial output is discarded, as the API asks.
-      if (r.refusal) throw r.refusal;
-      warnOpenToolBlocks(r);
-    },
-  );
+      const event = parseAnthropicEvent(raw);
+      if (event.type === "message_stop") break;
+      if (event.type === "error") throw streamError(event.error, raw, url);
+      await readEvent(r, event, callbacks);
+    }
+    // The reply is declined: its partial output is discarded, as the API asks.
+    if (r.refusal) throw r.refusal;
+    warnOpenToolBlocks(r);
+  });
   try {
     executions().ajouterAppelLlm(null);
   } catch {
@@ -786,12 +821,10 @@ function refusReflexion(e: unknown): boolean {
 function sansReflexion(corps: Dict): Dict {
   const copie: Dict = { ...corps };
   delete copie["thinking"];
-  const pense = (b: unknown): boolean =>
-    estDict(b) && (b["type"] === "thinking" || b["type"] === "redacted_thinking");
   if (Array.isArray(corps["messages"]))
     copie["messages"] = corps["messages"].map((m: unknown) =>
       estDict(m) && Array.isArray(m["content"])
-        ? { ...m, content: m["content"].filter((b: unknown) => !pense(b)) }
+        ? { ...m, content: m["content"].filter((b: unknown) => !isThinkingBlock(b)) }
         : m,
     );
   return copie;
@@ -815,6 +848,7 @@ export async function anthropicChatWithToolsStream(
     stream: true,
     cache: true,
     outputCap: limits?.outputTokens ?? 0,
+    dropStaleThinking: !withoutBinding.has(apiRoot(options.target)),
   });
   let premierMs: number | null = null;
   const vu = (): void => void (premierMs ??= performance.now());
@@ -830,6 +864,16 @@ export async function anthropicChatWithToolsStream(
     res = await consumeStream(options.target, body, callbacks);
   } catch (e) {
     if (!refusReflexion(e)) throw e;
+    const sent = body["thinking"];
+    if (
+      estDict(sent) &&
+      "block_binding" in sent &&
+      /block_binding|thinking-binding-controls/u.test(String(e))
+    ) {
+      log.warn(`${apiRoot(options.target)} refuses block_binding: no longer sent there`);
+      withoutBinding.add(apiRoot(options.target));
+      return anthropicChatWithToolsStream(messages, toolsPayload, options);
+    }
     log.warn("réflexion refusée par l'API (400) : nouvel essai sans blocs de réflexion");
     premierMs = null;
     res = await consumeStream(options.target, sansReflexion(body), callbacks);

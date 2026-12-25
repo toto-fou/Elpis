@@ -10,7 +10,7 @@ import {
   maybeCompressConversation,
 } from "../context/compresseur";
 import type { CompactionStats } from "../context/compresseur";
-import { fitContext, selectPruneKeys, truncateHeadTail } from "../context/elagage";
+import { fitContext, pruneDue, selectPruneKeys, truncateHeadTail } from "../context/elagage";
 import type { FitStats } from "../context/elagage";
 import {
   compactionGate,
@@ -533,13 +533,23 @@ export async function callLlm(
     }
 
     const tousLes = config.PRUNE_EVERY_ITERS || 0;
-    if (tousLes > 0 && rec.ctxSize && iteration - st.lastPruneIter >= tousLes) {
+    const { triggerTokens } = compactionGate(rec.ctxSize, {
+      thinkingMode,
+      threshold: st.compactionThreshold,
+    });
+    if (
+      tousLes > 0 &&
+      rec.ctxSize &&
+      iteration - st.lastPruneIter >= tousLes &&
+      pruneDue(rec.lastUsage.prompt, triggerTokens)
+    ) {
       st.lastPruneIter = iteration;
       try {
         const nouvelles = await selectPruneKeys(workingMessages, {
           ctxSize: rec.ctxSize,
           modelId: modele,
           alreadyMarked: rec.runPruneKeys,
+          triggerTokens,
           signal,
         });
         if (nouvelles.length) {

@@ -92,14 +92,16 @@ function sansTeteAssemblee(messages: readonly Dict[]): Dict[] {
   return messages.filter((m, i) => i >= fin || isSummaryCarrier(m));
 }
 
-/** Messages de travail courants sous forme rejouable : `[tête brute de l'entrée, ce que le moteur a vu après la tête assemblée]` (jalons et suffixe fusionné compris, marques d'élagage appliquées, sans clés `_…` hors `_ephemeral` : un jalon ne devient pas un tour), copie indépendante de la boucle. */
+/** Current working messages in a form that can be replayed: `[raw head of the input, what the engine saw after the assembled head]` (status lines and merged suffix included, pruning marks applied, no `_…` key but `_ephemeral` (a status line does not become a turn) and `_anthropic_thinking` (signed thinking to send back)), a copy independent of the loop. */
 export function travailCanonique(ctx: RunContext, rec: RunRecord, entree: readonly unknown[]): Dict[] {
   const brut = rec.travail.filter(estDict);
   const complet = [...brut, ...resultatsDuLotInterrompu(ctx, rec, brut)];
   const vue = applyPruneMarks(complet, rec.runPruneKeys) as Dict[];
   const retenus = appelsRepondus(vue);
-  const propres = (stripInternalKeys(retenus) as Dict[]).map((m, i) =>
-    isEphemeral(retenus[i]) ? { ...m, _ephemeral: true } : m,
-  );
+  const propres = (stripInternalKeys(retenus) as Dict[]).map((m, i) => {
+    const thinking = retenus[i]!["_anthropic_thinking"];
+    if (thinking) m = { ...m, _anthropic_thinking: thinking };
+    return isEphemeral(retenus[i]) ? { ...m, _ephemeral: true } : m;
+  });
   return structuredClone([...teteBrute(entree), ...sansTeteAssemblee(propres)]);
 }

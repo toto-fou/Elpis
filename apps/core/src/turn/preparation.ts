@@ -123,6 +123,10 @@ export interface TurnPlan {
   readonly secretsSuffix?: string | null;
   /** `<memory_update>` after the jobs events (same stored suffix). */
   readonly memorySuffix?: string | null;
+  /** `<date_update>` when the day is no longer the one of the system head (same stored suffix). */
+  readonly dateSuffix?: string | null;
+  /** Date of the system head, recorded with the first turn. */
+  readonly headDate?: string;
   /** Frozen memory recorded with the turn: absent kept, `null` removed. */
   readonly memorySnapshot?: MemorySnapshot | null;
   /** Instantané sans secret ni adresse, porté par le registre des tours pendant le tour. */
@@ -277,6 +281,14 @@ function refsServeurs(actifs: readonly unknown[]): Dict[] {
 /** Suffixe de la question du tour : bloc `<secrets>`, puis événements de jobs, comme il sera enregistré et rejoué. */
 export function suffixeDeQuestion(...blocs: (string | null | undefined)[]): string {
   return blocs.filter((s): s is string => typeof s === "string" && s !== "").join("\n\n");
+}
+
+/** The last date announced after a question the model still reads. */
+function lastDateNote(messages: readonly Dict[]): string | undefined {
+  return messages
+    .filter((m) => m["role"] === "user")
+    .flatMap((m) => msgText(m["content"]).match(/<date_update>[^<\n]*<\/date_update>/gu) ?? [])
+    .at(-1);
 }
 
 /** Secrets du tour : l'ensemble envoyé par le composeur (`secrets`) remplace celui de la conversation AVANT le flux (outils et sous-agents du tour le lisent ; chat neuf créé vierge), puis le bloc `<secrets>` s'il change ou si la compaction l'a résumé ; une panne n'empêche pas le tour. */
@@ -541,6 +553,7 @@ export async function prepareTurn(
       });
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
+  const headDate = existingChat?.head_date ?? today;
   let modelLabel = (target.model || selectedModel || "").trim();
   if (!modelLabel && target.isDefault) {
     const m = (config.LLAMA_MODEL || "").trim();
@@ -552,7 +565,7 @@ export async function prepareTurn(
       userId: uid,
       pinnedSkills: epingles,
       memoryBlock: memoire.bloc,
-      today,
+      today: headDate,
       planMode,
       modelLabel,
     })
@@ -662,7 +675,10 @@ export async function prepareTurn(
     } catch (e) {
       log.debug(`[chat.enfants_interrompus] ${String(e)}`);
     }
-  const suffixe = suffixeDeQuestion(secretsSuffix, jobSuffix, memorySuffix);
+  const dateNote = `<date_update>Today's date is now ${today}.</date_update>`;
+  const dateSuffix =
+    today === headDate || isContinue || lastDateNote(msgsForLlm) === dateNote ? null : dateNote;
+  const suffixe = suffixeDeQuestion(secretsSuffix, jobSuffix, memorySuffix, dateSuffix);
   if (suffixe) joindreALaQuestion(msgsForLlm, suffixe);
   const plan: TurnPlan = {
     userId: uid,
@@ -713,6 +729,8 @@ export async function prepareTurn(
     runsAnnonces,
     secretsSuffix,
     memorySuffix,
+    dateSuffix,
+    headDate,
     ...("aEnregistrer" in memoire ? { memorySnapshot: memoire.aEnregistrer } : {}),
     instantane: {
       run_id: runId,

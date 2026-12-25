@@ -897,23 +897,12 @@ export const configFileSchema = z.object({
     public_webhooks: failClosed(flag(true), false),
     denied_tool_categories: unreadableMarked(list(TEXT_FORM, "expected text"), "expected a list of texts"),
   }),
-  /** Editor previews of Office files: LibreOffice conversion, slots, size and cache limits (`max_mb`: megabytes per format). */
+  /** Editor previews of Office files: size and cache limits (`max_mb`: megabytes per format). */
   office_preview: section({
-    isolation: text("auto"),
-    soffice_bin: text(""),
     /** Retired, see `RETIRED_PATH_KEYS`. */
     cache_dir: text(""),
-    timeout_s: int(60),
-    wait_s: int(20),
-    slots: int(2),
-    slots_per_user: int(1),
-    max_pdf_mb: int(300),
     max_mb: table(DECIMAL_FORMS),
     xlsx_max_rows: int(200_000),
-    first_pages: int(12),
-    full_timeout_s: int(300),
-    max_pages: int(300),
-    xlsx_max_pages: int(50),
     cache_mb: int(2048),
     cache_user_mb: int(512),
     cache_ttl_days: int(14),

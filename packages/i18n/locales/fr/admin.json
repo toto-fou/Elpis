@@ -807,7 +807,7 @@
     },
     "features": {
       "title": "Fonctionnalités",
-      "office_help": "Word, PowerPoint et Excel dans l'éditeur. Conversion LibreOffice isolée (bubblewrap) sur le serveur. Les PDF restent visibles même désactivé.",
+      "office_help": "Word, PowerPoint et Excel dans l'éditeur. Les PDF restent visibles même désactivé.",
       "office": "Aperçu Office"
     },
     "beta": {
@@ -1808,7 +1808,7 @@
       "unverified_selfsigned": "Non vérifié (auto-signé)",
       "vocabulary_help": "Termes à reconnaître, séparés par des virgules. Noms propres, jargon métier, sigles. Sur des termes spécialisés, ce champ divise le taux d'erreur par trois.",
       "vocabulary": "Vocabulaire",
-      "vocabulary_placeholder": "Elpis, RGPD, bubblewrap",
+      "vocabulary_placeholder": "Elpis, RGPD, Kubernetes",
       "token": "Jeton",
       "optional_lower": "facultatif",
       "synthesis": "Synthèse",

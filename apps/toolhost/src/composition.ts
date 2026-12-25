@@ -41,10 +41,10 @@ import { avertirFamillesIgnorees, creerServiceNatif } from "./mcp/natives";
 import { creerFamilleJobs } from "./mcp/shell/jobs/routes";
 import { agentVeilleDuCompte, installerVeilleurJobs, VeilleurJobs } from "./mcp/shell/jobs/veilleur";
 import type { FabriqueNative, ServiceNatif } from "./mcp/natives";
-import { FABRIQUES_NATIVES } from "./mcp/registre";
+import { NATIVE_FACTORIES } from "./mcp/registry";
 import { closeBrowserRelays, instanceAuthority } from "./mcp/browser/sandbox-service";
-import { arreterWorkerOffice } from "./mcp/office/famille";
-import { stopOffice } from "./office/preview";
+import { engine } from "./office/engine/pool";
+import { drainSheetBuilds } from "./office/previews/sheets";
 import { CallbackClient } from "./callback";
 import { createBaseFamily } from "./base";
 import { Terminaux } from "./terminal/pty";
@@ -122,7 +122,7 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
   installerVeilleurJobs(watcher);
   const native = creerServiceNatif({
     tc,
-    fabriques: o.natives ?? FABRIQUES_NATIVES,
+    fabriques: o.natives ?? NATIVE_FACTORIES,
     rappel: callback,
     journal: o.journal,
   });
@@ -160,8 +160,8 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
       { arrierePlan: true },
     );
     cycle.alArret("threads de calcul (remplacements, .docx)", arreterFilsCalcul);
-    cycle.alArret("conversions Office", stopOffice);
-    cycle.alArret("worker Office", arreterWorkerOffice);
+    cycle.alArret("aperçus Office", drainSheetBuilds);
+    cycle.alArret("moteur Office", () => engine.close());
     cycle.alArret("abonnement docker events", arreterReadinessCache);
     cycle.auDemarrage("autorité du relais du navigateur des bacs", () => {
       instanceAuthority();
@@ -222,7 +222,7 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
       watcher.arreter();
       installerVeilleurJobs(null);
       await native?.fermer();
-      await arreterWorkerOffice();
+      engine.close();
       arreterReadinessCache();
       definirFabriqueAgent(null);
       terminals.tuerTout();

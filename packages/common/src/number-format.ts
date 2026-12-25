@@ -42,6 +42,9 @@ export function fixedText(
   const sign = options.sign === true;
   if (!Number.isFinite(x)) return nonFinite(x, sign);
   const grouping = options.grouping === true;
+  // toFixed rounds the exact value too: only a tie differs, and all it takes here is one more digit.
+  if (!grouping && !sign && Math.abs(x) < 1e21 && !Number.isInteger(x * 2 * 10 ** digits))
+    return x.toFixed(digits);
   const f = format(`f${digits}${grouping ? "," : ""}${sign ? "+" : ""}`, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,

@@ -379,11 +379,9 @@ tokens, scope and delegation; ``/health`` and ``/manifest`` aggregate them. To n
 serve a family, remove it from ``families``. The old ``familles_natives`` key is
 ignored with a warning (elpis-tools no longer exists); ``./elpis doctor`` shows
 the families served (``main.mjs --familles-natives``).
-Native ``office`` family: the host launches a shared Python worker (``python -m elpis_office``
-from ``services/office/``, restarted on the next call if it disappears) that builds Word and
-PowerPoint documents in memory; sandbox files, history, the editor lock, charts
-from the core's cache, LibreOffice (``office_preview``) and ECharts rendering are done by the host.
-``ELPIS_OFFICE_PARALLELE`` bounds the worker's simultaneous calls (8 by default).
+Native ``office`` family: Word, PowerPoint and Excel files are built, and drawn as PDF, in memory by threads of the
+host (at most four, closed after ten idle minutes); sandbox files, history, the editor lock, and charts
+from the core's cache stay with the host itself.
 Native ``skill_run`` family: the account's skills are read from its protected store
 (``APP_USER_SKILLS_DIR``, local host) or, failing that, from the mirror
 ``<APP_SANDBOX_DIR>/<account>/skills`` that the app pushes after every change (remote
@@ -426,7 +424,7 @@ The old Python host (``python -m toolhost``) no longer exists since 0.1.0:
 binary, is compiled by ``npm ci`` (build-essential, python3: apt group
 ``construction-hote``); the offline package from ``make_release.sh`` contains the
 host bundle for its architecture (``toolhost/``). ``./elpis doctor`` checks
-the bundle (``main.mjs --empreinte``, ``--natif``) and the import of the Office engine.
+the bundle (``main.mjs --empreinte``, ``--natif``).
 
 **Several tool hosts.** ``mcp.json › sandboxHosts`` can
 declare N hosts; ``placement.strategy`` = ``single`` (everyone on

@@ -50,24 +50,23 @@ cmake -B build -DGGML_CUDA=ON      # CUDA
 cmake --build build --config Release -j$(nproc)
 ```
 
-## Office previews in the editor (optional)
+## Office previews in the editor
 
-docx and pptx files appear in the editor after conversion by LibreOffice
-**on the host**, in a `bubblewrap` jail with no network and no host files.
-PDFs need nothing, and xlsx files are streamed directly
-(`apps/toolhost/src/office/xlsx.ts`): LibreOffice is used only for the
-spreadsheet "Pages" view. A heavy document shows its first pages right
-away, then the full document once the conversion finishes.
+docx, pptx and xlsx files appear in the editor without any office suite: a
+thread of the tool host draws their pages as a PDF (`reamkit`, called by
+`packages/office/src/pdf/`), with no network access, and the grid of a
+workbook is read as a stream (`apps/toolhost/src/office/xlsx.ts`). PDFs are
+shown as they are. The "Pages" view of a workbook shows its first 25,000
+cells; `office_export` refuses a workbook of over 100,000.
 
-Install with `./install.sh --with-office`.
-
-- Ubuntu 24.04 restricts unprivileged user namespaces
-  (`kernel.apparmor_restrict_unprivileged_userns`): if `bwrap` is blocked,
-  the installer adds the AppArmor profile `/etc/apparmor.d/elpis-bwrap`;
-  otherwise the preview answers "Isolation unavailable".
-- Settings: `config.json › office_preview` (`isolation` `auto`|`none`,
-  `timeout_s`, `slots`, `max_mb`, `max_pages`, `xlsx_max_rows`, `cache_mb`…);
-  admin switch "Office preview" (`features.office_preview`). Cache:
+- Fonts: Carlito, Caladea and Liberation, as wide as those Office files name,
+  DejaVu and Symbola for the signs; packages of the `polices` group, which
+  `./elpis doctor` checks. Without them the preview answers "Fonts not
+  installed". Chinese, Japanese and Korean text is not
+  drawn.
+- Settings: `config.json › office_preview` (`max_mb` per format,
+  `xlsx_max_rows`, `cache_mb`, `cache_user_mb`, `cache_ttl_days`); admin
+  switch "Office preview" (`features.office_preview`). Cache:
   `user_sandboxes/.office-cache` (pruned by maintenance).
 
 ## Git in a sandbox
@@ -106,10 +105,3 @@ Git configuration (`http.sslCAInfo` of `/etc/gitconfig`, `http.proxy`,
 `http.extraHeader`) no longer applies to Git network access. Declare an internal CA
 in the system store or with `GIT_SSL_CAINFO` in the service
 environment.
-
-Ubuntu ≥ 23.10 reserves user namespaces for programs that have an AppArmor
-profile. If `bwrap` is blocked, the installer (unless `--skip-system`) adds
-`/etc/apparmor.d/elpis-bwrap`. Trade-off: this profile applies to every account
-on the machine that runs `bwrap`, and so reopens for that account the kernel surface that
-the restriction reduces. Removing it (`apparmor_parser -R`, then deleting the
-file) disables the Office previews jail.

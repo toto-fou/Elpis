@@ -27,9 +27,9 @@ import { CycleDeVie, DELAI_ARRET_MS } from "./cycle";
 import { journal } from "./journal";
 import { niveauDuJournal, parseFamiliesArgv } from "./lanceur";
 import { avertirFamillesIgnorees, famillesNativesActives } from "./mcp/natives";
-import { FABRIQUES_NATIVES } from "./mcp/registre";
-import { verifierNatifs } from "./natif";
-import { servirStdio } from "./stdio";
+import { NATIVE_FACTORIES } from "./mcp/registry";
+import { checkBundle } from "./self-check";
+import { serveStdio } from "./stdio";
 
 const FORCE_GRACE_MS = 2_000;
 /** Exit after a SIGHUP: asks the launcher for a restart (relance.sh, SuccessExitStatus=75), like the core. */
@@ -38,7 +38,7 @@ const RESTART_CODE = 75;
 /** Exit code of a command, a refusal or the stdio session; `null`: service started, stopped by a signal. */
 async function main(argv: readonly string[]): Promise<number | null> {
   const print = (l: string): boolean => process.stdout.write(`${l}\n`);
-  if (argv.includes("--natif")) return verifierNatifs(print);
+  if (argv.includes("--natif")) return checkBundle(print);
   if (argv.includes("--familles-relayees")) {
     print("");
     return 0;
@@ -69,12 +69,12 @@ async function main(argv: readonly string[]): Promise<number | null> {
     tc.familles_natives = portedNatives(tc.families);
   }
   if (argv.includes("--familles-natives")) {
-    const natives = famillesNativesActives(tc, FABRIQUES_NATIVES, log);
+    const natives = famillesNativesActives(tc, NATIVE_FACTORIES, log);
     avertirFamillesIgnorees(tc, natives, log);
     print(natives.join(","));
     return 0;
   }
-  if (argv.includes("--stdio") || tc.transport === "stdio") return servirStdio(tc, { journal: log });
+  if (argv.includes("--stdio") || tc.transport === "stdio") return serveStdio(tc, { journal: log });
   applyEnvironment(tc);
   reloadConfig();
   for (const w of tc.warnings) log.warn(w);

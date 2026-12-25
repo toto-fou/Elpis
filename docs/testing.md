@@ -8,7 +8,7 @@ releases ship without it.
 | `apps/*/test/`, `packages/*/test/`, `tools/test/` | Vitest, one Node project per workspace, named after its folder (`core`, `toolhost`, `common`, …, `tools`)               |
 | `apps/frontend/test/`                                  | Vitest, project `web` (happy-dom), `apps/frontend/vitest.config.mts`                                                         |
 | `services/browser/test/`                           | `node --test` (TypeScript run by Node's type stripping)                                                                 |
-| `tests/`                                          | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, legacy frontend JS units |
+| `tests/`                                          | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, legacy frontend JS units |
 | `tests/goldens/`                                  | stream goldens and frozen-vector notes read by the tests                                                                 |
 | `tests/perf/`, `tests/frontend/*-verify.mjs`      | benchmarks and Playwright harnesses, run by hand                                                                        |
 | `tests/frontend/clips/`                           | scenarios that record the clips of the user guide, run by hand ([Help clips](#help-clips))                              |
@@ -36,7 +36,7 @@ do not name the same arguments with the same required ones. The tests that pin i
 golden publishes, enum values and defaults included, and refuses the rest),
 `tool-arguments-characterization.test.ts` (the exact refusal texts),
 the family tests (for example `apps/toolhost/test/git-tools.test.ts`) and
-`apps/core/test/tools/mcp/familles-hote.test.ts` (the published lists, in order, equal the golden's).
+`apps/core/test/tools/mcp/host-families.test.ts` (the published lists, in order, equal the golden's).
 
 **When a row may change.** Only for a deliberate change of behaviour, edited in the same
 commit as the code and listed in the pull request description (file and rows). A refactor
@@ -58,7 +58,8 @@ of `git_query`):
    `properties` (and to `required` only if it has no default).
 2. In the family's argument schema (`apps/toolhost/src/mcp/<family>/*-arguments-schema.ts`, or
    next to the family in `apps/core/src/`), add the value to the `choice(...)` and any new
-   argument with its default, so the schema and the golden agree.
+   argument with its default, so the schema and the golden agree. The `office` family has no
+   schema of its own: its arguments reach the engine (`packages/office`) as they come.
 3. Implement the action in the family's code, with the tool's usual `ok` / `err` envelopes.
 4. If the capability needs a word in the system head, update `apps/core/systems/FRAGMENT_<X>.md`
    (English, no emoji).
@@ -79,10 +80,8 @@ head -c 32 /dev/urandom | base64 > "$ELPIS_VAULT_KEY_PATH"
 ```
 
 - `ELPIS_PYTHON`: the repository venv (`venv/bin/python`, used when present)
-  with `requirements-dev.txt` and `services/office/requirements.txt`. Tests run the
-  real sandbox agent with it, and the ruff and python-docx cases need it.
-- `ELPIS_OFFICE_PYTHON`: interpreter of the real Office worker test
-  (defaults to `ELPIS_PYTHON`); skipped without its packages.
+  with `requirements.txt` and `requirements-dev.txt`. Tests run the
+  real sandbox agent with it, and the ruff cases need it.
 - PostgreSQL tests run only with `ELPIS_TEST_PG`:
 
   ```bash
@@ -163,7 +162,7 @@ that guide and folder agree.
 ## Python
 
 ```bash
-venv/bin/pip install -r requirements-dev.txt -r services/office/requirements.txt
+venv/bin/pip install -r requirements.txt -r requirements-dev.txt
 venv/bin/pytest            # parallel (-n auto, pytest-xdist)
 venv/bin/pytest -n0 tests/deploy
 ```

@@ -6,7 +6,7 @@ import { locksBase } from ".";
 import { balayerVerrousPerimes } from "@elpis/locks";
 
 import type { Journal } from "../journal";
-import { elaguerCacheOffice } from "../office/elagage";
+import { pruneCache } from "../office/previews/prune";
 
 const PERIODE_BALAYAGE_MS = 6 * 3600 * 1000;
 
@@ -28,10 +28,7 @@ export const BALAYAGES: readonly Balayage[] = [
   },
   {
     quoi: "entrées du cache d'aperçus Office",
-    balayer: async () => {
-      const r = await elaguerCacheOffice();
-      return r.removed + r.locks;
-    },
+    balayer: () => pruneCache(),
   },
 ];
 

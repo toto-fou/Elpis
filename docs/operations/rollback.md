@@ -90,10 +90,10 @@ then `web`, and `sudo ./elpis service install`.
 ## Operations commands run by the core
 
 `./elpis backup`, `./elpis db`, the backup step of `./elpis upgrade` and the
-checks of `./elpis doctor` (database reachable, file locks, bubblewrap, LLM
+checks of `./elpis doctor` (database reachable, file locks, LLM
 server) go through the Node.js core (`apps/core/dist/exploitation.mjs`): same
 options, same outputs and same exit codes as in the Python version. The venv is
-now used only for the Office engine and `./elpis configure`.
+now used only for `./elpis configure` and the editor's lint.
 `./elpis configure` itself asks the core to test a database (`db check`), to create
 the database and the administrator account (`admin`) and to save the cloud
 connector (`connecteur`, API key encrypted by the core); `admin` and `connecteur` read

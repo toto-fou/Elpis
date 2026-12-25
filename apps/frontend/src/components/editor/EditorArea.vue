@@ -214,15 +214,6 @@ const QUICK_OPEN_KEY = "Ctrl P";
               :title="t('editor:area.pages_limited', { count: ed.officeActive.pages.count })"
               >{{ t("editor:office.truncated") }}</span
             >
-
-            <span
-              v-if="
-                ed.officeActive.status === 'ready' && ed.officeActive.pages && ed.officeActive.pages.partial
-              "
-              class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300"
-              :title="t('editor:area.pages_partial')"
-              >{{ t("editor:area.pages_start") }}</span
-            >
             <div class="flex-1"></div>
             <button
               :disabled="ed.officeActive.status === 'loading'"
@@ -288,7 +279,7 @@ const QUICK_OPEN_KEY = "Ctrl P";
                   {{ t("common:actions.download") }}
                 </button>
                 <button
-                  v-if="ed.officeActive.kind === 'docx' && ed.officeActive.error?.code === 'soffice_missing'"
+                  v-if="ed.officeActive.kind === 'docx' && ed.officeActive.error?.code === 'fonts_missing'"
                   class="h-7 px-3 rounded text-xs text-slate-300 hover:bg-white/5 border border-white/10"
                   :title="t('editor:area.plain_text_title')"
                   @click="ed.officeUseText()"

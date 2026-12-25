@@ -184,7 +184,7 @@ function servedFamilies(env: NodeJS.ProcessEnv, file: ToolhostFile, warnings: st
   return FAMILY_NAMES.filter((f) => (SANDBOX_FAMILIES as readonly string[]).includes(f));
 }
 
-/** Families ported to TS that the host can serve (registry `mcp/registre.ts`, schema enumeration). */
+/** Families ported to TS that the host can serve (registry `mcp/registry.ts`, schema enumeration). */
 export const PORTED_NATIVE_FAMILIES: readonly string[] = [
   "browser",
   "desktop",

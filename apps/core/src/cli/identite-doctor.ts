@@ -11,10 +11,14 @@ import { compterAdminsLocaux } from "../identity/etat";
 import { BLOC_PEM, lireReglagesAuth } from "../identity/reglages";
 import type { Fournisseur } from "../identity/reglages";
 import { connexionSecurisee, etatFournisseur } from "../identity/fournisseurs";
-import type { LigneDiagnostic } from "./office-doctor";
 import { identifiantAffichable } from "./sortie-propre";
 
 const JOURS_ALERTE = 30;
+
+export interface LigneDiagnostic {
+  readonly niveau: "ok" | "warn" | "info";
+  readonly texte: string;
+}
 
 interface OptionsDoctorAuth {
   /** Secondes. */

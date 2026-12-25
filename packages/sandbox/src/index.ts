@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/index.ts — entry point of @elpis/sandbox: sandbox shared by the core, the tool host and the tool families. */
 export * from "./agent";
-export * as bwrap from "./bwrap";
 export * from "./capture";
 export * from "./image-loader";
 export * from "./cli";

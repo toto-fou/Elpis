@@ -149,8 +149,7 @@ run Elpis on a dedicated machine or VM. Details below.
 | Sandbox | container isolation, quotas, network profiles |
 | Administration | accounts, connectors and their keys, backups |
 
-**Supported configurations**: Debian 12/13 or Ubuntu 24.04; the distribution's Docker and
-`bubblewrap` (`./elpis doctor`, isolated Office previews);
+**Supported configurations**: Debian 12/13 or Ubuntu 24.04; the distribution's Docker (`./elpis doctor`);
 local listening by default,
 HTTPS (Caddy) as soon as the instance is open to the network.
 

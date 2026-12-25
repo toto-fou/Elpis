@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Weekly automatic updates: npm, pip (every requirements*.txt, services/office/ and desktop-agent/ included) and GitHub Actions.
+# Weekly automatic updates: npm, pip (every requirements*.txt, desktop-agent/ included) and GitHub Actions.
 version: 2
 updates:
   - package-ecosystem: npm

@@ -11,7 +11,7 @@ import { CTX } from "../context/config-contexte";
 import { journal } from "../journal";
 import { categorize, getHiddenCategories, manifestSource } from "./categories";
 import { friendlyMcpError, maskAddress, mcpToolToOpenai, poolMcp, resolveMcpClient } from "./mcp/clients";
-import { retirerGraphiquesOffice } from "./office-sans-graphiques";
+import { withoutUnavailableCharts } from "./office-without-charts";
 import { readToolDescriptors } from "./tool-descriptor-schema";
 import { toolTraits } from "./traits";
 
@@ -350,6 +350,6 @@ export async function collectMcpTools(
   }
   if (masquesParPorte > 0)
     log.info(`tool_gating: ${masquesParPorte} outil(s) masqué(s) (hors profil actif ce tour)`);
-  toolsPayload = retirerGraphiquesOffice(toolsPayload);
+  toolsPayload = withoutUnavailableCharts(toolsPayload);
   return { toolCfgMap, toolsPayload, builtinHandlers, connectedServerNames: connectes };
 }

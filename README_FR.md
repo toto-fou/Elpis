@@ -71,8 +71,7 @@ flowchart LR
 
 main et admin sont deux process du même core TypeScript (Node.js 24,
 Fastify) ; `toolhost` est l'hôte d'outils, en TypeScript lui aussi. Restent en
-Python : le moteur Office
-(`services/office/`, un worker que lance l'hôte d'outils), l'agent qui tourne dans chaque
+Python : l'agent qui tourne dans chaque
 sandbox et l'assistant d'installation. Détail : [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Sécurité
@@ -102,7 +101,7 @@ ouvre les fournisseurs voulus dans Console › Modèles › Accès utilisateurs
   **compatible OpenAI** (vLLM, Ollama, LM Studio…), ou un fournisseur distant.
 
 Le reste vient d'`install.sh` : les paquets de l'OS par apt (Python, Docker,
-LibreOffice, bibliothèques de Chromium, Caddy, PostgreSQL selon les
+bibliothèques de Chromium, Caddy, PostgreSQL selon les
 composants choisis), Node.js 24 dans `node/`, et ce qui suit.
 
 ## Installation
@@ -138,10 +137,10 @@ d'abord) les paquets de [deploy/prerequis-apt.txt](deploy/prerequis-apt.txt)
 qui manquent :
 
 - le **socle**, avant l'assistant, qui tourne en Python : `python3`,
-  `python3-venv`, `git`, `curl`, `ca-certificates`, `openssl` ;
+  `python3-venv`, `git`, `curl`, `ca-certificates`, `openssl`, et les
+  polices des aperçus Office et des PDF ;
 - après le résumé, qui les liste, les **groupes des composants choisis** :
-  Docker (`docker.io`) pour la sandbox, LibreOffice et bubblewrap pour les
-  aperçus Office, les bibliothèques de Chromium pour le navigateur, Caddy pour
+  Docker (`docker.io`) pour la sandbox, les bibliothèques de Chromium pour le navigateur, Caddy pour
   le HTTPS, PostgreSQL pour une base locale, `build-essential` pour construire
   l'hôte d'outils (sans paquet hors ligne). Avec la sandbox, le compte de
   l'application entre dans le groupe `docker`, sauf avec `--service`, où seul le
@@ -164,7 +163,7 @@ l'application :
 - les bundles du core (`apps/core/dist`), de l'hôte d'outils
   (`apps/toolhost/dist`) et de l'interface (`apps/frontend/dist`), construits par
   `npm ci` puis `npm run build` avec le npm de l'archive, retiré ensuite ;
-- `venv/` : l'environnement Python du moteur Office, de la
+- `venv/` : l'environnement Python de la
   configuration et de l'installateur (`requirements.txt`) ;
 - le service navigateur (`services/browser/` : `npm ci`, son bundle
   `services/browser/dist` et le headless shell de Chromium par Playwright), qui
@@ -182,7 +181,7 @@ internet** s'installe depuis un paquet préparé sur une machine connectée :
 
 | Page | Contenu |
 |---|---|
-| Composants | navigateur piloté, LibreOffice, Caddy (HTTPS), moteur vocal local (cases) ; image sandbox (construite, tirée d'un registre, aucune) |
+| Composants | navigateur piloté, Caddy (HTTPS), moteur vocal local (cases) ; image sandbox (construite, tirée d'un registre, aucune) |
 | Base | SQLite, PostgreSQL préparé sur la machine, ou serveur PostgreSQL existant (hôte, port, identifiants, TLS) |
 | LLM | type de serveur, adresse (sondée), modèle choisi parmi ceux annoncés, fournisseur cloud facultatif |
 | Accès | HTTP direct, HTTPS certificat local ou Let's Encrypt ; écoute (ce serveur seulement, par défaut, ou réseau local) ; nom d'hôte |
@@ -218,7 +217,7 @@ sudo ./elpis service install   # services systemd
 **Sans question** (automatisation, CI) : chaque question a son option.
 
 ```bash
-./install.sh --yes --with-office --standard -- \
+./install.sh --yes --standard -- \
     --llm-url http://gpu.example.lan:8080 --admin-user admin
 # mot de passe admin : ELPIS_CFG_ADMIN_PASSWORD=… (sinon généré et affiché une fois)
 ```
@@ -228,7 +227,6 @@ sudo ./elpis service install   # services systemd
 | `--yes` | aucune question (réponses par défaut + options) |
 | `--plain` | questions en lignes, sans l'assistant par pages |
 | `--dry-run` | affiche dans l'ordre ce qui serait fait, sans question, sans sudo et sans rien écrire ; code non nul si l'installation s'arrêterait |
-| `--with-office` / `--no-office` | aperçus docx/xlsx/pptx (LibreOffice et bubblewrap, installés par apt) |
 | `--with-caddy` / `--no-caddy` | frontal HTTPS Caddy (paquet `caddy` installé par apt, puis configuré) |
 | `--no-browser` | sans le service navigateur |
 | `--sandbox build\|pull\|none`, `--pull IMAGE` | image sandbox construite, tirée, ou aucune |

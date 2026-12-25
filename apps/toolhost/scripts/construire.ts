@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/scripts/construire.ts — bundle de production de l'hôte d'outils (dist/main.mjs, threads dist/pixels.mjs avec ses codecs WebAssembly et dist/calcul-fil.mjs) : paquets livrés sous licence admise, textes dans THIRD_PARTY_LICENSES/npm-toolhost.txt (écrit par `npm run licences`), modules natifs (better-sqlite3, node-pty) copiés à côté pour la cible. */
+/** apps/toolhost/scripts/construire.ts — production bundle of the tool host (dist/main.mjs, threads dist/pixels.mjs with its WebAssembly codecs, dist/calcul-fil.mjs and dist/office-thread.mjs): packages shipped under an accepted licence, texts in THIRD_PARTY_LICENSES/npm-toolhost.txt (written by `npm run licences`), native modules (better-sqlite3, node-pty) copied beside it for the target. */
 import {
   cpSync,
   existsSync,
@@ -31,189 +31,195 @@ import {
 } from "../../core/scripts/construire";
 import type { PaquetLivre } from "../../core/scripts/construire";
 import { empreinteSources } from "@elpis/common/empreinte";
+// The corrections to reamkit, where the packages were installed without their scripts.
+import "../../../tools/patch-reamkit.mjs";
 
-const HOTE = path.join(RACINE, "apps", "toolhost");
-const LICENCES_DEPOT = path.join(RACINE, "THIRD_PARTY_LICENSES", "npm-toolhost.txt");
+const HOST = path.join(RACINE, "apps", "toolhost");
+const REPOSITORY_LICENSES = path.join(RACINE, "THIRD_PARTY_LICENSES", "npm-toolhost.txt");
 const NOTICES = path.join(RACINE, "THIRD_PARTY_NOTICES.md");
-const DEBUT_TABLE = "<!-- npm-toolhost : table écrite par `npm run licences`, ne pas modifier à la main -->";
-const FIN_TABLE = "<!-- /npm-toolhost -->";
-const FICHIERS_CONSTRUCTION = [
+const TABLE_START = "<!-- npm-toolhost : table written by `npm run licences`, do not edit by hand -->";
+const TABLE_END = "<!-- /npm-toolhost -->";
+const BUILD_FILES = [
   "package.json",
   "package-lock.json",
   "tsconfig.base.json",
   "apps/core/scripts/construire.ts",
   "apps/toolhost/scripts/construire.ts",
+  "tools/patch-reamkit.mts",
 ];
-/** Modules facultatifs de ws et de pg, jamais livrés (repli en JavaScript). */
-const OPTIONNELS = ["bufferutil", "utf-8-validate", "pg-native"];
-/** Natifs de l'hôte : ceux du core (base) et node-pty (terminal), avec ce qui est compilé dans leur binaire. */
-const NATIFS_HOTE = [...NATIFS, "node-pty"];
-const COMPILES_HOTE: Readonly<Record<string, readonly string[]>> = {
+/** Optional modules of ws and pg, never shipped (they fall back to JavaScript). */
+const OPTIONAL = ["bufferutil", "utf-8-validate", "pg-native"];
+/** Native modules of the host: those of the core (database) and node-pty (terminal), with what is compiled into their binary. */
+const HOST_NATIVES = [...NATIFS, "node-pty"];
+const COMPILED_INTO: Readonly<Record<string, readonly string[]>> = {
   ...COMPILES_DANS,
   "node-pty": ["node-addon-api"],
 };
-const NOMS_LICENCE = /^(licen[cs]e|copying)([-._].*)?$/i;
-/** Cible de la machine de construction : node-pty n'a pas de binaire Linux publié, `npm ci` le compile pour elle seule. */
-export const CIBLE_LOCALE = `${process.platform}-${process.arch}`;
-const FILET = "=".repeat(78);
+const LICENSE_NAMES = /^(licen[cs]e|copying)([-._].*)?$/i;
+/** Target of the building machine: node-pty publishes no Linux binary, `npm ci` compiles it for this machine only. */
+export const LOCAL_TARGET = `${process.platform}-${process.arch}`;
+const RULE = "=".repeat(78);
 
-export type PaquetHote = PaquetLivre;
+export type HostPackage = PaquetLivre;
 
-export interface ConstructionHote {
-  sortie: string;
-  empreinte: string;
+export interface HostBuild {
+  output: string;
+  fingerprint: string;
   sources: string[];
-  paquets: PaquetHote[];
+  packages: HostPackage[];
 }
 
-/** Paquets npm dont du code est écrit dans le bundle (octets > 0), plus les modules natifs copiés à côté et ce qui y est compilé, lus comme ceux du core (licence, textes). */
-export function paquetsDuBundle(meta: Metafile): PaquetHote[] {
-  const dossiers = new Set<string>();
-  for (const sortie of Object.values(meta.outputs))
-    for (const [entree, { bytesInOutput }] of Object.entries(sortie.inputs)) {
-      const d = bytesInOutput > 0 ? dossierPaquet(entree) : null;
-      if (d) dossiers.add(path.resolve(RACINE, d));
+/** npm packages with code written in the bundle (bytes > 0), plus the native modules copied beside it and what is compiled into them, read like those of the core (licence, texts). */
+export function bundledPackages(meta: Metafile): HostPackage[] {
+  const folders = new Set<string>();
+  for (const output of Object.values(meta.outputs))
+    for (const [input, { bytesInOutput }] of Object.entries(output.inputs)) {
+      const d = bytesInOutput > 0 ? dossierPaquet(input) : null;
+      if (d) folders.add(path.resolve(RACINE, d));
     }
-  const exiger = createRequire(path.join(HOTE, "package.json"));
-  for (const nom of NATIFS_HOTE) {
-    const natif = path.dirname(exiger.resolve(`${nom}/package.json`));
-    dossiers.add(natif);
-    const depuisNatif = createRequire(path.join(natif, "package.json"));
-    for (const compile of COMPILES_HOTE[nom] ?? [])
-      dossiers.add(path.dirname(depuisNatif.resolve(`${compile}/package.json`)));
+  const resolver = createRequire(path.join(HOST, "package.json"));
+  for (const name of HOST_NATIVES) {
+    const native = path.dirname(resolver.resolve(`${name}/package.json`));
+    folders.add(native);
+    const fromNative = createRequire(path.join(native, "package.json"));
+    for (const compiled of COMPILED_INTO[name] ?? [])
+      folders.add(path.dirname(fromNative.resolve(`${compiled}/package.json`)));
   }
-  const paquets = new Map<string, PaquetHote>();
-  for (const d of dossiers) {
+  const packages = new Map<string, HostPackage>();
+  for (const d of folders) {
     const p = lirePaquet(d);
-    paquets.set(`${p.nom}@${p.version}`, p);
+    packages.set(`${p.nom}@${p.version}`, p);
   }
-  return [...paquets.values()].sort((a, b) => (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0));
+  return [...packages.values()].sort((a, b) => (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0));
 }
 
-/** node-pty à côté du bundle : package.json, licence, JavaScript (`lib/`) et `prebuilds/<cible>/pty.node`, pris dans les prébuilds du paquet ou, pour la cible de la machine, dans sa compilation par `npm ci` (`build/Release`). */
-function copierNodePty(sortie: string, cibles: readonly string[]): void {
+/** node-pty beside the bundle: package.json, licence, JavaScript (`lib/`) and `prebuilds/<target>/pty.node`, taken from the prebuilds of the package or, for the machine's own target, from its compilation by `npm ci` (`build/Release`). */
+function copyNodePty(output: string, targets: readonly string[]): void {
   const source = path.dirname(
-    createRequire(path.join(HOTE, "package.json")).resolve("node-pty/package.json"),
+    createRequire(path.join(HOST, "package.json")).resolve("node-pty/package.json"),
   );
-  const dest = path.join(sortie, "node_modules", "node-pty");
+  const dest = path.join(output, "node_modules", "node-pty");
   mkdirSync(dest, { recursive: true });
-  for (const f of ["package.json", ...readdirSync(source).filter((n) => NOMS_LICENCE.test(n))])
+  for (const f of ["package.json", ...readdirSync(source).filter((n) => LICENSE_NAMES.test(n))])
     cpSync(path.join(source, f), path.join(dest, f));
   cpSync(path.join(source, "lib"), path.join(dest, "lib"), { recursive: true });
-  for (const cible of cibles) {
-    const binaire = [
-      path.join(source, "prebuilds", cible, "pty.node"),
-      ...(cible === CIBLE_LOCALE ? [path.join(source, "build", "Release", "pty.node")] : []),
+  for (const target of targets) {
+    const binary = [
+      path.join(source, "prebuilds", target, "pty.node"),
+      ...(target === LOCAL_TARGET ? [path.join(source, "build", "Release", "pty.node")] : []),
     ].find((f) => existsSync(f));
-    if (binaire === undefined)
+    if (binary === undefined)
       throw new Error(
-        `node-pty : pas de binaire précompilé pour ${cible} (construire le bundle sur une machine ${cible} : npm ci y compile node-pty)`,
+        `node-pty : pas de binaire précompilé pour ${target} (construire le bundle sur une machine ${target} : npm ci y compile node-pty)`,
       );
-    mkdirSync(path.join(dest, "prebuilds", cible), { recursive: true });
-    cpSync(binaire, path.join(dest, "prebuilds", cible, "pty.node"));
+    mkdirSync(path.join(dest, "prebuilds", target), { recursive: true });
+    cpSync(binary, path.join(dest, "prebuilds", target, "pty.node"));
   }
 }
 
-/** THIRD_PARTY_LICENSES/npm-toolhost.txt : texte de licence de chaque paquet du bundle de l'hôte. */
-export function texteLicencesDepot(paquets: readonly PaquetHote[]): string {
-  const blocs = paquets.map(
-    (p) => `${FILET}\n${p.nom} ${p.version} — ${p.licence}\n${FILET}\n\n${p.textes.join("\n\n")}\n`,
+/** THIRD_PARTY_LICENSES/npm-toolhost.txt: licence text of each package in the bundle of the host. */
+export function repositoryLicenses(packages: readonly HostPackage[]): string {
+  const blocks = packages.map(
+    (p) => `${RULE}\n${p.nom} ${p.version} — ${p.licence}\n${RULE}\n\n${p.textes.join("\n\n")}\n`,
   );
   return (
     "npm packages bundled in the Elpis TypeScript tool host (apps/toolhost/dist): license text of each.\n" +
     "Generated by `npm run licences`; do not edit by hand.\n\n" +
-    blocs.join("\n")
+    blocks.join("\n")
   );
 }
 
-/** Table Markdown des paquets de l'hôte, entre ses marques de THIRD_PARTY_NOTICES.md. */
-export function tableLicencesHote(paquets: readonly PaquetHote[]): string {
-  const lignes = paquets.map((p) => `| ${p.nom} | ${p.version} | ${p.licence} |`);
-  return [DEBUT_TABLE, "", "| Package | Version | License |", "|---|---|---|", ...lignes, "", FIN_TABLE].join(
+/** Markdown table of the host's packages, between its marks in THIRD_PARTY_NOTICES.md. */
+export function hostLicenseTable(packages: readonly HostPackage[]): string {
+  const rows = packages.map((p) => `| ${p.nom} | ${p.version} | ${p.licence} |`);
+  return [TABLE_START, "", "| Package | Version | License |", "|---|---|---|", ...rows, "", TABLE_END].join(
     "\n",
   );
 }
 
-/** Section de l'hôte telle qu'elle figure dans THIRD_PARTY_NOTICES.md (vide si les marques manquent). */
-export function tableHoteDansNotices(texte: string): string {
-  const debut = texte.indexOf(DEBUT_TABLE);
-  const fin = texte.indexOf(FIN_TABLE);
-  return debut >= 0 && fin > debut ? texte.slice(debut, fin + FIN_TABLE.length) : "";
+/** The host's section as it stands in THIRD_PARTY_NOTICES.md (empty when the marks are missing). */
+export function hostTableIn(text: string): string {
+  const start = text.indexOf(TABLE_START);
+  const end = text.indexOf(TABLE_END);
+  return start >= 0 && end > start ? text.slice(start, end + TABLE_END.length) : "";
 }
 
-/** `--licences` : réécrit THIRD_PARTY_LICENSES/npm-toolhost.txt et la table de l'hôte dans THIRD_PARTY_NOTICES.md. */
-export function ecrireLicencesHote(paquets: readonly PaquetHote[]): void {
-  writeFileSync(LICENCES_DEPOT, texteLicencesDepot(paquets));
+/** `--licences`: rewrites THIRD_PARTY_LICENSES/npm-toolhost.txt and the host's table in THIRD_PARTY_NOTICES.md. */
+export function writeHostLicenses(packages: readonly HostPackage[]): void {
+  writeFileSync(REPOSITORY_LICENSES, repositoryLicenses(packages));
   const notices = readFileSync(NOTICES, "utf-8");
-  const actuelle = tableHoteDansNotices(notices);
-  if (!actuelle) throw new Error(`marques ${DEBUT_TABLE} … ${FIN_TABLE} absentes de THIRD_PARTY_NOTICES.md`);
+  const current = hostTableIn(notices);
+  if (!current) throw new Error(`marques ${TABLE_START} … ${TABLE_END} absentes de THIRD_PARTY_NOTICES.md`);
   writeFileSync(
     NOTICES,
-    notices.replace(actuelle, () => tableLicencesHote(paquets)),
+    notices.replace(current, () => hostLicenseTable(packages)),
   );
 }
 
-/** Blocs de THIRD_PARTY_LICENSES/npm-core.txt par `nom version` : un titre encadré de deux filets ouvre un bloc (un texte de licence peut contenir un filet). */
-export function blocsDeLicence(texte: string): Map<string, string> {
-  const blocs = new Map<string, string>();
-  const debuts = [...texte.matchAll(new RegExp(`^${FILET}\\n([^\\n]+ — [^\\n]*)\\n${FILET}\\n`, "gmu"))];
-  debuts.forEach((m, i) => {
-    const cle = (m[1] ?? "").split(" — ")[0] ?? "";
-    blocs.set(cle, texte.slice(m.index, debuts[i + 1]?.index ?? texte.length));
+/** Blocks of THIRD_PARTY_LICENSES/npm-core.txt by `name version`: a title between two rules opens a block (a licence text may contain a rule). */
+export function licenseBlocks(text: string): Map<string, string> {
+  const blocks = new Map<string, string>();
+  const starts = [...text.matchAll(new RegExp(`^${RULE}\\n([^\\n]+ — [^\\n]*)\\n${RULE}\\n`, "gmu"))];
+  starts.forEach((m, i) => {
+    const key = (m[1] ?? "").split(" — ")[0] ?? "";
+    blocks.set(key, text.slice(m.index, starts[i + 1]?.index ?? text.length));
   });
-  return blocs;
+  return blocks;
 }
 
-/** Licence admise et texte déjà au dépôt (`npm run licences` l'y fait entrer) ; `ecrire` : textes lus des paquets eux-mêmes. */
-export function texteLicencesHote(
-  paquets: readonly PaquetHote[],
-  autorisees: readonly string[],
-  ecrire = false,
+/** Accepted licence and text already in the repository (`npm run licences` puts it there); `write`: texts read from the packages themselves. */
+export function hostLicenses(
+  packages: readonly HostPackage[],
+  allowed: readonly string[],
+  write = false,
 ): string {
-  const refus = paquets.filter((p) => !p.licence || !licenceConforme(p.licence, autorisees));
-  if (refus.length)
-    throw new Error(`licence hors politique : ${refus.map((p) => `${p.nom}@${p.version}`).join(", ")}`);
-  if (ecrire) return texteLicencesDepot(paquets);
-  const blocs = blocsDeLicence(existsSync(LICENCES_DEPOT) ? readFileSync(LICENCES_DEPOT, "utf-8") : "");
-  const absents = paquets.filter((p) => !blocs.has(`${p.nom} ${p.version}`));
-  if (absents.length)
+  const refused = packages.filter((p) => !p.licence || !licenceConforme(p.licence, allowed));
+  if (refused.length)
+    throw new Error(`licence hors politique : ${refused.map((p) => `${p.nom}@${p.version}`).join(", ")}`);
+  if (write) return repositoryLicenses(packages);
+  const blocks = licenseBlocks(
+    existsSync(REPOSITORY_LICENSES) ? readFileSync(REPOSITORY_LICENSES, "utf-8") : "",
+  );
+  const missing = packages.filter((p) => !blocks.has(`${p.nom} ${p.version}`));
+  if (missing.length)
     throw new Error(
-      `paquets absents de THIRD_PARTY_LICENSES/npm-toolhost.txt (lancer npm run licences) : ${absents.map((p) => `${p.nom}@${p.version}`).join(", ")}`,
+      `paquets absents de THIRD_PARTY_LICENSES/npm-toolhost.txt (lancer npm run licences) : ${missing.map((p) => `${p.nom}@${p.version}`).join(", ")}`,
     );
   return (
     "npm packages bundled in the Elpis TypeScript tool host (apps/toolhost/dist): license text of each.\n" +
     "Generated by apps/toolhost/scripts/construire.ts from THIRD_PARTY_LICENSES/npm-toolhost.txt; do not edit by hand.\n\n" +
-    paquets.map((p) => blocs.get(`${p.nom} ${p.version}`)).join("")
+    packages.map((p) => blocks.get(`${p.nom} ${p.version}`)).join("")
   );
 }
 
-/** Construit dans un dossier voisin puis remplace `sortie` d'un coup : un échec laisse l'ancien bundle intact. */
-export async function construireHote(
-  sortie: string,
-  options: { licences?: readonly string[]; ecrireLicences?: boolean; cibles?: readonly string[] } = {},
-): Promise<ConstructionHote> {
-  const cibles = options.cibles ?? [CIBLE_LOCALE];
-  const inconnues = cibles.filter((c) => !CIBLES.includes(c));
-  if (inconnues.length || !cibles.length)
-    throw new Error(`cibles : ${CIBLES.join(", ")} (reçu : ${cibles.join(", ")})`);
-  const provisoire = `${sortie}.construction-${process.pid}`;
-  rmSync(provisoire, { recursive: true, force: true });
+/** Builds in a neighbouring folder, then replaces `output` at once: a failure leaves the previous bundle intact. */
+export async function buildHost(
+  output: string,
+  options: { licenses?: readonly string[]; writeLicenses?: boolean; targets?: readonly string[] } = {},
+): Promise<HostBuild> {
+  const targets = options.targets ?? [LOCAL_TARGET];
+  const unknown = targets.filter((c) => !CIBLES.includes(c));
+  if (unknown.length || !targets.length)
+    throw new Error(`cibles : ${CIBLES.join(", ")} (reçu : ${targets.join(", ")})`);
+  const temporary = `${output}.construction-${process.pid}`;
+  rmSync(temporary, { recursive: true, force: true });
   try {
-    const resultat = await build({
+    const result = await build({
       absWorkingDir: RACINE,
       entryPoints: {
-        main: path.join(HOTE, "src", "main.ts"),
+        main: path.join(HOST, "src", "main.ts"),
         pixels: path.join(RACINE, "packages", "images", "src", "pixels.ts"),
-        "calcul-fil": path.join(HOTE, "src", "files", "calcul-fil.ts"),
+        "calcul-fil": path.join(HOST, "src", "files", "calcul-fil.ts"),
+        "office-thread": path.join(HOST, "src", "office", "engine", "thread.ts"),
       },
-      outdir: provisoire,
+      outdir: temporary,
       outExtension: { ".js": ".mjs" },
       bundle: true,
       platform: "node",
       target: "node24",
       format: "esm",
       charset: "utf8",
-      external: [...NATIFS_HOTE, ...OPTIONNELS],
+      external: [...HOST_NATIVES, ...OPTIONAL],
       banner: {
         js: 'import { createRequire as __elpisRequire } from "node:module"; const require = __elpisRequire(import.meta.url);',
       },
@@ -222,66 +228,67 @@ export async function construireHote(
       metafile: true,
       logLevel: "warning",
     });
-    copierCodecsWebp(provisoire);
-    const paquets = [...paquetsDuBundle(resultat.metafile), codecWebp()];
+    copierCodecsWebp(temporary);
+    const packages = [...bundledPackages(result.metafile), codecWebp()];
     writeFileSync(
-      path.join(provisoire, "LICENCES-TIERS.txt"),
-      texteLicencesHote(paquets, options.licences ?? licencesLivrees(), options.ecrireLicences ?? false),
+      path.join(temporary, "LICENCES-TIERS.txt"),
+      hostLicenses(packages, options.licenses ?? licencesLivrees(), options.writeLicenses ?? false),
     );
-    for (const nom of NATIFS) copierNatif(nom, provisoire, cibles);
-    copierNodePty(provisoire, cibles);
-    const sources = new Set(FICHIERS_CONSTRUCTION);
-    for (const entree of Object.keys(resultat.metafile.inputs)) {
-      if (entree.includes("node_modules/") || !existsSync(path.join(RACINE, entree))) continue;
-      sources.add(entree);
-      const espace = /^((?:apps|packages)\/[^/]+)\//.exec(entree)?.[1];
-      if (espace) sources.add(`${espace}/package.json`);
+    for (const name of NATIFS) copierNatif(name, temporary, targets);
+    copyNodePty(temporary, targets);
+    const sources = new Set(BUILD_FILES);
+    for (const input of Object.keys(result.metafile.inputs)) {
+      if (input.includes("node_modules/") || !existsSync(path.join(RACINE, input))) continue;
+      sources.add(input);
+      const workspace = /^((?:apps|packages)\/[^/]+)\//.exec(input)?.[1];
+      if (workspace) sources.add(`${workspace}/package.json`);
     }
-    const liste = [...sources].sort();
-    const empreinte = empreinteSources(RACINE, liste);
+    const list = [...sources].sort();
+    const fingerprint = empreinteSources(RACINE, list);
     const version = (
       JSON.parse(readFileSync(path.join(RACINE, "package.json"), "utf-8")) as { version: string }
     ).version;
     writeFileSync(
-      path.join(provisoire, "construction.json"),
-      JSON.stringify({ version, empreinte, cibles: [...cibles], sources: liste }, null, 2) + "\n",
+      path.join(temporary, "construction.json"),
+      JSON.stringify({ version, empreinte: fingerprint, cibles: [...targets], sources: list }, null, 2) +
+        "\n",
     );
-    const ancien = `${sortie}.ancien-${process.pid}`;
-    if (existsSync(sortie)) renameSync(sortie, ancien);
+    const previous = `${output}.ancien-${process.pid}`;
+    if (existsSync(output)) renameSync(output, previous);
     try {
-      renameSync(provisoire, sortie);
+      renameSync(temporary, output);
     } catch (e) {
-      if (existsSync(ancien)) renameSync(ancien, sortie);
+      if (existsSync(previous)) renameSync(previous, output);
       throw e;
     }
-    rmSync(ancien, { recursive: true, force: true });
-    return { sortie, empreinte, sources: liste, paquets };
+    rmSync(previous, { recursive: true, force: true });
+    return { output: output, fingerprint: fingerprint, sources: list, packages: packages };
   } catch (e) {
-    rmSync(provisoire, { recursive: true, force: true });
+    rmSync(temporary, { recursive: true, force: true });
     throw e;
   }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const argv = process.argv.slice(2);
-  let sortie = path.join(HOTE, "dist");
-  const cibles: string[] = [];
-  let licences = false;
+  let output = path.join(HOST, "dist");
+  const targets: string[] = [];
+  let licenses = false;
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--licences") licences = true;
-    else if (argv[i] === "--sortie" && argv[i + 1]) sortie = path.resolve(argv[(i += 1)] ?? "");
-    else if (argv[i] === "--cible" && argv[i + 1]) cibles.push(argv[(i += 1)] ?? "");
+    if (argv[i] === "--licences") licenses = true;
+    else if (argv[i] === "--sortie" && argv[i + 1]) output = path.resolve(argv[(i += 1)] ?? "");
+    else if (argv[i] === "--cible" && argv[i + 1]) targets.push(argv[(i += 1)] ?? "");
     else
       throw new Error(`usage : construire.ts [--sortie DOSSIER] [--cible ${CIBLES.join("|")}]… [--licences]`);
   }
-  const fait = await construireHote(sortie, {
-    ecrireLicences: licences,
-    ...(cibles.length ? { cibles } : {}),
+  const done = await buildHost(output, {
+    writeLicenses: licenses,
+    ...(targets.length ? { targets: targets } : {}),
   });
-  if (licences) ecrireLicencesHote(fait.paquets);
+  if (licenses) writeHostLicenses(done.packages);
   process.stdout.write(
-    `hôte d'outils construit dans ${path.relative(RACINE, fait.sortie) || fait.sortie} : ${fait.paquets.length} paquets npm livrés, ` +
-      `cibles ${(cibles.length ? cibles : [CIBLE_LOCALE]).join(", ")}, empreinte ${fait.empreinte.slice(0, 12)}` +
-      `${licences ? " ; licences du dépôt réécrites" : ""}\n`,
+    `hôte d'outils construit dans ${path.relative(RACINE, done.output) || done.output} : ${done.packages.length} paquets npm livrés, ` +
+      `cibles ${(targets.length ? targets : [LOCAL_TARGET]).join(", ")}, empreinte ${done.fingerprint.slice(0, 12)}` +
+      `${licenses ? " ; licences du dépôt réécrites" : ""}\n`,
   );
 }

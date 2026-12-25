@@ -33,7 +33,7 @@ RestartSec=3
 KillMode=mixed
 TimeoutStopSec=30
 
-# Hardening without RestrictNamespaces=, ProtectKernelTunables=, ProtectHostname= nor RestrictSUIDSGID=: bubblewrap (Office previews) mounts a fresh /proc (tried under systemd).
+# Hardening without RestrictNamespaces=, ProtectKernelTunables=, ProtectHostname= nor RestrictSUIDSGID=: not tried yet with this service.
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict

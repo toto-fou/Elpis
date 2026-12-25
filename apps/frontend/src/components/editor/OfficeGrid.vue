@@ -136,7 +136,7 @@ function ensureChunks(): void {
   const key = props.docKey;
   for (const c of chunksFor(rowWindowRange.value.start, rowWindowRange.value.end, props.chunkSize)) {
     const k = chunkKey(idx, c);
-    if (cache.has(k) || inFlight.has(k) || c >= s.chunks) continue;
+    if (cache.has(k) || inFlight.has(k)) continue;
     const ac = new AbortController();
     inFlight.set(k, ac);
     props

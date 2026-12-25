@@ -26,8 +26,7 @@ verify`, `--key` included, `sudo ./elpis auth status`, `sudo ./elpis configure`)
 skips the core's checks (file locks, database, LLM server, vault, SSO), which
 `sudo ./elpis doctor` runs. The checks of the tool
 host bundle (`./elpis doctor`, the installer) run as the tool host does (`APP_SERVICE=toolhost`,
-which never reads nor creates the session secret), and the bubblewrap probe reads no
-configuration. An `elpis-*` account that already exists must be a system account without shell (uid 1
+which never reads nor creates the session secret). An `elpis-*` account that already exists must be a system account without shell (uid 1
 to 999, `nologin` or `false`): otherwise `service install` stops.
 
 Root runs no code of the application. Every call `./elpis` makes under `sudo` to the core
@@ -40,8 +39,7 @@ systemd 250 or later, it is a transient unit (`systemd-run --wait --pipe --colle
 `elpis-admin`, group `elpis-donnees`) that receives the console's [platform keys](platform-keys.md#platform-keys)
 from systemd and the console unit's hardening (no new privileges, no capability, system read-only
 except the console's folders, `ProtectHome=` of the installed console unit, private `/tmp`, `/dev`
-and IPC, no namespace, same memory and task limits; only the bubblewrap probe of `./elpis doctor`
-runs without the settings bubblewrap cannot live with); its
+and IPC, no namespace, same memory and task limits); its
 environment goes through a file only root can read (`EnvironmentFile=`, removed afterwards), never
 through the unit's properties. Older systemd: `runuser -u elpis-admin`. Root reads no path from `config.json`: the data folders it prepares come
 from `.env` (or root's environment; `ELPIS_DATA_DIR`: `.env` only) and the installation's defaults, and the units fix them for

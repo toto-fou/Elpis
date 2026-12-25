@@ -49,7 +49,6 @@ State = Dict[str, Any]
 
 COMPONENTS = [
     ("browser", "Navigateur piloté", "Chromium, dans la sandbox de chaque compte : navigation web par l'assistant"),
-    ("office", "LibreOffice", "aperçus Word, Excel, PowerPoint (~400 Mo)"),
     ("caddy", "Caddy (HTTPS)", "frontal TLS devant l'application"),
 ]
 ROOT_COMPONENTS = {"caddy"}
@@ -73,7 +72,7 @@ class Ctx:
         self.os_name = os.environ.get("ELPIS_WIZ_OS", "")
         self.reinstall = C.CONFIG.exists()
         self.have = {t: shutil.which(t) is not None
-                     for t in ("docker", "caddy", "psql", "systemctl", "soffice")}
+                     for t in ("docker", "caddy", "psql", "systemctl")}
         self.voice_local = Path("/etc/systemd/system/elpis-whisper.service").exists()
         self.tts_local = Path("/etc/systemd/system/elpis-tts.service").exists()
         self.db_password_stored = C.DB_PASSWORD_FILE.is_file()
@@ -135,8 +134,7 @@ def initial_state(ctx: Ctx) -> State:
     voice = cfg.get("voice") or {}
     ex = cfg.get("executors") or {}
     st: State = {
-        "components": [k for k in ("browser", "office")
-                       if not ctx.component_reason(k) and (k != "office" or ctx.have["soffice"])],
+        "components": [k for k in ("browser",) if not ctx.component_reason(k)],
         "sandbox": "build", "pull_ref": os.environ.get("ELPIS_SANDBOX_PULL_REF", ""),
         "sandbox_memory": str((ex.get("limits") or {}).get("memory_mb") or 2048),
         "sandbox_image": str(ex.get("image") or ""),
@@ -207,8 +205,6 @@ def _detect_installed(st: State, ctx: Ctx, backend: str, db: Dict[str, Any]) -> 
     comps = set()
     if any((ROOT / d / "node_modules").is_dir() for d in ("services/browser", "browser-service")):
         comps.add("browser")
-    if ctx.have["soffice"]:
-        comps.add("office")
     if ctx.have["caddy"]:
         comps.add("caddy")
     st["components"] = sorted(c for c in comps if not ctx.component_reason(c))
@@ -577,8 +573,8 @@ def build_pages(ctx: Ctx) -> List[T.Page]:
 
 def apt_groups(st: State, ctx: Ctx) -> List[str]:
     """Groupes de deploy/prerequis-apt.txt qu'exigent les choix, comme GROUPES_APT d'install.sh."""
-    groups = ["socle"] + (["sandbox"] if st.get("sandbox") != "none" else [])
-    groups += [g for k, g in (("office", "apercus-office"), ("caddy", "https")) if _has(st, k)]
+    groups = ["socle", "polices"] + (["sandbox"] if st.get("sandbox") != "none" else [])
+    groups += ["https"] if _has(st, "caddy") else []
     groups += (["postgresql-local"] if st.get("db_mode") == "postgres-local" else [])
     return groups + ([] if ctx.offline else ["construction-hote"])
 
@@ -635,7 +631,7 @@ def public_answers(st: State) -> State:
 def build_outputs(ans: State, mode: str, reinstall: bool) -> Dict[str, Any]:
     comps = set(ans.get("components") or ())
     install = {
-        "WITH_BROWSER": int("browser" in comps), "WITH_OFFICE": int("office" in comps),
+        "WITH_BROWSER": int("browser" in comps),
         "WITH_CADDY": int("caddy" in comps),
         "SANDBOX_MODE": ans.get("sandbox", "build"),
         "PULL_REF": ans.get("pull_ref", "") if ans.get("sandbox") == "pull" else "",

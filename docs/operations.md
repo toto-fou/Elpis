@@ -14,7 +14,7 @@ The application (`main`, port 8001) and the console (`admin`, port 8002) are
 the TypeScript core: a Node.js bundle, `apps/core/dist/main.mjs`, launched
 twice by `./elpis` with `APP_MODE=main` or `APP_MODE=admin`. The tool host is
 a second Node.js bundle (`apps/toolhost/dist/main.mjs`, service `toolhost`);
-it starts the Office engine's Python worker itself. Account tools (memory,
+it runs the Office engine in its own threads. Account tools (memory,
 tasks, skills, charts) are served by main itself; the browser remains
 a separate service; it runs on the core's Node.js (`node/`).
 

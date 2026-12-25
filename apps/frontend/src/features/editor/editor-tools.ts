@@ -240,6 +240,11 @@ export function setupEditorTools(
 
   // Terminal: command sent to the active shell (opened if needed, 12 s at most to be ready).
   async function sendToTerminal(cmd: string): Promise<boolean> {
+    // The terminal acts on a control character before the shell reads any quote.
+    if (/\p{Cc}/u.test(cmd)) {
+      showToast(t("editor:tools.unsafe_name"), "error");
+      return false;
+    }
     const term = s.terminal;
     if (!term.showTerminal.value) await term.toggleTerminal();
     if (!term.showTerminal.value) return false;

@@ -213,11 +213,12 @@ export async function captureLlmExchange(e: EchangeLlm): Promise<void> {
       requestJson = jsonBorne(e.requestPayload, maxBody);
     }
     const reponse = {
-      content: e.content || "",
-      tool_calls: e.toolCalls ?? [],
+      // First: a long answer cut at the limit keeps its cache figures.
       usage: e.usage ?? {},
       timings: e.timings ?? {},
       finish_reason: e.finishReason ?? null,
+      content: e.content || "",
+      tool_calls: e.toolCalls ?? [],
     };
     const responseJson = jsonBorne(reponse, maxBody);
     const usage = readReportedUsage(e.usage);

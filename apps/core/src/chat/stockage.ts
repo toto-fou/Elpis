@@ -40,6 +40,7 @@ export type StoredChat = {
   llm_user_suffixes: Dict;
   secrets?: unknown[];
   memory_snapshot: MemorySnapshot | null;
+  head_date: string | null;
 };
 
 /** `time.time()`. */
@@ -142,6 +143,7 @@ export async function getChat(x: Executeur, uid: number, chatId: string): Promis
     llm_user_suffixes: meta.llm_user_suffixes,
     ...(meta.secrets ? { secrets: meta.secrets } : {}),
     memory_snapshot: meta.memory_snapshot,
+    head_date: meta.head_date,
   };
 }
 
@@ -341,6 +343,7 @@ interface FinTour {
   suffixDropFromRank?: number | null;
   /** Absent: kept; `null`: removed. */
   memorySnapshot?: MemorySnapshot | null;
+  headDate?: string | null;
 }
 
 /** Longueur enregistrée d'un suffixe LLM de question (au-delà, coupé : le tour doit envoyer la même borne). */
@@ -392,6 +395,7 @@ export async function finalizeTurnMeta(
       fusionnerSuffixes(meta, ajouts, fin.suffixDropFromRank);
     if (fin.memorySnapshot === null) delete meta["memory_snapshot"];
     else if (fin.memorySnapshot !== undefined) meta["memory_snapshot"] = fin.memorySnapshot;
+    if (fin.headDate) meta["head_date"] ??= fin.headDate;
   });
 }
 

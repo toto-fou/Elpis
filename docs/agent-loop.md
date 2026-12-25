@@ -73,6 +73,9 @@ flowchart TB
   a run of several hundred iterations used to prune nothing and
   was left with only the hard budget, which **discards** whole messages instead of
   clearing recoverable outputs.
+- On the **Claude API** a changed prefix is billed again and drops the signed
+  thinking after it: pruning waits until the context reaches 80 % of the
+  compaction threshold, and images are cleared beyond 16 instead of 5.
 - **Storage stays complete**: the marker only affects what is sent. The
   `session_search` tool retrieves the content.
 - `COMPACTIONS_PER_RUN_MAX` (default 2) — the history allowed only one,

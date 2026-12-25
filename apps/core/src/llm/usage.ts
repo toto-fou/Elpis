@@ -159,6 +159,13 @@ export function cacheReported(usage: ReportedUsage, timings: ReportedTimings): b
   return usage.cacheReported || timings.cacheNReported;
 }
 
+/** Input of one call and its cached part, for the log line of the call; "?" when the engine reported no cache. */
+export function cacheTrace(usage: unknown, timings: unknown): string {
+  const [u, t] = [readReportedUsage(usage), readReportedTimings(timings)];
+  const read = cacheReported(u, t) ? u.cacheRead || u.cachedTokens || (t.cacheN ?? 0) : "?";
+  return `prompt=${u.prompt} cache_read=${read} cache_write=${u.cacheCreation}`;
+}
+
 /** The llama-server timings the loop reads; a field left out, `null` or not a number is `undefined`. */
 export interface ReportedTimings {
   readonly promptN: number | undefined;

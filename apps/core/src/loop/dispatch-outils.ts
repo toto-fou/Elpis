@@ -36,7 +36,13 @@ import {
   toolCallsOf,
   tooDeepArgument,
 } from "../context/history-message";
-import { ephemeral, pruneOldVisionFrames, VISION_KEEP, VISION_SEUIL } from "../context/elagage";
+import {
+  ephemeral,
+  mergeUserSuffix,
+  pruneOldVisionFrames,
+  VISION_KEEP,
+  visionLimit,
+} from "../context/elagage";
 import { prepareToolResultForModel } from "../context/tool-result-view";
 import { currentEngine } from "../llm/moteurs";
 import type { ReportedUsage } from "../llm/usage";
@@ -1063,7 +1069,7 @@ async function avecEvenementsJobs(
   return texte ? `${contenu}\n\n${texte}` : contenu;
 }
 
-/** Ajoute `ligne` (après une ligne vide) au contenu texte du dernier résultat d'outil du lot en queue de `messages` ; faux, rien n'est changé, sans tel résultat ou si son contenu n'est pas du texte. */
+/** Appends `ligne` (after an empty line) to the text of the last tool result of the batch that ends `messages`, and notes it on the stored message (`harness_status`) for the replay; false, nothing changed, without such a result or when its content is not text. */
 export function jalonDansDernierResultat(messages: Dict[], ligne: string): boolean {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]!;
@@ -1071,7 +1077,8 @@ export function jalonDansDernierResultat(messages: Dict[], ligne: string): boole
     if (m["role"] !== "tool") continue;
     const contenu = m["content"];
     if (typeof contenu !== "string") return false;
-    messages[i] = { ...m, content: contenu.trim() ? `${contenu}\n\n${ligne}` : ligne };
+    messages[i] = { ...m, content: mergeUserSuffix(contenu, ligne) };
+    m["harness_status"] = ligne;
     return true;
   }
   return false;
@@ -1288,7 +1295,7 @@ export async function runToolBatch(
   }
   if (visionsDifferees.length) {
     workingMessages.push(...visionsDifferees);
-    const elague = pruneOldVisionFrames(workingMessages, VISION_KEEP, VISION_SEUIL) as Dict[];
+    const elague = pruneOldVisionFrames(workingMessages, VISION_KEEP, visionLimit()) as Dict[];
     workingMessages.splice(0, workingMessages.length, ...elague);
   }
   let cycleHardStopped = false;

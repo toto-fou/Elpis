@@ -90,7 +90,7 @@ export const schemaReponseSauvegardeMessages = z.object({
   ok: z.literal(true),
   skipped: z.enum(["generation_running", "absent", "stale"]).optional(),
 });
-export const schemaCorpsIdsChats = z.object({ ids: z.array(z.string()) });
+export const schemaCorpsIdsChats = z.object({ ids: z.array(z.string()).max(10_000) });
 export const schemaReponseSuppressions = z.object({ ok: z.literal(true), deleted: entier });
 export const schemaReponseArchivages = z.object({ ok: z.literal(true), archived: entier });
 

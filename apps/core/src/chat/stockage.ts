@@ -482,7 +482,7 @@ export async function enforceRecentChatsCap(base: Base, uid: number): Promise<vo
 }
 
 /** A chat title as stored: trimmed, 60 characters at most. */
-function storedTitle(title: string): string {
+export function storedTitle(title: string): string {
   return safeSlice(title.trim(), 0, 60);
 }
 

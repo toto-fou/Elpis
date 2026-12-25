@@ -86,7 +86,8 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
       })),
       route("POST", "/api/prompts/share", async (req) => {
         const uid = requestAccountId(req);
-        const { prompt_id: promptId, user_ids: ids } = parseBody(req, schemaCorpsPartagePrompt);
+        const { prompt_id: promptId, user_ids: asked } = parseBody(req, schemaCorpsPartagePrompt);
+        const ids = [...new Set(asked)];
         if (promptId === 0 || ids.length === 0) throw new HttpError(400, "Données manquantes");
         if (ids.length > 500) throw new HttpError(400, "Trop de destinataires (max 500)");
         const moi = await base.get<{ is_admin: unknown }>("SELECT * FROM users WHERE id=?", [uid]);
@@ -107,8 +108,9 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
         }
         const prompt: Ligne | null = await getPromptById(base, uid, promptId);
         if (!prompt) throw new HttpError(404, "Prompt introuvable");
-        await sharePromptToUsers(base, uid, ids, prompt["title"], prompt["content"]);
-        return { ok: true, shared_count: ids.length };
+        const shared = await sharePromptToUsers(base, uid, ids, prompt["title"], prompt["content"]);
+        if (shared === 0) throw new HttpError(409, "The recipients' inboxes are full");
+        return { ok: true, shared_count: shared };
       }),
       route("DELETE", "/api/prompts/shared/all", async (req) => {
         await clearAllSharedPrompts(base, requestAccountId(req));

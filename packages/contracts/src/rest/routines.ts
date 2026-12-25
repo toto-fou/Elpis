@@ -60,7 +60,7 @@ export const routineBodySchema = z.object({
   task_prompt: z.string().nullable().optional(),
   mcp_servers: z.array(dictionnaire).nullable().optional(),
   active_mcp_servers: z.array(dictionnaire).nullable().optional(),
-  skills: z.array(z.string()).nullable().optional(),
+  skills: z.array(z.string()).max(1000).nullable().optional(),
   thinking_mode: z.boolean().nullable().optional(),
   enabled: z.boolean().nullable().optional(),
   trigger_after_id: z.union([entier, z.string(), z.null()]).optional(),
@@ -125,7 +125,7 @@ export const webhookFilterSchema = z.object({
 });
 /** Partial filter; `null` stands for an absent field. */
 export const webhookFilterBodySchema = z.object({
-  events: z.array(z.string()).nullable().optional(),
+  events: z.array(z.string()).max(1000).nullable().optional(),
   branch: z.string().nullable().optional(),
   repo: z.string().nullable().optional(),
 });

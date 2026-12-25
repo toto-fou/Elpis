@@ -18,9 +18,13 @@ const REDACTIONS: readonly [RegExp, string][] = [
   [/([\w-]*(?:token|key|password|passwd|secret|session)s?["']?\s*[=:]\s*)["']?[^\s&"',;]+/giu, `$1${MASK}`],
 ];
 
-/** Masks URL userinfo, Authorization/Bearer values and token=/key=/password= values in a message. */
+/** Longest message kept: the patterns above take quadratic time. */
+const MAX_MESSAGE = 2000;
+
+/** Masks URL userinfo, Authorization/Bearer values and token=/key=/password= values in a message, cut to `MAX_MESSAGE` without its last, partial word. */
 export function redactMessage(text: string): string {
-  return REDACTIONS.reduce((out, [re, repl]) => out.replace(re, repl), text);
+  const kept = text.length > MAX_MESSAGE ? text.slice(0, MAX_MESSAGE).replace(/\S{1,512}$/u, "") : text;
+  return REDACTIONS.reduce((out, [re, repl]) => out.replace(re, repl), kept);
 }
 
 /** Loggable description of an error (name, code, redacted message); never throws. */

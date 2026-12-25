@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/parametres.ts — sampling effectif (props du modèle < profil de tâche < surcharge validée) et capacités lues sur `/props` (raisonnement, effort). */
-import { estDict, warnThrottled } from "@elpis/common";
+import { estDict, setBounded, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 
@@ -288,8 +288,8 @@ export async function getCachedProps(
   }
   const extrait = extractSamplingFromProps(props);
   if (Object.keys(extrait).length > 0) {
-    propsCache.set(cle, extrait);
-    propsCacheTs.set(cle, monotonic());
+    setBounded(propsCache, cle, extrait);
+    setBounded(propsCacheTs, cle, monotonic());
     log.info(
       `Props cachés pour ${modelId || "<default>"} : ${Object.keys(extrait).length} paramètres — ` +
         Object.keys(extrait).sort().join(", "),
@@ -344,7 +344,7 @@ export async function fetchRawProps(
   const lecture = (async (): Promise<Dict> => {
     try {
       const brut = await readRawProps(modelId, autoload);
-      if (Object.keys(brut).length > 0 || !autoload) rawPropsShared.set(cle, [monotonic(), brut]);
+      if (Object.keys(brut).length > 0 || !autoload) setBounded(rawPropsShared, cle, [monotonic(), brut], 50);
       return brut;
     } finally {
       rawPropsInflight.delete(cle);
@@ -388,8 +388,8 @@ export async function getThinkingSupport(
   const brut = await fetchRawProps(modelId, options);
   const resultat = detectThinkingFromProps(brut, modelId);
   if (Object.keys(brut).length === 0) return resultat;
-  thinkingCache.set(cle, resultat);
-  thinkingCacheTs.set(cle, monotonic());
+  setBounded(thinkingCache, cle, resultat);
+  setBounded(thinkingCacheTs, cle, monotonic());
   log.info(`thinking support pour ${modelId || "<default>"} : ${resultat ? "True" : "False"}`);
   return resultat;
 }
@@ -422,8 +422,8 @@ export async function getReasoningEffortValues(
   const brut = await fetchRawProps(modelId, options);
   const resultat = detectReasoningEffortFromProps(brut);
   if (Object.keys(brut).length === 0) return resultat;
-  reasoningEffortCache.set(cle, resultat);
-  reasoningEffortCacheTs.set(cle, monotonic());
+  setBounded(reasoningEffortCache, cle, resultat);
+  setBounded(reasoningEffortCacheTs, cle, monotonic());
   log.info(
     `reasoning_effort pour ${modelId || "<default>"} : ${resultat.length > 0 ? `[${resultat.map((v) => `'${v}'`).join(", ")}]` : "non supporté"}`,
   );

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fenetre-contexte.ts — fenêtre de contexte de la cible courante : lue sur le moteur selon son profil (`/props`, `max_model_len`) ou sur l'API Models d'Anthropic, sinon déclarée, famille connue, défaut du fournisseur ou `LLM_REMOTE_N_CTX`. */
-import { warnThrottled } from "@elpis/common";
+import { setBounded, warnThrottled } from "@elpis/common";
 import { envInt } from "@elpis/config";
 import { z } from "zod";
 
@@ -194,11 +194,11 @@ export async function resolveContextWindow(
     source = "LLM_REMOTE_N_CTX";
   }
   if (fenetre > 0) {
-    cache.set(cle, fenetre);
+    setBounded(cache, cle, fenetre);
     log.info(`n_ctx=${fenetre} pour '${modele || "?"}' (source : ${source})`);
     return fenetre;
   }
-  if (!prevenus.has(modele)) {
+  if (!prevenus.has(modele) && prevenus.size < 500) {
     prevenus.add(modele);
     log.warn(
       `fenêtre de contexte INCONNUE pour '${modele || "?"}' ` +
@@ -207,8 +207,8 @@ export async function resolveContextWindow(
         "connecteur ou posez LLM_REMOTE_N_CTX.",
     );
   }
-  cache.set(cle, 0);
-  negTs.set(cle, monotonic());
+  setBounded(cache, cle, 0);
+  setBounded(negTs, cle, monotonic());
   return 0;
 }
 

@@ -252,7 +252,9 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   built-in core tool, outside this family.
 - **`view_image`** (built-in core tool, `tools/builtin/view-image.ts`) — the model looks at an image
   itself: a sandbox file, a page capture by its `screenshot_url`, an image of the conversation by its
-  id, or by default the latest one. Offered by the loop to **every** run (chat, subagent, routine) while
+  id, or by default the latest one. A `.docx`, `.pptx`, `.xlsx` or `.pdf` file is shown as its pages
+  side by side (`/api/sandbox/office/look`: drawn by the sandbox from the preview's PDF), with what is
+  wrong on them: a page almost empty, a heading left alone, texts over one another or out of the page. Offered by the loop to **every** run (chat, subagent, routine) while
   MCP is on. The file comes through the tool host's `/api/sandbox/serve/`, is decoded, reduced to 1568
   pixels per side and shown as a frame of the run (never stored, the older ones elided). A model not
   known to see images gets a refusal that says so (`llm/vision.ts`: what its server declares, then

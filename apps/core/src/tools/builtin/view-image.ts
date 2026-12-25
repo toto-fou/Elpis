@@ -6,6 +6,7 @@ import { imageView } from "@elpis/images";
 import { parseToolArguments } from "@elpis/mcp-tools";
 
 import { ImageError } from "../../images/base";
+import { documentPages, isDocument } from "../../images/pages";
 import { attachedImages, IMAGE_ARGUMENT, LAST_IMAGE, namedImage } from "../../images/source";
 import type { OutilIntegre } from "../catalogue";
 import { viewImageArgumentsSchema } from "./image-arguments-schema";
@@ -18,11 +19,15 @@ export const VIEW_DEFINITION: Dict = {
   function: {
     name: VIEW_IMAGE,
     description:
-      "Look at an image yourself: photo, scan, chart, page screenshot. It is shown to you right after " +
-      "the call. Use it before any OCR or image script.",
+      "Look at an image yourself: photo, scan, chart, page screenshot; or at the pages of a .docx, .pptx, " +
+      ".xlsx or .pdf file, side by side, with what is wrong on them. It is shown to you right after " +
+      "the call. Use it before any OCR, conversion or image script.",
     parameters: {
       type: "object",
-      properties: { image: { type: "string", description: IMAGE_ARGUMENT } },
+      properties: {
+        image: { type: "string", description: IMAGE_ARGUMENT },
+        pages: { type: "string", description: "Of a document: '3' or '2-5'; the first 12 when left out." },
+      },
     },
   },
 };
@@ -50,6 +55,19 @@ export function buildViewImageTool(o: {
         );
       const name = parsed.value.image.trim() || LAST_IMAGE;
       try {
+        if (isDocument(name)) {
+          const { bytes, pages, shown, alerts } = await documentPages(o.userId, name, parsed.value.pages);
+          const { jpeg } = await imageView(bytes);
+          call.show(`Pages ${shown} of ${name}`, jpeg);
+          const more = pages > 1 ? "; a page alone is shown larger" : "";
+          return JSON.stringify({
+            ok: true,
+            pages,
+            shown,
+            ...(alerts.length > 0 ? { to_check: alerts } : {}),
+            note: `Shown to you below${more}.`,
+          });
+        }
         const { bytes } = await namedImage({ ...o, attached }, name);
         const { jpeg, width, height, reduced } = await imageView(bytes);
         call.show(`Image you asked to see: ${name}`, jpeg);

@@ -16,4 +16,9 @@ export const generateImageArgumentsSchema = z.object({
 
 export const editImageArgumentsSchema = z.object({ prompt: text(), image });
 
-export const viewImageArgumentsSchema = z.object({ image });
+export const viewImageArgumentsSchema = z.object({
+  image,
+  pages: text()
+    .nullish()
+    .transform((v) => v ?? ""),
+});

@@ -4,6 +4,7 @@ import { compteSuspendu, dependancesParDefaut, estInterSite, metaSession, revali
 import type { MetaSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import { HttpError, percentDecode } from "@elpis/common";
+import { configFile } from "@elpis/config";
 import type { FastifyInstance, FastifyRequest, HTTPMethods } from "fastify";
 import { Agent } from "undici";
 import type { WebSocket } from "ws";
@@ -105,7 +106,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
       [uid],
     );
     if (ligne === undefined || compteSuspendu(ligne)) return false;
-    const plancher = Number(ligne.session_min_ts ?? 0);
+    const plancher = Math.max(Number(ligne.session_min_ts ?? 0), configFile().security.session.global_min_ts);
     return emisLe !== null && !(plancher > 0 && emisLe + 1 < plancher);
   }
 

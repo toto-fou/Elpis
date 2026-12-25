@@ -294,6 +294,13 @@ export async function supprimerJetonsCompte(x: Executeur, userId: number): Promi
   await x.run("DELETE FROM tool_tokens WHERE user_id=?", [userId]);
 }
 
+/** Cuts every non-interactive access of all accounts: tool tokens, OAuth tokens and codes. */
+export async function revokeEveryAccess(base: Base): Promise<void> {
+  await base.ecriture(async (x) => {
+    for (const table of ["tool_tokens", "oauth_tokens", "oauth_codes"]) await x.run(`DELETE FROM ${table}`);
+  });
+}
+
 /** Cuts every non-interactive access of an account: tool tokens, then OAuth grants; a failure of the latter throws `AccessRevocationError`. */
 export async function revoquerTousAcces(
   dep: DependancesJetons,

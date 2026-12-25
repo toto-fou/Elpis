@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 import { ErreurValidation, estDict, estErreurAnnulation, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
-import { compteSuspendu, ligneUtilisateur } from "@elpis/auth";
+import { cleAdresse, compteSuspendu, ligneUtilisateur } from "@elpis/auth";
 import { egauxEnTempsConstant } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -150,7 +150,8 @@ export function createWebhooksFamily(dep: WebhooksDeps): Famille {
     payload: AsyncIterable<unknown> | Iterable<unknown>,
   ): Promise<Delivery> {
     const id = pathId(req);
-    if (limiter.isLimited(clientHost(req))) throw new WebhookReply(429, { ok: false, error: "rate limited" });
+    if (limiter.isLimited(cleAdresse(clientHost(req))))
+      throw new WebhookReply(429, { ok: false, error: "rate limited" });
     const announced = Number(req.headers["content-length"] ?? 0);
     if (announced > BODY_MAX) throw new WebhookReply(413, TOO_LARGE);
     const chunks: Buffer[] = [];

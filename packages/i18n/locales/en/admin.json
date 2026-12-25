@@ -911,7 +911,7 @@
       "scope_none": "none — requires HTTPS",
       "restart_help": "Needs a restart.",
       "cookie_name": "Cookie name",
-      "revoke_help": "Signs everyone out except you, immediately.",
+      "revoke_help": "Signs everyone out except you, immediately, and revokes all personal tokens and authorized applications, yours included.",
       "revoke": "Revoke sessions",
       "revoke_all": "Revoke all sessions",
       "individual": "Individual revocations",

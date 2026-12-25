@@ -24,6 +24,7 @@ import {
   renouvelerSession,
   resetUserPassword,
   aMotDePasseLocal,
+  cleAdresse,
   ErreurSansMotDePasseLocal,
   revoquerSid,
   updateUserAvatar,
@@ -107,6 +108,7 @@ const NO_CACHE = { "cache-control": "no-cache" };
 const ROLES: Readonly<Record<number, string>> = { 0: "user", 1: "admin", 2: "moderator" };
 /** Body of `login-lite`: identifier and password, read before any session (no size limit). */
 const MAX_LOGIN_BODY = 64 * 1024;
+const MAX_SETTINGS_BODY = 2 * 1024 * 1024;
 const LOGIN_RATE_REFUSAL = "Trop de tentatives de connexion : réessayez dans quelques minutes.";
 const ASSISTANT_AVATAR_REFUSAL =
   "L'avatar de l'assistant est le logo de l'application, réglé par l'administrateur dans la console.";
@@ -285,6 +287,12 @@ async function saveAvatar(request: FastifyRequest, deps: AccountsDeps, prefix: s
 export function createAccountFamily(deps: AccountsDeps): Famille {
   const base = deps.auth.base;
   const loginRate = new DebitConnexion();
+  /** Counts one password attempt, or refuses it with its waiting time. */
+  const takeAttempt = (name: string, address: string, at: number): ReturnType<DebitConnexion["prendre"]> => {
+    const wait = loginRate.attenteS(name, address, at);
+    if (wait > 0) throw new HttpError(429, LOGIN_RATE_REFUSAL, { "Retry-After": String(Math.ceil(wait)) });
+    return loginRate.prendre(name, address, at);
+  };
   return {
     nom: "comptes",
     routes: [
@@ -350,10 +358,7 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
           const ip = clientAddress(req, deps);
           const ua = entete(req, "user-agent") ?? null;
           const arrival = now(deps);
-          const wait = loginRate.attenteS(username, ip, arrival);
-          if (wait > 0)
-            throw new HttpError(429, LOGIN_RATE_REFUSAL, { "Retry-After": String(Math.ceil(wait)) });
-          const attempt = loginRate.prendre(username, ip, arrival);
+          const attempt = takeAttempt(username, cleAdresse(ip), arrival);
           const floor = async (): Promise<void> => {
             if (attempt.delaiMs > 0) await sleep(attempt.delaiMs);
           };
@@ -531,8 +536,12 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
           if (previous === "") {
             if (!mustChangePassword(me.must_change_pwd))
               refuse("missing_old_password", new HttpError(400, "Ancien mot de passe requis"));
-          } else if ((await verifyUser(base, String(me.username), previous)) === null) {
-            refuse("bad_old_password", new HttpError(400, "Ancien mot de passe incorrect"));
+          } else {
+            const key = `password:${uid}`;
+            const attempt = takeAttempt(key, key, now(deps));
+            if ((await verifyUser(base, String(me.username), previous)) === null)
+              refuse("bad_old_password", new HttpError(400, "Ancien mot de passe incorrect"));
+            loginRate.reussite(attempt, now(deps));
           }
           try {
             validerMotDePasse(password, deps.auth.config());
@@ -658,6 +667,7 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
         chemin: "/api/settings",
         processus: ["main", "admin"],
         acces: "session",
+        corps: { limite: MAX_SETTINGS_BODY },
         traiter: async (req) => {
           await ecrireReglages(
             base,

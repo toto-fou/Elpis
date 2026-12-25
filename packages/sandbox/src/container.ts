@@ -1341,7 +1341,7 @@ export class UserSandbox implements BacPourAgent {
         "-e",
         `NPM_CONFIG_PREFIX=${NPM_PREFIX}`,
         this.containerName,
-        "python3",
+        "/usr/bin/python3",
         "-I",
         "-S",
         `${AGENT_MOUNT}/server.py`,

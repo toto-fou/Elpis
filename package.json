@@ -12,6 +12,7 @@
     "apps/*"
   ],
   "scripts": {
+    "postinstall": "node tools/patch-reamkit.mts",
     "typecheck": "tsc -p tsconfig.json && tsc -p services/browser && npm run typecheck -w @elpis/web",
     "lint": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js --no-error-on-unmatched-pattern apps packages services/browser/src services/browser/test services/browser/scripts \"tools/*.mts\" \"services/office/elpis_office/*.mts\"",
     "lint:prune": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js --prune-suppressions --no-error-on-unmatched-pattern apps packages services/browser/src services/browser/test services/browser/scripts \"tools/*.mts\" \"services/office/elpis_office/*.mts\"",

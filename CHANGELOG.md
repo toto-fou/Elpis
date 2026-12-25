@@ -6,6 +6,28 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.17 — 2026-12-25
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** The agent of each sandbox restarts once, at its next use, because its code changed.
+- **Pull requests on a forge of the local network**: the API address of the Git account must be on the same host as the repository.
+
+### Changed
+
+- **Prompts**: up to 100,000 characters each, 200 per account and 200 received. Sharing with several people skips a full inbox.
+- **Revoke all** also closes the personal tokens and authorized applications of every account, yours included. A password reset by `./elpis configure` does the same for its account.
+- **Password attempts** are counted per network and per account, the password change included.
+
+### Fixed
+
+- **Long files**: outlines, edits and diffs no longer hold the tool host for the other users; a diff that takes too long no longer holds or fails the write.
+- **SVG previews**: the styles of a drawing no longer change the page around it.
+
+### Security
+
+- **Hardening** of the accounts, the sandbox's Git, the previews and the size of requests. Upgrading is recommended.
+
 ## 0.4.16 — 2026-12-24
 
 ### Upgrading

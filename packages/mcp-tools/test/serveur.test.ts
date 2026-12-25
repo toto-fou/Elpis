@@ -373,6 +373,7 @@ describe("identité et limites", () => {
           appels.push(u);
           return Promise.resolve({ user_id: 42, username: u, network_profile_id: "web", is_admin: true });
         },
+        isAccountRefused: () => Promise.resolve(false),
       },
     });
     const b = await client(s);
@@ -404,7 +405,7 @@ describe("identité et limites", () => {
       rappel: {
         enabled: true,
         identityForUsername: () => Promise.resolve(null),
-        compteRefuse: () => Promise.resolve(refuse),
+        isAccountRefused: () => Promise.resolve(refuse),
       },
     });
     const b = await client(s);
@@ -428,6 +429,7 @@ describe("identité et limites", () => {
         enabled: true,
         identityForUsername: (u) =>
           Promise.resolve({ user_id: 42, username: u, network_profile_id: "", is_admin: false }),
+        isAccountRefused: () => Promise.resolve(false),
       },
     });
     const enfants: unknown[] = [];

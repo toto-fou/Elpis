@@ -313,7 +313,7 @@ describe("agent : sous exec_user, PATH du compte", () => {
       "NPM_CONFIG_PREFIX=/work/.npm-global",
     ]);
     expect(argv[8]).toBe(CONTENEUR);
-    expect(argv[9]).toBe("python3");
+    expect(argv[9]).toBe("/usr/bin/python3");
     expect(JSON.stringify(argv)).not.toContain("setpriv");
   });
 });

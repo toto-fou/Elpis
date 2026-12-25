@@ -5,6 +5,8 @@ import { performance } from "node:perf_hooks";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
+import { TEXT_CALLS } from "../src/files/text-calls";
+import { ErreurEdition } from "../src/mcp/fs/edition";
 import {
   checkExpect,
   installerPrimitivesBureau,
@@ -358,6 +360,23 @@ describe("desktop_wait(match=true)", () => {
       installerRechercheRegex?.(null);
       await h.fermer();
     }
+  }, 60_000);
+});
+
+describe("SessionCalcul: work on a text", () => {
+  it("gives the same result in the thread as in place, and a refused edit keeps its details", async () => {
+    const long = "def f():\n    return 1\n".repeat(1500);
+    await avecFilCalcul(async (fil) => {
+      expect(await fil.text("outline", long, "python", 4)).toEqual(TEXT_CALLS.outline(long, "python", 4));
+      const edited = `${long}x = 1\n`;
+      expect(await fil.text("diff", long, edited, "a.py")).toEqual(TEXT_CALLS.diff(long, edited, "a.py"));
+      const twice = { action: "str_replace", old_str: "return 1", new_str: "return 2", count: 1 } as const;
+      const here: unknown = await TEXT_CALLS.edit(long, twice).catch((e: unknown) => e);
+      const there: unknown = await fil.text("edit", long, twice).catch((e: unknown) => e);
+      expect(there).toBeInstanceOf(ErreurEdition);
+      expect(there).toEqual(here);
+      expect((there as ErreurEdition).extra).toEqual((here as ErreurEdition).extra);
+    });
   }, 60_000);
 });
 

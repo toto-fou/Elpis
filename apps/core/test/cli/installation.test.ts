@@ -102,6 +102,18 @@ describe("exploitation.mjs admin", () => {
     });
   });
 
+  it("password closes the sessions of the account", async () => {
+    const before = Date.now() / 1000;
+    await appel(commandeAdmin, { action: "password", username: "chef", password: "motdepasse1" });
+    await avecBase(async (b) => {
+      const row = await b.get<{ session_min_ts: number }>(
+        "SELECT session_min_ts FROM users WHERE username='chef'",
+      );
+      expect(Number(row?.session_min_ts)).toBeGreaterThanOrEqual(before);
+      return {};
+    });
+  });
+
   it("password change le mot de passe ; compte inconnu, action inconnue et JSON illisible refusés", async () => {
     expect(
       (await appel(commandeAdmin, { action: "password", username: "chef", password: "nouveau-mdp" })).reponse,

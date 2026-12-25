@@ -97,3 +97,24 @@ def test_commit_marche_malgre_un_editeur_hostile(tmp_path):
     res = _git(agent, "commit", "-m", "b")
     assert res["returncode"] == 0, res["stderr"]
     assert not temoin.exists()
+
+
+def test_only_the_guarded_global_config_is_read(tmp_path):
+    agent, work = _agent(tmp_path)
+    _init_repo(work)
+    (work / ".config" / "git").mkdir(parents=True)
+    (work / ".config" / "git" / "config").write_text("[elpis]\n\tprobe = xdg\n")
+    assert _git(agent, "config", "--get", "elpis.probe")["stdout"].strip() == ""
+    (work / ".gitconfig").write_text("[elpis]\n\tprobe = home\n")
+    assert _git(agent, "config", "--get", "elpis.probe")["stdout"].strip() == "home"
+
+
+def test_git_comes_from_the_system_path(tmp_path, monkeypatch):
+    agent, work = _agent(tmp_path)
+    _init_repo(work)
+    fake = work / "bin"
+    fake.mkdir()
+    (fake / "git").write_text("#!/bin/sh\necho fake\n")
+    (fake / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake}:/usr/bin:/bin")
+    assert "fake" not in _git(agent, "status")["stdout"]

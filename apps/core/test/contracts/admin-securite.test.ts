@@ -51,9 +51,13 @@ describe("contrats REST : sécurité de la console (core réel)", () => {
       revoked_user_count: 1,
     });
     await core.base.run("UPDATE users SET session_min_ts=1 WHERE id=2");
+    await core.base.run(
+      "INSERT INTO tool_tokens(user_id, kind, name, token_hash, hint, families, created_at) VALUES(2,'tools','t','h','h','fs',1)",
+    );
     expect(await core.appeler("POST", "/api/admin/security/sessions/revoke-all", { cookie })).toMatchObject({
       ok: true,
     });
+    expect(await core.base.all("SELECT id FROM tool_tokens")).toEqual([]);
     await core.appeler("GET", "/api/admin/security/sessions");
   });
 

@@ -160,6 +160,11 @@ describe("redactMessage", () => {
   ])("%s", (input, out) => {
     expect(redactMessage(input)).toBe(out);
   });
+
+  it("a long message is cut before a partial word, which could hold half a secret", () => {
+    const filler = "a ".repeat(990);
+    expect(redactMessage(`${filler}https://bob:s3cr3tpass@git.lan/r.git failed`)).toBe(filler);
+  });
 });
 
 describe("warning throttle", () => {

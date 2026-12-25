@@ -44,6 +44,11 @@ const write = (name: string, text: string): void => {
 };
 
 describe("states of browser sessions", () => {
+  it("a session id that leaves the folder is not written", () => {
+    expect(keepState("alice", "alice", "x/../../../escape", STATE)).toBe(false);
+    expect(readdirSync(root, { recursive: true }).filter((f) => String(f).includes("escape"))).toEqual([]);
+  });
+
   it("kept in private files out of /work, read by their owner alone", () => {
     keepState("alice", "alice", ID, STATE);
     expect(savedState("alice", "alice", ID)).toEqual(STATE);

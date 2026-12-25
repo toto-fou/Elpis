@@ -68,7 +68,7 @@ describe("callback client", () => {
     }
   });
 
-  it("compteRefuse: true only when the core answers that the account is unknown or suspended; silent or failing core: false", async () => {
+  it("isAccountRefused: true only when the core answers that the account is unknown or suspended; silent or failing core: false", async () => {
     const c0 = await core({
       "/api/internal/identity": [200, '{"ok":false}'],
     });

@@ -173,6 +173,15 @@ describe("sérialiseur du résumeur : texte astral", () => {
 });
 
 describe("état de compression", () => {
+  it("many summary markers are removed in linear time", () => {
+    const block = "[COMPRESSED_SUMMARY_V1][/COMPRESSED_SUMMARY_V1]\n\n---\n\n";
+    const start = performance.now();
+    expect(stripSummarySpan("x".repeat(1_000_000) + block.repeat(20_000) + "end")).toMatch(
+      /^x+\n\n---\n\nend$/u,
+    );
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it("extraction, porteur, retrait du bloc résumé", () => {
     for (const [contenu, etat, precedent, porteur, retire] of V.etat.extraits) {
       const m = { role: "system", content: contenu };

@@ -56,8 +56,15 @@ ok('médias distants retirés (image, style url(), use externe)', !/evil|https:\
 const legit = await p.evaluate(() => window.elpisSvg.sanitizeSvg(
     '<?xml version="1.0"?><svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg"><style>.a{fill:red}</style>' +
     '<defs><linearGradient id="g"/></defs><rect class="a" fill="url(#g)" width="5" height="5"/><text x="1" y="9">Hi</text><use href="#g"/></svg>'));
+const styles = await p.evaluate((svg) => {
+    document.getElementById('t').innerHTML = window.elpisSvg.sanitizeSvg(svg);
+    const of = (sel) => getComputedStyle(document.querySelector(sel));
+    return [of('#t text').fontSize, of('#t rect').fill, of('body').display, of('#t svg').position];
+}, '<svg xmlns="http://www.w3.org/2000/svg"><style>:root{--c:rgb(0,0,255);position:fixed} text,.x{font-size:12px} text{font-size:20px} ' +
+   '@media all{rect{fill:var(--c)}} body{display:none}</style><rect/><text>a</text></svg>');
+ok('styles held to the drawing, selector weights kept', styles.join() === '20px,rgb(0, 0, 255),block,static');
 ok('SVG légitime conservé (style, dégradé, texte, <use> interne)',
-   /<style>\.a\{fill:red\}<\/style>/.test(legit) && /url\(#g\)/.test(legit) && />Hi</.test(legit) && /<use href="#g"/.test(legit));
+   /:is\(\.a\)\{fill: ?red;?\}<\/style>/.test(legit) && /url\(#g\)/.test(legit) && />Hi</.test(legit) && /<use href="#g"/.test(legit));
 ok('non-SVG refusé', (await p.evaluate(() => window.elpisSvg.sanitizeSvg('<div>x</div>'))) === null);
 ok('aucune erreur JS', errs.length === 0);
 await b.close();

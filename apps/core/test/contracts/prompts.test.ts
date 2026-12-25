@@ -10,11 +10,13 @@ let core: CoreDeTest;
 let cookie = "";
 let cookieLou = "";
 let lou = 0;
+let mia = 0;
 
 beforeAll(async () => {
   core = await demarrerCore();
   await creerCompte(core.base, "zoe", "mdp-de-zoe-1");
   lou = await creerCompte(core.base, "lou", "mdp-de-lou-1");
+  mia = await creerCompte(core.base, "mia", "mdp-de-mia-1");
   cookie = await core.connecter("zoe", "mdp-de-zoe-1");
   cookieLou = await core.connecter("lou", "mdp-de-lou-1");
 });
@@ -62,6 +64,26 @@ describe("contrats REST : prompts (core réel)", () => {
     });
     expect(await core.appeler("DELETE", "/api/prompts/2", { cookie })).toEqual({ ok: true });
     await core.appeler("DELETE", "/api/prompts/2", { cookie });
+  });
+
+  it("size, duplicate recipients and prompts per account are bounded", async () => {
+    await core.appeler("POST", "/api/prompts", { cookie, corps: { content: "x".repeat(100_001) } });
+    const { id } = (await core.appeler("POST", "/api/prompts", { cookie, corps: { content: "ok" } })) as {
+      id: number;
+    };
+    const share = { cookie, corps: { prompt_id: id, user_ids: [lou, lou] } };
+    expect(await core.appeler("POST", "/api/prompts/share", share)).toEqual({ ok: true, shared_count: 1 });
+    const count = (): Promise<unknown> => core.appeler("GET", "/api/inbox/count", { cookie: cookieLou });
+    expect(await count()).toEqual({ count: 1, prompts: 1 });
+    for (let i = 1; i < 200; i++)
+      await core.base.run(
+        "INSERT INTO shared_prompts(from_user_id, to_user_id, title, content, created_at) VALUES(?,?,'t','c',1)",
+        [lou, lou],
+      );
+    await core.appeler("POST", "/api/prompts/share", share);
+    expect(await count()).toEqual({ count: 200, prompts: 200 });
+    const both = { cookie, corps: { prompt_id: id, user_ids: [lou, mia] } };
+    expect(await core.appeler("POST", "/api/prompts/share", both)).toEqual({ ok: true, shared_count: 1 });
   });
 
   it("modèles à raccourci : création, doublon, mise à jour, suppression", async () => {

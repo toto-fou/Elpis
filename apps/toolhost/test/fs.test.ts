@@ -15,6 +15,7 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { compilerSchema, meilleureErreur } from "@elpis/mcp";
 import { AgentClient, AgentError, fileEntry } from "../src/files";
+import { SessionCalcul } from "../src/files/calcul-execution";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/mcp-tools";
 import type { Golden } from "@elpis/mcp-tools";
 import goldenFs from "../src/mcp/fs/fs.golden.json" with { type: "json" };
@@ -30,6 +31,7 @@ import { CODES_MESSAGE, enrichirErreur, errFs, PHRASES } from "../src/mcp/fs/edi
 import { familleFs, outilsFs } from "../src/mcp/fs/famille";
 import { parseSince } from "../src/mcp/fs/since";
 import { plusLongFragment } from "../src/mcp/fs/navigation";
+import { compilePattern } from "../src/mcp/fs/pattern";
 import { b64Strict } from "../src/mcp/fs/texte";
 
 let racine = "";
@@ -762,13 +764,33 @@ describe("famille fs : lot 2 (lignes longues, binaires, .git, ergonomie, anglais
     await fermer();
   });
 
+  it("an edit is written even when no thread is left for its diff", async () => {
+    const { c, fermer } = await client();
+    writeFileSync(travail("long.txt"), "a\n".repeat(3000));
+    const busy = Array.from({ length: 24 }, () => new SessionCalcul());
+    try {
+      await Promise.all(busy.map((s) => s.present(compilePattern("a"), "a")));
+      const r = await appeler(c, "edit_file", {
+        path: "long.txt",
+        action: "delete",
+        start_line: 1,
+        end_line: 1,
+      });
+      expect(r).toMatchObject({ ok: true, diff: "", lines_added: null, lines_removed: null });
+      expect(readFileSync(travail("long.txt"), "utf-8")).toBe("a\n".repeat(2999));
+    } finally {
+      await Promise.all(busy.map((s) => s.fermer()));
+      await fermer();
+    }
+  }, 60_000);
+
   it("écriture dans .git refusée (toute profondeur, toute casse), sauf info/exclude en write/edit", async () => {
     const { c, fermer } = await client();
     mkdirSync(travail("r/.git/info"), { recursive: true });
     writeFileSync(travail("r/.git/config"), "[core]\n");
     writeFileSync(travail("r/.git/info/exclude"), "a\n");
     writeFileSync(travail("r/f.txt"), "x");
-    for (const p of ["r/.git/config", "r/.GIT/hooks/pre-commit", ".git/x", "a/b/.Git/y"]) {
+    for (const p of ["r/.git/config", "r/.GIT/hooks/pre-commit", ".git/x", "a/b/.Git/y", ".gitconfig"]) {
       expect((await appeler(c, "write_file", { path: p, content: "z" }))["error"]).toBe("path_in_git_dir");
     }
     expect(

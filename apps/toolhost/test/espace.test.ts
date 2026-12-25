@@ -18,13 +18,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   withChanges,
-  countDiff,
   decodeContent,
   WINDOW_MAX_MS,
   CONCURRENT_NOTE,
   lineStats,
   WorkChanges,
 } from "../src/mcp/changes";
+import { countDiff } from "../src/mcp/fs/texte";
 import { setProfileCallback, Space, installSpaceFactory } from "../src/mcp/space";
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 

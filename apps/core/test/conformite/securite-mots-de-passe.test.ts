@@ -67,6 +67,33 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("mots de passe locaux : réf�
     expect(await connexion("long", long.slice(0, 64))).toBe(401);
   });
 
+  it("a password change limits the guesses of the current password, per account", async () => {
+    await createUser(b.t.base, "guess", "mot-de-passe-initial-1");
+    const headers = { host: HOTE_PUBLIC, "sec-fetch-site": "same-origin" };
+    const login = await b.main.inject({
+      method: "POST",
+      url: "/api/login-lite",
+      remoteAddress: "10.99.250.2",
+      headers,
+      payload: { username: "guess", password: "mot-de-passe-initial-1" },
+    });
+    const cookie = String(login.headers["set-cookie"]).split(";")[0] ?? "";
+    const change = async (old: string): Promise<number> =>
+      (
+        await b.main.inject({
+          method: "POST",
+          url: "/api/users/change-password",
+          headers: { ...headers, cookie },
+          payload: { old_password: old, new_password: "nouveau-mot-de-passe-2" },
+        })
+      ).statusCode;
+    const seen: number[] = [];
+    for (let i = 0; i < 30 && seen.at(-1) !== 429; i++) seen.push(await change(`faux-${i}`));
+    expect(seen[0]).toBe(400);
+    expect(seen.at(-1)).toBe(429);
+    expect(await change("mot-de-passe-initial-1")).toBe(429);
+  });
+
   it("ASVS 5.0 V6.2.10 et ANSSI PG-078 R24 : un mot de passe local reste valable des années après sa création, sans que le temps l'expire", async () => {
     await createUser(b.t.base, "ancien", "mdp-ancien-1");
     expect(await connexion("ancien", "mdp-ancien-1")).toBe(200);

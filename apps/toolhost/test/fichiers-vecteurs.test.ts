@@ -145,6 +145,39 @@ function contenu(d: string): [string, string | null][] {
 }
 
 describe("archives tar du miroir des skills", () => {
+  it("an extended header that is too long, or that gives a negative size, is refused", async () => {
+    const header = (size: number): Buffer => {
+      const b = Buffer.alloc(512);
+      b.write("x", 0);
+      b.write("0000644\0", 100);
+      b.write(`${size.toString(8).padStart(11, "0")}\0`, 124);
+      b.write("        x", 148);
+      b.write("ustar\x0000", 257);
+      b.write(
+        `${b
+          .reduce((a, c) => a + c, 0)
+          .toString(8)
+          .padStart(6, "0")}\0 `,
+        148,
+      );
+      return b;
+    };
+    const record = Buffer.alloc(512);
+    record.write("11 size=-1\n");
+    const d = mkdtempSync(path.join(tmpdir(), "elpis-tar-"));
+    try {
+      for (const archive of [
+        Buffer.concat([header(2 << 20), Buffer.alloc(2 << 20)]),
+        Buffer.concat([header(11), record, header(0), Buffer.alloc(1024)]),
+      ])
+        await expect(extraireTarBorne(archive, d, { maxTotal: 1e9, maxMembres: 10 })).rejects.toThrow(
+          ErreurTar,
+        );
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
   it("extraction bornée : mêmes fichiers, mêmes refus", async () => {
     for (const c of V["archives"]!) {
       const d = mkdtempSync(path.join(tmpdir(), "elpis-tar-"));

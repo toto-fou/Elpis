@@ -17,6 +17,7 @@ import {
   mergeUserSuffix,
   neutraliserBalisesHarnais,
   protectedIndices,
+  pruneDue,
   pruneKey,
   pruneOldVisionFrames,
   sanitizeMessageHistory,
@@ -26,7 +27,9 @@ import {
   taskAnchorIndex,
   truncateHeadTail,
   userSuffixSig,
+  visionLimit,
 } from "../../src/context/elagage";
+import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
 import {
   compactDesktopElements,
   emitCapChars,
@@ -159,6 +162,32 @@ describe("fonctions pures", () => {
     const six = pruneOldVisionFrames([...cinq, capture(5)], VISION_KEEP, VISION_SEUIL);
     expect(images(six)).toBe(2);
     expect(JSON.stringify(six.slice(-2))).toContain("base64,5");
+  });
+
+  it("images counted one by one, cleared by fixed steps: a longer history keeps the same prefix", () => {
+    const shot = (n: number): Dict => ({
+      role: "user",
+      content: Array.from({ length: n }, () => ({ type: "image_url", image_url: { url: "u" } })),
+    });
+    const cleared = (ms: Dict[]): number =>
+      pruneOldVisionFrames(ms, 2, 16).filter((m) => JSON.stringify(m).includes("elided")).length;
+    const lengths = [16, 17, 18, 31, 32];
+    expect(lengths.map((n) => cleared(Array.from({ length: n }, () => shot(1))))).toEqual([
+      0, 15, 15, 15, 30,
+    ]);
+    expect(cleared(Array.from({ length: 6 }, () => shot(3)))).toBe(4);
+    expect(cleared([shot(20)])).toBe(0);
+  });
+
+  it("Claude API: outputs and images stay until the context is nearly full, a local engine is unchanged", () => {
+    expect([pruneDue(0, 100_000), visionLimit()]).toEqual([true, VISION_SEUIL]);
+    useLlmTarget(new LlmTarget({ wire: "anthropic", providerType: "anthropic", isDefault: false }), () => {
+      expect([pruneDue(79_999, 100_000), pruneDue(80_000, 100_000), visionLimit()]).toEqual([
+        false,
+        true,
+        16,
+      ]);
+    });
   });
 
   it("résultat coupé à l'émission : la note dit que c'est le harnais et comment lire le reste", () => {

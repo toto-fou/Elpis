@@ -68,6 +68,21 @@ describe("travailCanonique pairing", () => {
     ]);
   });
 
+  it("a resumed run sends the signed thinking back, no other internal key", () => {
+    const rec = new RunRecord();
+    const signed = [{ type: "thinking", thinking: "p", signature: "S" }];
+    rec.travail = [
+      { role: "user", content: "m", _task_anchor: true },
+      { role: "assistant", content: null, tool_calls: [call("c1")], _anthropic_thinking: signed },
+      { role: "tool", tool_call_id: "c1", content: "r1" },
+    ];
+    expect(travailCanonique(contexte(), rec, entree)).toEqual([
+      { role: "user", content: "m" },
+      { role: "assistant", content: null, tool_calls: [call("c1")], _anthropic_thinking: signed },
+      { role: "tool", tool_call_id: "c1", content: "r1" },
+    ]);
+  });
+
   it("a call without an id is not answered by a result without one: both are left out", () => {
     const rec = new RunRecord();
     rec.travail = [

@@ -276,7 +276,7 @@ describe("Anthropic : traduction et corps (enregistrements)", () => {
     expect(await m.anthropic.claudeLimits(cible, "claude-test-absent")).toBeNull();
   });
 
-  it("points de cache sur demande : fin du système, dernier bloc marquable de la conversation", () => {
+  it("points de cache sur demande : fin du système, dernières questions, dernier bloc marquable de la conversation", () => {
     const t = cibleDe({ is_default: false, wire: "anthropic", provider_type: "anthropic" });
     const ephemere = { type: "ephemeral" };
     const historique = [
@@ -298,7 +298,23 @@ describe("Anthropic : traduction et corps (enregistrements)", () => {
       role: "user",
       content: [{ type: "tool_result", tool_use_id: "t1", content: "r", cache_control: ephemere }],
     });
-    expect(JSON.stringify(msgs.slice(0, -1))).not.toContain("cache_control");
+    expect(msgs[0]).toEqual({
+      role: "user",
+      content: [{ type: "text", text: "q", cache_control: ephemere }],
+    });
+    expect(JSON.stringify(msgs[1])).not.toContain("cache_control");
+    const long = [1, 2, 3, 4].flatMap((n) => [
+      { role: "user", content: `q${n}` },
+      { role: "assistant", content: `a${n}` },
+    ]);
+    const marked = JSON.stringify(
+      m.anthropic.buildBody(t, [historique[0], ...long, ...historique.slice(1)], {
+        toolsPayload: outils,
+        cache: true,
+      }),
+    );
+    // The API takes four breakpoints at most.
+    expect(marked.match(/cache_control/gu)).toHaveLength(4);
     expect(JSON.stringify(m.anthropic.buildBody(t, historique, { toolsPayload: outils }))).not.toContain(
       "cache_control",
     );
@@ -545,7 +561,11 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
     });
     expect((r["choices"] as Dict[])[0]?.["message"]).toEqual({ role: "assistant", content: "ok" });
     const [premiere, seconde] = s.sur("/v1/messages").map((q) => q.json() as Dict);
-    expect(premiere?.["thinking"]).toEqual({ type: "adaptive", display: "summarized" });
+    expect(premiere?.["thinking"]).toEqual({
+      type: "adaptive",
+      display: "summarized",
+      block_binding: { prefix_mismatch_behavior: "drop_block" },
+    });
     expect(JSON.stringify(premiere?.["messages"])).toContain('"type":"thinking"');
     expect(seconde?.["thinking"]).toBeUndefined();
     expect(JSON.stringify(seconde?.["messages"])).not.toContain('"type":"thinking"');
@@ -559,6 +579,56 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
       m.anthropic.anthropicChatWithToolsStream(historique, outils, { target: cible, thinkingMode: true }),
     ).rejects.toMatchObject({ response: { statusCode: 400 } });
     expect(s.sur("/v1/messages")).toHaveLength(1);
+  });
+
+  it.each([
+    ["field", "thinking.adaptive.block_binding: Extra inputs are not permitted"],
+    ["header", "Unexpected value(s) `thinking-binding-controls-2026-08-01` for the `anthropic-beta` header"],
+  ])(
+    "a gateway that refuses the block_binding %s: sent again without it, thinking kept, never sent there again",
+    async (name, refusal) => {
+      const ok =
+        'data: {"type": "message_start", "message": {"input_transformations": "unreadable"}}\n\n' +
+        'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "ok"}}\n\n' +
+        'data: {"type": "message_delta", "delta": {"stop_reason": "end_turn"}}\n\n';
+      s.route(`POST /${name}/v1/messages`, (q, rep) => {
+        const refused = JSON.stringify(q.json()).includes("block_binding");
+        rep.writeHead(refused ? 400 : 200, {
+          "content-type": refused ? "application/json" : "text/event-stream",
+        });
+        rep.end(
+          refused
+            ? JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: refusal } })
+            : ok,
+        );
+      });
+      s.requetes.length = 0;
+      const target = { baseUrl: `${s.url}/${name}`, apiKey: "k", model: "claude-opus-5-6" };
+      const ask = () =>
+        m.anthropic.anthropicChatWithToolsStream([{ role: "user", content: "q" }], [], {
+          target,
+          thinkingMode: true,
+        });
+      await ask();
+      await ask();
+      const sent = s.sur(`/${name}/v1/messages`);
+      expect(sent.map((q) => (q.json() as Dict)["thinking"])).toEqual([
+        {
+          type: "adaptive",
+          display: "summarized",
+          block_binding: { prefix_mismatch_behavior: "drop_block" },
+        },
+        { type: "adaptive", display: "summarized" },
+        { type: "adaptive", display: "summarized" },
+      ]);
+    },
+  );
+
+  it("models that bind thinking to the history", () => {
+    const binds = ["claude-opus-5-6", "claude-sonnet-5-5-20260801", "claude-haiku-5-5", "claude-fable-5-1"];
+    const free = ["claude-opus-5", "claude-opus-4-8", "claude-sonnet-5-20260101", "claude-fable-5", "house"];
+    expect(binds.filter((id) => !m.anthropic.bindsThinking(id))).toEqual([]);
+    expect(free.filter((id) => m.anthropic.bindsThinking(id))).toEqual([]);
   });
 
   it("clés héritées d'Object.prototype : type d'erreur inconnu = 500, `__proto__` reste une clé d'usage", async () => {

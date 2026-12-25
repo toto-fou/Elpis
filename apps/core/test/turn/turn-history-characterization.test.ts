@@ -924,6 +924,7 @@ describe("persistTurn", () => {
     ctx_usage: null,
     llm_user_suffixes: {},
     memory_snapshot: null,
+    head_date: null,
   });
   it("decisions of the optimistic write and its benign-conflict retry", async () => {
     // the stored and baseline messages compare with isDeepStrictEqual, so `true` differs from 1 (both sides come from the same store).

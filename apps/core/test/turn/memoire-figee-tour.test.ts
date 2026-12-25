@@ -78,12 +78,15 @@ async function tour(chatId: string, messages: Dict[]): Promise<TurnPlan> {
 async function enregistrer(p: TurnPlan, reponse: string, ts: number): Promise<void> {
   await upsertChat(t.base, 1, p.chatId, "t", [...p.messages, { role: "assistant", content: reponse }], ts);
   const [suffixes, rang] = suffixeQuestion(p.messages, await getChat(t.base, 1, p.chatId), {
-    ...(p.memorySuffix ? { text: p.memorySuffix } : {}),
+    ...(p.memorySuffix || p.dateSuffix
+      ? { text: [p.memorySuffix, p.dateSuffix].filter(Boolean).join("\n\n") }
+      : {}),
   });
   await finalizeTurnMeta(t.base, 1, p.chatId, {
     userSuffixes: suffixes,
     suffixDropFromRank: rang,
     ...(p.memorySnapshot !== undefined ? { memorySnapshot: p.memorySnapshot } : {}),
+    headDate: p.headDate ?? null,
   });
 }
 
@@ -120,6 +123,34 @@ describe("memory frozen for the conversation", () => {
     expect(derniere(p3)).not.toContain("<memory_update>");
     expect(p3.memorySuffix).toBeNull();
     expect(p3.memorySnapshot).toBeUndefined();
+  });
+
+  it("a conversation continued another day keeps its head, the new date is announced once", async () => {
+    await reglages(false);
+    const messages: Dict[] = [];
+    const plans: TurnPlan[] = [];
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (const [i, day] of [24, 25, 25, 26].entries()) {
+        vi.setSystemTime(new Date(2026, 11, day, 12));
+        messages.push({ role: "user", content: `question ${i}` });
+        const p = await tour("date1", [...messages]);
+        await enregistrer(p, `answer ${i}`, i + 1);
+        messages.push({ role: "assistant", content: `answer ${i}` });
+        plans.push(p);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(tete(plans[0]!)).toContain("Today's date: December 24, 2026.");
+    expect(plans.map((p) => p.dateSuffix)).toEqual([
+      null,
+      "<date_update>Today's date is now December 25, 2026.</date_update>",
+      null,
+      "<date_update>Today's date is now December 26, 2026.</date_update>",
+    ]);
+    for (const [i, p] of plans.slice(1).entries())
+      expect(p.msgsForLlm.slice(0, plans[i]!.msgsForLlm.length)).toEqual(plans[i]!.msgsForLlm);
   });
 
   it("project guidance is frozen the same way, memory off", async () => {

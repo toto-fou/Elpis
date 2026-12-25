@@ -77,6 +77,7 @@ describe("parseChatMeta", () => {
       rag: { collections: [] },
       secrets: [1],
       memory_snapshot: { text: "# Memory", round: 2, seen: "0123456789abcdef" },
+      head_date: "December 25, 2026",
       other: 1,
     };
     const meta = parseChatMeta(stored);
@@ -94,6 +95,7 @@ describe("parseChatMeta", () => {
       ctx_usage: null,
       llm_user_suffixes: {},
       memory_snapshot: null,
+      head_date: null,
     };
     expect(parseChatMeta({})).toEqual(defaults);
     expect(parseChatMeta(Object.fromEntries(Object.keys(defaults).map((k) => [k, null])))).toEqual(defaults);
@@ -107,6 +109,7 @@ describe("parseChatMeta", () => {
         rag: [],
         secrets: {},
         memory_snapshot: { text: "# Memory", round: -1, seen: "x" },
+        head_date: 5,
       }),
     ).toEqual(defaults);
     for (const form of [1, true]) expect(parseChatMeta({ plan_mode: form }).plan_mode).toBe(true);

@@ -113,6 +113,8 @@ const metaSchema = z.object({
   ),
   secrets: z.preprocess(unsetWhenNull, list.optional()),
   memory_snapshot: z.preprocess(unsetWhenNull, memorySnapshotSchema.nullable().default(null)),
+  /** Date written in the system head, kept for the whole conversation. */
+  head_date: z.preprocess(unsetWhenNull, text.nullable().default(null)),
 });
 
 /** A todo item as `setChatTodos` writes it; a status or priority left out reads as empty. */

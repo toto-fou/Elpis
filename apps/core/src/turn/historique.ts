@@ -472,9 +472,13 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
         if (hr === "assistant" && Array.isArray(toolCallsOf(h))) e["tool_calls"] = h["tool_calls"];
         if (hr === "assistant" && nonEmptyText(h["reasoning_content"]))
           e["reasoning_content"] = h["reasoning_content"];
+        if (hr === "assistant" && h["_anthropic_thinking"])
+          e["_anthropic_thinking"] = h["_anthropic_thinking"];
         appels.noter(h);
         if (hr === "tool" && resultId(h) !== null) {
           e["tool_call_id"] = h["tool_call_id"];
+          if (nonEmptyText(h["harness_status"]) && typeof e["content"] === "string")
+            e["content"] = mergeUserSuffix(e["content"], h["harness_status"]);
           if (pruned.size) {
             const cle = pruneKey(h);
             if (cle !== null && pruned.has(cle)) e["content"] = appels.marqueur(h);

@@ -16,6 +16,7 @@ import { contenuElide } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
+import { currentTarget } from "../llm/cible";
 import { toolPolicy } from "../tools/categories";
 import { BUDGET } from "./budget";
 import {
@@ -390,6 +391,18 @@ function choisirSorties(
   return pris.length && gain >= minGain ? pris : [];
 }
 
+/** The Claude API bills a changed prefix again, and drops the thinking after it: its history is rewritten rarely, and much at once. */
+function paidPrefix(): boolean {
+  return currentTarget().wire === "anthropic";
+}
+
+const PRUNE_FROM_RATIO = 0.8;
+
+/** Pruning may run: at once on a local engine, near the compaction threshold on the Claude API. */
+export function pruneDue(promptTokens: number, triggerTokens: number): boolean {
+  return !paidPrefix() || promptTokens >= triggerTokens * PRUNE_FROM_RATIO;
+}
+
 /** Sélection des sorties d'outils et des arguments d'écriture à marquer (unités tokens, 2 derniers tours et sorties protégées exclus). */
 export async function selectPruneKeys(
   workingMessages: readonly unknown[],
@@ -397,17 +410,19 @@ export async function selectPruneKeys(
     ctxSize: number | null | undefined;
     modelId?: string | null;
     alreadyMarked?: Iterable<string> | null;
+    /** Compaction threshold: on the Claude API, what is kept and the least gain are shares of it. */
+    triggerTokens?: number;
     signal?: AbortSignal | undefined;
   },
 ): Promise<string[]> {
-  const ctxSize = options.ctxSize;
+  const ctxSize = (paidPrefix() && options.triggerTokens) || options.ctxSize;
   if (!ctxSize || ctxSize <= 0 || !workingMessages.length) return [];
   const marked = versEnsemble(options.alreadyMarked);
   if (config.PRUNE_ENABLED === false) return [];
   let protect = config.PRUNE_PROTECT_TOKENS;
   let minGain = config.PRUNE_MIN_TOKENS;
   if (protect <= 0) protect = Math.trunc(ctxSize * 0.2);
-  if (minGain <= 0) minGain = Math.min(20_000, Math.trunc(ctxSize * 0.1));
+  if (minGain <= 0) minGain = Math.min(paidPrefix() ? Infinity : 20_000, Math.trunc(ctxSize * 0.1));
 
   const turnIdx: number[] = [];
   let turns = 0;
@@ -531,23 +546,38 @@ function appelsAEliderDe(
 
 const VISION_FRAME_PLACEHOLDER = "[previous image elided to save context — look at it again if you need it]";
 
-function porteImage(m: unknown): boolean {
-  const parts = contentParts(m);
-  if (parts === null) return false;
-  for (const p of parts) if (isImageUrlPart(p)) return true;
-  return false;
+function imagesOf(m: unknown): number {
+  return contentParts(m)?.filter(isImageUrlPart).length ?? 0;
 }
 
 /** Images gardées par la boucle : élaguées au-delà de `VISION_SEUIL`, jusqu'à `VISION_KEEP` (le préfixe ne bouge qu'une capture sur quatre). */
 export const VISION_KEEP = 2;
 export const VISION_SEUIL = 5;
+/** On the Claude API; above 20 images per request, it also refuses the large ones. */
+const VISION_SEUIL_CLAUDE = 16;
 
-/** Copie où, au-delà de `seuil` images, seules les `keep` dernières restent ; les plus anciennes deviennent un court texte. */
+/** Images beyond which the loop clears the oldest, for the current engine. */
+export function visionLimit(): number {
+  return paidPrefix() ? VISION_SEUIL_CLAUDE : VISION_SEUIL;
+}
+
+/** Copy where, beyond `seuil` images, only the last `keep` stay and the older ones become a short text. Cleared by fixed steps: a longer replayed history keeps the same prefix. */
 export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep): unknown[] {
-  const imgIdx: number[] = [];
-  for (let i = 0; i < messages.length; i++) if (porteImage(messages[i])) imgIdx.push(i);
-  if (imgIdx.length <= Math.max(0, keep, seuil)) return messages;
-  const toStrip = new Set(keep <= 0 ? imgIdx : imgIdx.slice(0, -keep));
+  const limit = Math.max(0, keep, seuil);
+  const kept0 = Math.max(0, keep);
+  const counts = messages.map(imagesOf);
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (total <= limit) return messages;
+  const step = limit + 1 - kept0;
+  let excess = Math.floor((total - kept0) / step) * step;
+  const imgIdx = [...counts.keys()].filter((i) => counts[i]! > 0);
+  const toStrip = new Set<number>();
+  for (const i of imgIdx.slice(0, imgIdx.length - kept0)) {
+    if (excess <= 0) break;
+    toStrip.add(i);
+    excess -= counts[i]!;
+  }
+  if (!toStrip.size) return messages;
   return messages.map((m, i) => {
     if (!toStrip.has(i)) return m;
     const parts = contentParts(m);
@@ -569,7 +599,7 @@ export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep
 /** Balises que seul le harnais écrit (jalons, brief, règles et messages du parent d'un enfant, annonces, tâches ouvertes, événements de job et de routine, bloc `<task>`, notes de sites, mémoire) rendues inertes dans un texte tiers. */
 export function neutraliserBalisesHarnais(texte: string): string {
   return texte.replace(
-    /<(\/?\s*(?:harness_status|task_context|interrupted_subagents|todo_status|job_event|routine_event|subagent_rules|parent_instruction|ax_site_notes|memory_recall|memory_update|task(?:_meta|_result)?))(?=[\s>/]|$)/giu,
+    /<(\/?\s*(?:harness_status|task_context|interrupted_subagents|todo_status|job_event|routine_event|subagent_rules|parent_instruction|ax_site_notes|memory_recall|memory_update|date_update|task(?:_meta|_result)?))(?=[\s>/]|$)/giu,
     "&lt;$1",
   );
 }
@@ -942,7 +972,7 @@ interface OptionsFit {
 export async function fitContext(workingMessages: unknown[], options: OptionsFit): Promise<unknown[]> {
   const { ctxSize, statsOut } = options;
   let out = applyPruneMarks(workingMessages, options.pruneKeys);
-  out = pruneOldVisionFrames(out, options.visionKeep ?? VISION_KEEP, options.visionKeep ?? VISION_SEUIL);
+  out = pruneOldVisionFrames(out, options.visionKeep ?? VISION_KEEP, options.visionKeep ?? visionLimit());
   if (statsOut) {
     statsOut["fastpath"] = false;
     statsOut["dropped"] = 0;

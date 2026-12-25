@@ -882,6 +882,7 @@
     "editor_disabled": "L'éditeur est désactivé dans les réglages",
     "not_in_sandbox": "Fichier introuvable dans la sandbox : {{path}}",
     "terminal_unavailable": "Terminal indisponible",
+    "unsafe_name": "Nom avec des caractères de contrôle : renommez-le d'abord",
     "enable_preview": "Activez l'aperçu Web dans les réglages",
     "no_run_command": "Aucune commande d'exécution pour .{{ext}}"
   },

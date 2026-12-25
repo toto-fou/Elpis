@@ -135,7 +135,7 @@ chromium-headless-shell`, or `PLAYWRIGHT_BROWSERS_PATH`). Three cases that reach
 with `BROWSER_SERVICE_LIVE=1`. The end-to-end run of the browser in a real
 sandbox (`apps/toolhost/test/browser-sandbox-e2e.test.ts`: container, service, secret
 relay, core) runs only with `ELPIS_TEST_SANDBOX_BROWSER=1` (Docker, image
-`elpis/sandbox:1.8.0`, headless shell).
+`elpis/sandbox:1.8.1`, headless shell).
 
 ## Help clips
 

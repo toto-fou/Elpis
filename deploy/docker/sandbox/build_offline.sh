@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # ─────────────────────────────────────────────────────────────────────
-#  build_offline.sh — Build de elpis/sandbox:1.8.0 (base 1.7.0 de ce dossier,
+#  build_offline.sh — Build de elpis/sandbox:1.8.1 (base 1.7.1 de ce dossier,
 #  puis la couche du navigateur de deploy/docker/sandbox-browser/)
 #
 #  Deux modes :
@@ -37,10 +37,10 @@
 # ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-IMAGE="elpis/sandbox:1.8.0"
+IMAGE="elpis/sandbox:1.8.1"
 # Base construite par le Dockerfile de ce dossier ; la couche du navigateur (../sandbox-browser) en dérive.
-BASE_IMAGE="elpis/sandbox:1.7.0"
-ARCHIVE="elpis-sandbox-1.8.0.tar.gz"
+BASE_IMAGE="elpis/sandbox:1.7.1"
+ARCHIVE="elpis-sandbox-1.8.1.tar.gz"
 # Version mikefarah de yq (Go binary, ~5 MB). Bumper si une CVE sort.
 YQ_VERSION="v4.44.3"
 # Binaires DX / DB vendorisés en 1.5.0 (Go/Rust statiques). Bumper au besoin.
@@ -214,7 +214,7 @@ mkdir -p build_assets/wheels
 
 cat > build_assets/requirements.txt << 'REQEOF'
 # ════════════════════════════════════════════════════════════════════
-#  requirements.txt — elpis/sandbox:1.7.0
+#  requirements.txt — elpis/sandbox:1.7.1
 #  Tout est wheel-able en cp311 / manylinux (compilé par build_offline.sh).
 # ════════════════════════════════════════════════════════════════════
 

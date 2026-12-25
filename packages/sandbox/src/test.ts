@@ -53,7 +53,7 @@ case "$1" in
     [ -f "$d/$n.run" ] || { echo "Error: No such container: $n" >&2; exit 1; }
     case "$*" in
       *NetworkSettings*) echo "172.17.0.9 " ;;
-      *) echo "0123456789abcdef0123|/$n|true|elpis/sandbox:1.8.0|2026-10-10T00:00:00Z" ;;
+      *) echo "0123456789abcdef0123|/$n|true|elpis/sandbox:1.8.1|2026-10-10T00:00:00Z" ;;
     esac
     exit 0 ;;
   inspect)
@@ -67,7 +67,7 @@ case "$1" in
         ag=$(sed -n 's/^elpis.agent=//p' "$d/$n.run"); nav=$(sed -n 's/^elpis.browser=//p' "$d/$n.run")
         en=$(sed -n 's/^elpis.entry=//p' "$d/$n.run")
         du=$(sed -n 's/^elpis.durci=//p' "$d/$n.run")
-        echo "$net|$spec|elpis/sandbox:1.8.0|$ag|$en|$du|$nav" ;;
+        echo "$net|$spec|elpis/sandbox:1.8.1|$ag|$en|$du|$nav" ;;
       *State.Status*) echo "running|0" ;;
       *ExitCode*) echo "0|false" ;;
       *) echo "" ;;

@@ -171,13 +171,14 @@ version:
 - The tools' and editor's Git runs in the sandbox; its network operations go
   through the host relay, over `https` or `http` only (no more `ssh` or
   `git://`).
-- The sandbox image becomes `elpis/sandbox:1.7.0`, **mandatory**:
+- The sandbox image becomes `elpis/sandbox:1.8.1`, **mandatory**:
   `./elpis upgrade` loads or builds it; otherwise `./install.sh --sandbox
   build`, or `deploy/docker/sandbox/load_image.sh <archive>` offline. As long
   as it is missing, existing containers are not recreated and, without the new
   image's agent, the sandboxes' files, editor and Git are unavailable (explicit
   message); only the terminal and command execution still work. They are
-  recreated on first use once the image is present.
+  recreated on first use once the image is present. The image no longer has
+  LibreOffice (`soffice`).
 - Sandbox containers are recreated on first use: whatever had been installed
   outside `/work` is lost.
 - They keep only the capabilities they need: without `NET_RAW`, `ping` works,

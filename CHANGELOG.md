@@ -6,6 +6,21 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.18 — 2026-12-25
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.**
+
+### Added
+
+- **Cache figures**: the log of each call gives its prompt, cache read and cache write; Claude calls join the LLM traffic log.
+
+### Changed
+
+- **Claude API**: a new question reads back the cached conversation instead of paying for it again. Signed thinking goes back from one question to the next and when a sub-agent resumes, tools keep one order, and old outputs are cleared later, from 80 % of the compaction threshold.
+- **Every engine**: less of the conversation is read again. The system prompt keeps one date for the whole conversation, status lines are replayed as sent, and images are cleared by fixed steps.
+
 ## 0.4.17 — 2026-12-25
 
 ### Upgrading

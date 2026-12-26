@@ -315,12 +315,9 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     pickerConnectors.value = sharedConns.concat(own);
     builtinAllowed.value = o["builtin_allowed"] !== false;
     canManageModels.value = o["can_manage_models"] !== false;
+    // At the first read only: afterwards, the stored choice may be the one of another tab.
+    if (!connectorsLoaded.value) restoreConnector();
     connectorsLoaded.value = true;
-    try {
-      restoreConnector();
-    } catch (err) {
-      log.debug("[chat] stored connector unreadable", err);
-    }
     const chosen = chosenConnector();
     if (chosen && !pickerConnectors.value.some((c) => String(c.id) === String(chosen))) {
       chooseConnector("");

@@ -275,29 +275,42 @@ The files you mentioned recently come first, under **Récents** (Recent). You ca
 
 [Typing / to open the commands, filter them, then choose one](media/aide/chat-commandes.webm)
 
-1. Type `/` at the very start of the composer: the **Commandes** (Commands) menu opens. In the middle of a sentence, after a space, `/` also opens the menu: a chosen skill is pinned and your text stays in place.
-2. Type the first letters to filter.
-3. Choose with `↑` and `↓`, confirm with `Tab` or `Enter`, or click. `Esc` closes the menu without erasing what you typed.
+1. Type `/` in the composer, at the start of the message or after a space: the **Commandes** (Commands) menu opens.
+2. Type what you are looking for. The menu finds the commands, and directly the settings pages, your skills, your prompts and your templates: `/appearance` offers the **Apparence** (Appearance) page.
+3. Choose with `↑` and `↓`, then confirm with `Enter`, or click. `Tab` completes the command without running it, `Esc` closes the menu.
+
+In the middle of a message, the menu only offers what has a name or a title starting with the word you type: a path such as `/var/log` stays text.
+
+A command followed by an arrow opens a list, which filters the same way. `Backspace` goes back to the commands.
+
+In a list with boxes (skills, secrets, tools), `Space` or a click ticks and the list stays open; `Enter` confirms and closes it. If you ticked nothing, `Enter` takes the highlighted row.
+
+A message that starts with a complete command runs it when you send, even if you closed the menu. Any other text leaves as typed.
 
 | Command | Effect |
 |---|---|
-| `/agents` | Turns subagents on or off (`on`, `off`), or opens their page (`open`) |
-| `/compact` | Summarizes the beginning of the conversation to free up space |
-| `/help` | Opens this help |
-| `/jobs` | Opens the activity list (`/jobs all` counts the tasks of your whole account, `/jobs stop` stops one) |
-| `/memory` | Opens the long-term memory |
-| `/plan` | Turns plan mode on or off (`/plan on`, `/plan off`) |
+| `/skills` | Pins one or more skills to the next message |
 | `/prompt` | Inserts a saved or received prompt |
-| `/routine` | Creates a routine with the assistant: `/routine` followed by your goal |
-| `/secret` | Secrets of the conversation: `/secret`, `attach`, `detach` |
-| `/settings` | Opens the settings, on a specific tab if you name it |
-| `/skills` | Browses your skills and pins one to the next message |
 | `/template` | Inserts a prompt template, after you fill in its fields |
+| `/plan` | Turns plan mode on or off; followed by your request, sends it in plan mode |
+| `/model` | Changes the model |
+| `/effort` | Sets the model's reasoning effort |
+| `/secret` | Attaches secrets to the conversation, or detaches them |
+| `/mcp` | Chooses the tools of the conversation |
+| `/agents` | Turns subagents on or off (`on`, `off`), or opens their page (`open`) |
+| `/jobs` | Lists the background tasks and stops them |
+| `/compact` | Summarizes the beginning of the conversation to free up space |
+| `/new` | Starts a new conversation |
+| `/export` | Downloads the conversation as Markdown, JSON, text or PDF |
+| `/settings` | Opens the settings, on a specific page if you name it |
+| `/memory` | Opens the long-term memory |
 | `/usage` | Opens the tracking of your consumption |
+| `/routine` | Opens your routines; followed by your goal, creates one with the assistant |
+| `/help` | Opens this help |
 
-The menu shows only the commands available to you: `/secret` and `/agents` depend on what the administrator has opened. A grayed-out command cannot be used at this moment: `/compact` needs a conversation that has already started, and several commands wait for the answer in progress to finish.
+The menu shows only the commands available to you: `/agents` depends on what the administrator has opened, `/mcp` on the **MCP** module of your settings. A grayed-out command cannot be used at this moment and says why: `/compact` and `/export` need a conversation that has already started, and several commands wait for the answer in progress to finish.
 
-For details: [Subagents](#subagents), [The conversation context](#the-conversation-context), [When the assistant acts](#when-the-assistant-acts), [Memory](#memory), [Prompts](#prompts), [Routines](#routines), [Secrets and Git accounts](#secrets-and-git-accounts), [Skills](#skills).
+For details: [Models and providers](#models-and-providers), [Tools and the MCP panel](#tools-and-the-mcp-panel), [Subagents](#subagents), [The conversation context](#the-conversation-context), [When the assistant acts](#when-the-assistant-acts), [Memory](#memory), [Prompts](#prompts), [Routines](#routines), [Secrets and Git accounts](#secrets-and-git-accounts), [Skills](#skills).
 
 ### The line under an answer
 
@@ -336,9 +349,9 @@ On a long task, the assistant announces its steps between two tools ("Je lance l
 - **Correct rather than repeat.** A badly asked question is better fixed with **Éditer et renvoyer** than with a second message: the conversation stays short and the assistant is not influenced by its first answer.
 - **Regenerate to compare.** **Régénérer la réponse** gives another wording. Change the model first if you want a second opinion. See [Models and providers](#models-and-providers).
 - **Cut a useless reasoning short** with **Répondre maintenant**, rather than stopping and restarting.
-- **The + menu leads to the same functions as the commands**, with their name next to them: **Skills** (`/skills`), **Prompts** (`/prompt`), **Templates** (`/template`), **Mode plan** (`/plan`), **Compacter** (Compact, `/compact`).
-- **A command accepts specifics.** `/settings chat` opens the **Chat** tab of the settings directly; type a space after the command to see the possible values.
-- **No command by that name?** The menu switches to your skills: type `/` followed by the start of a skill name to pin it. And a message that starts with `/` without matching anything is simply sent to the assistant.
+- **The + menu leads to the same functions as the commands**, with their name next to them: **Skills** (`/skills`), **Prompts** (`/prompt`), **Templates** (`/template`), **Mode plan** (`/plan`), **Compacter** (Compact, `/compact`). **Toutes les commandes** (All commands), at the bottom, opens their menu.
+- **A command accepts specifics.** `/settings chat` opens the **Chat** page of the settings directly; type a space after the command to see the possible values.
+- **Search by name, without the command.** `/` followed by the start of a skill name pins it, `/` followed by a word of a prompt's title inserts it. A message that starts with `/` without matching anything is sent to the assistant as it is.
 - **`@` followed by a piece of a path** is faster than searching the list: `@docs/` keeps only that folder.
 - **Keep your good questions.** The bookmark on a message saves it; `/prompt` brings it back in any conversation.
 - **Set what is displayed** (reasoning, measurements under the answers, thread density) in Paramètres › **Chat** › **Affichage**: see [Appearance](#appearance).
@@ -425,6 +438,7 @@ Plan mode has a piece of work prepared without touching anything. The assistant 
 
 What to know:
 
+- `/plan` followed by your request turns the mode on and sends it in one go.
 - To give it up, click the chip's cross or type `/plan off`. `/plan on` turns it on without the risk of toggling it off.
 - The mode cannot be changed while an answer is being written.
 - On a blank chat, it is first armed: "Mode plan armé — la conversation démarrera sans outils d'écriture." (Plan mode armed — the conversation will start without writing tools).
@@ -437,11 +451,12 @@ What to know:
 A long command (a test suite, a development server) can run as a background task in your sandbox, your isolated workspace. The assistant starts it, hands control back to you, and resumes when it ends.
 
 1. In the answer, the line "Lance la commande" (Starts the command) records the launch. The task's name opens its log in the editor.
-2. Above the composer, on the left, a tab sums up the activity: "1 en cours" (1 running). Click it, or type `/jobs`.
+2. Above the composer, on the left, a tab sums up the activity: "1 en cours" (1 running). Click it.
 3. The activity list shows the agents and commands of the turn, and what still runs from an earlier turn: what is running first, then what has ended. The eye opens a task's log, **Arrêter** (Stop) stops it, **Tout arrêter** (Stop all) stops everything that runs.
 
 What to know:
 
+- `/jobs` lists the tasks without leaving the composer: those of the conversation, then those of your other conversations. `Enter` on a task, then `Enter` again to confirm, stops it.
 - While it waits for a task, the assistant ends its answer with "En attente de « tests » · 0 min 02 s" (Waiting for "tests"). When the task ends, it resumes by itself and continues the same answer.
 - If the task fails, a message "« tests » s'est arrêté : code 1" ("tests" stopped: code 1) offers **Aller au message** (Go to the message).
 - A task that you stop does not wake the assistant.
@@ -536,8 +551,8 @@ The assistant chooses among about thirty types: bars, lines, pies, funnel, Gantt
 
 ### Getting the most out of it
 
-- For delicate work, ask for a plan first with `/plan`, read it over, then answer "vas-y" (go ahead): that message runs with all the tools.
-- `/jobs all` lists the background tasks of the whole account. `/jobs stop all` stops those of the conversation, `/jobs stop` followed by an identifier stops one.
+- For delicate work, ask for a plan first: type `/plan`, then your request. Read it over, then answer "vas-y" (go ahead): that message runs with all the tools.
+- `/jobs` followed by a few letters finds a background task, even one started from another conversation.
 - To see each step without unfolding anything, switch the **Déroulé** to **Chronologie** or **Journal**.
 - When an answer was slow to come, **Détails** shows where the time went.
 - If a long piece of work stops on "Budget de tours atteint" (Turn budget reached), click **Reprendre** (Resume) in the banner; for next time, raise **Tours d'outils** (Tool turns) (model menu › **Paramètres de génération…**, Generation settings). The same button follows other stops, such as "Budget de temps atteint" (Time budget reached).
@@ -706,7 +721,7 @@ What to know:
 
 [Opening the Conversation menu and choosing an export format](media/aide/conversations-exporter.webm)
 
-1. Open the **Conversation** menu, then click **Exporter**.
+1. Open the **Conversation** menu, then click **Exporter**. Or type `/export` in the composer.
 2. Choose **Markdown**, **JSON**, **Texte brut** (Plain text) or **PDF**.
 
 The first three formats download a file. **PDF** opens a printable version in a new tab and starts printing: choose saving as PDF in your browser's window.
@@ -936,6 +951,7 @@ Good to know:
 - To let the assistant read without changing anything, keep **Fichiers** and clear `write_file`, `edit_file` and `manage_files` in its tool list.
 - The settings follow the conversation. Keep one "read-only" conversation to explore a project and another, with **Terminal** and **Git**, to change it.
 - **Contrôle d'écran**: once the category is on, the **Cible** (Target) list chooses the machine to drive.
+- `/mcp`, in the composer, ticks or clears a category or a server without opening the panel.
 - In the **Serveurs MCP** window, the **Rechercher** (Search) field filters the list, and the `↑` and `↓` arrows move from one server to the next.
 - Turning off **Afficher dans le panneau** removes a server from the panel without deleting it.
 - A [routine](#routines) chooses its own tools, in its **Outils** tab: the tools of your conversations do not apply to it.
@@ -1302,9 +1318,11 @@ A **skill** is a procedure written in Markdown: *how* to do something concrete w
 ### The essentials
 
 1. In the composer, type `/skills`, then press `Enter`.
-2. Choose a skill from the list. A few letters are enough to filter it.
-3. The skill appears as a badge above the input.
+2. Choose a skill and press `Enter`. To take several, tick them with `Space`, then confirm with `Enter`. A few letters are enough to filter the list.
+3. Each pinned skill appears as a badge above the input.
 4. Write your request and send: the assistant receives the procedure with your message.
+
+If you know its name, `/` followed by the first letters of the skill is enough.
 
 The pin applies to **the next message** only. The cross on the badge removes it before sending.
 
@@ -1455,7 +1473,7 @@ A prompt is always **inserted, never sent**: you reread, you complete, then you 
 
 Three paths lead to your prompts:
 
-- **`/prompt`** lists your prompts and those you have received. Type a few letters to filter on title and content. The chosen prompt replaces what is in the input.
+- **`/prompt`** lists your prompts and those you have received. Type a few letters to filter on title and content. The chosen prompt takes the place of the command; the rest of your message does not move.
 - **The + button of the composer**, then **Prompts** under **Insérer** (Insert). The chosen prompt is added after what you have already written.
 - Paramètres (Settings) › **Prompts** shows the full list, with the date saved.
 
@@ -1486,7 +1504,7 @@ In this panel, the trash can of a share deletes it, **Sélectionner** (Select) l
 
 ### Getting the most out of it
 
-- To complete a text already started, go through **+** › **Prompts**: the prompt is added after it. `/prompt` replaces the content of the input.
+- To complete a text already started, type `/prompt` where you want it, after a space: the prompt is inserted there. **+** › **Prompts** adds it after the text.
 - Save a message right after a reply that suited you: the bookmark keeps the request as you sent it.
 - As soon as part of a prompt changes with each use, make it a template with **En faire un template** and replace that part with a variable. See [Templates](#templates).
 - A prompt says **what** to ask. To teach the assistant **how** to do a task, write a skill instead: see [Skills](#skills).
@@ -1680,7 +1698,7 @@ Your administrator can require a minimum length and certain characters. If you h
 
 ### Getting the most out of it
 
-- Type `/settings` in the chat composer to open the Settings without leaving the keyboard. Add a space: the list offers the tabs and the parts, for example **Comptes Git** or **Apparence**.
+- Type `/settings` in the chat composer to open the Settings without leaving the keyboard. Add a space: the list offers the pages and their parts. You can also type their name right away: `/appearance`, `/git`.
 - A change made by mistake can be undone right away: click **Annuler** in the **Enregistré** message.
 - The window reopens on the last part you viewed in each tab.
 - The search understands the intent, not only the label: `photo` leads to **Profil**, `consommation` (consumption) to **Utilisation**, `git` to **Secrets**.
@@ -1767,7 +1785,7 @@ The **Apparence** tab has two other parts.
 - If your workstation reduces animations but you like to see panels slide, choose **Complètes**: the setting applies only to the application.
 - You can work in light mode with a dark editor: turn on **Thème sombre** in Settings › **Apparence** › **Allure de l'éditeur**.
 - Trying costs nothing: change skin, look, then click **Annuler** in the **Enregistré** message to get the previous one back.
-- Type `/settings` in the composer and choose **Apparence** to arrive here from the chat.
+- Type `/appearance` in the composer to arrive here from the chat.
 
 ## Secrets and Git accounts
 <!-- aide: secrets -->
@@ -1814,15 +1832,14 @@ Two settings deserve a look. **TLS**: **strict** requires a valid certificate; *
 
 The assistant only uses a secret in the conversations where you have attached it.
 
-1. In the composer, type `/secret` then a space.
-2. Choose **attach**, then the secret in the **Secrets à attacher** (Secrets to attach) list.
+1. In the composer, type `/secret`, then press `Enter`.
+2. Choose the secret and press `Enter`. To attach several, tick them with `Space`, then confirm with `Enter`.
 3. A `secret:intranet-rh` chip appears above the composer.
 4. Ask for your task: "Connecte-toi à l'intranet RH et relève mon solde de congés" (Log in to the HR intranet and read my leave balance).
 
 The assistant opens the site in its browser and logs in with the secret, without knowing the value.
 
-- To detach, click the cross on the chip, or type `/secret detach` followed by the name. `/secret detach --all` detaches everything.
-- `/secret` alone lists the attached secrets and the available ones.
+- To detach, click the cross on the chip, or clear the secret with `Space` in the `/secret` list. **Tout détacher** (Detach all), at the bottom of that list, removes them all.
 - Only the **web-login** and **http-auth** types can be attached, ten at most per conversation.
 
 ### Git accounts
@@ -1855,10 +1872,10 @@ What you need to know:
 - Paste the full address of a page into **Sites**: it is reduced by itself to the site's address.
 - When a password changes, use rotation rather than recreating the secret: its name and its conversations stay.
 - Hover over a secret's name: the tooltip summarizes the login, the TLS setting, the version, the number of uses and the last one.
-- `/secret attach` accepts several names in a row. The list completes as you type.
+- `/secret` followed by a few letters filters the list on the name and the site address.
 - On a new chat, attach the secret before writing: it goes with your first message.
 - Tick **routines** on the secrets that a scheduled routine must use without you.
-- Type `/settings` in the composer and choose **Comptes Git** to open this part directly.
+- Type `/git` in the composer to open this part directly.
 - Give a broad token to your personal account and a token limited to the sensitive organization: the most specific one wins, with nothing to choose at each repository.
 
 ### How it works
@@ -1905,6 +1922,8 @@ A model that reasons gives better answers to hard questions, but takes longer. Y
 3. Choose a level in **Effort de réflexion** (Reasoning effort): **Auto**, **low**, **medium**, **high**.
 
 The chosen level is shown to the right of **Réflexion**. The levels offered are the ones the model accepts: some models offer others (**none**, **minimal**, **xhigh**, **max**), and the **Réflexion** row does not exist for a model that does not adjust its effort. **Auto** lets the model decide.
+
+A local model only gives its levels once it is loaded: the **Réflexion** row and the `/effort` command offer them from then on, even during an answer.
 
 During the answer, you follow the reasoning and you can cut it short with **Répondre maintenant** (Answer now). See [The chat](#the-chat).
 
@@ -1968,6 +1987,7 @@ Good to know:
 - **Raise the effort for a hard question, lower it for a simple task.** **high** improves long chains of reasoning; **low** makes answers faster.
 - **Ask for a second opinion.** Change the model, then click **Régénérer la réponse** (Regenerate the answer) under the last answer: the same question is put to the new model.
 - **Many models?** Beyond six, a **Chercher un modèle** (Search for a model) field appears at the top of the list. It searches the model name and the server name.
+- **Change the model without leaving the composer.** `/model` followed by a few letters finds a model, `/effort` sets its reasoning effort.
 - **Everything works from the keyboard.** In the list, `↑` and `↓` move from one model to another, `Enter` chooses, `→` opens the model's actions or the **Réflexion** menu, `Esc` closes.
 - **A model that is Disponible but not Chargé** will answer after a loading time. If you have the right, **Charger** prepares it while you write.
 
@@ -2001,12 +2021,13 @@ These keys work everywhere in the application.
 |---|---|
 | `Enter` | Send. During an answer, `Enter` inserts a line break: send once the answer is finished |
 | `Shift+Enter` | Insert a line break |
-| `/` at the start of the input | Open the command menu |
+| `/` at the start of the input or after a space | Open the command menu |
 | `@` | Choose a file from the sandbox |
 | `↑` `↓` | Move through the `/` command menu or the `@` file list |
 | `Enter` | Confirm the chosen line |
-| `Tab` | Confirm the chosen command (`/` menu) |
-| `Esc` | Close the menu without clearing the input |
+| `Space` | Tick or untick a box of the `/` menu; the list stays open |
+| `Tab` | Complete the chosen line without running it (`/` menu) |
+| `Esc` | Close the menu. In the list of a command, the command is cleared; the rest of the message stays |
 
 ### In the conversation
 

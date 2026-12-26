@@ -157,7 +157,9 @@ function readParams(raw: unknown): ParametersData | null {
   out.model_id = typeof raw["model_id"] === "string" ? raw["model_id"] : null;
   out.degraded = bool(raw["degraded"]) ?? undefined;
   out.supports_thinking = bool(raw["supports_thinking"]) ?? null;
-  out.supports_reasoning_effort = bool(raw["supports_reasoning_effort"]) ?? null;
+  const effort = bool(raw["supports_reasoning_effort"]) ?? null;
+  // A refusal without the model's properties only says that they could not be read.
+  out.supports_reasoning_effort = effort === false && raw["props_unavailable"] === true ? null : effort;
   out.reasoning_effort_values = Array.isArray(effortList)
     ? effortList.filter((e): e is string => typeof e === "string")
     : [];
@@ -228,6 +230,8 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
   const samplingOverride: Ref<SamplingOverride> = ref(emptyOverride());
   const effectiveParamsData: Ref<ParametersData | null> = ref(null);
   const effectiveParamsLoading = ref(false);
+  /** Effort levels last read for each model: an engine only gives them while the model is loaded. */
+  const knownEfforts = new Map<string, string[]>();
   /** « Limit » chosen: the field stays shown while it is emptied to retype a value. */
   const limitChosen = ref(false);
 
@@ -333,16 +337,23 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
     return !Array.isArray(activeModelIds.value) || !activeModelIds.value.includes(id);
   }
 
+  const engineOf = (): string => (viaConnector() && meta()?.key) || "";
+  let lastRead = 0;
+  /** Reads in a row that left the effort of a loaded model unknown. */
+  let missed = 0;
+  /** Reads what a model offers; an answer overtaken by another read is dropped. */
   async function loadEffectiveParams(modelId?: string | null): Promise<void> {
     const id = modelId || selectedModel.value;
+    const read = ++lastRead;
     if (!id) {
       effectiveParamsData.value = null;
+      effectiveParamsLoading.value = false;
       return;
     }
     const degraded = isDegradedFor(id);
+    const engineKey = engineOf();
     effectiveParamsLoading.value = true;
     try {
-      const engineKey = viaConnector() && meta() ? (meta()?.key ?? "") : "";
       const r = await ctx.http.request(
         `/api/llm/models/${encodeURIComponent(id)}/effective-params?task=chat` +
           (degraded ? "&degraded=1" : "") +
@@ -350,15 +361,19 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
         {},
         { schema: z.unknown() },
       );
+      if (read !== lastRead) return;
       const parsed = r.type === "ok" ? readParams(r.value) : null;
+      missed = !degraded && (parsed?.supports_reasoning_effort ?? null) === null ? missed + 1 : 0;
       if (parsed) {
+        if (parsed.supports_reasoning_effort)
+          knownEfforts.set(`${engineKey}|${id}`, parsed.reasoning_effort_values ?? []);
         effectiveParamsData.value = parsed;
         applyDefaults(parsed);
       } else {
         effectiveParamsData.value = degradedFallback(id);
       }
     } finally {
-      effectiveParamsLoading.value = false;
+      if (read === lastRead) effectiveParamsLoading.value = false;
     }
   }
 
@@ -413,13 +428,13 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
   }
 
   let lastLoad = "";
-  /** Loads the selected model's parameters, once per model, engine and mode (degraded or full). */
+  /** Loads the selected model's parameters, once per model, engine and mode (degraded or full); a loaded model that was not read is asked again, five times at most. */
   function loadIfNew(): void {
     const m = selectedModel.value;
     if (!m) return;
-    const engine = viaConnector() && meta() ? (meta()?.key ?? "builtin") : "builtin";
-    const key = engine + "|" + m + "|" + (isDegradedFor(m) ? "deg" : "full");
-    if (lastLoad === key) return;
+    const key = engineOf() + "|" + m + "|" + (isDegradedFor(m) ? "deg" : "full");
+    if (lastLoad !== key) missed = 0;
+    else if (!missed || missed > 5) return;
     lastLoad = key;
     void loadEffectiveParams(m);
   }
@@ -467,9 +482,8 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
   // The server declares the effort only where it is known: llama.cpp props, vLLM and SGLang dialect, or a Claude model.
   const reasoningEffortValues = computed<string[]>(() => {
     const d = effectiveParamsData.value;
-    if (!d || !d.supports_reasoning_effort) return [];
-    if (d.model_id !== selectedModel.value) return [];
-    return Array.isArray(d.reasoning_effort_values) ? d.reasoning_effort_values : [];
+    if (d?.model_id !== selectedModel.value || d.supports_reasoning_effort === false) return [];
+    return knownEfforts.get(`${engineOf()}|${selectedModel.value}`) ?? [];
   });
   const showReasoningEffortMenu = ref(false);
   const toggleReasoningEffortMenu = (): void => {

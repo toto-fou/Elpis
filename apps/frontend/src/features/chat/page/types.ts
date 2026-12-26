@@ -4,7 +4,11 @@ import type { Secret } from "@elpis/contracts";
 
 import type { MoveTarget } from "../../projects/projects";
 import type { SurfaceChat } from "../core/chat";
+import type { Prompt, Skill } from "../composer/catalogue";
 import type { Attachment } from "../composer/composer";
+import type { SlashView } from "../composer/slash";
+import type { SlashCommand, SlashRow } from "../composer/slash-commands";
+import type { Template } from "../composer/templates";
 import type { CacheConversation } from "../core/formats";
 import type { ParametersData, SamplingOverride } from "../../settings/sampling";
 import type { SubAgentRun } from "../tools/types";
@@ -100,26 +104,6 @@ export interface Questionnaire {
   items: readonly QuestionAssistant[];
 }
 
-interface SlashEntry {
-  name?: string;
-  label?: string;
-  desc?: string;
-  icon?: string;
-  args?: readonly { label: string }[];
-  value?: string;
-  title?: string;
-  shared?: boolean;
-  domain?: string;
-  description?: string;
-  iconClass?: string;
-  index?: string;
-}
-
-interface PinnedSkill {
-  name: string;
-  description?: string;
-}
-
 interface SharedPrompt {
   id: string | number;
   title: string;
@@ -132,20 +116,15 @@ export interface ComposerDomain {
   readonly settings: PageSettings;
   readonly liveGen: unknown;
   readonly compressionState: CompressionState | null;
-  readonly showSlash: boolean;
-  readonly slashLevel: string;
-  readonly slashList: readonly SlashEntry[];
-  readonly slashIdx: number;
-  readonly slashRaw: { name?: string } | null;
-  readonly slashHeaderIcon: string;
-  readonly slashHeaderLabel: string;
-  readonly slashHeaderCmd: string;
-  selectSlash(item: SlashEntry): unknown;
-  slashSetIdx(i: number): void;
-  slashRowKey(item: SlashEntry, i: number): string;
-  slashRowTitle(item: SlashEntry): string;
-  slashCmdOk(item: SlashEntry): boolean;
-  promptPreview(item: SlashEntry): string;
+  /** Open "/" menu, `null` when it is closed. */
+  readonly slashView: SlashView | null;
+  /** Command of the "/" menu, whose list the "+" opens too. */
+  slashCommand(name: string): SlashCommand | undefined;
+  slashSelect(row: SlashRow): void;
+  /** `tick`: a box is ticked and its list stays open. */
+  slashChoose(row: SlashRow, tick?: "click"): unknown;
+  /** Opens the "/" menu at the caret. */
+  slashOpen(): void;
   readonly isStreaming: boolean;
   stopGeneration(): void;
   readonly conversationTooLong: boolean;
@@ -161,7 +140,8 @@ export interface ComposerDomain {
   askUserKeydown(e: KeyboardEvent): boolean;
   readonly askUserAnswered: number;
   reopenAskUser(): void;
-  pinnedSkills: readonly PinnedSkill[];
+  readonly pinnedSkills: readonly Skill[];
+  toggleSkill(skill: Skill): void;
   removePinnedSkill(name: string): void;
   showComposerPlus: boolean;
   showSharedPrompts: boolean;
@@ -192,34 +172,14 @@ export interface ComposerDomain {
   readonly planMode: boolean;
   setPlanMode(on: boolean): unknown;
   manualCompress(): unknown;
-  /** Catalogue of the "+", shared with the "/" menu: `null` until the list has been read. */
-  readonly catalogueSkills: readonly SkillCatalog[] | null;
-  readonly cataloguePrompts: readonly PromptCatalog[] | null;
-  readonly templatesAll: readonly TemplateCatalog[] | null;
+  /** Catalogue of the "+" and "/" menus: `null` until the list has been read. */
+  readonly catalogueSkills: readonly Skill[] | null;
+  readonly cataloguePrompts: readonly Prompt[] | null;
+  readonly templatesAll: readonly Template[] | null;
   preloadCatalogue(reload?: boolean): void;
-  openTemplate(template: TemplateCatalog): unknown;
+  openTemplate(template: Template): unknown;
   /** Opens the template form of Settings. */
   newTemplate(): void;
-}
-
-export interface SkillCatalog {
-  name: string;
-  description?: string;
-  domain?: string;
-}
-
-export interface PromptCatalog {
-  id: string | number;
-  title: string;
-  content: string;
-  /** Received as a share: the "+" lists only the account's own prompts. */
-  shared?: boolean;
-}
-
-export interface TemplateCatalog {
-  name: string;
-  title?: string;
-  content: string;
 }
 
 interface VisibleLoad {
@@ -292,8 +252,8 @@ export interface ModelsDomain {
   showModelManager: boolean;
   readonly selectedModel: string;
   readonly selectedModelLabel: string;
-  readonly selectedConnector: string | null;
-  readonly selectedEngineMeta: { label?: string; n_ctx?: number } | null;
+  readonly selectedConnector: string | number | null;
+  readonly selectedEngineMeta: { label?: string; n_ctx?: number; llamacpp?: boolean } | null;
   readonly builtinAllowed: boolean;
   readonly noEngineAllowed: boolean;
   readonly canManageModels: boolean;

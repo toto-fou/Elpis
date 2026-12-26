@@ -1,1091 +1,482 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/composer/slash.ts — composer "/" menu: command registry, skills, prompts, keyboard, send-time resolution. */
-import type * as Vue from "vue";
-import type { ComputedRef, Ref } from "vue";
-import { z } from "zod";
+/** apps/frontend/src/features/chat/composer/slash.ts — composer "/" menu: the command being typed, the rows it gives, the keyboard and the text it writes back. */
+import { computed, ref } from "vue";
+import type { Ref } from "vue";
 
-import { compareText } from "../../../platform/format";
-import type { HttpClient } from "../../../platform/http/client";
 import { t } from "../../../platform/i18n";
-import type { TextKey } from "../../../platform/i18n";
-
-import { LEGACY_TABS } from "../../settings/rail.ts";
-import type { JobsSlash } from "../jobs/jobs.ts";
-import { serverList } from "./server-list.ts";
-import type { CommandResult, ChatTemplates } from "./templates.ts";
 import { log } from "../../../platform/log";
+import { stripAccents } from "../../settings/rail.ts";
+import { createCommands, searchRows } from "./slash-commands.ts";
+import type { SlashCommand, SlashContext, SlashRow } from "./slash-commands.ts";
+import { closest, forgetTexts, oneMistake, rankFor, wordsOf } from "./slash-search.ts";
 
-interface EnvSlash {
-  chatId?: string | null;
-  isStreaming?: boolean;
-  planMode?: boolean;
-  [key: string]: unknown;
+/** Commands whose list is also searched from the first level, in the order of equal matches. */
+const DIRECT = ["settings", "skills", "template", "prompt"];
+
+interface SlashRefs {
+  readonly inputRef: Ref<HTMLTextAreaElement | null>;
+  readonly inputMessage: Ref<string>;
+  readonly showMentionDropdown: Ref<boolean>;
 }
 
-export interface ArgumentValue {
-  value: string;
-  label: string;
-  last?: boolean;
-  /** Row icon (Phosphor class) shown instead of the chevron. */
-  iconClass?: string;
-  /** Argument expected after the value, written in parentheses: `(name)`. */
-  index?: string;
-}
-
-interface SpecArgument {
-  name: string;
-  label: string;
-  readonly values: readonly ArgumentValue[];
-  /** Keeps the declared order (default value first) instead of sorting by name. */
-  readonly orderGiven?: boolean;
-  /** Values depending on the words already typed (take precedence over `values`). */
-  readonly valuesFor?: (before: readonly string[]) => readonly ArgumentValue[];
-  /** Header title of the values menu (default: the catalogue values header). */
-  readonly title?: (before: readonly string[]) => string;
-  /** The argument takes the rest of the line (a multi-word name): the choice replaces it all. */
-  readonly free?: boolean;
-}
-
-interface CommandSlash {
-  name: string;
-  label: string;
-  icon: string;
-  desc: string;
-  mode?: "skills" | "prompts";
-  args?: readonly SpecArgument[];
-  /** Arguments applied when the validated command is typed in full, without argument. */
-  bareArgs?: readonly string[];
-  /** Typed words are enough to run the command (otherwise: as many as there are arguments). */
-  complete?: (words: readonly string[]) => boolean;
-  when?: (env: EnvSlash) => boolean;
-  whenLabel?: string;
-  hidden?: (env: EnvSlash) => boolean;
-  run?: (args: readonly string[], raw: string) => Promise<CommandResult | null | undefined>;
-}
-
-export interface Skill {
-  name: string;
-  description?: string;
-  domain?: string;
-  tags?: readonly string[];
-}
-
-interface PromptSlash {
-  id: string | number;
-  title: string;
-  content: string;
-  shared: boolean;
-  from?: string;
-}
-
-interface SlashInput {
-  head: boolean;
-  name: string;
-  raw: string;
-  words: string[];
-  hasSpace: boolean;
-  trailing: boolean;
-  start: number;
-  end: number;
-}
-
-type Level = "commands" | "values" | "skills" | "prompts";
-type Row = CommandSlash | ArgumentValue | Skill | PromptSlash;
-
-interface RefsSlash {
-  inputRef: Ref<HTMLTextAreaElement | null>;
-  inputMessage: Ref<string>;
-  showMentionDropdown?: Ref<boolean>;
-  templates?: ChatTemplates | null;
-}
-
-/** ResolvedCommand `/secret`: secrets attached to the chat, sub-commands and menu names (features/secrets/chat.ts). */
-export interface SecretSlash {
-  available(): boolean;
-  values(before: readonly string[]): readonly ArgumentValue[];
-  refresh(): void;
-  launch(raw: string): Promise<CommandResult>;
-}
-
-/** ResolvedCommand `/agents`: Agents page; account sub-agents on or off. */
-export interface AgentsSlash {
-  available(): boolean;
-  active(): boolean;
-  open(): unknown;
-  toggle(on: boolean): Promise<unknown>;
-}
-
-export interface SlashContext {
-  readonly http: HttpClient;
+export interface SlashDeps {
   showToast(message: string, type?: string): void;
   readonly autoResize?: (() => void) | undefined;
-  readonly env?: EnvSlash;
-  manualCompress?: () => unknown;
-  openSettingsTab?: (tab: string | null) => unknown;
-  openHelp?: () => unknown;
-  setPlanMode?: (on: boolean) => unknown;
-  openAssistant?: (id: string, pre?: Record<string, string>) => unknown;
-  jobs?: JobsSlash;
-  secrets?: SecretSlash | null;
-  agents?: AgentsSlash | null;
+  /** What the commands act on; read at the first "/", once the chat is complete. */
+  slash(): SlashContext;
 }
 
-export interface ResolvedCommand {
-  cmd: CommandSlash;
-  raw: string;
-  args: string[];
+/** The "/" being typed: its place in the message and the text after it. */
+interface Typed {
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+  /** The command opens the message: the text after it can be its own. */
+  readonly leads: boolean;
+  /** The whole message when it was read: changed by anything but the keyboard, it is no longer being typed. */
+  readonly message: string;
 }
 
-export type SlashVueApi = Pick<typeof Vue, "ref" | "computed" | "nextTick">;
+/** What ticked a box: Space, or a click, after which the hands go back to the message. */
+type Tick = "key" | "click";
 
-export interface SlashMenuApi {
-  showSlash: ComputedRef<boolean>;
-  slashLevel: ComputedRef<Level>;
-  slashList: ComputedRef<readonly Row[]>;
-  slashIdx: Ref<number>;
-  slashRaw: Ref<SlashInput | null>;
-  pinnedSkills: Ref<Skill[]>;
-  /** Skills and prompts of the account, shared with the "+" menu (`null` before the first read). */
-  catalogueSkills: Ref<Skill[] | null>;
-  cataloguePrompts: Ref<PromptSlash[] | null>;
-  /** Reads skills, prompts and templates if older than 30 s, or always with `reload` (opening the "+" menu). */
-  preloadCatalogue(reload?: boolean): void;
-  selectSlash(item: Row | null | undefined): Promise<void>;
-  selectValue(v: ArgumentValue | null | undefined): Promise<void>;
-  selectSkill(skill: Skill | null | undefined): void;
-  selectPrompt(p: PromptSlash | null | undefined): void;
-  removePinnedSkill(name: string): void;
-  slashDismiss(): void;
-  slashSetIdx(i: number): void;
-  resetSlash(): void;
-  slashKeydown(e: KeyboardEvent): boolean;
-  onInput(): void;
-  slashResolve(text: string): ResolvedCommand | null;
-  slashRun(hit: ResolvedCommand | null | undefined): Promise<void>;
-  slashCmdOk(cmd: CommandSlash | null | undefined): boolean;
-  slashRowKey(item: Row | null | undefined, i: number): string;
-  promptPreview(p: PromptSlash | null | undefined): string;
-  slashRowTitle(item: Row | null | undefined): string;
-  slashHeaderIcon: ComputedRef<string>;
-  slashHeaderLabel: ComputedRef<string>;
-  /** ResolvedCommand written in the header: `/secret attach` when the menu lists a sub-command's values. */
-  slashHeaderCmd: ComputedRef<string>;
+interface Level {
+  /** Command whose list or typed text is shown; `null` on the first level. */
+  readonly command: SlashCommand | null;
+  /** Text after the command name, and what it searches once its verb is taken off. */
+  readonly filter: string;
+  readonly search: string;
+  /** `null` while the list is being read. */
+  readonly rows: readonly SlashRow[] | null;
+  readonly shown: boolean;
 }
 
-/** A choice row whose label is read, and translated, when the menu renders. */
-const choice = (value: string, key: TextKey, extra: Partial<ArgumentValue> = {}): ArgumentValue => ({
-  value,
-  ...extra,
-  get label() {
-    return t(key);
-  },
-});
-
-/** Real tabs of the Settings modal (ids expected by settingsTab). */
-const SETTINGS_TABS: readonly ArgumentValue[] = [
-  choice("profile", "chat:composer.slash.tab.profile"),
-  choice("chat", "chat:composer.slash.tab.chat"),
-  choice("ai_models", "chat:composer.slash.tab.ai_models"),
-  choice("appearance", "chat:composer.slash.tab.appearance"),
-  choice("features", "chat:composer.slash.tab.features"),
-  choice("usage", "chat:composer.slash.tab.usage"),
-  choice("memory", "chat:composer.slash.tab.memory"),
-  choice("agents", "chat:composer.slash.tab.agents"),
-  choice("prompts", "chat:composer.slash.tab.prompts"),
-  choice("skills", "chat:composer.slash.tab.skills"),
-  choice("archives", "chat:composer.slash.tab.archives"),
-  choice("sandbox", "chat:composer.slash.tab.sandbox"),
-  choice("secrets", "chat:composer.slash.tab.secrets"),
-  choice("secrets:git", "chat:composer.slash.tab.git"),
-  choice("secrets:jetons", "chat:composer.slash.tab.tokens"),
-];
-
-// Literal tables: an icon class built on the fly would be missing from the generated stylesheet.
-const HEADER_ICON: Readonly<Record<Level, string>> = {
-  commands: "ph-terminal",
-  values: "ph-caret-right",
-  prompts: "ph-bookmark-simple",
-  skills: "ph-graduation-cap",
-};
-const HEADER_LABEL: Readonly<Record<Level, TextKey>> = {
-  commands: "chat:composer.slash.header.commands",
-  values: "chat:composer.slash.header.values",
-  prompts: "chat:composer.slash.header.prompts",
-  skills: "chat:composer.slash.header.skills",
-};
-
-const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object";
-
-/** Two groups: prefix matches first, substring matches after, each alphabetical. */
-function groupMatches<T>(src: readonly T[], query: string, textOf: (x: T) => string): T[] {
-  const byName = (a: T, b: T): number => compareText(textOf(a), textOf(b));
-  const prefix = src.filter((x) => textOf(x).toLowerCase().startsWith(query));
-  const inside = query
-    ? src.filter((x) => !textOf(x).toLowerCase().startsWith(query) && textOf(x).toLowerCase().includes(query))
-    : [];
-  return [...prefix.sort(byName), ...inside.sort(byName)];
+/** The menu as its component draws it. */
+export interface SlashView {
+  readonly command: SlashCommand | null;
+  readonly filter: string;
+  readonly rows: readonly SlashRow[];
+  readonly index: number;
+  /** The active row waits for its confirmation. */
+  readonly asking: boolean;
+  readonly keys: string;
+  /** Shown in place of the rows. */
+  readonly message: string;
 }
 
-/** Same contract as the former `setupChatSlash(vue, refs, ctx)` in chat/_slash.js. */
-export function createSlashMenu(vue: SlashVueApi, refs: RefsSlash, ctx: SlashContext): SlashMenuApi {
-  const { ref, computed, nextTick } = vue;
+export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
   const { inputRef, inputMessage, showMentionDropdown } = refs;
-  const templates = refs.templates || null;
-  const { http, showToast } = ctx;
-  const env = (): EnvSlash => ctx.env || {};
+  const typed = ref<Typed | null>(null);
+  const activeKey = ref<string | null>(null);
+  const asking = ref<string | null>(null);
+  /** Level last opened: its list is read once. */
+  let opened: SlashCommand | "first" | null = null;
+  /** Last tick since the list opened. */
+  let ticked: Tick | null = null;
+  /** Start of the "/" closed by Escape: it stays closed while it is being typed. */
+  let closedAt = -1;
+  /** The message is leaving: a command it starts with is its text. */
+  let isLeaving = false;
 
-  // Pushed by the input event: it depends on `selectionStart`, which is not reactive.
-  const slashRaw = ref<SlashInput | null>(null);
-  const slashDismissed = ref(false);
-  const slashIdx = ref(0);
-  // Sub-level chosen explicitly (/skills, /prompt): a lone "/" keystroke is ambiguous.
-  const slashSub = ref<"skills" | "prompts" | null>(null);
-  const pinnedSkills = ref<Skill[]>([]);
+  let table: readonly SlashCommand[] | null = null;
+  const commands = (): SlashCommand[] =>
+    (table ??= createCommands(ctx.slash(), ctx.showToast)).filter((c) => !c.hidden?.());
+  const find = (name: string | undefined): SlashCommand | undefined =>
+    name ? commands().find((c) => c.name === name.toLowerCase()) : undefined;
 
-  async function readJson(url: string): Promise<Record<string, unknown> | null> {
-    const res = await http.request(url, {}, { schema: z.unknown() });
-    return res.type === "ok" && isObject(res.value) ? res.value : null;
-  }
+  const commandRow = (command: SlashCommand): SlashRow => ({
+    key: command.name,
+    title: t(command.label),
+    words: t(command.keywords),
+    detail: t(command.desc),
+    note: command.state?.(),
+    icon: command.icon,
+    refusal: command.refusal?.(),
+    command,
+    run: command.run,
+  });
 
-  // One list of skills and prompts for the "/" menu and the "+" menu.
-  const skills = serverList<Skill>(
-    "skills:changed",
-    async () => {
-      const data = await readJson("/api/skills");
-      return data ? (Array.isArray(data.skills) ? (data.skills as Skill[]) : []) : null;
-    },
-    () => showToast(t("chat:composer.slash.load_failed_skills"), "error"),
-    http.session,
-  );
-  // Personal prompts and prompts shared with us: two routes read together, one list.
-  const prompts = serverList<PromptSlash>(
-    "prompts:changed",
-    async () => {
-      const results = await Promise.all(
-        ["/api/prompts", "/api/prompts/shared"].map((u) =>
-          readJson(u).catch((err: unknown) => {
-            log.warn("[chat] prompts request failed", err);
-            return null;
-          }),
-        ),
-      );
-      if (results.every((d) => d === null)) return null;
-      return results.flatMap((data, shared) =>
-        (data && Array.isArray(data.items) ? data.items : [])
-          .filter((p): p is Record<string, unknown> => isObject(p) && !!p.content)
-          .map((p) => ({
-            id: shared ? "s" + String(p.id) : (p.id as string),
-            title: String(p.title || ""),
-            content: String(p.content),
-            shared: !!shared,
-            ...(shared ? { from: String(p.from_username || "") } : {}),
-          })),
-      );
-    },
-    () => showToast(t("chat:composer.slash.load_failed_prompts"), "error"),
-    http.session,
-  );
-
-  function preloadCatalogue(reload?: boolean): void {
-    void skills.load(reload);
-    void prompts.load(reload);
-    void templates?.loadTemplates(reload);
-  }
-
-  const SLASH_CORE: readonly CommandSlash[] = [
-    {
-      name: "skills",
-      get label() {
-        return t("chat:composer.slash.skills.label");
-      },
-      icon: "ph-graduation-cap",
-      get desc() {
-        return t("chat:composer.slash.skills.desc");
-      },
-      mode: "skills",
-    },
-    {
-      name: "routine",
-      get label() {
-        return t("chat:composer.slash.routine.label");
-      },
-      icon: "ph-clock-countdown",
-      get desc() {
-        return t("chat:composer.slash.routine.desc");
-      },
-      when: (e) => !e.isStreaming,
-      get whenLabel() {
-        return t("chat:composer.slash.not_generating");
-      },
-      run: async (_a, raw) => {
-        if (!ctx.openAssistant) return { ok: false, msg: t("chat:composer.slash.routine.unavailable") };
-        ctx.openAssistant("routine", { objectif: raw.trim() });
-        return { ok: true, silent: true };
-      },
-    },
-    {
-      name: "prompt",
-      get label() {
-        return t("chat:composer.slash.prompt.label");
-      },
-      icon: "ph-bookmark-simple",
-      get desc() {
-        return t("chat:composer.slash.prompt.desc");
-      },
-      mode: "prompts",
-    },
-    {
-      name: "template",
-      get label() {
-        return t("chat:composer.slash.template.label");
-      },
-      icon: "ph-brackets-curly",
-      get desc() {
-        return t("chat:composer.slash.template.desc");
-      },
-      args: [
-        {
-          name: "nom",
-          get label() {
-            return t("chat:composer.slash.template.arg");
-          },
-          get values(): ArgumentValue[] {
-            const list = templates?.templatesAll.value ?? [];
-            return list
-              .map((tpl): ArgumentValue => ({ value: tpl.name, label: tpl.title || tpl.name }))
-              .concat([choice("+", "chat:composer.slash.template.new", { last: true })]);
-          },
-        },
-      ],
-      when: () => !!templates,
-      get whenLabel() {
-        return t("chat:composer.slash.unavailable");
-      },
-      run: async (a) => (templates ? templates.runTemplateByName(a[0] || "") : null),
-    },
-    {
-      name: "plan",
-      get label() {
-        return t("chat:composer.slash.plan.label");
-      },
-      icon: "ph-binoculars",
-      get desc() {
-        return t("chat:composer.slash.plan.desc");
-      },
-      // Immediate toggle; blocked while generating (the current turn already has its tools).
-      when: (e) => !e.isStreaming,
-      get whenLabel() {
-        return t("chat:composer.slash.not_generating");
-      },
-      run: async (a) => {
-        const before = !!env().planMode;
-        const on = a[0] === "on" ? true : a[0] === "off" ? false : !before;
-        if (on === before)
-          return {
-            ok: true,
-            info: true,
-            msg: on ? t("chat:composer.slash.plan.already_on") : t("chat:composer.slash.plan.already_off"),
-          };
-        const ok = await ctx.setPlanMode?.(on);
-        if (!ok) return { ok: false, msg: t("chat:composer.slash.plan.toggle_failed") };
-        if (on && !env().chatId) return { ok: true, msg: t("chat:composer.slash.plan.armed") };
-        return {
-          ok: true,
-          msg: on ? t("chat:composer.slash.plan.on") : t("chat:composer.slash.plan.off"),
-        };
-      },
-    },
-    {
-      name: "secret",
-      get label() {
-        return t("chat:composer.slash.secret.label");
-      },
-      icon: "ph-key",
-      get desc() {
-        return t("chat:composer.slash.secret.desc");
-      },
-      args: [
-        {
-          name: "action",
-          get label() {
-            return t("chat:composer.slash.secret.arg_action");
-          },
-          orderGiven: true,
-          title: () => t("chat:composer.slash.secret.title"),
-          get values(): ArgumentValue[] {
-            return [...(ctx.secrets?.values([]) ?? [])];
-          },
-        },
-        {
-          name: "name",
-          get label() {
-            return t("chat:composer.slash.secret.arg_name");
-          },
-          values: [],
-          orderGiven: true,
-          title: (before) =>
-            before[0] === "detach"
-              ? t("chat:composer.slash.secret.attached")
-              : t("chat:composer.slash.secret.to_attach"),
-          valuesFor: (before) => [...(ctx.secrets?.values(before) ?? [])],
-        },
-      ],
-      // "/secret" alone lists; attach and detach wait for a name (or --all).
-      bareArgs: [],
-      complete: (words) => (words[0] === "attach" || words[0] === "detach") && words.length >= 2,
-      hidden: () => !ctx.secrets || !ctx.secrets.available(),
-      run: async (_a, raw) =>
-        ctx.secrets
-          ? ctx.secrets.launch(raw)
-          : { ok: false, msg: t("chat:composer.slash.secret.unavailable") },
-    },
-    {
-      name: "agents",
-      get label() {
-        return t("chat:composer.slash.agents.label");
-      },
-      icon: "ph-robot",
-      get desc() {
-        return t("chat:composer.slash.agents.desc");
-      },
-      args: [
-        {
-          name: "action",
-          get label() {
-            return t("chat:composer.slash.agents.arg_action");
-          },
-          orderGiven: true,
-          title: () =>
-            ctx.agents?.active()
-              ? t("chat:composer.slash.agents.title_on")
-              : t("chat:composer.slash.agents.title_off"),
-          values: [
-            choice("on", "chat:composer.slash.agents.on"),
-            choice("off", "chat:composer.slash.agents.off"),
-            choice("open", "chat:composer.slash.agents.open"),
-          ],
-        },
-      ],
-      bareArgs: ["open"],
-      complete: (words) => words[0] === "on" || words[0] === "off" || words[0] === "open",
-      hidden: () => !ctx.agents || !ctx.agents.available(),
-      run: async (a) => {
-        const agents = ctx.agents;
-        if (!agents) return { ok: false, msg: t("chat:composer.slash.agents.unavailable") };
-        const [verb] = a;
-        if (!verb || verb === "open") {
-          await agents.open();
-          return { ok: true, silent: true };
-        }
-        if (verb === "on" || verb === "off") {
-          await agents.toggle(verb === "on");
-          return { ok: true, silent: true };
-        }
-        return { ok: false, msg: t("chat:composer.slash.agents.usage") };
-      },
-    },
-    {
-      name: "jobs",
-      get label() {
-        return t("chat:composer.slash.jobs.label");
-      },
-      icon: "ph-timer",
-      get desc() {
-        return t("chat:composer.slash.jobs.desc");
-      },
-      args: [
-        {
-          name: "action",
-          get label() {
-            return t("chat:composer.slash.jobs.arg_action");
-          },
-          orderGiven: true,
-          values: [
-            choice("list", "chat:composer.slash.jobs.list"),
-            choice("all", "chat:composer.slash.jobs.all"),
-            choice("stop", "chat:composer.slash.jobs.stop"),
-          ],
-        },
-        {
-          // Keep: "tâche" is an argument name the model may use.
-          name: "tâche",
-          get label() {
-            return t("chat:composer.slash.jobs.arg_task");
-          },
-          values: [],
-          valuesFor: (before) =>
-            before[0] === "stop"
-              ? [
-                  choice("all", "chat:composer.slash.jobs.stop_all"),
-                  ...(ctx.jobs?.ids() ?? []).map((v): ArgumentValue => ({ ...v })),
-                ]
-              : [],
-        },
-      ],
-      bareArgs: ["list"],
-      complete: (words) =>
-        words[0] === "list" || words[0] === "all" || (words[0] === "stop" && words.length >= 2),
-      when: () => !!ctx.jobs,
-      get whenLabel() {
-        return t("chat:composer.slash.unavailable");
-      },
-      run: async (a) => {
-        const jobs = ctx.jobs;
-        if (!jobs) return { ok: false, msg: t("chat:composer.slash.jobs.unavailable") };
-        const [verb, target] = a;
-        if (!verb || verb === "list") return jobs.list("chat");
-        if (verb === "all") return jobs.list("all");
-        if (verb === "stop" && target) {
-          if (target !== "all" && !/^j-[0-9a-f]{8}$/.test(target))
-            return { ok: false, msg: t("chat:composer.slash.jobs.invalid_id", { id: target }) };
-          return jobs.stop(target);
-        }
-        return { ok: false, msg: t("chat:composer.slash.jobs.usage") };
-      },
-    },
-    {
-      name: "compact",
-      get label() {
-        return t("chat:composer.slash.compact.label");
-      },
-      icon: "ph-arrows-in-simple",
-      get desc() {
-        return t("chat:composer.slash.compact.desc");
-      },
-      when: (e) => !!e.chatId && !e.isStreaming,
-      get whenLabel() {
-        return t("chat:composer.slash.compact.unavailable");
-      },
-      // Compaction has its own progress, then its notice: no extra toast.
-      run: async () => {
-        await ctx.manualCompress?.();
-        return { ok: true, silent: true };
-      },
-    },
-    {
-      name: "settings",
-      get label() {
-        return t("chat:composer.slash.settings.label");
-      },
-      icon: "ph-gear",
-      get desc() {
-        return t("chat:composer.slash.settings.desc");
-      },
-      args: [
-        {
-          name: "onglet",
-          get label() {
-            return t("chat:composer.slash.settings.arg");
-          },
-          values: SETTINGS_TABS,
-        },
-      ],
-      run: async (a) => {
-        const tab = a[0] ? SETTINGS_TABS.find((opt) => opt.value === a[0]) || null : null;
-        const legacy = a[0] !== undefined && Object.hasOwn(LEGACY_TABS, a[0]) ? a[0] : null;
-        if (a[0] && !tab && !legacy)
-          return { ok: false, msg: t("chat:composer.slash.settings.unknown_tab", { tab: a[0] }) };
-        await ctx.openSettingsTab?.(tab ? tab.value : legacy);
-        return { ok: true, silent: true };
-      },
-    },
-    {
-      name: "memory",
-      get label() {
-        return t("chat:composer.slash.memory.label");
-      },
-      icon: "ph-brain",
-      get desc() {
-        return t("chat:composer.slash.memory.desc");
-      },
-      run: async () => {
-        await ctx.openSettingsTab?.("memory");
-        return { ok: true, silent: true };
-      },
-    },
-    {
-      name: "usage",
-      get label() {
-        return t("chat:composer.slash.usage.label");
-      },
-      icon: "ph-chart-bar",
-      get desc() {
-        return t("chat:composer.slash.usage.desc");
-      },
-      run: async () => {
-        await ctx.openSettingsTab?.("usage");
-        return { ok: true, silent: true };
-      },
-    },
-    {
-      name: "help",
-      get label() {
-        return t("chat:composer.slash.help.label");
-      },
-      icon: "ph-question",
-      get desc() {
-        return t("chat:composer.slash.help.desc");
-      },
-      run: async () => {
-        await ctx.openHelp?.();
-        return { ok: true, silent: true };
-      },
-    },
-  ];
-
-  function isHidden(cmd: CommandSlash): boolean {
-    if (typeof cmd.hidden !== "function") return false;
-    try {
-      return !!cmd.hidden(env());
-    } catch (err) {
-      log.warn("[chat] slash command hidden() failed", err);
-      return false;
-    }
-  }
-
-  function findCommand(name: unknown): CommandSlash | null {
-    const n = String(name || "").toLowerCase();
-    return SLASH_CORE.find((c) => c.name === n && !isHidden(c)) || null;
-  }
-
-  function slashCmdOk(cmd: CommandSlash | null | undefined): boolean {
-    if (!cmd || typeof cmd.when !== "function") return true;
-    try {
-      return !!cmd.when(env());
-    } catch (err) {
-      log.warn("[chat] slash command when() failed", err);
-      return true;
-    }
-  }
-
-  // Two modes: head "/name arg1 arg2" (arguments allowed) and inline "…text /frag" (no argument).
-  function readInput(): SlashInput | null {
-    const el = inputRef.value;
-    if (!el) return null;
-    const cursor = el.selectionStart;
-    const before = (inputMessage.value || "").substring(0, cursor);
-    const headMatch = before.match(/^\/([\w.-]*)((?:[ \t]+[^\n]*)?)$/);
-    if (headMatch) {
-      const rawArgs = (headMatch[2] || "").replace(/^[ \t]+/, "");
-      return {
-        head: true,
-        name: headMatch[1] ?? "",
-        raw: rawArgs,
-        words: rawArgs ? rawArgs.split(/[ \t]+/) : [],
-        hasSpace: !!headMatch[2],
-        trailing: /[ \t]$/.test(before),
-        start: 0,
-        end: cursor,
-      };
-    }
-    const m = before.match(/(?:^|\s)\/([\w.-]*)$/);
-    const commandName = m ? (m[1] ?? "") : "";
-    return m
-      ? {
-          head: false,
-          name: commandName,
-          raw: "",
-          words: [],
-          hasSpace: false,
-          trailing: false,
-          start: cursor - commandName.length - 1,
-          end: cursor,
-        }
-      : null;
-  }
-
-  const query = computed(() => (slashRaw.value?.name || "").toLowerCase());
-  const slashCmdList = computed(() =>
-    groupMatches(
-      SLASH_CORE.filter((c) => !isHidden(c)),
-      query.value,
-      (c) => c.name,
+  /** Direct lists as the first level shows them, kept from one key to the next; `null` for the one still being read. */
+  const direct = computed(() =>
+    DIRECT.flatMap((name) => find(name) ?? []).map(
+      (from) =>
+        from
+          .rows?.("")
+          ?.filter((row) => !row.listOnly)
+          .map((row): SlashRow => ({
+            ...row,
+            key: `${from.name}:${row.key}`,
+            from,
+            icon: row.icon ?? from.icon,
+            checked: undefined,
+            run: row.checked ? undefined : row.run,
+            note: [row.checked ? t("chat:composer.slash.skills.pinned") : row.note, t(from.label)]
+              .filter(Boolean)
+              .join(" · "),
+          })) ?? null,
     ),
   );
-  const slashSkillList = computed(() => {
-    const q = query.value.trim();
-    const all = skills.items.value ?? [];
-    const list = !q
-      ? all
-      : all.filter((s) =>
-          [s.name, s.description, s.domain, (s.tags || []).join(" ")].join(" ").toLowerCase().includes(q),
-        );
-    return list
-      .slice()
-      .sort((a, b) => compareText(a.domain || "", b.domain || "") || compareText(a.name || "", b.name || ""));
-  });
-  const slashPromptList = computed(() => {
-    const q = query.value.trim();
-    const all = prompts.items.value ?? [];
-    return q ? all.filter((p) => (p.title + " " + p.content).toLowerCase().includes(q)) : all;
-  });
-  interface PositionArg {
-    cmd: CommandSlash;
-    spec: SpecArgument;
-    tokens: string[];
-    /** Rank of the word being typed. */
-    i: number;
-    /** Rank of the argument spec that applies. */
-    rank: number;
+
+  /** First level: commands, then what the direct lists hold, the closest first; `null` while these are read. In a sentence, a path is not a command: only what starts a name or a title is found. */
+  function searchAll(text: string, leads: boolean): SlashRow[] | null {
+    const q = stripAccents(text).trim();
+    if (!q) return commands().map((c) => ({ ...commandRow(c), group: t(c.group) }));
+    // Two letters only find names and titles.
+    const rankOf = rankFor(q, !leads ? 1 : q.length > 2 ? 4 : 2);
+    // The pages of Settings carry the names of many paths.
+    const lists = q.length > 1 ? direct.value.slice(leads ? 0 : 1) : [];
+    const found = closest([...commands().map(commandRow), ...lists.flatMap((list) => list ?? [])], (row) =>
+      row.command?.name.startsWith(q) ? -1 : rankOf(row),
+    );
+    if (found.length) return found;
+    if (!leads) return [];
+    const near = commands().filter(
+      (c) => q.length > 3 && [c.name, ...wordsOf(t(c.label))].some((w) => oneMistake(q, w)),
+    );
+    if (near.length) return near.map(commandRow);
+    if (/\s/.test(text)) return [];
+    // The text may name what is still being read.
+    if (lists.includes(null)) return null;
+    return [
+      {
+        key: "send",
+        title: t("chat:composer.slash.send"),
+        detail: "/" + text,
+        icon: "ph-paper-plane-tilt",
+        text: "/" + text,
+        sends: true,
+        refusal: ctx.slash().isStreaming ? t("chat:composer.slash.not_generating") : "",
+      },
+    ];
   }
 
-  function positionArgument(): PositionArg | null {
-    const c = slashRaw.value;
-    const cmd = c && c.head ? findCommand(c.name) : null;
-    if (!c || !cmd || !(cmd.args || []).length) return null;
-    const args = cmd.args || [];
-    const tokens = c.words.filter(Boolean);
-    const i = c.trailing ? tokens.length : Math.max(0, tokens.length - 1);
-    const rank = Math.min(i, args.length - 1);
-    const spec = args[rank];
-    return spec ? { cmd, spec, tokens, i, rank } : null;
+  /** What the text after "/" gives: the commands it finds, or the list of the command it names. */
+  function levelOf({ text, leads }: Typed): Level {
+    const [, name, after = ""] = /^([\w-]+)\s([^]*)$/.exec(text) ?? [];
+    const command = find(name);
+    const filter = after.trim();
+    const first = (rows: SlashRow[] | null): Level => ({
+      command: null,
+      filter,
+      search: filter,
+      rows,
+      shown: !rows || rows.length > 0,
+    });
+    if (!command) return first(searchAll(text, leads));
+    const { typed: own, rows: listOf } = command;
+    // Refused: says why, unless the text reads as a sentence that only mentions the command.
+    if (command.refusal?.()) {
+      const isItsOwn = leads && (!!own || (!!listOf && !/\s/.test(filter)));
+      return first(!filter || isItsOwn ? [commandRow(command)] : []);
+    }
+    if (own && filter && leads) return { command, filter, search: filter, rows: own(filter), shown: true };
+    if (!listOf) return first(filter ? [] : [commandRow(command)]);
+    const verb = command.verbs?.exec(filter)?.[0] ?? "";
+    const search = filter.slice(verb.length).trim();
+    const list = listOf(verb.toLowerCase());
+    // After a tick, the words that follow may be the message: only titles are searched.
+    const rows = list && searchRows(list, search, ticked && command === opened ? 2 : verb ? 4 : 5);
+    // What finds nothing is a message: several words, or any word after a text.
+    const shown = !rows || !!rows.length || !search || (leads && !/\s/.test(search));
+    // An empty list has nothing to search: it says why it is empty.
+    return { command, filter, search: list?.length ? search : "", rows, shown };
   }
 
-  const slashValueList = computed((): ArgumentValue[] => {
-    const c = slashRaw.value;
-    const pos = positionArgument();
-    if (!c || !pos) return [];
-    const { spec, tokens, i, rank } = pos;
-    if (!(spec.values || spec.valuesFor)) return [];
-    const values = spec.valuesFor ? spec.valuesFor(tokens.slice(0, i)) : spec.values;
-    // A free argument is filtered by everything typed since its rank (a multi-word name).
-    const q = (
-      spec.free && i >= rank
-        ? tokens.slice(rank).join(" ") + (c.trailing && tokens.length > rank ? " " : "")
-        : c.trailing
-          ? ""
-          : tokens[tokens.length - 1] || ""
-    ).toLowerCase();
-    // The action row ("New template") stays last, outside the filter.
-    const sorted = spec.orderGiven
-      ? values.filter((v) => !v.last && v.value.toLowerCase().includes(q))
-      : groupMatches(
-          values.filter((v) => !v.last),
-          q,
-          (v) => v.value,
-        );
-    return q ? sorted : sorted.concat(values.filter((v) => v.last));
-  });
-
-  const slashLevel = computed((): Level => {
-    const c = slashRaw.value;
-    if (!c) return "commands";
-    if (slashSub.value && !c.hasSpace) return slashSub.value;
-    if (c.head) {
-      const exact = findCommand(c.name);
-      if (exact && c.hasSpace && (exact.args || []).length) return "values";
+  /** The "/" being typed before the caret, the first whose menu has something to show; a free text follows a command that opens the message, to its end. An answer to the assistant's questions is a plain text. */
+  function read(caret: number): Typed | null {
+    const message = inputMessage.value;
+    const before = message.slice(0, caret);
+    if (!before.includes("/") || ctx.slash().askUserPanel?.open) return null;
+    const line = before.lastIndexOf("\n");
+    const last = before.lastIndexOf("/");
+    let found: Typed | null = null;
+    for (const m of before.matchAll(/(^|\s)\/(?!\s)/g)) {
+      const start = m.index + (m[1]?.length ?? 0);
+      const command = find(/^([\w-]+)\s/.exec(before.slice(start + 1, start + 32))?.[1]);
+      const leads = !before.slice(0, start).trim();
+      const free = leads && !!command?.typed;
+      const isTicked = !!ticked && command === opened;
+      if (!free && !isTicked && (start < line || (!command && start < last))) continue;
+      if (found && levelOf(found).shown) break;
+      const text = (free ? message : before).slice(start + 1);
+      found = { start, end: start + 1 + text.length, text, leads, message };
     }
-    if (slashCmdList.value.length) return "commands";
-    // No command matches: typing filters skills (the former /skill menu gesture).
-    return "skills";
-  });
+    return found;
+  }
 
-  const slashList = computed((): readonly Row[] => {
-    switch (slashLevel.value) {
-      case "values":
-        return slashValueList.value;
-      case "skills":
-        return slashSkillList.value;
-      case "prompts":
-        return slashPromptList.value;
-      default:
-        return slashCmdList.value;
-    }
-  });
-
-  const showSlash = computed(
-    () =>
-      slashRaw.value !== null &&
-      !slashDismissed.value &&
-      !(showMentionDropdown && showMentionDropdown.value) &&
-      slashList.value.length > 0,
+  const level = computed((): Level | null =>
+    typed.value?.message === inputMessage.value ? levelOf(typed.value) : null,
   );
 
-  function replaceInput(c: SlashInput | null, text: string): void {
-    if (!c) return;
-    const before = (inputMessage.value || "").substring(0, c.start);
-    const after = (inputMessage.value || "").substring(c.end);
-    inputMessage.value = before + text + after;
-    const pos = c.start + text.length;
-    void nextTick(() => {
-      if (inputRef.value) {
-        inputRef.value.setSelectionRange(pos, pos);
-        inputRef.value.focus();
+  const slashView = computed((): SlashView | null => {
+    if (!level.value?.shown || showMentionDropdown.value) return null;
+    const { command, filter, search, rows: found } = level.value;
+    const rows = found ?? [];
+    let index = rows.findIndex((r) => r.key === activeKey.value);
+    if (index < 0 && !filter) index = rows.findIndex((r) => r.current);
+    index = Math.max(0, index);
+    const isAsking = !!asking.value && rows[index]?.key === asking.value;
+    let message = "";
+    if (!found) message = t("common:states.loading");
+    else if (!rows.length)
+      message =
+        command?.empty && !search
+          ? command.empty(filter)
+          : t("chat:composer.slash.no_result", { text: search });
+    return {
+      command,
+      filter,
+      rows,
+      index,
+      asking: isAsking,
+      keys: isAsking
+        ? t("chat:composer.slash.keys.question")
+        : !command
+          ? t("chat:composer.slash.keys.commands")
+          : rows[index]?.checked !== undefined
+            ? t("chat:composer.slash.keys.boxes")
+            : t("chat:composer.slash.keys.list", {
+                gesture: t(command.gesture ?? "chat:composer.slash.gesture.confirm"),
+              }),
+      message,
+    };
+  });
+  const showSlash = computed(() => slashView.value !== null);
+
+  function slashClose(): void {
+    typed.value = null;
+    activeKey.value = null;
+    asking.value = null;
+    opened = null;
+    ticked = null;
+    forgetTexts();
+  }
+
+  /** Writes the message and puts the caret back in it; `null` when the user has gone elsewhere. */
+  function write(text: string, caret: number | null): void {
+    inputMessage.value = text;
+    const el = inputRef.value;
+    if (el) {
+      // Written now, not at the next render: the caret is in place before the next key.
+      el.value = text;
+      if (caret !== null) {
+        el.focus();
+        el.setSelectionRange(caret, caret);
       }
-      ctx.autoResize?.();
-    });
+    }
+    ctx.autoResize?.();
   }
 
-  function refresh(): void {
-    slashRaw.value = readInput();
-    if (slashRaw.value === null) slashSub.value = null;
-    slashIdx.value = 0;
+  /** Puts `text` in place of the command, the caret after it; the draft around it stays. */
+  function replace(text: string, isAway = false): void {
+    if (!typed.value) return;
+    const { start, end } = typed.value;
+    const before = inputMessage.value.slice(0, start);
+    let after = inputMessage.value.slice(end);
+    // A command removed between two spaces leaves one.
+    if (!text && /(^|\s)$/.test(before)) after = after.replace(/^[ \t]/, "");
+    // As the field writes them: the caret counts one character per line end.
+    const written = text.replaceAll("\r\n", "\n");
+    write(before + written + after, isAway ? null : start + written.length);
   }
 
-  async function slashRun(hit: ResolvedCommand | null | undefined): Promise<void> {
-    if (!hit || !hit.cmd) return;
-    const cmd = hit.cmd;
-    if (!slashCmdOk(cmd)) {
-      showToast(cmd.whenLabel || t("chat:composer.slash.unavailable_here"), "error");
+  /** Reads the message again after each input. */
+  function onInput(caret = inputRef.value?.selectionEnd ?? 0): void {
+    const next = read(caret);
+    if (!next?.text || next.start !== closedAt) closedAt = -1;
+    typed.value = closedAt < 0 ? next : null;
+    activeKey.value = null;
+    asking.value = null;
+    if (ticked && opened && opened !== "first" && level.value?.command !== opened) {
+      // The typing goes on elsewhere: the ticked command leaves the message.
+      const message = inputMessage.value;
+      const at = message.search(new RegExp(`(?<!\\S)/${opened.name}\\s`));
+      const length = opened.name.length + 2;
+      slashClose();
+      if (at < 0) return onInput(caret);
+      write(
+        message.slice(0, at) + message.slice(at + length),
+        caret > at ? Math.max(at, caret - length) : caret,
+      );
+      return onInput();
+    }
+    if (!level.value) return slashClose();
+    const { command, rows, shown } = level.value;
+    const text = typed.value?.text ?? "";
+    if (ticked && command && command === opened && rows && (!rows.length || text.includes("\n"))) {
+      // After a tick, a new line or words that find nothing are the message: the command goes.
+      replace(text.slice(command.name.length + 1));
+      slashClose();
+      return onInput();
+    }
+    if (!shown) return slashClose();
+    if (opened !== (command ?? "first")) {
+      opened = command ?? "first";
+      ticked = null;
+      if (command?.open) void command.open();
+      else ctx.slash().preloadCatalogue();
+    }
+    // Fixed now: a list that changes under the eyes keeps the selected row.
+    slashSelect(slashView.value?.rows[slashView.value.index]);
+  }
+
+  function slashSelect(row: SlashRow | undefined): void {
+    if (row?.key !== asking.value) asking.value = null;
+    activeKey.value = row?.key ?? null;
+  }
+
+  /** Runs a row. A `tick` leaves a list of boxes open; Enter closes it with what is ticked, or takes the active row when nothing was, or when a search found it. */
+  async function slashChoose(row: SlashRow, tick?: Tick): Promise<void> {
+    const command = slashView.value?.command;
+    if (row.refusal) return;
+    slashSelect(row);
+    if (row.command && !row.run) return complete(row);
+    if (row.question && !asking.value) {
+      asking.value = row.key;
       return;
     }
-    let out: CommandResult | null | undefined;
+    const name = (row.command ?? row.from ?? command)?.name ?? "";
+    const isBox = row.checked !== undefined;
+    const isDone = isBox && !tick && (row.checked || (ticked && !level.value?.search));
+    if (isBox && tick) {
+      replace(`/${name} `);
+      onInput();
+      ticked = tick;
+      slashSelect(row);
+    } else if (!row.sends) {
+      // After a click, words that find a ticked row are the message.
+      replace(row.text ?? (isDone && ticked === "click" ? (level.value?.search ?? "") : ""));
+      slashClose();
+    }
+    if (isDone) return;
+    const at = typed.value;
     try {
-      out = cmd.run ? await cmd.run(hit.args || [], hit.raw || "") : null;
-    } catch {
-      showToast(t("chat:composer.slash.failed", { name: cmd.name }), "error");
+      const done = await row.run?.();
+      // Nothing leaves once the text, the menu or the conversation has changed.
+      if (!row.sends || done === false || typed.value !== at || !level.value) return;
+      replace(row.text ?? "");
+      slashClose();
+      isLeaving = true;
+      ctx.slash().sendMessage();
+    } catch (err) {
+      log.warn(`[chat] /${name} failed`, err);
+      ctx.showToast(t("chat:composer.slash.failed", { name }), "error");
+    } finally {
+      isLeaving = false;
+    }
+  }
+
+  /** Writes the row in full, without running it. */
+  function complete(row: SlashRow): void {
+    const { command = null, from = slashView.value?.command } = row;
+    if (command) replace(`/${command.name}${command.rows || command.typed ? " " : ""}`);
+    else if (from?.rows) {
+      const verb = row.from ? "" : from.verbs?.exec(slashView.value?.filter ?? "")?.[0];
+      const title = row.title.replace(" › ", " ").replace(/\n[^]*/, "");
+      replace(`/${[from.name, verb, title].filter(Boolean).join(" ")}`);
+    } else return;
+    onInput();
+    // Another row may carry the same title.
+    const same = slashView.value?.rows.find(
+      (r) => row.key === (row.from ? `${row.from.name}:${r.key}` : r.key),
+    );
+    if (same) slashSelect(same);
+  }
+
+  /** Escape: the question first, then the menu; a click elsewhere (`outside`) never erases a typed text. */
+  function slashDismiss(outside = false): void {
+    const view = slashView.value;
+    if (!view || !typed.value) return;
+    if (view.asking && !outside) {
+      asking.value = null;
       return;
     }
-    const r = out || { ok: true };
-    // A command always confirms, except those with their own rendering.
-    if (!r.silent && r.msg) showToast(r.msg, r.ok ? (r.info ? "info" : "success") : "error");
+    if (view.command && (outside ? !view.filter : !view.command.typed)) replace("", outside);
+    else if (!outside) closedAt = typed.value.start;
+    slashClose();
   }
 
-  async function consumeAndRun(cmd: CommandSlash, args: string[], raw: string): Promise<void> {
-    replaceInput(slashRaw.value, "");
-    slashDismissed.value = true;
-    slashSub.value = null;
-    await slashRun({ cmd, args, raw });
+  /** "All commands" of the "+" menu: "/" at the caret, the one already there if any. */
+  function slashOpen(): void {
+    const all = inputMessage.value;
+    const at = inputRef.value?.selectionEnd ?? all.length;
+    const [, , typedSlash] = /(^|\s)(\/?)$/.exec(all.slice(0, at)) ?? [];
+    const slash = typedSlash === undefined ? " /" : typedSlash ? "" : "/";
+    closedAt = -1;
+    showMentionDropdown.value = false;
+    write(all.slice(0, at) + slash + all.slice(at), at + slash.length);
+    onInput();
   }
 
-  async function selectSlash(item: Row | null | undefined): Promise<void> {
-    if (!item) return;
-    const level = slashLevel.value;
-    if (level === "skills") return selectSkill(item as Skill);
-    if (level === "prompts") return selectPrompt(item as PromptSlash);
-    if (level === "values") return selectValue(item as ArgumentValue);
-    const cmd = item as CommandSlash;
-    if (cmd.mode) {
-      replaceInput(slashRaw.value, "/");
-      slashSub.value = cmd.mode;
-      void (cmd.mode === "skills" ? skills : prompts).load();
-      void nextTick(refresh);
-      return;
+  /** Send: the active row runs when the message is only a command; menu closed, one written in full still runs. After a tick, the message leaves without its command. */
+  function slashEnter(): boolean {
+    if (isLeaving) return false;
+    if (!slashView.value) {
+      closedAt = -1;
+      if (!find(/^\s*\/([\w-]+)(?!\S)/.exec(inputMessage.value)?.[1])) return false;
+      inputMessage.value = inputMessage.value.trimEnd();
+      onInput(inputMessage.value.length);
     }
-    const typed = slashRaw.value;
-    if (cmd.bareArgs && typed && typed.head && !typed.trailing && typed.name === cmd.name) {
-      await consumeAndRun(cmd, [...cmd.bareArgs], cmd.bareArgs.join(" "));
-      return;
+    const view = slashView.value;
+    if (!view) return false;
+    if (ticked && !view.filter) {
+      replace("");
+      slashClose();
+      return !inputMessage.value.trim();
     }
-    if ((cmd.args || []).length) {
-      if (cmd.name === "template" && templates) await templates.loadTemplates();
-      if (cmd.name === "secret") ctx.secrets?.refresh();
-      replaceInput(slashRaw.value, "/" + cmd.name + " ");
-      void nextTick(refresh);
-      return;
-    }
-    // Arguments typed by hand: relayed only if the validated row is the typed command.
-    const c = slashRaw.value;
-    const tokens =
-      c && c.head && Array.isArray(c.words) && findCommand(c.name) === cmd ? c.words.filter(Boolean) : [];
-    await consumeAndRun(cmd, tokens, tokens.join(" "));
+    if (inputMessage.value.slice(0, typed.value?.start).trim()) return false;
+    const row = view.rows[view.index];
+    if (row) void slashChoose(row);
+    // An empty list says why: its command is no message.
+    return !!row || !level.value?.rows || !level.value.search;
   }
 
-  async function selectValue(v: ArgumentValue | null | undefined): Promise<void> {
-    const c = slashRaw.value;
-    if (!c || !c.head || !v) return;
-    const cmd = findCommand(c.name);
-    if (!cmd) return;
-    const pos = positionArgument();
-    const typedWords = c.words.filter(Boolean);
-    // Free argument: the choice replaces everything typed since its rank ("Procédures ré" becomes "Procédures réseau").
-    const tokens =
-      pos && pos.spec.free && pos.i >= pos.rank
-        ? typedWords.slice(0, pos.rank)
-        : c.trailing
-          ? typedWords
-          : typedWords.slice(0, -1);
-    tokens.push(v.value);
-    if (cmd.complete ? cmd.complete(tokens) : tokens.length >= (cmd.args || []).length) {
-      await consumeAndRun(cmd, tokens, tokens.join(" "));
-      return;
-    }
-    replaceInput(c, "/" + cmd.name + " " + tokens.join(" ") + " ");
-    void nextTick(refresh);
+  /** Space ticks the active box, unless it ends a word: a verb, a sentence around the command, the message after a click. */
+  function spaceTicks(row: SlashRow | undefined, index: number): boolean {
+    if (row?.checked === undefined || !typed.value || ticked === "click") return false;
+    const { text, leads, end } = typed.value;
+    if (inputRef.value?.selectionStart !== end) return false;
+    return index > 0 || /\s$/.test(text) || (leads && !!level.value?.search);
   }
 
-  function selectSkill(skill: Skill | null | undefined): void {
-    if (!skill || !skill.name) return;
-    replaceInput(slashRaw.value, "");
-    slashDismissed.value = true;
-    slashSub.value = null;
-    if (pinnedSkills.value.some((s) => s.name === skill.name)) return;
-    pinnedSkills.value.push({
-      name: skill.name,
-      description: skill.description || "",
-      domain: skill.domain || "",
-    });
-  }
-
-  function removePinnedSkill(name: string): void {
-    pinnedSkills.value = pinnedSkills.value.filter((s) => s.name !== name);
-  }
-
-  // The prompt is inserted, never sent: the user rereads, then decides.
-  function selectPrompt(p: PromptSlash | null | undefined): void {
-    if (!p || !p.content) return;
-    replaceInput(slashRaw.value, "");
-    slashDismissed.value = true;
-    slashSub.value = null;
-    void nextTick(() => {
-      inputMessage.value = p.content;
-      void nextTick(() => {
-        if (inputRef.value) {
-          const n = (p.content || "").length;
-          inputRef.value.setSelectionRange(n, n);
-          inputRef.value.focus();
-        }
-        ctx.autoResize?.();
-      });
-    });
-  }
-
-  // Command typed in full then Enter: run instead of going to the model; unknown → null (normal send).
-  function slashResolve(text: string): ResolvedCommand | null {
-    const m = String(text || "")
-      .trim()
-      .match(/^\/([\w.-]+)(?:[ \t]+([\s\S]*))?$/);
-    if (!m) return null;
-    const cmd = findCommand(m[1]);
-    if (!cmd || cmd.mode) return null;
-    const raw = (m[2] || "").trim();
-    return { cmd, raw, args: raw ? raw.split(/[ \t]+/) : [] };
-  }
-
-  function slashSetIdx(i: number): void {
-    slashIdx.value = i;
-  }
-
-  function slashDismiss(): void {
-    slashDismissed.value = true;
-  }
-
-  function resetSlash(): void {
-    slashRaw.value = null;
-    slashSub.value = null;
-    slashDismissed.value = false;
-    slashIdx.value = 0;
-  }
-
-  function onInput(): void {
-    slashDismissed.value = false;
-    refresh();
-    const c = slashRaw.value;
-    if (c === null) return;
-    const level = slashLevel.value;
-    if (level === "skills" || slashSub.value === "skills") void skills.load();
-    if (level === "prompts" || slashSub.value === "prompts") void prompts.load();
-    if (c.head && "jobs".startsWith(String(c.name || "").toLowerCase()) && String(c.name || "").length >= 2)
-      ctx.jobs?.refresh();
-    if (c.head && c.name.toLowerCase() === "secret") ctx.secrets?.refresh();
-    if (
-      templates &&
-      c.head &&
-      "template".startsWith(String(c.name || "").toLowerCase()) &&
-      String(c.name || "").length >= 2
-    )
-      void templates.loadTemplates();
-  }
-
-  // Returns true if the key is consumed; the active row is kept visible by SlashMenuApi.vue.
+  /** Key of the menu; `true` when it was for it. Escape comes from the page's cascade. */
   function slashKeydown(e: KeyboardEvent): boolean {
-    if (!showSlash.value) return false;
-    const list = slashList.value;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      slashIdx.value = Math.min(slashIdx.value + 1, list.length - 1);
-      return true;
-    }
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      slashIdx.value = Math.max(slashIdx.value - 1, 0);
-      return true;
-    }
-    if (e.key === "Enter" || e.key === "Tab") {
-      e.preventDefault();
-      const chosen = list[slashIdx.value];
-      if (chosen) void selectSlash(chosen);
-      return true;
-    }
-    if (e.key === "Escape") {
-      e.preventDefault();
-      slashDismiss();
-      return true;
-    }
-    return false;
-  }
-
-  const slashHeaderIcon = computed(() => HEADER_ICON[slashLevel.value] || "ph-terminal");
-  const slashHeaderLabel = computed(() => {
-    const pos = slashLevel.value === "values" ? positionArgument() : null;
-    const title = pos?.spec.title?.(pos.tokens.slice(0, pos.rank));
-    return title || t(HEADER_LABEL[slashLevel.value] ?? "chat:composer.slash.header.commands");
-  });
-  const slashHeaderCmd = computed(() => {
-    const c = slashRaw.value;
-    if (!c || !c.name) return "";
-    const pos = slashLevel.value === "values" ? positionArgument() : null;
-    const before = pos && pos.spec.title ? pos.tokens.slice(0, pos.rank) : [];
-    return "/" + [c.name, ...before].join(" ");
-  });
-
-  function slashRowKey(item: Row | null | undefined, i: number): string {
-    const r = item as unknown as Record<string, unknown> | null | undefined;
-    const k = r && (r.name || r.value || r.id);
-    return k != null ? String(k) : "row-" + i;
-  }
-
-  function promptPreview(p: PromptSlash | null | undefined): string {
-    const text = String(p?.content || "")
-      .replace(/\s+/g, " ")
-      .trim();
-    return text.length > 90 ? text.slice(0, 90) + "…" : text;
-  }
-
-  // Tooltip: full text, and for an unavailable command, the reason.
-  function slashRowTitle(item: Row | null | undefined): string {
-    if (!item) return "";
-    const r = item as unknown as Record<string, unknown>;
-    switch (slashLevel.value) {
-      case "commands":
-        return String((slashCmdOk(item as CommandSlash) ? r.desc : r.whenLabel) || "");
-      case "values":
-        return String(r.label || "");
-      case "prompts":
-        return String(r.content || "");
-      default:
-        return String(r.description || "");
-    }
+    const view = slashView.value;
+    if (!view || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
+    const { rows, index } = view;
+    const row = rows[index];
+    const isTick = e.key === " " && spaceTicks(row, index);
+    if (e.key === "Enter" || isTick) {
+      // A held key answers once: a question waits for a second press.
+      if (row && !e.repeat) void slashChoose(row, isTick ? "key" : undefined);
+    } else if (e.key === "Tab") {
+      if (row) complete(row);
+    } else if (rows.length > 1 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      if (ticked) ticked = "key";
+      slashSelect(rows[(index + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length]);
+    } else if (e.key === "Backspace" && view.command && !view.filter) {
+      // Back to the commands, unless a selection is being erased.
+      if (inputRef.value?.selectionStart !== typed.value?.end) return false;
+      const { name } = view.command;
+      replace("/");
+      onInput();
+      activeKey.value = name;
+    } else return false;
+    e.preventDefault();
+    return true;
   }
 
   return {
     showSlash,
-    slashLevel,
-    slashList,
-    slashIdx,
-    slashRaw,
-    pinnedSkills,
-    catalogueSkills: skills.items,
-    cataloguePrompts: prompts.items,
-    preloadCatalogue,
-    selectSlash,
-    selectValue,
-    selectSkill,
-    selectPrompt,
-    removePinnedSkill,
+    slashView,
+    slashCommand: find,
+    slashSelect,
+    slashChoose,
     slashDismiss,
-    slashSetIdx,
-    resetSlash,
+    slashClose,
+    slashOpen,
+    slashEnter,
     slashKeydown,
     onInput,
-    slashResolve,
-    slashRun,
-    slashCmdOk,
-    slashRowKey,
-    promptPreview,
-    slashRowTitle,
-    slashHeaderIcon,
-    slashHeaderLabel,
-    slashHeaderCmd,
   };
 }

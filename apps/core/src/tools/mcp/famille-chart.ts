@@ -19,6 +19,7 @@ import type {
   ToolDefinition,
 } from "@elpis/mcp-tools";
 import { ChartDataError } from "../../charts/moteur/errors";
+import { forPerson } from "../../language";
 import { CHART_FLAGS, chartArgumentsSchema } from "./chart-arguments-schema";
 import golden from "./chart.golden.json" with { type: "json" };
 
@@ -82,7 +83,7 @@ export function finish(kind: string, args: Dict, ctx: ContexteAppel | null): Dic
     return err("invalid_chart_spec", `data is too large (max ${rows} rows / ${cells} cells)`, {
       fix: "Aggregate or downsample the rows before charting.",
     });
-  const [result, option] = runChart({ type: kind, ...args }, session);
+  const [result, option] = forPerson(() => runChart({ type: kind, ...args }, session));
   if (result["ok"] !== true) return result;
   let chartId: string;
   try {

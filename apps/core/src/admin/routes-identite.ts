@@ -105,12 +105,12 @@ function positionDuFournisseur(providers: readonly unknown[], id: string): numbe
 /** Fournisseur du fichier lu strictement ; 404 s'il n'existe pas, 409 s'il ne se lit pas. */
 function fournisseurDuFichier(providers: readonly unknown[], id: string): { f: Fournisseur; i: number } {
   const i = positionDuFournisseur(providers, id);
-  if (i < 0) throw new HttpError(404, "Fournisseur introuvable.");
+  if (i < 0) throw new HttpError(404, "Provider not found.");
   try {
     return { f: validerFournisseur(providers[i]), i };
   } catch (e) {
     if (e instanceof HttpError)
-      throw new HttpError(409, "Ce fournisseur est illisible : supprimez-le puis recréez-le.");
+      throw new HttpError(409, "This provider is unreadable: delete it, then recreate it.");
     throw e;
   }
 }
@@ -174,7 +174,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
           try {
             await dep.revoquer(uid);
           } catch (e) {
-            dep.journal.error({ err: e }, "[admin] publication session_revoked (fournisseur éteint) échouée");
+            dep.journal.error({ err: e }, "[admin] session_revoked publish failed (provider disabled)");
           }
         }),
       );
@@ -204,7 +204,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       const actuels = reglagesAuthDepuis(section);
       const nouveaux = validerReglagesGeneraux(corps, actuels);
       if (nouveaux.public_url !== actuels.public_url && actuels.providers.some((p) => p.enabled))
-        throw new HttpError(409, "Désactivez d'abord les fournisseurs pour changer l'adresse publique.");
+        throw new HttpError(409, "Disable the providers first to change the public address.");
       if (nouveaux.local.mode === "admins" && actuels.local.mode !== "admins") await exigerAdminLocal(x);
       section["public_url"] = nouveaux.public_url;
       section["local"] = {
@@ -239,7 +239,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       ).map(([g]) => Number(g)),
     );
     if (ids.some((i) => !presents.has(i)))
-      throw new HttpError(400, "Champ « group_map.map.group_id » : ce groupe n'existe pas.");
+      throw new HttpError(400, "Field 'group_map.map.group_id': this group does not exist.");
   }
 
   /** Provider fields of the body and its `confirm_admin_mapping` confirmation (never stored). */
@@ -249,7 +249,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
   ): { corps: Dict; confirme: boolean } {
     const { confirm_admin_mapping: confirmation, ...corps } = parseBody(req, schema);
     if (confirmation !== undefined && typeof confirmation !== "boolean")
-      throw new HttpError(400, "Champ « confirm_admin_mapping » : vrai ou faux attendu.");
+      throw new HttpError(400, "Field 'confirm_admin_mapping': true or false expected.");
     return { corps, confirme: confirmation === true };
   }
 
@@ -261,11 +261,10 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       exigerConfirmationAdmin(null, f, confirme);
       await exigerGroupesElpis(x, f, null);
       if (providers.length >= FOURNISSEURS_MAX)
-        throw new HttpError(400, `${FOURNISSEURS_MAX} fournisseurs au plus.`);
-      if (positionDuFournisseur(providers, f.id) >= 0)
-        throw new HttpError(409, "Cet identifiant est déjà pris.");
+        throw new HttpError(400, `At most ${FOURNISSEURS_MAX} providers.`);
+      if (positionDuFournisseur(providers, f.id) >= 0) throw new HttpError(409, "This id is already taken.");
       if (!(await identitesDeMemeAncre(x, f)))
-        throw new HttpError(409, "Cet identifiant est encore lié à des comptes : choisissez-en un autre.");
+        throw new HttpError(409, "This id is still linked to accounts: choose another.");
       await supprimerSecretFournisseur(base, f.id, acteurDe(req));
       await x.run("DELETE FROM auth_provider_state WHERE provider_id=?", [f.id]);
       await x.run("DELETE FROM auth_prelinks WHERE provider_id=?", [f.id]);
@@ -293,11 +292,11 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
         actuel.enabled &&
         empreinteFournisseur(nouveau, publique) !== empreinteFournisseur(actuel, publique)
       )
-        throw new HttpError(409, "Désactivez ce fournisseur avant de modifier ses réglages.");
+        throw new HttpError(409, "Disable this provider before changing its settings.");
       if (champsFigesChanges(actuel, nouveau).length > 0 && (await nombreIdentites(x, id)) > 0)
         throw new HttpError(
           409,
-          "Ce réglage ne se modifie plus : des comptes sont rattachés à ce fournisseur.",
+          "This setting can no longer be changed: accounts are linked to this provider.",
         );
       if (champsFigesChanges(actuel, nouveau).length > 0 || revendicationIdentifiantChangee(actuel, nouveau))
         await x.run("DELETE FROM auth_prelinks WHERE provider_id=?", [id]);
@@ -315,19 +314,16 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
     const type = await ecrire(async (x, cfg) => {
       const { providers } = sectionAEcrire(cfg);
       const i = positionDuFournisseur(providers, id);
-      if (i < 0) throw new HttpError(404, "Fournisseur introuvable.");
+      if (i < 0) throw new HttpError(404, "Provider not found.");
       let lu: Fournisseur | null = null;
       try {
         lu = validerFournisseur(providers[i]);
       } catch (e) {
         if (!(e instanceof HttpError)) throw e;
       }
-      if (lu?.enabled) throw new HttpError(409, "Désactivez ce fournisseur avant de le supprimer.");
+      if (lu?.enabled) throw new HttpError(409, "Disable this provider before deleting it.");
       if ((await nombreIdentites(x, id)) > 0)
-        throw new HttpError(
-          409,
-          "Des comptes sont rattachés à ce fournisseur : il ne peut pas être supprimé.",
-        );
+        throw new HttpError(409, "Accounts are linked to this provider: it cannot be deleted.");
       providers.splice(i, 1);
       await supprimerSecretFournisseur(base, id, acteurDe(req));
       await x.run("DELETE FROM auth_provider_state WHERE provider_id=?", [id]);
@@ -343,16 +339,16 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
     const id = parametreChemin(req);
     const { secret: valeur } = parseBody(req, schemaCorpsSecretFournisseur);
     if (valeur.length > BORNES_AUTH.secret_max)
-      throw new HttpError(400, `Champ « secret » : ${BORNES_AUTH.secret_max} caractères au plus.`);
+      throw new HttpError(400, `Field 'secret': at most ${BORNES_AUTH.secret_max} characters.`);
     try {
       await ecrire(async (_x, cfg) => {
         const f = reglagesAuthDepuis(cfg["auth"]).providers.find((p) => p.id === id);
-        if (f === undefined) throw new HttpError(404, "Fournisseur introuvable.");
+        if (f === undefined) throw new HttpError(404, "Provider not found.");
         if (valeur === "") await supprimerSecretFournisseur(base, id, acteurDe(req));
         else await enregistrerSecret(base, f, valeur, acteurDe(req));
       }, false);
     } catch (e) {
-      if (e instanceof ErreurSecret) throw new HttpError(e.statut === 409 ? 409 : 400, "Secret refusé.");
+      if (e instanceof ErreurSecret) throw new HttpError(e.statut === 409 ? 409 : 400, "Secret refused.");
       throw e;
     }
     auditer(req, "admin.auth.provider.secret", { provider_id: id, action: valeur === "" ? "delete" : "set" });
@@ -365,15 +361,15 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       const { providers } = sectionAEcrire(cfg);
       const { f, i } = fournisseurDuFichier(providers, id);
       const publique = reglagesAuthDepuis(cfg["auth"]).public_url;
-      if (publique === "") throw new HttpError(409, "L'adresse publique en https est requise.");
+      if (publique === "") throw new HttpError(409, "The public https address is required.");
       if (!connexionSecurisee(dep.auth.attributsCookie().https_only === true))
-        throw new HttpError(409, "La connexion sécurisée (https) doit être en vigueur sur ce serveur.");
+        throw new HttpError(409, "A secure (https) connection must be in effect on this server.");
       await exigerAdminLocal(x);
       if (f.required_groups.length === 0)
-        throw new HttpError(409, "Au moins un groupe requis doit être renseigné.");
+        throw new HttpError(409, "At least one required group must be set.");
       const e = await etatFournisseur(x, f, publique, true);
-      if (!e.has_secret) throw new HttpError(409, "Le secret du fournisseur est absent.");
-      if (!e.tested) throw new HttpError(409, "Un test réussi sur les réglages courants est requis.");
+      if (!e.has_secret) throw new HttpError(409, "The provider secret is missing.");
+      if (!e.tested) throw new HttpError(409, "A successful test on the current settings is required.");
       providers[i] = { ...f, enabled: true };
     });
     auditer(req, "admin.auth.provider.enable", { provider_id: id });
@@ -385,7 +381,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
     const comptes = await ecrire(async (x, cfg) => {
       const { providers } = sectionAEcrire(cfg);
       const i = positionDuFournisseur(providers, id);
-      if (i < 0) throw new HttpError(404, "Fournisseur introuvable.");
+      if (i < 0) throw new HttpError(404, "Provider not found.");
       providers[i] = { ...(providers[i] as Dict), enabled: false };
       await effacerEtatOidc(x, id);
       return couperSessionsDesFournisseurs(x, [id], maintenant());
@@ -409,7 +405,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
   async function tester(req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
     const corps = parseBody(req, schemaCorpsEssaiFournisseur);
     if (testsEnCours >= TESTS_MAX)
-      throw new HttpError(429, "Deux tests sont déjà en cours, réessayez dans un instant.", {
+      throw new HttpError(429, "Two tests are already running, try again in a moment.", {
         "Retry-After": "5",
       });
     testsEnCours += 1;

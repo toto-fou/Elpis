@@ -17,7 +17,7 @@ import {
   enteteCsp,
   modeCspConfigure,
 } from "./pages";
-import { pageLanguage, serverTexts } from "./page-language";
+import { currentLanguage } from "../language";
 import { adresseEcoute, hotePourConfig } from "../ecoute";
 import { servirStatique } from "./statiques";
 import { resoudreUrlPublique } from "./urls-publiques";
@@ -153,7 +153,8 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
       "login_page" in vue
         ? vue["login_page"]
         : {
-            title: "Connexion",
+            // Empty: the interface writes its own, in the visitor's language.
+            title: "",
             subtitle: "",
             icon_type: "phosphor",
             icon: "ph-robot",
@@ -180,12 +181,12 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
 /** Routes de l'interface d'un process ; le dossier `apps/frontend/` et le BUILD_ID viennent de la config. */
 export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexion): Famille {
   const frontend = join(config.PROJECT_ROOT, "apps", "frontend");
-  const pages = new Pages(frontend, config.BUILD_ID, serverTexts);
+  const pages = new Pages(frontend, config.BUILD_ID);
   const page =
     (fichier: string, entetes: Record<string, string>) => (req: FastifyRequest, rep: FastifyReply) => {
       let html: string;
       try {
-        html = pages.rendre(fichier, pageLanguage(req.headers.cookie));
+        html = pages.rendre(fichier, currentLanguage());
       } catch (e) {
         if (mode !== "admin" || (e as { code?: string }).code !== "ENOENT") throw e;
         return rep.code(500).type("text/html; charset=utf-8").send(PAGE_ABSENTE(fichier));
@@ -203,9 +204,7 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
         cible.replace(/[^\w.~:/%#?=@[\]!$&'()*+,;-]/gu, (c) => encodeURIComponent(c)),
         302,
       );
-    return rep
-      .type("text/html; charset=utf-8")
-      .send(adminSeparatedPage(serverTexts(pageLanguage(req.headers.cookie))));
+    return rep.type("text/html; charset=utf-8").send(adminSeparatedPage());
   };
   const routes: DefinitionRoute[] = [
     {
@@ -244,7 +243,7 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
       acces: "public",
       traiter: (_req, rep) => {
         const logo = logoAccueil();
-        if (!logo) throw new HttpError(404, "Aucun logo d'accueil stocké");
+        if (!logo) throw new HttpError(404, "No welcome logo stored.");
         return rep
           .type(logo.type.startsWith("text/") ? `${logo.type}; charset=utf-8` : logo.type)
           .headers({ "cache-control": "public, max-age=31536000, immutable", etag: `"${logo.empreinte}"` })
@@ -259,7 +258,7 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
       acces: "public",
       traiter: (_req, rep) => {
         const logo = logoApplication();
-        if (!logo) throw new HttpError(404, "Aucun logo d'application stocké");
+        if (!logo) throw new HttpError(404, "No application logo stored.");
         return rep
           .type(logo.type)
           .headers({

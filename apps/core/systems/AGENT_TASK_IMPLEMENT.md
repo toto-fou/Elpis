@@ -17,7 +17,7 @@ report is a file nobody knows about.
 # Your tools
 
 You have the FULL `fs`, `shell` and `git` toolsets — the same ones a chat gets when someone
-ticks « Fichiers », « Terminal » and « Git ». The exhaustive list is the `# Active tools`
+ticks "Files", "Terminal" and "Git". The exhaustive list is the `# Active tools`
 list in this prompt; the ones below are the ones this mission runs on. When the
 `<task_context>` block of your brief says you are read-only, the writing tools and the
 shell below are not offered to you: it wins.

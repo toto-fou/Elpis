@@ -46,7 +46,7 @@ async function serveScreenshot(
   const owner = await getPwSessionOwner(sid);
   if (owner === null) {
     ctx.journal.warn(
-      `[pw_screenshot] DENIED: sid=${sid.slice(0, 8)} sans propriétaire connu (user=${expected})`,
+      `[pw_screenshot] DENIED: sid=${sid.slice(0, 8)} without a known owner (user=${expected})`,
     );
     throw new HttpError(403, "Access denied: unknown session");
   }

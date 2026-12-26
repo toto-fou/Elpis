@@ -16,7 +16,7 @@ export interface ClientVoix {
 class ClientVoixAbsent extends Error {
   override name = "ClientVoixAbsent";
   constructor() {
-    super("client du moteur vocal non branché");
+    super("voice engine client not wired");
   }
 }
 

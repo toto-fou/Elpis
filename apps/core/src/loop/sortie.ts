@@ -15,6 +15,7 @@ import { readReportedTimings, readReportedUsage } from "../llm/usage";
 import { KIND_REFUSED, llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { noterObservation } from "../llm/sonde-moteur";
 import { journal } from "../journal";
+import { t } from "../language";
 import { stripToolCallMarkup } from "./analyse-appels";
 import { extractThinking } from "./chat-commun";
 import { emit } from "./evenements";
@@ -29,10 +30,6 @@ import { usageRequeteCoupee } from "./usage-requete";
 import type { FluxCoupe } from "./usage-requete";
 
 const log = journal("boucle.sortie");
-
-export const MARKUP_ONLY_REPLY =
-  "Ma dernière réponse était une tentative d'appel d'outil mal formée, qui n'a pas pu être exécutée. Relancez la " +
-  "demande, au besoin en la reformulant.";
 
 const MAX_STEPS_WRAPUP =
   "[SYSTEM] MAXIMUM STEPS REACHED. The step budget for this task is exhausted and tools are disabled for this turn. " +
@@ -84,7 +81,7 @@ function effacerCapture(ctx: RunContext): void {
   try {
     portVisionBureau()?.clearLastScreenshotFor(`${ctx.c.username}:${ctx.c.chatKeySuffix}`);
   } catch (e) {
-    log.debug(`capture non libérée : ${String(e)}`);
+    log.debug(`capture not released: ${String(e)}`);
   }
 }
 
@@ -119,7 +116,7 @@ async function elagageFinDeTour(ctx: RunContext, rec: RunRecord, workingMessages
       await rec.guardCancel(onEvent, emit(onEvent, { type: "prune_state", keys: toutes }), signal);
   } catch (e) {
     if (estErreurAnnulation(e) || signal?.aborted) throw e;
-    log.debug(`[run_chat_multi_mcp] select_prune_keys a échoué (best-effort) : ${String(e)}`);
+    log.debug(`[run_chat_multi_mcp] select_prune_keys failed (best-effort): ${String(e)}`);
   }
 }
 
@@ -196,7 +193,9 @@ export async function finishOk(
   if (sansBalisage !== avantNettoyage) noterObservation(currentEngine(), "outils_en_texte");
   if (sansBalisage !== avantNettoyage)
     log.warn(
-      `[run_chat_multi_mcp] markup d'appel d'outil dans la réponse finale, non exécuté (iter ${o.iteration}, model=${modeleDe(ctx)}) — le modèle l'a cité ou a émis un tool call en TEXTE non capté par le canal natif. Vérifier que llama-server tourne avec --jinja + un chat template tool-aware.`,
+      `[run_chat_multi_mcp] tool-call markup in the final answer, not run (iter ${o.iteration}, model=${modeleDe(ctx)}) ` +
+        "— the model quoted it or emitted a tool call as TEXT that the native channel did not capture. " +
+        "Check that llama-server runs with --jinja and a tool-aware chat template.",
     );
   finalClean = sansBalisage ? avantNettoyage.trim() : sansBalisage;
   let allThinkingText = rec.allThinking.join("\n\n");
@@ -215,20 +214,23 @@ export async function finishOk(
       allThinkingText = rec.allThinking.join("\n\n");
       await emit(onEvent, { type: "thinking_content", text: "" });
       log.warn(
-        `[run_chat_multi_mcp] réponse finale piégée dans le thinking — promue en réponse visible (chars=${finalClean.length}, iter ${o.iteration}).`,
+        "[run_chat_multi_mcp] final answer trapped in the thinking — promoted to the visible answer " +
+          `(chars=${finalClean.length}, iter ${o.iteration}).`,
       );
     } else {
       truncatedInThink = true;
       log.warn(
-        `[run_chat_multi_mcp] raisonnement non promu en réponse (finish=${o.finish}, ${(o.iterThinking || "").length} chars) — thinking gardé, Continuer armé (iter ${o.iteration}).`,
+        `[run_chat_multi_mcp] reasoning not promoted to an answer (finish=${o.finish}, ` +
+          `${(o.iterThinking || "").length} chars) — thinking kept, Continue armed (iter ${o.iteration}).`,
       );
     }
   }
   if (!(finalClean || "").trim() && !truncatedInThink && (avantNettoyage || "").trim()) {
     log.warn(
-      `[run_chat_multi_mcp] réponse finale réduite à du balisage d'appel d'outil non exécutable (iter ${o.iteration}) — message de repli rendu à la place du brut.`,
+      "[run_chat_multi_mcp] final answer reduced to tool-call markup that cannot run (iter " +
+        `${o.iteration}) — fallback message returned instead of the raw text.`,
     );
-    finalClean = MARKUP_ONLY_REPLY;
+    finalClean = t("server:turn.reply.markup_only");
   }
   if (finalClean && onEvent) {
     try {
@@ -342,15 +344,19 @@ export async function finishOnLimit(
   const genre = cause === "hard" ? "hard" : "effective";
   if (cause === "steps")
     log.warn(
-      `[run_chat_multi_mcp] Limite EFFECTIVE atteinte : ${a.effectiveIter} itérations productives sur ${a.hardIter} total (budget ${budget}, hard cap ${capDur}).`,
+      `[run_chat_multi_mcp] EFFECTIVE limit reached: ${a.effectiveIter} productive iterations out of ` +
+        `${a.hardIter} in total (budget ${budget}, hard cap ${capDur}).`,
     );
   else if (cause === "hard")
     log.warn(
-      `[run_chat_multi_mcp] Limite HARD atteinte (boucle improductive) : ${a.hardIter}/${capDur} hard, seulement ${a.effectiveIter}/${budget} effectives — modèle probablement coincé sur des appels d'outil échoués en cascade.`,
+      `[run_chat_multi_mcp] HARD limit reached (unproductive loop): ${a.hardIter}/${capDur} hard, only ` +
+        `${a.effectiveIter}/${budget} effective — the model is probably stuck on cascading failed tool ` +
+        "calls.",
     );
   else
     log.warn(
-      `[run_chat_multi_mcp] Sortie forcée (${cause}) : ${a.effectiveIter}/${budget} itérations productives, ${a.hardIter}/${capDur} dures — budget d'étapes NON épuisé.`,
+      `[run_chat_multi_mcp] Forced exit (${cause}): ${a.effectiveIter}/${budget} productive ` +
+        `iterations, ${a.hardIter}/${capDur} hard — step budget NOT exhausted.`,
     );
   const appelsFaits = rec.runToolHistory.filter((m) => m["role"] === "tool").length;
   await emit(onEvent, {
@@ -437,7 +443,8 @@ export async function finishOnLimit(
         throw e;
       }
       log.warn(
-        `[run_chat_multi_mcp] tour de synthèse max-steps échoué (${String(e).slice(0, 160)}) — retour au partiel historique`,
+        `[run_chat_multi_mcp] max-steps summary turn failed (${String(e).slice(0, 160)}) — falling back ` +
+          "to the previous partial",
       );
       synthese = "";
     }
@@ -447,39 +454,29 @@ export async function finishOnLimit(
   if (!partiel) partiel = (resume.pendingContent || "").trim() || rec.lastAssistantText();
   if (partiel) partiel = stripToolCallMarkup(partiel);
   const vide = (): boolean => !(partiel || "").trim();
-  if (a.cycleHardStopped && vide())
-    partiel =
-      "Je me suis arrêté : la même action s'est répétée plusieurs fois sans que l'écran change (boucle détectée). " +
-      "Vérifie l'état réel de la cible (fenêtre active, élément réellement cliquable), puis dis-moi comment procéder.";
-  if (a.ctxSaturatedStop && vide())
-    partiel =
-      "Le contexte du modèle est saturé : mes appels d'outils ont été coupés plusieurs fois de suite, je m'arrête pour " +
-      "préserver la conversation. Compactez la conversation ou ouvrez un nouveau chat pour continuer.";
-  if (a.genCapStop && vide())
-    partiel =
-      "Mes appels d'outils ont été coupés plusieurs fois de suite par le plafond de génération — le contexte, lui, " +
-      "n'est pas plein. Je m'arrête pour ne pas boucler. Relancez avec « Reprendre » en demandant des écritures plus " +
-      "courtes (plusieurs appels), ou relevez max_tokens dans les réglages de génération.";
+  const resumeLabel = { resume: t("chat:message.body.resume") };
+  if (a.cycleHardStopped && vide()) partiel = t("server:turn.reply.action_loop");
+  if (a.ctxSaturatedStop && vide()) partiel = t("server:turn.reply.context_full");
+  if (a.genCapStop && vide()) partiel = t("server:turn.reply.generation_cap", resumeLabel);
   if (a.emptyChoicesStop && vide())
-    partiel =
-      "Le moteur a renvoyé plusieurs réponses vides d'affilée : je m'arrête pour ne pas boucler. Le travail déjà " +
-      "effectué est conservé — relancez avec « Continuer ».";
+    partiel = t("server:turn.reply.engine_empty", { continue: t("chat:message.body.continue") });
   if (a.wrapUpStop && vide())
     partiel =
       "My parent asked me to wrap up before I could write my report." +
       (appelsFaits ? ` ${appelsFaits} tool call(s) succeeded.` : "") +
       " The work is not finished: resume this agent with its task_id to continue.";
   if (vide()) {
-    const outils = appelsFaits ? ` ${appelsFaits} appel(s) d'outil ont abouti.` : "";
-    const constat = a.wallclockStop
-      ? "J'ai atteint le budget de temps de la tâche"
-      : genre === "hard"
-        ? `Je me suis arrêté après trop d'appels d'outils en échec d'affilée (${a.hardIter} tentatives pour seulement ${a.effectiveIter} tour(s) utile(s))`
-        : `J'ai atteint la limite d'itérations d'outils (${a.effectiveIter}/${ctx.c.maxIter} tours)`;
-    const suite =
-      "Le travail n'est pas terminé : utilisez « Reprendre » pour continuer là où je me suis arrêté" +
-      (genre === "hard" ? "." : ", ou augmentez le budget d'itérations dans les réglages de génération.");
-    partiel = `${constat} avant de pouvoir rédiger ma réponse.${outils} ${suite}`;
+    const rounds = { attempts: a.hardIter, turns: a.effectiveIter, max: ctx.c.maxIter };
+    partiel = t("server:turn.reply.limit", {
+      ...resumeLabel,
+      reached: a.wallclockStop
+        ? t("server:turn.reply.limit_time")
+        : genre === "hard"
+          ? t("server:turn.reply.limit_failures", rounds)
+          : t("server:turn.reply.limit_rounds", rounds),
+      calls: appelsFaits ? t("server:turn.reply.limit_calls", { count: appelsFaits }) : "",
+      advice: genre === "hard" ? "." : t("server:turn.reply.limit_advice"),
+    });
   }
   const metrics: Dict = {
     tool_limit_reached: true,
@@ -568,7 +565,7 @@ export async function finishOnError(
           .join("")}`;
   await emit(onEvent, {
     type: "error",
-    text: `${texte} La réponse partielle est conservée.`,
+    text: t("server:turn.error.partial_kept", { message: texte }),
     detail,
     kind: o.errKind,
     iteration: `${Math.min(o.effectiveIter + 1, budget)}/${budget}`,
@@ -604,7 +601,7 @@ export async function finishOnError(
     [thinkTok] = await mesurerRaisonnement(ctx, rec, rec.allThinking.join("\n\n"));
   } catch (err) {
     if (estErreurAnnulation(err) || ctx.c.signal?.aborted) throw err;
-    log.debug(`measure_thinking_on_error : ${String(err)}`);
+    log.debug(`measure_thinking_on_error: ${String(err)}`);
   }
   recordTurnUsage({
     model: modeleDe(ctx),

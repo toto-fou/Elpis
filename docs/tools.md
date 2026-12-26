@@ -233,7 +233,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   ` ```chart ` block, `chart: {type, x, series}`), native and editable, or come from the
   `chart_*` tools: native, editable ones for the kinds Office has, `chart_table` / `chart_kpi` as
   a table or cards, the others drawn as shapes from the SVG of ECharts (`apps/frontend/dist/echarts-ssr.cjs`,
-  a bundle built by `apps/frontend/build-ssr.mts` with the chat's theme and formatters). Images,
+  a bundle built by `apps/frontend/build-ssr.mts` with the chat's theme, in the language of the file). Images,
   templates and data files: sandbox paths only; archive checked before opening (zip bomb); a file
   saved under a plain name (`.docx`, `.pptx`, `.xlsx`) carries no macros. The PDF is drawn
   by the engine too (`packages/office/src/pdf/`), from .docx, .pptx and .xlsx.

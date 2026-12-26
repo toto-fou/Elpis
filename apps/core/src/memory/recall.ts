@@ -55,7 +55,7 @@ export async function recallFor(x: Executeur, q: Question): Promise<string | nul
       text: cut(p.snippet.replace(/[«»]/gu, ""), PASSAGE_CHARS),
       passage: true,
       mark: `(ref ${p.ref},`,
-      head: `Chat "${p.title}", ${isoDay(p.ts)}, ${p.role} (ref ${p.ref}, whole text by \`session_search\`)`,
+      head: `${p.title ? `Chat "${p.title}"` : "Untitled chat"}, ${isoDay(p.ts)}, ${p.role} (ref ${p.ref}, whole text by \`session_search\`)`,
     }));
   const items = [...notes, ...passages];
   const hits = rank(q.text, items, { gate: NOTE_GATE, limit: items.length }).filter(

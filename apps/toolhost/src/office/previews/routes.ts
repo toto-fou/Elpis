@@ -75,9 +75,9 @@ async function accountDir(ctx: FilesContext, uid: number): Promise<string> {
 /** The preview of a file of an account, made when the cache does not hold it. */
 async function previewOf(ctx: FilesContext, uid: number, file: string, view: string | null) {
   const kind = kindOf(file);
-  if (kind === null) throw new PreviewError("unsupported", 415, "Format non pris en charge");
+  if (kind === null) throw new PreviewError("unsupported", 415, "Format not supported");
   if (kind !== "pdf" && !featureEnabled("office_preview"))
-    throw new PreviewError("disabled", 403, "Aperçu Office désactivé");
+    throw new PreviewError("disabled", 403, "Office preview turned off");
   const root = await ctx.bac.racine(uid);
   const agent = await ctx.bac.agent(uid).catch((e: unknown) => {
     throw estErreurAgent(e) ? agentRefusal(e) : e;
@@ -94,7 +94,7 @@ async function makeReady(
   const data = parseBody(request, schemaCorpsPreparerApercu);
   const asked = data.path;
   const view = data.view ?? null;
-  if (!asked || Array.from(asked).length > 1024) throw invalid("Chemin invalide");
+  if (!asked || Array.from(asked).length > 1024) throw invalid("Invalid path");
   return jsonReply(reply, await translated(() => previewOf(ctx, uid, asked, view)));
 }
 
@@ -102,7 +102,7 @@ async function pdf(ctx: FilesContext, request: FastifyRequest, reply: FastifyRep
   const uid = uidDe(request);
   const p = parseParams(request, { path: { key: textParam(), name: textParam() } }).path;
   const file = await translated(async () => pdfFile(await accountDir(ctx, uid), p.key));
-  if (file === null) throw http(new PreviewError("expired", 404, "Aperçu expiré"));
+  if (file === null) throw http(new PreviewError("expired", 404, "Preview expired"));
   const name = p.name.toLowerCase().endsWith(".pdf") && !p.name.includes("/") ? p.name : "document.pdf";
   return send(request, reply, file, {
     mediaType: "application/pdf",
@@ -124,7 +124,7 @@ async function sheetPart(
   const uid = uidDe(request);
   const p = parseParams(request, { path: { key: textParam(), sheet: intParam(), chunk: intParam() } }).path;
   const made = await translated(async () => sheetChunk(await accountDir(ctx, uid), p.key, p.sheet, p.chunk));
-  if (made === null) throw http(new PreviewError("expired", 404, "Aperçu expiré"));
+  if (made === null) throw http(new PreviewError("expired", 404, "Preview expired"));
   const headers = {
     ...CACHE_HEADERS,
     "x-office-rows": String(made.rows),

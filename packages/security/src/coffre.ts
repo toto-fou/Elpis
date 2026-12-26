@@ -58,10 +58,10 @@ export class SecretIndechiffrable extends Error {
   constructor(motif: "forme" | "cle" | "integrite", kid: string | null) {
     super(
       motif === "forme"
-        ? "secret du coffre mal formé"
+        ? "malformed vault secret"
         : motif === "cle"
-          ? `secret chiffré par une autre clé (kid ${kid ?? "?"})`
-          : "secret du coffre altéré ou AAD différente",
+          ? `secret encrypted with another key (kid ${kid ?? "?"})`
+          : "vault secret altered or different AAD",
     );
     this.name = "SecretIndechiffrable";
     this.motif = motif;
@@ -77,7 +77,7 @@ export class CleCoffreIndisponible extends Error {
   }
 }
 
-const ATTENDU = "32 octets en base64 canonique (ou 64 chiffres hexadécimaux) attendus";
+const ATTENDU = "32 bytes in canonical base64 (or 64 hexadecimal digits) expected";
 
 /** Texte sans blancs ASCII (tabulation, fins de ligne, espace) aux deux bouts, en un seul passage. */
 function sansBlancsAscii(texte: string): string {
@@ -100,7 +100,7 @@ export function validerCleCoffre(texte: string): { octets: Buffer; kid: string }
   }
   if (octets === null) return { motif: ATTENDU };
   const premier = octets[0];
-  if (octets.every((o) => o === premier)) return { motif: "clé dégénérée (un seul octet répété)" };
+  if (octets.every((o) => o === premier)) return { motif: "degenerate key (one repeated byte)" };
   return { octets, kid: keyId(octets) };
 }
 
@@ -132,7 +132,7 @@ function lireFichier(chemin: string, source: SourceCleCoffre): LectureCle {
   } catch (e) {
     const code = codeErreur(e);
     if (code === "ENOENT" || code === "ENOTDIR") return { etat: "absent" };
-    throw new CleCoffreIndisponible(`clé du coffre ${chemin} illisible (${String(code ?? e)})`);
+    throw new CleCoffreIndisponible(`vault key ${chemin} unreadable (${String(code ?? e)})`);
   }
   const texte = brut.toString("latin1");
   if (!texte.trim()) return { etat: "vide" };
@@ -142,9 +142,10 @@ function lireFichier(chemin: string, source: SourceCleCoffre): LectureCle {
     : { etat: "ok", cle: cleDe(v.octets, source, chemin) };
 }
 
-/** Motif lisible d'une lecture qui n'a pas donné de clé. */
+/** Readable reason of a reading that gave no key. */
 function motifLecture(lue: Exclude<LectureCle, { etat: "ok" }>): string {
-  return lue.etat === "invalide" ? `invalide (${lue.motif})` : lue.etat;
+  if (lue.etat === "invalide") return `invalid (${lue.motif})`;
+  return lue.etat === "vide" ? "empty" : "missing";
 }
 
 /** Clé d'un fichier donné (`rekey --from`, essais) : absente, vide ou invalide → `CleCoffreIndisponible`. */
@@ -152,9 +153,7 @@ export function lireCleCoffre(chemin: string): CleCoffre {
   const lue = lireFichier(chemin, "fichier");
   if (lue.etat === "ok") return lue.cle;
   throw new CleCoffreIndisponible(
-    lue.etat === "absent"
-      ? `clé du coffre ${chemin} absente`
-      : `clé du coffre ${chemin} ${motifLecture(lue)}`,
+    lue.etat === "absent" ? `vault key ${chemin} missing` : `vault key ${chemin} ${motifLecture(lue)}`,
   );
 }
 
@@ -197,7 +196,7 @@ function creerRepli(chemin: string): CleCoffre {
   const temporaire = `${chemin}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
   let publiee = false;
   try {
-    if (!ecrireExclusif(temporaire, contenu)) throw new CleCoffreIndisponible(`${temporaire} existe déjà`);
+    if (!ecrireExclusif(temporaire, contenu)) throw new CleCoffreIndisponible(`${temporaire} already exists`);
     try {
       linkSync(temporaire, chemin);
       publiee = true;
@@ -213,13 +212,13 @@ function creerRepli(chemin: string): CleCoffre {
   }
   const posee = lireFichier(chemin, "repli");
   if (posee.etat === "ok") return posee.cle;
-  throw new CleCoffreIndisponible(`clé de repli ${chemin} ${motifLecture(posee)} aussitôt créée`);
+  throw new CleCoffreIndisponible(`fallback key ${chemin} ${motifLecture(posee)} just after its creation`);
 }
 
 /** Repli `<dossier de la base>/.vault.key` : lu, sinon créé sous `.vault.key.lock` si `creer` ; `null` s'il manque et n'est pas à créer ; toute erreur du système de fichiers (droits, disque plein) devient `CleCoffreIndisponible`. */
 function cleDeRepli(chemin: string, creer: boolean): CleCoffre | null {
   if (!isAbsolute(chemin))
-    throw new CleCoffreIndisponible(`chemin de la clé de repli non absolu : ${chemin}`);
+    throw new CleCoffreIndisponible(`path of the fallback key not absolute: ${chemin}`);
   const lue = lireFichier(chemin, "repli");
   if (lue.etat === "ok") return lue.cle;
   if (lue.etat === "absent" && !creer) return null;
@@ -230,14 +229,14 @@ function cleDeRepli(chemin: string, creer: boolean): CleCoffre | null {
       if (relue.etat === "ok") return relue.cle;
       if (relue.etat !== "absent")
         throw new CleCoffreIndisponible(
-          `clé de repli ${chemin} ${motifLecture(relue)} : laissée intacte, à vérifier`,
+          `fallback key ${chemin} ${motifLecture(relue)}: left untouched, to check`,
         );
       return creer ? creerRepli(chemin) : null;
     });
   } catch (e) {
     if (e instanceof CleCoffreIndisponible) throw e;
     throw new CleCoffreIndisponible(
-      `clé de repli ${chemin} impossible à créer (${String(codeErreur(e) ?? (e instanceof Error ? e.message : e))})`,
+      `fallback key ${chemin} could not be created (${String(codeErreur(e) ?? (e instanceof Error ? e.message : e))})`,
     );
   }
 }
@@ -261,7 +260,7 @@ export function reglagesCoffreDeLEnvironnement(env: NodeJS.ProcessEnv, dossierBa
 }
 
 function reglagesExiges(): ReglagesCoffre {
-  if (reglages === null) throw new Error("coffre non configuré : appeler configurerCoffre() au démarrage");
+  if (reglages === null) throw new Error("vault not configured: call configurerCoffre() at start");
   return reglages;
 }
 
@@ -270,7 +269,7 @@ function resoudre(r: ReglagesCoffre, creer: boolean): CleCoffre | null {
   const env = r.cleEnv?.trim();
   if (env) {
     const v = validerCleCoffre(env);
-    if ("motif" in v) throw new CleCoffreIndisponible(`ELPIS_VAULT_KEY invalide : ${v.motif}`);
+    if ("motif" in v) throw new CleCoffreIndisponible(`invalid ELPIS_VAULT_KEY: ${v.motif}`);
     return cleDe(v.octets, "env", null);
   }
   const explicite = r.fichier?.trim() || null;
@@ -281,7 +280,7 @@ function resoudre(r: ReglagesCoffre, creer: boolean): CleCoffre | null {
     throw new CleCoffreIndisponible(
       lue.etat === "absent"
         ? `ELPIS_VAULT_KEY_PATH=${fichier} absent`
-        : `clé du coffre ${fichier} ${motifLecture(lue)}`,
+        : `vault key ${fichier} ${motifLecture(lue)}`,
     );
   return cleDeRepli(r.repli, creer);
 }
@@ -292,8 +291,8 @@ export function cleCoffre(o: { creer?: boolean } = {}): CleCoffre | null {
   courante = resoudre(reglagesExiges(), o.creer === true);
   if (courante?.source === "repli")
     journalDe("coffre").warn(
-      `coffre : clé de repli ${courante.chemin ?? "?"} en usage, emportée par les sauvegardes de la base ; ` +
-        "sudo ./elpis vault setup pose une clé hors base (/etc/elpis/vault.key)",
+      `vault: fallback key ${courante.chemin ?? "?"} in use, carried by the backups of the database; ` +
+        "sudo ./elpis vault setup sets a key outside the database (/etc/elpis/vault.key)",
     );
   return courante;
 }
@@ -306,14 +305,14 @@ export function kidCoffre(): string | null {
 /** Clé courante, ou clé de repli posée faute de toute autre : à n'appeler que sur un coffre vide (sinon ses secrets resteraient illisibles). */
 export function chargerCleCoffre(): CleCoffre {
   const cle = cleCoffre({ creer: true });
-  if (cle === null) throw new CleCoffreIndisponible("aucune clé du coffre");
+  if (cle === null) throw new CleCoffreIndisponible("no vault key");
   return cle;
 }
 
 /** Clé courante exigée, jamais créée. */
 function cleExistante(): CleCoffre {
   const cle = cleCoffre();
-  if (cle === null) throw new CleCoffreIndisponible("aucune clé du coffre");
+  if (cle === null) throw new CleCoffreIndisponible("no vault key");
   return cle;
 }
 
@@ -337,7 +336,7 @@ export function etatCleCoffre(r: ReglagesCoffre = reglagesExiges()): {
 /** `v1.<kid>.<nonce>.<chiffré‖tag>` : nonce aléatoire de 96 bits, tag de 128 bits, AAD liée au secret ; sans clé donnée, la clé courante (jamais créée ici). */
 export function chiffrerSecret(clair: string, aad: string, cle: CleCoffre = cleExistante()): string {
   if (typeof clair !== "string" || !clair.isWellFormed() || !aad.isWellFormed())
-    throw new TypeError("secret du coffre : texte bien formé attendu");
+    throw new TypeError("vault secret: well-formed text expected");
   const nonce = randomBytes(TAILLE_NONCE);
   const c = createCipheriv("aes-256-gcm", cle.cle, nonce, { authTagLength: TAILLE_TAG });
   c.setAAD(Buffer.from(aad, "utf8"));

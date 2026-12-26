@@ -22,7 +22,7 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import { current, lireSousAgent } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 
-import { agentErrorText, toEnglish, errorTextInEnglish } from "../english";
+import { agentErrorText, failureText } from "../agent-errors";
 import type { Space } from "../space";
 import { defaultBranch, isBranchName } from "../../git/branches";
 import type { RunGit } from "../../git/branches";
@@ -176,8 +176,8 @@ export async function guard(f: () => Promise<Dict>): Promise<Dict> {
     return await f();
   } catch (e) {
     if (e instanceof ToolRefusal || e instanceof Utf8EncodeError) return gitError(e.message);
-    if (e instanceof RelayRefused) return gitError(e.code, toEnglish(e.message));
-    return gitError(`unexpected: ${errorTextInEnglish(e)}`);
+    if (e instanceof RelayRefused) return gitError(e.code, e.message);
+    return gitError(`unexpected: ${failureText(e)}`);
   }
 }
 
@@ -332,10 +332,9 @@ async function networkEnvelope(
     const onCredential = (found: boolean): void => void (c.credentialed = found);
     const own = { account: c.callbackAccount(await c.uid()), source: c.source, onCredential };
     const r = await run({ ...own, timeoutS: timeout, maxOut: MAX_OUT * 4 });
-    r.stderr = toEnglish(r.stderr);
     return envelope(cmd, rel, r, timeout, MAX_OUT);
   } catch (e) {
-    if (e instanceof RelayRefused) return gitError(e.code, toEnglish(e.message), { cmd, returncode: 1 });
+    if (e instanceof RelayRefused) return gitError(e.code, e.message, { cmd, returncode: 1 });
     if (e instanceof AgentError)
       return gitError(e.code, agentErrorText(e.code, e.message), { cmd, returncode: 1 });
     throw e;
@@ -373,7 +372,7 @@ export async function runGitRemote(
   try {
     url = await remoteUrl(c.space.agent, rp, remote);
   } catch (e) {
-    if (e instanceof RelayRefused) return gitError(e.code, toEnglish(e.message));
+    if (e instanceof RelayRefused) return gitError(e.code, e.message);
     throw e;
   }
   return runGitNetwork(c, rp, args, { url, timeout });

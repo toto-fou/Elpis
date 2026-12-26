@@ -18,8 +18,10 @@ import {
 } from "@elpis/common";
 import type { Dict, EntreeZipEcrite, MembreZip } from "@elpis/common";
 import { mettreAJourConfigJson, writeTextAtomic } from "@elpis/config";
+import { SHIPPED_SKIN_TEXTS } from "@elpis/contracts";
 
 import { journal } from "../journal";
+import { t } from "../language";
 import { estErreurOs, rmtree } from "../skills/chemins";
 import { ownValue } from "./skin-schema";
 import {
@@ -65,16 +67,12 @@ function majConfig(mutateur: (cfg: Dict) => void): Promise<void> {
 function sectionSkins(cfg: Dict): Dict {
   const existing = ownValue(cfg, "skins");
   if (existing !== undefined && existing !== null && !estDict(existing))
-    throw new SkinError(
-      "config.json : la section « skins » n'est pas un objet : corrigez-la avant d'enregistrer.",
-    );
+    throw new SkinError('config.json: the "skins" section is not an object: fix it before saving.');
   const sk: Dict = estDict(existing) ? existing : {};
   if (sk !== existing) cfg["skins"] = sk;
   const enabled = ownValue(sk, "enabled");
   if (enabled !== undefined && enabled !== null && !estDict(enabled))
-    throw new SkinError(
-      "config.json : « skins.enabled » n'est pas un objet : corrigez-le avant d'enregistrer.",
-    );
+    throw new SkinError('config.json: "skins.enabled" is not an object: fix it before saving.');
   if (!estDict(enabled)) sk["enabled"] = {};
   return sk;
 }
@@ -84,11 +82,11 @@ export async function setState(enabled: unknown = null, defaut: unknown = null):
   const connus = toutesLesSkins();
   const choix = enabled ?? null;
   const demande = defaut ?? null;
-  if (choix !== null && !estDict(choix)) throw new SkinError("enabled : objet {id: booléen} attendu.");
+  if (choix !== null && !estDict(choix)) throw new SkinError("enabled: object {id: boolean} expected.");
   if (demande !== null && (typeof demande !== "string" || !connus.has(demande)))
-    throw new SkinError("Skin par défaut inconnu.");
+    throw new SkinError("Unknown default skin.");
   const ids = choix === null ? [] : Object.keys(choix);
-  for (const sid of ids) if (!connus.has(sid)) throw new SkinError(`Skin inconnu : ${sid}.`);
+  for (const sid of ids) if (!connus.has(sid)) throw new SkinError(`Unknown skin: ${sid}.`);
   await majConfig((cfg) => {
     const sk = sectionSkins(cfg);
     const actuel = ownValue(sk, "default");
@@ -97,7 +95,7 @@ export async function setState(enabled: unknown = null, defaut: unknown = null):
     for (const sid of ids) {
       if (sid === "") continue;
       const v = (choix as Dict)[sid] === true;
-      if (!v && sid === effectif) throw new SkinError("Le skin par défaut ne peut pas être désactivé.");
+      if (!v && sid === effectif) throw new SkinError("The default skin cannot be turned off.");
       en[sid] = v;
     }
     if (demande !== null) {
@@ -138,7 +136,7 @@ export async function ecrireNouveauDossier(
   const id = norm["id"] as string;
   const dest = path.posix.join(racine, id);
   const existait = statIfPresent(dest) !== undefined;
-  if (existait && !ecraser) throw new SkinExistsError(`Un skin « ${id} » existe déjà.`);
+  if (existait && !ecraser) throw new SkinExistsError(`A skin "${id}" already exists.`);
   let tmp: string | null = path.posix.join(racine, `.tmp-${id}-${suffixe()}`);
   try {
     mkdirSync(tmp);
@@ -166,30 +164,30 @@ export async function ecrireNouveauDossier(
 
 function vueAdmin(skinId: string): Dict {
   for (const s of listSkins(true)) if (s["id"] === skinId) return s;
-  throw new SkinNotFoundError("Skin inconnu.");
+  throw new SkinNotFoundError("Unknown skin.");
 }
 
 /** Membres retenus de l'archive, par chemin normalisé ; refus des chemins dangereux, liens et archives chiffrées. */
 function membresRetenus(zf: ArchiveZip): Map<string, MembreZip> {
   const infos = zf.membres.filter((i) => !i.nom.endsWith("/"));
-  if (infos.length === 0) throw new SkinError("Archive vide.");
+  if (infos.length === 0) throw new SkinError("Empty archive.");
   if (infos.length > MAX_ZIP_FILES)
-    throw new SkinError(`Trop de fichiers (${infos.length} > ${MAX_ZIP_FILES}).`);
+    throw new SkinError(`Too many files (${infos.length} > ${MAX_ZIP_FILES}).`);
   if (infos.reduce((s, i) => s + Math.max(0, i.taille), 0) > MAX_ZIP_UNCOMPRESSED)
-    throw new SkinError("Contenu décompressé trop volumineux.");
+    throw new SkinError("Uncompressed content too large.");
   const membres = new Map<string, MembreZip>();
   for (const i of infos) {
     const arc = i.nom.replaceAll("\\", "/");
     if (arc.includes("\0") || arc.startsWith("/") || /^[A-Za-z]:/.test(arc))
-      throw new SkinError(`Chemin d'archive dangereux : ${JSON.stringify(safeSlice(arc, 0, 80))}.`);
+      throw new SkinError(`Unsafe archive path: ${JSON.stringify(safeSlice(arc, 0, 80))}.`);
     const parties = arc.split("/").filter((p) => p !== "" && p !== ".");
     if (parties.length === 0) continue;
     if (parties.includes(".."))
-      throw new SkinError(`Chemin d'archive dangereux (zip-slip) : ${safeSlice(arc, 0, 80)}.`);
+      throw new SkinError(`Unsafe archive path (zip-slip): ${safeSlice(arc, 0, 80)}.`);
     if (parties[0] === "__MACOSX" || parties.some((p) => p.startsWith("."))) continue;
     if (((i.attributsExternes >>> 16) & 0o170000) === 0o120000)
-      throw new SkinError(`Lien symbolique refusé : ${safeSlice(arc, 0, 80)}.`);
-    if (i.drapeaux & 0x1) throw new SkinError("Archive chiffrée refusée.");
+      throw new SkinError(`Symbolic link refused: ${safeSlice(arc, 0, 80)}.`);
+    if (i.drapeaux & 0x1) throw new SkinError("Encrypted archive refused.");
     membres.set(parties.join("/"), i);
   }
   return membres;
@@ -197,15 +195,15 @@ function membresRetenus(zf: ArchiveZip): Map<string, MembreZip> {
 
 /** Installe un skin depuis un zip (skin.json à la racine ou dans un dossier unique) ; un nouveau skin arrive désactivé. */
 export async function importZip(octets: Uint8Array, overwrite = false): Promise<Dict> {
-  if (octets.length === 0) throw new SkinError("Fichier vide.");
+  if (octets.length === 0) throw new SkinError("Empty file.");
   if (octets.length > MAX_ZIP_BYTES)
-    throw new SkinError(`Archive trop volumineuse (${Math.floor(MAX_ZIP_BYTES / 1048576)} Mo au plus).`);
+    throw new SkinError(`Archive too large (${Math.floor(MAX_ZIP_BYTES / 1048576)} MB at most).`);
   let zf: ArchiveZip;
   try {
     zf = new ArchiveZip(octets);
   } catch (e) {
     if (e instanceof ErreurZip && e.type === "BadZipFile")
-      throw new SkinError("Ce fichier n'est pas une archive .zip.");
+      throw new SkinError("This file is not a .zip archive.");
     throw e;
   }
   const membres = membresRetenus(zf);
@@ -215,7 +213,7 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
     const racines = new Set([...membres.keys()].map((k) => k.split("/")[0] ?? ""));
     const [seule] = racines;
     if (racines.size === 1 && seule !== undefined && membres.has(`${seule}/skin.json`)) prefixe = `${seule}/`;
-    else throw new SkinError("skin.json introuvable (à la racine ou dans un dossier unique).");
+    else throw new SkinError("skin.json not found (at the root or in a single folder).");
   }
   let manifesteBrut: Buffer | null = null;
   let cssBrut: Buffer | null = null;
@@ -223,8 +221,7 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
   const images = new Map<string, Buffer>();
   const annexes = new Map<string, Buffer>();
   for (const [k, info] of membres) {
-    if (!k.startsWith(prefixe))
-      throw new SkinError(`Fichier hors du dossier du skin : ${safeSlice(k, 0, 80)}.`);
+    if (!k.startsWith(prefixe)) throw new SkinError(`File outside the skin folder: ${safeSlice(k, 0, 80)}.`);
     const rel = k.slice(prefixe.length);
     const parties = rel.split("/");
     let plafond: number;
@@ -233,15 +230,15 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
     else if (EXTRA_FILES.includes(rel)) plafond = MAX_EXTRA_BYTES;
     else if (parties.length === 2 && parties[0] === "assets") {
       if (!ASSET_RE.test(parties[1] ?? ""))
-        throw new SkinError(`Image refusée : ${safeSlice(rel, 0, 80)} (png, jpg, webp ou gif ; pas de SVG).`);
+        throw new SkinError(`Image refused: ${safeSlice(rel, 0, 80)} (png, jpg, webp or gif; no SVG).`);
       plafond = MAX_ASSET_BYTES;
     } else {
       throw new SkinError(
-        `Fichier non autorisé : ${safeSlice(rel, 0, 80)} (admis : skin.json, ` +
-          "skin.css, editeur.css, assets/*.png|jpg|webp|gif, README, LICENSE).",
+        `File not allowed: ${safeSlice(rel, 0, 80)} (allowed: skin.json, skin.css, editeur.css, ` +
+          "assets/*.png|jpg|webp|gif, README, LICENSE).",
       );
     }
-    const trop = `${rel} : trop volumineux (${Math.floor(plafond / 1024)} Ko au plus).`;
+    const trop = `${rel}: too large (${Math.floor(plafond / 1024)} KB at most).`;
     if (info.taille > plafond) throw new SkinError(trop);
     const blob = zf.lire(info);
     if (blob.length > plafond) throw new SkinError(trop);
@@ -251,15 +248,15 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
     else if (EXTRA_FILES.includes(rel)) annexes.set(rel, blob);
     else images.set(parties[1] ?? "", blob);
   }
-  if (images.size > MAX_ASSETS) throw new SkinError(`Trop d'images (${images.size} > ${MAX_ASSETS}).`);
+  if (images.size > MAX_ASSETS) throw new SkinError(`Too many images (${images.size} > ${MAX_ASSETS}).`);
   for (const [nom, blob] of images)
     if (detectImage(blob.subarray(0, 16)) !== assetType(nom))
-      throw new SkinError(`assets/${nom} : contenu non conforme à l'extension.`);
+      throw new SkinError(`assets/${nom}: content does not match the extension.`);
   let manifeste: unknown;
   try {
     manifeste = JSON.parse(decoderUtf8(manifesteBrut ?? Buffer.alloc(0)));
   } catch (e) {
-    if (e instanceof SyntaxError || estErreurValeur(e)) throw new SkinError("skin.json : JSON invalide.");
+    if (e instanceof SyntaxError || estErreurValeur(e)) throw new SkinError("skin.json: invalid JSON.");
     throw e;
   }
   let cssTexte: string | null = null;
@@ -267,7 +264,7 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
     try {
       cssTexte = decoderUtf8(cssBrut);
     } catch (e) {
-      if (estErreurValeur(e)) throw new SkinError("skin.css : UTF-8 attendu.");
+      if (estErreurValeur(e)) throw new SkinError("skin.css: UTF-8 expected.");
       throw e;
     }
     if (estDict(manifeste)) {
@@ -281,7 +278,7 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
     try {
       editeurTexte = decoderUtf8(editeurBrut);
     } catch (e) {
-      if (estErreurValeur(e)) throw new SkinError(`${EDITEUR_CSS} : UTF-8 attendu.`);
+      if (estErreurValeur(e)) throw new SkinError(`${EDITEUR_CSS}: UTF-8 expected.`);
       throw e;
     }
     validateCss(editeurTexte, new Set(images.keys()), EDITEUR_CSS);
@@ -291,21 +288,21 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
   const id = norm["id"] as string;
   const existait = await ecrireNouveauDossier(norm, cssTexte, images, annexes, overwrite);
   if (!existait) await marquerDesactive(id);
-  log.info(`[skins] skin ${id} importé (${images.size} image(s))`);
+  log.info(`[skins] skin ${id} imported (${images.size} image(s))`);
   return vueAdmin(id);
 }
 
 /** Création (`update` absent) ou mise à jour d'un skin importé depuis la console ; les images existantes sont gardées. */
 export async function saveFromEditor(payload: unknown): Promise<Dict> {
-  if (!estDict(payload)) throw new SkinError("Objet JSON attendu.");
+  if (!estDict(payload)) throw new SkinError("JSON object expected.");
   const miseAJour = payload["update"] === true || payload["update"] === 1;
   const cssTexte = payload["css"] ?? "";
-  if (typeof cssTexte !== "string") throw new SkinError("CSS avancé : texte attendu.");
+  if (typeof cssTexte !== "string") throw new SkinError("Advanced CSS: text expected.");
   const hasCss = cssTexte.trim() !== "";
   // Absent du corps : la feuille d'éditeur reste telle quelle ; vide : retirée.
   const editeurTexte: unknown = payload["editeur_css"] ?? null;
   if (editeurTexte !== null && typeof editeurTexte !== "string")
-    throw new SkinError("CSS de l'éditeur : texte attendu.");
+    throw new SkinError("Editor CSS: text expected.");
   const hasEditeur = typeof editeurTexte === "string" && editeurTexte.trim() !== "";
   const manifeste: Dict = {};
   for (const k of [
@@ -326,9 +323,9 @@ export async function saveFromEditor(payload: unknown): Promise<Dict> {
   const id = norm["id"] as string;
   const dest = path.posix.join(skinsDir(), id);
   if (miseAJour && statIfPresent(dest)?.isDirectory() !== true)
-    throw new SkinNotFoundError("Skin à modifier introuvable.");
+    throw new SkinNotFoundError("Skin to edit not found.");
   if (!miseAJour) {
-    if (statIfPresent(dest) !== undefined) throw new SkinExistsError(`Un skin « ${id} » existe déjà.`);
+    if (statIfPresent(dest) !== undefined) throw new SkinExistsError(`A skin "${id}" already exists.`);
     if (hasCss) validateCss(cssTexte, new Set());
     const annexes = new Map<string, Buffer>();
     if (hasEditeur) {
@@ -364,10 +361,9 @@ export async function saveFromEditor(payload: unknown): Promise<Dict> {
 /** Supprime un skin importé (jamais un intégré, jamais le skin par défaut). */
 export async function deleteSkin(skinId: string): Promise<void> {
   const e = toutesLesSkins().get(skinId);
-  if (e === undefined) throw new SkinNotFoundError("Skin inconnu.");
-  if (e.builtin) throw new SkinError("Un skin intégré ne se supprime pas : désactivez-le.");
-  if (skinId === defaultSkin())
-    throw new SkinError("C'est le skin par défaut : choisissez-en un autre d'abord.");
+  if (e === undefined) throw new SkinNotFoundError("Unknown skin.");
+  if (e.builtin) throw new SkinError("A built-in skin cannot be deleted: turn it off.");
+  if (skinId === defaultSkin()) throw new SkinError("This is the default skin: choose another one first.");
   const racine = skinsDir();
   const dest = path.posix.join(racine, skinId);
   const ancien = path.posix.join(racine, `.old-${skinId}-${suffixe()}`);
@@ -375,7 +371,7 @@ export async function deleteSkin(skinId: string): Promise<void> {
   await rmtree(ancien, true);
   oublierPlugin(dest);
   await oublierEtat(skinId);
-  log.info(`[skins] skin ${skinId} supprimé`);
+  log.info(`[skins] skin ${skinId} deleted`);
 }
 
 function entreeEcrite(nom: string, texte: string): EntreeZipEcrite {
@@ -426,7 +422,7 @@ function feuilleEditeurModele(skinId: string): string {
 /** (nom de fichier, octets) du zip d'un skin au format d'import ; un intégré s'exporte comme modèle `<id>-perso`. */
 export function exportZip(skinId: string): [string, Buffer] {
   const e = toutesLesSkins().get(skinId);
-  if (e === undefined) throw new SkinNotFoundError("Skin inconnu.");
+  if (e === undefined) throw new SkinNotFoundError("Unknown skin.");
   if (e.builtin) {
     const nouveau = `${skinId || "ardoise"}-perso`;
     let css = "";
@@ -438,10 +434,12 @@ export function exportZip(skinId: string): [string, Buffer] {
       }
       css = css.replaceAll(`.elpis-skin-${skinId}`, () => SELF_CLASS);
     }
+    const texts = SHIPPED_SKIN_TEXTS.get(skinId);
+    const name = texts?.label ? t(texts.label) : e.label || nouveau;
     const man: Dict = {
       id: nouveau,
-      label: `${safeSlice(e.label || nouveau, 0, 32)} perso`,
-      description: safeSlice(e.desc, 0, 200),
+      label: t("server:skins.copy_name", { name: safeSlice(name, 0, 32) }),
+      description: safeSlice(texts ? t(texts.desc) : e.desc, 0, 200),
       version: "1.0.0",
       author: "",
       license: "MIT",

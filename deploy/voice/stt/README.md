@@ -95,8 +95,8 @@ Reinstalling (`build_whisper.sh`, `install_offline.sh`) rewrites the unit: pass
 
 ```bash
 # a test WAV, 16 kHz mono
-ffmpeg -f lavfi -i "sine=frequency=440:duration=1" -ac 1 -ar 16000 essai.wav
-curl -F file=@essai.wav -F response_format=verbose_json -F language=fr \
+ffmpeg -f lavfi -i "sine=frequency=440:duration=1" -ac 1 -ar 16000 test.wav
+curl -F file=@test.wav -F response_format=verbose_json -F language=fr \
      http://localhost:8090/inference
 ```
 
@@ -108,7 +108,7 @@ ignored, the server is too old — rebuild.
 
 | Symptom | Cause |
 |---|---|
-| `whisper-server introuvable après compilation` (the script's message, printed as is) | the binary changed name depending on the version; look in `/opt/elpis-voice/src/whisper.cpp/build/bin` |
+| `whisper-server not found after build` (the script's message, printed as is) | the binary changed name depending on the version; look in `/opt/elpis-voice/src/whisper.cpp/build/bin` |
 | The service starts then stops | model missing or unreadable: `journalctl -u elpis-whisper -n 50` |
 | Everything runs on CPU despite `cuda` | the backend library is not next to the binary; check `LD_LIBRARY_PATH` in the unit |
 | Empty transcriptions | the WAV is not 16 kHz mono |

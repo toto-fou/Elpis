@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elpis.local/schemas/toolhost.schema.json",
-  "title": "toolhost.json — configuration de l'hôte d'outils Elpis",
+  "title": "toolhost.json — configuration of the Elpis tool host",
   "type": "object",
   "properties": {
     "$schema": {
@@ -37,7 +37,7 @@
               "sse"
             ]
           },
-          "description": "Transports réseau servis simultanément (défaut : http + sse)."
+          "description": "Network transports served at the same time (default: http + sse)."
         }
       },
       "additionalProperties": false
@@ -65,7 +65,7 @@
       }
     },
     "familles_natives": {
-      "description": "Obsolète : elpis-tools n'existe plus, l'hôte sert toutes les familles portées en TypeScript de families (la clé est ignorée avec un avertissement).",
+      "description": "Obsolete: elpis-tools no longer exists, the tool host serves every TypeScript family listed in families (the key is ignored with a warning).",
       "type": "array",
       "items": {
         "type": "string"
@@ -98,11 +98,11 @@
     },
     "mcp_upstream": {
       "type": "string",
-      "description": "Obsolète, ignorée avec un avertissement : elpis-tools n'existe plus, toutes les familles sont servies par l'hôte."
+      "description": "Obsolete, ignored with a warning: elpis-tools no longer exists, the tool host serves every family."
     },
     "mcp_upstream_sse": {
       "type": "string",
-      "description": "Obsolète, ignorée avec un avertissement : voir mcp_upstream."
+      "description": "Obsolete, ignored with a warning: see mcp_upstream."
     }
   },
   "additionalProperties": true

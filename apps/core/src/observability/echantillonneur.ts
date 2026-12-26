@@ -46,7 +46,7 @@ export function installerCompteurProcessus<K extends keyof CompteursProcessus>(
 
 function compteur(nom: keyof CompteursProcessus): number {
   const f = compteurs[nom];
-  if (f === undefined) throw new Error(`${nom} indisponible`);
+  if (f === undefined) throw new Error(`${nom} unavailable`);
   const v = f();
   return typeof v === "boolean" ? (v ? 1.0 : 0.0) : v;
 }
@@ -63,7 +63,7 @@ export type Echantillons = readonly (readonly [string, () => number])[];
 /** The ten gauges in fixed order, then the loop latency; a throwing accessor is omitted from the sample. */
 export function echantillonsDuProcess(proc: SondeProcessus | null = new SondeProcessus()): Echantillons {
   const exigerProc = (): SondeProcessus => {
-    if (proc === null) throw new Error("psutil indisponible");
+    if (proc === null) throw new Error("psutil unavailable");
     return proc;
   };
   return [
@@ -85,7 +85,7 @@ export function echantillonsDuProcess(proc: SondeProcessus | null = new SondePro
 
 function exigerBoucle(): LatenceBoucle {
   const l = latenceBoucle();
-  if (l === null) throw new Error("latence de la boucle non mesurée");
+  if (l === null) throw new Error("event loop latency not measured");
   return l;
 }
 
@@ -100,7 +100,7 @@ export async function sampleOnce(
     try {
       collectees[nom] = Number(accesseur());
     } catch (e) {
-      log.debug(`[PROC_SAMPLER] ${nom} indisponible : ${e instanceof Error ? e.message : String(e)}`);
+      log.debug(`[PROC_SAMPLER] ${nom} unavailable: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   if (!Object.keys(collectees).length) return collectees;
@@ -171,12 +171,12 @@ export class Echantillonneur {
     this.minuterie = setInterval(() => {
       this.suivre(
         sampleOnce(this.x, this.echantillons).catch((e: unknown) =>
-          log.warn(`[PROC_SAMPLER] erreur de boucle : ${e instanceof Error ? e.message : String(e)}`),
+          log.warn(`[PROC_SAMPLER] loop error: ${e instanceof Error ? e.message : String(e)}`),
         ),
       );
     }, intervalleMs);
     this.minuterie.unref();
-    log.info(`[PROC_SAMPLER] démarré (intervalle=${Math.round(intervalleMs / 1000)}s, pid=${process.pid})`);
+    log.info(`[PROC_SAMPLER] started (interval=${Math.round(intervalleMs / 1000)}s, pid=${process.pid})`);
   }
 
   arreter(): void {

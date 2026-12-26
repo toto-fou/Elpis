@@ -198,7 +198,7 @@ export class WorkChanges {
     } catch (e) {
       if (!(e instanceof AgentError)) throw e;
       journalDe("work_changes").info(
-        `[work_changes] relevé ${this.source} non clos (${e.code}) : pas de files_changed`,
+        `[work_changes] snapshot ${this.source} not closed (${e.code}): no files_changed`,
       );
       return;
     }

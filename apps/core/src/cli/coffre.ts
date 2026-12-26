@@ -23,8 +23,8 @@ import { baseALaDemande } from "./commun";
 import type { Sorties } from "./commun";
 import type { RetainAudit } from "./log-cli";
 
-const USAGE_VAULT = "usage : ./elpis vault status | ./elpis vault rekey --from FICHIER\n";
-const USAGE_SECRET = "usage : ./elpis secret ls [--user COMPTE]\n";
+const USAGE_VAULT = "usage: ./elpis vault status | ./elpis vault rekey --from FILE\n";
+const USAGE_SECRET = "usage: ./elpis secret ls [--user ACCOUNT]\n";
 
 interface OptionsCoffre {
   env?: NodeJS.ProcessEnv;
@@ -63,25 +63,28 @@ function autresCles(parKid: ReadonlyMap<string, number>, kid: string | null): { 
   const autres = [...parKid].filter(([k]) => k !== kid);
   return {
     n: autres.reduce((s, [, n]) => s + n, 0),
-    detail: autres.map(([k, n]) => `kid ${k} : ${n}`).join(", "),
+    detail: autres.map(([k, n]) => `kid ${k}: ${n}`).join(", "),
   };
 }
 
 const CLE_PERDUE =
-  "restaurez /etc/elpis/vault.key (copie hors machine) ; aucune clé de repli n'est créée tant qu'il reste des secrets " +
-  "(sans la clé : sudo ./elpis vault setup, puis tournez chaque secret avec sa valeur)";
+  "restore /etc/elpis/vault.key (copy kept off this machine); no fallback key is created while " +
+  "secrets remain (without the key: sudo ./elpis vault setup, then rotate each secret with its " +
+  "value)";
 
 function ligneCle(e: ReturnType<typeof etatCleCoffre>): string {
-  if (e.erreur !== null) return `Clé du coffre : indisponible (${e.erreur})`;
-  if (e.source === "env") return `Clé du coffre : ELPIS_VAULT_KEY (environnement), kid ${e.kid ?? "?"}`;
-  if (e.source === "fichier")
-    return `Clé du coffre : ${e.chemin ?? "?"} (fichier système), kid ${e.kid ?? "?"}`;
+  if (e.erreur !== null) return `Vault key: unavailable (${e.erreur})`;
+  if (e.source === "env") return `Vault key: ELPIS_VAULT_KEY (environment), kid ${e.kid ?? "?"}`;
+  if (e.source === "fichier") return `Vault key: ${e.chemin ?? "?"} (system file), kid ${e.kid ?? "?"}`;
   if (e.source === "repli")
     return (
-      `Clé du coffre : ${e.chemin ?? "?"} (repli dans le dossier de la base, emporté par ses sauvegardes ; ` +
-      `sudo ./elpis vault setup pose une clé hors base), kid ${e.kid ?? "?"}`
+      `Vault key: ${e.chemin ?? "?"} (fallback in the database folder, carried by its backups; sudo ` +
+      `./elpis vault setup puts a key outside the database), kid ${e.kid ?? "?"}`
     );
-  return "Clé du coffre : aucune (posée en repli au premier secret ; sudo ./elpis vault setup pose /etc/elpis/vault.key)";
+  return (
+    "Vault key: none (created as a fallback with the first secret; sudo ./elpis vault setup creates " +
+    "/etc/elpis/vault.key)"
+  );
 }
 
 /** `vault status` : 0 si la clé est lisible et chaque secret chiffré par elle, 1 sinon. */
@@ -92,17 +95,17 @@ async function statut(s: Sorties, base: Base, r: ReglagesCoffre): Promise<number
   try {
     c = await compter(base);
   } catch (err) {
-    s.erreur(`base injoignable : ${message(err)}\n`);
+    s.erreur(`database unreachable: ${message(err)}\n`);
     return 1;
   }
-  s.sortie(`Secrets : ${c.total} (${c.total - c.instance} de comptes, ${c.instance} d'instance)\n`);
-  if (c.webhooks > 0) s.sortie(`Secrets de webhook des routines : ${c.webhooks}\n`);
+  s.sortie(`Secrets: ${c.total} (${c.total - c.instance} of accounts, ${c.instance} of the instance)\n`);
+  if (c.webhooks > 0) s.sortie(`Webhook secrets of the routines: ${c.webhooks}\n`);
   const autres = autresCles(c.parKid, e.kid);
   if (e.erreur === null && e.kid === null && c.total + c.webhooks > 0)
-    s.sortie(`Aucune clé pour les lire : ${CLE_PERDUE}\n`);
+    s.sortie(`No key to read them: ${CLE_PERDUE}\n`);
   else if (autres.n > 0)
     s.sortie(
-      `Chiffrés par une autre clé : ${autres.n} (${autres.detail}) : ./elpis vault rekey --from <ancienne clé>\n`,
+      `Encrypted with another key: ${autres.n} (${autres.detail}): ./elpis vault rekey --from <old key>\n`,
     );
   return e.erreur !== null || autres.n > 0 ? 1 : 0;
 }
@@ -110,36 +113,36 @@ async function statut(s: Sorties, base: Base, r: ReglagesCoffre): Promise<number
 /** `vault doctor` : lignes « niveau<TAB>texte » pour `./elpis doctor` (clé de repli, clé illisible, secrets d'une autre clé). */
 async function diagnostic(s: Sorties, base: Base, r: ReglagesCoffre): Promise<number> {
   const ligne = (niveau: "ok" | "warn" | "info", texte: string): void =>
-    s.sortie(`${niveau}\tcoffre (Secrets) : ${texte}\n`);
+    s.sortie(`${niveau}\tvault (Secrets): ${texte}\n`);
   const e = etatCleCoffre(r);
-  if (e.erreur !== null) ligne("warn", `${e.erreur} (sudo ./elpis vault setup, ou droits de la clé)`);
-  else if (e.source === "env") ligne("ok", `clé ELPIS_VAULT_KEY (kid ${e.kid ?? "?"})`);
-  else if (e.source === "fichier") ligne("ok", `clé ${e.chemin ?? "?"} (kid ${e.kid ?? "?"})`);
+  if (e.erreur !== null) ligne("warn", `${e.erreur} (sudo ./elpis vault setup, or the key's permissions)`);
+  else if (e.source === "env") ligne("ok", `key ELPIS_VAULT_KEY (kid ${e.kid ?? "?"})`);
+  else if (e.source === "fichier") ligne("ok", `key ${e.chemin ?? "?"} (kid ${e.kid ?? "?"})`);
   else if (e.source === "repli")
     ligne(
       "warn",
-      `clé de repli ${e.chemin ?? "?"}, emportée par les sauvegardes de la base ` +
-        `(sudo ./elpis vault setup, puis ./elpis vault rekey --from ${e.chemin ?? "<repli>"})`,
+      `fallback key ${e.chemin ?? "?"}, carried by the database backups (sudo ./elpis vault setup, ` +
+        `then ./elpis vault rekey --from ${e.chemin ?? "<fallback>"})`,
     );
   let c: Awaited<ReturnType<typeof compter>>;
   try {
     c = await compter(base);
   } catch (err) {
-    ligne("info", `secrets non comptés (base injoignable : ${message(err)})`);
+    ligne("info", `secrets not counted (database unreachable: ${message(err)})`);
     return 0;
   }
   if (e.erreur === null && e.source === "absente") {
     if (c.total + c.webhooks > 0)
-      ligne("warn", `${c.total + c.webhooks} secret(s) et aucune clé pour les lire : ${CLE_PERDUE}`);
-    else ligne("info", "aucune clé ni aucun secret (sudo ./elpis vault setup avant le premier secret)");
+      ligne("warn", `${c.total + c.webhooks} secret(s) and no key to read them: ${CLE_PERDUE}`);
+    else ligne("info", "no key and no secret (sudo ./elpis vault setup before the first secret)");
     return 0;
   }
   const autres = autresCles(c.parKid, e.kid);
   if (e.kid !== null && autres.n > 0)
     ligne(
       "warn",
-      `${autres.n} secret(s) chiffré(s) par une autre clé (${autres.detail}) : ./elpis vault rekey --from <ancienne clé>` +
-        (e.source === "repli" ? " (si /etc/elpis/vault.key a disparu : la restaurer, puis redémarrer)" : ""),
+      `${autres.n} secret(s) encrypted with another key (${autres.detail}): ./elpis vault rekey --from ` +
+        `<old key>${e.source === "repli" ? " (if /etc/elpis/vault.key is gone: restore it, then restart)" : ""}`,
     );
   return 0;
 }
@@ -148,7 +151,7 @@ async function diagnostic(s: Sorties, base: Base, r: ReglagesCoffre): Promise<nu
 function verifierCle(s: Sorties, entree: () => string): number {
   const v = validerCleCoffre(entree());
   if ("motif" in v) {
-    s.erreur(`clé du coffre invalide : ${v.motif}\n`);
+    s.erreur(`invalid vault key: ${v.motif}\n`);
     return 1;
   }
   s.sortie(`kid ${v.kid}\n`);
@@ -177,24 +180,23 @@ async function rechiffrer(
     return 2;
   }
   if (courante === null) {
-    s.erreur("aucune clé courante du coffre : sudo ./elpis vault setup d'abord\n");
+    s.erreur("no current vault key: sudo ./elpis vault setup first\n");
     return 2;
   }
   if (courante.kid === ancienne.kid) {
-    s.sortie(`${fichier} est la clé courante (kid ${courante.kid}) : rien à rechiffrer.\n`);
+    s.sortie(`${fichier} is the current key (kid ${courante.kid}): nothing to re-encrypt.\n`);
     return 0;
   }
   retenir?.({ from_kid: ancienne.kid, to_kid: courante.kid }, "vault.key.rekeyed");
   const r = await rechiffrerCoffre(base, ancienne, courante);
   retenir?.({ rekeyed: r.rechiffres, failed: r.echecs, remaining: r.restants });
   s.sortie(
-    `${r.rechiffres} secret(s) rechiffré(s) (kid ${ancienne.kid} → ${courante.kid})` +
-      `${r.echecs ? `, ${r.echecs} en échec` : ""}.\n`,
+    `${r.rechiffres} secret(s) re-encrypted (kid ${ancienne.kid} → ${courante.kid})${r.echecs ? `, ${r.echecs} failed` : ""}.\n`,
   );
   if (r.echoues?.length)
-    s.erreur(`secrets non rechiffrés (déchiffrement ou type invalide) : ${r.echoues.join(", ")}\n`);
+    s.erreur(`secrets not re-encrypted (decryption or invalid type): ${r.echoues.join(", ")}\n`);
   if (r.restants > 0)
-    s.sortie(`${r.restants} secret(s) encore chiffré(s) par une autre clé : ./elpis vault status\n`);
+    s.sortie(`${r.restants} secret(s) still encrypted with another key: ./elpis vault status\n`);
   return r.echecs > 0 ? 1 : r.restants > 0 ? 3 : 0;
 }
 
@@ -235,8 +237,8 @@ function textePortee(l: LigneSecret): string {
   const p = porteeDe(l) as Record<string, unknown>;
   if (Array.isArray(p["origins"])) return (p["origins"] as string[]).join(",");
   if (typeof p["host"] === "string") return p["host"];
-  if (typeof p["connector_id"] === "number") return `connecteur ${p["connector_id"]}`;
-  if (typeof p["server"] === "string") return `serveur ${p["server"]}`;
+  if (typeof p["connector_id"] === "number") return `connector ${p["connector_id"]}`;
+  if (typeof p["server"] === "string") return `server ${p["server"]}`;
   return "-";
 }
 
@@ -271,7 +273,7 @@ export async function commandeSecret(
   const b = baseALaDemande(o.ouvrir);
   try {
     if (compte && !(await b.base.get("SELECT id FROM users WHERE username = ?", [compte]))) {
-      s.erreur(`compte inconnu : ${compte}\n`);
+      s.erreur(`unknown account: ${compte}\n`);
       return 2;
     }
     let lignes: (LigneSecret & { owner_name: string | null })[];
@@ -287,10 +289,10 @@ export async function commandeSecret(
       lignes = [];
     }
     if (lignes.length === 0) {
-      s.sortie(compte ? `Aucun secret pour ${compte}.\n` : "Aucun secret.\n");
+      s.sortie(compte ? `No secret for ${compte}.\n` : "No secret.\n");
       return 0;
     }
-    const entete = ["ID", "PROPRIÉTAIRE", "NOM", "GENRE", "PORTÉE", "IDENTIFIANT", "ÉTAT", "VERSION"];
+    const entete = ["ID", "OWNER", "NAME", "KIND", "SCOPE", "LOGIN", "STATE", "VERSION"];
     const lignesTexte = lignes.map((l) => [
       String(l.id),
       l.user_id === null ? "(instance)" : (l.owner_name ?? `#${l.user_id}`),
@@ -302,9 +304,9 @@ export async function commandeSecret(
       String(l.version),
       String(l.use_count ?? 0),
       date(l.last_used_at === null ? null : Number(l.last_used_at)),
-      kid !== null && l.kid === kid ? "courante" : `autre (kid ${l.kid})`,
+      kid !== null && l.kid === kid ? "current" : `other (kid ${l.kid})`,
     ]);
-    s.sortie(`${tableau([[...entete, "USAGES", "DERNIER USAGE", "CLÉ"], ...lignesTexte])}\n`);
+    s.sortie(`${tableau([[...entete, "USES", "LAST USE", "KEY"], ...lignesTexte])}\n`);
     return 0;
   } finally {
     await b.fermer();

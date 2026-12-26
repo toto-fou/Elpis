@@ -565,7 +565,9 @@ export class ClientHttp {
         const abandon = (): void => {
           clearTimeout(minuterie);
           retirer();
-          ko(new CancelledError("requête annulée en attente d'une connexion", { cause: signal?.reason }));
+          ko(
+            new CancelledError("request canceled while waiting for a connection", { cause: signal?.reason }),
+          );
         };
         if (pool !== null)
           minuterie = setTimeout(() => {
@@ -593,7 +595,7 @@ export class ClientHttp {
     const d = options.timeout === undefined ? (this.delais ?? delais(null)) : versDelais(options.timeout);
     const cible = avecParametres(url, options.params);
     const signal = options.signal;
-    if (signal?.aborted) throw new CancelledError("requête annulée", { cause: signal.reason });
+    if (signal?.aborted) throw new CancelledError("request canceled", { cause: signal.reason });
     const liberer = await this.prendre(d.pool, signal);
     const entetes: Record<string, string> = { accept: "*/*", "user-agent": AGENT_UTILISATEUR };
     let corps: Buffer | undefined;
@@ -620,7 +622,7 @@ export class ClientHttp {
       });
     } catch (e) {
       liberer();
-      if (signal?.aborted) throw new CancelledError("requête annulée", { cause: signal.reason });
+      if (signal?.aborted) throw new CancelledError("request canceled", { cause: signal.reason });
       throw traduireErreur(e, false);
     }
     reponse.body.on("error", () => undefined);
@@ -638,7 +640,7 @@ export class ClientHttp {
       liberer,
       traduire: (e) =>
         signal?.aborted
-          ? new CancelledError("requête annulée", { cause: signal.reason })
+          ? new CancelledError("request canceled", { cause: signal.reason })
           : traduireErreur(e, true),
     });
   }

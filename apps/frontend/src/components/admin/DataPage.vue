@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/admin/DataPage.vue — Data page (database, backups). -->
 <script setup lang="ts">
+import { databaseStepText } from "../../features/admin/data";
 import { useAdminDomain } from "../../features/admin/domain";
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
@@ -197,7 +198,8 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
                   </dd>
                   <dt class="font-medium">{{ t("admin:data.test.latency") }}</dt>
                   <dd class="font-mono">
-                    {{ adm.dbTest.detail.query_ms }} {{ t("admin:common.units.millisecond") }}
+                    {{ formatNumber(adm.dbTest.detail.query_ms ?? 0) }}
+                    {{ t("admin:common.units.millisecond") }}
                   </dd>
                   <template v-if="adm.dbTest.detail.unaccent === false">
                     <dt class="font-medium">{{ t("admin:data.test.unaccent") }}</dt>
@@ -320,7 +322,8 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
             <span class="adm-row__label">{{ t("admin:data.migrate.task") }}</span>
             <span class="text-xs" :class="adm.dbJob.state === 'error' ? 'text-red-700' : 'text-slate-700'">
               <template v-if="adm.dbJob.state === 'running'"
-                ><i class="ph ph-circle-notch animate-spin" aria-hidden="true"></i> {{ adm.dbJob.step
+                ><i class="ph ph-circle-notch animate-spin" aria-hidden="true"></i>
+                {{ databaseStepText(adm.dbJob)
                 }}<template v-if="adm.dbJob.progress">
                   — {{ adm.dbJob.progress[0] }}/{{ adm.dbJob.progress[1] }}</template
                 ></template

@@ -70,7 +70,7 @@ interface EtatReprise {
 function fenetrePleine(ctxSize: number | null | undefined, windowTokens: number | undefined): string | null {
   const fenetre = Math.trunc(windowTokens ?? 0);
   if (ctxSize && ctxSize > 0 && fenetre > 0 && fenetre + RESUME_HEADROOM_TOKENS >= ctxSize)
-    return `fenêtre d'inférence pleine (${fenetre} + ${RESUME_HEADROOM_TOKENS} ≥ n_ctx=${ctxSize})`;
+    return `inference window full (${fenetre} + ${RESUME_HEADROOM_TOKENS} ≥ n_ctx=${ctxSize})`;
   return null;
 }
 
@@ -78,25 +78,22 @@ function fenetrePleine(ctxSize: number | null | undefined, windowTokens: number 
 export function shouldAutoResumeContent(e: EtatReprise & { nativeOk?: boolean }): Decision {
   const resumesDone = e.resumesDone ?? 0;
   if ((e.finish || "") !== "length") return [false, "finish!=length"];
-  if (!(e.content || "").trim()) return [false, "aucune prose à continuer"];
-  if (e.hadToolCalls) return [false, "tool_calls présents (reprise mi-séquence interdite)"];
+  if (!(e.content || "").trim()) return [false, "no prose to continue"];
+  if (e.hadToolCalls) return [false, "tool_calls present (mid-sequence resume not allowed)"];
   if (!e.nativeOk)
     return [
       false,
-      "canal natif continue_final_message indisponible — pas de reprise de prose par consigne (risque de redite)",
+      "native continue_final_message channel unavailable — no prose resume by instruction (risk of repetition)",
     ];
-  if (LLAMA_CONTENT_RESUME_MAX <= 0) return [false, "reprise de contenu désactivée (content_resume_max=0)"];
+  if (LLAMA_CONTENT_RESUME_MAX <= 0) return [false, "content resume disabled (content_resume_max=0)"];
   if (resumesDone >= LLAMA_CONTENT_RESUME_MAX)
-    return [false, `plafond de reprises atteint (${resumesDone}/${LLAMA_CONTENT_RESUME_MAX})`];
+    return [false, `resume cap reached (${resumesDone}/${LLAMA_CONTENT_RESUME_MAX})`];
   const longueur = (e.content || "").length;
   if (longueur > MAX_RESUME_CONTENT_CHARS)
-    return [
-      false,
-      `prose trop longue pour être renvoyée intacte (${longueur} > ${MAX_RESUME_CONTENT_CHARS} chars)`,
-    ];
+    return [false, `prose too long to send back intact (${longueur} > ${MAX_RESUME_CONTENT_CHARS} chars)`];
   const pleine = fenetrePleine(e.ctxSize, e.windowTokens);
   if (pleine) return [false, pleine];
-  return [true, `reprise de prose ${resumesDone + 1}/${LLAMA_CONTENT_RESUME_MAX}`];
+  return [true, `prose resume ${resumesDone + 1}/${LLAMA_CONTENT_RESUME_MAX}`];
 }
 
 /** Reprise du raisonnement : finish=length en pleine réflexion sans prose ni appel, plafonds de reprises et de tokens, fenêtre ; un partiel de transport reste éligible. */
@@ -106,19 +103,19 @@ export function shouldAutoResume(
   const resumesDone = e.resumesDone ?? 0;
   const thinkTokensDone = e.thinkTokensDone ?? 0;
   if ((e.finish || "") !== "length") return [false, "finish!=length"];
-  if ((e.content || "").trim()) return [false, "contenu visible présent"];
-  if (!(e.thinking || "").trim()) return [false, "aucun raisonnement accumulé"];
-  if (e.hadToolCalls) return [false, "tool_calls présents (reprise mi-séquence interdite)"];
-  if (LLAMA_THINK_RESUME_MAX <= 0) return [false, "auto-reprise désactivée (think_resume_max=0)"];
+  if ((e.content || "").trim()) return [false, "visible content present"];
+  if (!(e.thinking || "").trim()) return [false, "no reasoning accumulated"];
+  if (e.hadToolCalls) return [false, "tool_calls present (mid-sequence resume not allowed)"];
+  if (LLAMA_THINK_RESUME_MAX <= 0) return [false, "auto-resume disabled (think_resume_max=0)"];
   if (resumesDone >= LLAMA_THINK_RESUME_MAX)
-    return [false, `plafond de reprises atteint (${resumesDone}/${LLAMA_THINK_RESUME_MAX})`];
+    return [false, `resume cap reached (${resumesDone}/${LLAMA_THINK_RESUME_MAX})`];
   if (LLAMA_THINK_RESUME_TOTAL_TOKENS > 0 && thinkTokensDone >= LLAMA_THINK_RESUME_TOTAL_TOKENS)
     return [
       false,
-      `budget total de thinking atteint (${thinkTokensDone}/${LLAMA_THINK_RESUME_TOTAL_TOKENS} tk)`,
+      `total thinking budget reached (${thinkTokensDone}/${LLAMA_THINK_RESUME_TOTAL_TOKENS} tk)`,
     ];
   const pleine = fenetrePleine(e.ctxSize, e.windowTokens);
   if (pleine) return [false, pleine];
-  const suffixe = e.partial ? " — après coupure transport" : "";
-  return [true, `reprise ${resumesDone + 1}/${LLAMA_THINK_RESUME_MAX}${suffixe}`];
+  const suffixe = e.partial ? " — after transport cut" : "";
+  return [true, `resume ${resumesDone + 1}/${LLAMA_THINK_RESUME_MAX}${suffixe}`];
 }

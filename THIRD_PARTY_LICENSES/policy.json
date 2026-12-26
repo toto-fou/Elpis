@@ -18,7 +18,7 @@
   "surcharges": {
     "khroma@2.1.0": {
       "licence": "MIT",
-      "raison": "package.json sans champ license ; fichier license du paquet : MIT (Fabio Spampinato, Andrew Maney) ; embarqué dans mermaid.min.js du bundle web"
+      "raison": "package.json without a license field; license file of the package: MIT (Fabio Spampinato, Andrew Maney); bundled in mermaid.min.js of the web bundle"
     }
   },
   "fraicheur_mois": 12,

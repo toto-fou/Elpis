@@ -5,7 +5,7 @@ import type { Ref } from "vue";
 import { z } from "zod";
 
 import type { HttpClient } from "../../../platform/http/client";
-import { t } from "../../../platform/i18n";
+import { activeLanguage, t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 import { fieldLabel } from "../../templates/labels";
 import { fillTemplate, readTemplate, separateLists, systemName, systemValues } from "../../templates/syntax";
@@ -53,9 +53,6 @@ const EMPTY_FILL = (): TemplateFillState => ({
   values: {},
   error: "",
 });
-/** Field shown when the browser does not give the clipboard. */
-const CLIPBOARD_FIELD = systemName("clipboard", "fr");
-
 interface WindowLike {
   navigator?: { clipboard?: { readText?: () => Promise<string> } };
 }
@@ -82,6 +79,8 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
   // Template being filled in: how it reads, and the automatic values taken when it was opened.
   let reading: TemplateReading = readTemplate("");
   let system: SystemValues | undefined;
+  /** Field shown when the browser does not give the clipboard, named in the language of the window. */
+  let clipboardField = "";
 
   function insert(text: string): void {
     const el = inputRef.value;
@@ -123,7 +122,7 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
   function filledTemplate(): TemplatePiece[] {
     const { template, values } = templateFill;
     if (!template || !system) return [];
-    const clipboard = values[CLIPBOARD_FIELD] ?? system.clipboard;
+    const clipboard = values[clipboardField] ?? system.clipboard;
     return fillTemplate(template.content, reading, values, { ...system, clipboard });
   }
 
@@ -133,9 +132,10 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
     const read = readTemplate(template.content);
     const fields = read.fields.slice();
     const clipboard = read.system.includes("clipboard") ? await readClipboard() : "";
+    clipboardField = systemName("clipboard", activeLanguage.value);
     if (clipboard === null)
       fields.unshift({
-        name: CLIPBOARD_FIELD,
+        name: clipboardField,
         type: "textarea",
         placeholder: t("chat:composer.templates.paste_here"),
         default: "",

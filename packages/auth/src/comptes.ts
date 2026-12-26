@@ -93,21 +93,20 @@ export function nomCanonique(username: string | null | undefined): string {
 
 /** `validate_username` : charset canonique, et aucun compte existant de même forme canonique (dossier partagé). */
 export async function validerNomUtilisateur(x: Executeur, username: string): Promise<void> {
-  if (!username || !username.trim()) throw new ErreurNomUtilisateur("username vide");
+  if (!username || !username.trim()) throw new ErreurNomUtilisateur("empty username");
   if (!NOM_CANONIQUE.test(username)) {
     throw new ErreurNomUtilisateur(
-      "username invalide : seuls les caractères A-Z a-z 0-9 _ - sont autorisés (pas d'espace ni d'accent — ils créeraient une collision de dossier avec un autre compte).",
+      "invalid username: only the characters A-Z a-z 0-9 _ - are allowed (no space nor accent, they " +
+        "would make the folder collide with another account's).",
     );
   }
-  if (username.startsWith("_"))
-    throw new ErreurNomUtilisateur("username invalide : il ne peut pas commencer par _.");
-  if (NOM_RESERVE.test(username))
-    throw new ErreurNomUtilisateur("username réservé : choisissez un autre nom.");
+  if (username.startsWith("_")) throw new ErreurNomUtilisateur("invalid username: it cannot start with _.");
+  if (NOM_RESERVE.test(username)) throw new ErreurNomUtilisateur("reserved username: choose another name.");
   for (const u of await getAllUsers(x)) {
     const autre = u.username || "";
     if (autre !== username && nomCanonique(autre) === username) {
       throw new ErreurNomUtilisateur(
-        `username en collision de dossier avec le compte existant « ${autre} » (même forme canonique).`,
+        `the username's folder collides with the existing account "${autre}" (same canonical form).`,
       );
     }
   }
@@ -219,7 +218,7 @@ export function reglagesDepuis(texte: unknown, corrompu?: () => void): Record<st
 
 /** Log line for a settings_json that cannot be read: the one text every reader of the column uses. */
 export const corruptSettingsMessage = (uid: number): string =>
-  `[users] settings_json corrompu pour uid=${uid} — retour aux défauts ; la prochaine sauvegarde écrasera la ligne`;
+  `[users] settings_json corrupted for uid=${uid}: back to the defaults; the next save will overwrite the row`;
 
 /** The stored column text of an account (`undefined` for a missing account): the one SELECT behind every read of the settings. */
 async function settingsText(x: Executeur, uid: number): Promise<unknown> {

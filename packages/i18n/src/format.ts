@@ -54,7 +54,11 @@ function asDate(value: DateInput): Date {
 
 /** The formats of a registry language; an unknown code formats in English. */
 export function formatsFor(code: string): Formats {
-  const locale = (findLanguage(code) ?? findLanguage(REFERENCE_LANGUAGE))?.intl ?? REFERENCE_LANGUAGE;
+  return formatsIn((findLanguage(code) ?? findLanguage(REFERENCE_LANGUAGE))?.intl ?? REFERENCE_LANGUAGE);
+}
+
+/** The formats of a locale ("de-DE"), in the registry or not. */
+export function formatsIn(locale: string): Formats {
   const dates = (
     value: DateInput,
     options: Intl.DateTimeFormatOptions | undefined,

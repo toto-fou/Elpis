@@ -11,6 +11,7 @@ import type { z } from "zod";
 import { journal } from "../journal";
 import { useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
+import { resolveOpenTarget } from "../llm/open-target";
 import { usageScope } from "../observability/usage-contexte";
 import { watchSession } from "../relay/session-watch";
 import type { SessionWatch } from "../relay/session-watch";
@@ -21,7 +22,6 @@ import type { ImageRequest, InfoProgres } from "./base";
 import { getImageConfig, imageReady } from "./config";
 import type { ConfigImage } from "./config";
 import { enhancePrompt } from "./enhance";
-import { resolveEnhanceTarget } from "./enhance-target";
 import { itemsByIds } from "./magasin";
 import type { ImageLineage } from "./magasin";
 import { generateAndStore, ProgressTracker } from "./service";
@@ -76,7 +76,7 @@ export async function enhancerOf(
   if (picked === undefined || !cfg.enhance_enabled) return null;
   const model = picked.model || null;
   const connectorId = Number(picked.connector_id) || null;
-  return { target: await resolveEnhanceTarget(base, uid, { model, connector_id: connectorId }), model };
+  return { target: await resolveOpenTarget(base, uid, connectorId, model), model };
 }
 
 /** Runs the checks of a job: an image error becomes its HTTP refusal, its detail logged. */

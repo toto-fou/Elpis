@@ -11,6 +11,7 @@ import { ListToolsResultSchema } from "@modelcontextprotocol/sdk/types.js";
 
 import { urlDeBase } from "./aides";
 import { auditerRequete } from "../audit-log/auditer";
+import { t } from "../language";
 import type { Famille } from "../routes";
 import { requestAccountId } from "./routes";
 import type { AccountsDeps } from "./routes";
@@ -44,7 +45,7 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
   const deja = schemas.get(family);
   if (deja && deja[0] > performance.now() / 1000) return deja[1];
   const [base, jeton] = serviceUpstream();
-  if (!base || !jeton) throw new HttpError(503, "Service d'outils partagé non configuré.");
+  if (!base || !jeton) throw new HttpError(503, "Shared tool service not configured.");
   const transport = new StreamableHTTPClientTransport(new URL(`${trimEndChars(base, "/")}/${family}`), {
     requestInit: { headers: { Authorization: `Bearer ${jeton}` } },
   });
@@ -53,7 +54,7 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
   let outils: unknown[];
   try {
     const delai = new Promise<never>((_, echec) => {
-      minuterie = setTimeout(() => echec(new Error("délai dépassé")), SCHEMA_DELAI_MS);
+      minuterie = setTimeout(() => echec(new Error("timed out")), SCHEMA_DELAI_MS);
     });
     outils = await Promise.race([
       (async () => {
@@ -65,7 +66,7 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
     ]);
   } catch (e) {
     warnThrottled("[accounts] tool service schema fetch failed", e);
-    throw new HttpError(502, "Service d'outils injoignable.");
+    throw new HttpError(502, "Tool service unreachable.");
   } finally {
     clearTimeout(minuterie);
     let borne: NodeJS.Timeout | undefined;
@@ -139,7 +140,7 @@ export function creerFamilleJetons(dep: AccountsDeps): Famille {
               dep.auth,
               uid,
               type,
-              corps.name ?? "",
+              corps.name?.trim() || t("server:tool_token.default_name"),
               corps.families ?? [],
               jours === "" || jours === null ? undefined : jours,
             );
@@ -171,7 +172,7 @@ export function creerFamilleJetons(dep: AccountsDeps): Famille {
             if (e instanceof ErreurJeton) throw new HttpError(422, e.message);
             throw e;
           }
-          if (!sortie) throw new HttpError(404, "Jeton introuvable.");
+          if (!sortie) throw new HttpError(404, "Token not found.");
           auditerRequete(req, "token.regenerate", { token_id, new_token_id: sortie[1].id });
           return { token: sortie[0], item: sortie[1] };
         },
@@ -185,7 +186,7 @@ export function creerFamilleJetons(dep: AccountsDeps): Famille {
           requestAccountId(req);
           const { family } = parseParams(req, { path: { family: textParam() } }).path;
           if (!politique(dep.auth.config()).tools_families.includes(family))
-            throw new HttpError(404, "Famille d'outils inconnue.");
+            throw new HttpError(404, "Unknown tool family.");
           return { family, tools: await outilsDeFamille(family) };
         },
       },
@@ -197,7 +198,7 @@ export function creerFamilleJetons(dep: AccountsDeps): Famille {
         traiter: async (req) => {
           const uid = requestAccountId(req);
           const { token_id } = parseParams(req, TOKEN_PATH).path;
-          if (!(await revoquerJeton(base, uid, token_id))) throw new HttpError(404, "Jeton introuvable.");
+          if (!(await revoquerJeton(base, uid, token_id))) throw new HttpError(404, "Token not found.");
           auditerRequete(req, "token.delete", { token_id });
           return { ok: true };
         },

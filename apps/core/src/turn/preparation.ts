@@ -6,6 +6,7 @@ import { bestEffort, bestEffortDetached, estDict, HttpError, safeSlice } from "@
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
+import { englishName } from "@elpis/i18n";
 import {
   BUILTIN_SENTINEL,
   builtinClientCfg,
@@ -28,11 +29,9 @@ import { compactionActive, resolveMaxRounds, resolveThreshold } from "../context
 import type { CompactionThreshold } from "../context/porte-compaction";
 import { journal } from "../journal";
 import { readyFor, toolEnabledIn } from "../images/acces";
-import { canUseEngine } from "../llm/acces-moteurs";
 import { CURRENT_LOADED_MODELS, refreshModelCache } from "../llm/cache-modeles";
-import { EngineUnavailable, resolveLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
-import { BUILTIN_KEY, connectorKey } from "../llm/moteurs";
+import { resolveOpenTarget } from "../llm/open-target";
 import { continueFinalSupport } from "../llm/parametres";
 import { diffusion, ErreurPortAbsent } from "../llm/ports";
 import { buildDefaultManager } from "../memory/gestionnaire";
@@ -42,6 +41,7 @@ import type { MemoryManager } from "../memory/gestionnaire";
 import { hasActiveAgents } from "../tools/builtin/task/roster";
 import { VIEW_IMAGE } from "../tools/builtin/view-image";
 import { assembleSystemMessages } from "../prompts/system";
+import { accountLanguage } from "../language";
 import { annonceSecretsDuTour, annonceVisibleSecrets, derniereAnnonceSecrets } from "../secrets/annonce";
 import { idsDemandes, remplacerSecretsAttaches, secretsAttaches } from "../secrets/attache";
 import {
@@ -157,7 +157,7 @@ async function confianceDe(base: Base, uid: number): Promise<boolean> {
     const moi = await ligneUtilisateur(base, uid);
     return moi !== undefined && moi !== null && Number(moi.is_admin) === 1;
   } catch (e) {
-    log.warn(`[chat.confiance] compte illisible (${String(e)}) — entrées sans confiance`);
+    log.warn(`[chat.trust] account unreadable (${String(e)}) — inputs untrusted`);
     return false;
   }
 }
@@ -326,7 +326,7 @@ async function secretsDuTour(
     );
   } catch (e) {
     log.warn(
-      `[secrets] secrets attachés non appliqués à ce tour : ${e instanceof Error ? e.name : String(e)}`,
+      `[secrets] attached secrets not applied to this turn: ${e instanceof Error ? e.name : String(e)}`,
     );
     return null;
   }
@@ -372,31 +372,7 @@ export async function prepareTurn(
   const selectedModel = data.model;
   const thinkingMode = data.thinking_mode;
   const cidInt = data.connector_id;
-  let target: LlmTarget;
-  try {
-    target = await resolveLlmTarget(uid, cidInt, selectedModel, { strict: true });
-  } catch (e) {
-    if (e instanceof EngineUnavailable)
-      throw new HttpError(409, { code: "engine_unavailable", reason: e.reason, message: e.message });
-    throw e;
-  }
-  let autorise: boolean;
-  try {
-    autorise = await canUseEngine(base, uid, cidInt ? connectorKey(cidInt) : BUILTIN_KEY);
-  } catch (e) {
-    log.warn(`[chat.engine_access] contrôle d'accès au moteur impossible (${String(e)}) — refus`);
-    throw new HttpError(503, {
-      code: "engine_unavailable",
-      reason: "access_check_failed",
-      message: "Contrôle d'accès au serveur indisponible, réessayez.",
-    });
-  }
-  if (!autorise)
-    throw new HttpError(409, {
-      code: "engine_unavailable",
-      reason: "forbidden",
-      message: "Ce serveur ne vous est pas ouvert.",
-    });
+  const target = await resolveOpenTarget(base, uid, cidInt, selectedModel);
   const persistChat: Persister = (u, c, title, messages, ts, expected) =>
     upsertChat(base, u, c, title, messages, ts, expected);
   const samplingOverride = data.sampling_override;
@@ -408,7 +384,7 @@ export async function prepareTurn(
   ) {
     CURRENT_LOADED_MODELS.add(selectedModel);
     bestEffortDetached("[turn] model cache refresh", () => refreshModelCache());
-    diffuserLog(`[LLM] Modèle auto-chargé par requête chat: ${selectedModel}`, "INFO");
+    diffuserLog(`[LLM] Model auto-loaded by chat request: ${selectedModel}`, "INFO");
   }
   const settings = await readUserSettings(base, uid);
   const username = (await getUsernameById(base, uid)) || `user_${uid}`;
@@ -445,7 +421,7 @@ export async function prepareTurn(
   try {
     existingChat = await getChat(base, uid, chatId);
   } catch (e) {
-    log.warn(`[chat.get_chat] lecture de la conversation impossible (${String(e)})`);
+    log.warn(`[chat.get_chat] chat read failed (${String(e)})`);
     chatReadFailed = true;
   }
   if (chatReadFailed) {
@@ -456,7 +432,8 @@ export async function prepareTurn(
     } catch (e) {
       existingChat = null;
       log.warn(
-        `[chats] lecture du chat ${Array.from(chatId).slice(0, 12).join("")} échouée — état de compression et garde optimiste indisponibles pour ce tour : ${String(e)}`,
+        `[chats] reading chat ${Array.from(chatId).slice(0, 12).join("")} failed — compaction state and ` +
+          `optimistic guard unavailable for this turn: ${String(e)}`,
       );
     }
   }
@@ -489,7 +466,7 @@ export async function prepareTurn(
   const customSys = baseSys && userSys ? `${baseSys}\n\n---\n\n${userSys}` : baseSys || userSys;
 
   const [messages, msgs] = normalizeClientMessages(brut);
-  if (!messages.length) throw new HttpError(400, "messages: aucun message valide dans le payload");
+  if (!messages.length) throw new HttpError(400, "messages: no valid message in the payload");
   if (existingChat && !chatReadFailed) {
     try {
       graftStoppedTurnState(messages, msgs, existingChat.messages);
@@ -498,7 +475,7 @@ export async function prepareTurn(
     }
   }
   if (messages.every((m) => m["role"] === "notice"))
-    throw new HttpError(400, "messages: aucun message valide dans le payload");
+    throw new HttpError(400, "messages: no valid message in the payload");
   const isContinue = data.is_continue;
   const derniereQuestion = lastUserText(messages);
   const resumable = data.resumable;
@@ -521,7 +498,7 @@ export async function prepareTurn(
       memoireLue = await memManager.systemPromptBlock();
     }
   } catch (e) {
-    log.warn(`[chat.memory] mémoire indisponible (${String(e)})`);
+    log.warn(`[chat.memory] memory unavailable (${String(e)})`);
     memManager = null;
     memoireIllisible = true;
   }
@@ -538,7 +515,7 @@ export async function prepareTurn(
         Array.isArray(existingChat.messages) ? existingChat.messages : [],
       ) as Dict | null;
   } catch (e) {
-    log.warn(`[chats] lecture de l'état de compression échouée (non-fatal) : ${String(e)}`);
+    log.warn(`[chats] reading the compaction state failed (non-fatal): ${String(e)}`);
   }
   const figee = existingChat?.memory_snapshot ?? null;
   const manche = comprPrevState?.["round"];
@@ -568,6 +545,7 @@ export async function prepareTurn(
       today: headDate,
       planMode,
       modelLabel,
+      language: englishName(accountLanguage(settings)),
     })
   ).map((m) => ({ ...m }));
   const prunedKeys = existingChat?.ctx_pruned_keys ?? [];
@@ -594,7 +572,7 @@ export async function prepareTurn(
       comprPrevState = etat ?? null;
     }
   } catch (e) {
-    log.warn(`[chats] apply état de compression échoué (non-fatal) : ${String(e)}`);
+    log.warn(`[chats] applying the compaction state failed (non-fatal): ${String(e)}`);
     comprPrevState = null;
   }
 
@@ -628,18 +606,17 @@ export async function prepareTurn(
           msgsForLlm,
         });
 
-  let title = "Nouveau chat";
+  let title = "";
   const existingTitle = (existingChat?.title ?? "").trim();
   let titleContent: string | null = null;
   let titleWasGenerated = false;
-  if (existingTitle && existingTitle !== "Nouveau chat") title = existingTitle;
+  if (existingTitle) title = existingTitle;
   else {
     const premiere = msgs.find((x) => x["role"] === "user");
     if (premiere) {
       titleContent = retirerFichiersJoints(msgText(premiere["content"])).trim();
-      const nouveau = safeSlice(titleContent || "Nouveau chat", 0, 28);
-      if (nouveau !== title) titleWasGenerated = true;
-      title = nouveau;
+      title = safeSlice(titleContent, 0, 28);
+      if (title) titleWasGenerated = true;
     }
   }
   if (resumable && titleWasGenerated && existingChat) {
@@ -656,7 +633,7 @@ export async function prepareTurn(
     try {
       jobSuffix = (await jobsTour()?.prendrePourMessage(uid, chatId, runId)) ?? null;
     } catch (e) {
-      log.warn(`[jobs] événements non joints au message : ${String(e)}`);
+      log.warn(`[jobs] events not attached to the message: ${String(e)}`);
     }
     try {
       const perdus = preparerAnnonceEnfants(uid, chatId, username, runId);

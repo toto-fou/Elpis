@@ -104,13 +104,13 @@ export async function closeEndpointClient(): Promise<void> {
 
 /** Text of the endpoint's first choice, `""` when it holds no answer (no message, empty content); any other shape is refused. */
 function choiceText(choice: unknown): string {
-  if (!estDict(choice)) throw new ProviderEventError("summariser reply: the choice is not an object");
+  if (!estDict(choice)) throw new ProviderEventError("summarizer reply: the choice is not an object");
   const message = choice["message"];
   if (message === undefined || message === null) return "";
-  if (!estDict(message)) throw new ProviderEventError("summariser reply: the message is not an object");
+  if (!estDict(message)) throw new ProviderEventError("summarizer reply: the message is not an object");
   const content = message["content"];
   if (isEmptyContent(content)) return "";
-  if (typeof content !== "string") throw new ProviderEventError("summariser reply: the content is not text");
+  if (typeof content !== "string") throw new ProviderEventError("summarizer reply: the content is not text");
   return content;
 }
 
@@ -134,11 +134,11 @@ async function callExternalEndpoint(
   });
   resp.raiseForStatus();
   const data: unknown = resp.json();
-  if (!estDict(data)) throw new ProviderEventError("summariser reply: the body is not an object");
+  if (!estDict(data)) throw new ProviderEventError("summarizer reply: the body is not an object");
   const choices = data["choices"];
   if (choices === undefined || choices === null || (Array.isArray(choices) && choices.length === 0))
     return ["", { model: options.model, error: "no_choices", external_endpoint: true }];
-  if (!Array.isArray(choices)) throw new ProviderEventError("summariser reply: the choices are not a list");
+  if (!Array.isArray(choices)) throw new ProviderEventError("summarizer reply: the choices are not a list");
   const content = choiceText(choices[0]);
   const finish = estDict(choices[0]) ? choices[0]["finish_reason"] : null;
   const usage = data["usage"];
@@ -179,8 +179,8 @@ function chargerPromptCompresseur(): string {
   const p = (config.SYSTEM_PROMPT_COMPRESSOR || "").trim();
   if (p) return p;
   log.warn(
-    "[compressor] apps/core/systems/COMPRESSOR_SYSTEM.md absent/vide → fallback inline minimal actif. " +
-      "Résumés moins structurés.",
+    "[compressor] apps/core/systems/COMPRESSOR_SYSTEM.md missing or empty: minimal inline fallback " +
+      "in use, less structured summaries.",
   );
   return FALLBACK_COMPRESSOR_PROMPT;
 }
@@ -274,7 +274,7 @@ export function pinTaskAnchor(kept: readonly unknown[], dropped: readonly unknow
     textContent(src) ?? (parts === null ? "" : parts.flatMap((p) => partText(p) ?? []).join(" "));
   let texte = content.trim() || ANCHOR_FALLBACK_TEXT;
   if (texte.length > ANCHOR_PIN_MAX_CHARS) {
-    texte = truncateHeadTail(texte, ANCHOR_PIN_MAX_CHARS, "mission épinglée");
+    texte = truncateHeadTail(texte, ANCHOR_PIN_MAX_CHARS, "pinned mission");
   }
   return [anchorPin(avecJobs(texte))];
 }
@@ -293,7 +293,7 @@ async function jobsDeLAncre(o: OptionsCompress): Promise<string> {
   try {
     return await f(o.userId, o.ftsSessionId);
   } catch (e) {
-    log.debug(`[compressor] jobs actifs non lus pour l'ancre : ${String(e)}`);
+    log.debug(`[compressor] active jobs not read for the anchor: ${String(e)}`);
     return "";
   }
 }
@@ -362,11 +362,11 @@ async function indexCoveredTurnsFts(
     const n = rows.length ? await port.sessionIndexMessages(rows) : 0;
     if (n)
       log.info(
-        `[compressor] ${n} ligne(s) outil indexée(s) en FTS avant compression (session ${sid.slice(0, 12)})`,
+        `[compressor] ${n} tool row(s) indexed in FTS before compaction (session ${sid.slice(0, 12)})`,
       );
   } catch (e) {
     if (estAnnulation(e)) throw e;
-    log.debug(`[compressor] FTS pré-compression échoué (non-fatal) : ${String(e)}`);
+    log.debug(`[compressor] FTS indexing before compaction failed (non-fatal): ${String(e)}`);
   }
 }
 
@@ -403,13 +403,11 @@ export async function indexPrunedToolOutputs(
     const now = Date.now() / 1000;
     const n = await port.sessionIndexMessages(sorties.map((c) => ligneSortie(uid, app, sid, now, c)));
     if (n)
-      log.info(
-        `[élagage] ${n} sortie(s) d'outil indexée(s) en FTS avant effacement (session ${sid.slice(0, 12)})`,
-      );
+      log.info(`[pruning] ${n} tool output(s) indexed in FTS before clearing (session ${sid.slice(0, 12)})`);
     return n;
   } catch (e) {
     if (estAnnulation(e)) throw e;
-    log.debug(`[élagage] FTS avant effacement échoué (non-fatal) : ${String(e)}`);
+    log.debug(`[pruning] FTS indexing before clearing failed (non-fatal): ${String(e)}`);
     return 0;
   }
 }
@@ -509,9 +507,10 @@ export class ConversationCompressor {
 
     if (o.requireProjectedGain && zoneTokens > 0 && zoneTokens - EXPECTED_SUMMARY_TOKENS <= 0) {
       log.info(
-        `[compressor] compaction abandonnée avant l'appel : la zone compressible ne pèse que ${zoneTokens} tk, ` +
-          `soit moins que le résumé qui la remplacerait (~${EXPECTED_SUMMARY_TOKENS} tk) — la garde no-gain l'aurait ` +
-          `annulée après coup (occupation ${tokensBefore + extraFixed} tk, cible ${targetAfter} tk)`,
+        "[compressor] compaction given up before the call: the compressible zone only weighs " +
+          `${zoneTokens} tk, less than the summary that would replace it (~${EXPECTED_SUMMARY_TOKENS} tk); ` +
+          `the no-gain guard would have canceled it afterwards (occupation ${tokensBefore + extraFixed} ` +
+          `tk, target ${targetAfter} tk)`,
       );
       return [
         messages,
@@ -587,7 +586,7 @@ export class ConversationCompressor {
             iterations: 1,
           });
         } catch (e) {
-          log.debug(`[compressor] usage non enregistré : ${String(e)}`);
+          log.debug(`[compressor] usage not recorded: ${String(e)}`);
         }
       } else {
         usedPath = modelOverride ? "external_model" : "self";
@@ -677,7 +676,7 @@ export class ConversationCompressor {
     }
     if (tokensAfter >= tokensBefore) {
       log.warn(
-        `[compressor] compression sans gain (${tokensBefore} → ${tokensAfter} tokens, path=${usedPath}) → rollback`,
+        `[compressor] compaction without gain (${tokensBefore} → ${tokensAfter} tokens, path=${usedPath}) → rollback`,
       );
       return [
         messages,
@@ -698,10 +697,10 @@ export class ConversationCompressor {
     const targetMissed = asked > 0 && !targetReached && got * 2 < asked;
     if (targetMissed) {
       log.warn(
-        `[compressor] cible manquée : ${tokensBefore} → ${tokensAfter} tk (−${got}) alors que la cible était ` +
-          `${targetAfter} tk — il manque ${tokensAfter - targetAfter} tk. Zone compressible : ${zoneTokens} tk. La ` +
-          "matière compactable ne suffit pas à ramener l'occupation sous la cible (tours protégés = " +
-          `${this.keepRecentTurns} récents + ${this.keepBridgeTurns} de transition) ; prochaine tentative différée.`,
+        `[compressor] target missed: ${tokensBefore} → ${tokensAfter} tk (−${got}) while the target was ` +
+          `${targetAfter} tk, ${tokensAfter - targetAfter} tk short. Compressible zone: ${zoneTokens} tk. ` +
+          "There is not enough to compact to bring the occupation under the target (protected turns = " +
+          `${this.keepRecentTurns} recent + ${this.keepBridgeTurns} transition); next attempt postponed.`,
       );
     }
     const stats: CompactionStats = {
@@ -734,8 +733,8 @@ export class ConversationCompressor {
     );
     o.signal?.throwIfAborted();
     log.info(
-      `[compressor] OK path=${usedPath} — ${turnsCompressed} tours résumés, ${tokensBefore}→${tokensAfter} tokens ` +
-        `(−${stats["tokens_saved"] as number}), ${durationMs}ms, cumulatif=${prevSummary !== null ? "True" : "False"}`,
+      `[compressor] OK path=${usedPath}: ${turnsCompressed} turns summarized, ${tokensBefore}→${tokensAfter} ` +
+        `tokens (−${stats["tokens_saved"] as number}), ${durationMs}ms, cumulative=${prevSummary !== null ? "True" : "False"}`,
     );
     return [compressed, stats];
   }
@@ -814,12 +813,12 @@ function resynchroniser(logPrefix: string): void {
     if (!reloadWarnedOnce) {
       reloadWarnedOnce = true;
       log.warn(
-        `[${logPrefix}] reload_compression_config_from_disk a échoué : ${msg} — ce worker continue avec ses valeurs ` +
-          "en mémoire (les changements admin ne sont PAS appliqués ici). Averti une seule fois par process.",
+        `[${logPrefix}] reload_compression_config_from_disk failed: ${msg}. This worker goes on with its ` +
+          "values in memory (the administrator's changes are NOT applied here). Warned once per process.",
       );
     } else {
       log.debug(
-        `[${logPrefix}] reload_compression_config_from_disk a échoué : ${msg} (on continue avec les valeurs en mémoire)`,
+        `[${logPrefix}] reload_compression_config_from_disk failed: ${msg} (keeping the in-memory values)`,
       );
     }
   }
@@ -915,7 +914,7 @@ export async function maybeCompressConversation(
     const roundsDone = stateCount(o.prevState, "round") ?? 0;
     if (maxRounds > 0 && roundsDone >= maxRounds) {
       log.info(
-        `[${logPrefix}] compression bloquée : cap atteint (${roundsDone}/${maxRounds})${manual ? " [manuel]" : ""}`,
+        `[${logPrefix}] compaction blocked: cap reached (${roundsDone}/${maxRounds})${manual ? " [manual]" : ""}`,
       );
       await emettre(o.onEvent, { type: "compression_capped", round: roundsDone, max: maxRounds }, o.signal);
       return [
@@ -956,9 +955,8 @@ export async function maybeCompressConversation(
       o.signal,
     );
     log.info(
-      `[${logPrefix}] compression triggered : path=${pathKind}, model=${compressModel}, turns=${turnsBefore}, ` +
-        `tokens≈${tokensBefore + extraFixed}, n_ctx=${String(ctx)}, seuil=${String(trigger)}` +
-        (trigger === usable ? "" : ` (plafond technique ${String(usable)})`),
+      `[${logPrefix}] compression triggered: path=${pathKind}, model=${compressModel}, turns=${turnsBefore}, ` +
+        `tokens≈${tokensBefore + extraFixed}, n_ctx=${String(ctx)}, threshold=${String(trigger)}${trigger === usable ? "" : ` (technical cap ${String(usable)})`}`,
     );
     const [compressed, stats] = await compressor.compress(messages, {
       modelOverride: config.COMPRESSION_EXTERNAL_MODEL || (o.model ?? null),
@@ -1024,15 +1022,14 @@ export async function maybeCompressConversation(
     );
     if (stats["compressed"] === true) {
       log.info(
-        `[${logPrefix}] compression OK : ${String(stats["messages_before"])} → ${String(stats["messages_after"])} msgs, ` +
-          `${String(stats["tokens_before"])} → ${String(stats["tokens_after"])} tokens (−${String(stats["tokens_saved"])}), ` +
-          `${String(stats["duration_ms"])}ms, cumulatif=${stats["had_previous_summary"] === true ? "True" : "False"}`,
+        `[${logPrefix}] compression OK: ${String(stats["messages_before"])} → ` +
+          `${String(stats["messages_after"])} msgs, ${String(stats["tokens_before"])} → ` +
+          `${String(stats["tokens_after"])} tokens (−${String(stats["tokens_saved"])}), ` +
+          `${String(stats["duration_ms"])}ms, cumulative=${stats["had_previous_summary"] === true ? "True" : "False"}`,
       );
       return [compressed, stats];
     }
-    log.warn(
-      `[${logPrefix}] compression attempted but not applied : ${String(stats["reason"] ?? "unknown")}`,
-    );
+    log.warn(`[${logPrefix}] compression attempted but not applied: ${String(stats["reason"] ?? "unknown")}`);
     return [messages, stats];
   } catch (e) {
     if (estAnnulation(e) || o.signal?.aborted) throw e;

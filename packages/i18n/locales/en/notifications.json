@@ -1,1 +1,8 @@
-{}
+{
+  "routine_done": "Routine “{{name}}” finished",
+  "routine_failed": "Routine “{{name}}” failed",
+  "account_recheck": {
+    "title": "Sign-in needed",
+    "body": "Your scheduled routines are paused: sign in again to resume them. Otherwise, ask your administrator."
+  }
+}

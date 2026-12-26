@@ -101,14 +101,14 @@ export function parseTarget(texte: string | null, password?: string): Cible {
   if (t.startsWith("sqlite:")) {
     let chemin = t.slice("sqlite:".length);
     if (chemin.startsWith("//")) chemin = chemin.slice(2);
-    if (!chemin) throw new RangeError("chemin SQLite manquant (sqlite:/chemin/app.db)");
+    if (!chemin) throw new RangeError("SQLite path missing (sqlite:/path/app.db)");
     return { backend: "sqlite", path: chemin };
   }
   const u = urlsplit(t);
   const backend = SCHEMAS[u.scheme.toLowerCase()];
   const hote = hostname(u);
   if (backend === undefined || !hote || !trimChars(u.path, "/"))
-    throw new RangeError(`cible illisible : ${JSON.stringify(t)} (attendu sqlite:/… ou postgres://…)`);
+    throw new RangeError(`unreadable target: ${JSON.stringify(t)} (expected sqlite:/… or postgres://…)`);
   const [utilisateur, motDePasse] = infoUtilisateur(u.netloc);
   return {
     backend,
@@ -134,7 +134,7 @@ export function connecter(cible: Cible): Base {
     return ouvrirBase({ backend: "sqlite", path: (cible as CibleSqlite).path, lockTimeoutMs: 30_000 });
   }
   const c = cible as CibleServeur;
-  if (c.backend !== "postgres") throw new Error(`moteur serveur inconnu : ${JSON.stringify(c.backend)}`);
+  if (c.backend !== "postgres") throw new Error(`unknown server engine: ${JSON.stringify(c.backend)}`);
   return ouvrirBase({
     backend: "postgres",
     host: c.host,
@@ -176,7 +176,7 @@ export function orderKey(t: Table): string[] {
 
 function colonne(t: Table, nom: string) {
   const c = t.cols.find((x) => x.name === nom);
-  if (!c) throw new Error(`colonne inconnue : ${t.name}.${nom}`);
+  if (!c) throw new Error(`unknown column: ${t.name}.${nom}`);
   return c;
 }
 
@@ -192,7 +192,7 @@ export class ErreurCoercition extends Error {}
 function cellInteger(v: unknown): number {
   if (v === null || v === undefined) return 0;
   if ((typeof v === "number" && Number.isFinite(v)) || typeof v === "bigint") return Number(v);
-  throw new ErreurCoercition("entier attendu");
+  throw new ErreurCoercition("integer expected");
 }
 
 /** Text of a cell read back from the database: bytes decoded, numbers as digits. */
@@ -211,20 +211,21 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
       if (typeof v === "bigint") return v;
       if (typeof v === "number" && Number.isInteger(v)) return v;
       if (v instanceof Uint8Array)
-        throw new ErreurCoercition(`entier attendu : ${JSON.stringify(cellText(v))}`);
+        throw new ErreurCoercition(`integer expected: ${JSON.stringify(cellText(v))}`);
       const s = trimWhiteSpace(cellText(v));
       const n = integerFromText(s) ?? decimalFromText(s);
       if (n === undefined || !Number.isInteger(n))
-        throw new ErreurCoercition(`entier attendu : ${JSON.stringify(v)}`);
+        throw new ErreurCoercition(`integer expected: ${JSON.stringify(v)}`);
       return n;
     }
     if (kind === "real") {
       if (typeof v === "number") return v;
       if (typeof v === "bigint") return Number(v);
       if (v instanceof Uint8Array)
-        throw new ErreurCoercition(`réel attendu : ${JSON.stringify(cellText(v))}`);
+        throw new ErreurCoercition(`decimal number expected: ${JSON.stringify(cellText(v))}`);
       const f = decimalFromText(trimWhiteSpace(cellText(v)));
-      if (f === undefined) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(cellText(v))}`);
+      if (f === undefined)
+        throw new ErreurCoercition(`decimal number expected: ${JSON.stringify(cellText(v))}`);
       return f;
     }
     return cellText(v);
@@ -354,15 +355,15 @@ async function viderCible(dst: Base, rapport: Dict, journal?: Journal): Promise<
     reste = await tableNames(dst);
   } catch (e) {
     journal?.error(
-      `[transfer] cible non vidée après l'échec : ${e instanceof Error ? e.message : String(e)}`,
+      `[transfer] target not cleared after the failure: ${e instanceof Error ? e.message : String(e)}`,
     );
     rapport["target_cleared"] = false;
     return;
   }
   rapport["target_cleared"] = reste.length === 0;
   if (reste.length)
-    journal?.error(`[transfer] cible non vidée après l'échec : ${reste.length} tables restent`);
-  else journal?.warn("[transfer] copie en échec : cible vidée, une nouvelle tentative est possible");
+    journal?.error(`[transfer] target not cleared after the failure: ${reste.length} tables remain`);
+  else journal?.warn("[transfer] copy failed: target cleared, a new attempt is possible");
 }
 
 async function insererLignes(
@@ -453,7 +454,7 @@ export async function transferer(source: Cible, cible: Cible, options: OptionsTr
     rejected: 0,
     ok: false,
   };
-  if (describe(source) === describe(cible)) throw new ErreurTransfert("source et cible identiques");
+  if (describe(source) === describe(cible)) throw new ErreurTransfert("source and target are identical");
   const src = connecter(source);
   let dst: Base | null = null;
   let ecrit = false;
@@ -461,22 +462,23 @@ export async function transferer(source: Cible, cible: Cible, options: OptionsTr
     const manquantes = await missingMigrations(src);
     if (manquantes.length) {
       throw new ErreurTransfert(
-        `source pas à jour (migrations non appliquées : ${manquantes.slice(0, 5).join(", ")}) — démarrer l'application une fois`,
+        `source out of date (migrations not applied: ${manquantes.slice(0, 5).join(", ")}) — start the ` +
+          "application once",
       );
     }
     dst = connecter(cible);
     const noms = await tableNames(dst);
     if (noms.length && !noms.includes(PARTIAL_MARK)) {
       throw new ErreurTransfert(
-        `cible non vide (${noms.length} tables) : le transfert exige une base vierge`,
+        `target not empty (${noms.length} tables): the transfer requires an empty database`,
       );
     }
     if (noms.length && !dryRun) {
-      journal?.warn("[transfer] cible laissée par une copie interrompue : vidée avant de reprendre");
+      journal?.warn("[transfer] target left by an interrupted copy: cleared before resuming");
       await viderCible(dst, {}, journal);
       if ((await tableNames(dst)).length) {
         throw new ErreurTransfert(
-          "cible laissée par une copie interrompue, impossible à vider : supprimer ses tables à la main",
+          "target left by an interrupted copy, cannot be cleared: delete its tables by hand",
         );
       }
     }
@@ -506,9 +508,7 @@ export async function transferer(source: Cible, cible: Cible, options: OptionsTr
       try {
         rendreAutonome((cible as CibleSqlite).path);
       } catch (e) {
-        journal?.warn(
-          `[transfer] cible SQLite laissée en WAL : ${e instanceof Error ? e.message : String(e)}`,
-        );
+        journal?.warn(`[transfer] SQLite target left in WAL: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
   }
@@ -605,7 +605,7 @@ async function copier(
         info["rejected"] = (info["rejected"] as number) + 1;
         if ((info["rejected"] as number) <= 5)
           options.journal?.warn(
-            `[transfer] ${t.name} : ligne rejetée (${e instanceof Error ? e.message : String(e)})`,
+            `[transfer] ${t.name}: row rejected (${e instanceof Error ? e.message : String(e)})`,
           );
         return null;
       }
@@ -666,7 +666,7 @@ async function copier(
     const ha = digest(a.map((r) => r.map((v, i) => coerce(v, kinds[i] as "int" | "real" | "text"))));
     const hb = digest(b);
     info["sample_ok"] = ha === hb;
-    if (ha !== hb) ecarts.push(`${t.name}: échantillon différent`);
+    if (ha !== hb) ecarts.push(`${t.name}: sample differs`);
   }
   rapport["mismatches"] = ecarts;
   rapport["ok"] = ecarts.length === 0;

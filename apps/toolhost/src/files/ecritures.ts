@@ -14,38 +14,38 @@ const HTTP_AGENT: ReadonlyMap<string, readonly [number, unknown]> = new Map<
   string,
   readonly [number, unknown]
 >([
-  ["not_found", [404, "Introuvable"]],
-  ["exists", [409, "Un élément porte déjà ce nom"]],
-  ["is_dir", [409, { code: "is_dir", message: "Un dossier porte ce nom" }]],
-  ["not_dir", [409, { code: "not_dir", message: "Un élément du chemin est un fichier, pas un dossier" }]],
-  ["not_file", [409, { code: "not_file", message: "Ce chemin n'est pas un fichier ordinaire" }]],
-  ["outside_root", [403, "Lien symbolique hors sandbox : écriture refusée"]],
-  ["inside", [400, "Impossible de copier ou déplacer un dossier dans lui-même"]],
-  ["denied", [403, "Accès refusé dans la sandbox"]],
-  ["read_only", [403, "Emplacement en lecture seule"]],
-  ["no_space", [507, "Espace disque de la sandbox épuisé"]],
-  ["too_large", [413, "Contenu trop volumineux"]],
-  ["bad_path", [400, "Chemin invalide"]],
-  ["name_too_long", [400, "Nom trop long"]],
-  ["invalid", [400, "Nom ou chemin invalide"]],
-  ["loop", [400, "Trop de liens symboliques imbriqués"]],
-  ["bad_regex", [400, "Expression régulière invalide"]],
-  ["bad_request", [400, "Requête invalide"]],
-  ["not_empty", [409, "Dossier non vide"]],
-  ["cross_device", [409, "Déplacement impossible entre deux volumes"]],
-  ["changed", [412, { code: "conflict", message: "Le fichier a changé sur le disque" }]],
+  ["not_found", [404, "Not found"]],
+  ["exists", [409, "An item already has this name"]],
+  ["is_dir", [409, { code: "is_dir", message: "A folder has this name" }]],
+  ["not_dir", [409, { code: "not_dir", message: "An item of the path is a file, not a folder" }]],
+  ["not_file", [409, { code: "not_file", message: "This path is not a regular file" }]],
+  ["outside_root", [403, "Symbolic link outside the sandbox: writing refused"]],
+  ["inside", [400, "A folder cannot be copied or moved into itself"]],
+  ["denied", [403, "Access denied in the sandbox"]],
+  ["read_only", [403, "Read-only location"]],
+  ["no_space", [507, "No disk space left in the sandbox"]],
+  ["too_large", [413, "Content too large"]],
+  ["bad_path", [400, "Invalid path"]],
+  ["name_too_long", [400, "Name too long"]],
+  ["invalid", [400, "Invalid name or path"]],
+  ["loop", [400, "Too many nested symbolic links"]],
+  ["bad_regex", [400, "Invalid regular expression"]],
+  ["bad_request", [400, "Invalid request"]],
+  ["not_empty", [409, "Folder not empty"]],
+  ["cross_device", [409, "Cannot move between two volumes"]],
+  ["changed", [412, { code: "conflict", message: "The file has changed on the disk" }]],
 ]);
 const INDISPONIBLE: ReadonlySet<string> = new Set(["agent_unavailable", "container_down", "transport"]);
 
 /** `agent_http` : `AgentError` → erreur HTTP de l'éditeur (503 panne, 502 réponse invalide, 504 délai, sinon la table). */
 export function agentHttp(e: ErreurAgent, libelle: string): HttpError {
   if (INDISPONIBLE.has(e.code))
-    return new HttpError(503, "Environnement sandbox arrêté — nouvelle tentative dans quelques instants.");
+    return new HttpError(503, "Sandbox environment stopped: try again in a few moments.");
   if (e.code === "bad_response")
-    return new HttpError(502, `${libelle} : réponse invalide de l'environnement sandbox`);
+    return new HttpError(502, `${libelle}: invalid response from the sandbox environment`);
   if (e.code === "agent_outdated") return new HttpError(503, RESTART_SANDBOX);
-  if (e.code === "timeout") return new HttpError(504, `${libelle} : délai dépassé`);
-  const [statut, detail] = HTTP_AGENT.get(e.code) ?? [500, `${libelle} : ${e.code}`];
+  if (e.code === "timeout") return new HttpError(504, `${libelle}: timed out`);
+  const [statut, detail] = HTTP_AGENT.get(e.code) ?? [500, `${libelle}: ${e.code}`];
   return new HttpError(statut, typeof detail === "object" ? { ...(detail as Dict) } : detail);
 }
 
@@ -61,21 +61,21 @@ export async function parAgent<A, T>(agent: A, libelle: string, op: (a: A) => Pr
 
 /** `_validate_rel_path` : vue conteneur ramenée au relatif ; vide, absolu ou `..` refusés avant tout appel à l'agent. */
 export function validateRelPath(rel: unknown): string {
-  if (typeof rel !== "string" || !rel.trim()) throw new HttpError(400, "Chemin requis");
+  if (typeof rel !== "string" || !rel.trim()) throw new HttpError(400, "Path required");
   const rp = stripWorkPrefix(rel);
-  if (!rp.trim()) throw new HttpError(400, "Chemin requis");
+  if (!rp.trim()) throw new HttpError(400, "Path required");
   if (rp.startsWith("/") || rp.startsWith("\\"))
-    throw new HttpError(400, "Chemin absolu refusé — utiliser un chemin relatif");
-  if (rp.replaceAll("\\", "/").split("/").includes("..")) throw new HttpError(403, "Chemin avec '..' refusé");
+    throw new HttpError(400, "Absolute path refused: use a relative path");
+  if (rp.replaceAll("\\", "/").split("/").includes("..")) throw new HttpError(403, "Path with '..' refused");
   return rp;
 }
 
 /** `sandbox_write_text` : écriture atomique d'un texte (un lien sous /work est suivi, un dossier à ce nom refusé, le mode gardé). */
 export async function sandboxWriteText(agent: AgentClient, rel: string, contenu: string): Promise<void> {
   const rp = validateRelPath(rel);
-  if (!contenu.isWellFormed()) throw new HttpError(400, "Contenu invalide (caractère non encodable)");
+  if (!contenu.isWellFormed()) throw new HttpError(400, "Invalid content (character that cannot be encoded)");
   const data = Buffer.from(contenu, "utf-8");
-  await parAgent(agent, "Sauvegarde", (a) => a.write(rp, data, { parents: true }));
+  await parAgent(agent, "Save", (a) => a.write(rp, data, { parents: true }));
 }
 
 /** `sandbox_write_bytes` : écriture atomique d'octets (mêmes règles). */
@@ -100,20 +100,18 @@ export async function sandboxAppendChunk(
 
 export async function sandboxMkdir(agent: AgentClient, rel: string): Promise<void> {
   const rp = validateRelPath(rel);
-  await parAgent(agent, "Création dossier", (a) => a.fsop("mkdir", { path: rp, parents: true }));
+  await parAgent(agent, "Folder creation", (a) => a.fsop("mkdir", { path: rp, parents: true }));
 }
 
 /** `sandbox_delete` : fichier, lien (lui-même) ou dossier (récursivement) ; absent : rien ; la racine est refusée. */
 export async function sandboxDelete(agent: AgentClient, rel: string): Promise<void> {
   const r = stripWorkPrefix(rel).trim();
-  if (r === "" || r === ".") throw new HttpError(400, "Cible invalide pour suppression");
+  if (r === "" || r === ".") throw new HttpError(400, "Invalid target for deletion");
   const rp = validateRelPath(rel);
   const norm = trimChars(rp, "/");
   if (!norm || norm === "." || norm === "/work" || norm === "work")
-    throw new HttpError(400, "Cible invalide pour suppression");
-  await parAgent(agent, "Suppression", (a) =>
-    a.fsop("remove", { path: rp, recursive: true, missing_ok: true }),
-  );
+    throw new HttpError(400, "Invalid target for deletion");
+  await parAgent(agent, "Deletion", (a) => a.fsop("remove", { path: rp, recursive: true, missing_ok: true }));
 }
 
 /** `sandbox_rename` : cible existante refusée ; `overwrite` (promotion d'un `.part`) remplace un FICHIER, jamais un dossier. */
@@ -125,7 +123,7 @@ export async function sandboxRename(
 ): Promise<void> {
   const src = validateRelPath(ancien);
   const dst = validateRelPath(nouveau);
-  await parAgent(agent, "Renommage", (a) =>
+  await parAgent(agent, "Rename", (a) =>
     a.fsop("rename", { src, dst, overwrite: o.overwrite ?? false, parents: true }),
   );
 }
@@ -134,16 +132,14 @@ export async function sandboxRename(
 export async function sandboxCopy(agent: AgentClient, srcRel: string, dstRel: string): Promise<void> {
   const src = validateRelPath(srcRel);
   const dst = validateRelPath(dstRel);
-  await parAgent(agent, "Copie", (a) => a.fsop("copy", { src, dst, parents: true }));
+  await parAgent(agent, "Copy", (a) => a.fsop("copy", { src, dst, parents: true }));
 }
 
 /** `sandbox_clear` : vide /work (pas /work lui-même), au mieux ; rend le nombre d'entrées retirées. */
 export async function sandboxClear(agent: AgentClient, uid: number): Promise<number> {
-  const r = await parAgent(agent, "Vidage sandbox", (a) => a.clear());
+  const r = await parAgent(agent, "Sandbox emptying", (a) => a.clear());
   if (r.failed > 0)
-    journalDe("sandbox").warn(
-      `[sandbox] vidage de la sandbox ${uid} : ${r.failed} entrée(s) non supprimée(s)`,
-    );
+    journalDe("sandbox").warn(`[sandbox] emptying of sandbox ${uid}: ${r.failed} entry(ies) not deleted`);
   return r.removed;
 }
 

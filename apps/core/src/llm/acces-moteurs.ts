@@ -11,6 +11,7 @@ import { config } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 import { estTableAbsente } from "@elpis/db";
 
+import { t } from "../language";
 import { journal } from "../journal";
 import { listSharedConnectors } from "./connecteurs";
 import { parseId } from "./identifiers";
@@ -60,7 +61,7 @@ function empreinteCourante(): bigint {
   try {
     return statSync(cheminEmpreinte(), { bigint: true }).mtimeNs;
   } catch (e) {
-    log.debug(`[engine_access] empreinte de politiques illisible (${String(e)})`);
+    log.debug(`[engine_access] policy fingerprint unreadable (${String(e)})`);
     return 0n;
   }
 }
@@ -87,7 +88,7 @@ export function bumpStamp(): void {
   try {
     avancerTemoin(cheminEmpreinte());
   } catch (e) {
-    log.debug(`[engine_access] empreinte de politiques non touchée (${String(e)})`);
+    log.debug(`[engine_access] policy fingerprint not touched (${String(e)})`);
   }
 }
 
@@ -142,16 +143,14 @@ export function decodeRow(engineKeysRaw: unknown, manageRaw: unknown): Politique
   let keys: string[] | null = null;
   if (engineKeysRaw !== null && engineKeysRaw !== undefined) {
     if (typeof engineKeysRaw !== "string") {
-      log.debug(
-        "[engine_access] liste de serveurs illisible, aucun serveur retenu (the stored value is not text)",
-      );
+      log.debug("[engine_access] unreadable server list, no server kept (the stored value is not text)");
       keys = [];
     } else {
       try {
         const lu = parseStoredJson(engineKeysRaw);
         keys = Array.isArray(lu) ? lu.filter((k): k is string => typeof k === "string") : [];
       } catch (e) {
-        log.debug(`[engine_access] liste de serveurs illisible, aucun serveur retenu (${String(e)})`);
+        log.debug(`[engine_access] unreadable server list, no server kept (${String(e)})`);
         keys = [];
       }
     }
@@ -165,7 +164,7 @@ export function decodeRow(engineKeysRaw: unknown, manageRaw: unknown): Politique
 function verifierPrincipal(principalType: unknown): Principal {
   if (principalType !== "user" && principalType !== "group")
     throw new ValeurInvalide(
-      `principal_type invalide : ${JSON.stringify(principalType) ?? String(principalType)}`,
+      `invalid principal_type: ${JSON.stringify(principalType) ?? String(principalType)}`,
     );
   return principalType;
 }
@@ -177,8 +176,8 @@ export async function normalizeEngineKeys(
   options: { checkExists?: boolean } = {},
 ): Promise<string[] | null> {
   if (keys === null || keys === undefined) return null;
-  if (!Array.isArray(keys)) throw new ValeurInvalide("engine_keys doit être null ou une liste");
-  if (keys.length > MAX_KEYS) throw new ValeurInvalide("engine_keys : trop de clés");
+  if (!Array.isArray(keys)) throw new ValeurInvalide("engine_keys must be null or a list");
+  if (keys.length > MAX_KEYS) throw new ValeurInvalide("engine_keys: too many keys");
   const out: string[] = [];
   const bad: string[] = [];
   const connIds: number[] = [];
@@ -203,16 +202,16 @@ export async function normalizeEngineKeys(
     }
     if (!out.includes(k)) out.push(k);
   }
-  if (bad.length > 0) throw new ValeurInvalide("Clés de serveur invalides : " + bad.join(", "));
+  if (bad.length > 0) throw new ValeurInvalide(`Invalid server keys: ${bad.join(", ")}`);
   if ((options.checkExists ?? true) && connIds.length > 0) {
-    if (base === null) throw new Error("normalizeEngineKeys : base requise pour vérifier l'existence");
+    if (base === null) throw new Error("normalizeEngineKeys: a database is required to check existence");
     const lignes = await base.valeurs(
       `SELECT id FROM llm_connectors WHERE scope='shared' AND id IN (${connIds.map(() => "?").join(",")})`,
       connIds,
     );
     const connus = new Set(lignes.map((r) => parseId(r[0])));
     const manquants = [...new Set(connIds.filter((c) => !connus.has(c)).map((c) => connectorKey(c)))];
-    if (manquants.length > 0) throw new ValeurInvalide("Serveurs inconnus : " + manquants.sort().join(", "));
+    if (manquants.length > 0) throw new ValeurInvalide(`Unknown servers: ${manquants.sort().join(", ")}`);
   }
   return out;
 }
@@ -242,7 +241,7 @@ export async function setPolicy(
   const keys = await normalizeEngineKeys(null, champs.engine_keys, { checkExists: false });
   const gestion = champs.can_manage_models;
   if (gestion !== null && gestion !== undefined && typeof gestion !== "boolean")
-    throw new ValeurInvalide("can_manage_models doit être null ou un booléen");
+    throw new ValeurInvalide("can_manage_models must be null or a boolean");
   if (keys === null && (gestion === null || gestion === undefined)) {
     await clearPolicy(base, type, principalId);
     return { engine_keys: null, can_manage_models: null };
@@ -355,7 +354,7 @@ async function chargerContexte(base: Executeur, uid: number): Promise<Contexte |
     );
   } catch (e) {
     avertir(
-      `[engine_access] lecture des politiques impossible (${String(e)}) — accès refusé hors administrateur`,
+      `[engine_access] cannot read the policies (${String(e)}) — access refused except for administrators`,
     );
     return null;
   }
@@ -424,7 +423,7 @@ export async function canManageModels(
 /** Politiques ou connecteur illisibles : le contrôle d'accès n'a pas pu conclure (panne transitoire, pas un refus). */
 export class PolitiquesIllisibles extends Error {
   constructor(detail: string) {
-    super(`contrôle d'accès au moteur impossible : ${detail}`);
+    super(`engine access check failed: ${detail}`);
     this.name = "PolitiquesIllisibles";
   }
 }
@@ -445,8 +444,8 @@ export async function canUseEngine(
       const ligne = r[0];
       portee = ligne === undefined ? null : [ligne[0], ligne[1] === null ? null : parseId(ligne[1])];
     } catch (e) {
-      avertir(`[engine_access] lecture du connecteur ${p[1]} impossible (${String(e)})`);
-      throw new PolitiquesIllisibles(`connecteur ${p[1]} illisible`);
+      avertir(`[engine_access] cannot read connector ${p[1]} (${String(e)})`);
+      throw new PolitiquesIllisibles(`connector ${p[1]} unreadable`);
     }
     if (portee === null) return false;
     const [scope, owner] = portee;
@@ -456,8 +455,8 @@ export async function canUseEngine(
   const uid = uidOuNul(userId);
   const ctx = uid === null ? null : await chargerContexte(base, uid);
   if (ctx === null && options.isAdmin !== true) {
-    avertir("[engine_access] politiques illisibles");
-    throw new PolitiquesIllisibles("politiques illisibles");
+    avertir("[engine_access] policies unreadable");
+    throw new PolitiquesIllisibles("policies unreadable");
   }
   const keys = resoudre(ctx, options.isAdmin).engine_keys;
   return keys === null || keys.has((key as string).trim());
@@ -468,11 +467,11 @@ export async function exigerMoteurOuvert(base: Executeur, userId: unknown, key: 
   try {
     return await canUseEngine(base, userId, key);
   } catch (e) {
-    log.warn(`[engine_access] contrôle d'accès au moteur impossible (${String(e)}) — refus`);
+    log.warn(`[engine_access] engine access check failed (${String(e)}): refused`);
     throw new HttpError(503, {
       code: "engine_unavailable",
       reason: "access_check_failed",
-      message: "Contrôle d'accès au serveur indisponible, réessayez.",
+      message: t("server:engine_access.check_failed"),
     });
   }
 }
@@ -519,7 +518,7 @@ export async function listEngineOptions(base: Executeur): Promise<Dict[]> {
   const out: Dict[] = [
     {
       key: BUILTIN_KEY,
-      label: "Serveur intégré",
+      label: t("server:engine_access.builtin"),
       kind: "builtin",
       provider_type: config.LLAMA_PROVIDER_TYPE || "llamacpp",
       enabled: true,
@@ -529,7 +528,10 @@ export async function listEngineOptions(base: Executeur): Promise<Dict[]> {
   for (const c of await listSharedConnectors(base)) {
     out.push({
       key: connectorKey(rowId(c["id"])),
-      label: text(c["label"]) || text(c["provider_type"]) || `Connecteur ${String(c["id"])}`,
+      label:
+        text(c["label"]) ||
+        text(c["provider_type"]) ||
+        t("server:engine_access.connector", { id: String(c["id"]) }),
       kind: "connector",
       provider_type: text(c["provider_type"]),
       base_url: text(c["base_url"]),
@@ -577,7 +579,7 @@ export async function describeUsers(base: Executeur, users: Dict[]): Promise<voi
   try {
     politiques = await listPolicies(base);
   } catch (e) {
-    avertir(`[engine_access] politiques illisibles pour la vue admin (${String(e)})`);
+    avertir(`[engine_access] unreadable policies for the admin view (${String(e)})`);
     politiques = new Map();
   }
   decrireComptes(users, politiques);

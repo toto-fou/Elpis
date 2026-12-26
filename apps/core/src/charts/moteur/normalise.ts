@@ -3,6 +3,7 @@
 import { decimalFromText, estDict, getCloseMatches, parseJsonNonFinite, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
+import { t } from "../../language";
 import { ChartDataError } from "./errors";
 import { item, maxListe } from "./numerics";
 import { cellText, estDictOuLigne, fold, lg, nameOr, numberOf, paires, scalarText } from "./readers";
@@ -599,23 +600,27 @@ function fromChartjs(labels: unknown, datasets: readonly (Dict | Ligne)[], notes
   const n = maxListe([etiquettes.length, ...datasets.map((d) => donnees(d).length)]);
   if (datasets.some((d) => donnees(d).length !== etiquettes.length) && etiquettes.length > 0)
     notes.warn("series and labels of different lengths: padded with empty values");
+  const labelColumn = t("server:chart.column.label");
+  const names = datasets.map((d, j) =>
+    nameOr(getCi(d, "label"), t("server:chart.series", { number: j + 1 })),
+  );
   const rows: Ligne[] = [];
   for (let i = 0; i < n; i++) {
-    const row: Ligne = new Map([["libellé", i < etiquettes.length ? etiquettes[i] : `#${i + 1}`]]);
+    const row: Ligne = new Map([[labelColumn, i < etiquettes.length ? etiquettes[i] : `#${i + 1}`]]);
     datasets.forEach((d, j) => {
-      const etiquette = getCi(d, "label");
-      const name = nameOr(etiquette, `série ${j + 1}`);
       const vals = donnees(d);
-      row.set(name, i < vals.length ? vals[i] : null);
+      row.set(item(names, j), i < vals.length ? vals[i] : null);
     });
     rows.push(row);
   }
   return rows;
 }
 
-/** Ramène toute forme raisonnable de données à une liste de lignes. */
+/** Any reasonable form of data as a list of rows. */
 export function toRecords(data: unknown, notes: Notes, labels: unknown = null): Ligne[] {
   if (data === null || data === undefined) return [];
+  const labelColumn = t("server:chart.column.label");
+  const valueColumn = t("server:chart.column.value");
   if (typeof data === "string") {
     const s = data.trim();
     if (s === "" || s.startsWith("[") || s.startsWith("{")) {
@@ -654,14 +659,14 @@ export function toRecords(data: unknown, notes: Notes, labels: unknown = null): 
       return entrees.map(
         ([k, v]) =>
           new Map<string, unknown>([
-            ["libellé", k],
-            ["valeur", v],
+            [labelColumn, k],
+            [valueColumn, v],
           ]),
       );
     }
     if (vals.length > 0 && vals.every((v) => estDictOuLigne(v))) {
       notes.fix("{label: {...}} converted to rows");
-      return entrees.map(([k, v]) => new Map<string, unknown>([["libellé", k], ...paires(v as Dict)]));
+      return entrees.map(([k, v]) => new Map<string, unknown>([[labelColumn, k], ...paires(v as Dict)]));
     }
     return [new Map(entrees)];
   }
@@ -690,9 +695,9 @@ export function toRecords(data: unknown, notes: Notes, labels: unknown = null): 
     const width = maxListe(listes.map((r) => r.length));
     const names =
       width === 2
-        ? ["libellé", "valeur"]
+        ? [labelColumn, valueColumn]
         : width === 3
-          ? ["x", "y", "valeur"]
+          ? ["x", "y", valueColumn]
           : Array.from({ length: width }, (_, i) => `col${i + 1}`);
     notes.fix(`rows without header: columns named ${names.join(", ")}`);
     return listes.map((r) => new Map(r.map((x, i) => [item(names, i), x] as [string, unknown])));
@@ -703,13 +708,13 @@ export function toRecords(data: unknown, notes: Notes, labels: unknown = null): 
       return data.map(
         (v, i) =>
           new Map<string, unknown>([
-            ["libellé", i < labels.length ? labels[i] : `#${i + 1}`],
-            ["valeur", v],
+            [labelColumn, i < labels.length ? labels[i] : `#${i + 1}`],
+            [valueColumn, v],
           ]),
       );
     }
     notes.fix("list of values converted to rows");
-    return data.map((v) => new Map<string, unknown>([["valeur", v]]));
+    return data.map((v) => new Map<string, unknown>([[valueColumn, v]]));
   }
   return [];
 }

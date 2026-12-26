@@ -5,6 +5,6 @@
 Storage=persistent
 # Optional limits. They apply to the whole journal of the host (sshd, sudo, every service), not
 # only to Elpis: choose them for the host. Elpis stderr holds user names and addresses, so keep it
-# shorter than the security journal.
+# shorter than the security log.
 #SystemMaxUse=2G
 #MaxRetentionSec=3month

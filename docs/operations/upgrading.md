@@ -56,7 +56,7 @@ It stops at the first step that fails: fix the cause and run it again, with
 3. `git pull --ff-only`. The script of the new version takes over, and prints the start
    and end commits (`Code : a1b2c3d → e4f5a6b`, note the first for a rollback).
 4. Steps that need root, listed and done after one question (none with `--yes`): the
-   missing apt packages (`deploy/prerequis-apt.txt`) and, at the restart, the systemd
+   missing apt packages (`deploy/apt-prerequisites.txt`) and, at the restart, the systemd
    units that still run every service under one account or keep the data in the code
    folder. After a refusal, or without a terminal, the upgrade goes on and shows the
    commands to run.
@@ -102,14 +102,12 @@ reopens the wizard, pre-filled with the current configuration, and reapplies it
 (`./elpis configure`). `./install.sh --dry-run` shows beforehand what would be
 done and what would be kept, without writing anything.
 
-**Moving from the Python core (0.0.1, tag `python-final`) to the TypeScript
-core (0.1.0).** Do not use `./elpis upgrade`: it is still the 0.0.1 script that
-runs, and it restarts the Python core that 0.1.0 removed
-(`server/gunicorn_conf.py`, `toolhost/`). It then exits with an error after
-about 90 s ("L'application ne répond pas après la mise à jour", the message
-the script prints), without a migration check or `doctor`, service stopped;
-under systemd, the old units fail and restart in a loop (every 3 s). Under the
-application account, at the repository root:
+**Moving from the Python core (0.0.1, tag `python-final`) to the TypeScript core (0.1.0).** Do not use
+`./elpis upgrade`: it is still the 0.0.1 script that runs, and it restarts the Python core that 0.1.0 removed
+(`server/gunicorn_conf.py`, `toolhost/`). It then exits with an error after about 90 s ("L'application ne
+répond pas après la mise à jour", "The application does not answer after the update": the message the script
+prints), without a migration check or `doctor`, service stopped; under systemd, the old units fail and restart
+in a loop (every 3 s). Under the application account, at the repository root:
 
 ```bash
 git rev-parse --short HEAD           # start commit, to note for a rollback
@@ -175,7 +173,7 @@ upgrade`:
 
 **MariaDB/MySQL is no longer supported** (SQLite and PostgreSQL remain). An
 instance still on this engine moves off it **before** the upgrade, with the
-version in place: Admin console › System › Data › "Back to SQLite" (full, verified
+version in place: Admin console › System › Data › "Go back to SQLite" (full, verified
 copy; the old SQLite file is kept as `app.db.bak-<date>`), or "Migrate and
 switch" to an empty PostgreSQL; on the command line, `./elpis db transfer --to
 postgres://…` then `./elpis db use postgres://…`. `install.sh` and

@@ -1,5 +1,5 @@
 [Unit]
-Description=Elpis — hôte d'outils TS (MCP + sandbox + terminal + actifs)
+Description=Elpis — TS tool host (MCP + sandbox + terminal + assets)
 After=network-online.target docker.service
 Wants=network-online.target
 Requires=docker.service
@@ -16,7 +16,7 @@ ExecStart=/opt/elpis/node/bin/node --enable-source-maps --use-system-ca /opt/elp
 Restart=always
 SuccessExitStatus=75
 RestartSec=3
-# Les PTY et les relais du navigateur des sandboxes vivent dans CE processus : un seul ; ils sont fermés à l'arrêt.
+# The PTYs and the sandbox browser relays live in THIS process: a single one; they are closed on stop.
 KillMode=mixed
 TimeoutStopSec=30
 

@@ -108,7 +108,7 @@
         "suspended": "account suspended",
         "mfa_required": "2FA not proven",
         "unavailable": "provider unreachable; check the issuer again (Provider)",
-        "failed": "failed; cause in Monitoring › Logs (“SSO test”)",
+        "failed": "failed; cause in Monitoring › Logs (“SSO trial”)",
         "issuer_mismatch": "identity linked under another issuer; detach the account (Accounts), then redo its link (Accounts to link)",
         "name_invalid": "received identifier invalid (empty, reserved, too long or unverified email); see Identifier claim (Advanced options)",
         "account_conflict": "local account with the same name; link it (Accounts to link)",
@@ -276,6 +276,7 @@
       "sso_off": "SSO off",
       "prerequisites_aria": "Prerequisites",
       "base_url": "Base URL",
+      "base_url_missing": "missing",
       "https_access": "HTTPS access",
       "https": "HTTPS",
       "local_admin_title": "Administrators with a local password (Accounts)",
@@ -412,7 +413,14 @@
     "unit_s": "s",
     "active": "Active",
     "inactive": "Inactive",
-    "unit_mb": "MB"
+    "unit_mb": "MB",
+    "unit_seconds": "seconds",
+    "unit_hours": "hours",
+    "unit_days": "days",
+    "unit_bytes": "bytes",
+    "unit_turns": "turns",
+    "unit_images": "images",
+    "unit_calls_per_turn": "calls/turn"
   },
   "engines": {
     "capabilities": {
@@ -448,7 +456,14 @@
       "thinking": "Thinking",
       "tools": "Tools",
       "no_parser": "no parser",
-      "kv_cache": "KV cache {{pct}}%"
+      "kv_cache": "KV cache {{pct}}%",
+      "address": {
+        "health": "health",
+        "models": "models",
+        "version": "version",
+        "metrics": "metrics",
+        "tokenization": "tokenization"
+      }
     },
     "profile": {
       "llamacpp": {
@@ -544,14 +559,14 @@
     },
     "load_failed": "Prompt list unavailable: ask your administrator.",
     "discard_title": "Unsaved changes",
-    "discard_body": "You have unsaved changes on \"{{name}}\". Discard them?",
+    "discard_body": "You have unsaved changes on “{{name}}”. Discard them?",
     "discard": "Discard",
     "read_failed": "Prompt {{category}} unavailable: ask your administrator.",
     "save_failed": "Could not save: ask your administrator.",
     "save_unconfirmed": "Save not confirmed: re-read the prompt or ask your administrator.",
     "saved": "{{cat}}.md saved",
     "restore": "Revert to the shipped text",
-    "restore_body": "The modified version of \"{{cat}}\" will be deleted and the text shipped with the application will apply again.",
+    "restore_body": "The modified version of “{{cat}}” will be deleted and the text shipped with the application will apply again.",
     "restore_failed": "Could not revert to the shipped text: ask your administrator.",
     "restore_unconfirmed": "Revert to the shipped text not confirmed: re-read the prompt or ask your administrator.",
     "restored": "{{cat}}.md: shipped text restored",
@@ -591,7 +606,7 @@
       "built_in_title": "Shipped with Elpis",
       "imported": "Imported",
       "built_in": "Built in",
-      "always_available": "Ardoise always stays available",
+      "always_available": "{{name}} always stays available",
       "default_stays_active": "The default skin stays active",
       "offered": "Offered to accounts",
       "hidden": "Hidden from accounts",
@@ -615,15 +630,15 @@
       "save_failed": "Save refused: ask your administrator.",
       "saved": "Skin saved.",
       "update_unconfirmed": "Change not confirmed: check the list or ask your administrator.",
-      "delete_title": "Delete \"{{name}}\"?",
+      "delete_title": "Delete “{{name}}”?",
       "delete_unconfirmed": "Deletion not confirmed: check the list or ask your administrator.",
       "state_kept": "Its state is kept.",
       "import_unconfirmed": "Import not confirmed: check the list or ask your administrator.",
-      "imported_title": "\"{{name}}\" imported",
+      "imported_title": "“{{name}}” imported",
       "save_unconfirmed": "Save not confirmed: check the list or ask your administrator.",
-      "created_title": "\"{{name}}\" created",
+      "created_title": "“{{name}}” created",
       "enable_aria": "Enable {{name}}",
-      "set_default_title": "Set \"{{name}}\" as default (also enables it)",
+      "set_default_title": "Set “{{name}}” as default (also enables it)",
       "edit_aria": "Edit {{name}}",
       "export_aria": "Export {{name}}",
       "delete_aria": "Delete {{name}}"
@@ -665,7 +680,7 @@
       "editor_css": "Editor CSS",
       "editor_css_help": "File editeur.css: --ed-* tokens (interface, syntax, terminal) and editor appearance. Empty: classic editor.",
       "preview_aria": "Skin preview",
-      "edit_title": "Edit \"{{name}}\"",
+      "edit_title": "Edit “{{name}}”",
       "extra_tokens": "+ {{value}} carried over",
       "token_color_aria": "{{name}} (color)"
     },
@@ -715,12 +730,12 @@
       "name": "Name",
       "version_help": "SemVer format.",
       "version": "Version",
-      "team_help": "Credit shown in \"About\".",
+      "team_help": "Credit shown in “About”.",
       "team": "Team",
       "team_placeholder": "Team",
-      "engine_help": "Informational label of \"About\". Does not change any wiring.",
+      "engine_help": "Informational label of “About”. Does not change any wiring.",
       "engine": "Displayed engine",
-      "description_help": "Short text of \"About\". Optional.",
+      "description_help": "Short text of “About”. Optional.",
       "description": "Description",
       "icon_help": "Side panel and browser tab.",
       "icon": "Icon",
@@ -838,7 +853,7 @@
       "reload_failed": "Could not reload: refresh the page to see the saved state.",
       "discarded": "Changes discarded",
       "leave_title": "Unsaved changes",
-      "discard": "Ignore",
+      "discard": "Discard",
       "stay": "Stay",
       "prompt_label": "Prompt “{{name}}”",
       "empty": "(empty)",
@@ -863,13 +878,6 @@
       "copy_failed": "Copy failed",
       "keep_one_mascot": "At least one must stay active.",
       "conflict_body": "{{names}}: the value changed on the server since the page was opened."
-    },
-    "mascots": {
-      "vault": "Vault",
-      "flame": "Flame",
-      "blue_flame": "Blue flame",
-      "ghost": "Ghost",
-      "elpis": "Elpis"
     }
   },
   "security": {
@@ -1335,7 +1343,7 @@
       "failed": "Cleanup failed: ask your administrator.",
       "done": "GC done — {{value}} container(s) stopped."
     },
-    "remove_body": "Profile \"{{name}}\" will be removed. Users who had selected it will switch back to \"isolated\": no network egress, and this profile's Git rule ({{git}}).",
+    "remove_body": "Profile “{{name}}” will be removed. Users who had selected it will switch back to “isolated”: no network egress, and this profile's Git rule ({{git}}).",
     "id_changed_one": "Identifier changed: on save, {{count}} account will switch to the isolated profile, because its setting points to “{{id}}”.",
     "id_changed_other": "Identifier changed: on save, {{count}} accounts will switch to the isolated profile, because their setting points to “{{id}}”.",
     "fallback_help": "Fallback profile: always without network.",
@@ -1579,6 +1587,8 @@
       "clients": "Registered clients",
       "no_client": "No client.",
       "document_https": "https document",
+      "client_dynamic": "dynamic",
+      "client_manual": "manual",
       "delete_client": "Delete the client",
       "default_tools": "Default tools",
       "default_tools_help": "One server per family in mcp.json, each with its endpoint. Removing the entry removes its tools.",
@@ -1592,6 +1602,7 @@
       "export": "Export",
       "reload_title": "Re-read mcp.json and reset the tool pool",
       "source": "Source",
+      "source_file": "file",
       "legacy_config": "inherited config (no file)",
       "summary": "summary",
       "errors": "Errors",
@@ -1601,6 +1612,8 @@
       "col_endpoints": "Endpoints",
       "col_families": "Families",
       "col_default": "Default",
+      "default_yes": "yes",
+      "default_no": "no",
       "col_state": "State",
       "reachable": "reachable",
       "unreachable": "unreachable",
@@ -1638,10 +1651,10 @@
       "wipe": "Erase",
       "wipe_failed": "Could not erase: ask your administrator.",
       "unconfirmed": "Operation not confirmed: check the list or ask your administrator.",
-      "delete_site_with_credentials": "Delete the site \"{{site}}\" AND its credentials? This cannot be undone.",
-      "delete_site": "Delete the site \"{{site}}\" (keeps the credentials)?",
+      "delete_site_with_credentials": "Delete the site “{{site}}” AND its credentials? This cannot be undone.",
+      "delete_site": "Delete the site “{{site}}” (keeps the credentials)?",
       "site_deleted": "Site deleted: {{nodes}} nodes, {{transitions}} transitions",
-      "delete_credentials_title": "Delete the credentials of \"{{site}}\"?",
+      "delete_credentials_title": "Delete the credentials of “{{site}}”?",
       "marked": "{{value}} elements marked stale on {{site}}",
       "bulk_delete_title": "Delete {{value}} site(s)?",
       "bulk_delete_credentials": " The credentials will be deleted too.",
@@ -1688,6 +1701,7 @@
       "advanced": "Advanced",
       "url_help": "Server base; “/v1” or “/v1/chat/completions” at the end of the address are accepted. If set, replaces host and port.",
       "url": "Server URL",
+      "url_placeholder": "http://host:{{port}}",
       "api_key_help": "Value of the server's --api-key, sent as Authorization: Bearer; never shown again. Empty = none.",
       "api_key": "API key",
       "none": "None",
@@ -1778,8 +1792,8 @@
       "openai_compatible": "OpenAI-compatible",
       "llama_server": "llama-server (audio GGUF)",
       "language": "Language",
-      "language_placeholder": "en",
-      "language_help": "Two-letter ISO code. “auto” lets the model guess, at the cost of a little latency.",
+      "language_placeholder": "interface language",
+      "language_help": "Two-letter ISO code. Empty: the interface language of each user. “auto” lets the model guess, at the cost of a little latency.",
       "read_from_server": "Read from the server.",
       "default_loaded": "The one loaded at server start",
       "model_placeholder": "whisper-1",
@@ -1824,6 +1838,7 @@
       "engine": "Engine",
       "sd_server": "sd-server (stable-diffusion.cpp)",
       "url_help": "Empty = generation disabled.",
+      "url_placeholder": "http://gpu-machine:8083",
       "key_help_sent": "Sent as Bearer to the service.",
       "key_help_optional": "Optional (proxy in front of sd-server).",
       "key": "Key",
@@ -1878,7 +1893,7 @@
     "video": {
       "title": "Video",
       "help": "Video engine of the Studio.",
-      "enable_help": "Offers \"Video\" in the Studio, to the accounts that have images.",
+      "enable_help": "Offers “Video” in the Studio, to the accounts that have images.",
       "url": "Address",
       "url_help": "sd-server started with a video model. Empty: video off.",
       "verify": "Certificate",
@@ -2229,6 +2244,7 @@
       "subtitle": "Admin console"
     },
     "back_to_chat": "Back to chat",
+    "help": "Help",
     "account_appearance": "Account and appearance",
     "appearance": "Appearance",
     "mode": {
@@ -2379,10 +2395,10 @@
       "none": "No rule"
     },
     "delete_one": {
-      "title": "Delete the user \"{{name}}\"?",
+      "title": "Delete the user “{{name}}”?",
       "text": "This cannot be undone. All their chats will be deleted.",
       "sandbox_title": "Also delete their sandbox?",
-      "sandbox_text": "Do you also want to delete all the files in the sandbox of \"{{name}}\"?",
+      "sandbox_text": "Do you also want to delete all the files in the sandbox of “{{name}}”?",
       "sandbox_confirm": "Delete the sandbox"
     },
     "network": {
@@ -2400,7 +2416,7 @@
       "models": "models"
     },
     "group_delete": {
-      "title": "Delete \"{{name}}\"?",
+      "title": "Delete “{{name}}”?",
       "text_one": "The {{n}} member will be unassigned.",
       "text_other": "The {{n}} members will be unassigned."
     },
@@ -2685,6 +2701,12 @@
       "uncertain_end": "Uncertain end"
     },
     "gap_detail": "{{location}} · {{service}} · boot {{boot}} · no. {{from}} to {{to}} ({{lines}}) · {{kind}}",
+    "gap_kind": {
+      "start": "start",
+      "middle": "middle",
+      "end": "end",
+      "writer": "writer"
+    },
     "uncertain_end_detail": "{{service}} · boot {{boot}} · last line on {{time}} ({{reason}})",
     "reason": {
       "silence_end": "silence until the end of the period",
@@ -2699,7 +2721,10 @@
       "unsigned_one": "{{n}} unsigned line (written before the key was set up).",
       "unsigned_other": "{{n}} unsigned lines (written before the key was set up).",
       "unknown_key_one": "{{n}} line signed with an unknown key.",
-      "unknown_key_other": "{{n}} lines signed with an unknown key."
+      "unknown_key_other": "{{n}} lines signed with an unknown key.",
+      "old_end": "last line of {{host}} on {{time}}",
+      "silent": "{{host}}/{{service}} silent since {{time}}, without an end line",
+      "open_start": "start of the log ({{day}}) cannot be checked: the last purge, of an earlier format, does not say which file it kept (kept_from)"
     },
     "burst": "+{{n}} in {{seconds}} s ·",
     "export": {
@@ -3209,7 +3234,15 @@
       "confirm_text": "Writes are suspended during the copy, then the server restarts on the new database.",
       "confirm_word": "MIGRATE",
       "confirm_action": "Migrate",
-      "preparing": "preparing"
+      "preparing": "preparing",
+      "step": {
+        "waiting_one": "waiting for {{count}} answer",
+        "waiting_other": "waiting for {{count}} answers",
+        "waiting_unknown": "waiting for the answers being written",
+        "transfer": "transfer",
+        "copy": "copying {{table}}",
+        "reloading": "reloading"
+      }
     },
     "state": {
       "title": "State",
@@ -3525,6 +3558,17 @@
       "title_db": "Database backup",
       "title_sandboxes": "Sandboxes backup",
       "title_unknown_scope": "Backup {{scope}}"
+    },
+    "step": {
+      "database": "database",
+      "user_db": "user_db",
+      "images": "generated images",
+      "sandboxes": "sandboxes",
+      "work": "{{account}}'s /work",
+      "skins": "skins",
+      "skills": "skills",
+      "security_log": "security log",
+      "end": "end of the archive"
     }
   },
   "routines": {

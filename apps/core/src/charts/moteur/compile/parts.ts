@@ -2,13 +2,25 @@
 /** apps/core/src/charts/moteur/compile/parts.ts — parts d'un tout, jauge, avancement et chiffres clés (port de _chart/compile_echarts.py). */
 import { fixedText } from "@elpis/common";
 
+import { t } from "../../../language";
 import { flottant, item, maxListe, rounded, sommeTermes } from "../numerics";
 
 import { num, toNumber } from "../normalise";
 import { cellText, lg } from "../readers";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
-import { base, cartesian, highlightConnu, fr, grid, label, niceCeil, ORDINAL_RAMP, OTHER } from "./commun";
+import {
+  base,
+  cartesian,
+  highlightConnu,
+  amount,
+  grid,
+  label,
+  niceCeil,
+  ORDINAL_RAMP,
+  otherName,
+  percentText,
+} from "./commun";
 import type { Opt } from "./commun";
 
 export function cPie(spec: Spec): [Opt, string] {
@@ -34,8 +46,8 @@ export function cPie(spec: Spec): [Opt, string] {
   if (items.length > MAX_SERIES && !spec.opts.top) {
     const keep = items.slice(0, MAX_SERIES - 1);
     const rest = items.slice(MAX_SERIES - 1);
-    items = [...keep, [OTHER, sommeTermes(rest.map(([, v]) => flottant(v))).v]];
-    spec.notes.fix(`${rest.length} small slices folded into '${OTHER}'`);
+    items = [...keep, [otherName(), sommeTermes(rest.map(([, v]) => flottant(v))).v]];
+    spec.notes.fix(`${rest.length} small slices folded into '${otherName()}'`);
   }
   const total = sommeTermes(items.map(([, v]) => flottant(v)));
   const o = base(spec);
@@ -45,7 +57,7 @@ export function cPie(spec: Spec): [Opt, string] {
   );
   const data = items.map(([c, v]) => {
     const it: Opt = { name: c, value: v };
-    if (c === OTHER) it["itemStyle"] = { color: "@muted" };
+    if (c === otherName()) it["itemStyle"] = { color: "@muted" };
     if (hl.size > 0 && !hl.has(c)) it["itemStyle"] = { color: "@muted", opacity: 0.55 };
     return it;
   });
@@ -57,7 +69,7 @@ export function cPie(spec: Spec): [Opt, string] {
     center: ["50%", "56%"],
     avoidLabelOverlap: true,
     itemStyle: { borderColor: "@surface", borderWidth: 2, borderRadius: kind === "donut" ? 4 : 0 },
-    label: { formatter: "{b}\n{d} %", color: "@ink2", fontSize: 11, lineHeight: 15 },
+    label: { formatter: `{b}\n${percentText("{d}")}`, color: "@ink2", fontSize: 11, lineHeight: 15 },
     _lbl: { pct: true },
     labelLine: { length: 8, length2: 10 },
     emphasis: { scale: true, scaleSize: 4 },
@@ -70,7 +82,7 @@ export function cPie(spec: Spec): [Opt, string] {
         left: "center",
         top: "51%",
         style: {
-          text: fr(total.v, spec.opts.unit),
+          text: amount(total.v, spec.opts.unit),
           fill: "@ink",
           fontSize: 20,
           fontWeight: 600,
@@ -91,7 +103,7 @@ export function cPie(spec: Spec): [Opt, string] {
         .map(([c, v]) => `${c} ${fixedText((100 * v) / total.v, 0)} %`)
         .join(", ")
     : "";
-  return [o, `${kind} · ${items.length} slices · total ${fr(total.v, spec.opts.unit)} · ${shares}`];
+  return [o, `${kind} · ${items.length} slices · total ${amount(total.v, spec.opts.unit)} · ${shares}`];
 }
 
 export function cFunnel(spec: Spec): [Opt, string] {
@@ -118,7 +130,7 @@ export function cFunnel(spec: Spec): [Opt, string] {
       name: c,
       value: v,
       itemStyle: { color: ORDINAL_RAMP[Math.min(i, ORDINAL_RAMP.length - 1)] },
-      label: { formatter: `${c}  ${fr(v, unit)} · ${fixedText(pct, 0)} %` },
+      label: { formatter: `${c}  ${amount(v, unit)} · ${percentText(fixedText(pct, 0))}` },
     };
   });
   o["series"] = [
@@ -139,7 +151,7 @@ export function cFunnel(spec: Spec): [Opt, string] {
   ];
   o["tooltip"] = { trigger: "item" };
   const dernier = items.length > 0 ? item(items, -1)[1] : 0;
-  const conv = items.length > 0 && first ? fr((100 * dernier) / first, "%", 1) : "—";
+  const conv = items.length > 0 && first ? amount((100 * dernier) / first, "%", 1) : "—";
   return [o, `funnel · ${items.length} stages · final conversion ${conv}`];
 }
 
@@ -172,7 +184,7 @@ export function cGauge(spec: Spec): [Opt, string] {
     mx = nc.sortie;
     mxN = nc.valeur();
   }
-  if (v > mxN) spec.notes.warn(`value exceeds max (${fr(v, unit)} > ${fr(mxN, unit)}): gauge full`);
+  if (v > mxN) spec.notes.warn(`value exceeds max (${amount(v, unit)} > ${amount(mxN, unit)}): gauge full`);
   const d = dims(spec.cols);
   const d0 = d[0];
   const name = d0 !== undefined ? cellText(lg(r, d0.name)) : item(vals, 0).name;
@@ -199,7 +211,7 @@ export function cGauge(spec: Spec): [Opt, string] {
       fontSize: 30,
       fontWeight: 600,
       color: "@ink",
-      formatter: fr(v, unit) + `\n{sub|sur ${fr(mxN, unit)}}`,
+      formatter: `${amount(v, unit)}\n{sub|${t("server:chart.out_of", { max: amount(mxN, unit) })}}`,
       rich: { sub: { fontSize: 12, color: "@ink2", padding: [6, 0, 0, 0] } },
     },
     data: [{ value: v, name }],
@@ -209,7 +221,10 @@ export function cGauge(spec: Spec): [Opt, string] {
     spec.notes.warn("reference lines are not drawn on a gauge");
   }
   o["series"] = [ser];
-  return [o, `gauge · ${name} = ${fr(v, unit)} of ${fr(mxN, unit)} (${fixedText((100 * v) / mxN, 0)} %)`];
+  return [
+    o,
+    `gauge · ${name} = ${amount(v, unit)} of ${amount(mxN, unit)} (${fixedText((100 * v) / mxN, 0)} %)`,
+  ];
 }
 
 export function cProgress(spec: Spec): [Opt, string] {
@@ -261,7 +276,7 @@ export function cProgress(spec: Spec): [Opt, string] {
       data: pct.map((p, i) => ({
         value: p,
         label: {
-          formatter: `${fr(item(vals, i), unit)} / ${fr(item(maxes, i), unit)}  (${fixedText(p, 0)} %)`,
+          formatter: `${amount(item(vals, i), unit)} / ${amount(item(maxes, i), unit)}  (${percentText(fixedText(p, 0))})`,
         },
       })),
       barWidth: 14,
@@ -296,7 +311,7 @@ export function cKpi(spec: Spec): [Opt, string] {
   if (spec.rows.length === 1 && vcols.length > 1 && d.length === 0) {
     const r = item(spec.rows, 0);
     for (const c of vcols.slice(0, 8))
-      tiles.push({ label: c.name, value: fr(num(lg(r, c.name)), c.unit || unit) });
+      tiles.push({ label: c.name, value: amount(num(lg(r, c.name)), c.unit || unit) });
   } else {
     for (const r of spec.rows.slice(0, 8)) {
       const v0 = item(vcols, 0);
@@ -304,15 +319,15 @@ export function cKpi(spec: Spec): [Opt, string] {
       const v = raw.value;
       const ru = raw.unit || v0.unit || unit;
       const d0 = d[0];
-      const t: Opt = { label: d0 !== undefined ? cellText(lg(r, d0.name)) : v0.name, value: fr(v, ru) };
+      const t: Opt = { label: d0 !== undefined ? cellText(lg(r, d0.name)) : v0.name, value: amount(v, ru) };
       if (prev !== null) {
         const p = num(lg(r, prev.name));
         if (p === 0) spec.notes.warn(`previous = 0 for '${cellText(t["label"])}': change not computable`);
         if (p !== null && p !== 0 && v !== null) {
           const delta = (100 * (v - p)) / Math.abs(p);
-          t["delta"] = (delta >= 0 ? "+" : "−") + fr(Math.abs(delta), "%", 1);
+          t["delta"] = (delta >= 0 ? "+" : "−") + amount(Math.abs(delta), "%", 1);
           t["sign"] = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
-          t["ref"] = `vs ${fr(p, ru)}`;
+          t["ref"] = `vs ${amount(p, ru)}`;
         }
       }
       tiles.push(t);

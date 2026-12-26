@@ -72,10 +72,10 @@ const ecartJours = (du: string, au: string): number => (Date.parse(au) - Date.pa
 /** 400 sur une date invalide, une période inversée ou de `max` jours ou plus (les bornes absentes ne sont pas contrôlées). */
 function controlerPeriode(du: string | null, au: string | null, max: number): void {
   if ((du !== null && !jourValide(du)) || (au !== null && !jourValide(au)))
-    throw new HttpError(400, "Dates attendues au format AAAA-MM-JJ.");
+    throw new HttpError(400, "Dates expected in the format YYYY-MM-DD.");
   if (du === null || au === null) return;
-  if (du > au) throw new HttpError(400, "La date de début suit la date de fin.");
-  if (ecartJours(du, au) >= max) throw new HttpError(400, `Période de ${max} jours au plus.`);
+  if (du > au) throw new HttpError(400, "The start date is after the end date.");
+  if (ecartJours(du, au) >= max) throw new HttpError(400, `Period of at most ${max} days.`);
 }
 
 /** Query parameters of the journal filters, each empty when absent. */
@@ -98,7 +98,7 @@ function lireFiltres(
   const au = query.to || jourUtc(Date.now());
   const du = query.from || (jourValide(au) ? jourUtc(Date.parse(au) - 6 * 86_400_000) : "");
   controlerPeriode(du, au, maxJours);
-  if (query.outcome && !ISSUES.includes(query.outcome)) throw new HttpError(400, "Résultat inconnu.");
+  if (query.outcome && !ISSUES.includes(query.outcome)) throw new HttpError(400, "Unknown outcome.");
   return {
     du,
     au,
@@ -130,7 +130,7 @@ function filtresActifs(f: FiltresJournal): Record<string, string> {
 /** Lecture du journal sous le plafond de deux recherches à la fois (page Audit et `audit-recent`) : 429 au-delà. */
 export async function rechercheSousPlafond<T>(lire: () => Promise<T>): Promise<T> {
   if (recherches >= RECHERCHES_MAX)
-    throw new HttpError(429, "Deux recherches sont déjà en cours, réessayez dans un instant.", {
+    throw new HttpError(429, "Two searches are already running, try again in a moment.", {
       "Retry-After": "1",
     });
   recherches += 1;
@@ -174,13 +174,13 @@ async function rechercher(req: FastifyRequest, rep: FastifyReply): Promise<unkno
 
 /** Export en flux (POST, sous la garde CSRF ; deux à la fois) : refusé sans trace écrite ; arrêté à la coupure du client ou après 60 s d'inactivité. */
 async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal): Promise<FastifyReply> {
-  if (estInterSite(req.headers)) throw new HttpError(403, "Export refusé : requête venue d'un autre site.");
+  if (estInterSite(req.headers)) throw new HttpError(403, "Export refused: request from another site.");
   const { query } = parseParams(req, { query: { ...FILTER_PARAMS, format: textParam().default("csv") } });
   const filtres = lireFiltres(query, EXPORT_MAX_JOURS);
-  if (query.format !== "csv" && query.format !== "jsonl") throw new HttpError(400, "Format csv ou jsonl.");
+  if (query.format !== "csv" && query.format !== "jsonl") throw new HttpError(400, "Format csv or jsonl.");
   const format: FormatExport = query.format;
   if (exportsEnCours >= EXPORTS_MAX)
-    throw new HttpError(429, "Deux exports sont déjà en cours, réessayez dans un instant.", {
+    throw new HttpError(429, "Two exports are already running, try again in a moment.", {
       "Retry-After": "5",
     });
   const echecsAvant = auditWriteState().echecs;
@@ -191,7 +191,7 @@ async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal
     filters: filtresActifs(filtres),
   });
   if (auditWriteState().echecs > echecsAvant)
-    throw new HttpError(503, "Trace de l'export non écrite dans le journal de sécurité : export refusé.");
+    throw new HttpError(503, "Export record not written to the security log: export refused.");
   exportsEnCours += 1;
   let libre = false;
   const liberer = (): void => {
@@ -223,7 +223,7 @@ async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal
       });
       if (bilan.sautes.length)
         journal.warn(
-          `[audit] export du journal de sécurité incomplet : ${bilan.sautes.length} fichier(s) illisible(s) (${bilan.sautes.slice(0, 5).join(", ")})`,
+          `[audit] security log export incomplete: ${bilan.sautes.length} unreadable file(s) (${bilan.sautes.slice(0, 5).join(", ")})`,
         );
     } finally {
       liberer();
@@ -242,7 +242,7 @@ async function verifier(req: FastifyRequest, rep: FastifyReply): Promise<unknown
   const du = corps.from || null;
   const au = corps.to || null;
   controlerPeriode(du, au, PERIODE_MAX_JOURS);
-  if (verification) throw new HttpError(429, "Une vérification est déjà en cours.", { "Retry-After": "2" });
+  if (verification) throw new HttpError(429, "A verification is already running.", { "Retry-After": "2" });
   verification = true;
   // Client parti : la vérification s'arrête au fichier suivant au lieu de relire tout le journal.
   const arret = new AbortController();
@@ -312,6 +312,7 @@ async function verifier(req: FastifyRequest, rep: FastifyReply): Promise<unknown
         host: m.hote,
         service: m.service,
         last_ts: m.dernierTs,
+        day: m.jour ?? null,
         text: m.texte,
       })),
       totals: {
@@ -327,7 +328,7 @@ async function verifier(req: FastifyRequest, rep: FastifyReply): Promise<unknown
       },
     };
   } catch (e) {
-    if (arret.signal.aborted) throw new HttpError(499, "Vérification interrompue.");
+    if (arret.signal.aborted) throw new HttpError(499, "Verification interrupted.");
     throw e;
   } finally {
     cesser();
@@ -343,7 +344,7 @@ function vue(r: ReglagesJournalLus): Record<string, unknown> {
 async function ecrireTest(req: FastifyRequest): Promise<unknown> {
   const t = Date.now();
   if (t - dernierTest < TEST_INTERVALLE_MS)
-    throw new HttpError(429, "Un événement de test vient d'être écrit, réessayez dans quelques secondes.", {
+    throw new HttpError(429, "A test event was just written, try again in a few seconds.", {
       "Retry-After": "10",
     });
   dernierTest = t;
@@ -367,7 +368,7 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
         if (lus.invalide && corps.retention_days === undefined)
           throw new HttpError(
             400,
-            "La durée de conservation écrite dans config.json est illisible : fixez-la dans ce même enregistrement.",
+            "The retention period written in config.json is unreadable: set it in this same save.",
           );
         const nouveaux = validerReglagesJournal(corps, lus);
         securite["audit"] = { ...nouveaux };
@@ -377,9 +378,9 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
       },
     );
     if (!ecrireTemoinGel(dossier, apres.hold ? apres.hold_reason : null))
-      dep.journal.warn(`[audit] témoin de gel non ${apres.hold ? "posé" : "retiré"} dans ${dossier}`);
+      dep.journal.warn(`[audit] hold marker not ${apres.hold ? "set" : "removed"} in ${dossier}`);
     if (!ecrireTemoinReglages(dossier, apres))
-      dep.journal.warn(`[audit] témoin des réglages non écrit dans ${dossier}`);
+      dep.journal.warn(`[audit] settings marker not written in ${dossier}`);
     // Valeur écrite à la main (texte, flottant…) normalisée par ce PUT : sa forme d'origine est gardée dans la trace.
     const normalisee = brut !== undefined && brut !== avant.retention_days;
     const changes = CHAMPS_REGLAGES.filter(
@@ -392,7 +393,8 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
     if (changes.length) {
       auditerRequete(req, "admin.audit.settings", { changes });
       dep.journal.info(
-        `[audit] réglages du journal de sécurité modifiés par uid=${String(req.utilisateur?.id)} : ${changes.map((c) => c.field).join(", ")}`,
+        `[audit] security log settings changed by uid=${String(req.utilisateur?.id)}: ` +
+          `${changes.map((c) => c.field).join(", ")}`,
       );
     }
     forgetSecurityLogState();

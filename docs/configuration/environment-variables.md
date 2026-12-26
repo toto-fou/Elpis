@@ -390,8 +390,8 @@ mirror: delete it.
 Native ``git`` family: the network (clone, fetch, pull, push) goes through the authenticating
 relay, and a Git account's token is given only to the repository's exact host. The host asks the
 core for it (``GET /api/internal/git/credential``) with the signed identity of the call (account,
-conversation and sub-agent of the tool call): the core reads them from that envelope, never from
-the query, applies the secret's policy for sub-agents and routine runs, takes the token out of the
+conversation and subagent of the tool call): the core reads them from that envelope, never from
+the query, applies the secret's policy for subagents and routine runs, takes the token out of the
 secrets vault and writes ``vault.secret.used``. ``git_submit`` pushes the agent branch then asks the core
 for the PR (``POST /api/internal/git/pr``, account of the signed envelope), which resolves the
 connector, keeps its ``api_base`` and calls the PR API: this API's token
@@ -422,7 +422,7 @@ The old Python host (``python -m toolhost``) no longer exists since 0.1.0:
 ``ELPIS_TOOLHOST=python`` in ``.env`` is ignored (``./elpis doctor`` flags it).
 **Build**: ``npm run build`` (core and host); node-pty, which has no prebuilt Linux
 binary, is compiled by ``npm ci`` (build-essential, python3: apt group
-``construction-hote``); the offline package from ``make_release.sh`` contains the
+``host-build``); the offline package from ``make_release.sh`` contains the
 host bundle for its architecture (``toolhost/``). ``./elpis doctor`` checks
 the bundle (``main.mjs --empreinte``, ``--natif``).
 

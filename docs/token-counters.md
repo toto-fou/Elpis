@@ -101,16 +101,12 @@ routine run, subagent, manual compaction — groups what it consumed (tokens,
 LLM time, tools, files, sandbox peaks), see
 `apps/core/src/executions/registre.ts`.
 
-A row also counts the requests of its turn whose engine **reported** its prompt
-cache, even at zero (`cache_reported_calls`): Anthropic's
-`cache_read_input_tokens`, `prompt_tokens_details` (OpenAI-compatible engines;
-vLLM with `--enable-prompt-tokens-details`, SGLang with `--enable-cache-report`)
-or llama.cpp's `timings.cache_n`. Among them, `cache_hit_calls` counts those
-that read part of their input from the cache. The "Requests served by the
-cache" widget (« Requêtes servies par le cache ») shows
-`cache_hit_calls / cache_reported_calls`: an engine that does not report its
-cache is left out rather than counted as misses. Rows written before these
-columns hold 0.
+A row also counts the requests of its turn whose engine **reported** its prompt cache, even at zero
+(`cache_reported_calls`): Anthropic's `cache_read_input_tokens`, `prompt_tokens_details` (OpenAI-compatible
+engines; vLLM with `--enable-prompt-tokens-details`, SGLang with `--enable-cache-report`) or llama.cpp's
+`timings.cache_n`. Among them, `cache_hit_calls` counts those that read part of their input from the cache.
+The "Requests served by the cache" widget shows `cache_hit_calls / cache_reported_calls`: an engine that does
+not report its cache is left out rather than counted as misses. Rows written before these columns hold 0.
 
 ## Output reads in two parts: thinking and response
 

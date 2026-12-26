@@ -30,7 +30,7 @@ function configAReecrire(): Dict {
   try {
     donnees = JSON.parse(STRICT_UTF8.decode(readFileSync(chemin)));
   } catch {
-    throw new HttpError(500, "config.json est illisible : corrigez-le avant d'enregistrer.");
+    throw new HttpError(500, "config.json cannot be read: fix it before saving.");
   }
   return estDict(donnees) ? donnees : {};
 }

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# deploy/docker/sandbox-browser/Dockerfile — elpis/sandbox:1.8.1 : the 1.7.1 image plus what the browser in the sandbox needs (NSS tools for the relay CA); no Elpis code.
+# deploy/docker/sandbox-browser/Dockerfile — elpis/sandbox:1.8.1: the 1.7.1 image plus what the browser in the sandbox needs (NSS tools for the relay CA); no Elpis code.
 #
 #  The 1.7.1 image already carries every runtime library of Chromium's headless
 #  shell (GTK, NSS, GBM, X11…) and its fonts (Liberation, Noto, CJK, emoji).

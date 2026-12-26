@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/identity/oidc/metadonnees.ts — document de découverte d'un fournisseur OIDC vérifié point par point : émetteur exact, points d'accès en https sur l'origine de l'émetteur, seules les clés utiles gardées. */
+/** apps/core/src/identity/oidc/metadonnees.ts — discovery document of an OIDC provider checked point by point: exact issuer, https endpoints on the origin of the issuer, only the useful keys kept. */
 import { trimEndChars } from "@elpis/common";
 import type { ServerMetadata } from "openid-client";
+
+import { t } from "../../language";
 
 /** Points visités par le serveur, exigés sur la même origine que l'émetteur (le point d'autorisation, visité par le navigateur, doit seulement être en https). */
 const POINTS_SERVEUR = [
@@ -32,31 +34,37 @@ function listeTextes(v: unknown): string[] | undefined {
 /** Métadonnées retenues d'un document de découverte (texte pour l'administrateur en cas de refus). */
 export function lireMetadonnees(doc: unknown, issuer: string): VerdictMetadonnees {
   if (doc === null || typeof doc !== "object" || Array.isArray(doc))
-    return echec("La réponse n'est pas un objet JSON.");
+    return echec(t("server:sign_in_check.discovery.not_object"));
   const d = doc as Record<string, unknown>;
   const lire = (nom: string): unknown => (Object.hasOwn(d, nom) ? d[nom] : undefined);
-  if (lire("issuer") !== issuer)
-    return echec("L'émetteur annoncé par le serveur ne correspond pas exactement à celui configuré.");
+  if (lire("issuer") !== issuer) return echec(t("server:sign_in_check.discovery.issuer"));
   const origine = new URL(issuer).origin;
   if (adresseHttps(lire("authorization_endpoint")) === null)
-    return echec("Le champ authorization_endpoint est absent ou n'est pas une adresse https.");
+    return echec(
+      t("server:sign_in_check.discovery.missing_or_not_https", { field: "authorization_endpoint" }),
+    );
   const m: Record<string, unknown> = { issuer, authorization_endpoint: lire("authorization_endpoint") };
   for (const [nom, requis] of POINTS_SERVEUR) {
     const v = lire(nom);
     if (v === undefined && !requis) continue;
     const u = adresseHttps(v);
     if (u === null)
-      return echec(`Le champ ${nom} ${requis ? "est absent ou n'est pas" : "n'est pas"} une adresse https.`);
-    if (u.origin !== origine)
       return echec(
-        `Le champ ${nom} n'est pas sur la même origine que l'émetteur : le fournisseur est mal configuré.`,
+        t(
+          requis
+            ? "server:sign_in_check.discovery.missing_or_not_https"
+            : "server:sign_in_check.discovery.not_https",
+          { field: nom },
+        ),
       );
+    if (u.origin !== origine) return echec(t("server:sign_in_check.discovery.other_origin", { field: nom }));
     m[nom] = v;
   }
   const info = lire("userinfo_endpoint");
   if (info !== undefined) {
     const u = adresseHttps(info);
-    if (u === null) return echec("Le champ userinfo_endpoint n'est pas une adresse https.");
+    if (u === null)
+      return echec(t("server:sign_in_check.discovery.not_https", { field: "userinfo_endpoint" }));
     if (u.origin === origine) m["userinfo_endpoint"] = info;
     else m[USERINFO_HORS_ORIGINE] = true;
   }

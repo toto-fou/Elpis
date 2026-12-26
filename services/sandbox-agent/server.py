@@ -183,21 +183,21 @@ def normalize(path: Any) -> str:
     if path is None:
         return ""
     if not isinstance(path, str):
-        raise Refusal(400, "bad_path", "chemin : chaîne attendue")
+        raise Refusal(400, "bad_path", "path: string expected")
     if "\x00" in path:
-        raise Refusal(400, "bad_path", "caractère NUL dans le chemin")
+        raise Refusal(400, "bad_path", "NUL character in the path")
     try:
         path.encode("utf-8")
     except UnicodeEncodeError:
-        raise Refusal(400, "bad_path", "chemin non UTF-8") from None
+        raise Refusal(400, "bad_path", "path not in UTF-8") from None
     s = path
     if s == "/work" or s.startswith("/work/"):
         s = s[5:]
     elif s.startswith("/"):
-        raise Refusal(400, "bad_path", "chemin absolu hors de /work")
+        raise Refusal(400, "bad_path", "absolute path outside /work")
     parts = [p for p in s.split("/") if p not in ("", ".")]
     if ".." in parts:
-        raise Refusal(400, "bad_path", "« .. » refusé")
+        raise Refusal(400, "bad_path", "'..' refused")
     return "/".join(parts)
 
 
@@ -209,9 +209,9 @@ def _int_param(q: Dict[str, str], key: str, default: Optional[int] = None,
     try:
         n = int(v)
     except ValueError:
-        raise Refusal(400, "bad_request", f"{key} : entier attendu") from None
+        raise Refusal(400, "bad_request", f"{key}: integer expected") from None
     if minimum is not None and n < minimum:
-        raise Refusal(400, "bad_request", f"{key} : au moins {minimum}")
+        raise Refusal(400, "bad_request", f"{key}: at least {minimum}")
     return n
 
 
@@ -222,11 +222,11 @@ def _truthy(v: Any) -> bool:
 def _mode(v: Any) -> int:
     """Requested mode: integer or octal string (``"644"``); never a setuid, setgid or sticky bit."""
     if isinstance(v, bool):
-        raise Refusal(400, "bad_request", "mode : entier ou chaîne octale")
+        raise Refusal(400, "bad_request", "mode: integer or octal string")
     try:
         n = v if isinstance(v, int) else int(str(v), 8)
     except ValueError:
-        raise Refusal(400, "bad_request", "mode : entier ou chaîne octale") from None
+        raise Refusal(400, "bad_request", "mode: integer or octal string") from None
     return n & 0o777
 
 
@@ -269,7 +269,7 @@ def _folder_and_fd(p: str, expected: Optional[Tuple[int, int]]) -> Iterator[Tupl
         if expected is not None:
             seen = os.fstat(fd)
             if (seen.st_dev, seen.st_ino) != expected:
-                raise OSError(errno.ESTALE, "dossier remplacé pendant le parcours")
+                raise OSError(errno.ESTALE, "folder replaced during the walk")
         with os.scandir(fd) as it:
             yield fd, it
     finally:
@@ -308,7 +308,7 @@ def _open_file(p: str) -> int:
         raise _os_refusal(e) from None
     if not stat.S_ISREG(os.fstat(fd).st_mode):
         os.close(fd)
-        raise Refusal(409, "not_file", "pas un fichier ordinaire")
+        raise Refusal(409, "not_file", "not a regular file")
     return fd
 
 
@@ -377,7 +377,7 @@ def _make_dir(p: str, parents: bool = True) -> None:
             raise
         os.chmod(d, _DIR_MODE)
     if not os.path.isdir(p):
-        raise FileExistsError(errno.EEXIST, "pas un dossier", p)
+        raise FileExistsError(errno.EEXIST, "not a folder", p)
 
 
 def _copy_entry(src: str, dst: str) -> None:
@@ -432,7 +432,7 @@ def _plain_name(v: Any) -> str:
     """An entry name (a single component), or ``""``."""
     name = normalize(v or "")
     if "/" in name:
-        raise Refusal(400, "bad_path", "un nom sans « / » attendu")
+        raise Refusal(400, "bad_path", "a name without '/' expected")
     return name
 
 
@@ -667,10 +667,10 @@ _FORMATS: Dict[str, Any] = {"zip": _Zip, "tgz": _Tar, "raw": _Raw}
 def _archive_args(d: Dict[str, Any]) -> Dict[str, Any]:
     paths = d.get("paths", [""])
     if not isinstance(paths, list) or not paths or len(paths) > 10000:
-        raise Refusal(400, "bad_request", "paths : liste de 1 à 10 000 chemins")
+        raise Refusal(400, "bad_request", "paths: list of 1 to 10,000 paths")
     kind = d.get("format") or "zip"
     if kind not in _FORMATS:
-        raise Refusal(400, "bad_request", f"format inconnu : {kind!r}")
+        raise Refusal(400, "bad_request", f"unknown format: {kind!r}")
     prefix = normalize(d.get("prefix") or "")
     return {"paths": paths, "base": normalize(d.get("base") or ""),
             "prefix": prefix + "/" if prefix else "", "format": kind,
@@ -704,10 +704,10 @@ class _BoundedInfo(tarfile.TarInfo):
         total = getattr(tf, "_elpis_entetes", 0) + self.size
         tf._elpis_entetes = total
         if self.size > _TAR_HEADER_MAX or total > 4 * _TAR_HEADER_MAX:
-            raise tarfile.HeaderError(f"{what} trop grand")
+            raise tarfile.HeaderError(f"{what} too large")
 
     def _proc_pax(self, tf: Any) -> Any:
-        self._count(tf, "en-tête pax")
+        self._count(tf, "pax header")
         return super()._proc_pax(tf)                     # type: ignore[misc]
 
     def _proc_gnulong(self, tf: Any) -> Any:
@@ -716,16 +716,16 @@ class _BoundedInfo(tarfile.TarInfo):
 
     # "Sparse" files (GNU or pax) are refused: their map is not bounded.
     def _proc_sparse(self, tf: Any) -> Any:
-        raise tarfile.HeaderError("fichier sparse refusé")
+        raise tarfile.HeaderError("sparse file refused")
 
     def _proc_gnusparse_00(self, *a: Any) -> Any:
-        raise tarfile.HeaderError("fichier sparse refusé")
+        raise tarfile.HeaderError("sparse file refused")
 
     def _proc_gnusparse_01(self, *a: Any) -> Any:
-        raise tarfile.HeaderError("fichier sparse refusé")
+        raise tarfile.HeaderError("sparse file refused")
 
     def _proc_gnusparse_10(self, *a: Any) -> Any:
-        raise tarfile.HeaderError("fichier sparse refusé")
+        raise tarfile.HeaderError("sparse file refused")
 
 
 def _remove_stale_temps(folder: str) -> None:
@@ -784,7 +784,7 @@ class Agent:
         if p == self.root:
             return self.root
         if not p.startswith(self.root + os.sep):
-            raise Refusal(403, "outside_root", "un lien sort de /work")
+            raise Refusal(403, "outside_root", "a link leads outside /work")
         return p
 
     def entry(self, rel: str) -> str:
@@ -797,7 +797,7 @@ class Agent:
         if p == base:
             return base
         if not p.startswith(base + os.sep):
-            raise Refusal(400, "bad_path", "nom hors du dossier")
+            raise Refusal(400, "bad_path", "name outside the folder")
         return p
 
     def mark_activity(self) -> None:
@@ -863,7 +863,7 @@ class Agent:
         except OSError as e:
             raise _os_refusal(e) from None
         if not stat.S_ISDIR(st_base.st_mode):
-            raise Refusal(409, "not_dir", "pas un dossier")
+            raise Refusal(409, "not_dir", "not a folder")
         prune = tuple(prune)
         contains = contains.lower()
         kinds = frozenset(kinds)
@@ -1122,7 +1122,7 @@ class Agent:
                if_mtime_ns: Optional[int] = None) -> Dict[str, Any]:
         """Content written to a synced temporary file, then preconditions checked and the replacement made under the lock."""
         if not rel:
-            raise Refusal(400, "bad_path", "chemin de fichier requis")
+            raise Refusal(400, "bad_path", "file path required")
         p = self.resolve(rel)                               # writes through a link
         # The realpath -> open race does not matter: same UID as the container processes, which can already write anywhere in /work.
         folder = os.path.dirname(p)
@@ -1153,20 +1153,20 @@ class Agent:
                     previous = None
                 if previous is not None and not stat.S_ISREG(previous.st_mode):
                     if stat.S_ISDIR(previous.st_mode):
-                        raise Refusal(409, "is_dir", "un dossier porte ce nom")
-                    raise Refusal(409, "not_file", "pas un fichier ordinaire")
+                        raise Refusal(409, "is_dir", "a folder has this name")
+                    raise Refusal(409, "not_file", "not a regular file")
                 if if_absent and previous is not None:
-                    raise Refusal(412, "exists", "le fichier existe déjà")
+                    raise Refusal(412, "exists", "the file already exists")
                 if (if_sha256 or if_mtime_ns is not None) and previous is None:
-                    raise Refusal(412, "changed", "le fichier n'existe plus")
+                    raise Refusal(412, "changed", "the file no longer exists")
                 if previous is not None and if_mtime_ns is not None \
                         and previous.st_mtime_ns != if_mtime_ns:
-                    raise Refusal(412, "changed", "fichier modifié entre-temps",
+                    raise Refusal(412, "changed", "file changed in the meantime",
                                 mtime_ns=str(previous.st_mtime_ns))
                 if previous is not None and if_sha256:
                     current = _sha256_path(p)
                     if current != if_sha256:
-                        raise Refusal(412, "changed", "contenu modifié entre-temps", sha256=current)
+                        raise Refusal(412, "changed", "content changed in the meantime", sha256=current)
                 if perms is None:                       # keeps the mode, without special bits
                     perms = stat.S_IMODE(previous.st_mode) & 0o777 if previous else _FILE_MODE
                 os.chmod(tmp, perms)
@@ -1187,7 +1187,7 @@ class Agent:
                 truncate: bool = False) -> Dict[str, Any]:
         """Appends ``body`` to ``rel`` (``truncate`` creates or empties it first, else it must exist so a cancelled import is not reborn); not atomic, promoted later by ``rename``."""
         if not rel:
-            raise Refusal(400, "bad_path", "chemin de fichier requis")
+            raise Refusal(400, "bad_path", "file path required")
         p = self.resolve(rel)
         try:
             if parents:
@@ -1200,7 +1200,7 @@ class Agent:
             raise _os_refusal(e) from None
         try:
             if not stat.S_ISREG(os.fstat(fd).st_mode):
-                raise Refusal(409, "not_file", "pas un fichier ordinaire")
+                raise Refusal(409, "not_file", "not a regular file")
             if truncate:
                 os.fchmod(fd, _FILE_MODE)             # whatever the umask
             for bloc in body:
@@ -1224,12 +1224,12 @@ class Agent:
             if op == "remove":
                 rel = normalize(d.get("path"))
                 if not rel:
-                    raise Refusal(400, "bad_path", "la racine ne se supprime pas")
+                    raise Refusal(400, "bad_path", "the root cannot be deleted")
                 p = self.entry(rel)
                 if not os.path.lexists(p):
                     if _truthy(d.get("missing_ok")):
                         return {"ok": True, "removed": 0}
-                    raise Refusal(404, "not_found", "introuvable")
+                    raise Refusal(404, "not_found", "not found")
                 if _is_real_dir(p) and not _truthy(d.get("recursive")):
                     os.rmdir(p)
                 else:
@@ -1261,12 +1261,12 @@ class Agent:
                                       op == "copy" and _truthy(d.get("follow")))
             if op == "chmod":
                 if "mode" not in d:
-                    raise Refusal(400, "bad_request", "chmod : mode requis")
+                    raise Refusal(400, "bad_request", "chmod: mode required")
                 os.chmod(self.resolve(normalize(d.get("path"))), _mode(d["mode"]))
                 return {"ok": True}
         except OSError as e:
             raise _os_refusal(e) from None
-        raise Refusal(400, "bad_request", f"opération inconnue : {op!r}")
+        raise Refusal(400, "bad_request", f"unknown operation: {op!r}")
 
     def _size(self, p: str, timeout_s: float) -> Dict[str, Any]:
         """Bytes of ``p`` (lstat: a link counts as itself) and of its content; ``complete`` false if the deadline cut it."""
@@ -1300,22 +1300,22 @@ class Agent:
                   follow: bool = False) -> Dict[str, Any]:
         """``rename`` or ``copy`` without following a link at the destination; a folder is never replaced, only a file or link with ``overwrite``; ``follow`` copies a link's target."""
         if not src or not dst:
-            raise Refusal(400, "bad_path", "src et dst requis, hors racine")
+            raise Refusal(400, "bad_path", "src and dst required, other than the root")
         ps, pd = (self.resolve(src) if follow else self.entry(src)), self.entry(dst)
         os.lstat(ps)                                     # missing source: 404
         if ps == pd:
             return {"ok": True}
         if (pd + os.sep).startswith(ps + os.sep) or (ps + os.sep).startswith(pd + os.sep):
-            raise Refusal(409, "inside", "l'un est dans l'autre")
+            raise Refusal(409, "inside", "one is inside the other")
         if parents:
             _make_dir(os.path.dirname(pd))
         if os.path.lexists(pd):
             if not overwrite:
-                raise Refusal(409, "exists", "la destination existe")
+                raise Refusal(409, "exists", "the destination exists")
             if _is_real_dir(pd):
-                raise Refusal(409, "is_dir", "un dossier n'est jamais remplacé")
+                raise Refusal(409, "is_dir", "a folder is never replaced")
             if _is_real_dir(ps):
-                raise Refusal(409, "exists", "un dossier ne remplace pas un fichier")
+                raise Refusal(409, "exists", "a folder does not replace a file")
         if op == "rename":
             os.rename(ps, pd)
             return {"ok": True}
@@ -1328,7 +1328,7 @@ class Agent:
             else:
                 _copy_entry(ps, tmp)
                 if not os.path.lexists(tmp):
-                    raise Refusal(409, "not_file", "un périphérique ne se copie pas")
+                    raise Refusal(409, "not_file", "a device cannot be copied")
             os.replace(tmp, pd)                          # a folder appeared meanwhile: refusal
         except BaseException:
             if os.path.lexists(tmp):
@@ -1431,7 +1431,7 @@ class Agent:
         with self._snapshot_lock:
             start = self._snapshots.pop(ident, None)
             if start is None:
-                raise Refusal(404, "not_found", "relevé inconnu ou expiré")
+                raise Refusal(404, "not_found", "unknown or expired snapshot")
             before, others_before, complete_before, skipped, max_entries, timeout_s, all_kinds, _t = start
             after, others_after, complete = self._walk(skipped, max_entries, timeout_s, all_kinds)
             changes = []
@@ -1487,11 +1487,11 @@ class Agent:
         args = d.get("args")
         if (not isinstance(args, list) or not args or len(args) > 4096
                 or not all(isinstance(a, str) and "\0" not in a for a in args)):
-            raise Refusal(400, "bad_request", "args : liste de chaînes sans NUL")
+            raise Refusal(400, "bad_request", "args: list of strings without NUL")
         args = _disable_external_diff(args)
         cwd = self.resolve(normalize(d.get("cwd")))
         if not _is_real_dir(cwd):
-            raise Refusal(404, "not_found", "dossier de travail absent")
+            raise Refusal(404, "not_found", "working folder missing")
         timeout_s = max(0.1, min(float(d.get("timeout_s") or 60), _GIT_TIMEOUT_MAX_S))
         maxi = max(1, min(int(d.get("max_out") or 1 << 20), _GIT_OUTPUT_MAX))
         env = _git_env(d.get("env"), self.config_git, self.root)
@@ -1552,7 +1552,7 @@ class Agent:
         for c in a["paths"]:
             rel = normalize(c)
             if base and rel != base and not rel.startswith(base + "/"):
-                raise Refusal(400, "bad_path", "chemin hors de la base de l'archive")
+                raise Refusal(400, "bad_path", "path outside the base of the archive")
             name = rel[len(base):].lstrip("/") if base else rel
             if (name, rel) in seen_files:
                 continue
@@ -1640,14 +1640,14 @@ class Agent:
                 continue
             if time.monotonic() > deadline:
                 if a["strict"]:
-                    raise Refusal(504, "timeout", "parcours de l'arborescence trop long")
+                    raise Refusal(504, "timeout", "walk of the folder tree too long")
                 truncated = True
                 break
             is_file_entry = stat.S_ISREG(st.st_mode)
             if (files + folders >= a["max_files"]
                     or is_file_entry and nbytes + st.st_size > a["max_bytes"]):
                 if a["strict"]:
-                    raise Refusal(413, "too_large", "archive trop volumineuse",
+                    raise Refusal(413, "too_large", "archive too large",
                                 max_files=a["max_files"], max_bytes=a["max_bytes"])
                 truncated = True
                 break
@@ -1682,7 +1682,7 @@ class Agent:
             if files + folders >= a["max_files"] or truncated and files + folders >= \
                     plan["files"] + plan["dirs"]:
                 if a["strict"]:
-                    raise Refusal(413, "too_large", "archive trop volumineuse")
+                    raise Refusal(413, "too_large", "archive too large")
                 truncated = True
                 break
             if stat.S_ISDIR(st.st_mode):
@@ -1701,7 +1701,7 @@ class Agent:
                     continue
                 if nbytes + seen.st_size > a["max_bytes"]:
                     if a["strict"]:
-                        raise Refusal(413, "too_large", "archive trop volumineuse")
+                        raise Refusal(413, "too_large", "archive too large")
                     truncated = True
                     break
                 n, error_code = archiver.file(prefix + name, seen, fd)
@@ -1723,7 +1723,7 @@ class Agent:
         """Replaces the content of folder ``rel`` with a streamed tar: extracted and bounded in a temporary folder first, then swapped under the lock, old content deleted or moved to ``keep``, ``leave`` matches kept."""
         target = self.resolve(rel)
         if not _is_real_dir(target):
-            raise Refusal(409, "not_dir", "pas un dossier")
+            raise Refusal(409, "not_dir", "not a folder")
         _remove_stale_temps(target)
         tmp = _temp_name(target)
         try:
@@ -1750,7 +1750,7 @@ class Agent:
                 for m in tf:
                     members += 1
                     if members > max_members:
-                        raise Refusal(413, "too_large", "trop d'entrées", limit="count",
+                        raise Refusal(413, "too_large", "too many entries", limit="count",
                                     max=max_members)
                     parts = [x for x in m.name.split("/") if x not in ("", ".")]
                     if (not parts or ".." in parts or m.name.startswith("/")
@@ -1773,13 +1773,13 @@ class Agent:
                         d += 1
                         continue
                     if m.size < 0:
-                        raise Refusal(400, "bad_archive", "taille de membre négative")
+                        raise Refusal(400, "bad_archive", "negative member size")
                     if m.size > max_file:
-                        raise Refusal(413, "too_large", "fichier trop volumineux", limit="member",
+                        raise Refusal(413, "too_large", "file too large", limit="member",
                                     max=max_file)
                     total += m.size
                     if total > max_bytes:
-                        raise Refusal(413, "too_large", "archive trop volumineuse", limit="total",
+                        raise Refusal(413, "too_large", "archive too large", limit="total",
                                     max=max_bytes)
                     try:
                         _make_dir(os.path.dirname(p))
@@ -1810,7 +1810,7 @@ class Agent:
                         os.close(fd)
                     n += 1
         except (tarfile.TarError, EOFError, zlib.error) as e:
-            raise Refusal(400, "bad_archive", f"archive illisible : {e}"[:300]) from None
+            raise Refusal(400, "bad_archive", f"unreadable archive: {e}"[:300]) from None
         for p, t in reversed(dates):                     # folders after their content
             try:
                 os.utime(p, (t, t))
@@ -1914,10 +1914,10 @@ def _git_env(extra: Any, system_config: str, root: str) -> Dict[str, str]:
     env["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     if extra:
         if not isinstance(extra, dict):
-            raise Refusal(400, "bad_request", "env : objet attendu")
+            raise Refusal(400, "bad_request", "env: object expected")
         for k, v in extra.items():
             if k not in _GIT_ENV_ALLOWED or not isinstance(v, str) or "\0" in v:
-                raise Refusal(400, "bad_request", f"env : {k} refusée")
+                raise Refusal(400, "bad_request", f"env: {k} refused")
             env[k] = v
     env.update(GIT_TERMINAL_PROMPT="0", GIT_EDITOR="true", GIT_PAGER="cat")
     if system_config:
@@ -1934,7 +1934,7 @@ def _run(argv: list, cwd: str, env: Dict[str, str], timeout_s: float,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              start_new_session=True, umask=0o022)
     except OSError as e:
-        raise Refusal(500, "exec_failed", f"{argv[0]} : {e.strerror or e}") from None
+        raise Refusal(500, "exec_failed", f"{argv[0]}: {e.strerror or e}") from None
     kept_streams: Dict[str, Tuple[bytes, bool]] = {}
 
     def read(name: str, f: Any) -> None:
@@ -1975,11 +1975,11 @@ class _Relay:
 
     def __init__(self, folder: str, spec: Any) -> None:
         if not isinstance(spec, dict):
-            raise Refusal(400, "bad_request", "relay : objet attendu")
+            raise Refusal(400, "bad_request", "relay: object expected")
         name, ticket, origin = (str(spec.get(k) or "") for k in ("socket", "ticket", "origin"))
         if (not _RELAY_SOCKET_NAME.fullmatch(name) or not _TICKET.fullmatch(ticket)
                 or not _ORIGIN.fullmatch(origin)):
-            raise Refusal(400, "bad_request", "relay : socket, ticket ou origin invalide")
+            raise Refusal(400, "bad_request", "relay: invalid socket, ticket or origin")
         self._folder, self._name, self.origin = folder, name, origin
         self._header = f"ELPIS-RELAY/1 {ticket}\r\n".encode()
         self._open_sockets: set = set()
@@ -2262,11 +2262,11 @@ def _job_env(extra: Any, root: str, ident: str) -> Dict[str, str]:
     env["HOME"] = root
     if extra is not None:
         if not isinstance(extra, dict) or len(extra) > _JOBS_ENV_MAX:
-            raise Refusal(400, "bad_request", f"env : objet de {_JOBS_ENV_MAX} variables au plus")
+            raise Refusal(400, "bad_request", f"env: object of at most {_JOBS_ENV_MAX} variables")
         for k, v in extra.items():
             if (not _ENV_KEY.fullmatch(k) or len(k) > 64 or not isinstance(v, str)
                     or len(v) > 4000 or "\0" in v):
-                raise Refusal(400, "bad_request", f"env : {k[:64]} refusée")
+                raise Refusal(400, "bad_request", f"env: {k[:64]} refused")
             env[k] = v
     env["ELPIS_JOB_ID"] = ident
     return env
@@ -2326,12 +2326,12 @@ class _Evaluator:
         query = json.dumps({"p": patterns, "t": _JOBS_LINE_TEST, "v": _JOBS_REGEX_SEEN,
                               "l": base64.b64encode(nbytes).decode("ascii")}).encode() + b"\n"
         if self.proc.stdin is None or os.write(self.proc.stdin.fileno(), query) != len(query):
-            raise OSError(errno.EAGAIN, "requête du trieur tronquée")
+            raise OSError(errno.EAGAIN, "truncated sorter request")
 
     def reply(self, wait_s: float) -> Optional[list]:
         """Reply to the current request, or ``None`` if not there after ``wait_s`` seconds."""
         if self.proc.stdout is None:
-            raise OSError(errno.EPIPE, "trieur sans sortie")
+            raise OSError(errno.EPIPE, "sorter without output")
         fd = self.proc.stdout.fileno()
         end = time.monotonic() + wait_s
         poller = select.poll()                           # poll: no limit on the descriptor number
@@ -2341,12 +2341,12 @@ class _Evaluator:
                 return None
             b = os.read(fd, 1 << 16)
             if not b:
-                raise OSError(errno.EPIPE, "trieur arrêté")
+                raise OSError(errno.EPIPE, "sorter stopped")
             self._buffer += b
         line, _, self._buffer = self._buffer.partition(b"\n")
         result = json.loads(line)
         if not isinstance(result, list):
-            raise ValueError("réponse du trieur invalide")
+            raise ValueError("invalid sorter response")
         return result
 
     def close(self) -> None:
@@ -2420,7 +2420,7 @@ class _Searcher:
     def _send(self, obj: Any, deadline: float) -> bool:
         """``obj`` as one JSON line to the searcher input; false if the pipe stays full until the deadline."""
         if self.proc.stdin is None:
-            raise OSError(errno.EPIPE, "chercheur sans entrée")
+            raise OSError(errno.EPIPE, "searcher without input")
         fd = self.proc.stdin.fileno()
         data = json.dumps(obj).encode() + b"\n"
         poller = select.poll()
@@ -2435,7 +2435,7 @@ class _Searcher:
     def _receive(self, deadline: float) -> Any:
         """Next JSON line from the searcher, or ``None`` if not there by the deadline."""
         if self.proc.stdout is None:
-            raise OSError(errno.EPIPE, "chercheur sans sortie")
+            raise OSError(errno.EPIPE, "searcher without output")
         fd = self.proc.stdout.fileno()
         poller = select.poll()
         poller.register(fd, select.POLLIN)
@@ -2445,7 +2445,7 @@ class _Searcher:
             with contextlib.suppress(BlockingIOError):
                 b = os.read(fd, 1 << 16)
                 if not b:
-                    raise OSError(errno.EPIPE, "chercheur arrêté")
+                    raise OSError(errno.EPIPE, "searcher stopped")
                 self._buffer += b
         line, _, self._buffer = self._buffer.partition(b"\n")
         return json.loads(line)
@@ -2563,7 +2563,7 @@ class _Jobs:
             except OSError as e:
                 raise _os_refusal(e) from None
         if not _is_real_dir(p):
-            raise Refusal(409, "not_dir", ".bg absent, ou qui n'est pas un dossier")
+            raise Refusal(409, "not_dir", ".bg missing, or not a folder")
         return p
 
     def _file(self, ident: str, ext: str) -> str:
@@ -2571,14 +2571,14 @@ class _Jobs:
 
     def _ident(self, v: Any) -> str:
         if not isinstance(v, str) or not _JOB_ID.fullmatch(v):
-            raise Refusal(400, "bad_request", "id : « j- » suivi de 8 chiffres hexadécimaux")
+            raise Refusal(400, "bad_request", "id: 'j-' followed by 8 hexadecimal digits")
         return v
 
     def _confined_rel(self, v: Any) -> str:
         """Path relative to the root; "..", absolute outside /work or an escaping link: outside_root."""
         if isinstance(v, str) and (".." in v.split("/") or (
                 v.startswith("/") and v != "/work" and not v.startswith("/work/"))):
-            raise Refusal(403, "outside_root", "chemin hors de /work")
+            raise Refusal(403, "outside_root", "path outside /work")
         rel = normalize(v)
         self.agent.resolve(rel)
         return rel
@@ -3071,11 +3071,11 @@ class _Jobs:
         command = d.get("command")
         if (not isinstance(command, str) or not command.strip() or "\0" in command
                 or len(command) > _JOBS_COMMAND_MAX):
-            raise Refusal(400, "bad_request", f"command : non vide, sans NUL, {_JOBS_COMMAND_MAX} caractères au plus")
+            raise Refusal(400, "bad_request", f"command: not empty, without NUL, at most {_JOBS_COMMAND_MAX} characters")
         rel = self._confined_rel(d.get("cwd"))
         cwd = self.agent.resolve(rel)
         if not os.path.isdir(cwd):
-            raise Refusal(404, "not_found", "dossier de travail absent")
+            raise Refusal(404, "not_found", "working folder missing")
         env = _job_env(d.get("env"), self.agent.root, ident)
         label_text = d.get("label")
         if not isinstance(label_text, str) or not label_text:
@@ -3084,13 +3084,13 @@ class _Jobs:
         depth = d.get("chain_depth")
         if depth is not None and not (_safe_int(depth) is not None
                                            and 0 <= depth <= _JOBS_DEPTH_MAX):
-            raise Refusal(400, "bad_request", f"chain_depth : entier de 0 à {_JOBS_DEPTH_MAX}")
+            raise Refusal(400, "bad_request", f"chain_depth: integer from 0 to {_JOBS_DEPTH_MAX}")
         with self._jv:
             bg = self._bg(create=True)
             if ident in self._jobs or any(os.path.lexists(self._file(ident, x)) for x in ("json", "log")):
-                raise Refusal(409, "job_exists", "job déjà connu")
+                raise Refusal(409, "job_exists", "job already known")
             if sum(j.state == "running" for j in self._jobs.values()) >= _JOBS_ALIVE_MAX:
-                raise Refusal(429, "too_many_jobs", f"{_JOBS_ALIVE_MAX} jobs vivants au plus",
+                raise Refusal(429, "too_many_jobs", f"at most {_JOBS_ALIVE_MAX} live jobs",
                             max=_JOBS_ALIVE_MAX)
             for ext in ("exit", "exit.tmp"):
                 with contextlib.suppress(OSError):
@@ -3113,7 +3113,7 @@ class _Jobs:
                 self._close_log(job)
                 with contextlib.suppress(OSError):
                     os.unlink(log_path)
-                raise Refusal(500, "exec_failed", f"lancement du job : {e}"[:300]) from None
+                raise Refusal(500, "exec_failed", f"job launch: {e}"[:300]) from None
             finally:
                 os.close(writer)
             job.t0 = job.output = time.monotonic()
@@ -3136,7 +3136,7 @@ class _Jobs:
         name = str(d.get("signal") or "TERM").upper()
         by = d.get("by") or "agent"
         if name not in _SIGNALS or by not in ("agent", "user", "core"):
-            raise Refusal(400, "bad_request", "signal : TERM, KILL ou INT ; by : agent, user ou core")
+            raise Refusal(400, "bad_request", "signal: TERM, KILL or INT; by: agent, user or core")
         grace = max(0.0, min(float(d.get("grace_s", 5)), _JOBS_GRACE_MAX_S))
         purge = _truthy(d.get("purge"))
         with self._jv:
@@ -3149,9 +3149,9 @@ class _Jobs:
                 job = _Job(ident)
                 job.state = "lost"
             if job is None:
-                raise Refusal(404, "job_not_found", "job inconnu")
+                raise Refusal(404, "job_not_found", "unknown job")
             if job.stopping:
-                raise Refusal(409, "busy", "arrêt déjà en cours")
+                raise Refusal(409, "busy", "stop already in progress")
             active = job.state == "running"
             group = job.pid if active and self._alive(job) else 0
             job.stopping = True
@@ -3173,7 +3173,7 @@ class _Jobs:
                 self._write_record(job)
                 self._close_log(job)
             elif not killed and not purge:
-                raise Refusal(409, "job_not_running", "job déjà fini", state=job.state)
+                raise Refusal(409, "job_not_running", "job already finished", state=job.state)
             result = {"id": job.id, "killed_pids": killed, "state": job.state, "exit_code": job.exit_code,
                      "signal": job.signal}
             if purge:
@@ -3239,7 +3239,7 @@ class _Jobs:
                 return {"jobs": [self._summary(j) for j in self._jobs.values()]}
             job = self._jobs.get(self._ident(ident))
             if job is None:
-                raise Refusal(404, "job_not_found", "job inconnu")
+                raise Refusal(404, "job_not_found", "unknown job")
             return {"jobs": [self._summary(job)]}
 
     def list_jobs(self) -> Dict[str, Any]:
@@ -3350,7 +3350,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     # unix socket: no client address; no per-request log.
     def address_string(self) -> str:
-        return "hôte"
+        return "host"
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         pass
@@ -3399,7 +3399,7 @@ class _Handler(BaseHTTPRequestHandler):
             d = self._json_body()
             paths = d.get("paths") or []
             if not isinstance(paths, list) or len(paths) > 10000:
-                raise Refusal(400, "bad_request", "paths : liste de 10 000 chemins au plus")
+                raise Refusal(400, "bad_request", "paths: list of at most 10,000 paths")
             self._json(200, {"entries": agent.stat_batch(
                 paths, _truthy(d.get("hash")), int(d.get("hash_max") or 64 << 20))})
         elif key == ("GET", "/v1/read"):
@@ -3409,7 +3409,7 @@ class _Handler(BaseHTTPRequestHandler):
             prune, exclude = d.get("prune") or [], d.get("exclude") or []
             kinds = d.get("kinds") or []
             if not all(isinstance(x, list) for x in (prune, exclude, kinds)):
-                raise Refusal(400, "bad_request", "prune, exclude, kinds : listes attendues")
+                raise Refusal(400, "bad_request", "prune, exclude, kinds: lists expected")
             lines = agent.list_entries(
                 normalize(d.get("path")), max(1, min(int(d.get("depth") or 1), _DEPTH_MAX)),
                 max(1, min(int(d.get("max_entries") or 20000), 200000)),
@@ -3423,7 +3423,7 @@ class _Handler(BaseHTTPRequestHandler):
             d = self._json_body()
             paths, known = d.get("paths") or [], d.get("known") or {}
             if not isinstance(paths, list) or not isinstance(known, dict) or len(paths) + len(known) > 20000:
-                raise Refusal(400, "bad_request", "paths : liste, known : objet, 20 000 chemins au plus")
+                raise Refusal(400, "bad_request", "paths: list, known: object, at most 20,000 paths")
             lines = agent.folders(
                 [normalize(c) for c in paths], {normalize(k): str(v) for k, v in known.items()},
                 _truthy(d.get("hidden", True)), max(0, int(d.get("budget") or 0)),
@@ -3434,10 +3434,10 @@ class _Handler(BaseHTTPRequestHandler):
             d = self._json_body()
             paths = d.get("paths") or []
             if not isinstance(paths, list) or len(paths) > 100000:
-                raise Refusal(400, "bad_request", "paths : liste de 100 000 fichiers au plus")
+                raise Refusal(400, "bad_request", "paths: list of at most 100,000 files")
             needle = str(d.get("needle") or "")
             if not needle:
-                raise Refusal(400, "bad_request", "needle requis")
+                raise Refusal(400, "bad_request", "needle required")
             match_case = not _truthy(d.get("ignore_case", True))
             searcher = _Searcher(needle, not match_case) if _truthy(d.get("regex")) else None
             self._ndjson({"started": True}, agent.grep(
@@ -3452,7 +3452,7 @@ class _Handler(BaseHTTPRequestHandler):
             d = self._json_body()
             paths = d.get("paths") or []
             if not isinstance(paths, list) or len(paths) > 10000:
-                raise Refusal(400, "bad_request", "paths : liste de 10 000 fichiers au plus")
+                raise Refusal(400, "bad_request", "paths: list of at most 10,000 files")
             self._ndjson({"started": True}, agent.read_many(
                 paths, max(0, int(d.get("max_file") or 1 << 20)),
                 max(0, int(d.get("max_total") or 32 << 20))))
@@ -3472,7 +3472,7 @@ class _Handler(BaseHTTPRequestHandler):
             d = self._json_body()
             skipped = d.get("skip") or []
             if not isinstance(skipped, list):
-                raise Refusal(400, "bad_request", "skip : liste attendue")
+                raise Refusal(400, "bad_request", "skip: list expected")
             self._json(200, agent.snapshot_begin(
                 [str(x) for x in skipped], max(1, min(int(d.get("max_entries") or 20000), 200000)),
                 max(0.1, min(float(d.get("deadline_s") or 1.5), 30.0)), _truthy(d.get("all_kinds"))))
@@ -3513,13 +3513,13 @@ class _Handler(BaseHTTPRequestHandler):
             d = self._json_body()
             since = d.get("since_seq") or 0
             if isinstance(since, bool) or not isinstance(since, int) or since < 0:
-                raise Refusal(400, "bad_request", "since_seq : entier positif")
+                raise Refusal(400, "bad_request", "since_seq: positive integer")
             wait_s = max(0.0, min(float(d.get("wait_s", _JOBS_WATCH_MAX_S)), _JOBS_WATCH_MAX_S))
             self._ndjson({"tick": True}, agent.jobs.watch(since, wait_s))
         elif key == ("POST", "/v1/shutdown"):
             wanted = self._json_body().get("if_version")
             if wanted and wanted != VERSION:         # already replaced by another one
-                raise Refusal(409, "changed", "version différente", version=VERSION)
+                raise Refusal(409, "changed", "different version", version=VERSION)
             threading.Thread(target=self.server.shutdown, daemon=True).start()   # before the reply: a client that hangs up early must not cancel the stop
             self._json(200, {"ok": True})
         else:
@@ -3529,17 +3529,17 @@ class _Handler(BaseHTTPRequestHandler):
     def _body(self, limit: Optional[int]) -> Iterator[bytes]:
         """Request body in blocks; Content-Length required."""
         if self.headers.get("Transfer-Encoding"):
-            raise Refusal(411, "length_required", "Content-Length requis")
+            raise Refusal(411, "length_required", "Content-Length required")
         raw = (self.headers.get("Content-Length") or "0").strip()
         if not (raw.isascii() and raw.isdigit()):
-            raise Refusal(400, "bad_request", "Content-Length : entier positif attendu")
+            raise Refusal(400, "bad_request", "Content-Length: positive integer expected")
         reste = int(raw)
         if limit is not None and reste > limit:
-            raise Refusal(413, "too_large", "corps trop volumineux", max=limit)
+            raise Refusal(413, "too_large", "body too large", max=limit)
         while reste:
             b = self.rfile.read(min(reste, _BLOCK))
             if not b:
-                raise Refusal(400, "bad_request", "corps tronqué")
+                raise Refusal(400, "bad_request", "truncated body")
             reste -= len(b)
             yield b
         self._body_read = True
@@ -3549,9 +3549,9 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             d = json.loads(raw or b"{}")
         except (ValueError, RecursionError):
-            raise Refusal(400, "bad_request", "JSON invalide") from None
+            raise Refusal(400, "bad_request", "invalid JSON") from None
         if not isinstance(d, dict):
-            raise Refusal(400, "bad_request", "objet JSON attendu")
+            raise Refusal(400, "bad_request", "JSON object expected")
         return d
 
     # ── replies ────────────────────────────────────────────────────────────
@@ -3650,7 +3650,7 @@ class _Handler(BaseHTTPRequestHandler):
             if (_int_param(q, "expect_size") not in (None, st.st_size)
                     or _int_param(q, "expect_mtime_ns", minimum=None) not in (None, st.st_mtime_ns)
                     or _int_param(q, "expect_ino") not in (None, st.st_ino)):
-                raise Refusal(412, "changed", "fichier modifié entre-temps", stat=info)
+                raise Refusal(412, "changed", "file changed in the meantime", stat=info)
             start = min(_int_param(q, "offset", 0) or 0, st.st_size)
             n = st.st_size - start
             length = _int_param(q, "length")
@@ -3658,7 +3658,7 @@ class _Handler(BaseHTTPRequestHandler):
                 n = min(n, length)
             maxi = _int_param(q, "max", _MAX_READ)
             if maxi is not None and n > maxi:
-                raise Refusal(413, "too_large", "fichier trop volumineux", stat=info, max=maxi)
+                raise Refusal(413, "too_large", "file too large", stat=info, max=maxi)
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(n))
@@ -3718,7 +3718,7 @@ class _Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
 
     def process_request(self, request: Any, client_address: Any) -> None:
         if not self._slots.acquire(blocking=False):
-            body = b'{"error":"busy","message":"trop de connexions"}'
+            body = b'{"error":"busy","message":"too many connections"}'
             _drain_request(request)
             with contextlib.suppress(OSError):
                 request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\n"
@@ -3780,7 +3780,7 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--socket", default="/run/elpis/agent.sock")
     ap.add_argument("--relay-dir", default=RELAY_DIR)
     ap.add_argument("--lock-wait", type=float, default=10.0,
-                    help="attente du verrou d'instance (s) : un agent qui s'arrête le tient encore")
+                    help="wait for the instance lock (s): an agent that is stopping still holds it")
     args = ap.parse_args(argv)
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     os.umask(0o022)                                      # a single UID writes into /work

@@ -42,7 +42,7 @@ export async function applySessionRevocation(
     try {
       terminaux = (await cibles.fermerTerminaux?.(uid, sid)) ?? 0;
     } catch (e) {
-      cibles.journal?.error({ err: e }, "[session_revoked] fermeture des terminaux de la session échouée");
+      cibles.journal?.error({ err: e }, "[session_revoked] closing the session's terminals failed");
     }
     return { uid, systeme: fermes, terminaux };
   }
@@ -51,12 +51,12 @@ export async function applySessionRevocation(
   try {
     terminaux = (await cibles.fermerTerminaux?.(uid)) ?? 0;
   } catch (e) {
-    cibles.journal?.error({ err: e }, "[session_revoked] fermeture des terminaux échouée");
+    cibles.journal?.error({ err: e }, "[session_revoked] closing the terminals failed");
   }
   if (systeme || terminaux) {
     cibles.journal?.info(
-      `[session_revoked] uid=${uid ?? "ALL"} : ${systeme} flux système, ` +
-        `${terminaux === -1 ? "tous" : terminaux} PTY fermés (pid=${process.pid})`,
+      `[session_revoked] uid=${uid ?? "ALL"}: ${systeme} system stream(s), ` +
+        `${terminaux === -1 ? "every" : terminaux} PTY closed (pid=${process.pid})`,
     );
   }
   return { uid, systeme, terminaux };
@@ -71,9 +71,9 @@ export async function applyAccountSuspension(
   if (bilan === null || bilan.uid === null) return bilan;
   try {
     const n = (await cibles.arreterExecutions?.(bilan.uid)) ?? 0;
-    if (n) cibles.journal?.info(`[account_suspended] uid=${bilan.uid} : ${n} exécution(s) coupée(s)`);
+    if (n) cibles.journal?.info(`[account_suspended] uid=${bilan.uid}: ${n} run(s) cut`);
   } catch (e) {
-    cibles.journal?.error({ err: e }, "[account_suspended] arrêt des exécutions échoué");
+    cibles.journal?.error({ err: e }, "[account_suspended] stopping the runs failed");
   }
   return bilan;
 }

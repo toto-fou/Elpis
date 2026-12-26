@@ -150,9 +150,7 @@ export async function secretFournisseur(x: Executeur, f: Fournisseur): Promise<s
     return v === "" ? null : v;
   } catch (e) {
     if (!(e instanceof ErreurSecret)) throw e;
-    log.warn(
-      `secret du fournisseur ${f.id} illisible dans le coffre (${e.code}) : le ressaisir dans la console`,
-    );
+    log.warn(`secret of provider ${f.id} unreadable in the vault (${e.code}): enter it again in the console`);
     return null;
   }
 }
@@ -221,10 +219,10 @@ async function ecartPrealable(
   securise: boolean,
   admins: () => Promise<number>,
 ): Promise<string | null> {
-  if (publicUrl === "") return "adresse publique absente ou invalide";
-  if (!securise) return "cookie de session non sécurisé";
-  if ((await admins()) === 0) return "aucun administrateur local actif";
-  return f.required_groups.length === 0 ? "aucun groupe requis" : null;
+  if (publicUrl === "") return "public address missing or invalid";
+  if (!securise) return "session cookie not secure";
+  if ((await admins()) === 0) return "no active local administrator";
+  return f.required_groups.length === 0 ? "no required group" : null;
 }
 
 /** Secret et test du fournisseur, avec l'écart qu'ils entraînent (`null` : aucun) ; le secret n'est lu qu'une fois. */
@@ -237,9 +235,9 @@ async function lecturesCoffre(
   const has_secret = secret !== null;
   const tested = await testReussiCourant(x, f, publicUrl, secret);
   const ecart = !tested
-    ? "pas de test réussi pour les réglages courants"
+    ? "no successful test for the current settings"
     : !has_secret
-      ? "secret absent ou hors de portée"
+      ? "secret missing or out of scope"
       : null;
   return { has_secret, tested, ecart };
 }
@@ -286,7 +284,7 @@ function signaler(id: string, raison: string | null): void {
   }
   if (signales.get(id) === raison) return;
   signales.set(id, raison);
-  log.warn(`fournisseur d'identité ${id} allumé mais écarté : ${raison}`);
+  log.warn(`identity provider ${id} is on but set aside: ${raison}`);
 }
 
 /** Fournisseurs allumés (ou le seul `id` demandé) dont tous les invariants de lecture tiennent, quoi que le fichier contienne ; `cookieSecure` est la valeur figée du cookie du processus appelant ; chaque écart est signalé une fois au journal. */
@@ -311,7 +309,6 @@ export async function fournisseursActifs(
     signaler(f.id, raison);
     if (raison === null) actifs.push(f);
   }
-  if (id === undefined)
-    for (const i of r.invalides) if (i.enabled) signaler(i.id ?? "?", "réglages invalides");
+  if (id === undefined) for (const i of r.invalides) if (i.enabled) signaler(i.id ?? "?", "invalid settings");
   return actifs;
 }

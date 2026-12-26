@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* apps/frontend/src/styles/reglages.css — corps de la modale des Paramètres : bandeau horizontal des parties au-dessus du contenu. */
+/* apps/frontend/src/styles/reglages.css — body of the Settings window: horizontal strip of the parts above the content. */
 .elpis-reglages-corps {
   display: flex;
   flex: 1 1 0%;
@@ -65,7 +65,7 @@
 .elpis-sous-menu__aide:hover { color: var(--text-700); }
 .elpis-sous-menu__ligne-aide { margin: 0 0 0.5rem; font-size: 0.75rem; line-height: 1rem; color: var(--text-500); }
 
-/* Onglet Skills : filtre à gauche, actions à droite, sur une ligne quand la place le permet. */
+/* Skills tab: filter on the left, actions on the right, on one line when there is room. */
 .elpis-skills-barre {
   display: flex;
   flex-shrink: 0;

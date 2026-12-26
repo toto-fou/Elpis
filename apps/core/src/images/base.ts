@@ -8,7 +8,7 @@ import type { Dimensions } from "@elpis/images";
 export { ImageError, sniffMime };
 export type { OptionsErreurImage } from "@elpis/images";
 
-export const HINT_ADMIN = "Vérifiez Administration › Modèles et services › Images.";
+export const HINT_ADMIN = "Check Administration › Models & services › Images.";
 /** Attente maximale en file (sd-server) ou d'un créneau (service OpenAI), en plus du délai de calcul. */
 export const QUEUE_MAX_S = 3600.0;
 
@@ -132,7 +132,7 @@ function a2bBase64(s: string): Uint8Array {
 
 /** The error of an image the engine sent in a form that cannot be read. */
 export function unreadableImage(detail: string, cause?: unknown): ImageError {
-  return new ImageError("Image illisible renvoyée par le moteur.", {
+  return new ImageError("Unreadable image returned by the engine.", {
     code: "engine",
     detail,
     ...(cause === undefined ? {} : { cause }),
@@ -185,7 +185,7 @@ export function toResult(
 ): ImageResult {
   const data = raw instanceof Uint8Array ? raw : decodeB64(raw);
   const mime = sniffMime(data);
-  if (!mime) throw new ImageError("Le moteur a renvoyé autre chose qu'une image.", { code: "engine" });
+  if (!mime) throw new ImageError("The engine returned something other than an image.", { code: "engine" });
   const [width, height] = imageDims(data, fallback);
   return {
     data,

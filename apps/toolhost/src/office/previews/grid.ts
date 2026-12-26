@@ -59,7 +59,7 @@ export async function xlsxSkeleton(
     });
     sources.push({ member: m.member, date1904: m.date1904, no_dim: rows === 0 });
   }
-  if (!gridSheets.length) throw new PreviewError("invalid", 422, "Classeur sans feuille lisible");
+  if (!gridSheets.length) throw new PreviewError("invalid", 422, "Workbook without a readable sheet");
   return [{ chunk: CHUNK_ROWS, sheets: gridSheets, truncated: truncatedSheets }, sources];
 }
 

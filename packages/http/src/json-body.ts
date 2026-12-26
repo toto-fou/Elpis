@@ -9,7 +9,7 @@ import { parseInput } from "./validation-issues";
 type JsonBody = { readonly present: false } | { readonly present: true; readonly value: unknown };
 
 /** The only text of an unreadable body (invalid JSON, not UTF-8, UTF-16 or UTF-32, NaN or Infinity, lone surrogate). */
-const UNREADABLE_BODY = "Corps JSON invalide.";
+const UNREADABLE_BODY = "Invalid JSON body.";
 
 /** Fatal on any byte sequence that is not UTF-8; a leading byte order mark is dropped. */
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });

@@ -34,12 +34,14 @@ import {
   runIsMarkdown,
   runIsTruncated,
   runPreview,
+  runReason,
   statusClass,
   statusLabel,
 } from "./run-log";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
+import { categoryLabel } from "../../utils/tool-categories";
 
 const KEEP_CAP = 500;
 const NOTIFY_MODES: ReadonlyArray<{ id: string; label: TextKey }> = [
@@ -140,7 +142,7 @@ function emptyForm(): RoutineForm {
 /** Labels of the MCP servers in a snapshot: local categories (form label) first, then external names. */
 function summarizeMcp(snapshot: unknown, cats: readonly McpCategory[] | null | undefined): string[] {
   const byName: Record<string, string> = {};
-  for (const c of cats || []) if (c && c.name) byName[c.name] = c.label || c.name;
+  for (const c of cats || []) if (c && c.name) byName[c.name] = categoryLabel(c);
   const out: string[] = [];
   const entries = Array.isArray(snapshot) ? (snapshot as unknown[]) : [];
   for (const cfg of entries) {
@@ -411,7 +413,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     if (cats.length) {
       arr.push({
         type: "stdio",
-        name: "Outils Locaux",
+        name: "Local tools",
         command: "DEFAULT_LOCAL_PYTHON",
         filter_categories: [...cats],
       });
@@ -688,7 +690,9 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
       const d = res.value;
       if ("skipped" in d && d.skipped)
         showToast(
-          t("routines:toast.not_started", { reason: d.reason || t("routines:toast.not_started_cap") }),
+          t("routines:toast.not_started", {
+            reason: runReason(d.reason) || t("routines:toast.not_started_cap"),
+          }),
           "info",
         );
       else showToast(t("routines:toast.run_started"));

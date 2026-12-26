@@ -12,6 +12,7 @@ import { LLAMA_MAX_TOOL_ITERATIONS } from "../llm/constantes";
 import { resolveContextWindow } from "../llm/fenetre-contexte";
 import { verifyLlmAvailability } from "../llm/sante";
 import { journal } from "../journal";
+import { t } from "../language";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -275,7 +276,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
   if (onEvent && catalogue.connectedServerNames.length)
     await emit(onEvent, {
       type: "mode",
-      text: `Connecté : ${catalogue.connectedServerNames.join(", ")} (${toolsPayload.length} outil(s))`,
+      phase: "tools",
     });
   const [assemble, ax] = await assembleOperationalContext(o.messages, {
     allowedToolNames: allowed,
@@ -312,7 +313,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
   }
   if (maxIter !== LLAMA_MAX_TOOL_ITERATIONS)
     log.info(
-      `[run_chat_multi_mcp] max_tool_iterations override : ${maxIter} (défaut ${LLAMA_MAX_TOOL_ITERATIONS})`,
+      `[run_chat_multi_mcp] max_tool_iterations override: ${maxIter} (default ${LLAMA_MAX_TOOL_ITERATIONS})`,
     );
   const toolsPayloadChars = toolsPayload.length
     ? (bestEffort("[loop] tools payload size", () => JSON.stringify(toolsPayload).length) ?? 0)
@@ -438,31 +439,29 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     await emit(onEvent, {
       type: "notice",
       level: "warn",
-      message: wrapUpStop
-        ? "conclusion demandée par l'agent parent — synthèse et arrêt"
-        : "budget de temps de la tâche atteint — synthèse et arrêt",
+      message: t(wrapUpStop ? "server:turn.wrap_up_asked" : "server:turn.time_budget"),
     });
     log.warn(
       wrapUpStop
-        ? "[run_chat_multi_mcp] conclusion demandée par le parent → synthèse"
-        : `[run_chat_multi_mcp] budget mur d'horloge atteint (mur ${murS}s, échéance ${echeanceMs ?? "aucune"}) → synthèse`,
+        ? "[run_chat_multi_mcp] conclusion requested by the parent → summary"
+        : `[run_chat_multi_mcp] wall-clock budget reached (wall ${murS}s, deadline ${echeanceMs ?? "none"}) → summary`,
     );
   };
 
   /** Compte suspendu (état relu en base) : arrêt propre comme une annulation ; une lecture en échec compte comme suspendu (fail closed) et est journalisée en erreur. */
   const arretSiSuspendu = async (): Promise<void> => {
     if (!(await compteSuspenduLu(o.userId, (m) => log.error(m)))) return;
-    log.info(`[run_chat_multi_mcp] compte suspendu (user=${o.userId}) → arrêt`);
+    log.info(`[run_chat_multi_mcp] account suspended (user=${o.userId}) → stop`);
     await rec.emitPartialSnapshot(onEvent);
-    throw new CancelledError("compte suspendu");
+    throw new CancelledError("account suspended");
   };
 
   while (effectiveIter < budget && hardIter < capDur && !forcedStop) {
     await rec.guardCancel(onEvent, Promise.resolve(), signal);
     if (ctx.cancelled()) {
-      log.info("[run_chat_multi_mcp] Cancellation demandée par l'utilisateur → arrêt");
+      log.info("[run_chat_multi_mcp] Cancellation requested by the user → stop");
       await rec.emitPartialSnapshot(onEvent);
-      throw new CancelledError("User cancelled");
+      throw new CancelledError("User canceled");
     }
     await arretSiSuspendu();
     poserMessagesParent();
@@ -478,7 +477,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       tokens_used: rec.cumulIn + rec.cumulOut,
       context_tokens: rec.lastUsage.prompt + rec.lastUsage.completion,
     });
-    await emit(onEvent, { type: "mode", text: "Réflexion…" });
+    await emit(onEvent, { type: "mode", phase: "thinking" });
 
     const turn = await callLlm(ctx, rec, st, resume, deps, workingMessages, {
       iteration,
@@ -622,7 +621,8 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       cycle.onProductive();
     } else
       log.info(
-        `[run_chat_multi_mcp] iter ${iteration} (${channel.name}) non productive — effective_iter reste à ${effectiveIter}/${budget} (hard ${hardIter}/${capDur})`,
+        `[run_chat_multi_mcp] iter ${iteration} (${channel.name}) not productive — effective_iter stays ` +
+          `at ${effectiveIter}/${budget} (hard ${hardIter}/${capDur})`,
       );
     injecterPointEtape(channel === NATIF);
   }

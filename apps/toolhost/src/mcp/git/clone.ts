@@ -4,7 +4,7 @@ import type { Dict } from "@elpis/common";
 import { AgentError } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
-import { agentErrorText, errorTextInEnglish } from "../english";
+import { agentErrorText, failureText } from "../agent-errors";
 import {
   containerCwd,
   gitError,
@@ -99,6 +99,6 @@ export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
   } catch (e) {
     if (e instanceof ToolRefusal) return gitError(e.message);
     if (e instanceof AgentError) return gitError(e.code, agentErrorText(e.code, e.message));
-    return gitError(`unexpected: ${errorTextInEnglish(e)}`);
+    return gitError(`unexpected: ${failureText(e)}`);
   }
 }

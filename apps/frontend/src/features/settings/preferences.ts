@@ -7,6 +7,7 @@ import type { EditorUi } from "../editor/interface";
 import { voiceCompat } from "../voice/compat";
 import type { Persistence } from "./persistence";
 import type { SettingsContext, AppSettings, VueApi } from "./types";
+import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
@@ -173,8 +174,8 @@ export function createPreferences(
   const compactionTokensLabel = computed(() => {
     const n = Number(settings.value.compression_threshold_tokens) || 0;
     if (!n) return "—";
-    if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
-    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+    if (n >= 1000000) return formatNumber(n / 1000000, { maximumFractionDigits: 1 }) + "M";
+    if (n >= 1000) return formatNumber(n / 1000, { maximumFractionDigits: 1 }) + "k";
     return String(n);
   });
   const compactionThresholdHint = computed(() => {

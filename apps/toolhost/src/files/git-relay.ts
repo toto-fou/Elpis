@@ -178,7 +178,7 @@ export async function readPushCommands(
   const fill = async (n: number): Promise<void> => {
     while (buffer.length < n) {
       const r = await it.next();
-      if (r.done) throw new Refusal(400, "Relais Git : corps de push tronqué");
+      if (r.done) throw new Refusal(400, "Git relay: truncated push body");
       buffer = Buffer.concat([buffer, r.value]);
     }
   };
@@ -186,10 +186,9 @@ export async function readPushCommands(
   for (;;) {
     await fill(pos + 4);
     const n = pktLineLength(buffer.subarray(pos, pos + 4));
-    if (n === null) throw new Refusal(400, "Relais Git : push mal formé");
+    if (n === null) throw new Refusal(400, "Git relay: malformed push");
     if (n === 0) break;
-    if (n < 5 || pos + n > relaySettings.maxCommandBytes)
-      throw new Refusal(400, "Relais Git : push mal formé");
+    if (n < 5 || pos + n > relaySettings.maxCommandBytes) throw new Refusal(400, "Git relay: malformed push");
     await fill(pos + n);
     let line = buffer.subarray(pos + 4, pos + n);
     const nul = line.indexOf(0);
@@ -200,12 +199,12 @@ export async function readPushCommands(
     pos += n;
     if (line.subarray(0, 8).toString("latin1") === "shallow ") continue;
     const parts = splitOn(line, 0x20);
-    if (parts.length !== 3) throw new Refusal(400, "Relais Git : push signé ou mal formé, non relayé");
+    if (parts.length !== 3) throw new Refusal(400, "Git relay: signed or malformed push, not relayed");
     const ref = new TextDecoder("utf-8").decode(parts[2]);
     if (!(parts[1] as Buffer).some((o) => o !== 0x30))
-      throw new Refusal(403, `Relais Git : suppression de ${ref} refusée`);
+      throw new Refusal(403, `Git relay: deletion of ${ref} refused`);
     if (!allowedRefs.has(ref))
-      throw new Refusal(403, `Relais Git : push vers ${ref} hors de l'opération autorisée`);
+      throw new Refusal(403, `Git relay: push to ${ref} is outside the authorized operation`);
   }
   const head = buffer;
   return (async function* () {
@@ -388,9 +387,7 @@ class RelayServer {
     // One request per connection: the next ones get a 503 without reaching the upstream.
     this.http.maxRequestsPerSocket = 1;
     this.net = createServer((s) => this.accept(s));
-    this.net.on("error", (e) =>
-      journalDe("git").warn(`[git] relais : connexion non acceptée (${String(e)})`),
-    );
+    this.net.on("error", (e) => journalDe("git").warn(`[git] relay: connection not accepted (${String(e)})`));
   }
 
   async listen(dir: string): Promise<void> {
@@ -513,12 +510,12 @@ class RelayServer {
         req.method === "GET"
           ? query === `service=${t.service}` && isRepoPath(urlPath, t.repo, "/info/refs")
           : !query && q < 0 && isRepoPath(urlPath, t.repo, "/" + t.service);
-      if (!allowed) throw new Refusal(403, "Relais Git : requête hors de l'opération autorisée");
+      if (!allowed) throw new Refusal(403, "Git relay: request outside the authorized operation");
       // The 60 s apply to the reads and writes of git, not to the wait for the upstream (bounded by undici).
       if (req.method === "GET") req.socket.setTimeout(0);
       else req.once("end", () => req.socket.setTimeout(0));
       const verdict = await t.guard();
-      if (verdict.motif) throw new Refusal(403, `Relais Git : dépôt refusé (${verdict.motif})`);
+      if (verdict.motif) throw new Refusal(403, `Git relay: repository refused (${verdict.motif})`);
       const headers: Record<string, string> = {};
       for (let i = 0; i + 1 < req.rawHeaders.length; i += 2) {
         const k = (req.rawHeaders[i] as string).toLowerCase();
@@ -532,7 +529,7 @@ class RelayServer {
           headers["content-length"] = String(Number(length));
         if (t.service === RECEIVE) {
           if ((req.headers["content-encoding"] ?? "identity") !== "identity")
-            throw new Refusal(415, "Relais Git : push compressé non relayé");
+            throw new Refusal(415, "Git relay: compressed push not relayed");
           body = await readPushCommands(req, t.refs);
         }
       }
@@ -563,7 +560,8 @@ class RelayServer {
     } catch (e) {
       throw new Refusal(
         502,
-        `Relais Git : autorité de certification illisible (GIT_SSL_CAINFO / GIT_SSL_CAPATH : ${e instanceof Error ? e.message : String(e)})`,
+        "Git relay: unreadable certificate authority (GIT_SSL_CAINFO / GIT_SSL_CAPATH: " +
+          `${e instanceof Error ? e.message : String(e)})`,
       );
     }
     const agent = (t.agent ??= new Agent({
@@ -606,9 +604,8 @@ class RelayServer {
           const target = Array.isArray(loc) ? (loc[0] ?? "") : (loc ?? "");
           throw new Refusal(
             502,
-            `Relais Git : l'amont redirige (${r.statusCode}` +
-              (target ? ` vers ${displayUrl(target, t.upstream)}` : "") +
-              ") ; corrigez l'URL du remote",
+            `Git relay: the upstream redirects (${r.statusCode}${target ? ` to ${displayUrl(target, t.upstream)}` : ""}); ` +
+              "fix the remote URL",
           );
         }
         const outgoing: [string, string][] = [];
@@ -633,7 +630,7 @@ class RelayServer {
         req.socket.destroy();
         return;
       }
-      const reason = `Relais Git : amont injoignable (${upstreamErrorName(e)})`;
+      const reason = `Git relay: upstream unreachable (${upstreamErrorName(e)})`;
       t.refusals.push(reason);
       if (!sent && !res.headersSent) respond(res, 502, reason);
       else req.socket.destroy();

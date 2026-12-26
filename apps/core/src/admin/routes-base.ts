@@ -57,7 +57,7 @@ export function cibleDuFormulaire(corps: CorpsCibleBase): Cible & Dict {
   const host = corps.host.trim();
   const name = corps.name.trim();
   const user = corps.user.trim();
-  if (!host || !name || !user) throw new HttpError(400, "Hôte, base et utilisateur requis");
+  if (!host || !name || !user) throw new HttpError(400, "Host, database and user required");
   const port = corps.port === undefined || corps.port === null || corps.port === 0 ? 5432 : corps.port;
   const out: CibleServeur & Dict = {
     backend: "postgres",
@@ -141,7 +141,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
       route("POST", "/api/admin/database/save", async (req) => {
         const cible = targetOfRequest(req);
         await writeDatabaseConfig(cible, false);
-        dep.journal.info(`[database] réglages enregistrés par uid=${requestAccountId(req)}`);
+        dep.journal.info(`[database] settings saved by uid=${requestAccountId(req)}`);
         return { ok: true, saved: saved(env()) };
       }),
       route("POST", "/api/admin/database/simulate", async (req) => {
@@ -160,16 +160,16 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
           if (pw) cible["password"] = pw;
         }
         if (env()["APP_DB_BACKEND"])
-          throw new HttpError(409, "Moteur imposé par APP_DB_BACKEND : retirer la variable d'abord");
+          throw new HttpError(409, "Engine forced by APP_DB_BACKEND: remove the variable first");
         dep.journal.warn(
-          `[database] bascule ${config.DB_BACKEND} → ${String(cible["backend"])} demandée par uid=${requestAccountId(req)}`,
+          `[database] switch ${config.DB_BACKEND} → ${String(cible["backend"])} requested by uid=${requestAccountId(req)}`,
         );
         return startJob("migrate", cible, bascule);
       }),
       route("POST", "/api/admin/database/sqlite", () => {
-        if (config.DB_BACKEND === "sqlite") throw new HttpError(409, "Déjà sur SQLite");
+        if (config.DB_BACKEND === "sqlite") throw new HttpError(409, "Already on SQLite");
         if (env()["APP_DB_BACKEND"])
-          throw new HttpError(409, "Moteur imposé par APP_DB_BACKEND : retirer la variable d'abord");
+          throw new HttpError(409, "Engine forced by APP_DB_BACKEND: remove the variable first");
         return startJob("sqlite", { backend: "sqlite" } as Cible & Dict, bascule);
       }),
       route("GET", "/api/admin/database/job", () => jobStatus()),

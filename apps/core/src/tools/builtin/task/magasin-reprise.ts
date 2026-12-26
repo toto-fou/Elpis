@@ -64,18 +64,18 @@ function dossierSur(creer: boolean): boolean {
   try {
     if (creer) mkdirSync(dossier, { recursive: true, mode: 0o700 });
     let st = lstatSync(dossier);
-    if (!st.isDirectory()) throw new Error("pas un dossier");
+    if (!st.isDirectory()) throw new Error("not a directory");
     if (typeof process.getuid === "function" && st.uid !== process.getuid())
-      throw new Error("dossier d'un autre compte système");
+      throw new Error("directory owned by another system account");
     if (creer && (st.mode & 0o077) !== 0) {
       chmodSync(dossier, 0o700);
       st = lstatSync(dossier);
     }
-    if ((st.mode & 0o022) !== 0) throw new Error("dossier ouvert en écriture");
+    if ((st.mode & 0o022) !== 0) throw new Error("directory writable by group or others");
   } catch (e) {
     if (creer && !refusesSignales.has(dossier)) {
       refusesSignales.add(dossier);
-      log.warn(`[task_resume] ${dossier} inutilisable (${String(e)}) — reprise locale seule`);
+      log.warn(`[task_resume] ${dossier} unusable (${String(e)}) — local resume only`);
     }
     return false;
   }
@@ -89,13 +89,11 @@ export function put(username: string, childId: string, record: Dict): boolean {
   try {
     blob = Buffer.from(JSON.stringify(record), "utf8");
   } catch (e) {
-    log.warn(`[task_resume] enregistrement non sérialisable (${String(e)})`);
+    log.warn(`[task_resume] record not serializable (${String(e)})`);
     return false;
   }
   if (blob.length > MAX_BYTES) {
-    log.info(
-      `[task_resume] ${username}/${childId} : ${blob.length} octets > plafond — reprise limitée à la mémoire`,
-    );
+    log.info(`[task_resume] ${username}/${childId}: ${blob.length} bytes > cap — resume limited to memory`);
     return false;
   }
   const p = cheminEnregistrement(username, childId);
@@ -121,7 +119,7 @@ export function put(username: string, childId: string, record: Dict): boolean {
       }
     return true;
   } catch (e) {
-    log.warn(`[task_resume] écriture ${p} échouée (${String(e)})`);
+    log.warn(`[task_resume] write of ${p} failed (${String(e)})`);
     supprimer(tmp);
     return false;
   }
@@ -158,20 +156,18 @@ async function supprimerAsync(chemin: string): Promise<void> {
 async function ecrireAsync(username: string, childId: string, record: Dict): Promise<boolean> {
   if (!dossierSur(true)) return false;
   if (borneBasse(record) > MAX_BYTES) {
-    log.info(
-      `[task_resume] ${username}/${childId} : plus de ${MAX_BYTES} octets — reprise limitée à la mémoire`,
-    );
+    log.info(`[task_resume] ${username}/${childId}: over ${MAX_BYTES} bytes — resume limited to memory`);
     return false;
   }
   let blob: Buffer;
   try {
     blob = Buffer.from(JSON.stringify(record), "utf8");
   } catch (e) {
-    log.warn(`[task_resume] enregistrement non sérialisable (${String(e)})`);
+    log.warn(`[task_resume] record not serializable (${String(e)})`);
     return false;
   }
   if (blob.length > MAX_BYTES) {
-    log.info(`[task_resume] ${username}/${childId} : > ${MAX_BYTES} octets — reprise limitée à la mémoire`);
+    log.info(`[task_resume] ${username}/${childId}: > ${MAX_BYTES} bytes — resume limited to memory`);
     return false;
   }
   const p = cheminEnregistrement(username, childId);
@@ -197,7 +193,7 @@ async function ecrireAsync(username: string, childId: string, record: Dict): Pro
       }
     return true;
   } catch (e) {
-    log.warn(`[task_resume] écriture ${p} échouée (${String(e)})`);
+    log.warn(`[task_resume] write of ${p} failed (${String(e)})`);
     await supprimerAsync(tmp);
     return false;
   }
@@ -258,7 +254,7 @@ export function get(username: string, childId: string, ttlS: number): Dict | nul
     rec = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(octets));
   } catch (e) {
     if (!(e instanceof SyntaxError || e instanceof TypeError)) throw e;
-    log.warn(`[task_resume] enregistrement corrompu supprimé (${e.name})`);
+    log.warn(`[task_resume] corrupt record deleted (${e.name})`);
     supprimer(p);
     return null;
   }

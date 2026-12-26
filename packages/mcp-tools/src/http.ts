@@ -155,7 +155,7 @@ export class FluxSse {
     if (this.ferme || this.res.destroyed) return;
     this.res.write(s);
     if (this.res.writableLength <= TAMPON_SSE_MAX) return;
-    journalDe("outils-mcp").warn("flux SSE coupé : client trop lent (tampon plein)");
+    journalDe("outils-mcp").warn("SSE stream cut: client too slow (buffer full)");
     this.res.destroy();
     this.fermer();
   }
@@ -423,7 +423,7 @@ export class ServiceMcpHttp {
     const cible = decouperCible(req.url ?? "/");
     let chemin = o.chemin ?? desechapper(cible.chemin);
     if (this.couvre(chemin) && !originAllowed(entete(req, "origin") ?? null)) {
-      json(res, 403, JSON.stringify({ error: "origine non autorisée" }), {
+      json(res, 403, JSON.stringify({ error: "origin not allowed" }), {
         "content-type": "application/json; charset=utf-8",
       });
       return true;
@@ -434,7 +434,7 @@ export class ServiceMcpHttp {
       const fam = trimStartChars(trimEndChars(chemin.slice(base.length + 1), "/"), "/").toLowerCase();
       if (!fam) break;
       if (!FAMILY_NAMES.includes(fam)) {
-        json(res, 404, JSON.stringify({ error: `famille d'outils inconnue : ${fam}` }), {
+        json(res, 404, JSON.stringify({ error: `unknown tool family: ${fam}` }), {
           "content-type": "application/json; charset=utf-8",
         });
         return true;
@@ -486,7 +486,7 @@ export class ServiceMcpHttp {
     for await (const m of req) {
       const b = Buffer.isBuffer(m) ? m : Buffer.from(m as string);
       total += b.length;
-      if (total > this.limiteCorps) throw new Error("corps trop volumineux");
+      if (total > this.limiteCorps) throw new Error("body too large");
       morceaux.push(b);
     }
     return Buffer.concat(morceaux);
@@ -699,7 +699,7 @@ export class ServiceMcpHttp {
       const liste = [...this.sessions];
       const [sid] = liste.find(([, s]) => !occupee(s)) ?? liste[0] ?? [];
       if (sid === undefined) break;
-      journalDe("outils-mcp").warn(`plafond de ${this.sessionsMax} sessions MCP : session ${sid} terminée`);
+      journalDe("outils-mcp").warn(`cap of ${this.sessionsMax} MCP sessions: session ${sid} ended`);
       await this.terminer(sid);
     }
   }
@@ -791,7 +791,7 @@ export class ServiceMcpHttp {
                 texte(reply.raw, 404, "Not Found", "text/plain; charset=utf-8");
             },
             (e: unknown) => {
-              journalDe("outils-mcp").error("service MCP : requête en échec", e);
+              journalDe("outils-mcp").error("MCP service: request failed", e);
               if (!reply.raw.headersSent)
                 erreurTransport(reply.raw, 500, "Error handling request", { code: -32603 });
               else reply.raw.destroy();

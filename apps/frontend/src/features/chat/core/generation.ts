@@ -16,14 +16,13 @@ import type { ReadRun } from "./state.ts";
 import { fmtTokens } from "./formats.ts";
 import { bubbleHead } from "../list/grouping.ts";
 import { WAITING_PHRASES } from "./waiting-phrase.ts";
+import { INTERRUPTED_MARKER } from "../interrupted.ts";
 import type { ChatCore } from "./links.ts";
 import { captureSession } from "../../auth/session-guard";
 import { keepForPersistence, projectForPersistence } from "./persistence.ts";
 import { PRE_RENDER_CLEAR, STREAM_RENDER_CLEAR } from "./stream-render.ts";
 import type { StreamData, ChatMessageData, Dict } from "./types.ts";
 
-// Same markers as the server writes in the history (apps/core/src/turn): stored data, not interface text.
-const GENERATION_INTERRUPTED_MARKER = "_(génération interrompue)_";
 const RETRIES_MAX = 2;
 const TITLE_REREAD_MS = 5000;
 const RESUME_CLEAR: Readonly<Dict> = Object.freeze({
@@ -172,11 +171,10 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     const id = res.value.id;
     const project_id = res.value.project_id === null ? null : wanted;
     if (r.chatProject && project_id !== wanted) r.chatProject.value = null;
-    const title =
-      String(source || "")
-        .substring(0, 60)
-        .trim()
-        .replace(/\n.*/s, "") || t("chat:page.sidebar.new_chat");
+    const title = String(source || "")
+      .substring(0, 60)
+      .trim()
+      .replace(/\n.*/s, "");
     if (!run || !run.detached) {
       r.currentChatId.value = id;
       e.currentChatTitle.value = title;
@@ -192,7 +190,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     if (cats.length > 0)
       active.push({
         type: "stdio",
-        name: "Outils Locaux",
+        name: "Local tools",
         command: "DEFAULT_LOCAL_PYTHON",
         filter_categories: cats,
       });
@@ -709,7 +707,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     const withTools = !!((cur.toolSteps && cur.toolSteps.length) || (cur.taskRuns && cur.taskRuns.length));
     const text = body || (live ? cur._pendingPreContent || "" : "");
     // Stop during tools without text: same marker as the server (the bubble stays aligned on the base).
-    const content = text || (withTools && !thinking ? GENERATION_INTERRUPTED_MARKER : "");
+    const content = text || (withTools && !thinking ? INTERRUPTED_MARKER : "");
     msgs[li] = Object.assign(
       {},
       cur,

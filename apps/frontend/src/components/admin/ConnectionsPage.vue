@@ -377,7 +377,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   id="cnx-llama-url"
                   v-model="adm.configForm.llama.url"
                   data-field="config:llama.url"
-                  :placeholder="'http://hote:' + profile.port"
+                  :placeholder="t('admin:connections.engine.url_placeholder', { port: profile.port })"
                   class="set-input font-mono text-xs"
                 />
               </div>
@@ -1460,7 +1460,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 :placeholder="
                   adm.configForm.image.provider === 'openai'
                     ? 'https://images.lan/v1'
-                    : 'http://machine-gpu:8083'
+                    : t('admin:connections.images.url_placeholder')
                 "
                 :title="t('admin:connections.images.url_help')"
                 class="set-input font-mono text-xs"
@@ -1711,7 +1711,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 min="256"
                 max="4096"
                 step="64"
-                unit="px"
+                :unit="t('admin:fields.unit_px')"
               />
             </div>
             <div class="adm-row">
@@ -1742,7 +1742,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 data-field="config:image.max_n"
                 min="1"
                 max="8"
-                unit="images"
+                :unit="t('admin:fields.unit_images')"
               />
             </div>
             <div v-if="adm.configForm.image.provider === 'openai'" class="adm-row">
@@ -1775,7 +1775,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 data-field="config:image.timeout_sec"
                 min="10"
                 max="1800"
-                unit="s"
+                :unit="t('admin:fields.unit_s')"
               />
             </div>
             <div v-if="adm.configForm.image.provider === 'openai'" class="adm-row">
@@ -1905,7 +1905,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 data-field="config:image.tool_max_calls"
                 min="1"
                 max="20"
-                unit="appels/tour"
+                :unit="t('admin:fields.unit_calls_per_turn')"
               />
             </div>
             <div class="adm-row">
@@ -1969,7 +1969,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               data-field="config:mcp.tools_cache_ttl_sec"
               min="0"
               max="86400"
-              unit="s"
+              :unit="t('admin:fields.unit_s')"
             />
           </div>
         </div>
@@ -2038,7 +2038,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               data-field="config:mcp.tokens.max_days"
               min="0"
               max="3650"
-              unit="jours"
+              :unit="t('admin:fields.unit_days')"
             />
           </div>
 
@@ -2128,7 +2128,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               data-field="config:mcp.oauth.access_ttl_s"
               min="300"
               max="86400"
-              unit="secondes"
+              :unit="t('admin:fields.unit_seconds')"
             />
           </div>
 
@@ -2148,7 +2148,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               data-field="config:mcp.oauth.refresh_days"
               min="1"
               max="3650"
-              unit="jours"
+              :unit="t('admin:fields.unit_days')"
             />
           </div>
 
@@ -2171,10 +2171,10 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 <span class="text-slate-500 shrink-0"
                   >{{
                     c.kind === "dcr"
-                      ? "dynamique"
+                      ? t("admin:connections.mcp.client_dynamic")
                       : c.kind === "cimd"
                         ? t("admin:connections.mcp.document_https")
-                        : "manuel"
+                        : t("admin:connections.mcp.client_manual")
                   }}
                   {{ t("admin:connections.mcp.grants", { count: c.grants }) }}</span
                 >
@@ -2255,7 +2255,11 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
             <span
               class="text-xs"
               :class="adm.mcpManifest.source === 'file' ? 'text-emerald-700' : 'text-amber-700'"
-              >{{ adm.mcpManifest.source === "file" ? "fichier" : t("admin:connections.mcp.summary") }}</span
+              >{{
+                adm.mcpManifest.source === "file"
+                  ? t("admin:connections.mcp.source_file")
+                  : t("admin:connections.mcp.summary")
+              }}</span
             >
           </div>
           <div v-if="adm.mcpManifest.errors && adm.mcpManifest.errors.length" class="adm-row">
@@ -2317,8 +2321,8 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                     {{
                       s.role === "external"
                         ? s.default_on_self
-                          ? "oui"
-                          : "non"
+                          ? t("admin:connections.mcp.default_yes")
+                          : t("admin:connections.mcp.default_no")
                         : s.default_on && s.default_on.length
                           ? s.default_on.join(", ")
                           : "—"

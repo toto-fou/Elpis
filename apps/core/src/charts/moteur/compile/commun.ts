@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/compile/commun.ts — briques communes des compilateurs ECharts : mise en forme française, catégories × séries, options de base (port de _chart/compile_echarts.py, début). */
+/** apps/core/src/charts/moteur/compile/commun.ts — shared parts of the ECharts compilers: numbers and dates in the reader's language, categories × series, base options. */
 import { fixedText, trimEndChars } from "@elpis/common";
+import { formatsFor } from "@elpis/i18n";
 
+import { currentLanguage, t } from "../../../language";
 import { ChartDataError } from "../errors";
 import {
   compensatedSum,
@@ -25,52 +27,85 @@ import type { Spec } from "../spec";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Opt = Record<string, any>;
 
-export const OTHER = "Autres";
-export const MONTHS_FR = [
-  "janv.",
-  "févr.",
-  "mars",
-  "avr.",
-  "mai",
-  "juin",
-  "juil.",
-  "août",
-  "sept.",
-  "oct.",
-  "nov.",
-  "déc.",
-];
+/** Name of the category that gathers the smallest ones. */
+export const otherName = (): string => t("server:chart.other");
+
+/** Day and month of a label, with the year when given. */
+export function shortDate(month: number, day: number, year?: number): string {
+  return formatsFor(currentLanguage()).date(Date.UTC(year ?? 2000, month - 1, day), {
+    day: "numeric",
+    month: "short",
+    ...(year === undefined ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  });
+}
+
+/** The twelve short months, or the seven one-letter days from Sunday. */
+export function calendarNames(part: "month" | "weekday"): string[] {
+  const options = { [part]: part === "month" ? "short" : "narrow", timeZone: "UTC" };
+  const formats = formatsFor(currentLanguage());
+  // 2 January 2000 is a Sunday.
+  return Array.from({ length: part === "month" ? 12 : 7 }, (_, i) =>
+    formats.date(part === "month" ? Date.UTC(2000, i, 2) : Date.UTC(2000, 0, 2 + i), options),
+  );
+}
+
 export const ORDINAL_RAMP = ["#256abf", "#2a78d6", "#3987e5", "#5598e7", "#6da7ec", "#86b6ef"];
 
-/** `x or 0` : un zéro (entier ou flottant) ou l'absence donne l'entier 0. */
+/** `x or 0`: a zero (integer or float) or an absence gives the integer 0. */
 export function ou0(x: number | null): Terme {
   return x === null || x === 0 ? entier(0) : flottant(x);
 }
 
-const ESPACE_FINE = " ";
+const NARROW_SPACE = "\u202f";
 
-export function fr(v: number | null, unit = "", digits = 2): string {
+/** A percentage as the reader's language writes it. */
+export const percentText = (value: string): string => t("server:chart.percent", { value });
+
+/** Writes the name and the value of a point in the reader's language; prepared once for the many points of a chart. */
+export function pointWriter(): (name: string, value: string) => string {
+  const pattern = t("server:chart.point", { name: "\ue000", value: "\ue001" });
+  return (name, value) => pattern.replace(/[\ue000\ue001]/gu, (c) => (c === "\ue000" ? name : value));
+}
+
+const separatorsByLanguage = new Map<string, Readonly<Record<string, string>>>();
+
+/** Grouping mark, decimal mark and minus sign of the reader's language. */
+function separators(): Readonly<Record<string, string>> {
+  const lang = currentLanguage();
+  let found = separatorsByLanguage.get(lang);
+  if (found === undefined) {
+    const sample = formatsFor(lang).number(12345.6);
+    found = { ",": sample.charAt(2), ".": sample.at(-2) ?? ".", "-": "−" };
+    separatorsByLanguage.set(lang, found);
+  }
+  return found;
+}
+
+/** A value in the reader's language, shortened from ten thousand, with its unit. */
+export function amount(v: number | null, unit = "", digits = 2): string {
   if (v === null) return "—";
   const a = Math.abs(v);
   let s = v;
   let suf = "";
-  if (a >= 1e9) [s, suf] = [v / 1e9, " Md"];
+  if (a >= 1e9) [s, suf] = [v / 1e9, ` ${t("server:chart.billion")}`];
   else if (a >= 1e6) [s, suf] = [v / 1e6, " M"];
   else if (a >= 1e4) [s, suf] = [v / 1e3, " k"];
   let txt = digits
     ? trimEndChars(trimEndChars(fixedText(s, digits, { grouping: true }), "0"), ".")
     : fixedText(s, 0, { grouping: true });
-  txt = txt.replaceAll(",", ESPACE_FINE).replaceAll(".", ",").replaceAll("-", "−");
-  const sep = unit ? ESPACE_FINE : "";
+  const marks = separators();
+  txt = txt.replace(/[,.-]/gu, (c) => marks[c] ?? c);
+  const sep = unit ? NARROW_SPACE : "";
   return !suf || !unit ? `${txt}${suf}${sep}${unit}` : `${txt}${suf}${unit}`;
 }
 
-/** `int >= flottant` exact. */
+/** Exact `int >= float`. */
 function entierSuperieur(r: bigint, v: number): boolean {
   return r >= BigInt(Number.isInteger(v) ? v : Math.ceil(v));
 }
 
-/** Plafond « rond » d'une valeur : nombre à écrire et valeur flottante, convertie seulement à la demande (un grand entier qui dépasse les flottants refuse le graphique). */
+/** "Round" ceiling of a value: the number to write and its float, converted on demand only (an integer too large for a float refuses the chart). */
 export function niceCeil(v: number): { valeur: () => number; sortie: number } {
   if (v <= 0) return { valeur: () => 1, sortie: 1 };
   const e = puissance10(plancherLog10(v));
@@ -93,9 +128,9 @@ export function niceCeil(v: number): { valeur: () => number; sortie: number } {
   return { valeur: () => 10 * e, sortie: 10 * e };
 }
 
-/** Libellé d'une catégorie : « (vide) », entier sans « .0 », sinon `str`. */
+/** Label of a category: the name of an empty one, an integer without ".0", else its text. */
 export function label(v: unknown): string {
-  if (v === null || v === undefined) return "(vide)";
+  if (v === null || v === undefined) return t("server:chart.empty");
   return cellText(v);
 }
 
@@ -104,7 +139,7 @@ export interface Serie {
   data: (number | null)[];
 }
 
-/** Catégories à mettre en avant qui existent vraiment ; les inconnues sont annoncées, et si aucune n'existe rien n'est grisé. */
+/** Categories to highlight that do exist; the unknown ones are announced, and nothing is greyed when none exists. */
 export function highlightConnu(spec: Spec, cats: readonly string[]): Set<string> {
   const voulus = spec.opts.highlight ?? [];
   const connus = voulus.filter((h) => cats.includes(h));
@@ -112,7 +147,7 @@ export function highlightConnu(spec: Spec, cats: readonly string[]): Set<string>
   if (inconnus.length > 0)
     spec.notes.warn(
       `highlight not found among the categories: ${inconnus.join(", ")}` +
-        (connus.length === 0 ? " (nothing greyed out)" : ""),
+        (connus.length === 0 ? " (nothing grayed out)" : ""),
     );
   return new Set(connus);
 }
@@ -244,10 +279,10 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
     const best = new Set([...order].sort((a, b) => item(totals, b) - item(totals, a)).slice(0, top));
     const keep = order.filter((i) => best.has(i));
     const rest = order.filter((i) => !best.has(i));
-    const newKeys = [...keep.map((i) => item(keys, i)), OTHER];
+    const newKeys = [...keep.map((i) => item(keys, i)), otherName()];
     for (const s of out)
       s.data = [...keep.map((i) => item(s.data, i)), sommeTermes(rest.map((i) => ou0(item(s.data, i)))).v];
-    notes.fix(`top ${top}: ${rest.length} categories folded into '${OTHER}'`);
+    notes.fix(`top ${top}: ${rest.length} categories folded into '${otherName()}'`);
     keys = newKeys;
   } else {
     keys = order.map((i) => item(keys, i));
@@ -260,11 +295,11 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
     const keepS = new Set(ranked.slice(0, MAX_SERIES - 1));
     const restS = ranked.slice(MAX_SERIES - 1);
     const other: Serie = {
-      name: OTHER,
+      name: otherName(),
       data: keys.map((_, i) => sommeTermes(restS.map((s) => ou0(item(s.data, i)))).v),
     };
     out = [...out.filter((s) => keepS.has(s)), other];
-    notes.fix(`${restS.length} series folded into '${OTHER}' (8 colours max)`);
+    notes.fix(`${restS.length} series folded into '${otherName()}' (8 colors max)`);
   }
 
   if (out.length === 2 && group === null) {
@@ -340,7 +375,7 @@ export function markLines(spec: Spec, axis: string): Opt | null {
     lineStyle: { type: "dashed", color: "@ink2", width: 1.5 },
     label: { position: "insideEndTop", color: "@ink2", fontSize: 11 },
     data: spec.opts.lines.map((ln) => {
-      const texte = ln.label || fr(ln.value, spec.opts.unit);
+      const texte = ln.label || amount(ln.value, spec.opts.unit);
       return { [axis]: ln.value, name: texte, label: { formatter: texte } };
     }),
   };

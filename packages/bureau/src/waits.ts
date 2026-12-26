@@ -452,11 +452,11 @@ export async function checkExpect(
       timeout_ms: timeoutMs,
     });
     const met = estDict(r) && r["ok"] !== false && veritePy(lire(r, "found") ?? null);
-    return [met, 0, `window_ready «${strPy(ou(aid, q))}»`];
+    return [met, 0, `window_ready "${strPy(ou(aid, q))}"`];
   }
   if (kind === "element" || kind === "element_gone") {
     const [met, waited] = await waitElement(username, target, q, { present: kind === "element", timeoutMs });
-    return [met, waited, `${kind} «${q}»`];
+    return [met, waited, `${kind} "${q}"`];
   }
   if (kind === "text" || kind === "text_gone") {
     const [met, waited] = await waitText(username, target, q, {
@@ -464,7 +464,7 @@ export async function checkExpect(
       cmp: expectCmp(e),
       timeoutMs,
     });
-    return [met, waited, `${kind} «${q}»`];
+    return [met, waited, `${kind} "${q}"`];
   }
   if (kind === "value" || kind === "value_gone") {
     const expected = strPy(ou(get(e, "expected"), ""));
@@ -473,12 +473,12 @@ export async function checkExpect(
       cmp: expectCmp(e),
       timeoutMs,
     });
-    return [met, waited, `${kind} «${q}»=«${expected}»`];
+    return [met, waited, `${kind} "${q}"="${expected}"`];
   }
   if (kind === "state") {
     const state = strPy(ou(get(e, "state"), ""));
     const [met, waited] = await waitState(username, target, q, state, { timeoutMs });
-    return [met, waited, `state «${q}» ${state}`];
+    return [met, waited, `state "${q}" ${state}`];
   }
   if (kind === "count") {
     const op = strPy(ou(get(e, "op"), "=="));
@@ -491,7 +491,7 @@ export async function checkExpect(
     }
     const role = ou(get(e, "role"), "");
     const [met, waited] = await waitCount(username, target, q, role, op, n, { timeoutMs });
-    return [met, waited, `count «${strPy(ou(q, ou(get(e, "role"), "*")))}» ${op}${n}`];
+    return [met, waited, `count "${strPy(ou(q, ou(get(e, "role"), "*")))}" ${op}${n}`];
   }
   return [
     true,

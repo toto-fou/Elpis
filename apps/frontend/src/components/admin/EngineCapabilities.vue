@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/admin/EngineCapabilities.vue — probe report of an engine (declared type, addresses, detected capabilities). -->
 <script setup lang="ts">
+import { ADDRESS_ROLES } from "@elpis/contracts";
 import type { RapportMoteur } from "@elpis/contracts";
 import { computed } from "vue";
 
@@ -202,7 +203,7 @@ const loaded = computed(() => {
         <li v-for="a in report.adresses" :key="a.role + a.chemin" class="flex items-center gap-2">
           <span :class="a.ok ? 'text-emerald-700' : 'text-red-600'">{{ a.ok ? "✓" : "✗" }}</span>
           <span class="text-slate-700">{{ a.chemin }}</span>
-          <span class="text-slate-500">{{ a.role }}</span>
+          <span class="text-slate-500">{{ t(ADDRESS_ROLES[a.role]) }}</span>
           <span class="text-slate-500 ml-auto">{{
             a.statut
               ? t("admin:engines.capabilities.http_status", { status: a.statut })

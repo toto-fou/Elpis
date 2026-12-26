@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/scripts/construire.ts — bundle du service navigateur (dist/main.mjs), lancé par le Node monté dans chaque bac : Playwright reste à part (services/browser/node_modules, monté à côté), licences des paquets mis en bundle dans dist/LICENCES-TIERS.txt ; dist/empreinte.mjs compare le bundle aux sources, sur l'hôte. */
+/** services/browser/scripts/construire.ts — browser service bundle (dist/main.mjs), run by the Node mounted in each sandbox: Playwright stays apart (services/browser/node_modules, mounted beside it), licenses of the bundled packages in dist/LICENCES-TIERS.txt; dist/empreinte.mjs compares the bundle with the sources, on the host. */
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -18,12 +18,12 @@ import {
 import type { PaquetLivre } from "../../../apps/core/scripts/construire.ts";
 
 const SERVICE = path.join(RACINE, "services/browser");
-/** Entrées : le service, et le contrôle de ses sources côté hôte. */
+/** Entries: the service, and the check of its sources on the host side. */
 const ENTREES = {
   main: path.join(SERVICE, "src", "main.ts"),
   empreinte: path.join(SERVICE, "src", "empreinte.ts"),
 };
-/** Résolus à l'exécution dans services/browser/node_modules (monté en lecture seule dans le bac avec le bundle). */
+/** Resolved at run time in services/browser/node_modules (mounted read-only in the sandbox with the bundle). */
 const EXTERNES = ["playwright", "playwright-core"];
 const FICHIERS_CONSTRUCTION = [
   "tsconfig.base.json",
@@ -42,7 +42,7 @@ export interface ConstructionService {
   paquets: PaquetLivre[];
 }
 
-/** Paquets npm dont du code est écrit dans le bundle (octets > 0), avec leurs textes de licence. */
+/** npm packages with code written into the bundle (bytes > 0), with their license texts. */
 export function paquetsDuBundle(meta: Metafile): PaquetLivre[] {
   const dossiers = new Set<string>();
   for (const sortie of Object.values(meta.outputs))
@@ -58,7 +58,7 @@ export function paquetsDuBundle(meta: Metafile): PaquetLivre[] {
   return [...paquets.values()].sort((a, b) => (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0));
 }
 
-/** Fichiers du dépôt dont le bundle est fait (entrées du métafichier hors node_modules), plus ceux de la construction. */
+/** Repository files the bundle is made of (metafile inputs outside node_modules), plus those of the build. */
 export function sourcesDuService(meta: Metafile): string[] {
   const fichiers = new Set(FICHIERS_CONSTRUCTION);
   for (const entree of Object.keys(meta.inputs))
@@ -78,7 +78,7 @@ function texteLicences(paquets: readonly PaquetLivre[]): string {
   );
 }
 
-/** Construit à côté de `sortie` puis le remplace d'un coup : un échec laisse l'ancien bundle intact. */
+/** Builds beside `sortie`, then replaces it in one go: a failure leaves the old bundle intact. */
 export async function construireService(sortie: string): Promise<ConstructionService> {
   const provisoire = `${sortie}.construction-${process.pid}`;
   rmSync(provisoire, { recursive: true, force: true });

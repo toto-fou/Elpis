@@ -38,14 +38,12 @@ const TEXTE_BASE: CommandText = {
   prog: "./elpis db",
   usage: USAGE_DB,
   help:
-    `usage: ${USAGE_DB}\n\nBase de données de l'instance : état, test, copie et choix du moteur.\n\n` +
-    "positional arguments:\n  {info,check,transfer,use}\n" +
-    "    info                moteur actif, version, taille, schéma\n" +
-    "    check               tester une cible\n" +
-    "    transfer            copier les données vers une base vide\n" +
-    "    use                 choisir la base de l'application\n\noptions:\n" +
-    "  -h, --help            show this help message and exit\n  --password-env PASSWORD_ENV\n" +
-    "                        variable d'environnement qui porte le mot de passe\n",
+    `usage: ${USAGE_DB}\n\nDatabase of the instance: state, test, copy and choice of the ` +
+    "engine.\n\npositional arguments:\n  {info,check,transfer,use}\n    info                active " +
+    "engine, version, size, schema\n    check               test a target\n    transfer            " +
+    "copy the data to an empty database\n    use                 choose the application's " +
+    "database\n\noptions:\n  -h, --help            show this help message and exit\n  --password-env " +
+    "PASSWORD_ENV\n                        environment variable that holds the password\n",
 };
 
 /** Texts, accepted options and positional arguments (`target`: one, required) of each sub-command. */
@@ -75,9 +73,9 @@ const SOUS_COMMANDES: Readonly<
       prog: "./elpis db transfer",
       usage: USAGE_TRANSFER,
       help:
-        `usage: ${USAGE_TRANSFER}\n\noptions:\n  -h, --help       show this help message and exit\n` +
-        "  --to TO\n  --from SOURCE    défaut : la base active\n  --dry-run\n" +
-        "  --report REPORT  écrire le rapport JSON dans ce fichier\n",
+        `usage: ${USAGE_TRANSFER}\n\noptions:\n  -h, --help       show this help message and exit\n  --to ` +
+        "TO\n  --from SOURCE    default: the active database\n  --dry-run\n  --report REPORT  write the " +
+        "JSON report to this file\n",
     },
     options: ["to", "from", "dry-run", "report"],
     target: false,
@@ -87,10 +85,9 @@ const SOUS_COMMANDES: Readonly<
       prog: "./elpis db use",
       usage: "./elpis db use [-h] [--force] target",
       help:
-        "usage: ./elpis db use [-h] [--force] target\n\npositional arguments:\n" +
-        "  target      sqlite ou une CIBLE serveur\n\noptions:\n" +
-        "  -h, --help  show this help message and exit\n" +
-        "  --force     quitter un moteur retiré sans transfert\n",
+        "usage: ./elpis db use [-h] [--force] target\n\npositional arguments:\n  target      sqlite or a " +
+        "server TARGET\n\noptions:\n  -h, --help  show this help message and exit\n  --force     leave a " +
+        "retired engine without a transfer\n",
     },
     options: ["force"],
     target: true,
@@ -212,7 +209,7 @@ export async function commandeBase(argv: readonly string[], dep: DependancesBase
     if (typeof v["password_env"] === "string" && v["password_env"])
       serveur.password = env[v["password_env"]] ?? "";
     else if (terminalEntree)
-      serveur.password = await demander(`Mot de passe de ${serveur.user}@${serveur.host} : `);
+      serveur.password = await demander(`Password of ${serveur.user}@${serveur.host}: `);
     return t;
   };
 
@@ -283,7 +280,7 @@ async function transfert(
     });
   } catch (e) {
     if (!(e instanceof ErreurTransfert)) throw e;
-    s.erreur(`\nrefusé : ${e.message}\n`);
+    s.erreur(`\nrefused: ${e.message}\n`);
     return 2;
   }
   if (terminal) s.erreur("\n");
@@ -306,7 +303,7 @@ async function utiliser(
   const nouvelle = readConfigJson();
   if (texte === "sqlite" && DB_BACKENDS_RETIRED.includes(config.DB_BACKEND) && v["force"] !== true) {
     s.erreur(
-      `refusé : ${retiredBackendMessage(config.DB_BACKEND)} (--force : repartir quand même sur le fichier SQLite)\n`,
+      `refused: ${retiredBackendMessage(config.DB_BACKEND)} (--force: start again from the SQLite file anyway)\n`,
     );
     return 2;
   }
@@ -320,7 +317,7 @@ async function utiliser(
     const lue = await cible(texte);
     const info = await checkTarget(lue);
     if (info["empty"] === true) {
-      s.erreur("refusé : la base cible est vide — faire d'abord « transfer ».\n");
+      s.erreur('refused: the target database is empty; run "transfer" first.\n');
       return 2;
     }
     if (lue.backend === "sqlite") throw new Error("the target has no host");
@@ -339,14 +336,14 @@ async function utiliser(
   // Seule la section database change, relue sous le verrou : un réglage posé pendant la sonde (gel du journal…) reste.
   await sousVerrouConfigJson(() => {
     const disque = lireConfigDisque();
-    if (disque === null) throw new Error("config.json illisible : rien n'a été écrit");
+    if (disque === null) throw new Error("config.json cannot be read: nothing was written");
     disque["database"] = nouvelle["database"];
     writeConfigJson(disque);
   });
   s.sortie(
-    `database.backend = ${String((nouvelle["database"] as Dict)["backend"])} — redémarrer l'application.\n`,
+    `database.backend = ${String((nouvelle["database"] as Dict)["backend"])}: restart the application.\n`,
   );
   if (env["APP_DB_BACKEND"])
-    s.sortie("attention : APP_DB_BACKEND est posé dans l'environnement et prime sur config.json.\n");
+    s.sortie("warning: APP_DB_BACKEND is set in the environment and takes precedence over config.json.\n");
   return 0;
 }

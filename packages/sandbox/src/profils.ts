@@ -109,10 +109,10 @@ const FALLBACK_PROFILE_ID = "isolated";
 function profilIsole(): ProfilReseau {
   return {
     id: FALLBACK_PROFILE_ID,
-    name: "Isolé total",
+    name: "Fully isolated",
     mode: "none",
     ips: [],
-    description: "Aucun accès réseau. Sécurité maximale.",
+    description: "No network access. Highest security.",
     domains: [],
     ports: [],
     dns: [],
@@ -261,7 +261,7 @@ export function networkProfileFrom(
 /** Options `docker run` de l'administrateur : celles hors de la liste permise sont retirées et signalées (config.json édité à la main). */
 function optionsPermises(args: readonly string[], avertir: Avertir): string[] {
   const { allowed, refused } = allowedRunArgs(args.filter((x) => trimWhiteSpace(x) !== ""));
-  for (const r of refused) avertir(`executors.extra_run_args : ${r} ignoré`);
+  for (const r of refused) avertir(`executors.extra_run_args: ${r} ignored`);
   return allowed;
 }
 
@@ -271,11 +271,11 @@ const EXEC_USER_DEFAUT = "10001:10001";
 function execUserValide(brut: string, sudo: boolean, avertir: Avertir): string {
   const texte = trimWhiteSpace(brut);
   if (!EXEC_USER_RE.test(texte)) {
-    avertir(`executors.exec_user ${JSON.stringify(texte)} ignoré (uid:gid numérique attendu)`);
+    avertir(`executors.exec_user ${JSON.stringify(texte)} ignored (numeric uid:gid expected)`);
     return EXEC_USER_DEFAUT;
   }
   if (!sudo && /^0+:/u.test(texte)) {
-    avertir("executors.exec_user root ignoré : sudo est refusé (executors.allow_sudo)");
+    avertir("executors.exec_user root ignored: sudo is refused (executors.allow_sudo)");
     return EXEC_USER_DEFAUT;
   }
   return texte;
@@ -285,10 +285,10 @@ function execUserValide(brut: string, sudo: boolean, avertir: Avertir): string {
 function legacyProfile(s: ExecutorsSection, warn: Avertir): ProfilReseau {
   return {
     id: "legacy",
-    name: "Profil migré (legacy)",
+    name: "Migrated profile (legacy)",
     mode: isNetworkMode(s.network_mode) ? s.network_mode : "none",
     ips: addresses(s.network_allowlist, "legacy", "ips", ipv4Canonique, warn),
-    description: "Migré automatiquement depuis l'ancienne config.",
+    description: "Migrated from the former configuration.",
     domains: [],
     ports: [],
     dns: [],

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/polaires.ts — coordonnées parallèles, radar, barres polaires et tableau (port de _chart/compile_echarts.py). */
 
+import { t } from "../../../language";
 import { num } from "../normalise";
 import { cellKey, cellText, lg } from "../readers";
 import { dims, MAX_SERIES, measures, SpecError } from "../spec";
@@ -43,7 +44,7 @@ export function cParallel(spec: Spec): [Opt, string] {
   };
   const groups = new Map<string, unknown[][]>();
   for (const r of spec.rows) {
-    const g = group !== null ? cellText(lg(r, group.name)) : "lignes";
+    const g = group !== null ? cellText(lg(r, group.name)) : t("server:chart.rows");
     const ligne = m.map((c) => {
       const v = num(lg(r, c.name));
       return v === null ? null : v;

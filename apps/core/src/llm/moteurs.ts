@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { urlsplit, warnThrottled, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 
+import { t } from "../language";
 import { cibleDuContexte, EngineUnavailable, resolveLlmTarget } from "./cible";
 import { parseId } from "./identifiers";
 import { profilDuType } from "./profils";
@@ -143,7 +144,7 @@ export function builtinEngine(): EngineRef {
     baseRoot: racine,
     providerType: type,
     headers: entetesIntegre(),
-    label: "Serveur intégré",
+    label: t("server:engine_access.builtin"),
   });
 }
 
@@ -181,7 +182,7 @@ export function currentEngine(): EngineRef {
     return engineForTarget(cibleDuContexte());
   } catch (e) {
     warnThrottled("[llm] engine resolution failed, turn refused", e);
-    throw new EngineUnavailable("key", "Le serveur sélectionné est illisible (clé).", { cause: e });
+    throw new EngineUnavailable("key", t("server:engine_access.key"), { cause: e });
   }
 }
 

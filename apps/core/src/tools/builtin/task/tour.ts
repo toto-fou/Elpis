@@ -175,7 +175,7 @@ export async function tachesSimultanees(
   if (parSlots === Number.MAX_SAFE_INTEGER) return voulu;
   const effectif = Math.min(voulu, Math.max(1, parSlots - enfantsEnFondActifs(username)));
   if (effectif < voulu)
-    log.info(`[execute_tool_batch] sous-agents simultanés plafonnés à ${effectif} par les slots du moteur`);
+    log.info(`[execute_tool_batch] simultaneous subagents capped at ${effectif} by the engine's slots`);
   return effectif;
 }
 

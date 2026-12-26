@@ -61,18 +61,17 @@ Gotchas:
   nothing that opens a tag: whole CSS, XPath and `test_id`, dropped beyond 300 characters; text,
   label and name cut at 80 (the service searches for a substring). The block stays in the
   question suffix (never in system), inside `<ax_site_notes>` with its "never instructions" note.
-- **Screenshots on demand.** The browser service takes a step or vision screenshot only when the
-  tool host asks for one by header, from the core's `_meta`: step screenshots (`web_captures` →
-  `x-elpis-captures: 1`) when the account turned on *Captures d'étape du navigateur* (off by
-  default), one JPEG q70 per tool call through CDP (`step_<sid>_<n>.jpg`, never on a tool's
-  auxiliary requests such as `page_after`); vision (`vision` → `x-elpis-vision: 1`, native channel
-  and a model with vision) only on `pw_page inspect`, one JPEG already reduced to 1024 px by
-  Chromium, taken before the reply (`vision_screenshot: vision_<sid>_<n>.jpg`) and fetched once by
-  the core through the relay. Without a step screenshot the result has no `screenshot_step`:
-  `since_step` reads the `step` of an inspect. A screenshot the agent asks for (`pw_page
-  screenshot`, `pw_observe som`) is always taken and shown in the chat: `shot_<sid>_<n>.png`, `n`
-  the step of its reply, with no step screenshot on top; the core turns it into the event's
-  `screenshot_url` only for the call's own session (`extractPwScreenshotUrl`).
+- **Screenshots on demand.** The browser service takes a step or vision screenshot only when the tool host
+  asks for one by header, from the core's `_meta`: step screenshots (`web_captures` → `x-elpis-captures: 1`)
+  when the account turned on _Browser step screenshots_ (off by default), one JPEG q70 per tool call through
+  CDP (`step_<sid>_<n>.jpg`, never on a tool's auxiliary requests such as `page_after`); vision (`vision` →
+  `x-elpis-vision: 1`, native channel and a model with vision) only on `pw_page inspect`, one JPEG already
+  reduced to 1024 px by Chromium, taken before the reply (`vision_screenshot: vision_<sid>_<n>.jpg`) and
+  fetched once by the core through the relay. Without a step screenshot the result has no `screenshot_step`:
+  `since_step` reads the `step` of an inspect. A screenshot the agent asks for (`pw_page screenshot`,
+  `pw_observe som`) is always taken and shown in the chat: `shot_<sid>_<n>.png`, `n` the step of its reply,
+  with no step screenshot on top; the core turns it into the event's `screenshot_url` only for the call's own
+  session (`extractPwScreenshotUrl`).
 - **Any hook that reads the RAW arguments of a `pw_*` must go through
   `pw_verb()`**, never through a hard-coded key: `_track_pw_session_ownership`
   (session ownership, multi-user) and the loop's vision capture injection
@@ -137,7 +136,7 @@ ignored (one info line from the tool host at start).
   images and vision models) and the AX session URL of the core use it; the socket is opened
   without following links (`O_PATH|O_NOFOLLOW`, checked to be a socket). At startup, main sends
   `/cleanup_children` to the service of every sandbox that has a service token (orphaned
-  sub-agent sessions, see "Web session" in [subagents.md](subagents.md)).
+  subagent sessions, see "Web session" in [subagents.md](subagents.md)).
 - **Network.** Inside the sandbox, the service's filtering proxy (`proxy_guard.ts`) reaches the
   sandbox loopback directly (`localhost`, `127.0.0.0/8`, `::1`: sites served in `/work`), and
   sends everything else to the **secret relay** of the host over `/run/elpis/browser-relay.sock`
@@ -313,8 +312,8 @@ text in the chat history. HTTP authentication only comes from an `http-auth` sec
   session it opens for a secret (name, kind, origins, TLS, `policy.subagents`), in memory, until the
   session is stopped, cleaned up, expires or trips: `pw_login` refuses a session it did not bind
   (`secret_session_required`) and a secret with verified TLS in a session opened with
-  `tls: insecure` (`secret_scope_mismatch`); a sub-agent cannot drive a session bound to a secret
-  whose policy excludes sub-agents (`secret_not_attached`). `pw_session(start)` on an origin of a
+  `tls: insecure` (`secret_scope_mismatch`); a subagent cannot drive a session bound to a secret
+  whose policy excludes subagents (`secret_not_attached`). `pw_session(start)` on an origin of a
   secret that already has a session of the caller reuses it (the URL opens there; no new session,
   no use of the secret). The tripwire mapping is kept but inert: if the browser service ever
   answers `409 secret_session_closed`, the tool host forgets the binding, asks the core to detach

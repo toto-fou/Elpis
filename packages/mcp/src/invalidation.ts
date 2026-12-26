@@ -33,7 +33,7 @@ export async function invaliderMcp(e: EvenementMcp): Promise<void> {
     try {
       await rappel(e);
     } catch (err) {
-      log().warn(`Erreur invalidation pool: ${err instanceof Error ? err.message : String(err)}`);
+      log().warn(`Pool invalidation error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 }
@@ -65,7 +65,7 @@ export async function invaliderServeursPerso(
   const nouveaux = parId(apres);
   if (anciens.size !== avant.length || nouveaux.size !== apres.length) {
     await pool.reset();
-    log().info("Pool reset (entrée MCP sans id).");
+    log().info("Pool reset (MCP entry without an id).");
     return;
   }
   const touches = [...new Set([...anciens.keys(), ...nouveaux.keys()])].filter(
@@ -80,7 +80,8 @@ export async function invaliderServeursPerso(
     }
   }
   log().info(
-    `${touches.length} serveur(s) MCP modifié(s) → ${fermees} clé(s) invalidée(s) ; les autres connexions du process sont conservées.`,
+    `${touches.length} MCP server(s) changed → ${fermees} key(s) invalidated; the other connections ` +
+      "of the process are kept.",
   );
 }
 

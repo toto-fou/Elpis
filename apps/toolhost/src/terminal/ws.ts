@@ -69,7 +69,7 @@ export function tamponner(socket: WebSocket): Tampon {
 export function abandonner(socket: WebSocket, tampon: Tampon, uid: number, ctx: ContexteWs): void {
   tampon.liberer();
   const expire = (): void => {
-    ctx.journal.info(`[PTY-WS] session expirée signalée par le relais uid=${uid}`);
+    ctx.journal.info(`[PTY-WS] expired session reported by the relay uid=${uid}`);
     ctx.terminaux.tuerDuCompte(uid);
   };
   if (tampon.ferme !== null) {
@@ -146,7 +146,8 @@ export async function boucleWs(
     },
   };
 
-  const avis = (texte: string): void => envoyer(Buffer.from(texte, "utf-8"), true);
+  const notifyQuota = (used: number, closed: boolean): void =>
+    envoyer(JSON.stringify({ type: "quota", percent: Math.floor((used * 100) / quota), closed }), false);
 
   /** `_quota_check` : au plus toutes les 20 s, mesure en dehors du flux ; échec de mesure = shell laissé ouvert. */
   const sonderQuota = async (): Promise<void> => {
@@ -165,9 +166,10 @@ export async function boucleWs(
     }
     if (fini) return;
     if (utilise > quota) {
-      avis("\r\n\x1b[41;97m ⚠  QUOTA SANDBOX DÉPASSÉ — session fermée \x1b[0m\r\n");
+      notifyQuota(utilise, true);
       ctx.journal.info(
-        `[PTY-WS] quota dépassé uid=${term.uid} (${(utilise / 1048576).toFixed(1)} Mo > ${(quota / 1048576).toFixed(1)} Mo) — PTY tué`,
+        `[PTY-WS] quota exceeded uid=${term.uid} (${(utilise / 1048576).toFixed(1)} MB > ` +
+          `${(quota / 1048576).toFixed(1)} MB): PTY killed`,
       );
       fini = true;
       term.tuer();
@@ -176,10 +178,7 @@ export async function boucleWs(
     }
     if (!averti && utilise > quota * WS_QUOTA_WARN_PCT) {
       averti = true;
-      avis(
-        `\r\n\x1b[43;30m ⚠  Quota sandbox à ${Math.floor((utilise * 100) / quota)} % — libérez de l'espace, ` +
-          "la session sera fermée au dépassement \x1b[0m\r\n",
-      );
+      notifyQuota(utilise, false);
     }
   };
 
@@ -270,6 +269,6 @@ export async function boucleWs(
 
 /** Session expirée signalée par le relais (4001) : main a revalidé et refusé, tous les PTY du compte sont tués. */
 function relaisExpire(term: Terminal, ctx: ContexteWs): void {
-  ctx.journal.info(`[PTY-WS] session expirée signalée par le relais uid=${term.uid}`);
+  ctx.journal.info(`[PTY-WS] expired session reported by the relay uid=${term.uid}`);
   ctx.terminaux.tuerDuCompte(term.uid);
 }

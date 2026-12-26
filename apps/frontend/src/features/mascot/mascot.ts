@@ -4,9 +4,9 @@ import { computed, onUnmounted, ref, watch } from "vue";
 import type { Ref } from "vue";
 
 import { t } from "../../platform/i18n";
-import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { readMotionChoice, reducedMotionFor } from "../../platform/motion";
+import { SHIPPED_MASCOTS } from "../../utils/look-names";
 import type { HomeScene, showHome } from "./home";
 
 interface CatalogueEntry {
@@ -45,15 +45,6 @@ interface SceneStyle {
 type MascotStateName = "working" | "sleeping" | "wandering" | "resting" | "greeting" | "waking";
 type PerchState = "entering" | "arrived" | "asleep" | "waking" | "leaving";
 type Timer = ReturnType<typeof setTimeout>;
-
-/** Mascots offered when the settings carry no catalogue: id and label key. */
-const FALLBACK_CATALOGUE = [
-  { id: "boite_or", label: "shell:mascot.catalogue.chest" },
-  { id: "flamme", label: "shell:mascot.catalogue.flame" },
-  { id: "flamme_bleue", label: "shell:mascot.catalogue.blue_flame" },
-  { id: "fantome", label: "shell:mascot.catalogue.ghost" },
-  { id: "elpis", label: "shell:mascot.catalogue.elpis" },
-] as const satisfies readonly { id: string; label: TextKey }[];
 
 const SLEEP_DELAY_MS = 3 * 60 * 1000;
 const WANDER_DELAY_MS = 45 * 1000;
@@ -110,8 +101,7 @@ export function createMascot(refs: MascotRefs, ctx: MascotCtx) {
 
   const allMascots = computed<CatalogueEntry[]>(() => {
     const c = (settings.value || {}).mascottes_catalogue;
-    if (Array.isArray(c) && c.length) return c.map((m) => ({ id: m.id, label: m.label }));
-    return FALLBACK_CATALOGUE.map((m) => ({ id: m.id, label: t(m.label) }));
+    return (Array.isArray(c) && c.length ? c : SHIPPED_MASCOTS).map(({ id, label }) => ({ id, label }));
   });
 
   const IDS = computed<string[]>(() => {

@@ -4,18 +4,15 @@ import type { Base } from "@elpis/db";
 
 import { pousserNotification } from "../notifications/envoi";
 
-export const STALE_REASON = "compte à reconnecter";
-const STALE_KIND = "account_recheck";
+/** Reason of the skipped run and kind of the notification, whose text is the interface's. */
+export const STALE = "account_recheck";
 
 /** Notifies the owner once while the previous notification is unread; true if a notification was just created. */
 export async function notifyStale(base: Base, uid: number): Promise<boolean> {
   const counts = await base.valeurs<[number]>(
     "SELECT COUNT(*) FROM notifications WHERE owner_user_id=? AND kind=? AND read_at IS NULL",
-    [uid, STALE_KIND],
+    [uid, STALE],
   );
   if (Number(counts[0]?.[0] ?? 0) > 0) return false;
-  const id = await pousserNotification(base, uid, STALE_KIND, "Reconnexion nécessaire", {
-    body: "Vos routines automatiques sont en pause : reconnectez-vous pour les reprendre. Sinon, demandez à votre administrateur.",
-  });
-  return id !== null;
+  return (await pousserNotification(base, uid, STALE, "")) !== null;
 }

@@ -71,7 +71,7 @@ export async function getModelContextSize(modelId?: string | null): Promise<numb
     const n = extractNCtx(parseLlamaProps(props));
     if (n > 0) {
       setCtxCache(cle, n);
-      log.info(`[context_size] n_ctx/slot=${n} (via /props?model=${modelId} — déjà par slot)`);
+      log.info(`[context_size] n_ctx/slot=${n} (via /props?model=${modelId} — already per slot)`);
       return n;
     }
   }
@@ -79,7 +79,7 @@ export async function getModelContextSize(modelId?: string | null): Promise<numb
   const n = extractNCtx(parseLlamaProps(props));
   if (n > 0) {
     setCtxCache(cle, n);
-    log.info(`[context_size] n_ctx/slot=${n} (via /props — déjà par slot)`);
+    log.info(`[context_size] n_ctx/slot=${n} (via /props — already per slot)`);
     return n;
   }
   const texte = await llamaGetText("/metrics", 3.0);
@@ -93,7 +93,7 @@ export async function getModelContextSize(modelId?: string | null): Promise<numb
         const parSlot = Math.floor(total / slots);
         setCtxCache(cle, parSlot);
         if (slots > 1)
-          log.info(`[context_size] n_ctx/slot=${parSlot} (via /metrics : total=${total} ÷ ${slots} slots)`);
+          log.info(`[context_size] n_ctx/slot=${parSlot} (via /metrics: total=${total} ÷ ${slots} slots)`);
         return parSlot;
       }
       log.warn(
@@ -103,7 +103,7 @@ export async function getModelContextSize(modelId?: string | null): Promise<numb
       return total;
     }
   }
-  log.debug("[context_size] n_ctx indisponible — troncature auto désactivée.");
+  log.debug("[context_size] n_ctx unavailable — automatic truncation disabled.");
   return 0;
 }
 
@@ -115,7 +115,7 @@ async function contexteAnnonceDuMoteur(eng: EngineRef, modelId?: string | null):
   const n = contexteAnnonce(await llamaGet(eng.profil.chemins.modeles, 3.0, { engine: eng }), modelId || "");
   if (n > 0) {
     setCtxCache(cle, n);
-    log.info(`[context_size] n_ctx=${n} (max_model_len de ${eng.profil.libelle}, ${modelId || "défaut"})`);
+    log.info(`[context_size] n_ctx=${n} (max_model_len of ${eng.profil.libelle}, ${modelId || "default"})`);
   }
   return n;
 }
@@ -181,7 +181,7 @@ export async function getModelTotalSlots(modelId?: string | null): Promise<numbe
     log.info(`[total_slots] ${source}=${total} (via /props, role=${props.role ?? "?"})`);
     return total;
   }
-  log.debug("[total_slots] indisponible — fallback config.");
+  log.debug("[total_slots] unavailable — falling back to config.");
   return 0;
 }
 
@@ -287,9 +287,9 @@ export function invalidateAllModelCaches(): Dict {
   VISION_CAPABILITY_CACHE.clear();
   resume["ctx_window_entries_cleared"] = viderInscrit("ctx_window_entries_cleared");
   log.info(
-    `[cache] Invalidation globale : n_ctx=${resume["context_size_was_cached"] ? "True" : "False"}, ` +
-      `total_slots=${resume["total_slots_was_cached"] ? "True" : "False"}, ` +
-      `llm_params=${String(resume["llm_params_entries_cleared"])}, vision=${String(resume["vision_entries_cleared"])}`,
+    `[cache] Global invalidation: n_ctx=${resume["context_size_was_cached"] ? "True" : "False"}, ` +
+      `total_slots=${resume["total_slots_was_cached"] ? "True" : "False"}, llm_params=${String(resume["llm_params_entries_cleared"])}, ` +
+      `vision=${String(resume["vision_entries_cleared"])}`,
   );
   return resume;
 }

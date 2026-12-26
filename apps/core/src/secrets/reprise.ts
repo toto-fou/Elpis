@@ -73,9 +73,7 @@ export async function clePourChiffrer(x: Executeur): Promise<CleCoffre> {
   const cle = cleCoffre();
   if (cle !== null) return cle;
   if ((await chiffresExistants(x)) > 0)
-    throw new CleCoffreIndisponible(
-      "clé du coffre absente alors que des secrets existent : restaurer /etc/elpis/vault.key",
-    );
+    throw new CleCoffreIndisponible("vault key missing while secrets exist: restore /etc/elpis/vault.key");
   return chargerCleCoffre();
 }
 
@@ -85,7 +83,7 @@ async function cleExigee(x: Executeur): Promise<CleCoffre> {
     return await clePourChiffrer(x);
   } catch (e) {
     if (!(e instanceof CleCoffreIndisponible)) throw e;
-    throw new Error(`clé du coffre indisponible (./elpis doctor) : ${e.message}`, { cause: e });
+    throw new Error(`vault key unavailable (./elpis doctor): ${e.message}`, { cause: e });
   }
 }
 
@@ -109,7 +107,7 @@ function champsRepris(s: SecretARanger, genre: GenreSecret) {
 
 /** Secret repris rangé comme `creerSecret` le crée (actif, version 1, AAD de `secretAad` liée aux colonnes enregistrées), politique donnée complétée par les défauts, `vault.secret.created` journalisé après la validation ; refusé par les règles du coffre : `null`, rien d'écrit ; clé indisponible : erreur explicite. */
 async function insererSecretRepris(x: Executeur, s: SecretARanger): Promise<number | null> {
-  if (!isSecretKind(s.genre)) throw new Error(`genre de secret inconnu : ${s.genre}`);
+  if (!isSecretKind(s.genre)) throw new Error(`unknown secret kind: ${s.genre}`);
   const genre = s.genre;
   const politique = mergePolicy(
     POLITIQUE_SECRET_DEFAUT,
@@ -201,15 +199,16 @@ async function reprendreReecritures(x: Executeur): Promise<BilanReprise> {
     if (coffre.erreur !== null) {
       b.restantes += 1;
       b.avertissements.push(
-        `connecteur LLM #${id} : clé réécrite par une version antérieure, gardée tant que celle du coffre est illisible (${coffre.erreur})`,
+        `LLM connector #${id}: key rewritten by an earlier version, kept while the vault's is unreadable ` +
+          `(${coffre.erreur})`,
       );
       continue;
     }
     const ancienne = cleHeritee(String(row["api_key_enc"]), row["key_scheme"], FERNET_SANS_CREATION);
     if (!("clair" in ancienne) || ancienne.clair !== coffre.cle)
       b.avertissements.push(
-        `connecteur LLM #${id} : clé réécrite par une version antérieure (retour en arrière non pris en charge), ` +
-          "différente de celle du coffre ou illisible : celle du coffre est gardée, l'autre effacée",
+        `LLM connector #${id}: key rewritten by an earlier version (going back is not supported), ` +
+          "different from the vault's or unreadable: the vault's is kept, the other erased",
       );
     await x.run("UPDATE llm_connectors SET api_key_enc = '', key_scheme = ? WHERE id = ?", [
       SCHEMA_COFFRE,
@@ -230,9 +229,7 @@ async function retirerCleImagesHeritee(base: Base, log: Journal): Promise<void> 
       coffre = dechiffrerLigne(l);
     } catch (e) {
       if (!(e instanceof ErreurSecret)) throw e;
-      log.warn(
-        `coffre : clé du moteur d'images illisible dans le coffre (${e.code}), celle de config.json est gardée`,
-      );
+      log.warn(`vault: image engine key unreadable in the vault (${e.code}), the one in config.json is kept`);
       return;
     }
     const ancienne = ouvrirSceauImages(enc, FERNET_SANS_CREATION);
@@ -242,14 +239,15 @@ async function retirerCleImagesHeritee(base: Base, log: Journal): Promise<void> 
       !listOrigins(porteeDe(l)).includes(ancienne.origine)
     )
       log.warn(
-        "coffre : clé du moteur d'images de config.json (version antérieure ? retour en arrière non pris en charge) " +
-          "différente de celle du coffre ou illisible : celle du coffre est gardée, l'autre retirée",
+        "vault: image engine key of config.json (earlier version? going back is not supported) different " +
+          "from the vault's or unreadable: the vault's is kept, the other removed",
       );
   }
   const fichiers = await retirerCleHeritee();
   if (fichiers.length)
     log.info(
-      `coffre : ancienne clé du moteur d'images (image.api_key_enc) retirée de ${fichiers.map((f) => basename(f)).join(", ")}`,
+      "vault: legacy image engine key (image.api_key_enc) removed from " +
+        `${fichiers.map((f) => basename(f)).join(", ")}`,
     );
 }
 
@@ -277,15 +275,15 @@ export async function reprendreAuDemarrage(base: Base, rapport: InitReport, log:
         ]),
       );
       for (const b of bilans) {
-        for (const i of b.infos) log.info(`coffre : ${i}`);
-        for (const a of b.avertissements) log.warn(`coffre : ${a}`);
+        for (const i of b.infos) log.info(`vault: ${i}`);
+        for (const a of b.avertissements) log.warn(`vault: ${a}`);
       }
       if ((await clesRestantes(base)) < avant) effacees.push("llm_connectors");
     }
     if (groupeDonnees() === null) await retirerCleImagesHeritee(base, log);
   } catch (e) {
     log.warn(
-      `coffre : reprise des anciennes clés reportée au prochain démarrage (${e instanceof Error ? e.message : String(e)})`,
+      `vault: migration of the legacy keys postponed to the next startup (${e instanceof Error ? e.message : String(e)})`,
     );
   }
   return effacees;
@@ -299,7 +297,7 @@ export async function retirerCleImagesParLaConsole(base: Base, log: Journal): Pr
       await retirerCleImagesHeritee(base, log);
   } catch (e) {
     log.warn(
-      `coffre : ancienne clé du moteur d'images retirée au prochain démarrage de la console (${e instanceof Error ? e.message : String(e)})`,
+      `vault: legacy image engine key removal postponed to the console's next startup (${e instanceof Error ? e.message : String(e)})`,
     );
   }
 }

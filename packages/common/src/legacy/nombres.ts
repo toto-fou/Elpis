@@ -40,7 +40,7 @@ export function fixePy(x: number, n: number): string {
 
 /** `round(x)` de Python : entier, moitié au pair (jamais `-0`). */
 export function arrondiEntierPy(x: number): number {
-  if (!Number.isFinite(x)) throw new RangeError(`impossible d'arrondir ${x} en entier`);
+  if (!Number.isFinite(x)) throw new RangeError(`${x} cannot be rounded to an integer`);
   const entier = Number(entierArrondi(Math.abs(x), 0));
   return x < 0 && entier !== 0 ? -entier : entier;
 }

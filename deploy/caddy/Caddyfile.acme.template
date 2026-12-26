@@ -1,15 +1,15 @@
 # =====================================================================
-#  Caddyfile — frontal TLS Elpis avec un NOM DE DOMAINE public
+#  Caddyfile — Elpis TLS front end with a public DOMAIN NAME
 #
-#  Écrit par « ./elpis configure » (HTTPS = domaine public) : __DOMAIN__
-#  est remplacé par le domaine saisi. Caddy obtient et renouvelle seul le
-#  certificat Let's Encrypt ; les ports 80 et 443 doivent être joignables
-#  depuis internet (défi HTTP-01).
+#  Written by "./elpis configure" (HTTPS = public domain): __DOMAIN__
+#  is replaced by the domain entered. Caddy gets and renews the
+#  Let's Encrypt certificate by itself; ports 80 and 443 must be
+#  reachable from the internet (HTTP-01 challenge).
 #
-#  Mêmes ports que Caddyfile.template (config.json › security.https) :
+#  Same ports as Caddyfile.template (config.json › security.https):
 #  443 = application, 8443 = administration.
-#  admin off : tout changement de configuration passe par un redémarrage de Caddy.
-#  Même compression que Caddyfile.template (voir son en-tête).
+#  admin off: any configuration change goes through a Caddy restart.
+#  Same compression as Caddyfile.template (see its header).
 # =====================================================================
 {
 	admin off

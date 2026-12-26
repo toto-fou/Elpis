@@ -64,9 +64,9 @@ export const TYPES_CONTROLE: ReadonlySet<string> = new Set([
 /** Ce que l'admin peut publier dans main : le contrôle, la bannière de redémarrage et ses notifications, rien d'autre. */
 export const TYPES_ADMIN: ReadonlySet<string> = new Set([...TYPES_CONTROLE, "restart", "notification"]);
 
-const NOTIFICATION_INVALIDE = "Événement invalide : notification mal formée.";
-const TYPE_REQUIRED = "Événement invalide : champ « type » requis.";
-const INVALID_ACCOUNT_ID = "Événement invalide : champ « uid » entier attendu.";
+const NOTIFICATION_INVALIDE = "Invalid event: malformed notification.";
+const TYPE_REQUIRED = "Invalid event: the type field is required.";
+const INVALID_ACCOUNT_ID = "Invalid event: the uid field must be an integer.";
 /** The account of a revocation or a suspension: a whole number, or null (or absent) for every account. */
 const accountEventSchema = z.object({ uid: z.int().nullable().optional() });
 const CHAMPS_NOTIFICATION: Readonly<Record<string, (v: unknown) => boolean>> = {
@@ -123,7 +123,7 @@ function signalerOuverture(ctx: ContexteRoutes, chemin: string): void {
   try {
     ctx.surOuvertureFlux?.();
   } catch (e) {
-    ctx.journal?.warn({ err: e }, `${chemin} : crochet d'ouverture en échec`);
+    ctx.journal?.warn({ err: e }, `${chemin}: open hook failed`);
   }
 }
 
@@ -155,8 +155,7 @@ function routesMain(ctx: ContexteRoutes, main: ContexteMain): DefinitionRoute[] 
         if (!estDict(message) || typeof message["type"] !== "string" || message["type"] === "")
           throw new HttpError(400, TYPE_REQUIRED);
         const type = message["type"];
-        if (!TYPES_ADMIN.has(type))
-          throw new HttpError(400, `Type d'événement refusé sur ce canal : ${type}`);
+        if (!TYPES_ADMIN.has(type)) throw new HttpError(400, `Event type refused on this channel: ${type}`);
         if (
           (type === "session_revoked" || type === "account_suspended") &&
           !accountEventSchema.safeParse(message).success

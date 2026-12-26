@@ -33,7 +33,7 @@ export async function checkBundle(print: (line: string) => void): Promise<number
   try {
     const load = createRequire(import.meta.url);
     const code = await ptyCode();
-    if (code !== 0) throw new Error(`PTY de contrôle sorti en ${code}`);
+    if (code !== 0) throw new Error(`test PTY exited with ${code}`);
     const Database = load("better-sqlite3") as new (file: string) => {
       prepare(sql: string): { get(): unknown };
       close(): void;
@@ -46,14 +46,14 @@ export async function checkBundle(print: (line: string) => void): Promise<number
       `node-pty ${version("node-pty")}, better-sqlite3 ${version("better-sqlite3")}, SQLite ${sqlite} (${target}, Node ${process.version})`,
     );
   } catch (e) {
-    print(`module natif inutilisable pour ${target} : ${message(e)}`);
+    print(`native module unusable for ${target}: ${message(e)}`);
     return 1;
   }
   try {
     await writeDocument();
     return 0;
   } catch (e) {
-    print(`moteur Office inutilisable : ${message(e)}`);
+    print(`Office engine unusable: ${message(e)}`);
     return 1;
   }
 }

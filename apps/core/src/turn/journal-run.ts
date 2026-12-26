@@ -264,7 +264,8 @@ export class RunJournal {
       this.preparer();
     } catch (e) {
       log.warn(
-        `[run_journal] ouverture impossible (${String(e instanceof Error ? e.message : e).slice(0, 160)}) — reprise de l'affichage indisponible pour ce tour`,
+        `[run_journal] opening failed (${String(e instanceof Error ? e.message : e).slice(0, 160)}) — ` +
+          "display resume unavailable for this turn",
       );
       return false;
     }
@@ -280,7 +281,7 @@ export class RunJournal {
       dernierBalayage = maintenant;
       bestEffort("[run-journal] sweep", () => sweep());
     }
-    if (!baseOk(true)) throw new Error(`${runDir()} n'est pas privé à ce compte`);
+    if (!baseOk(true)) throw new Error(`${runDir()} is not private to this account`);
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     bestEffort("[run-journal] directory permissions", () => chmodSync(this.dir, 0o700));
     for (const nom of readdirSync(this.dir)) {

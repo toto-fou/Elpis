@@ -65,7 +65,8 @@ export function installerCors(
 ): () => void {
   if (origines.length === 0) {
     journal.info(
-      "CORS désactivé (app.cors_origins absent ou vide dans config.json). Les requêtes cross-origin seront bloquées par le navigateur.",
+      "CORS turned off (app.cors_origins missing or empty in config.json). Cross-origin requests will " +
+        "be blocked by the browser.",
     );
     return () => undefined;
   }
@@ -89,7 +90,7 @@ export function installerCors(
   });
   if (!app.hasDecorator(PREPARATIONS_FLUX)) app.decorate(PREPARATIONS_FLUX, [] as PreparationFlux[]);
   app.getDecorator<PreparationFlux[]>(PREPARATIONS_FLUX).push(simple);
-  journal.info(`CORS activé pour ${origines.length} origine(s) : ${origines.join(", ")}`);
+  journal.info(`CORS turned on for ${origines.length} origin(s): ${origines.join(", ")}`);
 
   return () => {
     app.addHook("onRequest", async (requete, reponse) => {

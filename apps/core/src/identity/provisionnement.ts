@@ -231,7 +231,7 @@ export async function resoudreIdentite(
     });
   if (effets.suspendre !== null)
     couperAcces(dep, effets.suspendre, { revoquerAcces: false }).catch((e: unknown) =>
-      dep.journal.error({ err: e }, "[auth] coupure d'accès du compte sorti du groupe échouée"),
+      dep.journal.error({ err: e }, "[auth] access cut of the account removed from the group failed"),
     );
   if (effets.rattache !== null) await revoquerFlux(dep, effets.rattache);
   return r;

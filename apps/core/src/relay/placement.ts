@@ -57,7 +57,7 @@ export async function hostForUser(
     try {
       await assign(uid, choisi);
     } catch (e) {
-      journal("placement").warn({ err: e }, `affectation de ${uid} → ${choisi} non persistée`);
+      journal("placement").warn({ err: e }, `assignment of ${uid} → ${choisi} not saved`);
     }
   }
   return choisi;

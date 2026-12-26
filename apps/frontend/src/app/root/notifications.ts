@@ -12,11 +12,13 @@ import {
 } from "@elpis/contracts";
 
 import { captureSession } from "../../features/auth/session-guard";
+import { runReason } from "../../features/routines/run-log";
 import type { HttpClient } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/result";
 import { serverNowSeconds } from "../../platform/clock";
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import type { ToastOptions } from "./chrome";
 
@@ -59,8 +61,26 @@ export function notifTimeAgo(ts: number | null | undefined, _tick?: number): str
   return formatNumber(Math.floor(s / 86400), { style: "unit", unit: "day" });
 }
 
+/** Sentence of the notifications the server sends as a kind and a subject (`title`: the routine's name). */
+const SENTENCES: Readonly<Record<string, TextKey>> = {
+  routine_done: "notifications:routine_done",
+  routine_failed: "notifications:routine_failed",
+  account_recheck: "notifications:account_recheck.title",
+};
+
+export function notifTitle(n: Pick<Notification, "kind" | "title">): string {
+  const key = SENTENCES[n.kind];
+  return key ? t(key, { name: n.title }) : n.title;
+}
+
+export function notifBody(n: { kind: string; body?: string | undefined }): string {
+  if (n.kind === "account_recheck") return t("notifications:account_recheck.body");
+  return n.kind === "routine_failed" ? runReason(n.body) : n.body || "";
+}
+
 export function notifIcon(kind: string): string {
   switch (kind) {
+    case "routine_failed":
     case "routine_error":
     case "scenario_failed":
     case "tool_error":
@@ -233,7 +253,7 @@ export function createNotifications(dep: NotificationsDeps) {
     };
     dep.showToast(t("shell:notifications.cleared", { count: before.list.length }), "success", {
       duration: 6000,
-      actionLabel: t("common:actions.cancel"),
+      actionLabel: t("common:actions.undo"),
       onAction: () => {
         undone = true;
         if (!sessionAlive()) return;
@@ -325,8 +345,8 @@ export function createNotifications(dep: NotificationsDeps) {
     try {
       if (Notification.permission !== "granted") return;
       if (document.visibilityState !== "hidden") return;
-      const osn = new Notification(n.title || t("shell:notifications.default_title"), {
-        body: n.body || "",
+      const osn = new Notification(notifTitle(n) || t("shell:notifications.default_title"), {
+        body: notifBody(n),
         tag: "elpis-notif-" + String(n.id),
       });
       osn.onclick = () => {
@@ -388,10 +408,11 @@ export function createNotifications(dep: NotificationsDeps) {
       void settleUnread();
       return;
     }
-    if (notif?.title) dep.announce(t("shell:notifications.new_announce", { title: notif.title }));
+    const title = notif ? notifTitle(notif) : "";
+    if (title) dep.announce(t("shell:notifications.new_announce", { title }));
     if (notif) {
       dep.showToast(
-        notif.title || t("shell:notifications.new_title"),
+        title || t("shell:notifications.new_title"),
         /error|failed/.test(notif.kind) ? "error" : "success",
         {
           actionLabel: t("shell:notifications.view"),
@@ -532,6 +553,8 @@ export function createNotifications(dep: NotificationsDeps) {
     openRoutine,
     toggleNotifReadState,
     notifTimeAgo,
+    notifTitle,
+    notifBody,
     notifIcon,
     isNotifNew,
     notifyOSEnabled,

@@ -137,16 +137,9 @@ export function resumeSkill(s: SkillSpec): Dict {
 
 // ── Écritures ────────────────────────────────────────────────────────────
 
-/** Erreur métier d'écriture (message destiné à l'agent ou à l'UI). */
+/** Refused write of a skill: the sentence read by the agent and shown by the interface. */
 export class SkillSaveError extends Error {
   override name = "SkillSaveError";
-  /** Texte anglais pour le modèle (outils) ; `message` reste le français des routes de l'interface. */
-  readonly en: string;
-
-  constructor(message: string, en?: string) {
-    super(message);
-    this.en = en ?? message;
-  }
 }
 
 /** Import refusé : dossiers-skills cibles déjà présents sans `overwrite` (409 côté route). */
@@ -155,12 +148,7 @@ export class SkillExistsError extends SkillSaveError {
   readonly names: string[];
 
   constructor(names: readonly string[]) {
-    super(
-      names.length === 1
-        ? `skill existe déjà : ${names[0] ?? ""}`
-        : `skills existent déjà : ${names.join(", ")}`,
-      `already in the skills: ${names.join(", ")}`,
-    );
+    super(`already in the skills: ${names.join(", ")}`);
     this.names = [...names];
   }
 }
@@ -201,11 +189,7 @@ export function preparerChamps(
   tags: unknown,
 ): [string, string, string, string[]] {
   const slug = slugifyName(cutName(name || ""));
-  if (!slug)
-    throw new SkillSaveError(
-      "name invalide (vide après normalisation)",
-      "invalid name (empty after normalisation)",
-    );
+  if (!slug) throw new SkillSaveError("invalid name (empty after normalization)");
   const d = (description || "").trim();
   return [slug, d && verifierTexte("description", d), verifierTexte("body", body || ""), assainirTags(tags)];
 }
@@ -213,16 +197,11 @@ export function preparerChamps(
 const TEXTES = {
   description: {
     max: DESC_MAX,
-    vide: [
-      "description requise (une phrase : ce que fait le skill et quand l'utiliser)",
-      "description required: one sentence saying what the skill does and when to use it",
-    ],
-    long: ["description trop longue", "description too long"],
+    missing: "description required: one sentence saying what the skill does and when to use it",
   },
   body: {
     max: MAX_BODY_LEN,
-    vide: ["body requis (la procédure ne peut pas être vide)", "body required: the procedure itself"],
-    long: ["body trop long", "body too long"],
+    missing: "body required: the procedure itself",
   },
 } as const;
 
@@ -230,22 +209,13 @@ const TEXTES = {
 export function verifierTexte(quoi: keyof typeof TEXTES, v: string): string {
   const t = v.trim();
   const r = TEXTES[quoi];
-  if (!t) throw new SkillSaveError(r.vide[0], r.vide[1]);
-  if (!t.isWellFormed())
-    throw new SkillSaveError(`${quoi} : texte non UTF-8`, `${quoi} is not valid UTF-8 text (lone surrogate)`);
-  if (t.length > r.max)
-    throw new SkillSaveError(
-      `${r.long[0]} (${t.length} > ${r.max} caractères)`,
-      `${r.long[1]} (${t.length} > ${r.max} characters)`,
-    );
+  if (!t) throw new SkillSaveError(r.missing);
+  if (!t.isWellFormed()) throw new SkillSaveError(`${quoi} is not valid UTF-8 text (lone surrogate)`);
+  if (t.length > r.max) throw new SkillSaveError(`${quoi} too long (${t.length} > ${r.max} characters)`);
   if (quoi === "description" && /[<>]/u.test(t))
-    throw new SkillSaveError(
-      "description : ni chevrons ni tags XML",
-      "description must not contain < or > (no XML tags)",
-    );
+    throw new SkillSaveError("description must not contain < or > (no XML tags)");
   if (quoi === "description" && parseValue(t) !== t)
     throw new SkillSaveError(
-      "description : texte simple attendu (ni entre guillemets, ni true/false/null, nombre, [..] ou {..})",
       "description must read as plain text: not quoted, not true/false/null, a number, [..] or {..}",
     );
   return t;
@@ -253,11 +223,7 @@ export function verifierTexte(quoi: keyof typeof TEXTES, v: string): string {
 
 /** `t` when it is well-formed (writable as UTF-8), refused otherwise. */
 function bienForme(t: string): string {
-  if (!t.isWellFormed())
-    throw new SkillSaveError(
-      "texte non UTF-8 (surrogate isolé)",
-      "a field is not valid UTF-8 text (lone surrogate)",
-    );
+  if (!t.isWellFormed()) throw new SkillSaveError("a field is not valid UTF-8 text (lone surrogate)");
   return t;
 }
 
@@ -563,10 +529,7 @@ async function enregistrerEntree(
   const [slug, desc, corps, etiquettes] = preparerChamps(name, description, body, tags);
   const domaineSlug = domain ? slugifyName(domain) : "";
   if (o.interdireApprises && (slug === "learned" || domaineSlug === "learned"))
-    throw new SkillSaveError(
-      "'learned' est réservé (SAS de curation) — choisis un autre name/domaine",
-      "'learned' is reserved (curation staging area): choose another name/domain",
-    );
+    throw new SkillSaveError("'learned' is reserved (curation staging area): choose another name/domain");
   const exclusions = o.exclureApprises ? ["learned"] : [];
   const finir = async (dest: string): Promise<string> => {
     await purgerEntreesSlug(racine, slug, dest, o.exclureApprises);
@@ -579,25 +542,16 @@ async function enregistrerEntree(
       const ancien = await trouverEntree(racine, source, o.prevName, exclusions);
       const pris = ancien ? await trouverEntree(racine, source, slug, exclusions) : null;
       if (pris && pris.id !== ancien?.id)
-        throw new SkillSaveError(
-          `'${slug}' existe déjà ailleurs — renommage refusé`,
-          `'${slug}' already exists elsewhere: rename refused`,
-        );
+        throw new SkillSaveError(`'${slug}' already exists elsewhere: rename refused`);
       if (ancien?.skillDir) {
         const nouveau = path.posix.join(path.posix.dirname(ancien.skillDir), slug);
         if (await existe(nouveau))
-          throw new SkillSaveError(
-            `'${slug}' existe déjà à cet emplacement — renommage refusé`,
-            `'${slug}' already exists at this location: rename refused`,
-          );
+          throw new SkillSaveError(`'${slug}' already exists at this location: rename refused`);
         try {
           await rename(ancien.skillDir, nouveau);
         } catch (e) {
           if (!estErreurOs(e)) throw e;
-          throw new SkillSaveError(
-            `renommage du dossier impossible : ${messageOs(e, ancien.skillDir, nouveau)}`,
-            `cannot rename the folder: ${messageOs(e, ancien.skillDir, nouveau)}`,
-          );
+          throw new SkillSaveError(`cannot rename the folder: ${messageOs(e, ancien.skillDir, nouveau)}`);
         }
         const dest = path.posix.join(nouveau, "SKILL.md");
         await majSkillMd(dest, slug, desc, corps, etiquettes, ancien.depth === 0 ? domaineSlug : null);
@@ -628,7 +582,6 @@ async function enregistrerEntree(
     for (const p of await rglob(dossier, (n) => n.endsWith(".md")))
       if ((await estFichier(p)) && nomDe(p) !== "SKILL.md")
         throw new SkillSaveError(
-          `un dossier '${slug}' existe déjà et contient des skills mono-fichier — choisis un autre name (ou migre d'abord ce dossier en package)`,
           `a folder '${slug}' already exists and holds single-file skills: choose another name (or first migrate that folder to a package)`,
         );
   const dest = path.posix.join(dossier, "SKILL.md");
@@ -658,7 +611,6 @@ export async function saveLearnedSkill(
   const dest = await writeLock.avec(async () => {
     if (await globalNameExists(slug))
       throw new SkillSaveError(
-        `un skill global '${slug}' existe déjà — édite-le directement ou choisis un autre name (les learned ne peuvent pas masquer un skill curé)`,
         `a global skill '${slug}' already exists: edit it directly or choose another name (learned skills cannot shadow a curated skill)`,
       );
     return enregistrerEntree(learnedSkillsRoot(), "learned", slug, desc, corps, etiquettes, domain, {
@@ -673,23 +625,25 @@ export async function saveLearnedSkill(
 /** Moves a learned skill into the instance library (file or whole folder, domain subfolder kept); returns the moved path. */
 export async function promoteLearnedSkill(name: string): Promise<string> {
   const slug = slugifyName(name);
-  if (!slug) throw new SkillSaveError("name invalide");
+  if (!slug) throw new SkillSaveError("invalid name");
   const dest = await writeLock.avec(async () => {
     const spec = await findLearnedEntry(name);
-    if (spec === null) throw new SkillSaveError(`skill learned introuvable : ${slug}`);
+    if (spec === null) throw new SkillSaveError(`learned skill not found: ${slug}`);
     if (spec.depth > 0)
       throw new SkillSaveError(
-        `'${spec.id}' est un sous-skill — promeus son package racine ('${spec.id.split("/")[0] ?? ""}')`,
+        `'${spec.id}' is a subskill — promote its root package ('${spec.id.split("/")[0] ?? ""}')`,
       );
     if (await globalNameExists(spec.name))
-      throw new SkillSaveError(`un skill global '${spec.name}' existe déjà — résous le conflit à la main`);
+      throw new SkillSaveError(`a global skill '${spec.name}' already exists — resolve the conflict by hand`);
     const src = spec.skillDir ?? spec.path ?? "";
     const rel = partiesRelatives(src, learnedSkillsRoot());
-    if (rel === null) throw new SkillSaveError(`'${spec.id}' est hors du dossier des skills appris`);
+    if (rel === null) throw new SkillSaveError(`'${spec.id}' is outside the learned skills folder`);
     const relatif = rel.join("/") || ".";
     const cible = path.posix.join(globalSkillsRoot(), relatif);
     if (await existe(cible))
-      throw new SkillSaveError(`'${relatif}' existe déjà côté global — résous le conflit à la main`);
+      throw new SkillSaveError(
+        `'${relatif}' already exists on the global side — resolve the conflict by hand`,
+      );
     await mkdir(path.posix.dirname(cible), { recursive: true });
     await rename(src, cible);
     return cible;
@@ -774,10 +728,7 @@ export async function deleteGlobalSkill(name: string): Promise<boolean> {
   const supprime = await writeLock.avec(async () => {
     if (await supprimerEntreesSlug(globalSkillsRoot(), "global", name, true)) return true;
     if ((await findShippedEntry(name)) === null) return false;
-    throw new SkillSaveError(
-      "skill livré avec l'application : il ne peut pas être supprimé",
-      "skill shipped with the application: it cannot be deleted",
-    );
+    throw new SkillSaveError("skill shipped with the application: it cannot be deleted");
   });
   if (supprime) log().info(`global skill deleted: ${name}`);
   return supprime;
@@ -801,10 +752,10 @@ export async function ensureUserSkillsStore(
           migre = true;
         }
       });
-      if (migre) log().info(`store perso migré hors sandbox : ${ancien} → ${store}`);
+      if (migre) log().info(`personal store migrated out of the sandbox: ${ancien} → ${store}`);
     }
   } catch (e) {
-    log().warn(`migration du store perso échouée (${store}) : ${texteErreur(e)}`);
+    log().warn(`personal store migration failed (${store}): ${texteErreur(e)}`);
   }
   if (migre && sandboxDir) await syncUserSkillsMirror(store, sandboxDir);
   return store;
@@ -830,7 +781,7 @@ export async function syncUserSkillsMirror(
     });
     return miroir;
   } catch (e) {
-    log().warn(`sync du miroir sandbox échoué (${miroir}) : ${texteErreur(e)}`);
+    log().warn(`sandbox mirror sync failed (${miroir}): ${texteErreur(e)}`);
     await rmtree(tmp, true);
     return null;
   }
@@ -843,7 +794,7 @@ export async function userSandboxRoot(uid: number | null): Promise<string | null
     const racine = await comptesSkills().racineSandbox(uid);
     return racine || null;
   } catch (e) {
-    log().debug(`sandbox du compte ${uid} inconnue : ${texteErreur(e)}`);
+    log().debug(`sandbox of account ${uid} unknown: ${texteErreur(e)}`);
     return null;
   }
 }
@@ -858,7 +809,7 @@ export async function userSkillsDir(uid: number | null): Promise<string | null> 
       await userSandboxRoot(uid),
     );
   } catch (e) {
-    log().debug(`magasin de skills du compte ${uid} introuvable : ${texteErreur(e)}`);
+    log().debug(`skills store of account ${uid} not found: ${texteErreur(e)}`);
     return null;
   }
 }
@@ -868,14 +819,14 @@ export async function syncUserMirror(uid: number | null): Promise<void> {
   try {
     await syncUserSkillsMirror(await userSkillsDir(uid), await userSandboxRoot(uid));
   } catch (e) {
-    log().debug(`miroir local non régénéré : ${texteErreur(e)}`);
+    log().debug(`local mirror not regenerated: ${texteErreur(e)}`);
   }
   if (uid === null) return;
   try {
     const dossier = await userSkillsDir(uid);
     if (dossier !== null) await pousserMiroir(uid, dossier);
   } catch (e) {
-    log().debug(`miroir non poussé : ${texteErreur(e)}`);
+    log().debug(`mirror not pushed: ${texteErreur(e)}`);
   }
 }
 
@@ -896,17 +847,13 @@ function cheminFichier(dossier: string, rel: string): string {
     !brut.isWellFormed() || brut.startsWith("/") || brut.includes("\0") || brut.length > 300 || !parts.length;
   if (invalide || parts.some((p) => p.startsWith(".") || Buffer.byteLength(p) > 255))
     throw new SkillSaveError(
-      `chemin invalide : ${rel}`,
       `invalid path '${rel}': relative to the skill folder (e.g. scripts/run.sh), no '..', no hidden segment`,
     );
   if (parts.at(-1)?.toLowerCase() === "skill.md")
-    throw new SkillSaveError(
-      "SKILL.md n'est pas un fichier groupé",
-      "SKILL.md is written from description and body, not as a file",
-    );
+    throw new SkillSaveError("SKILL.md is written from description and body, not as a file");
   const c = path.posix.join(dossier, ...parts);
   if (!realpathLenient(c).startsWith(`${realpathLenient(dossier)}/`))
-    throw new SkillSaveError("chemin hors du dossier du skill", `path outside the skill folder: ${rel}`);
+    throw new SkillSaveError(`path outside the skill folder: ${rel}`);
   return c;
 }
 
@@ -923,31 +870,28 @@ export async function preparerFichiers(
   const prets: [string, Buffer | null][] = [];
   for (const f of fichiers) {
     const cible = cheminFichier(dossier, f.path);
-    const refus = (fr: string, en: string): never => {
-      throw new SkillSaveError(`${fr} : ${f.path}`, en);
+    const refus = (reason: string): never => {
+      throw new SkillSaveError(reason);
     };
-    if (prets.some(([c]) => c === cible)) refus("fichier en double", `file '${f.path}' is listed twice`);
+    if (prets.some(([c]) => c === cible)) refus(`file '${f.path}' is listed twice`);
     const parts = path.posix.relative(dossier, cible).split("/");
     for (let k = 1; k < parts.length; k++) {
       const parent = path.posix.join(dossier, ...parts.slice(0, k));
       if (tailles.has(parent) || (await estFichier(parent)))
-        refus("sous un fichier", `'${f.path}' cannot go under the file '${parts.slice(0, k).join("/")}'`);
+        refus(`'${f.path}' cannot go under the file '${parts.slice(0, k).join("/")}'`);
     }
     if (f.content === null) {
       if (!tailles.delete(cible) && !(await estFichier(cible)))
-        refus("fichier absent", `no bundled file '${f.path}' to remove`);
+        refus(`no bundled file '${f.path}' to remove`);
       prets.push([cible, null]);
       continue;
     }
-    if (!f.content.isWellFormed()) refus("contenu non UTF-8", `file '${f.path}' is not valid UTF-8 text`);
+    if (!f.content.isWellFormed()) refus(`file '${f.path}' is not valid UTF-8 text`);
     if ((await estDossier(cible)) || [...tailles.keys()].some((p) => p.startsWith(`${cible}/`)))
-      refus("dossier existant", `'${f.path}' is a folder of the skill, not a file`);
+      refus(`'${f.path}' is a folder of the skill, not a file`);
     const donnees = Buffer.from(f.content, "utf8");
     if (donnees.length > SKILL_FILE_MAX_BYTES)
-      refus(
-        "fichier trop gros",
-        `file '${f.path}' too large (${donnees.length} > ${SKILL_FILE_MAX_BYTES} bytes)`,
-      );
+      refus(`file '${f.path}' too large (${donnees.length} > ${SKILL_FILE_MAX_BYTES} bytes)`);
     if (tailles.get(cible) === donnees.length && (await readFile(cible)).equals(donnees)) continue;
     tailles.set(cible, donnees.length);
     prets.push([cible, donnees]);
@@ -958,7 +902,6 @@ export async function preparerFichiers(
     (tailles.size >= SKILL_ZIP_MAX_FILES || total > SKILL_ZIP_MAX_UNCOMPRESSED)
   )
     throw new SkillSaveError(
-      "skill trop gros",
       `the skill would hold ${tailles.size} files of ${total} bytes: at most ${SKILL_ZIP_MAX_FILES - 1} files and ${SKILL_ZIP_MAX_UNCOMPRESSED} bytes besides SKILL.md`,
     );
   if (prets.length === 0) return null;
@@ -985,7 +928,7 @@ export async function preparerReecriture(
   f: { description: string; body: string; tags: readonly string[]; domain: string },
 ): Promise<((vers?: string) => Promise<void>) | null> {
   const fichier = spec.path;
-  if (fichier === null) throw new SkillSaveError("skill sans fichier", `skill '${spec.id}' has no file`);
+  if (fichier === null) throw new SkillSaveError(`skill '${spec.id}' has no file`);
   const ancien = await lireSkillMd(fichier);
   const texte = texteSkillMd(
     ancien,
@@ -1017,21 +960,16 @@ export async function creerSkillPerso(
   const slug = slugifyName(nom);
   if (!slug || nom.includes("/") || [...nom].length > MAX_NAME_LEN)
     throw new SkillSaveError(
-      `name invalide : ${nom}`,
       `invalid name '${nom}': lowercase letters, digits and hyphens, ${MAX_NAME_LEN} characters at most, no '/' (the domain goes in domain), e.g. 'deploy-staging'`,
     );
   const domaine = f.domain ? slugifyName(f.domain) : "";
   const parent = path.posix.join(store, domaine);
   if (domaine && (await existe(path.posix.join(parent, "SKILL.md"))))
-    throw new SkillSaveError(
-      `'${domaine}' est un skill`,
-      `'${domaine}' is a skill, not a domain: choose another domain`,
-    );
+    throw new SkillSaveError(`'${domaine}' is a skill, not a domain: choose another domain`);
   const dossier = path.posix.join(parent, slug);
   for (const pris of [dossier, `${dossier}.md`])
     if (await existe(pris))
       throw new SkillSaveError(
-        `emplacement pris : ${nomDe(pris)}`,
         `'${(partiesRelatives(pris, store) ?? []).join("/")}' is already in your skills (not as a skill of that name): choose another name`,
       );
   const fm: Frontmatter = new Map<string, ValeurFrontmatter>([
@@ -1058,7 +996,6 @@ export async function creerSkillPerso(
 export async function copierEnPerso(store: string, spec: SkillSpec): Promise<string> {
   if (spec.depth > 0 || spec.path === null)
     throw new SkillSaveError(
-      "sous-skill partagé",
       `'${spec.id}' is a sub-skill of a shared package: update the package '${spec.id.split("/")[0] ?? ""}' first`,
     );
   const domaine = path.posix.join(store, slugifyName(spec.domain));
@@ -1122,7 +1059,6 @@ async function zipSupprime(store: string, voulu: string): Promise<string | undef
   }
   if (zips.length > 1)
     throw new SkillSaveError(
-      `plusieurs versions gardées : ${zips.map(place).join(", ")}`,
       `several kept versions match '${voulu}': ${zips.map(place).join(", ")}; pass one of them`,
     );
   return zips[0];
@@ -1151,7 +1087,6 @@ export async function restaurerPrecedente(
   } catch (e) {
     if (!(e instanceof SkillSaveError)) throw e;
     throw new SkillSaveError(
-      e.message,
       e instanceof SkillExistsError
         ? `'${place}' is taken in your skills: move or delete what is there first`
         : `the kept version of '${place}' cannot be restored (damaged archive)`,
@@ -1210,7 +1145,7 @@ export async function exportSkillZip(spec: SkillSpec, fige = false): Promise<Buf
       texte = await readTextLf(spec.path);
     } catch (e) {
       if (!estErreurOs(e)) throw e;
-      throw new SkillSaveError(`lecture du skill échouée : ${messageOs(e, spec.path)}`);
+      throw new SkillSaveError(`skill read failed: ${messageOs(e, spec.path)}`);
     }
     entrees.push(
       figer({
@@ -1227,26 +1162,25 @@ export async function exportSkillZip(spec: SkillSpec, fige = false): Promise<Buf
 /** `_zip_safe_members` : refus du zip-slip et des dépassements ; cachés ignorés ; plusieurs racines admises. */
 function membresSurs(zf: ArchiveZip, maxFichiers: number, maxDecompresse: number): [string, MembreZip][] {
   const infos = zf.membres.filter((i) => !i.nom.endsWith("/"));
-  if (infos.length === 0) throw new SkillSaveError("archive vide");
+  if (infos.length === 0) throw new SkillSaveError("empty archive");
   if (infos.length > maxFichiers)
-    throw new SkillSaveError(`trop de fichiers (${infos.length} > ${maxFichiers})`);
+    throw new SkillSaveError(`too many files (${infos.length} > ${maxFichiers})`);
   if (infos.reduce((s, i) => s + Math.max(0, i.taille), 0) > maxDecompresse)
     throw new SkillSaveError(
-      `contenu décompressé trop volumineux (> ${Math.floor(maxDecompresse / 1048576)} Mo)`,
+      `uncompressed content too large (> ${Math.floor(maxDecompresse / 1048576)} MiB)`,
     );
   const membres: [string, MembreZip][] = [];
   for (const i of infos) {
     const arc = i.nom.replaceAll("\\", "/");
-    if (arc.includes("\0")) throw new SkillSaveError(`chemin d'archive invalide : ${JSON.stringify(arc)}`);
+    if (arc.includes("\0")) throw new SkillSaveError(`invalid archive path: ${JSON.stringify(arc)}`);
     const absolu = arc.startsWith("/");
     const parts = arc.split("/").filter((p) => p !== "" && p !== ".");
     if (parts.length === 0 && !absolu) continue;
-    if (absolu || parts.includes(".."))
-      throw new SkillSaveError(`chemin d'archive dangereux (zip-slip) : ${arc}`);
+    if (absolu || parts.includes("..")) throw new SkillSaveError(`dangerous archive path (zip-slip): ${arc}`);
     if (parts.some((p) => p.startsWith("."))) continue;
     membres.push([arc, i]);
   }
-  if (membres.length === 0) throw new SkillSaveError("archive sans fichier exploitable");
+  if (membres.length === 0) throw new SkillSaveError("archive has no usable file");
   return membres;
 }
 
@@ -1266,17 +1200,18 @@ export async function installSkillZip(
 ): Promise<string[]> {
   const source = options.source ?? "global";
   const bornes = options.limites ?? true;
-  if (octets.length === 0) throw new SkillSaveError("fichier .zip vide");
+  if (octets.length === 0) throw new SkillSaveError("empty .zip file");
   if (bornes && octets.length > SKILL_ZIP_MAX_BYTES)
     throw new SkillSaveError(
-      `archive trop volumineuse (${fixedText(octets.length / 1048576, 1)} Mo > ${fixedText(SKILL_ZIP_MAX_BYTES / 1048576, 0)} Mo)`,
+      `archive too large (${fixedText(octets.length / 1048576, 1)} MiB > ` +
+        `${fixedText(SKILL_ZIP_MAX_BYTES / 1048576, 0)} MiB)`,
     );
   let zf: ArchiveZip;
   try {
     zf = new ArchiveZip(octets);
   } catch (e) {
     if (e instanceof ErreurZip && e.type === "BadZipFile")
-      throw new SkillSaveError("fichier invalide : ce n'est pas une archive .zip");
+      throw new SkillSaveError("invalid file: not a .zip archive");
     throw e;
   }
   let membres = membresSurs(
@@ -1291,7 +1226,7 @@ export async function installSkillZip(
       return [parts.join("/"), info];
     });
     if (new Set(remappes.map(([a]) => a)).size !== remappes.length)
-      throw new SkillSaveError("plusieurs SKILL.md avec des casses différentes dans le même dossier");
+      throw new SkillSaveError("several SKILL.md with different letter cases in the same folder");
     membres = remappes;
   }
   const manifesteRacine = membres.find(([arc]) => arc === "SKILL.md")?.[1];
@@ -1307,15 +1242,15 @@ export async function installSkillZip(
   ].sort();
   if (dossiersSkills.length === 0)
     throw new SkillSaveError(
-      "aucun fichier SKILL.md trouvé — l'archive ou le dossier doit contenir un SKILL.md (à la racine ou dans un dossier de skill)",
+      "no SKILL.md file found — the archive or folder must contain a SKILL.md (at the root or in a skill folder)",
     );
   if (options.strict ?? true)
     for (const d of dossiersSkills) {
       const info = parArc.get(`${d}/SKILL.md`);
-      if (info === undefined) throw new SkillSaveError(`SKILL.md illisible : ${d}/SKILL.md`);
+      if (info === undefined) throw new SkillSaveError(`SKILL.md unreadable: ${d}/SKILL.md`);
       const [fm] = splitFrontmatter(UTF8_REMPLACEMENT.decode(zf.lire(info)));
       const errs = validateFrontmatter(fm, { dirName: d.split("/").at(-1) ?? "" });
-      if (errs.length > 0) throw new SkillSaveError(`${d}/SKILL.md non conforme : ${errs.join(" ; ")}`);
+      if (errs.length > 0) throw new SkillSaveError(`${d}/SKILL.md not compliant: ${errs.join("; ")}`);
     }
   const garder = membres.filter(([arc]) =>
     dossiersSkills.some((d) => arc === `${d}/SKILL.md` || arc.startsWith(`${d}/`)),
@@ -1326,7 +1261,7 @@ export async function installSkillZip(
     for (const r of [...new Set(dossiersSkills.map((d) => d.split("/")[0] ?? ""))].sort()) {
       const cible = realpathLenient(path.posix.join(racineReelle, r));
       if (path.posix.dirname(cible) !== racineReelle)
-        throw new SkillSaveError(`dossier de skill invalide : ${r} (chemin résolu hors de la bibliothèque)`);
+        throw new SkillSaveError(`invalid skill folder: ${r} (path resolved outside the library)`);
       cibles.push([r, cible]);
     }
     const existants: string[] = [];
@@ -1347,7 +1282,8 @@ export async function installSkillZip(
         }
       for (const [arc, info] of garder) {
         const sortie = realpathLenient(path.posix.join(racineReelle, arc));
-        if (!estSous(sortie, destRoot)) throw new SkillSaveError(`chemin d'extraction hors cible : ${arc}`);
+        if (!estSous(sortie, destRoot))
+          throw new SkillSaveError(`extraction path outside the target: ${arc}`);
         await mkdir(path.posix.dirname(sortie), { recursive: true });
         await writeFile(sortie, zf.lire(info));
       }

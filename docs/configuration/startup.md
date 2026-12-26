@@ -32,7 +32,7 @@ Without HTTPS, the listening address of main (8001) and admin (8002):
 Single rule: `apps/core/src/ecoute.ts` (core), read by
 `./elpis › _bind_default` for its startup message. Writers: `./elpis configure` ("Access"
 question on the Access page, `--listen local|lan`, `ELPIS_CFG_LISTEN`) and
-Admin console › System › HTTPS access › Listening (restarts the application;
+Admin console › Users & access › HTTPS access › Listening (restarts the application;
 "local" is accepted there only from the machine itself, so you do not
 cut off your own access). The raw editor does not rewrite it (`_OWNED_PATHS`).
 Reinstallation: the value in place (or its absence) is kept.

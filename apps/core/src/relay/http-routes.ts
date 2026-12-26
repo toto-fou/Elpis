@@ -114,7 +114,7 @@ export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
         acces: "service",
         traiter: async (req) => {
           const token = parseBody(req, introspectRequestSchema).token.trim();
-          if (!token) throw new HttpError(400, "token requis");
+          if (!token) throw new HttpError(400, "token required");
           const d = await resoudreJeton(dep.auth, token);
           if (!d) return { ok: false };
           const ident = await identityOf(dep, d.user_id);
@@ -132,7 +132,7 @@ export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
             query: { username: textParam().default(""), canonical: textParam().default("") },
           }).query;
           const name = (q.username || "").trim();
-          if (!name) throw new HttpError(400, "username requis");
+          if (!name) throw new HttpError(400, "username required");
           const row = await getUser(base, name);
           const id = row ? (row.id ?? null) : q.canonical === "1" ? await canonicalId(base, name) : null;
           if (id === null) return { ok: false };
@@ -148,13 +148,13 @@ export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
         traiter: async (req, rep) => {
           const { uid, username, identity } = await signedAccount(dep, req);
           const { remote_url } = parseParams(req, { query: { remote_url: textParam().default("") } }).query;
-          if (!remote_url) throw new HttpError(400, "remote_url requis");
+          if (!remote_url) throw new HttpError(400, "remote_url required");
           let cred: Awaited<ReturnType<typeof resolveGitCredential>> = null;
           try {
             cred = await resolveGitCredential(base, uid, remote_url, signedContext(uid, username, identity));
           } catch (e) {
             const name = e instanceof Error ? e.name : typeof e;
-            dep.journal.warn(`[internal] résolution d'identifiant git impossible : ${name}`);
+            dep.journal.warn(`[internal] git credential resolution failed: ${name}`);
           }
           rep.header("cache-control", "no-store");
           if (!cred) return { ok: true, credential: null };
@@ -200,12 +200,12 @@ export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
             context: signedContext(uid, username, identity),
             report: (e) =>
               dep.journal.warn(
-                `[internal] résolution d'identifiant git impossible : ${e instanceof Error ? e.name : typeof e}`,
+                `[internal] git credential resolution failed: ${e instanceof Error ? e.name : typeof e}`,
               ),
           });
           if (result["outcome"] === "error")
             dep.journal.warn(
-              `[git] PR non ouverte (user=${uid}) : ${typeof result["message"] === "string" ? result["message"] : ""}`,
+              `[git] PR not opened (user=${uid}): ${typeof result["message"] === "string" ? result["message"] : ""}`,
             );
           return { ok: true, result };
         },
@@ -246,7 +246,7 @@ export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
         acces: "service",
         traiter: async (req) => {
           const { user_id } = parseParams(req, { query: { user_id: intParam().default(0) } }).query;
-          if (!user_id) throw new HttpError(400, "user_id requis");
+          if (!user_id) throw new HttpError(400, "user_id required");
           // A database failure is not "no override": the host reads the 500 as an unknown quota.
           return { ok: true, quota_mb: (await readUserSettings(base, user_id)).sandbox_quota_mb };
         },
@@ -276,7 +276,7 @@ export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
             );
           } catch (e) {
             const name = e instanceof ErreurSecret ? e.code : e instanceof Error ? e.name : typeof e;
-            dep.journal.warn(`[internal] identifiant git non enregistré : ${name}`);
+            dep.journal.warn(`[internal] git credential not saved: ${name}`);
           }
           return {
             ok: true,
@@ -294,7 +294,7 @@ export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
         traiter: async (req) => {
           const { uid, username } = await signedAccount(dep, req);
           const data = base64Strict(parseBody(req, legacyCredentialsRequestSchema).data_b64);
-          if (data === null) throw new HttpError(400, "data_b64 requis");
+          if (data === null) throw new HttpError(400, "data_b64 required");
           let refusals = 0;
           // sandbox file the agent can edit: only for a host already registered by the account or an admin
           const n = await base.ecriture(() =>
@@ -311,12 +311,10 @@ export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
             ),
           );
           if (n > 0)
-            dep.journal.info(
-              `[git] ${n} connecteur(s) importé(s) depuis .git-credentials.json (user=${uid})`,
-            );
+            dep.journal.info(`[git] ${n} connector(s) imported from .git-credentials.json (user=${uid})`);
           if (refusals > 0)
             dep.journal.warn(
-              `[git] ${refusals} hôte(s) de .git-credentials.json sans connecteur enregistré : non importé(s) (user=${uid})`,
+              `[git] ${refusals} host(s) of .git-credentials.json without a registered connector: not imported (user=${uid})`,
             );
           return n < 0 ? { ok: false } : { ok: true, created: n, ...(refusals ? { refused: refusals } : {}) };
         },

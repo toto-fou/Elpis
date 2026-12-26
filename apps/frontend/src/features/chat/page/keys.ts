@@ -297,6 +297,8 @@ const BAR: Keys<BarDomain> = {
   notifNowTick: true,
   notifTimeAgo: true,
   notifIcon: true,
+  notifTitle: true,
+  notifBody: true,
   isNotifNew: true,
   openNotifItem: true,
   toggleNotifReadState: true,

@@ -18,6 +18,8 @@ export type Plotter = (task: {
   width: number;
   height: number;
   tokens: Readonly<Record<string, unknown>>;
+  /** Language of the file ("fr-FR"): the one of its numbers and of its months. */
+  language: string;
 }) => { svg: string } | { error: string };
 
 export interface Context {

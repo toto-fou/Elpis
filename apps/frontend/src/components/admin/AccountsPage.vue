@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/AccountsPage.vue — pages Comptes et Groupes. -->
+<!-- apps/frontend/src/components/admin/AccountsPage.vue — Accounts and Groups pages. -->
 <script setup lang="ts">
 import type { CompteConsole } from "@elpis/contracts";
 import { computed } from "vue";
@@ -9,6 +9,7 @@ import type { DisplayedGroup } from "../../features/admin/state";
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
+import { profileName } from "../../utils/network-profile";
 import GroupEditor from "./GroupEditor.vue";
 
 const adm = useAdminDomain();
@@ -316,7 +317,7 @@ function addToGroup(ev: Event): void {
                           : 'text-slate-700'
                       "
                     >
-                      {{ u.sandbox_used_mb || 0 }} /
+                      {{ formatNumber(u.sandbox_used_mb || 0) }} /
                       {{
                         u.sandbox_quota_mb > 0
                           ? t("admin:accounts.quota_mb", { mb: u.sandbox_quota_mb })
@@ -694,7 +695,7 @@ function addToGroup(ev: Event): void {
                             >
                               <option value="">{{ t("admin:accounts.user_choice") }}</option>
                               <option v-for="p in adm.usersNetProfiles" :key="p.id" :value="p.id">
-                                {{ t("admin:accounts.network.profile_forced", { name: p.name }) }}
+                                {{ t("admin:accounts.network.profile_forced", { name: profileName(p) }) }}
                               </option>
                             </select>
                           </div>

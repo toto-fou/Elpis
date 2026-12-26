@@ -66,7 +66,7 @@ async function exigerMontages(bruts: unknown): Promise<void> {
   const textes = bruts.filter((x): x is string => typeof x === "string").map((x) => x.trim());
   const v = await checkMounts(allowedRunArgs(textes.filter(Boolean)).allowed);
   if (v.refused.length > 0)
-    throw new HttpError(400, `extra_run_args : montage refusé : ${v.refused.join(", ")}`);
+    throw new HttpError(400, `extra_run_args: mount refused: ${v.refused.join(", ")}`);
 }
 
 /** Compte de la session admin, au nom duquel l'hôte d'outils est appelé. */
@@ -182,7 +182,7 @@ async function actionBac(
 ): Promise<Dict> {
   const uid = idCompte(req);
   const nom = await getUsernameById(dep.base, uid);
-  if (!nom) throw new HttpError(404, `User ${uid} introuvable`);
+  if (!nom) throw new HttpError(404, `User ${uid} not found`);
   chargerConfigBac();
   await actionConteneur({ id: uid, username: nom }, action);
   auditer(req, `admin.sandbox.${action}`, { target_user_id: uid, target_username: nom });
@@ -222,7 +222,7 @@ async function hotes(dep: DependancesAdminExecuteurs): Promise<Dict> {
 /** The requested host, trimmed; 404 for a host that is not declared. */
 function hoteDemande(req: FastifyRequest): string {
   const hostId = parseBody(req, schemaCorpsPlacement).host_id.trim();
-  if (!hotesDeclares().hotes.has(hostId)) throw new HttpError(404, `hôte inconnu : ${hostId}`);
+  if (!hotesDeclares().hotes.has(hostId)) throw new HttpError(404, `unknown host: ${hostId}`);
   return hostId;
 }
 
@@ -242,8 +242,8 @@ async function migrer(dep: DependancesAdminExecuteurs, req: FastifyRequest): Pro
     res = await migrateUser(uid, hostId, dep.synchroniserMiroir ?? syncUserMirror);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    dep.journal.warn(`[toolhosts] migration de ${uid} vers ${hostId} : ${safeSlice(message, 0, 300)}`);
-    throw new HttpError(502, `migration impossible : ${message}`);
+    dep.journal.warn(`[toolhosts] migration of ${uid} to ${hostId}: ${safeSlice(message, 0, 300)}`);
+    throw new HttpError(502, `migration impossible: ${message}`);
   }
   auditer(req, "admin.toolhosts.migrate", {
     user_id: uid,

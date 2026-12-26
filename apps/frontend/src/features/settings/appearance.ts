@@ -53,19 +53,18 @@ const skinListSchema = z.looseObject({
   default: z.unknown().optional(),
 });
 
-/** Names of the two built-in skins, shown when the server's list is missing (skin names are data, not translated). */
-const FALLBACK_SKIN_NAMES = { elpis: "Elpis", slate: "Ardoise" } as const;
+/** The two built-in skins offered when the server's list is missing. */
 const FALLBACK_SKINS: readonly SkinApp[] = [
   {
     id: "elpis",
-    label: FALLBACK_SKIN_NAMES.elpis,
+    label: "Elpis",
     desc: "",
     builtin: true,
     sw: ["#efe7da", "#f7f1e7", "#b88a3d"],
   },
   {
     id: "",
-    label: FALLBACK_SKIN_NAMES.slate,
+    label: "",
     desc: "",
     builtin: true,
     sw: ["#0f172a", "#f8fafc", "#2563eb"],

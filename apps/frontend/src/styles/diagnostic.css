@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* apps/frontend/src/styles/diagnostic.css — masquage avant montage (v-cloak) et fenêtre d'erreur de démarrage, communs au chat et à la console. */
+/* apps/frontend/src/styles/diagnostic.css — hidden until mounted (v-cloak) and window of a failed start, shared by the chat and the console. */
 [v-cloak] { display: none !important; }
 #vue-error-overlay { display: none; position: fixed; inset: 0; z-index: 99999; background: #f8fafc; justify-content: center; align-items: center; font-family: system-ui, sans-serif; }
 #vue-error-overlay.active { display: flex; }

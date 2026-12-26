@@ -44,13 +44,13 @@ export type Etat =
 /** `_etat_agent` : un refus sur le fichier n'est pas levé ; un lien sous /work est suivi ; `sha256` jusqu'à `shaMax` octets. */
 export async function etatAgent(agent: AgentClient, rel: string, shaMax: number): Promise<Etat> {
   const e = firstEntry(
-    await viaAgent("Lecture", () => agent.stat([rel], { hash: shaMax > 0, hashMax: Math.max(shaMax, 1) })),
+    await viaAgent("Read", () => agent.stat([rel], { hash: shaMax > 0, hashMax: Math.max(shaMax, 1) })),
   );
   if (e.kind === "missing") return { kind: "missing" };
   if (e.kind === "error") {
     if (e.error === "not_dir") return { kind: "not_dir" };
     if (e.error === "denied" || e.error === "io_error") return { kind: "unreadable" };
-    throw agentHttp(new AgentError(e.error, e.message), "Lecture");
+    throw agentHttp(new AgentError(e.error, e.message), "Read");
   }
   // A link that is broken or leads outside /work has no date or size: it is neither a file nor a folder.
   if (e.kind === "link") return { kind: "other", mtime: 0, size: 0 };
@@ -83,7 +83,7 @@ export async function binaireExistant(agent: AgentClient, rel: string): Promise<
     r = await agent.read(rel, { length: SNIFF_BYTES, maxBytes: SNIFF_BYTES });
   } catch (e) {
     if (!estErreurAgent(e)) throw e;
-    if (PANNES_AGENT.includes(e.code)) throw agentHttp(e, "Lecture");
+    if (PANNES_AGENT.includes(e.code)) throw agentHttp(e, "Read");
     return false;
   }
   return looksBinary(r.data);
@@ -135,7 +135,7 @@ export async function sousVerrouFichier<T>(chemin: string, f: () => Promise<T>):
   const v = await prendreVerrouEcriture(chemin);
   if (!v.obtenu && verrouillageActif()) {
     v.rendre();
-    throw new HttpError(409, "Fichier en cours d'écriture par l'assistant — réessayez dans un instant.");
+    throw new HttpError(409, "File being written by the assistant: try again in a moment.");
   }
   try {
     return await f();
@@ -168,7 +168,7 @@ export function entetesTelechargement(
 /** A folder zip downloaded from the sandbox: no byte cap (the quota bounds the sandbox), at most 500,000 files walked in 120 s. */
 export const ARCHIVE_MAX_FILES = 500_000;
 export const ARCHIVE_WALK_S = 120;
-export const ARCHIVE_TOO_MANY = "Plus de 500 000 fichiers : téléchargez le dossier par parties.";
+export const ARCHIVE_TOO_MANY = "Over 500,000 files: download the folder in parts.";
 
 /** `_ouvrir_archive` : archive de l'agent ouverte avant toute réponse ; bornes dépassées : 413 `trop`. */
 export async function ouvrirArchive(
@@ -191,7 +191,7 @@ async function* octetsArchive(flux: ArchiveAgent, nom: string, journal: Journal)
   try {
     for await (const x of flux) if (Buffer.isBuffer(x)) yield x;
   } catch (e) {
-    if (estErreurAgent(e)) journal.warn(`[sandbox] archive ${nom} interrompue : ${e.code}: ${e.message}`);
+    if (estErreurAgent(e)) journal.warn(`[sandbox] archive ${nom} interrupted: ${e.code}: ${e.message}`);
     throw e;
   } finally {
     await flux.fermer();

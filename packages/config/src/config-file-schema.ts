@@ -830,7 +830,7 @@ const voice = section({
   stt: section({
     ...voiceService,
     format: choice(["whisper.cpp", "openai", "llama-audio"], "whisper.cpp"),
-    language: text("fr"),
+    language: text(""),
     prompt: text(""),
     logprob_min: decimal(-1),
     max_upload_mb: failClosed(int(10), 1),

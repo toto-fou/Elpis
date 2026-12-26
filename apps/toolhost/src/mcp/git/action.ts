@@ -5,7 +5,7 @@ import { AgentError, overwriting, overwrittenBy, overwrittenByStash, untrackedIn
 import type { PullMode } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
-import { agentErrorText } from "../english";
+import { agentErrorText } from "../agent-errors";
 import { gitClone } from "./clone";
 import { branchName, SWITCH, tracking } from "../../git/branches";
 import { nulFields, splitWords } from "../../git/outputs";

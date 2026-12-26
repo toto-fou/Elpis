@@ -1,26 +1,26 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 # =====================================================================
-#  fetch_voices.sh — télécharge une voix Piper française.
+#  fetch_voices.sh — downloads a French Piper voice.
 #
-#    sudo bash deploy/voice/tts/fetch_voices.sh [VOIX ...]
+#    sudo bash deploy/voice/tts/fetch_voices.sh [VOICE ...]
 #
-#  Sans argument : fr_FR-siwis-medium (féminine, nette, 22 050 Hz).
-#  Autres : fr_FR-tom-medium (masculine, 44,1 kHz), fr_FR-upmc-medium
-#           (deux locuteurs), fr_FR-siwis-low (deux fois plus rapide),
-#           fr_FR-gilles-low, fr_FR-mls-medium, fr_FR-mls_1840-low.
+#  No argument: fr_FR-siwis-medium (female, clear, 22,050 Hz).
+#  Others: fr_FR-tom-medium (male, 44.1 kHz), fr_FR-upmc-medium
+#          (two speakers), fr_FR-siwis-low (twice as fast),
+#          fr_FR-gilles-low, fr_FR-mls-medium, fr_FR-mls_1840-low.
 #
-#  Une voix = DEUX fichiers (.onnx et .onnx.json). Tant que le .json manque,
-#  le service considère la voix comme absente — c'est voulu : une voix à
-#  moitié téléchargée ne doit jamais être proposée.
+#  A voice = TWO files (.onnx and .onnx.json). While the .json is missing,
+#  the service treats the voice as absent, on purpose: a half-downloaded
+#  voice must never be offered.
 # =====================================================================
 set -euo pipefail
 
 DEST="${DEST:-/opt/elpis-voice}"
-VOIX_DIR="$DEST/voices"
+VOICES_DIR="$DEST/voices"
 BASE="https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR"
 
-declare -A CHEMIN=(
+declare -A PATHS=(
     [fr_FR-siwis-medium]="siwis/medium"
     [fr_FR-siwis-low]="siwis/low"
     [fr_FR-upmc-medium]="upmc/medium"
@@ -30,30 +30,30 @@ declare -A CHEMIN=(
     [fr_FR-mls_1840-low]="mls_1840/low"
 )
 
-mkdir -p "$VOIX_DIR"
-VOIX=("$@")
-[ ${#VOIX[@]} -eq 0 ] && VOIX=("fr_FR-siwis-medium")
+mkdir -p "$VOICES_DIR"
+VOICES=("$@")
+[ ${#VOICES[@]} -eq 0 ] && VOICES=("fr_FR-siwis-medium")
 
-for nom in "${VOIX[@]}"; do
-    sous="${CHEMIN[$nom]:-}"
-    if [ -z "$sous" ]; then
-        echo "Voix inconnue : $nom" >&2
-        echo "Connues : ${!CHEMIN[*]}" >&2
+for name in "${VOICES[@]}"; do
+    subpath="${PATHS[$name]:-}"
+    if [ -z "$subpath" ]; then
+        echo "Unknown voice: $name" >&2
+        echo "Known: ${!PATHS[*]}" >&2
         exit 2
     fi
-    if [ -s "$VOIX_DIR/$nom.onnx" ] && [ -s "$VOIX_DIR/$nom.onnx.json" ]; then
-        echo "Déjà présente : $nom"
+    if [ -s "$VOICES_DIR/$name.onnx" ] && [ -s "$VOICES_DIR/$name.onnx.json" ]; then
+        echo "Already present: $name"
         continue
     fi
-    echo "--- $nom ---"
-    # Le .json d'abord : il est minuscule, et c'est lui qui rend la voix visible.
-    curl -fL --progress-bar -o "$VOIX_DIR/$nom.onnx.part"      "$BASE/$sous/$nom.onnx"
-    curl -fL --progress-bar -o "$VOIX_DIR/$nom.onnx.json.part" "$BASE/$sous/$nom.onnx.json"
-    mv "$VOIX_DIR/$nom.onnx.part"      "$VOIX_DIR/$nom.onnx"
-    mv "$VOIX_DIR/$nom.onnx.json.part" "$VOIX_DIR/$nom.onnx.json"
+    echo "--- $name ---"
+    # The .json is moved into place last: it is what makes the voice visible.
+    curl -fL --progress-bar -o "$VOICES_DIR/$name.onnx.part"      "$BASE/$subpath/$name.onnx"
+    curl -fL --progress-bar -o "$VOICES_DIR/$name.onnx.json.part" "$BASE/$subpath/$name.onnx.json"
+    mv "$VOICES_DIR/$name.onnx.part"      "$VOICES_DIR/$name.onnx"
+    mv "$VOICES_DIR/$name.onnx.json.part" "$VOICES_DIR/$name.onnx.json"
 done
 
-if id -u elpis >/dev/null 2>&1; then chown -R elpis:elpis "$VOIX_DIR" || echo "[warn] chown des voix en échec : droits à vérifier." >&2; fi
+if id -u elpis >/dev/null 2>&1; then chown -R elpis:elpis "$VOICES_DIR" || echo "[warn] chown of the voices failed: check the permissions." >&2; fi
 echo
-echo "Voix dans $VOIX_DIR :"
-ls -1 "$VOIX_DIR"/*.onnx 2>/dev/null | xargs -r -n1 basename
+echo "Voices in $VOICES_DIR:"
+ls -1 "$VOICES_DIR"/*.onnx 2>/dev/null | xargs -r -n1 basename

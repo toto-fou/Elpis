@@ -109,7 +109,7 @@ export async function plagesRefusees(
   if (protections.includes("lan")) for (const p of PLAGES_LOCALES) plages.add(p);
   if (protections.includes("host")) {
     const { adresses, diffusions } = releveHote(await machine());
-    if (adresses.length === 0) throw new Error("aucune adresse IPv4 de la machine relevée");
+    if (adresses.length === 0) throw new Error("no IPv4 address found for the machine");
     for (const ip of [...adresses, ...diffusions]) plages.add(`${ip}/32`);
     for (const p of DIFFUSIONS) plages.add(p);
   }

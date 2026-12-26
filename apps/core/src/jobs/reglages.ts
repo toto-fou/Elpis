@@ -45,7 +45,7 @@ const CLES = Object.keys(DEFAUTS_JOBS) as (keyof ReglagesJobs)[];
 
 /** Section validée pour config.json : entiers bornés, défaut pour une clé absente ; 400 hors bornes. */
 export function assainirReglagesJobs(brut: unknown): ReglagesJobs {
-  if (!estDict(brut)) throw new HttpError(400, "jobs doit être un objet");
+  if (!estDict(brut)) throw new HttpError(400, "jobs must be an object");
   const out: Record<string, number> = {};
   for (const cle of CLES) {
     const value = Object.hasOwn(brut, cle) ? brut[cle] : DEFAUTS_JOBS[cle];
@@ -56,9 +56,9 @@ export function assainirReglagesJobs(brut: unknown): ReglagesJobs {
           ? integerFromText(value, { zeroFraction: true })
           : undefined;
     if (v === undefined || !Number.isSafeInteger(v))
-      throw new HttpError(400, `jobs.${cle} doit être un entier`);
+      throw new HttpError(400, `jobs.${cle} must be an integer`);
     const [bas, haut] = BORNES_JOBS[cle];
-    if (v < bas || v > haut) throw new HttpError(400, `jobs.${cle} doit être entre ${bas} et ${haut}`);
+    if (v < bas || v > haut) throw new HttpError(400, `jobs.${cle} must be between ${bas} and ${haut}`);
     out[cle] = v;
   }
   return out as unknown as ReglagesJobs;

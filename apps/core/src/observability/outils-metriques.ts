@@ -74,7 +74,7 @@ export async function purgeToolCallMetrics(x: Executeur, retentionDays = 90): Pr
       Date.now() / 1000 - retentionDays * 86400,
     ]);
     const count = r.changes || 0;
-    if (count) log.info(`[maintenance] ${count} tool_call_metrics purgé(s) (>${retentionDays}j).`);
+    if (count) log.info(`[maintenance] ${count} tool_call_metrics purged (>${retentionDays}d).`);
     return count;
   } catch (e) {
     log.debug({ err: e }, "[maintenance] purge_tool_call_metrics failed (non-fatal)");

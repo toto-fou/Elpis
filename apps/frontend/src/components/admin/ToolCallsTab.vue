@@ -72,6 +72,7 @@ const tiles = computed(() => {
   ] as { label: TextKey; value: number; tint?: string; help?: TextKey; unit?: string }[];
 });
 const TOP_MAX = 50;
+const ONE_DECIMAL_SHARE = { style: "percent", maximumFractionDigits: 1 } as const;
 const shownTop = computed(() => adm.obsSummary.per_tool.slice(0, TOP_MAX));
 const topOthers = computed(() => Math.max(0, adm.obsSummary.per_tool.length - TOP_MAX));
 </script>
@@ -98,7 +99,7 @@ const topOthers = computed(() => Math.max(0, adm.obsSummary.per_tool.length - TO
       >
         <div class="adm-stat__label" :title="row.help ? t(row.help) : undefined">{{ t(row.label) }}</div>
         <div class="adm-stat__value">
-          {{ row.value }}<span v-if="row.unit" class="adm-kpi__unit"> {{ row.unit }}</span>
+          {{ formatNumber(row.value) }}<span v-if="row.unit" class="adm-kpi__unit"> {{ row.unit }}</span>
         </div>
       </div>
     </div>
@@ -145,7 +146,7 @@ const topOthers = computed(() => Math.max(0, adm.obsSummary.per_tool.length - TO
               @keydown.enter="chooseTool(row.tool_name)"
             >
               <td class="font-mono">{{ row.tool_name }}</td>
-              <td class="text-right tabular-nums font-medium">{{ row.n }}</td>
+              <td class="text-right tabular-nums font-medium">{{ formatNumber(row.n) }}</td>
               <td
                 class="text-right tabular-nums"
                 :class="row.n_failed > 0 ? 'text-rose-700 font-medium' : 'text-slate-600'"
@@ -168,7 +169,7 @@ const topOthers = computed(() => Math.max(0, adm.obsSummary.per_tool.length - TO
                     :title="t('admin:tool_calls.high_failure_rate')"
                     aria-hidden="true"
                   ></i>
-                  {{ row.n > 0 ? Math.round((row.n_failed / row.n) * 1000) / 10 : 0 }}%
+                  {{ formatNumber(row.n > 0 ? row.n_failed / row.n : 0, ONE_DECIMAL_SHARE) }}
                 </span>
               </td>
               <td class="text-right tabular-nums">
@@ -179,12 +180,12 @@ const topOthers = computed(() => Math.max(0, adm.obsSummary.per_tool.length - TO
                     :title="t('admin:tool_calls.slow_call')"
                     aria-hidden="true"
                   ></i>
-                  {{ row.avg_ms
+                  {{ formatNumber(row.avg_ms)
                   }}<span class="text-slate-500">{{ t("admin:common.units.millisecond") }}</span>
                 </span>
               </td>
               <td class="text-right tabular-nums adm-muted">
-                {{ Math.round(row.total_ms / 100) / 10 }}{{ t("admin:common.units.second") }}
+                {{ formatNumber(Math.round(row.total_ms / 100) / 10) }}{{ t("admin:common.units.second") }}
               </td>
             </tr>
             <tr v-if="topOthers > 0">
@@ -350,7 +351,11 @@ const topOthers = computed(() => Math.max(0, adm.obsSummary.per_tool.length - TO
                 <span class="sup-etat" :class="toolStateClass(f.status)">{{ statusLabel(f.status) }}</span>
               </td>
               <td class="text-right tabular-nums text-xs adm-muted">
-                {{ f.duration_ms }} {{ t("admin:common.units.millisecond") }}
+                {{
+                  f.duration_ms === null
+                    ? "—"
+                    : `${formatNumber(f.duration_ms)} ${t("admin:common.units.millisecond")}`
+                }}
               </td>
               <td class="text-xs max-w-xs truncate" :title="f.error_short ?? undefined">
                 {{ f.error_short || "—" }}

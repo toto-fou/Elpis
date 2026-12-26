@@ -48,7 +48,7 @@ function initialFilters(): LogFilters {
       query: typeof brut["query"] === "string" ? brut["query"] : "",
     };
   } catch (err) {
-    log.warn("[admin-journaux] stored filters unreadable, defaults used", err);
+    log.warn("[admin-logs] stored filters unreadable, defaults used", err);
     return empty;
   }
 }
@@ -98,7 +98,7 @@ export function createLogs(b: BaseAdmin) {
       try {
         localStorage.setItem(FILTERS_KEY, JSON.stringify(v));
       } catch (err) {
-        log.debug("[admin-journaux] filters not stored", err);
+        log.debug("[admin-logs] filters not stored", err);
       }
     },
     { deep: true },

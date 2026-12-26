@@ -416,7 +416,7 @@
     },
     "title": "Generation",
     "engine": {
-      "greyed_ignored": "Greyed-out settings are ignored by this engine; the others apply.",
+      "greyed_ignored": "Grayed-out settings are ignored by this engine; the others apply.",
       "load_model": "Load the model to see its values; your settings still apply.",
       "values_hidden": "Model values not exposed by this engine",
       "model_not_loaded": "Model not loaded: model values unavailable"
@@ -508,7 +508,29 @@
     "import_apply": "Import and apply",
     "ratio_ok": "{{value}}:1 ✓",
     "ratio_fail": "{{value}}:1 ✗",
-    "threshold_value": "{{value}}:1"
+    "threshold_value": "{{value}}:1",
+    "mockup": {
+      "chat": "Chat",
+      "recent": "Recent",
+      "meeting": "Meeting notes",
+      "plan": "Project plan",
+      "account": "Local account",
+      "title": "New idea",
+      "question": "Can you sum up the progress and give me an example?",
+      "summary": "Summary",
+      "done": "Three tasks are done.",
+      "details": "See the details",
+      "updated": "Updated 2 min ago.",
+      "task": "Task",
+      "state": "Status",
+      "mockup": "Mockup",
+      "finished": "Done",
+      "tests": "Tests",
+      "ongoing": "In progress",
+      "write": "Write a message…",
+      "attach": "Attach",
+      "send": "Send"
+    }
   },
   "secrets": {
     "intro": "Credentials and tokens the assistant uses on your websites: they are encrypted in the vault and the assistant never sees their value.",
@@ -934,7 +956,8 @@
     "space_used_label": "Space used: {{used}} of {{total}}",
     "snapshots": "Snapshots",
     "no_snapshot": "No snapshots. Create one from the editor.",
-    "snapshot": "Snapshot",
+    "snapshot_of": "Snapshot {{date}}",
+    "snapshot_before_import": "Before the import of {{date}}",
     "delete_snapshot": "Delete the snapshot {{name}}",
     "see_others_one": "Show the other snapshot",
     "see_others_other": "Show the other {{count}}",
@@ -984,7 +1007,6 @@
     },
     "snapshot_delete": {
       "title": "Delete “{{name}}”?",
-      "this_snapshot": "this snapshot",
       "message": "This snapshot can no longer be restored.",
       "done": "Snapshot deleted."
     },
@@ -1010,6 +1032,10 @@
       "sites_one": "{{count}} site",
       "sites_other": "{{count}} sites",
       "no_destination": "No destination"
+    },
+    "isolated": {
+      "name": "Fully isolated",
+      "description": "No network access. Highest security."
     }
   },
   "features": {
@@ -1182,7 +1208,7 @@
       "no_member": "No member available.",
       "sending": "Sending…",
       "send": "Send",
-      "quoted": "\"{{title}}\""
+      "quoted": "“{{title}}”"
     }
   },
   "templates": {
@@ -1232,8 +1258,8 @@
     "done": "Done",
     "errors": {
       "name_required": "Name required.",
-      "name_reserved": "\"{{name}}\" is an automatic variable.",
-      "name_taken": "\"{{name}}\" already exists.",
+      "name_reserved": "“{{name}}” is an automatic variable.",
+      "name_taken": "“{{name}}” already exists.",
       "no_choice": "At least one choice."
     },
     "mistakes": {
@@ -1242,8 +1268,8 @@
       "name": "no space or punctuation in a name",
       "bar": "bar | missing before the type",
       "no_choice": "list without choices",
-      "unknown": "\"{{word}}\" not recognized",
-      "reserved": "\"{{word}}\" is filled in automatically"
+      "unknown": "“{{word}}” not recognized",
+      "reserved": "“{{word}}” is filled in automatically"
     },
     "examples": {
       "label": "Examples",

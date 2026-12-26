@@ -100,7 +100,7 @@ into `services/browser/dist/main.mjs` by `npm run build:browser`.
   (`@elpis/common/legacy`, `@elpis/http/legacy`, and `@elpis/bureau/regex-py` for the
   desktop zone); lint (`elpis/legacy-path`, `elpis/legacy-dynamic-import` for `import()`)
   refuses them outside the frozen zones, `legacy/` itself and its tests; the one list
-  of files allowed is `ZONES_LEGACY` in `eslint.config.mjs`. Write the native form,
+  of files allowed is `LEGACY_ZONES` in `eslint.config.mjs`. Write the native form,
   and a Zod schema where unknown input enters.
 - **JSON**: where bytes are signed or stored (audit journal, chat signatures),
   `@elpis/common` writes the fixed form through `canonicalJson` and
@@ -121,10 +121,11 @@ into `services/browser/dist/main.mjs` by `npm run build:browser`.
   `.js`), run `node tools/generate_tailwind_css.mts` (Playwright required, resolved in
   `services/browser/node_modules` or `ELPIS_NODE_MODULES`). Never edit it by
   hand.
-- `docs/media/aide/*.webm`: clips of the user guide (VP9, 5 s for one
-  gesture, 120 KB at most each), recorded by the scenarios of the development
-  branch (`tests/frontend/clips/`, see `docs/testing.md` there). After changing
-  a screen a clip shows, re-record it; never add a GIF or an unrecorded video.
+- `docs/media/help/<language>/*.webm`: clips of the user guide in each language
+  it is written in (VP9, 5 s for one gesture, 120 KB at most each), recorded by
+  the scenarios of the development branch (`tests/frontend/clips/`, see
+  `docs/testing.md` there). After changing a screen a clip shows, re-record it in
+  every language; never add a GIF or an unrecorded video.
 - `apps/frontend/dist/`, `apps/core/dist/`, `apps/toolhost/dist/`,
   `services/browser/dist/`: produced by `npm run build`, never versioned.
 
@@ -157,7 +158,7 @@ Every `catch`, `.catch` and `except` does exactly one of:
   `cause` or return a typed failure the caller must handle.
 - **Best effort**: cleanup or a non-essential side effect, through
   `bestEffort(label, fn)` from `@elpis/common`, which logs.
-- **Show**: a generic message to the user ("demandez à votre administrateur");
+- **Show**: a generic message to the user ("ask your administrator");
   the detail goes to the server log and `./elpis doctor`.
 
 Forbidden: an empty `catch` (a comment alone counts as empty),
@@ -308,7 +309,7 @@ short, a change must never:
 - read a console-editable setting into a constant frozen at
   import (`config` key reloaded by `packages/config/src/live.ts`,
   `configFile()`, `maxRecentChats()`…): lint rule
-  `elpis/reglages-vifs`;
+  `elpis/live-settings`;
 - reorganize the chat flow (`apps/core/src/chat/routes.ts` and
   `apps/core/src/turn/`) without rereading `apps/core/src/turn/README.md`: its
   invariants (lock, cancellation, recording) and the order of NDJSON

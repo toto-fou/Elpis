@@ -216,7 +216,7 @@ const text = (v: unknown, fallback = ""): string => (typeof v === "string" ? v :
 /** Summary of the traces per chat: volume, KV cache efficiency, worst iterations, heavy messages and tools. */
 export function report(paths: readonly string[]): string {
   const recs = load(paths);
-  if (!recs.length) return "aucun record (fichiers vides ou LLAMA_WATCH inactif)";
+  if (!recs.length) return "no record (empty files or LLAMA_WATCH inactive)";
   const calls = recs.filter((r) => r["kind"] === "llm_call");
   const tools = recs.filter((r) => r["kind"] === "tool");
   const lines: string[] = [];
@@ -225,7 +225,7 @@ export function report(paths: readonly string[]): string {
     const cc = calls.filter((r) => r["chat"] === chat);
     const ct = tools.filter((r) => r["chat"] === chat);
     if (!cc.length && !ct.length) continue;
-    lines.push(`── chat ${chat || "(sans id)"} — ${cc.length} appel(s) LLM, ${ct.length} outil(s)`);
+    lines.push(`── chat ${chat || "(no id)"} — ${cc.length} LLM call(s), ${ct.length} tool(s)`);
     if (cc.length) {
       const pt = cc.reduce((n, r) => n + num(field(r, "usage")["prompt_tokens"]), 0);
       const gen = cc.reduce((n, r) => n + num(field(r, "usage")["completion_tokens"]), 0);
@@ -233,12 +233,11 @@ export function report(paths: readonly string[]): string {
       const pms = cc.reduce((n, r) => n + num(field(r, "timings")["prompt_ms"]), 0);
       const reused = cc.reduce((n, r) => n + num(field(r, "kv")["reused"]), 0);
       lines.push(
-        `   tokens soumis Σ=${fmtK(pt)}  générés Σ=${fmtK(gen)}  re-préfillés Σ=${fmtK(pn)}  prefill Σ=${fixedText(pms / 1000, 1)}s`,
+        `   tokens submitted Σ=${fmtK(pt)}  generated Σ=${fmtK(gen)}  re-prefilled Σ=${fmtK(pn)}  ` +
+          `prefill Σ=${fixedText(pms / 1000, 1)}s`,
       );
       if (pt)
-        lines.push(
-          `   cache KV : réutilisé ${fmtK(reused)}/${fmtK(pt)} (${fixedText((100 * reused) / pt, 0)} %)`,
-        );
+        lines.push(`   KV cache: reused ${fmtK(reused)}/${fmtK(pt)} (${fixedText((100 * reused) / pt, 0)}%)`);
       const worst = cc
         .filter((r) => Object.keys(field(r, "kv")).length)
         .map((r, i) => [r, i] as const)
@@ -247,7 +246,8 @@ export function report(paths: readonly string[]): string {
         .map(([r]) => r);
       for (const r of worst)
         lines.push(
-          `   pire ratio : iter=${String(r["iter"] ?? null)} ratio=${fixedText(100 * num(field(r, "kv")["ratio"]), 0)} % (prompt=${fmtK(num(field(r, "usage")["prompt_tokens"]))}, re-préfillé=${fmtK(Math.trunc(num(field(r, "timings")["prompt_n"])))})`,
+          `   worst ratio: iter=${String(r["iter"] ?? null)} ratio=${fixedText(100 * num(field(r, "kv")["ratio"]), 0)}% ` +
+            `(prompt=${fmtK(num(field(r, "usage")["prompt_tokens"]))}, re-prefilled=${fmtK(Math.trunc(num(field(r, "timings")["prompt_n"])))})`,
         );
       const last = cc[cc.length - 1]!;
       const msgs = Array.isArray(last["msgs"]) ? (last["msgs"] as Dict[]) : [];
@@ -258,16 +258,17 @@ export function report(paths: readonly string[]): string {
           .slice(0, 5)
           .map(([e]) => e);
         lines.push(
-          "   messages les plus lourds (dernier appel) : " +
-            heaviest
+          "   heaviest messages (last call): " +
+            `${heaviest
               .map(
                 (e) =>
-                  `#${String(e["i"])} ${text(e["role"], "null")}${e["pruned"] ? "(élagué)" : ""} ${fmtK(num(e["chars"]))}c`,
+                  `#${String(e["i"])} ${text(e["role"], "null")}${e["pruned"] ? "(pruned)" : ""} ${fmtK(num(e["chars"]))}c`,
               )
-              .join(", "),
+              .join(", ")}`,
         );
         lines.push(
-          `   tête système : ${fmtK(num(last["head_chars"]))}c ; total : ${fmtK(num(last["total_chars"]))}c ; tools payload : ${fmtK(num(field(last, "tools")["chars"]))}c`,
+          `   system head: ${fmtK(num(last["head_chars"]))}c; total: ${fmtK(num(last["total_chars"]))}c; ` +
+            `tools payload: ${fmtK(num(field(last, "tools")["chars"]))}c`,
         );
       }
     }
@@ -284,15 +285,15 @@ export function report(paths: readonly string[]): string {
         byTool.set(name, a);
       }
       lines.push(
-        "   outils : " +
-          [...byTool.entries()]
+        "   tools: " +
+          `${[...byTool.entries()]
             .map((x, i) => [x, i] as const)
             .sort(([[, a], i], [[, b], j]) => b.out - a.out || i - j)
             .map(
               ([[name, a]]) =>
                 `${name}×${a.n} (Σ${fmtK(a.out)}c, max ${fmtK(a.max)}c, Σ${fixedText(a.ms / 1000, 1)}s${a.err ? `, err ${a.err}` : ""})`,
             )
-            .join(" · "),
+            .join(" · ")}`,
       );
     }
   }

@@ -10,6 +10,7 @@ import type { LlamaChatFn } from "../context/compresseur";
 import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
+import { t } from "../language";
 import { splitOrphanThinkClose } from "./chat-commun";
 import { llamaChatWithToolsStream } from "./flux-llm";
 import type { SurTexte } from "./flux-llm";
@@ -90,7 +91,11 @@ export async function llamaChatStreamTokens(
       errorKind: cause instanceof Error ? cause.name : "unknown",
       ...(o.usageScope ? { scope: o.usageScope } : {}),
     });
-    return ["", `⚠ Erreur LLM: ${llmErrorUserMessage(cause)}`, { usage: {}, timings: {}, error: true }];
+    return [
+      "",
+      `⚠ ${t("server:turn.error.single_call", { message: llmErrorUserMessage(cause) })}`,
+      { usage: {}, timings: {}, error: true },
+    ];
   }
   const choix = ((reponse["choices"] as Dict[] | undefined) ?? [{}])[0] ?? {};
   const message = (choix["message"] || {}) as Dict;
@@ -113,7 +118,7 @@ export async function llamaChatStreamTokens(
   });
   const promu = contenuVide && Boolean(contenu);
   if (promu)
-    log.warn(`réponse piégée dans le raisonnement — promue en réponse visible (chars=${contenu.length}).`);
+    log.warn(`answer trapped in the reasoning — promoted to the visible answer (chars=${contenu.length}).`);
   const partiel = Boolean(reponse["partial"]);
   recordTurnUsage({
     model: modele,
@@ -246,7 +251,7 @@ export async function generateChatTitle(
       });
     } catch (e) {
       if (!echu || o.signal?.aborted) throw e;
-      log.info("[chat_title] échec (TimeoutError) — fallback tronqué");
+      log.info("[chat_title] failure (TimeoutError) — truncated fallback");
       return null;
     } finally {
       clearTimeout(minuterie);
@@ -266,7 +271,7 @@ export async function generateChatTitle(
     return title;
   } catch (e) {
     if (estErreurAnnulation(e) || o.signal?.aborted) throw e;
-    log.info(`[chat_title] échec (${e instanceof Error ? e.name : typeof e}) — fallback tronqué`);
+    log.info(`[chat_title] failure (${e instanceof Error ? e.name : typeof e}) — truncated fallback`);
     return null;
   }
 }

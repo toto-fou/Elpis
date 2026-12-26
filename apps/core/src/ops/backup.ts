@@ -18,6 +18,7 @@ import path from "node:path";
 
 import { bestEffort, realpathLenient, statIfPresent } from "@elpis/common";
 import { config, configFile, inUserDb, safeSandboxName } from "@elpis/config";
+import type { BackupStep } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
 
@@ -81,12 +82,7 @@ export const TOOL_HOST_DIRS: ReadonlySet<string> = new Set([
   ".lifecycle_locks",
   ".office-cache",
 ]);
-const BACKUP_INCOMPLETE_SUFFIX = "_incomplet";
-const SCOPE_LABELS: Readonly<Record<string, string>> = {
-  full: "complet",
-  db: "db",
-  sandboxes: "sandboxes",
-};
+const BACKUP_INCOMPLETE_SUFFIX = "_incomplete";
 const DATE_MIN: DateHeureZip = [1980, 1, 1, 0, 0, 0];
 const DATE_MAX: DateHeureZip = [2107, 12, 31, 23, 59, 58];
 
@@ -125,7 +121,7 @@ const NO_AGENT = "agent_unavailable";
 
 const noWorkPort: WorkPort = {
   backUp(_uid, arcroot, _zip, skipped) {
-    skipped.push(`${arcroot} — ${NO_AGENT}: agent de sandbox indisponible : /work non sauvegardé`);
+    skipped.push(`${arcroot} — ${NO_AGENT}: sandbox agent unavailable: /work not backed up`);
     return Promise.resolve(false);
   },
   restore(_uid, batch, _readEntry, _restored, errors) {
@@ -253,7 +249,7 @@ export async function accountsOfSandboxes(base: Base, journal?: Journal): Promis
       rows.map(([id, name]) => [safeSandboxName(name === null ? null : String(name)), Number(id)]),
     );
   } catch (e) {
-    journal?.warn({ err: e }, "[backup] comptes illisibles : aucun /work par l'agent");
+    journal?.warn({ err: e }, "[backup] accounts unreadable: no /work through the agent");
     return new Map();
   }
 }
@@ -272,9 +268,10 @@ export function buildFolder(): string {
   return process.env["TMPDIR"] || "/var/tmp";
 }
 
-/** How far a backup has got: the part being saved, members written, source bytes read. */
+/** How far a backup has got: the part being saved (for `work`, whose), members written, source bytes read. */
 export interface BackupProgress {
-  readonly step: string;
+  readonly step: BackupStep;
+  readonly account: string | null;
   readonly files: number;
   readonly bytes: number;
 }
@@ -289,7 +286,7 @@ interface BackupOptions {
   readonly journal?: Journal;
   /** Clock in seconds (tests). */
   readonly now?: () => number;
-  /** Security journal archived with the full backup (default: `backup.include_audit`, true). */
+  /** Security log archived with the full backup (default: `backup.include_audit`, true). */
   readonly includeAudit?: boolean;
 }
 
@@ -323,18 +320,19 @@ async function build(
   const skipped: string[] = [];
   const missedWork: string[] = [];
   let dbOk = false;
-  let part = "";
+  let part: BackupStep = "database";
+  let account: string | null = null;
   const signal = options.signal;
   const reportProgress = (): void =>
-    options.onProgress?.({ step: part, files: zip.noms.length, bytes: zip.octetsLus });
+    options.onProgress?.({ step: part, account, files: zip.noms.length, bytes: zip.octetsLus });
   const zip: EcrivainZip = await EcrivainZip.ouvrir(file, {
     ...(signal ? { signal } : {}),
     progres: reportProgress,
   });
   /** Next part of the archive: checks the abort, then reports it. */
-  const startPart = (name: string): void => {
+  const startPart = (name: BackupStep, of: string | null = null): void => {
     signal?.throwIfAborted();
-    part = name;
+    [part, account] = [name, of];
     reportProgress();
   };
 
@@ -366,7 +364,7 @@ async function build(
         if ((e as { code?: unknown }).code === "ELOOP")
           note(
             abs,
-            statIfPresent(abs) === undefined ? "fichier spécial ou lien mort" : "lien symbolique, non suivi",
+            statIfPresent(abs) === undefined ? "special file or dead link" : "symbolic link, not followed",
             false,
           );
         else noteError(abs, e);
@@ -375,7 +373,7 @@ async function build(
       st = fstatSync(fd, { bigint: true });
       if (!st.isFile()) {
         closeSync(fd);
-        skipped.push(`${abs} — fichier spécial ou lien mort`);
+        skipped.push(`${abs} — special file or dead link`);
         return;
       }
       try {
@@ -394,7 +392,7 @@ async function build(
         return;
       }
       if (st === null) {
-        skipped.push(`${abs} — fichier spécial ou lien mort`);
+        skipped.push(`${abs} — special file or dead link`);
         return;
       }
       dateTime = strictDate(st);
@@ -477,11 +475,11 @@ async function build(
     const usual = path.posix.join(userDb, name);
     const inPlace = dir === path.posix.join(realpathLenient(userDb), name);
     if (isLink(usual) && (inPlace || realpathLenient(usual) === dir)) {
-      note(usual, "lien symbolique, non suivi");
+      note(usual, "symbolic link, not followed");
       return;
     }
     if (!inPlace && statIfPresent(usual) !== undefined)
-      skipped.push(`${usual} — ancien dossier, remplacé par ${dir} : non sauvegardé`);
+      skipped.push(`${usual}: former folder, replaced by ${dir}, not backed up`);
     critical.push(dir);
     await addPath(dir, `user_db/${name}`, null, name === MOVABLE_DIRS.memory ? isMemory : null, true);
   };
@@ -537,10 +535,10 @@ async function build(
     const accounts = workOwners.length ? await accountsOfSandboxes(base, journal) : new Map<string, number>();
     if (workOwners.length && accounts.size === 0) missedWork.push(...workOwners);
     for (const name of workOwners) {
-      startPart(`/work de ${name}`);
+      startPart("work", name);
       const uid = accounts.get(name);
       if (uid === undefined) {
-        skipped.push(`${path.posix.join(p, name, WORK_SUBDIR)} — compte inconnu : /work non sauvegardé`);
+        skipped.push(`${path.posix.join(p, name, WORK_SUBDIR)} — unknown account: /work not backed up`);
       } else if (!(await workPort.backUp(uid, `${arcroot}/${name}/${WORK_SUBDIR}`, zip, skipped))) {
         signal?.throwIfAborted();
         missedWork.push(name);
@@ -550,7 +548,7 @@ async function build(
 
   try {
     if (scope === "full" || scope === "db") {
-      startPart("base de données");
+      startPart("database");
       const dbFile = config.DB_PATH;
       const dbName = path.basename(dbFile);
       if (config.DB_BACKEND !== "sqlite") {
@@ -565,12 +563,12 @@ async function build(
           );
           if (report["ok"] !== true) {
             const mismatches = Array.isArray(report["mismatches"]) ? report["mismatches"].map(String) : [];
-            throw new Error(mismatches.join("; ") || "vérification");
+            throw new Error(mismatches.join("; ") || "verification");
           }
           await writeFile(snap, `db/${dbName}`);
           dbOk = zip.noms.includes(`db/${dbName}`);
         } catch (e) {
-          skipped.push(`base ${config.DB_BACKEND} — instantané impossible : ${errorText(e)}`);
+          skipped.push(`database ${config.DB_BACKEND} — snapshot failed: ${errorText(e)}`);
         } finally {
           rmSync(snapdir, { recursive: true, force: true });
           temporaries.delete(snapdir);
@@ -584,7 +582,7 @@ async function build(
           dbOk = zip.noms.includes(`db/${dbName}`);
         } catch (e) {
           if (!(e instanceof Database.SqliteError)) throw e;
-          skipped.push(`${dbFile} — instantané impossible : ${e.message}`);
+          skipped.push(`${dbFile} — snapshot failed: ${e.message}`);
         } finally {
           for (const s of ["", ...DB_ANNEXES]) {
             rmSync(snap + s, { force: true });
@@ -621,7 +619,7 @@ async function build(
           const liveReal = realpathLenient(live);
           excluded.add(former).add(liveReal);
           if (realpathLenient(former) !== liveReal && statIfPresent(former) !== undefined)
-            skipped.push(`${former} — ancienne clé, remplacée par ${live} : non sauvegardée`);
+            skipped.push(`${former}: former key, replaced by ${live}, not backed up`);
           critical.push(live);
           await writeFile(live, `user_db/${name}`, true);
         }
@@ -642,41 +640,39 @@ async function build(
           estErreurOs,
         ) ?? false;
       if (statIfPresent(images)?.isDirectory() && !insideUserDb) {
-        startPart("images générées");
+        startPart("images");
         await addPath(images, "generated_images");
       }
     }
     if (scope === "full" || scope === "sandboxes") {
-      startPart("bacs");
+      startPart("sandboxes");
       await addSandboxes(config.SANDBOX_DIR, "sandboxes");
     }
     if (scope === "full") {
-      startPart("apparences");
+      startPart("skins");
       await addPath(config.SKINS_DIR, "user_skins");
-      startPart("compétences");
+      startPart("skills");
       await addPath(config.USER_SKILLS_DIR, "user_skills");
-      // The security journal goes with the full backup and is never restored over the one in use.
+      // The security log goes with the full backup and is never restored over the one in use.
       if (options.includeAudit ?? configFile().backup.include_audit) {
         const auditFolder = auditWriteState().dossier;
-        startPart("journal de sécurité");
+        startPart("security_log");
         try {
           critical.push(auditFolder);
           if (statIfPresent(auditFolder) !== undefined) readdirSync(auditFolder);
           await addPath(auditFolder, "audit");
         } catch (e) {
           signal?.throwIfAborted();
-          noteError(`${auditFolder} (journal de sécurité)`, e);
+          noteError(`${auditFolder} (security log)`, e);
         }
       }
     }
-    startPart("fin de l'archive");
+    startPart("end");
     if (skipped.length) {
-      journal?.warn(
-        `[backup] ${skipped.length} entrée(s) ignorée(s) (voir backup-warnings.txt dans l'archive)`,
-      );
+      journal?.warn(`[backup] ${skipped.length} entry(ies) skipped (see backup-warnings.txt in the archive)`);
       await zip.ecrireTexte(
         "backup-warnings.txt",
-        `Fichiers ignorés (illisibles depuis l'hôte) :\n${skipped.join("\n")}\n`,
+        `Skipped files (unreadable from the host):\n${skipped.join("\n")}\n`,
         zipDate(now()),
       );
     }
@@ -686,20 +682,17 @@ async function build(
   }
   await zip.fermer();
 
-  const label = SCOPE_LABELS[scope] ?? scope;
-  if ((scope === "full" || scope === "db") && !dbOk) return { file, name: `backup_${label}_${ts}.zip` };
+  if ((scope === "full" || scope === "db") && !dbOk) return { file, name: `backup_${scope}_${ts}.zip` };
   if (missedWork.length || criticalMissed) {
     if (missedWork.length)
       journal?.warn(
-        `[backup] /work non sauvegardé pour ${missedWork.length} compte(s) : ${missedWork.slice(0, 20).join(", ")}`,
+        `[backup] /work not backed up for ${missedWork.length} account(s): ${missedWork.slice(0, 20).join(", ")}`,
       );
     if (criticalMissed)
-      journal?.warn(
-        "[backup] des fichiers de user_db ou du journal de sécurité n'ont pas pu être lus : archive incomplète",
-      );
+      journal?.warn("[backup] files of user_db or of the security log could not be read: incomplete archive");
     logMetric("backup_incomplete", 1, { scope, accounts: missedWork.length });
-    return { file, name: `backup_${label}_${ts}${BACKUP_INCOMPLETE_SUFFIX}.zip` };
+    return { file, name: `backup_${scope}_${ts}${BACKUP_INCOMPLETE_SUFFIX}.zip` };
   }
   logMetric("backup_created", 1, { scope, skipped: skipped.length, bytes: statSync(file).size });
-  return { file, name: `backup_${label}_${ts}.zip` };
+  return { file, name: `backup_${scope}_${ts}.zip` };
 }

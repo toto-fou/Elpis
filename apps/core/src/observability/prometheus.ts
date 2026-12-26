@@ -210,13 +210,13 @@ function jaugesLlm(h: Dict, lignes: string[]): void {
     `elpis_llm_server_up ${h["server_reachable"] === true ? 1 : 0}`,
   );
   const kv = Object.hasOwn(h, "kv_cache") ? h["kv_cache"] : {};
-  if (kv === null || typeof kv !== "object" || Array.isArray(kv)) throw new Error("kv_cache illisible");
+  if (kv === null || typeof kv !== "object" || Array.isArray(kv)) throw new Error("kv_cache unreadable");
   const k = kv as Dict;
   const total = Object.hasOwn(k, "total") ? k["total"] : 0;
   if (typeof total !== "number" || !Number.isFinite(total) || !(total > 0)) return;
   lignes.push("# HELP elpis_kv_cache_used KV cache slots used", "# TYPE elpis_kv_cache_used gauge");
   const used = storedFigure(k["used"], "kv cache used");
-  if (used === undefined) throw new Error("kv_cache.used illisible");
+  if (used === undefined) throw new Error("kv_cache.used unreadable");
   lignes.push(`elpis_kv_cache_used ${used}`);
   lignes.push(
     "# HELP elpis_kv_cache_total KV cache slots total",

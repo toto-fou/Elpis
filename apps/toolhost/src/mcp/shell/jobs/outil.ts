@@ -11,7 +11,7 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import { SandboxPathError, lexicalRel, toContainer } from "@elpis/security";
 
 import type { SignedAccount } from "../../../callback";
-import { errorTextInEnglish } from "../../english";
+import { failureText } from "../../agent-errors";
 import { verifierRegexSure } from "../../fs/edition";
 import { PatternError } from "../../fs/pattern";
 import { ENV_BASE } from "../pont";
@@ -261,7 +261,7 @@ const REGISTRE_MUET = (): Dict =>
   });
 
 const BAC_MUET = (e: unknown): Dict =>
-  err("sandbox_unavailable", `executor unavailable: ${errorTextInEnglish(e)}`, {
+  err("sandbox_unavailable", `executor unavailable: ${failureText(e)}`, {
     fix: REDEMARRER,
     retryable: true,
   });

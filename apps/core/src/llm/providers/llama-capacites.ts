@@ -80,8 +80,8 @@ export class EngineCaps {
   }
 
   describe(): string {
-    if (!this.known) return "moteur non identifié (comportement historique)";
-    return `build b${this.build}${this.isRouter ? ", routeur" : ", mono-modèle"}`;
+    if (!this.known) return "engine not identified (legacy behavior)";
+    return `build b${this.build}${this.isRouter ? ", router" : ", single-model"}`;
   }
 }
 
@@ -152,12 +152,12 @@ export async function engineCaps(
         caps = new EngineCaps({ known: true, build, isRouter: props.role === "router" });
     }
   } catch (e) {
-    log.debug(`sonde /props impossible (${String(e).slice(0, 120)}) — repli sur le comportement historique`);
+    log.debug(`/props probe failed (${String(e).slice(0, 120)}), falling back to legacy behavior`);
   }
   cache.set(base, [caps.known ? maintenant : maintenant - (CAPS_TTL_S - CAPS_FAIL_TTL_S), caps]);
   if (!prevenus.has(base)) {
     prevenus.add(base);
-    log.info(`${base} : ${caps.describe()}`);
+    log.info(`${base}: ${caps.describe()}`);
   }
   return caps;
 }

@@ -16,7 +16,7 @@ async function incrementer(compteur: string, pauseMs: number): Promise<void> {
     if ((e as { code?: unknown }).code !== "ENOENT") throw e;
   }
   const valeur = Number(texte || "0");
-  if (!Number.isSafeInteger(valeur)) throw new Error(`compteur illisible : ${JSON.stringify(texte)}`);
+  if (!Number.isSafeInteger(valeur)) throw new Error(`unreadable counter: ${JSON.stringify(texte)}`);
   if (pauseMs > 0) await dormir(pauseMs);
   await writeFile(compteur, `${valeur + 1}\n`, "utf8");
 }
@@ -30,14 +30,14 @@ function incrementerSync(compteur: string, pauseMs: number): void {
     if ((e as { code?: unknown }).code !== "ENOENT") throw e;
   }
   const valeur = Number(texte || "0");
-  if (!Number.isSafeInteger(valeur)) throw new Error(`compteur illisible : ${JSON.stringify(texte)}`);
+  if (!Number.isSafeInteger(valeur)) throw new Error(`unreadable counter: ${JSON.stringify(texte)}`);
   if (pauseMs > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
   writeFileSync(compteur, `${valeur + 1}\n`, "utf8");
 }
 
 function secondes(texte: string | undefined, defaut: number): number {
   const v = texte === undefined ? defaut : Number(texte);
-  if (!Number.isFinite(v)) throw new Error(`durée invalide : ${texte}`);
+  if (!Number.isFinite(v)) throw new Error(`invalid duration: ${texte}`);
   return v * 1000;
 }
 
@@ -56,7 +56,8 @@ async function main(): Promise<number> {
   const [verrou, compteur, n] = positionals;
   if (verrou === undefined || compteur === undefined || n === undefined || !/^\d+$/.test(n)) {
     process.stderr.write(
-      "usage : verrou-croise.ts VERROU COMPTEUR N [--delai s] [--peremption s] [--pause s] [--proc nom] [--battement] [--synchrone]\n",
+      "usage: verrou-croise.ts LOCK COUNTER N [--delai s] [--peremption s] [--pause s] [--proc name] " +
+        "[--battement] [--synchrone]\n",
     );
     return 2;
   }
@@ -74,7 +75,7 @@ async function main(): Promise<number> {
       else await v.acquerir();
     } catch (e) {
       if (!(e instanceof VerrouOccupe)) throw e;
-      process.stderr.write(`verrou_croise : ${e.message}\n`);
+      process.stderr.write(`verrou_croise: ${e.message}\n`);
       return 3;
     }
     if (values.synchrone) {

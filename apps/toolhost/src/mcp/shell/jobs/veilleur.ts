@@ -222,7 +222,7 @@ export class VeilleurJobs {
       if (await this.declarerPerdus(v.compte, ids)) return true;
       if (echecs + 1 >= reglagesVeille.essaisPerdus) {
         this.dep.journal?.warn(
-          `[jobs] ${ids.length} job(s) perdu(s) non acquittés par le core (user=${v.compte.user_id}) : abandon`,
+          `[jobs] ${ids.length} lost job(s) not acknowledged by the core (user=${v.compte.user_id}): given up`,
         );
         return true;
       }
@@ -255,7 +255,7 @@ export class VeilleurJobs {
             if (!(await this.pause(reglagesVeille.arretConfirmeMs))) return;
             continue;
           }
-          journal?.info(`[jobs] conteneur arrêté (user=${uid}) : ${v.vivants.size} job(s) perdu(s)`);
+          journal?.info(`[jobs] container stopped (user=${uid}): ${v.vivants.size} job(s) lost`);
           if (!(await this.relayerPerdus(v))) return;
           if (generation !== v.ajouts) {
             arrets = 0;
@@ -267,7 +267,7 @@ export class VeilleurJobs {
         arrets = 0;
         if (echecs === 0)
           journal?.warn(
-            `[jobs] veille du compte ${uid} en échec, nouvel essai : ${e instanceof Error ? e.message : String(e)}`,
+            `[jobs] watch of account ${uid} failed, trying again: ${e instanceof Error ? e.message : String(e)}`,
           );
         if (!(await this.pause(this.delai(echecs++)))) return;
         continue;
@@ -283,12 +283,12 @@ export class VeilleurJobs {
           refus = refusDefinitif(statut.code) ? refus + 1 : 0;
           if (refus >= reglagesVeille.essaisRefus) {
             journal?.warn(
-              `[jobs] lot refusé par le core (HTTP ${statut.code}, user=${uid}) : veille abandonnée`,
+              `[jobs] batch refused by the core (HTTP ${statut.code}, user=${uid}): watch given up`,
             );
             this.terminer(v);
             return;
           }
-          if (echecs === 0) journal?.warn(`[jobs] core injoignable (user=${uid}) : lot gardé, nouvel essai`);
+          if (echecs === 0) journal?.warn(`[jobs] core unreachable (user=${uid}): batch kept, trying again`);
           if (!(await this.pause(this.delai(echecs++)))) return;
           continue;
         }

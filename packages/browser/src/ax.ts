@@ -721,7 +721,7 @@ export async function deleteSite(
       return { nodes: nd, selectors: Number(sel?.["n"] ?? 0), transitions: tr, credentials: cr };
     });
     log().info(
-      `[ax] delete_site ${site} : nodes=${d.nodes} selectors=${d.selectors} trans=${d.transitions} creds=${d.credentials}`,
+      `[ax] delete_site ${site}: nodes=${d.nodes} selectors=${d.selectors} trans=${d.transitions} creds=${d.credentials}`,
     );
     return { deleted: d };
   } catch (e) {
@@ -766,7 +766,7 @@ export async function markSiteStale(
           )
         ).changes,
     );
-    log().info(`[ax] mark_site_stale ${site} : ${n} elements marked`);
+    log().info(`[ax] mark_site_stale ${site}: ${n} elements marked`);
     return { marked: n };
   } catch (e) {
     log().warn(`[ax] mark_site_stale failed: ${texte(e)}`);
@@ -809,7 +809,7 @@ export async function wipeAll(x: Executeur): Promise<{ deleted: Removals } | { e
       return { nodes, selectors, transitions, credentials };
     });
     log().warn(
-      `[ax] WIPE ALL : nodes=${d.nodes} selectors=${d.selectors} trans=${d.transitions} creds=${d.credentials}`,
+      `[ax] WIPE ALL: nodes=${d.nodes} selectors=${d.selectors} trans=${d.transitions} creds=${d.credentials}`,
     );
     return { deleted: d };
   } catch (e) {

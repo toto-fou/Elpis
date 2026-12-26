@@ -13,7 +13,7 @@ import { decodeUtf8Strict } from "./outils";
 
 export class InvalidToken extends Error {
   constructor() {
-    super("jeton Fernet invalide");
+    super("invalid Fernet token");
     this.name = "InvalidToken";
   }
 }
@@ -55,7 +55,7 @@ function requiredKeyParts(key: string | Uint8Array): ClesFernet {
 
 function entier(v: number | bigint, nom: string): bigint {
   if (typeof v === "bigint") return v;
-  if (!Number.isInteger(v)) throw new RangeError(`${nom} doit être un entier`);
+  if (!Number.isInteger(v)) throw new RangeError(`${nom} must be an integer`);
   return BigInt(v);
 }
 
@@ -297,8 +297,7 @@ function cleExistante(s: SourceCle): string | null {
 
 /** Cipher of the master key already set, kept once found until the source changes; never a new key (it would open no stored token). */
 function cipherExistant(): Fernet | null {
-  if (source === null)
-    throw new Error("chiffrement non configuré : appeler configurerChiffrement() au démarrage");
+  if (source === null) throw new Error("encryption not configured: call configurerChiffrement() at start");
   if (lecteur === null) {
     const cle = cleExistante(source);
     if (cle) lecteur = new Fernet(cle);
@@ -314,8 +313,7 @@ export function cleFernetPresente(): boolean {
 /** Clair d'un jeton de la clé maître pour une reprise de données : `InvalidToken` (jeton illisible, autre clé) ou `EncryptionUnavailable` (aucune clé, jamais créée ici), jamais "". */
 export function decryptStrict(token: string): string {
   const f = cipherExistant();
-  if (f === null)
-    throw new EncryptionUnavailable("Clé de chiffrement indisponible — définir APP_ENCRYPTION_KEY.");
+  if (f === null) throw new EncryptionUnavailable("Encryption key unavailable: set APP_ENCRYPTION_KEY.");
   const plaintext = decodeUtf8Strict(f.decrypt(token));
   if (plaintext === undefined) throw new InvalidToken();
   return plaintext;

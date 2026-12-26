@@ -53,13 +53,13 @@ export function historyRoot(): string {
       st = lstatSync(root);
     }
   } catch (e) {
-    journalDe("file_history").warn(`[file_history] ${root} inutilisable : ${(e as Error).message}`);
+    journalDe("file_history").warn(`[file_history] ${root} unusable: ${(e as Error).message}`);
   }
   if (st === null || !st.isDirectory() || st.uid !== process.geteuid?.() || st.mode & 0o077) {
     journalDe("file_history").warn(
-      `[file_history] ${root} refusé : il doit être un dossier de ce compte, fermé aux autres comptes`,
+      `[file_history] ${root} refused: it must be a folder of this account, closed to the other accounts`,
     );
-    throw new HttpError(503, "Historique des fichiers indisponible. Demandez à votre administrateur.");
+    throw new HttpError(503, "File history unavailable. Ask your administrator.");
   }
   return root;
 }

@@ -64,7 +64,8 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
         if (!resolveOfficialLocator(page, params)) {
           return res.status(400).json({
             error:
-              "Au moins un critère requis: by_role, by_text, by_label, by_placeholder, by_test_id, by_alt, by_title, by_css, by_xpath",
+              "At least one criterion required: by_role, by_text, by_label, by_placeholder, by_test_id, " +
+              "by_alt, by_title, by_css, by_xpath",
           });
         }
 

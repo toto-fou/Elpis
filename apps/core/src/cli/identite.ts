@@ -25,7 +25,7 @@ import type { Sorties } from "./commun";
 import type { RetainAudit } from "./log-cli";
 
 const USAGE =
-  "usage : ./elpis auth status | ./elpis auth doctor | ./elpis auth off | ./elpis auth reactivate <compte>\n";
+  "usage: ./elpis auth status | ./elpis auth doctor | ./elpis auth off | ./elpis auth reactivate <account>\n";
 
 interface OptionsAuth {
   env?: NodeJS.ProcessEnv;
@@ -35,10 +35,10 @@ interface OptionsAuth {
   maintenant?: () => number;
 }
 
-const oui = (b: boolean): string => (b ? "oui" : "non");
+const yesNo = (b: boolean): string => (b ? "yes" : "no");
 /** Colonne « actif » : un fournisseur activé mais non actif est dit inopérant, comme dans la console. */
 const actifDe = (actif: boolean, enabled: boolean): string =>
-  actif ? "oui" : enabled ? "non (inopérant)" : "non";
+  actif ? "yes" : enabled ? "no (not working)" : "no";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -48,35 +48,34 @@ function message(e: unknown): string {
 async function statut(s: Sorties, base: Base): Promise<number> {
   const ligne = (t: string): void => s.sortie(`${propre(t)}\n`);
   const r = lireReglagesAuth();
-  ligne(`Adresse publique : ${r.public_url || "(aucune)"}`);
-  ligne(
-    `Mot de passe local : ${r.local.mode === "admins" ? "administrateurs seulement" : "tous les comptes"}`,
-  );
+  ligne(`Public address: ${r.public_url || "(none)"}`);
+  ligne(`Local password: ${r.local.mode === "admins" ? "administrators only" : "every account"}`);
   const securise = connexionSecurisee(sessionCookieAttrs().https_only);
-  ligne(`Connexion sécurisée (https) : ${oui(securise)} (au prochain démarrage)`);
+  ligne(`Secure connection (https): ${yesNo(securise)} (at the next start)`);
   let admins = "?";
   try {
     admins = String(await compterAdminsLocaux(base));
   } catch (e) {
-    s.erreur(`${propre(`base injoignable : ${message(e)}`)}\n`);
+    s.erreur(`${propre(`database unreachable: ${message(e)}`)}\n`);
   }
-  ligne(`Administrateurs locaux actifs : ${admins}`);
-  if (r.providers.length + r.invalides.length === 0) ligne("Fournisseurs : aucun");
+  ligne(`Active local administrators: ${admins}`);
+  if (r.providers.length + r.invalides.length === 0) ligne("Providers: none");
   for (const f of r.providers) {
     let actif = "?";
     let teste = "?";
     try {
       const e = await etatFournisseur(base, f, r.public_url, securise);
       actif = actifDe(f.enabled && e.ecart === null, f.enabled);
-      teste = oui(e.tested);
+      teste = yesNo(e.tested);
     } catch (e) {
-      s.erreur(`${propre(`état du fournisseur ${f.id} illisible : ${message(e)}`)}\n`);
+      s.erreur(`${propre(`state of provider ${f.id} unreadable: ${message(e)}`)}\n`);
     }
-    ligne(`Fournisseur ${f.id}  type ${f.type}  activé ${oui(f.enabled)}  actif ${actif}  testé ${teste}`);
+    ligne(`Provider ${f.id}  type ${f.type}  on ${yesNo(f.enabled)}  active ${actif}  tested ${teste}`);
   }
   for (const i of r.invalides)
     ligne(
-      `Fournisseur ${identifiantAffichable(i.id)}  réglages illisibles  activé ${oui(i.enabled)}  actif ${actifDe(false, i.enabled)}`,
+      `Provider ${identifiantAffichable(i.id)}  settings unreadable  on ${yesNo(i.enabled)}  active ` +
+        `${actifDe(false, i.enabled)}`,
     );
   return 0;
 }
@@ -116,7 +115,7 @@ async function couperSessions(s: Sorties, base: Base, o: OptionsAuth): Promise<n
       })
     ).length;
   } catch (e) {
-    s.erreur(`sessions non coupées (base injoignable : ${message(e)}) : relancez la commande.\n`);
+    s.erreur(`sessions not cut (database unreachable: ${message(e)}): run the command again.\n`);
     return null;
   }
 }
@@ -124,7 +123,7 @@ async function couperSessions(s: Sorties, base: Base, o: OptionsAuth): Promise<n
 /** `auth off` : tout éteint, sessions de tous les comptes rattachés coupées (refait à chaque appel), une ligne `auth.cli.off` au journal de sécurité. */
 async function eteindre(s: Sorties, base: Base, o: OptionsAuth): Promise<number> {
   const r = await eteindreReglages();
-  if (r === null) s.erreur("config.json illisible : rien n'a été modifié.\n");
+  if (r === null) s.erreur("config.json cannot be read: nothing was changed.\n");
   const coupes = await couperSessions(s, base, o);
   const ids = r?.ids ?? [];
   const modeAvant = r?.modeAvant ?? "all";
@@ -132,10 +131,11 @@ async function eteindre(s: Sorties, base: Base, o: OptionsAuth): Promise<number>
   if (r !== null)
     s.sortie(
       ids.length === 0 && modeAvant === "all"
-        ? "Rien à désactiver : aucun fournisseur activé, mot de passe local ouvert à tous.\n"
-        : `Fournisseurs désactivés : ${ids.length}. Mot de passe local ouvert à tous les comptes. Les services relisent la configuration sans redémarrage.\n`,
+        ? "Nothing to turn off: no provider is on, the local password is open to everyone.\n"
+        : `Providers turned off: ${ids.length}. Local password open to every account. The services read ` +
+            "the configuration again without a restart.\n",
     );
-  if (coupes !== null) s.sortie(`Sessions coupées : ${coupes} compte(s).\n`);
+  if (coupes !== null) s.sortie(`Sessions cut: ${coupes} account(s).\n`);
   return r === null || coupes === null ? 1 : 0;
 }
 
@@ -144,7 +144,7 @@ async function reactiverCompte(s: Sorties, base: Base, nom: string, o: OptionsAu
   const u = await getUser(base, nom);
   if (u === undefined) {
     o.retenir?.({ username: nom.slice(0, 100), reason: "unknown_account" }, "auth.cli.reactivate");
-    s.erreur("Compte introuvable.\n");
+    s.erreur("Account not found.\n");
     return 1;
   }
   const avant = await base.get<{ suspended_by: unknown; suspended_at: unknown }>(
@@ -157,7 +157,7 @@ async function reactiverCompte(s: Sorties, base: Base, nom: string, o: OptionsAu
       { user_id: Number(u.id), username: u.username, reason: "not_suspended" },
       "auth.cli.reactivate",
     );
-    s.erreur("Ce compte n'est pas suspendu.\n");
+    s.erreur("This account is not suspended.\n");
     return 1;
   }
   o.retenir?.(
@@ -169,9 +169,7 @@ async function reactiverCompte(s: Sorties, base: Base, nom: string, o: OptionsAu
     },
     "auth.cli.reactivate",
   );
-  s.sortie(
-    `Compte ${u.username} réactivé : les sessions ouvertes pendant la suspension ne reprennent pas.\n`,
-  );
+  s.sortie(`Account ${u.username} reactivated: the sessions open during the suspension do not resume.\n`);
   return 0;
 }
 

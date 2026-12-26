@@ -39,7 +39,7 @@ export function persoMax(): number {
 
 /** Dossier d'un compte (l'identifiant numérique ne sort jamais d'un chemin arbitraire). */
 export function dossierCompte(uid: number): string {
-  if (!Number.isSafeInteger(uid) || uid < 0) throw new Error("identifiant de compte invalide");
+  if (!Number.isSafeInteger(uid) || uid < 0) throw new Error("invalid account id");
   return path.posix.join(skinsDir(), DOSSIER_COMPTES, String(uid));
 }
 

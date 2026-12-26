@@ -161,7 +161,7 @@ function servedFamilies(env: NodeJS.ProcessEnv, file: ToolhostFile, warnings: st
       warnings.push(`${FILE_NAME}: families: ${declared.skippedItems} item(s) that are not text ignored`);
     const wanted = new Set(declared.names.map((x) => trimWhiteSpace(x).toLowerCase()));
     for (const u of [...wanted].filter((x) => !FAMILY_NAMES.includes(x)).sort())
-      warnings.push(`famille inconnue ignorée : ${JSON.stringify(u)}`);
+      warnings.push(`unknown family ignored: ${JSON.stringify(u)}`);
     return FAMILY_NAMES.filter((f) => wanted.has(f));
   }
   let served: string[];
@@ -204,7 +204,8 @@ export function portedNatives(served: readonly string[]): string[] {
 function nativeFamilies(file: ToolhostFile, served: readonly string[], warnings: string[]): string[] {
   if (file.nativeFamiliesDeclared)
     warnings.push(
-      "familles_natives ignoré : toute famille portée en TypeScript de families est servie par l'hôte (retirez une famille de families pour ne pas la servir)",
+      "familles_natives ignored: every family of families that is written in TypeScript is served by " +
+        "the host (remove a family from families to stop serving it)",
     );
   return portedNatives(served);
 }
@@ -214,7 +215,7 @@ function clockSkew(file: ToolhostFile, warnings: string[]): number {
   const x = file.identityMaxSkewS;
   if (x === 0) return 60;
   if (x >= 1) return x;
-  warnings.push(`identity_max_skew_s=${String(x)} refusé (fini, au moins 1) : 60 s`);
+  warnings.push(`identity_max_skew_s=${String(x)} refused (finite, at least 1): 60 s`);
   return 60;
 }
 
@@ -225,12 +226,12 @@ export function schemaErrors(raw: unknown): string[] {
     schema = JSON.parse(readFileSync(path.join(config.PROJECT_ROOT, SCHEMA_PATH), "utf-8"));
   } catch (e) {
     warnUnlessAbsent("config: reading the toolhost schema", e);
-    return [`schéma : ${SCHEMA_PATH} illisible sous ${config.PROJECT_ROOT} : configuration non vérifiée`];
+    return [`schema: ${SCHEMA_PATH} unreadable under ${config.PROJECT_ROOT}: configuration not checked`];
   }
   const validate = compilerSchema(schema);
   if (validate === null) return [];
   return erreursSchema(validate, schema, raw).map(
-    (e) => `schéma : ${e.chemin.join(".") || "(racine)"} : ${e.message}`,
+    (e) => `schema: ${e.chemin.join(".") || "(root)"}: ${e.message}`,
   );
 }
 
@@ -241,7 +242,7 @@ function warnObsoleteUpstream(env: NodeJS.ProcessEnv, file: ToolhostFile, warnin
     ["TOOLHOST_MCP_UPSTREAM_SSE", "mcp_upstream_sse", file.upstreamSse],
   ] as const)
     if (envText(env, variable) !== undefined || declared)
-      warnings.push(`${key} ignoré : elpis-tools n'existe plus, les familles sont servies par l'hôte`);
+      warnings.push(`${key} ignored: elpis-tools no longer exists, the families are served by the host`);
 }
 
 /** Whether `p` is a regular file; a missing entry is the expected case, any other failure is traced. */
@@ -266,12 +267,12 @@ export function loadConfig(configFile?: string, env: NodeJS.ProcessEnv = process
       content = JSON.parse(readFileSync(p, "utf-8"));
       source = "file";
     } catch (e) {
-      warnings.push(`${fileName} illisible : ${e instanceof Error ? e.message : "erreur"}`);
+      warnings.push(`${fileName} unreadable: ${e instanceof Error ? e.message : "error"}`);
     }
   }
   let file = parseToolhostFile(content);
   if (file === null) {
-    warnings.push(`${fileName} : objet JSON attendu`);
+    warnings.push(`${fileName}: JSON object expected`);
     source = "defaults";
     file = NO_FILE;
   }
@@ -289,14 +290,14 @@ export function loadConfig(configFile?: string, env: NodeJS.ProcessEnv = process
   if (transport === "stdio") transports = [];
   else if (transports.length === 0) {
     transports = ["http"];
-    warnings.push("aucun transport réseau reconnu — repli sur http");
+    warnings.push("no network transport recognized: falling back to http");
   }
   const tokenFile = resolveSetting(file.tokenFile ?? config.LOCAL_MCP_TOKEN_FILE);
   const tokenEnv = (env["LOCAL_MCP_TOKEN"] ?? "").trim();
   let token = tokenFile ? tokenEnv || readTokenFile(tokenFile) : tokenEnv;
   if (!token) token = (config.LOCAL_MCP_TOKEN || "").trim();
   if (token && ![...token].every((c) => c.charCodeAt(0) < 0x80))
-    warnings.push("jeton de service non ASCII : aucune requête ne peut le présenter, API fermée");
+    warnings.push("service token not ASCII: no request can present it, API closed");
   const fams = servedFamilies(env, file, warnings);
   const sandboxDir = resolveSetting(file.sandboxDir ?? (env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR));
   const dbPath = resolveSetting(file.dbPath ?? (source === "file" ? "user_db/toolhost.db" : ""));

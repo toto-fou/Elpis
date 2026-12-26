@@ -32,7 +32,7 @@ export const MIGRATION_RETRAIT_REMOTE_CODE: Migration = {
     }
     const jetons = (await x.run("DELETE FROM tool_tokens WHERE kind = 'opencode'")).changes;
     return {
-      infos: tables || jetons ? [`${tables} table(s) supprimée(s), ${jetons} jeton(s) retiré(s)`] : [],
+      infos: tables || jetons ? [`${tables} table(s) dropped, ${jetons} token(s) removed`] : [],
     };
   },
 };

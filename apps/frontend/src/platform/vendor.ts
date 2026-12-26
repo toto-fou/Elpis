@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/platform/vendor.ts — UMD libraries loaded on demand (Mermaid, highlight.js, Chart.js, ECharts) from the build's hashed files. */
+import { LANGUAGES } from "@elpis/i18n";
+
 type VendorGroup = "mermaid" | "highlight" | "chart" | "echarts";
 
 interface VendorGlobals {
@@ -20,7 +22,14 @@ const GROUPS: Readonly<Record<VendorGroup, Group>> = {
   mermaid: { urls: ["vendor/mermaid.min.js"], ready: () => !!globals().mermaid },
   highlight: { urls: ["vendor/highlight.min.js"], ready: () => !!globals().hljs },
   chart: { urls: ["vendor/chart.js"], ready: () => globals().Chart !== undefined },
-  echarts: { urls: ["vendor/echarts.min.js", "vendor/echarts-langFR.js"], ready: () => !!globals().echarts },
+  // ECharts carries English; the month names of the other languages come beside it.
+  echarts: {
+    urls: [
+      "vendor/echarts.min.js",
+      ...LANGUAGES.filter((l) => l.echarts !== "EN").map((l) => `vendor/echarts-lang${l.echarts}.js`),
+    ],
+    ready: () => !!globals().echarts,
+  },
 };
 
 const pending = new Map<VendorGroup, Promise<void>>();

@@ -8,6 +8,7 @@ import type { Plotter } from "../input/context";
 import type { Fields, Notes } from "../input/fields";
 import { parseXml, x } from "../ooxml/xml";
 import type { XmlElement } from "../ooxml/xml";
+import type { Language } from "../text/language";
 import { LINE_HEIGHT, textWidth } from "../text/measure";
 import { readMarks } from "./drawn/marks";
 import type { Label, Mark, Outline } from "./drawn/marks";
@@ -26,9 +27,10 @@ export function labelBox({ text, angle, align, size, bold, ...at }: Label, font:
   return { x: x0 - width / 2, y: y0 - height / 2, width, height };
 }
 
-/** What draws a chart, and where to tell what it cannot. */
+/** What draws a chart, in which language, and where to tell what it cannot. */
 export interface Drawer {
   plot: Plotter;
+  language: Language;
   notes: Notes;
 }
 
@@ -39,10 +41,10 @@ const TITLE_ROOM = 44;
 export function marksIn(
   { width, height }: Pick<Box, "width" | "height">,
   option: Fields,
-  { name, theme, plot, scale, notes }: { name: string; theme: Theme; scale: number } & Drawer,
+  { name, theme, plot, language, scale, notes }: { name: string; theme: Theme; scale: number } & Drawer,
 ): Mark[] {
   const size = { width: Math.round(width / scale), height: Math.round(height / scale) + TITLE_ROOM };
-  const result = plot({ ...size, option, tokens: tokensOf(theme) });
+  const result = plot({ ...size, option, tokens: tokensOf(theme), language });
   const root = "svg" in result ? parseXml(result.svg) : x("svg");
   const corners = readMarks(root, [1, 0, 0, 1, 0, 0]).map((mark): Step => {
     if (mark.form === "outline") {

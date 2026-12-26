@@ -289,7 +289,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     ctx.showToast(
       to === null ? t("projects:moved_out") : t("projects:moved", { name: projectName(to) }),
       "success",
-      { duration: 6000, actionLabel: t("chat:history.undo"), onAction: () => void assign(chatId, from) },
+      { duration: 6000, actionLabel: t("common:actions.undo"), onAction: () => void assign(chatId, from) },
     );
   }
 

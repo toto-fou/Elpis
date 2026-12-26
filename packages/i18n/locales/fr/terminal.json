@@ -45,6 +45,8 @@
     "default_name": "Terminal",
     "new_shell": "session précédente terminée (serveur redémarré) : nouveau shell",
     "lost_reconnecting": "connexion au terminal perdue : les touches ne sont plus transmises. Reconnexion en cours…",
-    "lost_reopen": "connexion au terminal perdue : les touches ne sont plus transmises. Rouvrez le terminal."
+    "lost_reopen": "connexion au terminal perdue : les touches ne sont plus transmises. Rouvrez le terminal.",
+    "quota_exceeded": "QUOTA SANDBOX DÉPASSÉ — session fermée",
+    "quota_warning": "Quota sandbox à {{percent}} % — libérez de l'espace, la session sera fermée au dépassement"
   }
 }

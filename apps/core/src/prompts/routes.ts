@@ -88,26 +88,23 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
         const uid = requestAccountId(req);
         const { prompt_id: promptId, user_ids: asked } = parseBody(req, schemaCorpsPartagePrompt);
         const ids = [...new Set(asked)];
-        if (promptId === 0 || ids.length === 0) throw new HttpError(400, "Données manquantes");
-        if (ids.length > 500) throw new HttpError(400, "Trop de destinataires (max 500)");
+        if (promptId === 0 || ids.length === 0) throw new HttpError(400, "Missing data");
+        if (ids.length > 500) throw new HttpError(400, "Too many recipients (max 500)");
         const moi = await base.get<{ is_admin: unknown }>("SELECT * FROM users WHERE id=?", [uid]);
         if (!(moi && Number(moi.is_admin) === 1)) {
           const permis = new Set((await getUsersLite(base, uid, true)).map((u) => Number(u.id)));
           const hors = ids.filter((t) => !permis.has(t));
           if (hors.length)
-            throw new HttpError(
-              403,
-              `Destinataire(s) hors de votre périmètre : [${hors.slice(0, 5).join(", ")}]`,
-            );
+            throw new HttpError(403, `Recipient(s) outside your scope: [${hors.slice(0, 5).join(", ")}]`);
         } else {
           const existants = new Set((await getUsersLite(base, uid, false)).map((u) => Number(u.id)));
           existants.add(uid);
           const absents = ids.filter((t) => !existants.has(t));
           if (absents.length)
-            throw new HttpError(404, `Destinataire(s) introuvable(s) : [${absents.slice(0, 5).join(", ")}]`);
+            throw new HttpError(404, `Recipient(s) not found: [${absents.slice(0, 5).join(", ")}]`);
         }
         const prompt: Ligne | null = await getPromptById(base, uid, promptId);
-        if (!prompt) throw new HttpError(404, "Prompt introuvable");
+        if (!prompt) throw new HttpError(404, "Prompt not found");
         const shared = await sharePromptToUsers(base, uid, ids, prompt["title"], prompt["content"]);
         if (shared === 0) throw new HttpError(409, "The recipients' inboxes are full");
         return { ok: true, shared_count: shared };
@@ -119,7 +116,7 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
       route("DELETE", "/api/prompts/shared/:prompt_id", async (req) => {
         const uid = requestAccountId(req);
         if (await deleteSharedPrompt(base, uid, pathPromptId(req))) return { ok: true };
-        throw new HttpError(404, "Prompt partagé introuvable");
+        throw new HttpError(404, "Shared prompt not found");
       }),
       route("POST", "/api/prompts/shared/delete-batch", async (req) => {
         const uid = requestAccountId(req);
@@ -141,13 +138,13 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
         const id = pathTemplateId(req);
         const data = parseBody(req, schemaCorpsModelePrompt);
         const item = await gabaritOuErreur(() => updateTemplate(base, uid, id, data));
-        if (item === null) throw new HttpError(404, "Template introuvable.");
+        if (item === null) throw new HttpError(404, "Template not found.");
         return { ok: true, item };
       }),
       route("DELETE", "/api/prompt-templates/:template_id", async (req) => {
         const uid = requestAccountId(req);
         if (!(await deleteTemplate(base, uid, pathTemplateId(req))))
-          throw new HttpError(404, "Template introuvable.");
+          throw new HttpError(404, "Template not found.");
         return { ok: true };
       }),
     ],

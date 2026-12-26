@@ -56,8 +56,8 @@ export function ensureUserQuery(msgs: unknown[]): unknown[] {
     else break;
   }
   log.warn(
-    `aucun message user dans ${msgs.length} messages — ancre de tâche posée en position ${position} ` +
-      "(sinon 500 « No user query found in messages »)",
+    `no user message in ${msgs.length} messages: task anchor placed at position ${position} ` +
+      '(otherwise 500 "No user query found in messages")',
   );
   const sortie = [...msgs];
   sortie.splice(position, 0, { role: "user", content: STRICT_TEMPLATE_ANCHOR });
@@ -76,8 +76,8 @@ export function coalesceTrailingAssistants(msgs: unknown[]): unknown[] {
     .filter((t) => t)
     .join("\n\n");
   log.warn(
-    `${queue.length} messages assistant consécutifs en fin de liste — fusionnés (sinon 400 « Cannot ` +
-      "have 2 or more assistant messages at the end of the list »)",
+    `${queue.length} consecutive assistant messages at the end of the list: merged (otherwise 400 ` +
+      '"Cannot have 2 or more assistant messages at the end of the list")',
   );
   return [...msgs.slice(0, i), fusion];
 }
@@ -218,7 +218,7 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
 export function sseError(event: unknown): ProviderError {
   const e = readStreamError(event);
   return providerHttpError(e.status, JSON.stringify({ error: e.fields }), {
-    message: `erreur du fournisseur en cours de flux (${e.status}) : ${[...e.text].slice(0, 300).join("")}`,
+    message: `provider error during stream (${e.status}): ${[...e.text].slice(0, 300).join("")}`,
   });
 }
 
@@ -416,8 +416,8 @@ async function applyToolFragment(
   const [i, call] = r.appelPour(fragment.index ?? 0, engineId, name);
   if (r.indexReutilise && !reused)
     log.warn(
-      `[LLM_REQ ${o.reqId}] le moteur réutilise l'index d'un appel d'outil déjà nommé — appel distinct ouvert ` +
-        "(sinon deux appels fusionnés en un nom collé)",
+      `[LLM_REQ ${o.reqId}] the engine reuses the index of a tool call already named: separate call ` +
+        "opened (otherwise two calls merged into one glued name)",
     );
   if (engineId && call.idMoteur === null) call.idMoteur = engineId;
   if (engineId) call.id = engineId;
@@ -436,8 +436,8 @@ async function emitContent(r: SseStreamResult, content: string, o: OptionsConsom
       if (r.reroutedThinkChars >= 200 && !r.reroutedThinkWarned) {
         r.reroutedThinkWarned = true;
         log.warn(
-          `[LLM_REQ ${o.reqId}] garde anti-écho : bloc <think> tardif rerouté en content (≥200 chars cumulés) — ` +
-            "possible raisonnement résiduel affiché en réponse.",
+          `[LLM_REQ ${o.reqId}] anti-echo guard: late <think> block rerouted to content (≥200 chars in ` +
+            "total), possible leftover reasoning shown in the answer.",
         );
       }
       r.contentParts.push(segment);
@@ -496,7 +496,7 @@ async function readChunk(r: SseStreamResult, chunk: OpenAiChunk, s: StreamState)
   const choice = chunk.choices?.[0];
   const slot = chunk.id_slot ?? choice?.id_slot;
   if (!s.slotLogged && slot !== undefined) {
-    log.info(`[LLM_REQ ${s.o.reqId}] SLOT=${slot} assigné (user=${String(s.o.userId)})`);
+    log.info(`[LLM_REQ ${s.o.reqId}] SLOT=${slot} assigned (user=${String(s.o.userId)})`);
     s.slotLogged = true;
   }
   if (choice === undefined) return;
@@ -520,9 +520,9 @@ export async function consumeLlamaSse(resp: FluxSse, o: OptionsConsommation): Pr
   const state: StreamState = { o, slotLogged: false };
   for await (const brute of resp.aiterLines()) {
     if ((o.isCancelled && o.isCancelled()) || o.signal?.aborted) {
-      log.info(`[LLM_REQ ${o.reqId}] CANCEL mid-stream → fermeture stream`);
+      log.info(`[LLM_REQ ${o.reqId}] CANCEL mid-stream → stream closed`);
       await auMieux(() => resp.aclose());
-      throw new CancelledError("User cancelled mid-stream");
+      throw new CancelledError("User canceled mid-stream");
     }
     const value = lineValue(brute.trim());
     if (value === NO_VALUE) continue;
@@ -569,7 +569,7 @@ export function finDeFlux(r: SseStreamResult): void {
   try {
     executions().ajouterAppelLlm(r.timings);
   } catch {
-    log.debug("[runs] appel LLM non compté");
+    log.debug("[runs] LLM call not counted");
   }
 }
 

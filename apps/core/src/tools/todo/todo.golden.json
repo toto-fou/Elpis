@@ -117,7 +117,7 @@
       "_meta": {
         "category": {
           "name": "task",
-          "label": "T\u00e2ches",
+          "label": "Tasks",
           "icon": "ph-list-checks",
           "color": "emerald",
           "hidden": true

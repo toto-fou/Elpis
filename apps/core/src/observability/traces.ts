@@ -42,7 +42,7 @@ function record(tag: string, e: unknown): void {
 }
 
 function journaliser(tag: string, e: unknown, niveau: "debug" | "warn"): void {
-  log[niveau]({ err: e }, `[swallow] ${tag} : ${e instanceof Error ? e.message : String(e)}`);
+  log[niveau]({ err: e }, `[swallow] ${tag}: ${e instanceof Error ? e.message : String(e)}`);
 }
 
 /** `swallow` (synchrone) : avale l'erreur de `fn` en la comptant ; une annulation remonte telle quelle. */

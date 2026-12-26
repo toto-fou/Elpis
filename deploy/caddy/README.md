@@ -18,7 +18,7 @@ stable for 10 years, so the warning never comes back.
 > that is the PKI model itself, and nothing on the server can work around it.
 > Traffic is encrypted in all cases.
 >
-> This is why we use stable openssl certificates instead of Caddy's `tls internal`:
+> This is why Elpis uses stable openssl certificates instead of Caddy's `tls internal`:
 > the latter rotates its certificates every 12 hours, which
 > would bring the warning back at every rotation.
 
@@ -43,7 +43,7 @@ hostname (different ports), so the host-scoped session cookie stays
 shared (a login on the app also works for the admin console).
 
 Caddy runs **permanently**; switching between HTTPS and direct HTTP is driven
-from the admin console (System › HTTPS access), which toggles the
+from the admin console (Users & access › HTTPS access), which toggles the
 core binds `0.0.0.0` ↔ `127.0.0.1` and then restarts the app. With HTTPS mode
 off, Caddy keeps running alongside, harmlessly.
 
@@ -74,7 +74,7 @@ HTTPS access.
 
 ## Certificate from your own PKI
 
-To serve a certificate issued by your organisation instead of the local CA:
+To serve a certificate issued by your organization instead of the local CA:
 
 ```bash
 sudo ./install_caddy.sh --cert fullchain.pem --key server.key
@@ -142,7 +142,7 @@ authenticates the server), for a command without pitfalls.
 ## The `caddy` package: an apt prerequisite
 
 The `caddy` package is an apt prerequisite (`https` group of
-[`deploy/prerequis-apt.txt`](../prerequis-apt.txt)): `install.sh --with-caddy`
+[`deploy/apt-prerequisites.txt`](../apt-prerequisites.txt)): `install.sh --with-caddy`
 installs it through apt (Debian 12 and 13 repositories, universe on Ubuntu 24.04;
 offline, the LAN mirror or the OS media), then configures it;
 `./elpis configure` only configures it. The offline package from

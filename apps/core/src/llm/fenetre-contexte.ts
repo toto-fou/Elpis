@@ -168,7 +168,7 @@ export async function resolveContextWindow(
         : await useEngine(engineForTarget(cible), () => getModelContextSize(modele));
       if (vivante > 0) return vivante;
     } catch (e) {
-      log.debug(`fenêtre du moteur muette (${String(e)}) — la suite décide`);
+      log.debug(`engine window unavailable (${String(e)}), falling back`);
     }
   }
   const cle = JSON.stringify([cid, modele]);
@@ -182,12 +182,12 @@ export async function resolveContextWindow(
   let source = "connecteur";
   if (fenetre <= 0 && !annoncee) {
     fenetre = fromKnownFamily(modele);
-    source = "famille connue";
+    source = "known family";
   }
   if (fenetre <= 0 && !annoncee) {
     const pt = cible.providerType || "";
     fenetre = Object.hasOwn(PROVIDER_DEFAULT_WINDOWS, pt) ? (PROVIDER_DEFAULT_WINDOWS[pt] ?? 0) : 0;
-    source = "défaut du fournisseur";
+    source = "provider default";
   }
   if (fenetre <= 0) {
     fenetre = envDefault();
@@ -195,16 +195,16 @@ export async function resolveContextWindow(
   }
   if (fenetre > 0) {
     setBounded(cache, cle, fenetre);
-    log.info(`n_ctx=${fenetre} pour '${modele || "?"}' (source : ${source})`);
+    log.info(`n_ctx=${fenetre} for '${modele || "?"}' (source: ${source})`);
     return fenetre;
   }
   if (!prevenus.has(modele) && prevenus.size < 500) {
     prevenus.add(modele);
     log.warn(
-      `fenêtre de contexte INCONNUE pour '${modele || "?"}' ` +
-        (annoncee ? "(le moteur n'a pas annoncé sa fenêtre)" : "(cible distante)") +
-        " — compaction, élagage et budget dur restent inactifs sur ce modèle. Déclarez ``context_window`` sur le " +
-        "connecteur ou posez LLM_REMOTE_N_CTX.",
+      `context window UNKNOWN for '${modele || "?"}' ` +
+        `${annoncee ? "(the engine did not announce its window)" : "(remote target)"}: compaction, ` +
+        "pruning and the hard budget stay off for this model. Declare ``context_window`` on the " +
+        "connector or set LLM_REMOTE_N_CTX.",
     );
   }
   setBounded(cache, cle, 0);

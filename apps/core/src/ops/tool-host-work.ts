@@ -69,7 +69,7 @@ async function* readFrames(body: AsyncIterable<Uint8Array>): AsyncGenerator<Fram
         const head = take(5);
         const g = head.toString("latin1", 0, 1);
         const n = head.readUInt32BE(1);
-        if ((g !== "J" && g !== "D") || n > FRAME_MAX) throw new WorkError("bad_response", "trame invalide");
+        if ((g !== "J" && g !== "D") || n > FRAME_MAX) throw new WorkError("bad_response", "invalid frame");
         kind = g;
         expected = n;
         continue;
@@ -83,11 +83,11 @@ async function* readFrames(body: AsyncIterable<Uint8Array>): AsyncGenerator<Fram
         continue;
       }
       const value: unknown = JSON.parse(UTF8.decode(content));
-      if (!estDict(value)) throw new WorkError("bad_response", "trame invalide");
+      if (!estDict(value)) throw new WorkError("bad_response", "invalid frame");
       yield ["J", value];
     }
   }
-  if (length > 0 || kind !== "") throw new WorkError("bad_response", "trame tronquée");
+  if (length > 0 || kind !== "") throw new WorkError("bad_response", "truncated frame");
 }
 
 /** Stream of an account's /work: entries (`entry`) and bytes; `outcome` (the host's summary) once all is read. */
@@ -116,7 +116,7 @@ class HostStream implements AsyncIterable<Buffer | Dict> {
         yield body;
       }
     }
-    throw new WorkError("bad_response", "flux interrompu");
+    throw new WorkError("bad_response", "stream interrupted");
   }
 
   async close(): Promise<void> {
@@ -141,7 +141,7 @@ function hostDetail(status: number, content: Uint8Array): string {
 /** The account's tool host, and the name it knows the account by; without a declared host, the /work is not read. */
 async function accountHost(x: Executeur, uid: number): Promise<[SandboxHost, string]> {
   const host = await sandboxHostFor(uid, false);
-  if (host === null) throw new WorkError("", "hôte d'outils non déclaré");
+  if (host === null) throw new WorkError("", "tool host not declared");
   return [host, (await getUsernameById(x, uid)) || `user_${uid}`];
 }
 
@@ -156,11 +156,11 @@ async function openStream(host: SandboxHost, uid: number, name: string): Promise
   } catch (e) {
     warnThrottled("[backup] tool host unreachable", e);
     await client.aclose();
-    throw new WorkError("", "hôte d'outils injoignable (démarrez-le : ./elpis start)");
+    throw new WorkError("", "tool host unreachable (start it: ./elpis start)");
   }
   if (response.statusCode >= 200 && response.statusCode < 300) return new HostStream(response, client);
   try {
-    throw new WorkError("", `hôte d'outils : ${hostDetail(response.statusCode, await response.aread())}`);
+    throw new WorkError("", `tool host: ${hostDetail(response.statusCode, await response.aread())}`);
   } finally {
     await response.aclose();
     await client.aclose();
@@ -181,7 +181,7 @@ async function copyStream(
   while (!current.done) {
     const x = current.value;
     if (Buffer.isBuffer(x)) {
-      if (!discarded) throw new WorkError("bad_response", "octets hors d'une entrée");
+      if (!discarded) throw new WorkError("bad_response", "bytes outside an entry");
       current = await it.next();
       continue;
     }
@@ -193,7 +193,7 @@ async function copyStream(
     discarded = announced === null;
     if (announced === null) {
       unreadable++;
-      incomplete.push("une entrée illisible de l'hôte — non sauvegardée");
+      incomplete.push("an unreadable entry from the host — not backed up");
       current = await it.next();
       continue;
     }
@@ -224,8 +224,8 @@ async function copyStream(
       );
     } finally {
       if (written < size) {
-        zip.commenterDernier("incomplet");
-        incomplete.push(`${entry} — incomplet (${written}/${size} octets)`);
+        zip.commenterDernier("incomplete");
+        incomplete.push(`${entry} — incomplete (${written}/${size} bytes)`);
       }
     }
   }
@@ -286,12 +286,12 @@ export function toolHostWorkPort(x: Executeur, journal?: Journal): WorkPort {
       } catch (e) {
         if (e instanceof Error && e.name === "AbortError") throw e;
         if (e instanceof WorkError) {
-          skipped.push(`${arcroot} — ${reasonOf(e)} : /work non sauvegardé`);
+          skipped.push(`${arcroot} — ${reasonOf(e)}: /work not backed up`);
         } else {
-          journal?.warn({ err: e }, `[backup] /work du compte ${userId} illisible`);
+          journal?.warn({ err: e }, `[backup] /work of account ${userId} unreadable`);
           const name = e instanceof Error ? e.name : "Exception";
           skipped.push(
-            `${arcroot} — ${name}: ${e instanceof Error ? e.message : String(e)} : /work incomplet`,
+            `${arcroot} — ${name}: ${e instanceof Error ? e.message : String(e)}: /work incomplete`,
           );
         }
         return false;
@@ -302,9 +302,9 @@ export function toolHostWorkPort(x: Executeur, journal?: Journal): WorkPort {
       const summary = readWorkSummary(outcome);
       for (const o of summary.skipped) skipped.push(`${arcroot}/${o.path} — ${o.error}`);
       const left = summary.omitted - summary.skipped.length;
-      if (left > 0) skipped.push(`${arcroot} — ${left} autre(s) entrée(s) omise(s)`);
+      if (left > 0) skipped.push(`${arcroot} — ${left} other entry(ies) omitted`);
       if (summary.truncated)
-        skipped.push(`${arcroot} — sauvegarde tronquée (${BACKUP_WORK_MAX_ENTRIES} entrées au plus)`);
+        skipped.push(`${arcroot} — backup truncated (${BACKUP_WORK_MAX_ENTRIES} entries at most)`);
       // An entry or a note the host sent that does not read leaves the account's /work unverified: the archive is marked incomplete.
       if (unreadable > 0 || summary.unreadableNotes > 0) return false;
       return true;
@@ -344,7 +344,7 @@ export function toolHostWorkPort(x: Executeur, journal?: Journal): WorkPort {
 /** Core process: the console, the scheduled remote backup and the restore go through the tool host of each account's sandbox. */
 export function connectWorkPort(cycle: CycleDeVie, x: Executeur, journal: Journal): void {
   setWorkPort(toolHostWorkPort(x, journal));
-  cycle.alArret("accès au /work des comptes", () => setWorkPort(null));
+  cycle.alArret("accounts' /work access", () => setWorkPort(null));
 }
 
 /** Account /work access of the sandbox hosts (backup and restore); last of the "jobs" stage, so it stops after the other features. */

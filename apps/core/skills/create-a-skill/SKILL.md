@@ -9,8 +9,8 @@ compatibility: skill_save/skill_get/skill_delete tools (always available); ask_u
 
 You turn the USER'S know-how into a reusable skill: short interview, then
 draft, save, verify. These instructions are in English; **always talk to the
-user in their language** (French by default). The skill itself is read by
-models, so **write its description and body in English**, whatever the user's
+user in their language**. The skill itself is read by models, so **write its
+description and body in English**, whatever the user's
 language; keep the user's material verbatim (commands, paths, values, error
 messages, UI labels). UI labels below are in English, followed by the French
 label in « »: name the one of the user's interface.

@@ -35,7 +35,7 @@ async function loadedModel(
     if (r.statusCode !== 200) return null;
     return parseModelList(r.json())?.find((m) => m.status?.value === "loaded")?.id ?? null;
   } catch (e) {
-    log.debug(`/v1/models illisible : ${texte(e)}`);
+    log.debug(`/v1/models unreadable: ${texte(e)}`);
   }
   return null;
 }
@@ -120,8 +120,8 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
     } else caps["slots_endpoint"] = await essayerSlots(client, `${baseUrl}/slots`, headers);
     if (!caps["slots_endpoint"] && !caps["probe_error"] && !caps["slots_pending"])
       caps["probe_error"] =
-        "/slots non accessible — en mode router, vérifie que le modèle par défaut est chargeable, et que " +
-        "llama-server n'a pas été lancé avec --no-slots.";
+        "/slots not reachable: in router mode, check that the default model can be loaded and that " +
+        "llama-server was not started with --no-slots.";
   } catch (e) {
     caps["probe_error"] = `connection: ${texte(e)}`;
   } finally {

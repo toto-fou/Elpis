@@ -16,6 +16,7 @@ import {
   schemaCorpsSauvegardeDistante,
   schemaCorpsTacheSauvegarde,
 } from "@elpis/contracts";
+import type { BackupStep } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { lireFormulaire, parseBody, parseInput } from "@elpis/http";
 import type { ValeurFormulaire } from "@elpis/http";
@@ -54,7 +55,8 @@ interface Tache {
   readonly id: string;
   readonly scope: BackupScope;
   state: "running" | "done" | "error" | "cancelled";
-  step: string;
+  step: BackupStep | null;
+  account: string | null;
   files: number;
   bytes: number;
   readonly started_at: number;
@@ -73,6 +75,7 @@ function vueTache(t: Tache | null): Dict | null {
     state: t.state,
     cancelling: t.state === "running" && t.arret.signal.aborted,
     step: t.step,
+    account: t.account,
     files: t.files,
     bytes: t.bytes,
     started_at: t.started_at,
@@ -128,6 +131,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
         signal: t.arret.signal,
         onProgress: (p) => {
           t.step = p.step;
+          t.account = p.account;
           t.files = p.files;
           t.bytes = p.bytes;
         },
@@ -146,11 +150,11 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
       else {
         t.state = "error";
         if (e instanceof BackupTimestampError) {
-          journal?.warn(`[backup] date hors bornes dans la sauvegarde de la console : ${e.message}`);
-          t.error = "Sauvegarde impossible : un fichier porte une date hors bornes.";
+          journal?.warn(`[backup] date out of range in the console's backup: ${e.message}`);
+          t.error = "The backup cannot be made: a file has a date out of range.";
         } else {
-          journal?.error({ err: e }, "[backup] sauvegarde de la console en échec");
-          t.error = `Sauvegarde impossible : ${errorText(e)}`;
+          journal?.error({ err: e }, "[backup] the console's backup failed");
+          t.error = `The backup cannot be made: ${errorText(e)}`;
         }
       }
     } finally {
@@ -161,20 +165,21 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   /** Starts the console's backup; a second one while one runs is refused. */
   const demarrer = (req: FastifyRequest): Dict => {
     const { scope } = parseBody(req, schemaCorpsTacheSauvegarde);
-    if (!isBackupScope(scope)) throw new HttpError(400, "scope invalide");
+    if (!isBackupScope(scope)) throw new HttpError(400, "invalid scope");
     if (tache?.state === "running")
       throw new HttpError(
         409,
         tache.arret.signal.aborted
-          ? "La sauvegarde annulée s'arrête : relancez dans un instant."
-          : "Une sauvegarde est déjà en cours : attendez sa fin ou annulez-la.",
+          ? "The canceled backup is stopping: start again in a moment."
+          : "A backup is already running: wait for its end or cancel it.",
       );
     if (tache) oublierArchive(tache);
     const t: Tache = {
       id: randomUUID(),
       scope,
       state: "running",
-      step: "",
+      step: null,
+      account: null,
       files: 0,
       bytes: 0,
       started_at: Date.now() / 1000,
@@ -212,7 +217,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     exigerLectureConsole(req);
     const t = tache;
     if (t?.state !== "done" || t.archive === null)
-      throw new HttpError(404, "Aucune archive prête : relancez la sauvegarde.");
+      throw new HttpError(404, "No archive ready: start the backup again.");
     const { chemin, nom } = t.archive;
     const r = await send(req.raw, encodeURIComponent(basename(chemin)), {
       root: dirname(chemin),
@@ -246,10 +251,9 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
       scope: formField(formulaire.get("scope")),
     });
     const portee = scope ?? "full";
-    if (!isBackupScope(portee)) throw new HttpError(400, "scope invalide");
-    if (file.taille > max)
-      throw new HttpError(413, `Fichier trop volumineux (plafond : ${Math.floor(max / MO)} Mo).`);
-    if (file.taille === 0) throw new HttpError(400, "Fichier vide");
+    if (!isBackupScope(portee)) throw new HttpError(400, "invalid scope");
+    if (file.taille > max) throw new HttpError(413, `File too large (cap: ${Math.floor(max / MO)} MB).`);
+    if (file.taille === 0) throw new HttpError(400, "Empty file");
     let resultat;
     try {
       resultat = await restoreFromZip(
@@ -264,7 +268,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
         size: file.taille,
         error: (e instanceof Error ? e.message : String(e)).slice(0, 200),
       });
-      if (e instanceof ErreurZip && e.type === "BadZipFile") throw new HttpError(400, "Fichier ZIP invalide");
+      if (e instanceof ErreurZip && e.type === "BadZipFile") throw new HttpError(400, "Invalid ZIP file");
       throw e;
     }
     auditerRequete(req, "admin.restore", { size: file.taille });
@@ -300,7 +304,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   const cle = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
     const texte = parseBody(req, schemaCorpsCleSauvegarde).key;
     if (!texte.includes("PRIVATE KEY"))
-      throw new HttpError(400, "Clé privée invalide (format PEM/OpenSSH attendu)");
+      throw new HttpError(400, "Invalid private key (PEM/OpenSSH format expected)");
     const chemin = storeSshKey(texte);
     auditerRequete(req, "admin.backup.remote.key", {});
     return rep.send({ ok: true, fingerprint: await keyFingerprint(chemin) });
@@ -308,7 +312,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
 
   const motDePasse = (req: FastifyRequest, rep: FastifyReply): FastifyReply => {
     const mdp = parseBody(req, schemaCorpsMotDePasseSauvegarde).password;
-    if (mdp.length > 1024) throw new HttpError(400, "Mot de passe invalide");
+    if (mdp.length > 1024) throw new HttpError(400, "Invalid password");
     let present: boolean;
     try {
       present = storeRsyncPassword(mdp);

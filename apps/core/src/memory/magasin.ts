@@ -521,7 +521,7 @@ export class MarkdownStore {
 
   private lectureEchouee(action: string, e: StoreReadError): StoreOpResult {
     log().warn(
-      `${action} avorté : fichier illisible (${e.message.slice(0, 120)}) — aucune écriture, données préservées`,
+      `${action} aborted: unreadable file (${e.message.slice(0, 120)}) — nothing written, data preserved`,
     );
     return this.resultat(
       false,

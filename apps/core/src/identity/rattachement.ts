@@ -500,6 +500,6 @@ export async function revoquerFlux(
   try {
     await dep.revoquer(uid);
   } catch (e) {
-    dep.journal.error({ err: e }, "[identite] publication session_revoked (rattachement) échouée");
+    dep.journal.error({ err: e }, "[identite] publishing session_revoked (link) failed");
   }
 }

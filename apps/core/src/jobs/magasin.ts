@@ -139,7 +139,7 @@ async function nouvelId(tx: Executeur): Promise<string> {
     const essai = `j-${randomBytes(4).toString("hex")}`;
     if (!(await tx.get("SELECT 1 FROM shell_jobs WHERE id=?", [essai]))) return essai;
   }
-  throw new Error("identifiant de job introuvable");
+  throw new Error("job id not found");
 }
 
 interface DemandeAgent {

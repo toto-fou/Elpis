@@ -3,7 +3,7 @@
 export { creerAppToolhost } from "./app";
 export { creerFamilleBac } from "./sandbox/famille";
 export type { ContexteBac } from "./sandbox/famille";
-export { creerSnapshot, installerInvalidationUsage } from "./sandbox/instantanes";
+export { installerInvalidationUsage, snapshotBeforeImport } from "./sandbox/instantanes";
 export type { AccesToolhost, DefinitionRoute, Famille, ModeToolhost, OptionsAppToolhost } from "./app";
 export {
   applyEnvironment,

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/reprises.ts — pannes LLM : fatale ou transitoire, famille et message actionnable, `Retry-After`, attente du chargement, backoff à gigue complète. */
 import { estDict, warnThrottled, safeSlice } from "@elpis/common";
+import type { TextKey } from "@elpis/i18n";
 import { config } from "@elpis/config";
 import { z } from "zod";
 
 import { journal } from "../journal";
+import { t } from "../language";
 import { currentTarget } from "./cible";
 import type { EntetesInit } from "./client-http";
 import {
@@ -205,37 +207,23 @@ export function llmErrorKind(e: unknown): string {
   return KIND_UNKNOWN;
 }
 
-export const KIND_MESSAGES: Readonly<Record<string, string>> = {
-  [KIND_CONTEXT_OVERFLOW]:
-    "La conversation dépasse la fenêtre de contexte du modèle. Compactez la conversation, ouvrez un nouveau chat, " +
-    "ou retirez les pièces jointes volumineuses du dernier message.",
-  [KIND_INVALID_REQUEST]:
-    "Le modèle a refusé la requête telle qu'elle a été construite. Réessayer à l'identique donnera le même " +
-    "résultat : changez de modèle, ou désactivez les outils du chat pour isoler la cause.",
-  [KIND_FORBIDDEN]:
-    "La clé de ce connecteur n'ouvre pas ce modèle. Mettez une clé qui y donne droit, ou choisissez un modèle que " +
-    "la vôtre couvre — relancer à l'identique donnera le même refus.",
-  [KIND_REFUSED]:
-    "Le fournisseur du modèle a refusé de poursuivre cette demande (filtre de son service). Relancer à l'identique " +
-    "donnera le même refus : reformulez la demande ou choisissez un autre modèle.",
-  [KIND_RATE_LIMITED]:
-    "Le service du modèle limite le débit des requêtes. Patientez quelques instants avant de relancer.",
-  [KIND_LOADING]:
-    "Le modèle est encore en cours de chargement. Relancez la génération dans quelques instants.",
-  [KIND_UNREACHABLE]:
-    "Le serveur du modèle est injoignable. Vérifiez qu'il est démarré, puis relancez la génération.",
-  [KIND_TIMEOUT]:
-    "Le modèle n'a pas répondu dans le temps imparti. Relancez la génération, ou choisissez un modèle plus léger.",
-  [KIND_UNKNOWN]:
-    "La génération a échoué pour une raison inattendue. Relancez-la ; si le problème persiste, consultez les journaux.",
+export const KIND_TEXTS: Readonly<Record<string, TextKey>> = {
+  [KIND_CONTEXT_OVERFLOW]: "server:model_error.context_overflow",
+  [KIND_INVALID_REQUEST]: "server:model_error.invalid_request",
+  [KIND_FORBIDDEN]: "server:model_error.forbidden",
+  [KIND_REFUSED]: "server:model_error.refused",
+  [KIND_RATE_LIMITED]: "server:model_error.rate_limited",
+  [KIND_LOADING]: "server:model_error.loading",
+  [KIND_UNREACHABLE]: "server:model_error.unreachable",
+  [KIND_TIMEOUT]: "server:model_error.timeout",
 };
 
-/** Notre conseil, suivi de l'explication du fournisseur quand il en donne une. */
+/** Our advice, followed by the provider's explanation when it gives one. */
 export function llmErrorUserMessage(e: unknown): string {
-  const base = KIND_MESSAGES[llmErrorKind(e)] ?? KIND_MESSAGES[KIND_UNKNOWN] ?? "";
+  const advice = t(KIND_TEXTS[llmErrorKind(e)] ?? "server:model_error.unknown");
   const message = e instanceof ProviderRefusal ? e.message : providerMessage(e);
-  if (!message) return base;
-  return `${base} Le fournisseur répond : « ${message.replace(/\.+$/u, "")} ».`;
+  if (!message) return advice;
+  return t("server:model_error.provider_says", { advice, message: message.replace(/\.+$/u, "") });
 }
 
 function nomType(e: unknown): string {
@@ -253,8 +241,8 @@ export function llmErrorDetail(e: unknown, attempts: number | null = null): stri
   if (e === null || e === undefined) return "";
   const parties = [`${nomType(e)}: ${safeSlice(texteErreur(e), 0, 300)}`];
   const corps = errorBodyText(e, 400).trim();
-  if (corps) parties.push(`réponse serveur : ${corps}`);
-  if (attempts) parties.push(`${attempts} tentative(s)`);
+  if (corps) parties.push(`server reply: ${corps}`);
+  if (attempts) parties.push(`${attempts} attempt(s)`);
   return parties.join(" — ");
 }
 
@@ -373,7 +361,7 @@ export async function cancelAwareSleep(
   const echeance = monotonic() + Math.max(0.0, secondes);
   for (;;) {
     if ((isCancelled && isCancelled()) || signal?.aborted)
-      throw new CancelledError("llm_retry: cancelled during backoff");
+      throw new CancelledError("llm_retry: canceled during backoff");
     const reste = echeance - monotonic();
     if (reste <= 0) return;
     await dormir(Math.min(SLEEP_SLICE_S, reste), signal);
@@ -409,7 +397,7 @@ export async function waitLlamaReady(
   const echeance = monotonic() + Math.max(0.0, limite);
   for (;;) {
     if ((options.isCancelled && options.isCancelled()) || options.signal?.aborted)
-      throw new CancelledError("llm_retry: cancelled while waiting for /health");
+      throw new CancelledError("llm_retry: canceled while waiting for /health");
     let statut: number | null;
     try {
       statut = await sonde();
@@ -443,26 +431,25 @@ export async function retryPause(
   const redemarrage = llmErrorKind(e) === KIND_UNREACHABLE && engineWasAlive();
   if (local && (llmErrorIsLoading(e) || redemarrage)) {
     const pourquoi = !redemarrage
-      ? "503 chargement de modèle"
-      : "moteur injoignable après un appel abouti — redémarrage ?";
+      ? "503 model loading"
+      : "engine unreachable after a successful call (restart?)";
     const t0 = monotonic();
     const attendre = options.attendrePret ?? waitLlamaReady;
     if (await attendre(null, { isCancelled: options.isCancelled, signal: options.signal })) {
       const attendu = monotonic() - t0;
-      log.info(
-        `${tag}llama-server prêt après ${attendu.toFixed(1)}s d'attente (${pourquoi}) — nouvelle tentative`,
-      );
+      log.info(`${tag}llama-server ready after ${attendu.toFixed(1)}s of waiting (${pourquoi}); retrying`);
       if (attendu >= 1.0) return;
     } else
       log.warn(
-        `${tag}llama-server toujours pas prêt après ${(monotonic() - t0).toFixed(0)}s d'attente (${pourquoi}) — backoff standard`,
+        `${tag}llama-server still not ready after ${(monotonic() - t0).toFixed(0)}s of waiting (${pourquoi}); ` +
+          "standard backoff",
       );
     await cancelAwareSleep(backoffDelay(attempt), options.isCancelled, options.signal);
     return;
   }
   const ra = retryAfterSeconds(e);
   if (ra !== null) {
-    log.info(`${tag}Retry-After : ${ra.toFixed(1)}s`);
+    log.info(`${tag}Retry-After: ${ra.toFixed(1)}s`);
     await cancelAwareSleep(ra, options.isCancelled, options.signal);
     return;
   }

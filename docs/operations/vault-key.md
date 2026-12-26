@@ -62,19 +62,18 @@ With one account per service, the operator cannot read the key: prefix these com
 
 ## Updating: connector and image engine keys
 
-From the version that adds migration `0028_vault_llm_images`, the API keys of the LLM connectors
-and of the image engine live in the vault. At the first start of `main` (admin, the tool host and
-the commands leave it to `main`), the migration moves them there and the log says how many
-(`migration 0028_vault_llm_images : …`).
+From the version that adds migration `0028_vault_llm_images`, the API keys of the LLM connectors and of the
+image engine live in the vault. At the first start of `main` (admin, the tool host and the commands leave it
+to `main`), the migration moves them there and the log says how many (`migration 0028_vault_llm_images: …`).
 Set the key up **before** that restart (`sudo ./elpis vault setup`), so that they go under
 `/etc/elpis/vault.key` rather than the fallback key. Then:
 
 - `./elpis secret ls` lists them: `llm-<provider>-<id>` (an account's, or the instance's for a
   shared connector) and `image-engine`;
-- a key that the current encryption key could not decrypt is kept and logged as a warning; the
-  console shows "clé à ressaisir" on the connector: enter the key again, or restore the former
-  `APP_ENCRYPTION_KEY` / `user_db/.encryption_key` and restart. Without any encryption key, none
-  is created: the Fernet keys wait as they are and move at a start where the key is back;
+- a key that the current encryption key could not decrypt is kept and logged as a warning; the console shows
+  "key to re-enter" on the connector: enter the key again, or restore the former `APP_ENCRYPTION_KEY` /
+  `user_db/.encryption_key` and restart. Without any encryption key, none is created: the Fernet keys wait as
+  they are and move at a start where the key is back;
 - if the vault key cannot be read, the migration fails (error in the log, `./elpis doctor`
   lists it as pending) and nothing changes until a restart with a readable key;
 - the secrets it creates are reported in that startup log and written to the security journal

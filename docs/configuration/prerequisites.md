@@ -7,7 +7,7 @@
   OpenAI-compatible server (vLLM, TGI, Ollama, LM Studio), or a remote provider
   (OpenAI-compatible connectors, Anthropic).
 - **System packages**: those listed in
-  [deploy/prerequis-apt.txt](../../deploy/prerequis-apt.txt) (a base set, plus one
+  [deploy/apt-prerequisites.txt](../../deploy/apt-prerequisites.txt) (a base set, plus one
   group per component), which `install.sh` installs with apt (sudo);
   `--no-apt` only checks them. apt commands:
   [operations.md](../operations/system-prerequisites.md#system-prerequisites-apt-packages).
@@ -35,13 +35,10 @@ see [Inference targets](../llm.md#inference-targets-and-providers).
 > `--metrics` (otherwise the server answers 501, and Elpis stops asking
 > for 5 minutes).
 
-> **`--jinja` is required for native tool calling.** Without this flag, the model
-> cannot emit structured `tool_calls` and writes its calls as free-form
-> text. Symptom: markup (`<tool_call>`, `<function=write_file>`) appears
-> in the response bubble. The backend strips this markup at display time
-> (`_strip_tool_call_markup`), so it no longer leaks visually, but tool calling
-> **stays degraded**. Diagnosis: the log line `markup d'appel d'outil
-> nettoyé du flux final` (tool-call markup stripped from the final stream) in the backend logs.
+> **`--jinja` is required for native tool calling.** Without this flag, the model cannot emit structured
+> `tool_calls` and writes its calls as free-form text: tool calling is degraded, and markup (`<tool_call>`,
+> `<function=write_file>`) can show in the answer. Diagnosis: the line `tool-call markup in the final answer,
+> not run` in the log of `main`.
 
 ```bash
 git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
@@ -60,7 +57,7 @@ shown as they are. The "Pages" view of a workbook shows its first 25,000
 cells; `office_export` refuses a workbook of over 100,000.
 
 - Fonts: Carlito, Caladea and Liberation, as wide as those Office files name,
-  DejaVu and Symbola for the signs; packages of the `polices` group, which
+  DejaVu and Symbola for the signs; packages of the `fonts` group, which
   `./elpis doctor` checks. Without them the preview answers "Fonts not
   installed". Chinese, Japanese and Korean text is not
   drawn.

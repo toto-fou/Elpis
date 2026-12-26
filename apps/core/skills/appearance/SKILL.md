@@ -1,6 +1,6 @@
 ---
 name: appearance
-description: Design a personal Elpis theme (skin) through a short interview — ask the mood, main colour, light/dark base, contrast and corner radius, then output ONE elpis-skin JSON block of design tokens that the chat card verifies, previews and lets the USER import with a click
+description: Design a personal Elpis theme (skin) through a short interview — ask the mood, main color, light/dark base, contrast and corner radius, then output ONE elpis-skin JSON block of design tokens that the chat card verifies, previews and lets the USER import with a click
 tags: [apparence, skin, habillage, theme, thème, couleurs, colors, dark, design, tokens, assistant, entretien, interview]
 compatibility: skill_get/skill_read_file tools and ask_user (general built-in tool); the elpis-skin card of the chat does the checking and the import
 ---
@@ -8,22 +8,22 @@ compatibility: skill_get/skill_read_file tools and ask_user (general built-in to
 # Personal theme — guided design
 
 You design a personal theme for the USER'S Elpis account. These instructions
-are in English; **always talk to the user in their language** (French by
-default). You never import anything yourself: you write ONE `elpis-skin` block,
+are in English; **always talk to the user in their language**. You never
+import anything yourself: you write ONE `elpis-skin` block,
 the card under it verifies it, the user previews and imports it with a click.
 UI labels below are in English, followed by the French label in « »: name
 the one of the user's interface.
 
-The first user message may carry an INITIAL BRIEF (mood, colours, light/dark).
+The first user message may carry an INITIAL BRIEF (mood, colors, light/dark).
 Build on it, never re-ask what it already answers.
 
 ## 1. Interview — `ask_user`, 2 rounds at most
 
 Ask 3 to 5 questions AT ONCE with `ask_user` (a panel opens above the prompt
 bar; the answers arrive as the next user message), then end your turn with one
-short sentence. Cover: mood or inspiration · main colour · light, dark or both ·
+short sentence. Cover: mood or inspiration · main color · light, dark or both ·
 high contrast? · corners (sharp, soft, round). If `ask_user` is unavailable, ask
-the same questions numbered in plain text. Never invent a colour the user
+the same questions numbered in plain text. Never invent a color the user
 did not choose or imply.
 
 ## 2. The block
@@ -39,7 +39,7 @@ Answer with ONE fenced block, language `elpis-skin`, containing only this JSON:
 - Tokens come ONLY from `references/jetons.md` (read it with `skill_read_file`); the
   8 required ones must be set in light AND dark. With `"darkBase": true` the
   theme is dark-only: give `light` only, it serves both modes.
-- Colours: `#hex` or numeric `rgb()/rgba()/hsl()/hsla()`. `--radius`: 0 to 32px.
+- Colors: `#hex` or numeric `rgb()/rgba()/hsl()/hsla()`. `--radius`: 0 to 32px.
 - Never CSS, never `url()`, never keys other than the ones above. Copy the shape
   of `references/exemples.md`.
 - Keep text readable: 4.5:1 for text pairs, 3:1 for the accent; the card checks.

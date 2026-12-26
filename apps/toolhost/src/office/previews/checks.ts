@@ -22,7 +22,7 @@ const MAIN_TYPES: Readonly<Record<string, readonly string[]>> = {
 };
 
 const CFB_MAGIC = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
-const unreadable = (): PreviewError => new PreviewError("invalid", 422, "Fichier illisible");
+const unreadable = (): PreviewError => new PreviewError("invalid", 422, "Unreadable file");
 const abnormal = (): PreviewError => new PreviewError("invalid", 422, "Archive anormale");
 
 /** Opens an archive; one that cannot be read is refused. */
@@ -47,7 +47,7 @@ async function readMember(zf: ArchiveOffice, name: string): Promise<string> {
 /** Opens a file as a sound archive of the family its extension announces. */
 export async function openOoxml(file: Buffer, kind: string): Promise<ArchiveOffice> {
   if (file.subarray(0, 8).equals(CFB_MAGIC))
-    throw new PreviewError("encrypted", 422, "Fichier protégé par mot de passe ou ancien format");
+    throw new PreviewError("encrypted", 422, "File protected by a password, or old format");
   if (file.subarray(0, 2).toString("latin1") !== "PK") throw unreadable();
   const zf = openZip(file);
   const infos = zf.zip.membres;
@@ -65,7 +65,7 @@ export async function openOoxml(file: Buffer, kind: string): Promise<ArchiveOffi
   if (total > ZIP_MAX_TOTAL) throw abnormal();
   const types = await readMember(zf, "[Content_Types].xml");
   if (!(MAIN_TYPES[kind] ?? []).some((t) => types.includes(t)))
-    throw new PreviewError("invalid", 422, "Contenu incohérent avec l'extension");
+    throw new PreviewError("invalid", 422, "Content does not match the extension");
   return zf;
 }
 

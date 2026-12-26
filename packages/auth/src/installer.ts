@@ -35,7 +35,8 @@ export function installerAuth(app: FastifyInstance, dep: DependancesAuth): void 
     if (!valeurCookie(requete.headers.cookie, a.cookie_name) && !cheminSansCookie(url)) return;
     if (estInterSite(requete.headers, requete.host)) {
       requete.log.warn(
-        `[csrf] ${requete.method} ${url} refusée — origin=${String(requete.headers.origin)} sec-fetch-site=${String(requete.headers["sec-fetch-site"])}`,
+        `[csrf] ${requete.method} ${url} refused, origin=${String(requete.headers.origin)} ` +
+          `sec-fetch-site=${String(requete.headers["sec-fetch-site"])}`,
       );
       // Compte visé lu dans le cookie signé (sans la base) : la requête est de toute façon refusée.
       const brut = valeurCookie(requete.headers.cookie, a.cookie_name);
@@ -47,7 +48,7 @@ export function installerAuth(app: FastifyInstance, dep: DependancesAuth): void 
         origin: String(requete.headers.origin ?? "").slice(0, 200),
         sec_fetch_site: String(requete.headers["sec-fetch-site"] ?? "").slice(0, 40),
       });
-      throw new HttpError(403, "Requête cross-site refusée.");
+      throw new HttpError(403, "Cross-site request refused.");
     }
   });
 

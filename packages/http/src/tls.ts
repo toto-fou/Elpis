@@ -55,7 +55,9 @@ export function autoritesTls(
   else if (dossiers) {
     if (dossiers.includes(path.delimiter))
       journal("tls").warn(
-        `SSL_CERT_DIR=${dossiers} : liste de dossiers lue pour le moteur d'inférence, mais Node.js (--use-system-ca) n'en lit qu'un pour les autres appels HTTPS du core ; réglez SSL_CERT_FILE ou un seul dossier (./elpis doctor)`,
+        `SSL_CERT_DIR=${dossiers}: list of folders read for the inference engine, but Node.js ` +
+          "(--use-system-ca) only reads one for the core's other HTTPS calls; set SSL_CERT_FILE or a " +
+          "single folder (./elpis doctor)",
       );
     pems = dossiers.split(path.delimiter).flatMap(lireCapath);
   } else {

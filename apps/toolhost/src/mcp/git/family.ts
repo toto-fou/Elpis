@@ -21,7 +21,7 @@ import {
 import goldenGit from "./git.golden.json" with { type: "json" };
 import { lireSousAgent } from "@elpis/security";
 
-import { errorTextInEnglish } from "../english";
+import { failureText } from "../agent-errors";
 import { setProfileCallback, Space } from "../space";
 import { gitAction } from "./action";
 import { gitClone } from "./clone";
@@ -64,7 +64,7 @@ export function gitTools(callback: GitCallback | null = null): ToolDefinition[] 
         try {
           c = new GitAccount(username, await Space.forUser(username), source, callerOf(ctx));
         } catch (e) {
-          return gitError(`unexpected: ${errorTextInEnglish(e)}`);
+          return gitError(`unexpected: ${failureText(e)}`);
         }
         if (remoteFirst !== undefined && lireSousAgent(ctx.meta?.["subagent"])?.type === "pr") {
           const refusal = await noRemoteRefusal(c, remoteFirst(a));

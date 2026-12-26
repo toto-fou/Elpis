@@ -5,9 +5,11 @@ import { X509Certificate } from "node:crypto";
 import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { bestEffort, isErrno, tailleLisible, warnThrottled, trimEndChars } from "@elpis/common";
+import { bestEffort, isErrno, scaledSize, warnThrottled, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { EtatJournal } from "@elpis/contracts";
+import { formatsFor } from "@elpis/i18n";
+import type { TextKey } from "@elpis/i18n";
 import { auditWriteState, AUDIT_FILE } from "@elpis/security";
 
 import { detecterCentralisation, lireFichierBorne } from "./centralisation";
@@ -16,6 +18,7 @@ import type { EtatCentralisation } from "./centralisation";
 import { lireReglagesJournal, vueReglages } from "./reglages";
 import type { ReglagesJournalLus } from "./reglages";
 import { jourLimite } from "./retention";
+import { currentLanguage, t } from "../language";
 
 const CACHE_TTL_MS = 60_000;
 const STAT_BATCH = 64;
@@ -40,11 +43,17 @@ interface StateOptions {
   read?: (chemin: string) => Promise<string>;
 }
 
+/** What the probes read; its alerts are texts, written at each reading. */
+interface MeasuredState {
+  readonly state: Omit<AuditLogState, "alerts">;
+  readonly folderUnreadable: boolean;
+}
+
 /** Incremented at each reset: a computation started before does not refill the cache with a stale state. */
 let generation = 0;
-let cache: { value: AuditLogState; expires: number } | null = null;
+let cache: { value: MeasuredState; expires: number } | null = null;
 /** Shared computation in progress (state without option) and the generation where it started. */
-let inFlight: { generation: number; promise: Promise<AuditLogState> } | null = null;
+let inFlight: { generation: number; promise: Promise<MeasuredState> } | null = null;
 let clockCache: { value: boolean | null; expires: number } | null = null;
 
 /** `timedatectl show -p NTPSynchronized --value`: true, false, or `null` if systemd does not answer within 2 s; kept 10 min. */
@@ -52,8 +61,8 @@ function clockSynchronized(): Promise<boolean | null> {
   if (clockCache && clockCache.expires > Date.now()) return Promise.resolve(clockCache.value);
   return new Promise((resolve) => {
     execFile("timedatectl", ["show", "-p", "NTPSynchronized", "--value"], { timeout: 2000 }, (e, out) => {
-      const t = String(out ?? "").trim();
-      const value = e ? null : t === "yes" ? true : t === "no" ? false : null;
+      const answer = String(out ?? "").trim();
+      const value = e ? null : answer === "yes" ? true : answer === "no" ? false : null;
       clockCache = { value, expires: Date.now() + CLOCK_TTL_MS };
       resolve(value);
     });
@@ -150,16 +159,32 @@ async function lastWriters(dir: string, names: readonly string[]): Promise<LogWr
   return [...byKey.values()].sort((a, b) => (a.service < b.service ? -1 : 1));
 }
 
-/** "1 jour", "5 jours" (singular up to 1 included). */
-const days = (n: number): string => `${n} jour${n > 1 ? "s" : ""}`;
-/** "dans 3 jours", "aujourd'hui" at 0. */
-const inDays = (n: number): string => (n === 0 ? "aujourd'hui" : `dans ${days(n)}`);
-const fileCount = (n: number): string => `${n} fichier${n > 1 ? "s" : ""}`;
+/** "in 3 days", "today" at 0. */
+const inDays = (n: number): string =>
+  n === 0 ? t("server:security_log.today") : t("server:security_log.in_days", { count: n });
 
-/** DD/MM/YYYY date of an ISO instant, in the server's local time (like the page, which shows the browser's local date). */
-const readableDate = (iso: string): string => new Date(iso).toLocaleDateString("fr-FR");
+/** Day of an ISO instant, in the server's local time (like the page, which shows the browser's local date). */
+const readableDate = (iso: string): string => formatsFor(currentLanguage()).date(iso);
 
-/** Alerts of a state (stable ids and levels, readable French texts). */
+const UNITS: readonly TextKey[] = [
+  "admin:common.units.byte",
+  "admin:common.units.kibibyte",
+  "admin:common.units.mebibyte",
+  "admin:common.units.gibibyte",
+  "admin:common.units.tebibyte",
+];
+
+/** A size in binary units as the language writes it, one decimal under 10. */
+function binarySize(bytes: number): string {
+  const { value, rank } = scaledSize(bytes);
+  const text = formatsFor(currentLanguage()).number(value, {
+    maximumFractionDigits: value < 10 && rank > 0 ? 1 : 0,
+    useGrouping: false,
+  });
+  return `${text} ${t(UNITS[rank] ?? "admin:common.units.byte")}`;
+}
+
+/** Alerts of a state (stable ids and levels, texts in the language of who reads them). */
 export function alertsOf(e: Omit<AuditLogState, "alerts">, nowS: number): LogAlert[] {
   const a: LogAlert[] = [];
   const push = (id: string, level: AlertLevel, title: string, detail = ""): void =>
@@ -168,53 +193,46 @@ export function alertsOf(e: Omit<AuditLogState, "alerts">, nowS: number): LogAle
     push(
       "audit-fallback",
       "warn",
-      "Journal de sécurité dans le dossier de repli",
-      `${e.directory} : lancez « sudo ./elpis audit setup » pour le placer dans /var/lib/elpis/audit.`,
+      t("server:security_log.fallback"),
+      t("server:security_log.fallback_detail", { directory: e.directory }),
     );
-  if (e.world_readable) push("audit-perms", "danger", "Journal de sécurité lisible par tous", e.directory);
+  if (e.world_readable) push("audit-perms", "danger", t("server:security_log.world_readable"), e.directory);
   if (!e.signed)
-    push(
-      "audit-key",
-      "warn",
-      "Journal de sécurité non signé",
-      "Clé de signature absente (/etc/elpis/audit.key) : « sudo ./elpis audit setup ».",
-    );
+    push("audit-key", "warn", t("server:security_log.unsigned"), t("server:security_log.unsigned_detail"));
   if (e.write_failures.count > 0 || e.writers.some((w) => (w.failures ?? 0) > 0))
     push(
       "audit-write",
       "danger",
-      "Écritures du journal de sécurité en échec",
-      e.write_failures.last_error ?? "Voir le journal des services.",
+      t("server:security_log.write_failures"),
+      e.write_failures.last_error ?? t("server:security_log.see_service_log"),
     );
   if (e.disk && e.disk.days_left !== null && e.disk.days_left < MIN_DISK_DAYS)
     push(
       "audit-disk",
       "danger",
-      "Disque du journal bientôt plein",
-      `Plein ${inDays(e.disk.days_left)} au rythme actuel (${tailleLisible(e.disk.free_bytes)} libres).`,
+      t("server:security_log.disk_full_soon"),
+      t("server:security_log.disk_full_soon_detail", {
+        when: inDays(e.disk.days_left),
+        size: binarySize(e.disk.free_bytes),
+      }),
     );
   else if (e.disk && e.disk.total_bytes > 0 && e.disk.free_bytes / e.disk.total_bytes < 0.05)
-    push("audit-disk", "warn", "Moins de 5 % d'espace libre pour le journal", e.directory);
+    push("audit-disk", "warn", t("server:security_log.disk_low"), e.directory);
   if (e.clock_synchronized === false)
-    push(
-      "audit-clock",
-      "warn",
-      "Horloge non synchronisée",
-      "Configurez chrony sur le serveur de temps interne.",
-    );
+    push("audit-clock", "warn", t("server:security_log.clock"), t("server:security_log.clock_detail"));
   const f = e.forwarding;
   if (f.expected && (f.agent === null || f.rule === null || f.active !== true))
     push(
       "audit-forwarding",
       "danger",
-      "Centralisation attendue mais absente : purge suspendue",
+      t("server:security_log.forwarding_missing"),
       f.agent === null
-        ? "Aucun agent syslog installé."
+        ? t("server:security_log.no_agent")
         : f.rule === null
-          ? "Aucune règle Elpis."
+          ? t("server:security_log.no_rule")
           : f.active === null
-            ? `État de ${f.agent} inconnu.`
-            : `${f.agent} arrêté.`,
+            ? t("server:security_log.agent_unknown", { agent: f.agent })
+            : t("server:security_log.agent_stopped", { agent: f.agent }),
     );
   for (const c of f.certificates)
     if (c.days_left !== null && c.days_left < CERT_SOON_DAYS)
@@ -222,43 +240,51 @@ export function alertsOf(e: Omit<AuditLogState, "alerts">, nowS: number): LogAle
         `audit-cert-${c.role}`,
         c.days_left < 0 ? "danger" : "warn",
         c.days_left < 0
-          ? "Certificat de centralisation expiré"
-          : "Certificat de centralisation bientôt expiré",
+          ? t("server:security_log.certificate_expired")
+          : t("server:security_log.certificate_expires_soon"),
         c.days_left < 0
-          ? `${basename(c.path)} a expiré le ${readableDate(c.expires_at ?? "")}, depuis ${days(-c.days_left)}.`
-          : `${basename(c.path)} expire le ${readableDate(c.expires_at ?? "")}, ${inDays(c.days_left)}.`,
+          ? t("server:security_log.certificate_expired_detail", {
+              count: -c.days_left,
+              file: basename(c.path),
+              date: readableDate(c.expires_at ?? ""),
+            })
+          : t("server:security_log.certificate_expires_detail", {
+              file: basename(c.path),
+              date: readableDate(c.expires_at ?? ""),
+              when: inDays(c.days_left),
+            }),
       );
   for (const w of e.writers)
     if (!w.stopped && nowS - w.last_ts > WRITER_SILENCE_S)
       push(
         `audit-silent-${w.service}`,
         "warn",
-        `Service ${w.service} silencieux dans le journal`,
-        "Aucun battement depuis plus de deux heures.",
+        t("server:security_log.silent_service", { service: w.service }),
+        t("server:security_log.silent_service_detail"),
       );
   if (e.retention.invalid)
     push(
       "audit-settings",
       "danger",
-      "Durée de conservation illisible : purge suspendue",
-      "Corrigez security.audit.retention_days dans config.json, ou enregistrez la conservation depuis la console.",
+      t("server:security_log.retention_invalid"),
+      t("server:security_log.retention_invalid_detail"),
     );
   if (e.retention.from_witness)
     push(
       "audit-settings-witness",
       "warn",
-      "Réglages du journal absents de config.json",
-      "Durée de conservation et centralisation attendue reprises du témoin du dossier du journal ; enregistrez-les depuis la console pour les réécrire dans config.json.",
+      t("server:security_log.settings_missing"),
+      t("server:security_log.settings_missing_detail"),
     );
   if (e.retention.hold)
     push(
       "audit-hold",
       "info",
-      "Gel de la purge du journal actif",
+      t("server:security_log.hold"),
       [
         e.retention.hold_reason,
         e.retention.eligible_files
-          ? `${fileCount(e.retention.eligible_files)} ${e.retention.eligible_files > 1 ? "gardés" : "gardé"} au-delà de la durée.`
+          ? t("server:security_log.hold_files", { count: e.retention.eligible_files })
           : "",
       ]
         .filter(Boolean)
@@ -267,8 +293,22 @@ export function alertsOf(e: Omit<AuditLogState, "alerts">, nowS: number): LogAle
   return a;
 }
 
-/** Full state (kept 60 s without option, one computation at a time for concurrent calls); never throws, a failed probe leaves its field empty. */
-export function securityLogState(o: StateOptions = {}): Promise<AuditLogState> {
+/** Full state, its alerts in the language of who asks; never throws, a failed probe leaves its field empty. */
+export async function securityLogState(o: StateOptions = {}): Promise<AuditLogState> {
+  const { state, folderUnreadable } = await measuredState(o);
+  const alerts = alertsOf(state, state.generated_at);
+  if (folderUnreadable)
+    alerts.unshift({
+      id: "audit-folder-unreadable",
+      level: "danger",
+      title: t("server:security_log.folder_unreadable"),
+      detail: t("server:security_log.folder_unreadable_detail"),
+    });
+  return { ...state, alerts };
+}
+
+/** What the probes read, kept 60 s without option, one computation at a time for concurrent calls. */
+function measuredState(o: StateOptions): Promise<MeasuredState> {
   if (Object.keys(o).length !== 0) return computeState(o, false);
   if (cache && cache.expires > Date.now()) return Promise.resolve(cache.value);
   if (inFlight && inFlight.generation === generation) return inFlight.promise;
@@ -302,17 +342,17 @@ async function fileSizes(dir: string, names: readonly string[]): Promise<Map<str
   return sizes;
 }
 
-async function computeState(o: StateOptions, shared: boolean): Promise<AuditLogState> {
+async function computeState(o: StateOptions, shared: boolean): Promise<MeasuredState> {
   const startGeneration = generation;
-  const t = (o.now ?? (() => Date.now() / 1000))();
+  const now = (o.now ?? (() => Date.now() / 1000))();
   const writing = auditWriteState();
   const dir = writing.dossier;
   const settings = o.settings ?? lireReglagesJournal(dir);
   const read = o.read ?? ((chemin: string) => readFile(chemin, "utf8"));
-  let dirUnreadable = false;
+  let folderUnreadable = false;
   const names = (
     await readdir(dir).catch((e: unknown) => {
-      if (!isErrno(e, "ENOENT")) dirUnreadable = true;
+      if (!isErrno(e, "ENOENT")) folderUnreadable = true;
       warnThrottled("[audit] audit folder unreadable, listed as empty", e);
       return [] as string[];
     })
@@ -320,7 +360,7 @@ async function computeState(o: StateOptions, shared: boolean): Promise<AuditLogS
     .filter((n) => AUDIT_FILE.test(n))
     .sort();
   const sizes = await fileSizes(dir, names);
-  const today = new Date(t * 1000).toISOString().slice(0, 10);
+  const today = new Date(now * 1000).toISOString().slice(0, 10);
   const completeDays = names.filter((n) => (AUDIT_FILE.exec(n)?.[1] ?? "") < today).slice(-7);
   const average = completeDays.length
     ? Math.round(completeDays.reduce((s, n) => s + (sizes.get(n) ?? 0), 0) / completeDays.length)
@@ -333,7 +373,7 @@ async function computeState(o: StateOptions, shared: boolean): Promise<AuditLogS
     (o.clock ?? clockSynchronized)(),
     lastWriters(dir, names),
   ]);
-  const cutoff = jourLimite(t, settings.retention_days);
+  const cutoff = jourLimite(now, settings.retention_days);
   const state: Omit<AuditLogState, "alerts"> = {
     directory: dir,
     fallback_directory: trimEndChars(dir, "/") === join(config.DATA_DIR, "logs", "audit"),
@@ -369,7 +409,7 @@ async function computeState(o: StateOptions, shared: boolean): Promise<AuditLogS
             max_disk: forwarding.envoi.file.max_disque,
           }
         : null,
-      certificates: await certificates(forwarding.regle, o.read ?? lireFichierBorne, read, t),
+      certificates: await certificates(forwarding.regle, o.read ?? lireFichierBorne, read, now),
     },
     retention: {
       ...vueReglages(settings),
@@ -377,17 +417,9 @@ async function computeState(o: StateOptions, shared: boolean): Promise<AuditLogS
     },
     write_failures: { count: writing.echecs, last_error: writing.derniereErreur },
     writers,
-    generated_at: t,
+    generated_at: now,
   };
-  const alerts = alertsOf(state, t);
-  if (dirUnreadable)
-    alerts.unshift({
-      id: "audit-folder-unreadable",
-      level: "danger",
-      title: "Dossier du journal de sécurité illisible",
-      detail: "Le contenu du dossier ne peut pas être lu : les volumes affichés sont incomplets.",
-    });
-  const value: AuditLogState = { ...state, alerts };
+  const value: MeasuredState = { state, folderUnreadable };
   if (shared && startGeneration === generation) cache = { value, expires: Date.now() + CACHE_TTL_MS };
   return value;
 }

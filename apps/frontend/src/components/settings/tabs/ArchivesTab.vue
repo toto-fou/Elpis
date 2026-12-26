@@ -4,6 +4,7 @@
 import { useSettingsDomain } from "../../../features/settings/domain";
 import { formatDateTime } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
+import { chatTitle } from "../../../utils/chat-title";
 
 const settings = useSettingsDomain();
 </script>
@@ -92,7 +93,7 @@ const settings = useSettingsDomain();
           </div>
         </div>
         <div class="min-w-0 flex-1">
-          <div class="font-medium text-slate-800 text-sm truncate">{{ c.title }}</div>
+          <div class="font-medium text-slate-800 text-sm truncate">{{ chatTitle(c.title) }}</div>
           <div class="text-xs text-slate-500 mt-0.5">
             {{ formatDateTime(c.updated_at * 1000) }}
           </div>
@@ -113,7 +114,7 @@ const settings = useSettingsDomain();
             :title="t('common:actions.delete')"
             :aria-label="t('settings:archives.delete_chat')"
             class="w-7 h-7 flex items-center justify-center bg-white border border-slate-200 hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-slate-500 rounded-md text-xs transition-colors"
-            @click="settings.deleteArchive(c.id, c.title)"
+            @click="settings.deleteArchive(c.id, chatTitle(c.title))"
           >
             <i class="ph ph-trash" aria-hidden="true"></i>
           </button>

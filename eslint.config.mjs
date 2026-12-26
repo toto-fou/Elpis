@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** eslint.config.mjs — lint du TypeScript (apps/*, packages/*, services/browser) et du frontend TS (apps/frontend/src, apps/frontend/test, SFC). */
+/** eslint.config.mjs — lint of the TypeScript (apps/*, packages/*, services/browser) and of the web app (apps/frontend/src, apps/frontend/test, SFC). */
 import { readdirSync, readFileSync } from "node:fs";
 
 import js from "@eslint/js";
@@ -8,52 +8,52 @@ import { builtinRules } from "eslint/use-at-your-own-risk";
 import tseslint from "typescript-eslint";
 import pluginVue from "eslint-plugin-vue";
 
-/** Invariant 3 : seul apps/core/src/context/tokens.ts compte les tokens (requêtes /tokenize, /apply-template) ; le ratio chars/token n'est défini que dans @elpis/config. */
-const COMPTEUR = "apps/core/src/context/tokens.ts";
-/** La table des profils de moteur déclare les adresses de tokenisation ; seul COMPTEUR les appelle (sonde comprise). */
-const PROFILS = "apps/core/src/llm/profils.ts";
+/** Invariant 3: only apps/core/src/context/tokens.ts counts tokens (/tokenize and /apply-template requests); the chars/token ratio is defined in @elpis/config alone. */
+const TOKEN_COUNTER = "apps/core/src/context/tokens.ts";
+/** The table of engine profiles declares the tokenization addresses; only TOKEN_COUNTER calls them (probe included). */
+const ENGINE_PROFILES = "apps/core/src/llm/profils.ts";
 const RATIO = "packages/config/src/contexte.ts";
-const MOTIF_REQUETE = "/^[^\\s]*\\/((de)?tokenize|apply-template)\\/?([?#].*)?$/";
-const MOTIF_NU = "/^((de)?tokenize|apply-template)\\/?([?#].*)?$/";
-const MESSAGE_REQUETE = `invariant 3 : les tokens se comptent par ${COMPTEUR} (countTokensExact, countTokensForMessages…), pas par une requête directe au moteur.`;
-const textes = (motif) => [`Literal[value=${motif}]`, `TemplateElement[value.raw=${motif}]`];
+const REQUEST_PATTERN = "/^[^\\s]*\\/((de)?tokenize|apply-template)\\/?([?#].*)?$/";
+const BARE_PATTERN = "/^((de)?tokenize|apply-template)\\/?([?#].*)?$/";
+const MESSAGE_REQUEST = `invariant 3: tokens are counted through ${TOKEN_COUNTER} (countTokensExact, countTokensForMessages…), not by a direct request to the engine.`;
+const texts = (pattern) => [`Literal[value=${pattern}]`, `TemplateElement[value.raw=${pattern}]`];
 const URLS = [
   'NewExpression[callee.name="URL"]',
   'NewExpression[callee.property.name="URL"]',
   'CallExpression[callee.object.name="URL"][callee.property.name=/^(parse|canParse)$/]',
 ];
-/** Chemin du moteur (sans espace avant le dernier « / ») partout ; nom nu (`new URL("tokenize", base)`, `${base}tokenize`) dans une URL construite. */
-const requeteJetons = [
-  ...textes(MOTIF_REQUETE),
-  ...URLS.flatMap((url) => textes(MOTIF_NU).map((t) => `${url} ${t}`)),
-].map((selector) => ({ selector, message: MESSAGE_REQUETE }));
-const ratioJetons = [
+/** Engine path (no space before the last “/”) anywhere; bare name (`new URL("tokenize", base)`, `${base}tokenize`) inside a built URL. */
+const tokenRequests = [
+  ...texts(REQUEST_PATTERN),
+  ...URLS.flatMap((url) => texts(BARE_PATTERN).map((t) => `${url} ${t}`)),
+].map((selector) => ({ selector, message: MESSAGE_REQUEST }));
+const tokenRatio = [
   {
     selector: "VariableDeclarator[id.name=/chars_?per_?tokens?|tokens?_?per_?chars?/i]",
-    message: `invariant 3 : le ratio chars/token se lit dans @elpis/config (${RATIO}), il ne se redéfinit pas.`,
+    message: `invariant 3: the chars/token ratio is read from @elpis/config (${RATIO}), never defined again.`,
   },
 ];
-/** Code de production : aucun fichier de test, sessions par @elpis/auth seulement (repris par la règle des bacs du cœur, qui remplace celle-ci). */
-const CHEMINS_PRODUCTION = [
+/** Production code: no test file, sessions through @elpis/auth only (repeated by the sandbox rule of the core, which replaces this one). */
+const PRODUCTION_PATHS = [
   {
     group: ["**/test/**", "@elpis/*/test", "@elpis/*/test/**"],
-    message: "Le code de production n'importe aucun fichier de test.",
+    message: "Production code imports no test file.",
   },
   {
     group: ["**/packages/auth/src/session*"],
-    message: "Les sessions s'ouvrent par @elpis/auth, jamais par son fichier interne.",
+    message: "Sessions are opened through @elpis/auth, never through its internal file.",
   },
 ];
 /** Only the toolhost drives Docker and reaches the sandbox containers and sockets: outside sandbox and browser themselves, code imports these packages through their `./shared` entry only (settings, validators, texts, disk helpers). */
-const MESSAGE_BACS =
+const MESSAGE_SANDBOX =
   "Docker and sandboxes are reserved to the toolhost: import only `@elpis/<package>/shared` (add a name there only if it is safe, and pin it in architecture-bacs.test.ts), or go through the internal routes (/api/internal/...).";
 const MESSAGE_TOOLHOST =
   "The core never imports the toolhost: it calls its internal routes (/api/internal/...).";
-const CHEMINS_BACS = ["sandbox", "browser"].map((name) => ({
+const SANDBOX_PATHS = ["sandbox", "browser"].map((name) => ({
   name: `@elpis/${name}`,
-  message: MESSAGE_BACS,
+  message: MESSAGE_SANDBOX,
 }));
-const PATTERNS_BACS = [
+const SANDBOX_PATTERNS = [
   {
     group: [
       "@elpis/sandbox/**",
@@ -63,13 +63,13 @@ const PATTERNS_BACS = [
       "**/packages/sandbox/**",
       "**/packages/browser/**",
     ],
-    message: MESSAGE_BACS,
+    message: MESSAGE_SANDBOX,
   },
 ];
-const CHEMINS_TOOLHOST = [{ name: "@elpis/toolhost", message: MESSAGE_TOOLHOST }];
-const PATTERNS_TOOLHOST = [{ group: ["@elpis/toolhost/**", "**/toolhost/**"], message: MESSAGE_TOOLHOST }];
+const TOOLHOST_PATHS = [{ name: "@elpis/toolhost", message: MESSAGE_TOOLHOST }];
+const TOOLHOST_PATTERNS = [{ group: ["@elpis/toolhost/**", "**/toolhost/**"], message: MESSAGE_TOOLHOST }];
 /** `no-restricted-imports` does not see dynamic `import()`: the same boundaries as selectors, plus no computed specifier. */
-const IMPORT_DYNAMIQUE_CORE = [
+const CORE_DYNAMIC_IMPORTS = [
   {
     selector: 'ImportExpression[source.type!="Literal"]',
     message: "The core imports a literal module path only: a computed import() hides the boundary checks.",
@@ -77,18 +77,18 @@ const IMPORT_DYNAMIQUE_CORE = [
   {
     selector:
       "ImportExpression[source.value=/^@elpis\\/(?!sandbox\\/probe$)(sandbox|browser)(?!\\/shared$)/]",
-    message: MESSAGE_BACS,
+    message: MESSAGE_SANDBOX,
   },
   {
     selector: "ImportExpression[source.value=/(^|\\/)packages\\/(sandbox|browser)\\//]",
-    message: MESSAGE_BACS,
+    message: MESSAGE_SANDBOX,
   },
   {
     selector: "ImportExpression[source.value=/^@elpis\\/toolhost|(^|\\/)toolhost\\//]",
     message: MESSAGE_TOOLHOST,
   },
 ];
-/** context/config-contexte.ts estime aussi des tokens (`estTokens`, ratio réglable de context_config.json) : avertissement des budgets au chargement, comme le Python, pas un compteur. */
+/** context/config-contexte.ts estimates tokens too (`estTokens`, adjustable ratio of context_config.json): a budget warning at load time, not a counter. */
 const TESTS = ["apps/*/test/**/*.ts", "packages/*/test/**/*.ts", "services/browser/test/**/*.ts"];
 /** The web app: browser code with its own block below, outside the Node rules. */
 const WEB_APP = "apps/frontend";
@@ -123,13 +123,13 @@ function hotSettingKeys(file) {
     });
   });
 }
-const CLES_VIVES = new Set([
+const LIVE_KEYS = new Set([
   ...hotSettingKeys(new URL("packages/config/src/settings.ts", import.meta.url)),
   ...SOURCES.flatMap((f) =>
     [...readFileSync(f, "utf-8").matchAll(/\bconfig\.([A-Z][A-Z0-9_]*)\s*=(?!=)/gu)].map((m) => m[1]),
   ),
 ]);
-const LECTEURS_CONFIG = [
+const CONFIG_READERS = [
   "configFile",
   "configView",
   "corsOrigins",
@@ -144,50 +144,50 @@ const LECTEURS_CONFIG = [
   "sandboxImportMaxPct",
   "sessionCookieAttrs",
 ];
-/** Source d'import → lecteurs vivants qu'elle exporte (chemins relatifs : à l'intérieur du paquet). */
-const LECTEURS_VIFS = new Map([
-  ...["@elpis/config", "./instance", "./live", "./config-json"].map((src) => [src, new Set(LECTEURS_CONFIG)]),
+/** Import source → live readers it exports (relative paths: inside the package). */
+const LIVE_READERS = new Map([
+  ...["@elpis/config", "./instance", "./live", "./config-json"].map((src) => [src, new Set(CONFIG_READERS)]),
   ["@elpis/sandbox", new Set(["chargerConfigBac", "loadAdminConfig"])],
   ["./profils", new Set(["chargerConfigBac"])],
   ["./container", new Set(["loadAdminConfig"])],
 ]);
-const SOURCES_CONFIG = new Set(["@elpis/config", "./instance", "./live", "./config-json"]);
-const FONCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
-const ENVELOPPES_TS = new Set([
+const CONFIG_SOURCES = new Set(["@elpis/config", "./instance", "./live", "./config-json"]);
+const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
+const TS_WRAPPERS = new Set([
   "TSAsExpression",
   "TSNonNullExpression",
   "TSSatisfiesExpression",
   "TSTypeAssertion",
 ]);
 
-/** Vrai si `noeud` s'évalue au chargement du module : hors de toute fonction (sauf appelée sur place) et de tout champ d'instance. */
-function auChargement(noeud) {
-  for (let n = noeud.parent; n; n = n.parent) {
-    if (FONCTIONS.has(n.type) && !(n.parent?.type === "CallExpression" && n.parent.callee === n))
+/** True when `node` is evaluated at module load: outside any function (except one called in place) and any instance field. */
+function atModuleLoad(node) {
+  for (let n = node.parent; n; n = n.parent) {
+    if (FUNCTIONS.has(n.type) && !(n.parent?.type === "CallExpression" && n.parent.callee === n))
       return false;
     if ((n.type === "PropertyDefinition" || n.type === "AccessorProperty") && !n.static) return false;
   }
   return true;
 }
 
-/** `{ source, nom }` de l'import que désigne l'identifiant (alias compris, `nom` = « * » pour un espace de noms), ou `null`. */
-function importDe(contexte, identifiant) {
-  for (let scope = contexte.sourceCode.getScope(identifiant); scope; scope = scope.upper) {
-    const v = scope.set.get(identifiant.name);
+/** `{ source, name }` of the import an identifier refers to (aliases included, `name` = `*` for a namespace), or `null`. */
+function importOf(context, identifier) {
+  for (let scope = context.sourceCode.getScope(identifier); scope; scope = scope.upper) {
+    const v = scope.set.get(identifier.name);
     if (!v) continue;
     const def = v.defs[0];
     if (def?.type !== "ImportBinding") return null;
     const source = def.parent.source.value;
-    if (def.node.type === "ImportNamespaceSpecifier") return { source, nom: "*" };
+    if (def.node.type === "ImportNamespaceSpecifier") return { source, name: "*" };
     if (def.node.type === "ImportSpecifier")
-      return { source, nom: def.node.imported.name ?? def.node.imported.value };
+      return { source, name: def.node.imported.name ?? def.node.imported.value };
     return null;
   }
   return null;
 }
 
-const sansEnveloppe = (n) => (n && ENVELOPPES_TS.has(n.type) ? sansEnveloppe(n.expression) : n);
-const nomDeCle = (m) =>
+const unwrapped = (n) => (n && TS_WRAPPERS.has(n.type) ? unwrapped(n.expression) : n);
+const keyName = (m) =>
   !m.computed
     ? m.property.name
     : m.property.type === "Literal"
@@ -196,66 +196,66 @@ const nomDeCle = (m) =>
         ? m.property.quasis[0].value.cooked
         : null;
 
-const regleReglagesVifs = {
+const liveSettingsRule = {
   meta: {
     type: "problem",
     messages: {
-      fige: "invariant 7 : {{quoi}} est modifiable depuis la console (rechargé à chaud) : le lire à chaque usage, pas dans une constante du chargement du module.",
+      frozen:
+        "invariant 7: {{what}} can be changed from the console (hot reload): read it on every use, never at module load.",
     },
     schema: [],
   },
-  create(contexte) {
-    const signaler = (noeud, quoi) => contexte.report({ node: noeud, messageId: "fige", data: { quoi } });
-    /** `config` de @elpis/config : identifiant importé (alias, assertion de type) ou `<espace>.config`. */
-    const estConfig = (brut) => {
-      const n = sansEnveloppe(brut);
+  create(context) {
+    const report = (node, what) => context.report({ node, messageId: "frozen", data: { what } });
+    /** `config` of @elpis/config: imported identifier (alias, type assertion) or `<namespace>.config`. */
+    const isConfig = (raw) => {
+      const n = unwrapped(raw);
       if (n?.type === "Identifier") {
-        const i = importDe(contexte, n);
-        return i !== null && SOURCES_CONFIG.has(i.source) && i.nom === "config";
+        const i = importOf(context, n);
+        return i !== null && CONFIG_SOURCES.has(i.source) && i.name === "config";
       }
-      if (n?.type !== "MemberExpression" || nomDeCle(n) !== "config") return false;
-      const espace = sansEnveloppe(n.object);
-      const i = espace?.type === "Identifier" ? importDe(contexte, espace) : null;
-      return i !== null && SOURCES_CONFIG.has(i.source) && i.nom === "*";
+      if (n?.type !== "MemberExpression" || keyName(n) !== "config") return false;
+      const namespace = unwrapped(n.object);
+      const i = namespace?.type === "Identifier" ? importOf(context, namespace) : null;
+      return i !== null && CONFIG_SOURCES.has(i.source) && i.name === "*";
     };
-    /** Nom du lecteur vivant appelé (`f()` importé, ou `<espace>.f()`), sinon `null`. */
-    const lecteur = (callee) => {
-      const c = sansEnveloppe(callee);
-      const id =
-        c?.type === "Identifier" ? c : c?.type === "MemberExpression" ? sansEnveloppe(c.object) : null;
+    /** Name of the live reader called (imported `f()`, or `<namespace>.f()`), else `null`. */
+    const readerName = (callee) => {
+      const c = unwrapped(callee);
+      const id = c?.type === "Identifier" ? c : c?.type === "MemberExpression" ? unwrapped(c.object) : null;
       if (id?.type !== "Identifier") return null;
-      const i = importDe(contexte, id);
+      const i = importOf(context, id);
       if (i === null) return null;
-      const nom = c.type === "Identifier" ? i.nom : i.nom === "*" ? nomDeCle(c) : null;
-      return nom !== null && LECTEURS_VIFS.get(i.source)?.has(nom) ? nom : null;
+      const name = c.type === "Identifier" ? i.name : i.name === "*" ? keyName(c) : null;
+      return name !== null && LIVE_READERS.get(i.source)?.has(name) ? name : null;
     };
     return {
       MemberExpression(m) {
-        const cle = nomDeCle(m);
-        if (CLES_VIVES.has(cle) && auChargement(m) && estConfig(m.object)) signaler(m, `config.${cle}`);
+        const key = keyName(m);
+        if (LIVE_KEYS.has(key) && atModuleLoad(m) && isConfig(m.object)) report(m, `config.${key}`);
       },
       VariableDeclarator(d) {
-        if (d.id.type !== "ObjectPattern" || !auChargement(d) || !estConfig(d.init)) return;
+        if (d.id.type !== "ObjectPattern" || !atModuleLoad(d) || !isConfig(d.init)) return;
         for (const p of d.id.properties) {
-          const nom = p.type === "RestElement" ? null : (p.key?.name ?? p.key?.value);
-          if (p.type === "RestElement" || CLES_VIVES.has(nom))
-            signaler(p, nom === null ? "le reste de config" : `config.${nom}`);
+          const name = p.type === "RestElement" ? null : (p.key?.name ?? p.key?.value);
+          if (p.type === "RestElement" || LIVE_KEYS.has(name))
+            report(p, name === null ? "the rest of config" : `config.${name}`);
         }
       },
       CallExpression(c) {
-        if (!auChargement(c)) return;
-        const nom = lecteur(c.callee);
-        if (nom !== null) signaler(c, `${nom}()`);
+        if (!atModuleLoad(c)) return;
+        const name = readerName(c.callee);
+        if (name !== null) report(c, `${name}()`);
       },
     };
   },
 };
 
 /** Silent failures (own rule id, so baseline counts stay apart from the invariant selectors). */
-const MESSAGE_ERREURS =
+const MESSAGE_ERRORS =
   "Silent failure forbidden: narrow and handle, log and rethrow, or use bestEffort() from @elpis/common (AGENTS.md › Error handling: zero silent failure).";
-const FONCTION = "/^(ArrowFunctionExpression|FunctionExpression)$/";
-const CONSTANTES_EXPRESSION = (a) => [
+const FUNCTION = "/^(ArrowFunctionExpression|FunctionExpression)$/";
+const constantExpressions = (a) => [
   `[${a}.type="Literal"]`,
   `[${a}.type="Identifier"][${a}.name="undefined"]`,
   `[${a}.type="UnaryExpression"][${a}.operator="void"][${a}.argument.type="Literal"]`,
@@ -263,35 +263,35 @@ const CONSTANTES_EXPRESSION = (a) => [
   `[${a}.type="ObjectExpression"][${a}.properties.length=0]`,
 ];
 /** Handler at `arguments.<i>` of `.catch(h)` or `.then(ok, h)` that does nothing or returns a constant. */
-const gestionnairesMuets = (appel, i) => {
+const silentHandlers = (call, i) => {
   const h = `arguments.${i}`;
-  const base = `${appel}[${h}.type=${FONCTION}]`;
+  const base = `${call}[${h}.type=${FUNCTION}]`;
   return [
     `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=0]`,
-    ...CONSTANTES_EXPRESSION(`${h}.body`).map((c) => `${base}${c}`),
+    ...constantExpressions(`${h}.body`).map((c) => `${base}${c}`),
     `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=1][${h}.body.body.0.type="ReturnStatement"][${h}.body.body.0.argument=null]`,
-    ...CONSTANTES_EXPRESSION(`${h}.body.body.0.argument`).map(
+    ...constantExpressions(`${h}.body.body.0.argument`).map(
       (c) =>
         `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=1][${h}.body.body.0.type="ReturnStatement"]${c}`,
     ),
-    `${appel}[${h}.type="Identifier"][${h}.name=/^(noop|ignore|ignored)$/i]`,
+    `${call}[${h}.type="Identifier"][${h}.name=/^(noop|ignore|ignored)$/i]`,
   ];
 };
-const ERREURS = [
+const SILENT_ERRORS = [
   "CatchClause[body.body.length=0]",
   "CatchClause[param=null][body.body.length=1] > BlockStatement > ReturnStatement",
-  ...gestionnairesMuets('CallExpression[callee.property.name="catch"]', 0),
-  ...gestionnairesMuets('CallExpression[callee.property.name="then"][arguments.length=2]', 1),
-].map((selector) => ({ selector, message: MESSAGE_ERREURS }));
-ERREURS.push({
+  ...silentHandlers('CallExpression[callee.property.name="catch"]', 0),
+  ...silentHandlers('CallExpression[callee.property.name="then"][arguments.length=2]', 1),
+].map((selector) => ({ selector, message: MESSAGE_ERRORS }));
+SILENT_ERRORS.push({
   selector: `UnaryExpression[operator="void"] > CallExpression[callee.name="bestEffort"]`,
   message:
     "An unawaited bestEffort() rejects on cancellation (unhandled rejection): await it, or use bestEffortDetached() from @elpis/common.",
 });
-const regleErreurs = builtinRules.get("no-restricted-syntax");
+const silentErrorRule = builtinRules.get("no-restricted-syntax");
 
 /** The one place that lists the files allowed to import a Python-shaped helper (`legacy/`, a sub-path of @elpis/bureau): the frozen zones, the legacy folders themselves, their tests and the tests that use one as a reference. */
-const ZONES_LEGACY = [
+const LEGACY_ZONES = [
   "packages/*/src/legacy/**",
   "packages/*/test/legacy/**",
   "apps/*/test/legacy/**",
@@ -330,7 +330,7 @@ const legacyImportExpressions = (paths) =>
     selector: `ImportExpression[source.value=/${regex.replaceAll("/", "\\/")}/]`,
     message: MESSAGE_LEGACY,
   }));
-const REGLE_LEGACY = {
+const LEGACY_RULES = {
   "elpis/legacy-path": [
     "error",
     {
@@ -347,19 +347,42 @@ const REGLE_LEGACY = {
 const MESSAGE_UI_LITERAL =
   "Interface text in code: put it in packages/i18n/locales and call t() (docs/i18n.md).";
 const UI_PROPERTIES =
-  "/^(label|libelle|title|titre|desc|description|placeholder|hint|aide|tooltip|texte|text|mots|keywords)$/";
+  "/^(label|libelle|title|titre|desc|description|placeholder|hint|aide|tooltip|texte|text|mots|keywords|\\w+(Label|Title|Hint))$/";
 const UI_CALLS = "/^(showToast|toast|openConfirm|openTypedConfirm|openPrompt)$/";
-/** A literal with a letter, except a catalogue key and a toast's kind. */
+/** A literal with a letter, except a catalogue key, a toast's kind and the product name. */
 const UI_TEXT =
-  "Literal[value=/\\p{L}/u]:not([value=/^[a-z]+:[\\w.-]+$/]):not([value=/^(error|success|info|warning)$/])";
+  "Literal[value=/\\p{L}/u]:not([value=/^[a-z]+:[\\w.-]+$/]):not([value=/^(error|success|info|warning|Elpis)$/])";
 const UI_TEMPLATE_TEXT = "TemplateLiteral > TemplateElement[value.raw=/\\p{L}/u]";
-const REGLES_UI_LITERAL = [
+const UI_LITERAL_RULES = [
   `Property[key.name=${UI_PROPERTIES}] > ${UI_TEXT}`,
   `Property[key.name=${UI_PROPERTIES}] > ${UI_TEMPLATE_TEXT}`,
   `CallExpression[callee.name=${UI_CALLS}] ${UI_TEXT}`,
   `CallExpression[callee.property.name=${UI_CALLS}] ${UI_TEXT}`,
   `CallExpression[callee.property.name=${UI_CALLS}] ${UI_TEMPLATE_TEXT}`,
 ].map((selector) => ({ selector, message: MESSAGE_UI_LITERAL }));
+/** What an interpolation or a bound text attribute ends on: a word there is refused, an address, an identifier or an acronym is not. */
+const UI_SHOWN =
+  ":matches(VElement, VAttribute[key.argument.name=/^(title|alt|placeholder|label|text|hint|aria-(label|placeholder|roledescription|description|valuetext))$/]) > VExpressionContainer";
+const UI_WORD = `${UI_TEXT}:not([value=/^\\S*[\\/_:-]\\S*$|^[A-Z\\d]+$|^(null|single|alloy|v)$/]):not(:matches(CallExpression, BinaryExpression[operator=/^[!=]==$/]) *)`;
+const UI_TEMPLATE_RULES = [
+  `${UI_SHOWN} > ${UI_WORD}`,
+  `${UI_SHOWN} :matches(ConditionalExpression, LogicalExpression, BinaryExpression[operator="+"]) > ${UI_WORD}`,
+].map((selector) => ({ selector, message: MESSAGE_UI_LITERAL }));
+/** Errors and logs are in English only; what the user reads in their language comes from the `server` catalogue (docs/i18n.md). */
+const MESSAGE_SERVER_ENGLISH =
+  'Server errors and logs are written in English; a text of the interface goes through t("server:…") (docs/i18n.md).';
+const FRENCH_LETTER = "/[àâçéèêëîïôûùüÿœæ«»]/iu";
+const SERVER_ENGLISH_RULES = [
+  "NewExpression:not([callee.name=/^(Set|Map|RegExp)$/])",
+  "CallExpression[callee.property.name=/^(fatal|error|warn|info|debug)$/]",
+  "CallExpression[callee.name=/^warn/]",
+  "Property[key.name=/^(error|message|detail|title|label|text|hint|description)$/]",
+].flatMap((where) =>
+  [`Literal[value=${FRENCH_LETTER}]`, `TemplateElement[value.raw=${FRENCH_LETTER}]`].map((text) => ({
+    selector: `${where} ${text}`,
+    message: MESSAGE_SERVER_ENGLISH,
+  })),
+);
 /** Characters and the product name a template may show as they are. */
 const BARE_STRINGS_ALLOWED = [
   "(",
@@ -399,17 +422,18 @@ const BARE_STRINGS_ALLOWED = [
   "Elpis",
 ];
 
-const PLUGIN_ELPIS = {
+const ELPIS_PLUGIN = {
   rules: {
     "no-ui-literal": builtinRules.get("no-restricted-syntax"),
-    "reglages-vifs": regleReglagesVifs,
-    "no-silent-failure": regleErreurs,
+    "english-server-message": builtinRules.get("no-restricted-syntax"),
+    "live-settings": liveSettingsRule,
+    "no-silent-failure": silentErrorRule,
     "legacy-path": builtinRules.get("no-restricted-imports"),
     "legacy-dynamic-import": builtinRules.get("no-restricted-syntax"),
   },
 };
-const REGLES_ERREURS = {
-  "elpis/no-silent-failure": ["error", ...ERREURS],
+const ERROR_RULES = {
+  "elpis/no-silent-failure": ["error", ...SILENT_ERRORS],
   "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
   "@typescript-eslint/only-throw-error": "error",
   "@typescript-eslint/prefer-promise-reject-errors": [
@@ -419,20 +443,20 @@ const REGLES_ERREURS = {
 };
 
 /** Test files import their own workspace (relative) or others through @elpis/<x> and @elpis/<x>/test only. */
-const ESPACES = ["apps", "packages"].flatMap((d) =>
+const WORKSPACES = ["apps", "packages"].flatMap((d) =>
   readdirSync(new URL(`${d}/`, import.meta.url), { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => e.name),
 );
-const CHEMINS_TESTS = [
+const TEST_PATHS = [
   {
-    regex: `^(\\.\\./)+((apps|packages|frontend|services/browser)/|(${ESPACES.join("|")})/(src|test)/)`,
+    regex: `^(\\.\\./)+((apps|packages|frontend|services/browser)/|(${WORKSPACES.join("|")})/(src|test)/)`,
     message:
       "A test imports its own workspace or another one through @elpis/<x> or @elpis/<x>/test, never a relative path into another workspace.",
   },
 ];
 
-/** Scripts d'outillage en TypeScript, lancés tels quels par Node. */
+/** Tool scripts in TypeScript, run as they are by Node. */
 const SCRIPTS = ["tools/*.mts"];
 
 export default defineConfig(
@@ -441,7 +465,7 @@ export default defineConfig(
     files: ["apps/**/*.ts", "packages/**/*.ts", "services/browser/**/*.ts", ...SCRIPTS],
     ignores: [WEB_FILES],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    plugins: { elpis: PLUGIN_ELPIS },
+    plugins: { elpis: ELPIS_PLUGIN },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
@@ -453,8 +477,8 @@ export default defineConfig(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
-      ...REGLES_ERREURS,
-      ...REGLE_LEGACY,
+      ...ERROR_RULES,
+      ...LEGACY_RULES,
     },
   },
   {
@@ -464,11 +488,11 @@ export default defineConfig(
   },
   {
     files: TESTS,
-    rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_TESTS }] },
+    rules: { "no-restricted-imports": ["error", { patterns: TEST_PATHS }] },
   },
-  /** Service navigateur : la console est son journal (service.log du bac) ; scripts d'outillage : leur sortie. */
+  /** Browser service: the console is its log (service.log of the sandbox); tool scripts: their output. */
   { files: ["services/browser/src/**/*.ts", ...SCRIPTS], rules: { "no-console": "off" } },
-  /** Ses tests tournent sous node:test, dont test() et describe() rendent une promesse que le lanceur attend. */
+  /** Its tests run under node:test, whose test() and describe() return a promise that the runner awaits. */
   {
     files: ["services/browser/test/**/*.ts"],
     rules: {
@@ -484,39 +508,44 @@ export default defineConfig(
   },
   {
     files: ["apps/**/*.ts", "packages/**/*.ts"],
-    ignores: [COMPTEUR, PROFILS, RATIO, ...TESTS, WEB_FILES],
-    rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons] },
+    ignores: [TOKEN_COUNTER, ENGINE_PROFILES, RATIO, ...TESTS, WEB_FILES],
+    rules: { "no-restricted-syntax": ["error", ...tokenRequests, ...tokenRatio] },
   },
   {
-    files: [COMPTEUR, PROFILS],
-    rules: { "no-restricted-syntax": ["error", ...ratioJetons, ...IMPORT_DYNAMIQUE_CORE] },
-  },
-  {
-    files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
-    ignores: [WEB_FILES],
-    plugins: { elpis: PLUGIN_ELPIS },
-    rules: { "elpis/reglages-vifs": "error" },
+    files: [TOKEN_COUNTER, ENGINE_PROFILES],
+    rules: { "no-restricted-syntax": ["error", ...tokenRatio, ...CORE_DYNAMIC_IMPORTS] },
   },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
     ignores: [WEB_FILES],
-    rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_PRODUCTION }] },
+    plugins: { elpis: ELPIS_PLUGIN },
+    rules: { "elpis/live-settings": "error" },
   },
-  { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...requeteJetons] } },
+  {
+    files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts", "services/browser/src/**/*.ts"],
+    ignores: [WEB_FILES],
+    rules: { "elpis/english-server-message": ["error", ...SERVER_ENGLISH_RULES] },
+  },
+  {
+    files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
+    ignores: [WEB_FILES],
+    rules: { "no-restricted-imports": ["error", { patterns: PRODUCTION_PATHS }] },
+  },
+  { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...tokenRequests] } },
   {
     files: ["packages/*/src/**/*.ts"],
     ignores: ["packages/sandbox/src/**", "packages/browser/src/**"],
     rules: {
       "no-restricted-imports": [
         "error",
-        { paths: CHEMINS_BACS, patterns: [...CHEMINS_PRODUCTION, ...PATTERNS_BACS] },
+        { paths: SANDBOX_PATHS, patterns: [...PRODUCTION_PATHS, ...SANDBOX_PATTERNS] },
       ],
     },
   },
   {
     files: ["apps/core/src/**/*.ts"],
-    ignores: [COMPTEUR, PROFILS],
-    rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons, ...IMPORT_DYNAMIQUE_CORE] },
+    ignores: [TOKEN_COUNTER, ENGINE_PROFILES],
+    rules: { "no-restricted-syntax": ["error", ...tokenRequests, ...tokenRatio, ...CORE_DYNAMIC_IMPORTS] },
   },
   {
     files: ["apps/core/src/**/*.ts"],
@@ -524,8 +553,8 @@ export default defineConfig(
       "no-restricted-imports": [
         "error",
         {
-          paths: [...CHEMINS_BACS, ...CHEMINS_TOOLHOST],
-          patterns: [...CHEMINS_PRODUCTION, ...PATTERNS_BACS, ...PATTERNS_TOOLHOST],
+          paths: [...SANDBOX_PATHS, ...TOOLHOST_PATHS],
+          patterns: [...PRODUCTION_PATHS, ...SANDBOX_PATTERNS, ...TOOLHOST_PATTERNS],
         },
       ],
     },
@@ -537,7 +566,7 @@ export default defineConfig(
       ...tseslint.configs.recommended,
       ...pluginVue.configs["flat/recommended"],
     ],
-    plugins: { elpis: PLUGIN_ELPIS },
+    plugins: { elpis: ELPIS_PLUGIN },
     languageOptions: {
       parserOptions: {
         parser: tseslint.parser,
@@ -554,7 +583,7 @@ export default defineConfig(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
-      ...REGLES_ERREURS,
+      ...ERROR_RULES,
       "elpis/legacy-path": ["error", { patterns: legacyPatterns(LEGACY_PATHS) }],
       "elpis/legacy-dynamic-import": ["error", ...legacyImportExpressions(LEGACY_PATHS)],
       "vue/html-self-closing": "off",
@@ -568,13 +597,18 @@ export default defineConfig(
   {
     files: [`${WEB_APP}/src/**/*.{ts,vue}`],
     rules: {
-      "elpis/no-ui-literal": ["error", ...REGLES_UI_LITERAL],
+      "elpis/no-ui-literal": ["error", ...UI_LITERAL_RULES],
+      // The same rule inside templates, which the core one does not read.
+      "vue/no-restricted-syntax": ["error", ...UI_LITERAL_RULES, ...UI_TEMPLATE_RULES],
       "vue/no-bare-strings-in-template": [
         "error",
         {
           allowlist: BARE_STRINGS_ALLOWED,
           attributes: {
-            "/.+/": ["title", "aria-label", "aria-placeholder", "aria-roledescription", "aria-valuetext"],
+            "/.+/": [
+              ...["title", "aria-label", "aria-placeholder", "aria-roledescription", "aria-valuetext"],
+              ...["label", "unit", "hint", "description", "desc", "text", "placeholder"],
+            ],
             input: ["placeholder"],
             textarea: ["placeholder"],
             img: ["alt"],
@@ -587,5 +621,5 @@ export default defineConfig(
     files: VALIDATOR_USERS,
     rules: { "elpis/legacy-path": ["error", { patterns: legacyPatterns(LEGACY_PATHS) }] },
   },
-  { files: ZONES_LEGACY, rules: { "elpis/legacy-path": "off", "elpis/legacy-dynamic-import": "off" } },
+  { files: LEGACY_ZONES, rules: { "elpis/legacy-path": "off", "elpis/legacy-dynamic-import": "off" } },
 );

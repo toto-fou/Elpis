@@ -32,7 +32,7 @@ export async function userAllowed(
     if (row !== undefined && Number(row.is_admin) === 1) return true;
     miens = new Set((await getUserGroups(base, Math.trunc(userId))).map((g) => Number(g.id)));
   } catch (e) {
-    log.warn({ err: e }, `groupes du compte ${userId} illisibles : accès refusé`);
+    log.warn({ err: e }, `groups of account ${userId} unreadable: access denied`);
     return false;
   }
   return [...miens].some((g) => groupes.has(g));
@@ -49,7 +49,7 @@ export async function readSettings(base: Executeur, userId: number): Promise<Sto
   try {
     return await readUserSettings(base, Math.trunc(userId), (m) => log.error(m));
   } catch (e) {
-    log.warn({ err: e }, `réglages du compte ${userId} illisibles`);
+    log.warn({ err: e }, `settings of account ${userId} unreadable`);
     return null;
   }
 }

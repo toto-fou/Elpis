@@ -8,10 +8,7 @@
       "serve": {
         "host": "127.0.0.1",
         "port": 8765,
-        "transports": [
-          "http",
-          "sse"
-        ]
+        "transports": ["http", "sse"]
       }
     }
   },
@@ -22,13 +19,11 @@
       "headers": {
         "Authorization": "Bearer ${file:user_db/.local_mcp_token}"
       },
-      "description": "Fichiers du sandbox : lire, écrire, chercher, arborescence",
+      "description": "Sandbox files: read, write, search, tree",
       "x-elpis": {
         "role": "toolhost",
         "host": "main",
-        "families": [
-          "fs"
-        ]
+        "families": ["fs"]
       }
     },
     "elpis-shell": {
@@ -37,13 +32,11 @@
       "headers": {
         "Authorization": "Bearer ${file:user_db/.local_mcp_token}"
       },
-      "description": "Terminal du sandbox : exécution de commandes, sortie live",
+      "description": "Sandbox terminal: runs commands, live output",
       "x-elpis": {
         "role": "toolhost",
         "host": "main",
-        "families": [
-          "shell"
-        ]
+        "families": ["shell"]
       }
     },
     "elpis-git": {
@@ -52,13 +45,11 @@
       "headers": {
         "Authorization": "Bearer ${file:user_db/.local_mcp_token}"
       },
-      "description": "Dépôts Git du sandbox : état, diff, commit, branches, connecteurs",
+      "description": "Git repositories of the sandbox: status, diff, commit, branches, connectors",
       "x-elpis": {
         "role": "toolhost",
         "host": "main",
-        "families": [
-          "git"
-        ]
+        "families": ["git"]
       }
     },
     "elpis-office": {
@@ -67,13 +58,11 @@
       "headers": {
         "Authorization": "Bearer ${file:user_db/.local_mcp_token}"
       },
-      "description": "Documents Word, présentations PowerPoint et classeurs Excel du sandbox : créer, lire, modifier, exporter en PDF",
+      "description": "Word documents, PowerPoint presentations and Excel workbooks of the sandbox: create, read, edit, export to PDF",
       "x-elpis": {
         "role": "toolhost",
         "host": "main",
-        "families": [
-          "office"
-        ]
+        "families": ["office"]
       }
     },
     "elpis-browser": {
@@ -82,13 +71,11 @@
       "headers": {
         "Authorization": "Bearer ${file:user_db/.local_mcp_token}"
       },
-      "description": "Navigateur piloté : navigation, clics, saisie, captures",
+      "description": "Driven browser: navigation, clicks, typing, screenshots",
       "x-elpis": {
         "role": "toolhost",
         "host": "main",
-        "families": [
-          "browser"
-        ]
+        "families": ["browser"]
       }
     },
     "elpis-desktop": {
@@ -97,13 +84,11 @@
       "headers": {
         "Authorization": "Bearer ${file:user_db/.local_mcp_token}"
       },
-      "description": "Contrôle d'écran : fenêtres, clics, clavier, trames",
+      "description": "Screen control: windows, clicks, keyboard, frames",
       "x-elpis": {
         "role": "toolhost",
         "host": "main",
-        "families": [
-          "desktop"
-        ]
+        "families": ["desktop"]
       }
     },
     "elpis-skill-run": {
@@ -112,53 +97,43 @@
       "headers": {
         "Authorization": "Bearer ${file:user_db/.local_mcp_token}"
       },
-      "description": "Exécution des scripts de skills dans le sandbox",
+      "description": "Runs the scripts of skills in the sandbox",
       "x-elpis": {
         "role": "toolhost",
         "host": "main",
-        "families": [
-          "skill_run"
-        ]
+        "families": ["skill_run"]
       }
     },
     "elpis-chart": {
       "type": "inprocess",
-      "description": "Graphiques et tableaux rendus dans le chat",
+      "description": "Charts and tables shown in the chat",
       "x-elpis": {
         "role": "app",
-        "families": [
-          "chart"
-        ]
+        "families": ["chart"]
       }
     },
     "elpis-memory": {
       "type": "inprocess",
-      "description": "Mémoire du compte et recherche dans l'historique",
+      "description": "Account memory and search in past chats",
       "x-elpis": {
         "role": "app",
-        "families": [
-          "memory"
-        ]
+        "families": ["memory"]
       }
     },
     "elpis-skill": {
       "type": "inprocess",
-      "description": "Bibliothèque de skills du compte",
+      "description": "Skill library of the account",
       "x-elpis": {
         "role": "app",
-        "families": [
-          "skill"
-        ]
+        "families": ["skill"]
       }
     },
     "elpis-todo": {
       "type": "inprocess",
-      "description": "Liste de tâches du tour",
+      "description": "Task list of the turn",
       "x-elpis": {
         "role": "app",
-        "families": [
-          "todo"
-        ]
+        "families": ["todo"]
       }
     }
   },

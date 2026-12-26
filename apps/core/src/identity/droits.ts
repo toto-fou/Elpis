@@ -50,7 +50,7 @@ function signalerGroupeDisparu(dep: DependancesDroits, fournisseur: string, grou
   const cle = `${fournisseur}:${groupe}`;
   if (vus.has(cle)) return;
   vus.add(cle);
-  dep.journal.warn(`fournisseur ${fournisseur} : le groupe ${groupe} n'existe plus, ignoré`);
+  dep.journal.warn(`provider ${fournisseur}: group ${groupe} no longer exists, ignored`);
 }
 
 const RIEN: BilanDroits = { role: null, ajoutes: [], retires: [] };
@@ -86,11 +86,13 @@ export function exigerConfirmationAdmin(
   if (!adminAdmis(nouveau))
     throw new HttpError(
       400,
-      "Un groupe d'administrateurs exige que ce fournisseur impose un second facteur : une méthode de possession ou d'inhérence (par exemple « otp »), « mfa » ou « mca » en méthodes (amr), ou au moins un niveau qui prouve un second facteur (acr).",
+      "An administrator group requires this provider to enforce a second factor: a possession or " +
+        "inherence method (for example 'otp'), 'mfa' or 'mca' in the methods (amr), or at least one " +
+        "level that proves a second factor (acr).",
     );
   const identique = actuel !== null && donneAdmin(actuel) && sensAdmin(actuel) === sensAdmin(nouveau);
   if (!identique && !confirme)
-    throw new HttpError(409, "Confirmez que les membres de ces groupes deviennent administrateurs.");
+    throw new HttpError(409, "Confirm that the members of these groups become administrators.");
 }
 
 /** Applique les groupes du jeton au compte `uid` rattaché au fournisseur ; `connexion` peut monter et ajouter, `retrait` seulement rétrograder et retirer (première connexion d'un compte rattaché par preuve) ; des groupes illisibles ne changent rien. */
@@ -116,7 +118,7 @@ export async function appliquerDroits(
   }
   const decision = decider(f, e.groupes);
   if (decision === null) {
-    dep.journal.warn(`fournisseur ${f.id} : appartenance illisible, rôle et groupes du compte inchangés`);
+    dep.journal.warn(`provider ${f.id}: unreadable membership, account role and groups left unchanged`);
     return RIEN;
   }
   const gerees = decision.groupes === null ? [] : [...decision.groupes.keys()];
@@ -177,7 +179,7 @@ export async function appliquerDroits(
           role = { de: actuel, vers: voulu };
           if (!estPlusHaut(voulu, actuel)) await leverMinSession(x, e.uid, t);
         }
-      } else dep.journal.warn(`fournisseur ${f.id} : rétrogradation refusée, dernier administrateur local`);
+      } else dep.journal.warn(`provider ${f.id}: demotion refused, last local administrator`);
     }
     const ajoutes: number[] = [];
     const retires: number[] = [];
@@ -216,7 +218,7 @@ export async function appliquerDroits(
     try {
       await dep.publierSuspension(e.uid);
     } catch (err) {
-      dep.journal.warn({ err }, `fournisseur ${f.id} : coupure des flux d'un compte rétrogradé non publiée`);
+      dep.journal.warn({ err }, `provider ${f.id}: stream cut for a demoted account not published`);
     }
   }
   return bilan;

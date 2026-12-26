@@ -229,7 +229,7 @@ export async function noterSessionExterne(
     try {
       enc = chiffrerSecret(e.idToken, `auth-ext-session:${e.sid}`);
     } catch {
-      e.avertir(`connexion SSO ${e.providerId} : jeton d'identité non gardé (clé du coffre indisponible)`);
+      e.avertir(`SSO sign-in ${e.providerId}: identity token not kept (vault key unavailable)`);
     }
   }
   await x.run(

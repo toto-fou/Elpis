@@ -4,11 +4,11 @@ import { HttpError, integerFromText } from "@elpis/common";
 import { z } from "zod";
 
 /** A text field of the form, trimmed. */
-const text = z.string({ error: "doit être du texte" }).nullish();
+const text = z.string({ error: "must be text" }).nullish();
 
 /** The verification switch: a boolean, 0/1, or text (`false` and `0` in any case turn it off). */
 const verify = z
-  .union([z.boolean(), z.number(), z.string()], { error: "doit être un booléen" })
+  .union([z.boolean(), z.number(), z.string()], { error: "must be a boolean" })
   .nullish()
   .transform((v) => {
     if (v === null || v === undefined) return undefined;

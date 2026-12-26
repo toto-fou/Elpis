@@ -5,41 +5,44 @@ import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { greatest, localPartInt } from "@elpis/db";
 import type { Dialecte, Executeur } from "@elpis/db";
+import { formatsFor } from "@elpis/i18n";
+import type { TextKey } from "@elpis/i18n";
 
+import { currentLanguage, t } from "../../language";
 import { lastHeartbeatAt } from "../echantillonneur";
 import { storedAmount, storedCount, storedLabel } from "../figures-schema";
 import { aggregateSeries, couleur, granularityFor, planBuckets, resolveTz, toChart } from "../series";
 import type { Agregat } from "../series";
 import { tokenBreakdown, usageCacheTotals, usageGroup, usageTotals } from "../usage-registre";
 import type { Decoupe } from "../usage-registre";
-import { fournisseur, maintenant } from "./base";
+import { bucketLabel, fournisseur, maintenant, percent, tightScopeLabel } from "./base";
 import type { Fournisseur } from "./base";
 
 const DEFAULT_SCOPE_HOURS = 24;
 const AVAILABLE_SCOPES = [24, 168, 720] as const;
 
 /** Libellés des sources : l'identifiant technique n'atteint jamais l'écran. */
-const SOURCE_LABELS: Readonly<Record<string, string>> = {
-  chat: "Chat",
-  routine: "Routine",
-  webhook: "Webhook",
-  subagent: "Sous-agent",
-  title: "Titre",
-  compression: "Compression",
-  scenario: "Studio",
-  unknown: "Non attribué",
+const SOURCE_LABELS: Readonly<Record<string, TextKey>> = {
+  chat: "server:metrics.source.chat",
+  routine: "server:metrics.source.routine",
+  webhook: "server:metrics.source.webhook",
+  subagent: "server:metrics.source.subagent",
+  title: "server:metrics.source.title",
+  compression: "server:metrics.source.compression",
+  scenario: "server:metrics.source.scenario",
+  unknown: "server:metrics.source.unknown",
 };
 
-const STATUS_LABELS: Readonly<Record<string, string>> = {
-  ok: "Réussi",
-  error: "Erreur",
-  aborted: "Interrompu",
-  timeout: "Timeout",
-  tool_limit: "Limite outils",
-  skipped: "Ignoré",
-  cancelled: "Annulé",
-  orphaned: "Orphelin",
-  running: "En cours",
+const STATUS_LABELS: Readonly<Record<string, TextKey>> = {
+  ok: "server:metrics.status.ok",
+  error: "server:metrics.status.error",
+  aborted: "server:metrics.status.aborted",
+  timeout: "server:metrics.status.timeout",
+  tool_limit: "server:metrics.status.tool_limit",
+  skipped: "server:metrics.status.skipped",
+  cancelled: "server:metrics.status.cancelled",
+  orphaned: "server:metrics.status.orphaned",
+  running: "server:metrics.status.running",
 };
 
 const PURGE_USAGE: Dict = { target: "usage_events" };
@@ -55,14 +58,11 @@ function since(hours: number): number {
   return maintenant() - hours * 3600;
 }
 
-/** `_fmt_tokens` : « 845 », « 12,3 k », « 245 k », « 1,2 M » (même format que le front). */
+/** `845`, `12.3 k`, `245 k`, `1.2 M`, with the decimal mark of the language (same format as the interface). */
 export function fmtTokens(v: unknown): string {
   const n = Math.max(0, storedAmount(v, "token figure"));
-  const dec = (x: number, chiffres: number): string => {
-    let s = fixedText(x, chiffres);
-    if (s.includes(".")) s = s.replace(/0+$/u, "").replace(/\.$/u, "");
-    return s.replace(".", ",");
-  };
+  const dec = (x: number, chiffres: number): string =>
+    formatsFor(currentLanguage()).number(Number(fixedText(x, chiffres)), { useGrouping: false });
   if (n >= 999_500) return dec(n / 1_000_000, n >= 1e8 ? 0 : 1) + " M";
   if (n >= 1000) return dec(n / 1000, n >= 1e5 ? 0 : 1) + " k";
   return String(Math.trunc(n));
@@ -98,21 +98,17 @@ export function businessSql(d: Dialecte, tsCol = "ts"): string {
   return `(${h} >= ${debut} AND ${h} < ${fin} AND ${dow} IN (${wdays}))`;
 }
 
-function libelleFenetre(h: number): string {
-  return h === 24 ? "24h" : h === 168 ? "7j" : "30j";
-}
-
 /** Parts de l'entrée (lu du cache, écrit en cache, hors cache) : même libellé et même couleur dans chaque graphe. */
-const PARTS_ENTREE: readonly (readonly ["cache" | "cache_write" | "uncached", string, number])[] = [
-  ["cache", "Lu du cache", 0],
-  ["cache_write", "Écrit en cache", 5],
-  ["uncached", "Hors cache", 1],
+const PARTS_ENTREE: readonly (readonly ["cache" | "cache_write" | "uncached", TextKey, number])[] = [
+  ["cache", "server:metrics.part.cache", 0],
+  ["cache_write", "server:metrics.part.cache_write", 5],
+  ["uncached", "server:metrics.part.uncached", 1],
 ];
 
-const POSTES: readonly (readonly [Exclude<keyof Decoupe, "cache_pct">, string, number])[] = [
+const POSTES: readonly (readonly [Exclude<keyof Decoupe, "cache_pct">, TextKey, number])[] = [
   ...PARTS_ENTREE,
-  ["thinking", "Réflexion", 2],
-  ["response", "Réponse", 3],
+  ["thinking", "server:metrics.part.thinking", 2],
+  ["response", "server:metrics.part.response", 3],
 ];
 
 /** `_stacked_postes` : barres horizontales empilées des cinq postes disjoints d'une consommation. */
@@ -127,7 +123,7 @@ function stackedPostes(labels: unknown[], rows: Dict[]): Dict {
   return {
     labels,
     datasets: POSTES.map(([cle, label, c]) => ({
-      label,
+      label: t(label),
       data: parts.map((p) => p[cle]),
       backgroundColor: `rgba(${couleur(c)},0.8)`,
       borderRadius: 2,
@@ -136,24 +132,45 @@ function stackedPostes(labels: unknown[], rows: Dict[]): Dict {
   };
 }
 
-/** `_human` : `JJ/MM HH:MM` (horaire) ou `JJ/MM` (journalier). */
-function humain(iso: string): string {
-  if (iso.length >= 16) return `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`;
-  if (iso.length === 10) return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-  return iso;
-}
-
 /** Série unique d'un agrégat sans regroupement, renommée pour l'empilement. */
 function serieUnique(a: Agregat): Map<unknown, number> {
   return a.get("") ?? new Map();
 }
 
-/** Widgets de _usage_providers.py, dans l'ordre de `register_all`. */
+/** Bars of `usage_events` over the period, one part on top of the other in the order given: `toChart` sorts its series by key. */
+async function partsTimeline(
+  x: Executeur,
+  hours: number,
+  parts: readonly (readonly [TextKey, string])[],
+): Promise<Dict> {
+  const plan = planBuckets(since(hours), null, granularityFor(hours));
+  const series: Agregat = new Map();
+  const labels: Record<string, TextKey> = {};
+  for (const [i, [label, valueExpr]] of parts.entries()) {
+    const agg = await aggregateSeries(x, { table: "usage_events", tsCol: "ts", valueExpr, plan });
+    series.set(`${i}`, serieUnique(agg));
+    labels[`${i}`] = label;
+  }
+  return toChart(plan, series, { kind: "bar", stacked: true, labelsMap: labels });
+}
+
+/** Weekdays, Sunday first as `%w` counts them. */
+const WEEKDAYS: readonly TextKey[] = [
+  "server:metrics.weekday.sun",
+  "server:metrics.weekday.mon",
+  "server:metrics.weekday.tue",
+  "server:metrics.weekday.wed",
+  "server:metrics.weekday.thu",
+  "server:metrics.weekday.fri",
+  "server:metrics.weekday.sat",
+];
+
+/** Usage widgets, in the order of the dashboard. */
 export function fournisseursUsage(): Fournisseur[] {
   return [
     fournisseur({
       id: "usage_tokens",
-      title: "Tokens consommés",
+      title: "server:metrics.title.usage_tokens",
       type: "value",
       width: "1/4",
       icon: "ph-lightning",
@@ -162,18 +179,22 @@ export function fournisseursUsage(): Fournisseur[] {
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
         const h = scope(s);
-        const t = await usageTotals(c.base, since(h));
-        const b = tokenBreakdown(t["input_tokens"], t["output_tokens"], {
-          cacheReadTokens: t["cache_read_tokens"],
-          thinkingTokens: t["thinking_tokens"],
+        const totals = await usageTotals(c.base, since(h));
+        const b = tokenBreakdown(totals["input_tokens"], totals["output_tokens"], {
+          cacheReadTokens: totals["cache_read_tokens"],
+          thinkingTokens: totals["thinking_tokens"],
         });
-        let detail = `${fmtTokens(b.input)} entrée`;
-        if (b.cache) detail += ` (cache ${Number(fixedText(b.cache_pct, 0))} %)`;
-        detail += ` · ${fmtTokens(b.output)} sortie`;
-        if (b.thinking) detail += ` (réflexion ${Number(fixedText((100.0 * b.thinking) / b.output, 0))} %)`;
+        const share = (part: number): number => Number(fixedText(part, 0));
+        const detail =
+          t("server:metrics.detail.input", { tokens: fmtTokens(b.input) }) +
+          (b.cache ? t("server:metrics.detail.input_cache", { pct: share(b.cache_pct) }) : "") +
+          t("server:metrics.detail.output", { tokens: fmtTokens(b.output) }) +
+          (b.thinking
+            ? t("server:metrics.detail.output_thinking", { pct: share((100.0 * b.thinking) / b.output) })
+            : "");
         return {
-          value: fmtTokens(t["total_tokens"]),
-          unit: `tokens/${libelleFenetre(h)}`,
+          value: fmtTokens(totals["total_tokens"]),
+          unit: t("server:metrics.unit.tokens_over", { period: tightScopeLabel(h) }),
           color: "emerald",
           icon: "ph-lightning",
           detail,
@@ -182,7 +203,7 @@ export function fournisseursUsage(): Fournisseur[] {
     }),
     fournisseur({
       id: "usage_offhours",
-      title: "Hors plage",
+      title: "server:metrics.title.usage_offhours",
       type: "value",
       width: "1/4",
       icon: "ph-moon",
@@ -204,17 +225,22 @@ export function fournisseursUsage(): Fournisseur[] {
         const pct = total > 0 ? Number(fixedText((100.0 * dehors) / total, 1)) : 0.0;
         const [debut, fin, jours] = businessHoursCfg();
         return {
-          value: `${pct.toFixed(1)} %`,
-          unit: "des tokens",
+          value: percent(pct),
+          unit: t("server:metrics.unit.of_tokens"),
           color: "violet",
           icon: "ph-moon",
-          detail: `${fmtTokens(dehors)} hors ${debut}h–${fin}h (${jours.length} j/sem.)`,
+          detail: t("server:metrics.detail.off_hours", {
+            tokens: fmtTokens(dehors),
+            start: t("server:metrics.hour", { hour: debut }),
+            end: t("server:metrics.hour", { hour: fin }),
+            days: jours.length,
+          }),
         };
       },
     }),
     fournisseur({
       id: "usage_turns",
-      title: "Tours LLM",
+      title: "server:metrics.title.usage_turns",
       type: "value",
       width: "1/4",
       icon: "ph-arrows-clockwise",
@@ -222,21 +248,24 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const t = await usageTotals(c.base, since(scope(s)));
-        const tours = storedCount(t["turns"], "usage figure");
-        const parTour = tours ? Math.trunc(storedCount(t["total_tokens"], "usage figure") / tours) : 0;
+        const totals = await usageTotals(c.base, since(scope(s)));
+        const tours = storedCount(totals["turns"], "usage figure");
+        const parTour = tours ? Math.trunc(storedCount(totals["total_tokens"], "usage figure") / tours) : 0;
         return {
           value: tours,
-          unit: "tours",
+          unit: t("server:metrics.unit.turns"),
           color: "sky",
           icon: "ph-arrows-clockwise",
-          detail: `${fmtTokens(parTour)} tokens/tour · ${storedCount(t["iterations"], "usage figure")} itérations`,
+          detail: t("server:metrics.detail.per_turn", {
+            tokens: fmtTokens(parTour),
+            iterations: storedCount(totals["iterations"], "usage figure"),
+          }),
         };
       },
     }),
     fournisseur({
       id: "usage_failure_rate",
-      title: "Tours en échec",
+      title: "server:metrics.title.usage_failure_rate",
       type: "value",
       width: "1/4",
       icon: "ph-warning-circle",
@@ -244,13 +273,13 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "performance",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const t = await usageTotals(c.base, since(scope(s)));
-        const tours = storedCount(t["turns"], "usage figure");
-        const echecs = storedCount(t["failures"], "usage figure");
+        const totals = await usageTotals(c.base, since(scope(s)));
+        const tours = storedCount(totals["turns"], "usage figure");
+        const echecs = storedCount(totals["failures"], "usage figure");
         const pct = tours ? Number(fixedText((100.0 * echecs) / tours, 1)) : 0.0;
         return {
-          value: `${pct.toFixed(1)} %`,
-          unit: `${echecs}/${tours} tours`,
+          value: percent(pct),
+          unit: t("server:metrics.unit.failed_turns", { failures: echecs, turns: tours }),
           color: pct < 1 ? "emerald" : pct < 5 ? "amber" : "rose",
           icon: "ph-warning-circle",
           state: pct < 1 ? null : pct < 5 ? "warn" : "danger",
@@ -259,7 +288,7 @@ export function fournisseursUsage(): Fournisseur[] {
     }),
     fournisseur({
       id: "usage_cache",
-      title: "Cache de prompt",
+      title: "server:metrics.title.usage_cache",
       type: "value",
       width: "1/4",
       icon: "ph-database",
@@ -267,18 +296,19 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "performance",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const t = await usageCacheTotals(c.base, since(scope(s)));
-        const [lu, cree] = [t.cache_read_tokens, t.cache_creation_tokens];
+        const totals = await usageCacheTotals(c.base, since(scope(s)));
+        const [lu, cree] = [totals.cache_read_tokens, totals.cache_creation_tokens];
         if (lu === 0 && cree === 0)
-          return { value: "—", unit: "non utilisé", color: "slate", icon: "ph-database" };
-        const total = t.input_total;
+          return { value: "—", unit: t("server:metrics.unit.unused"), color: "slate", icon: "ph-database" };
+        const total = totals.input_total;
         const ratio = total ? Number(fixedText((100.0 * lu) / total, 1)) : 0.0;
-        let detail = `${fmtTokens(lu)} lus`;
-        if (cree) detail += ` · ${fmtTokens(cree)} écrits`;
-        detail += ` · ${fmtTokens(Math.max(0, total - lu - cree))} hors cache`;
+        const detail =
+          t("server:metrics.detail.cache_read", { tokens: fmtTokens(lu) }) +
+          (cree ? t("server:metrics.detail.cache_written", { tokens: fmtTokens(cree) }) : "") +
+          t("server:metrics.detail.not_cached", { tokens: fmtTokens(Math.max(0, total - lu - cree)) });
         return {
-          value: `${ratio.toFixed(1)} %`,
-          unit: "de l'entrée relue du cache",
+          value: percent(ratio),
+          unit: t("server:metrics.unit.input_from_cache"),
           color: "cyan",
           icon: "ph-database",
           detail,
@@ -287,7 +317,7 @@ export function fournisseursUsage(): Fournisseur[] {
     }),
     fournisseur({
       id: "usage_thinking",
-      title: "Réflexion",
+      title: "server:metrics.title.usage_thinking",
       type: "value",
       width: "1/4",
       icon: "ph-brain",
@@ -295,30 +325,34 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const t = await usageTotals(c.base, since(scope(s)));
-        const sortie = storedCount(t["output_tokens"], "usage figure");
-        const reflexion = storedCount(t["thinking_tokens"], "usage figure");
-        if (sortie <= 0) return { value: "—", unit: "aucune sortie", color: "slate", icon: "ph-brain" };
+        const totals = await usageTotals(c.base, since(scope(s)));
+        const sortie = storedCount(totals["output_tokens"], "usage figure");
+        const reflexion = storedCount(totals["thinking_tokens"], "usage figure");
+        if (sortie <= 0)
+          return { value: "—", unit: t("server:metrics.unit.no_output"), color: "slate", icon: "ph-brain" };
         if (reflexion <= 0)
           return {
             value: "—",
-            unit: "aucun raisonnement mesuré",
+            unit: t("server:metrics.unit.no_thinking"),
             color: "slate",
             icon: "ph-brain",
-            detail: `${fmtTokens(sortie)} de sortie, tout en réponse`,
+            detail: t("server:metrics.detail.all_answer", { tokens: fmtTokens(sortie) }),
           };
         return {
-          value: `${Number(fixedText((100.0 * reflexion) / sortie, 1)).toFixed(1)} %`,
-          unit: "de la sortie",
+          value: percent(Number(fixedText((100.0 * reflexion) / sortie, 1))),
+          unit: t("server:metrics.unit.of_output"),
           color: "amber",
           icon: "ph-brain",
-          detail: `${fmtTokens(reflexion)} de réflexion · ${fmtTokens(t["response_tokens"])} de réponse`,
+          detail: t("server:metrics.detail.thinking_answer", {
+            thinking: fmtTokens(reflexion),
+            answer: fmtTokens(totals["response_tokens"]),
+          }),
         };
       },
     }),
     fournisseur({
       id: "routine_runs",
-      title: "Runs de routines",
+      title: "server:metrics.title.routine_runs",
       type: "value",
       width: "1/4",
       icon: "ph-clock-countdown",
@@ -338,17 +372,17 @@ export function fournisseursUsage(): Fournisseur[] {
         const perdus = storedCount(row?.["lost"], "usage figure");
         return {
           value: n,
-          unit: "runs",
+          unit: t("server:metrics.unit.runs"),
           icon: "ph-clock-countdown",
           color: ko ? "rose" : perdus ? "amber" : "indigo",
           state: ko ? "danger" : perdus ? "warn" : null,
-          detail: `${ko} en erreur · ${perdus} non exécuté(s)`,
+          detail: t("server:metrics.detail.runs", { failed: ko, missed: perdus }),
         };
       },
     }),
     fournisseur({
       id: "scheduler_health",
-      title: "Planification",
+      title: "server:metrics.title.scheduler_health",
       type: "value",
       width: "1/4",
       icon: "ph-heartbeat",
@@ -369,28 +403,31 @@ export function fournisseursUsage(): Fournisseur[] {
         const nSauts = storedCount(sauts?.[0], "skipped minutes");
         if (!(dernierBattement > 0 && now - dernierBattement < 900))
           return {
-            value: "Arrêtée",
-            unit: "aucun leader actif",
+            value: t("server:metrics.value.scheduler_stopped"),
+            unit: t("server:metrics.unit.no_leader"),
             color: "rose",
             icon: "ph-heartbeat",
             state: "danger",
           };
-        const texte = !dernierEntretien
-          ? "jamais"
-          : `il y a ${Math.trunc((now - dernierEntretien) / 3600)} h`;
         return {
-          value: "Active",
-          unit: `entretien : ${texte}`,
+          value: t("server:metrics.value.scheduler_active"),
+          unit: dernierEntretien
+            ? t("server:metrics.unit.maintenance_hours_ago", {
+                hours: Math.trunc((now - dernierEntretien) / 3600),
+              })
+            : t("server:metrics.unit.maintenance_never"),
           color: nSauts ? "amber" : "teal",
           icon: "ph-heartbeat",
           state: nSauts ? "warn" : null,
-          detail: nSauts ? `${nSauts} minute(s) enjambée(s) sur 24 h` : "aucune minute enjambée sur 24 h",
+          detail: nSauts
+            ? t("server:metrics.detail.skipped_minutes", { count: nSauts })
+            : t("server:metrics.detail.no_skipped_minute"),
         };
       },
     }),
     fournisseur({
       id: "usage_timeline",
-      title: "Consommation par source",
+      title: "server:metrics.title.usage_timeline",
       type: "bar_stacked",
       width: "full",
       icon: "ph-chart-bar",
@@ -412,7 +449,7 @@ export function fournisseursUsage(): Fournisseur[] {
     }),
     fournisseur({
       id: "usage_turns_timeline",
-      title: "Tours LLM dans le temps",
+      title: "server:metrics.title.usage_turns_timeline",
       type: "line",
       width: "1/2",
       icon: "ph-chart-line",
@@ -434,7 +471,7 @@ export function fournisseursUsage(): Fournisseur[] {
     }),
     fournisseur({
       id: "usage_thinking_timeline",
-      title: "Sortie — réflexion vs réponse",
+      title: "server:metrics.title.usage_thinking_timeline",
       type: "bar_stacked",
       width: "1/2",
       icon: "ph-brain",
@@ -442,30 +479,16 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const h = scope(s);
-        const plan = planBuckets(since(h), null, granularityFor(h));
-        const series: Agregat = new Map();
-        for (const [label, expr] of [
-          ["Réflexion", "COALESCE(SUM(thinking_tokens),0)"],
-          [
-            "Réponse",
-            `COALESCE(SUM(${greatest(["output_tokens - thinking_tokens", "0"], c.base.dialecte)}),0)`,
-          ],
-        ] as const) {
-          const agg = await aggregateSeries(c.base, {
-            table: "usage_events",
-            tsCol: "ts",
-            valueExpr: expr,
-            plan,
-          });
-          series.set(label, serieUnique(agg));
-        }
-        return toChart(plan, series, { kind: "bar", stacked: true });
+        const answer = greatest(["output_tokens - thinking_tokens", "0"], c.base.dialecte);
+        return partsTimeline(c.base, scope(s), [
+          ["server:metrics.part.thinking", "COALESCE(SUM(thinking_tokens),0)"],
+          ["server:metrics.part.response", `COALESCE(SUM(${answer}),0)`],
+        ]);
       },
     }),
     fournisseur({
       id: "usage_input_timeline",
-      title: "Entrée — cache lu, écrit, hors cache",
+      title: "server:metrics.title.usage_input_timeline",
       type: "bar_stacked",
       width: "1/2",
       icon: "ph-database",
@@ -473,37 +496,27 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const h = scope(s);
-        const plan = planBuckets(since(h), null, granularityFor(h));
         const d = c.base.dialecte;
-        const reste = greatest(["input_tokens - cache_read_tokens", "0"], d);
-        const horsCache = greatest(["input_tokens - cache_read_tokens - cache_creation_tokens", "0"], d);
-        const expressions: Readonly<Record<string, string>> = {
+        const notRead = greatest(["input_tokens - cache_read_tokens", "0"], d);
+        const uncached = greatest(["input_tokens - cache_read_tokens - cache_creation_tokens", "0"], d);
+        const expressions = {
           cache: "COALESCE(SUM(cache_read_tokens),0)",
-          cache_write: `COALESCE(SUM(${reste} - ${horsCache}),0)`,
-          uncached: `COALESCE(SUM(${horsCache}),0)`,
+          cache_write: `COALESCE(SUM(${notRead} - ${uncached}),0)`,
+          uncached: `COALESCE(SUM(${uncached}),0)`,
         };
-        const series: Agregat = new Map();
-        const libelles: Record<string, string> = {};
-        for (const [i, [cle, label]] of PARTS_ENTREE.entries()) {
-          const agg = await aggregateSeries(c.base, {
-            table: "usage_events",
-            tsCol: "ts",
-            valueExpr: expressions[cle] as string,
-            plan,
-          });
-          series.set(`${i}`, serieUnique(agg));
-          libelles[`${i}`] = label;
-        }
-        const graphe = toChart(plan, series, { kind: "bar", stacked: true, labelsMap: libelles });
-        for (const [i, ds] of (graphe["datasets"] as Dict[]).entries())
+        const chart = await partsTimeline(
+          c.base,
+          scope(s),
+          PARTS_ENTREE.map(([part, label]) => [label, expressions[part]] as const),
+        );
+        for (const [i, ds] of (chart["datasets"] as Dict[]).entries())
           ds["backgroundColor"] = `rgba(${couleur(PARTS_ENTREE[i]?.[2] ?? i)},0.75)`;
-        return graphe;
+        return chart;
       },
     }),
     fournisseur({
       id: "usage_by_source",
-      title: "Répartition par source",
+      title: "server:metrics.title.usage_by_source",
       type: "doughnut",
       width: "1/4",
       icon: "ph-chart-pie",
@@ -515,13 +528,12 @@ export function fournisseursUsage(): Fournisseur[] {
         return {
           labels: rows.map((r) => {
             const cle = r["key"];
-            return typeof cle === "string" && Object.hasOwn(SOURCE_LABELS, cle)
-              ? SOURCE_LABELS[cle]
-              : storedLabel(cle, "?");
+            const label = typeof cle === "string" && Object.hasOwn(SOURCE_LABELS, cle) && SOURCE_LABELS[cle];
+            return label ? t(label) : storedLabel(cle, "?");
           }),
           datasets: [
             {
-              label: "Tokens",
+              label: t("server:metrics.column.tokens"),
               data: rows.map((r) => r["value"]),
               backgroundColor: rows.map((_r, i) => `rgb(${couleur(i)})`),
               borderRadius: 4,
@@ -532,7 +544,7 @@ export function fournisseursUsage(): Fournisseur[] {
     }),
     fournisseur({
       id: "usage_by_model",
-      title: "Tokens par modèle",
+      title: "server:metrics.title.usage_by_model",
       type: "bar_stacked",
       width: "1/2",
       icon: "ph-robot",
@@ -545,14 +557,18 @@ export function fournisseursUsage(): Fournisseur[] {
           cacheEcrit: true,
         });
         return stackedPostes(
-          rows.map((r) => Array.from(storedLabel(r["key"], "inconnu")).slice(0, 38).join("")),
+          rows.map((r) =>
+            Array.from(storedLabel(r["key"], t("server:metrics.value.unknown_model")))
+              .slice(0, 38)
+              .join(""),
+          ),
           rows,
         );
       },
     }),
     fournisseur({
       id: "usage_top_users",
-      title: "Tokens par utilisateur",
+      title: "server:metrics.title.usage_top_users",
       type: "bar_stacked",
       width: "1/2",
       icon: "ph-users",
@@ -566,8 +582,10 @@ export function fournisseursUsage(): Fournisseur[] {
         });
         const noms = await usernames(c.base);
         return stackedPostes(
-          rows.map((r) =>
-            typeof r["key"] === "number" ? (noms.get(r["key"]) ?? "non attribué") : "non attribué",
+          rows.map(
+            (r) =>
+              (typeof r["key"] === "number" ? noms.get(r["key"]) : undefined) ??
+              t("server:metrics.value.no_user"),
           ),
           rows,
         );
@@ -575,7 +593,7 @@ export function fournisseursUsage(): Fournisseur[] {
     }),
     fournisseur({
       id: "usage_heatmap",
-      title: "Activité — jour × heure",
+      title: "server:metrics.title.usage_heatmap",
       type: "bar_stacked",
       width: "full",
       icon: "ph-calendar",
@@ -591,7 +609,6 @@ export function fournisseursUsage(): Fournisseur[] {
                    FROM usage_events WHERE ts > ? GROUP BY dow, hh`,
           [since(scope(s))],
         );
-        const jours = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
         const grille = new Map<string, number>();
         for (const r of rows)
           grille.set(
@@ -600,9 +617,9 @@ export function fournisseursUsage(): Fournisseur[] {
           );
         const heures = Array.from({ length: 24 }, (_v, i) => i);
         return {
-          labels: heures.map((hh) => `${String(hh).padStart(2, "0")}h`),
+          labels: heures.map((hh) => t("server:metrics.hour", { hour: String(hh).padStart(2, "0") })),
           datasets: [1, 2, 3, 4, 5, 6, 0].map((jour, i) => ({
-            label: jours[jour],
+            label: t(WEEKDAYS[jour] as TextKey),
             data: heures.map((hh) => {
               const v = grille.get(`${jour}:${hh}`);
               return v === undefined ? 0 : v;
@@ -617,7 +634,7 @@ export function fournisseursUsage(): Fournisseur[] {
     }),
     fournisseur({
       id: "routine_runs_timeline",
-      title: "Runs de routines",
+      title: "server:metrics.title.routine_runs_timeline",
       type: "bar_stacked",
       width: "1/2",
       icon: "ph-clock-countdown",
@@ -639,7 +656,7 @@ export function fournisseursUsage(): Fournisseur[] {
     }),
     fournisseur({
       id: "usage_user_peaks",
-      title: "Pics par utilisateur",
+      title: "server:metrics.title.usage_user_peaks",
       type: "table",
       width: "full",
       icon: "ph-trend-up",
@@ -671,7 +688,9 @@ export function fournisseursUsage(): Fournisseur[] {
           plan,
           groupCol: "user_id",
         });
-        const libelles = new Map<unknown, string>(plan.keys.map((k, i) => [k, humain(plan.labels[i] ?? "")]));
+        const libelles = new Map<unknown, string>(
+          plan.keys.map((k, i) => [k, bucketLabel(plan.labels[i] ?? "")]),
+        );
         const lignes = totaux.map((r) => {
           const uid = r["user_id"];
           const serie =
@@ -682,29 +701,28 @@ export function fournisseursUsage(): Fournisseur[] {
           const tokens = storedAmount(r["tokens"], "token total");
           return {
             utilisateur:
-              uid === null || uid === undefined
-                ? "non attribué"
-                : (noms.get(storedCount(uid, "user id")) ?? "non attribué"),
+              (uid === null || uid === undefined ? undefined : noms.get(storedCount(uid, "user id"))) ??
+              t("server:metrics.value.no_user"),
             tokens: fmtTokens(tokens),
             tours: storedCount(r["turns"], "turn count"),
             pic: libelles.get(cle) ?? "—",
             pic_tokens: fmtTokens(valeurPic),
             hors_plage:
               tokens > 0
-                ? `${Number(fixedText((100.0 * storedAmount(r["off"], "token total")) / tokens, 1)).toFixed(1)} %`
+                ? percent(Number(fixedText((100.0 * storedAmount(r["off"], "token total")) / tokens, 1)))
                 : "—",
             echecs: storedCount(r["fails"], "failure count"),
           };
         });
         return {
           columns: [
-            { key: "utilisateur", label: "Utilisateur" },
-            { key: "tokens", label: "Tokens", align: "right" },
-            { key: "tours", label: "Tours", align: "right" },
-            { key: "pic", label: "Pic" },
-            { key: "pic_tokens", label: "Au pic", align: "right" },
-            { key: "hors_plage", label: "Hors plage", align: "right" },
-            { key: "echecs", label: "Échecs", align: "right" },
+            { key: "utilisateur", label: t("server:metrics.column.user") },
+            { key: "tokens", label: t("server:metrics.column.tokens"), align: "right" },
+            { key: "tours", label: t("server:metrics.column.turns"), align: "right" },
+            { key: "pic", label: t("server:metrics.column.peak") },
+            { key: "pic_tokens", label: t("server:metrics.column.at_peak"), align: "right" },
+            { key: "hors_plage", label: t("server:metrics.column.off_hours"), align: "right" },
+            { key: "echecs", label: t("server:metrics.column.failures"), align: "right" },
           ],
           rows: lignes,
           meta: { granularity: gran, timezone: plan.tzName },

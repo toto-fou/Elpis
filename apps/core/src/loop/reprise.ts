@@ -7,6 +7,7 @@ import { currentTarget } from "../llm/cible";
 import { continueFinalSupport } from "../llm/parametres";
 import type { ReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
+import { t } from "../language";
 import { stripToolCallMarkup } from "./analyse-appels";
 import { emit } from "./evenements";
 import { shouldAutoResume, shouldAutoResumeContent } from "./reprise-raisonnement";
@@ -88,7 +89,7 @@ export class ResumeState {
     const sansAppel = !p.toolCalls.length && !(p.legacyCalls && p.legacyCalls.length);
     if (coupe && sansAppel && limiteUtilisateur(ctx)) {
       log.info(
-        `[run_chat_multi_mcp] coupure à la limite max_tokens de l'utilisateur : pas de reprise automatique (iter ${p.iteration})`,
+        `[run_chat_multi_mcp] cut at the user's max_tokens limit: no automatic resume (iter ${p.iteration})`,
       );
       return false;
     }
@@ -116,12 +117,13 @@ export class ResumeState {
         this.pendingThink = p.iterThinking;
         this.pendingNativeOk = p.rawResponse["reasoning_channel_native"] === true;
         log.info(
-          `[run_chat_multi_mcp] raisonnement coupé par le plafond → auto-reprise in-run (${pourquoi}, iter ${p.iteration}, ≈${this.thinkTokens} tk de thinking cumulés)`,
+          `[run_chat_multi_mcp] reasoning cut by the cap → in-run auto-resume (${pourquoi}, iter ` +
+            `${p.iteration}, ≈${this.thinkTokens} thinking tk in total)`,
         );
         return true;
       }
       log.warn(
-        `[run_chat_multi_mcp] coupure en plein raisonnement sans auto-reprise : ${pourquoi} (iter ${p.iteration})`,
+        `[run_chat_multi_mcp] cut mid-reasoning without auto-resume: ${pourquoi} (iter ${p.iteration})`,
       );
     }
     if (coupe && sansAppel && !ctx.cancelled()) {
@@ -138,7 +140,7 @@ export class ResumeState {
             continueFinalSupport(ctx.c.model || config.LLAMA_MODEL || null) !== false,
           );
         } catch (e) {
-          log.debug(`content_resume_native_probe : ${String(e)}`);
+          log.debug(`content_resume_native_probe: ${String(e)}`);
         }
         const [ok, pourquoi] = shouldAutoResumeContent({
           finish: "length",
@@ -153,16 +155,17 @@ export class ResumeState {
           this.contentCount += 1;
           this.pendingContent = crRaw;
           log.info(
-            `[run_chat_multi_mcp] réponse coupée par le plafond → auto-reprise de la rédaction (${pourquoi}, iter ${p.iteration}, ${crText.length} chars déjà écrits)`,
+            `[run_chat_multi_mcp] answer cut by the cap → auto-resume of the writing (${pourquoi}, iter ` +
+              `${p.iteration}, ${crText.length} chars already written)`,
           );
           await p.live.emitRest(crText, { replaceOnDivergence: true });
           await emit(ctx.c.onEvent, {
             type: "info",
-            text: "Réponse tronquée — reprise automatique de la rédaction…",
+            text: t("server:turn.answer_cut"),
           });
           return true;
         }
-        log.warn(`[run_chat_multi_mcp] réponse coupée sans reprise : ${pourquoi} (iter ${p.iteration})`);
+        log.warn(`[run_chat_multi_mcp] answer cut without resume: ${pourquoi} (iter ${p.iteration})`);
       }
     }
     return false;

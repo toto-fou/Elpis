@@ -4,12 +4,16 @@
 import { ref } from "vue";
 
 import { useAdminDomain } from "../../features/admin/domain";
+import { consoleChapter } from "../../features/admin/help";
 import { useSlidePanel } from "../../features/common/slide-panel";
 import TransitionMenu from "../common/TransitionMenu.vue";
 import ExpandedConsoleNav from "./ExpandedConsoleNav.vue";
 import { t } from "../../platform/i18n";
+import { skinDescription, skinLabel } from "../../utils/look-names";
 
 const adm = useAdminDomain();
+/** Help opened on the chapter of the page on screen. */
+const openHelp = (): unknown => adm.openHelp(consoleChapter(adm.adminPage.id, adm.adminCurrentTab));
 const mini = ref<HTMLElement | null>(null);
 // Expanded view: kept until its exit ends, the width follows the gesture; focus moves from one view to the other.
 const {
@@ -72,6 +76,15 @@ const {
         <button
           type="button"
           class="adm-rail__icon"
+          :title="t('admin:shell.help')"
+          :aria-label="t('admin:shell.help')"
+          @click="openHelp"
+        >
+          <i class="ph ph-question" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="adm-rail__icon"
           :title="adm.appDark ? t('admin:shell.sidebar.to_light') : t('admin:shell.sidebar.to_dark')"
           :aria-label="adm.appDark ? t('admin:shell.sidebar.to_light') : t('admin:shell.sidebar.to_dark')"
           @click="adm.toggleThemeMode"
@@ -114,6 +127,9 @@ const {
         <ExpandedConsoleNav />
 
         <div class="adm-rail__foot" data-adm-me>
+          <button type="button" class="adm-rail__link w-full text-left" data-adm-help @click="openHelp">
+            <i class="ph ph-question" aria-hidden="true"></i> {{ t("admin:shell.help") }}
+          </button>
           <a :href="adm.mainAppUrl || '/'" class="adm-rail__link" @click.prevent="adm.goToMainApp">
             <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i> {{ t("admin:shell.back_to_chat") }}
           </a>
@@ -195,7 +211,7 @@ const {
                 type="button"
                 class="adm-menu__item"
                 :aria-pressed="((adm.settings && adm.settings.skin) || '') === sk.id ? 'true' : 'false'"
-                :title="sk.desc"
+                :title="skinDescription(sk)"
                 @click="adm.setAppSkin(sk.id)"
               >
                 <span
@@ -203,7 +219,7 @@ const {
                   aria-hidden="true"
                   :style="{ '--sw-rail': sk.sw[0], '--sw-bg': sk.sw[1], '--sw-acc': sk.sw[2] }"
                 ></span>
-                <span class="flex-1">{{ sk.label }}</span>
+                <span class="flex-1">{{ skinLabel(sk) }}</span>
                 <i
                   v-if="((adm.settings && adm.settings.skin) || '') === sk.id"
                   class="ph ph-check adm-menu__check"

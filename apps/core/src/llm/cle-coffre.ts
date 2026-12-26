@@ -10,7 +10,9 @@ import {
   SCHEMA_ILLISIBLE,
 } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
+import type { TextKey } from "@elpis/i18n";
 
+import { englishText, t } from "../language";
 import { ErreurSecret, refusDeCle } from "../secrets/erreurs";
 import {
   COLONNES_SECRET,
@@ -36,20 +38,22 @@ export const SELECT_CONNECTEUR =
 /** Écritures sans compte (assistant d'installation, migrations). */
 export const ACTEUR_SYSTEME: Acteur = { userId: null, username: null };
 
-/** Motif d'une clé inutilisable, pour l'interface et les tests de connexion. */
-const MOTIFS_CLE: Readonly<Record<ErreurCleConnecteur, string>> = {
-  vault_unavailable: "Clé du coffre indisponible sur ce serveur (./elpis doctor).",
-  undecryptable: "Clé illisible avec la clé actuelle du coffre : ressaisissez-la (ou ./elpis vault rekey).",
-  missing: "Clé absente du coffre (supprimée de Secrets) : ressaisissez-la.",
-  legacy_unreadable: "Ancienne clé illisible (clé de chiffrement changée) : ressaisissez-la.",
-  legacy_pending: "Ancienne clé pas encore rangée dans le coffre (journal de démarrage, ./elpis doctor).",
+/** Why a key cannot be used, for the interface and the connection tests. */
+const MOTIFS_CLE: Readonly<Record<ErreurCleConnecteur, TextKey>> = {
+  vault_unavailable: "server:key_error.vault_unavailable",
+  undecryptable: "server:key_error.undecryptable",
+  missing: "server:key_error.missing",
+  legacy_unreadable: "server:key_error.legacy_unreadable",
+  legacy_pending: "server:key_error.legacy_pending",
 };
 
-/** Motif d'un `key_error`, générique pour un code inconnu. */
+/** Reason of a `key_error`, a general one for an unknown code. */
 export function motifCle(code: unknown): string {
-  return Object.hasOwn(MOTIFS_CLE, String(code))
-    ? MOTIFS_CLE[String(code) as ErreurCleConnecteur]
-    : "Clé du connecteur inutilisable.";
+  return t(
+    Object.hasOwn(MOTIFS_CLE, String(code))
+      ? MOTIFS_CLE[String(code) as ErreurCleConnecteur]
+      : "server:key_error.unusable",
+  );
 }
 
 const nul = (v: unknown): boolean => v === null || v === undefined;
@@ -166,18 +170,17 @@ export async function supprimerCle(base: Base, c: LienCle, acteur: Acteur): Prom
     await supprimerSecret(base, proprietaireConnecteur(c.scope, c.owner_user_id), sid, acteur);
 }
 
-/** Refus du coffre à l'écriture d'une clé : statut et message pour l'interface ; `null` pour une autre erreur. */
+/** Refusal of the vault to write a key: status and message; `null` for another error. */
 export function refusEcritureCle(e: unknown): { statut: number; message: string } | null {
   const r = refusDeCle(e);
   if (r === null) return null;
   const messages: Partial<Record<string, string>> = {
-    secret_key_unavailable: MOTIFS_CLE.vault_unavailable,
-    secret_undecryptable: MOTIFS_CLE.undecryptable,
-    secret_limit: "trop de secrets dans le coffre pour ce propriétaire (200 au plus).",
-    secret_name_taken:
-      "nom déjà pris dans le coffre par un autre secret : le renommer ou le supprimer (Secrets).",
-    secret_value_invalid: "clé trop longue ou mal formée.",
-    secret_value_required: "clé vide.",
+    secret_key_unavailable: englishText(MOTIFS_CLE.vault_unavailable),
+    secret_undecryptable: englishText(MOTIFS_CLE.undecryptable),
+    secret_limit: "Too many secrets in the vault for this owner (200 at most).",
+    secret_name_taken: "Name already taken in the vault by another secret: rename it or delete it (Secrets).",
+    secret_value_invalid: "The key is too long or malformed.",
+    secret_value_required: "The key is empty.",
   };
   return { statut: r.statut, message: messages[r.code] ?? r.message };
 }

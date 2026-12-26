@@ -25,7 +25,7 @@ export function usageBranchee(): boolean {
 export function baseDuTerminal(): Promise<Base> {
   const b = baseHote();
   return b === null
-    ? Promise.reject(new Error("base de l'hôte indisponible (init_db en échec)"))
+    ? Promise.reject(new Error("the host's database is unavailable (init_db failed)"))
     : Promise.resolve(b);
 }
 
@@ -36,7 +36,7 @@ export function installerUsageTerminal(f: MesureUsage | null): void {
 
 /** Occupation du bac ; lève si la mesure n'est pas branchée ou échoue (l'appelant laisse alors le shell ouvert). */
 export async function usageBac(uid: number, racine: string, quotaOctets: number): Promise<number> {
-  if (mesure === null) throw new Error("mesure d'occupation non branchée");
+  if (mesure === null) throw new Error("usage reading not wired");
   return mesure(uid, racine, quotaOctets);
 }
 

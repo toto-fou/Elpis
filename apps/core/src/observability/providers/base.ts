@@ -9,7 +9,10 @@ import { bestEffort, fixedText, isErrno } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
+import { formatsFor } from "@elpis/i18n";
+import type { TextKey } from "@elpis/i18n";
 
+import { currentLanguage, decimals, t } from "../../language";
 import { isFsAbsent } from "../expected-errors";
 import { storedCount } from "../figures-schema";
 import type { PointSysteme } from "../moniteur";
@@ -43,7 +46,7 @@ export interface ContexteMetriques {
 
 export interface Fournisseur {
   readonly id: string;
-  readonly title: string;
+  readonly title: TextKey;
   readonly type: string;
   readonly width: string;
   readonly icon: string;
@@ -60,7 +63,7 @@ export interface Fournisseur {
 
 export interface DefinitionFournisseur {
   id: string;
-  title: string;
+  title: TextKey;
   type: string;
   width?: string;
   icon?: string;
@@ -105,9 +108,37 @@ export function scopeHours(override: number | null = null): number {
   return (SCOPE_HOURS_CHOICES as readonly number[]).includes(h) ? h : 24;
 }
 
+const PERIODS: Readonly<Record<number, TextKey>> = {
+  24: "admin:common.periods.day",
+  168: "admin:common.periods.week",
+  720: "admin:common.periods.month",
+};
+
+/** A period as it is read: `24 h`, `7 d`. */
 export function scopeLabel(hours: number): string {
-  const libelles: Record<number, string> = { 24: "24 h", 168: "7 j", 720: "30 j" };
-  return libelles[hours] ?? `${hours} h`;
+  const key = PERIODS[hours];
+  return key === undefined ? t("server:metrics.period.hours", { hours }) : t(key);
+}
+
+/** The same without its space (`24h`, `7d`), after a unit. */
+export function tightScopeLabel(hours: number): string {
+  return scopeLabel(hours).replace(" ", "");
+}
+
+/** `12.3 %` as the language writes it. */
+export function percent(value: number): string {
+  return t("server:chart.percent", { value: decimals(value) });
+}
+
+/** Label of a day or hour bucket (`YYYY-MM-DD`, `YYYY-MM-DDTHH:MM`): day and month in the order of the language. */
+export function bucketLabel(iso: string): string {
+  if (iso.length < 10) return iso;
+  const day = formatsFor(currentLanguage()).date(`${iso.slice(0, 10)}T00:00:00Z`, {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "UTC",
+  });
+  return iso.length >= 16 ? `${day} ${iso.slice(11, 16)}` : day;
 }
 
 export function maintenant(): number {

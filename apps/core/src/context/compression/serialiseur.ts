@@ -102,11 +102,11 @@ interface ArtifactEntry {
 }
 
 export function renderEntry(e: ArtifactEntry): string {
-  const status = e.ok === true ? "ok" : e.ok === false ? "ÉCHEC" : "statut inconnu";
+  const status = e.ok === true ? "ok" : e.ok === false ? "ERROR" : "unknown status";
   return `- ${e.op} ${e.path} (${e.sizeChars} chars, ${status})`;
 }
 
-/** Arguments of a call as the summariser reads them: the JSON text, or an object (older histories) written as JSON (integers beyond 2^53 and floats as stored); `""` without arguments. */
+/** Arguments of a call as the summarizer reads them: the JSON text, or an object (older histories) written as JSON (integers beyond 2^53 and floats as stored); `""` without arguments. */
 function argumentsText(args: string | Dict | null): string {
   if (args === null) return "";
   if (typeof args === "string") return args;

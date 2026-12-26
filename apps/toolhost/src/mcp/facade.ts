@@ -47,7 +47,7 @@ function servirNatif(
       brut.end("Not Found");
     },
     (e: unknown) => {
-      journal.error(`famille native : requête MCP en échec : ${decrire(e)}`);
+      journal.error(`native family: MCP request failed: ${decrire(e)}`);
       if (brut.headersSent) return void brut.destroy();
       brut.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
       brut.end("Internal Server Error");

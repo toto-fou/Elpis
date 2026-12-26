@@ -46,7 +46,7 @@ export async function purgeSessionMessages(
         Date.now() / 1000 - retentionJours * 86400,
       ])
     ).changes;
-    if (n) journal?.info(`[maintenance] ${n} session_messages purgé(s) (>${retentionJours}j).`);
+    if (n) journal?.info(`[maintenance] ${n} session_messages purged (>${retentionJours}d).`);
     return n;
   } catch (e) {
     journal?.debug({ err: e }, "[maintenance] purge_session_messages failed (non-fatal)");
@@ -117,7 +117,7 @@ export async function runMaintenanceOnce(
     journal?.debug({ err: e }, "[maintenance] wal_checkpoint failed");
   }
   logMetric("maintenance_pass", 1, { ...out });
-  journal?.info(`[maintenance] passe quotidienne : ${JSON.stringify(out)}`);
+  journal?.info(`[maintenance] daily pass: ${JSON.stringify(out)}`);
   return out;
 }
 
@@ -154,7 +154,7 @@ export async function boucleEntretien(dep: DependancesBoucleEntretien): Promise<
       dernierJour = jour;
       await runMaintenanceOnce(dep.base, { journal: dep.journal });
     } catch (e) {
-      dep.journal.warn(`[maintenance] erreur de boucle : ${e instanceof Error ? e.message : String(e)}`);
+      dep.journal.warn(`[maintenance] loop error: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 }
@@ -167,11 +167,9 @@ export function demarrerEntretien(
   leader?: () => boolean | Promise<boolean>,
 ): void {
   cycle.auDemarrage(
-    "entretien quotidien",
+    "daily maintenance",
     () => {
-      journal.info(
-        `[maintenance] scheduler d'entretien démarré (heure quotidienne=${config.MAINTENANCE_HOUR}h).`,
-      );
+      journal.info(`[maintenance] maintenance scheduler started (daily hour=${config.MAINTENANCE_HOUR}h).`);
       return boucleEntretien({ base, journal, arret: cycle.signalArret, ...(leader ? { leader } : {}) });
     },
     { modes: ["main"], arrierePlan: true },

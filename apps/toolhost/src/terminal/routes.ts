@@ -135,9 +135,7 @@ async function flux(ctx: ContexteTerminal, requete: FastifyRequest, reponse: Fas
       sondeEnCours = false;
     }
     if (fini || utilise <= quota) return;
-    ecrire(
-      `data: ${Buffer.from("\r\n\x1b[41;97m ⚠  QUOTA DÉPASSÉ \x1b[0m\r\n", "utf-8").toString("base64")}\n\n`,
-    );
+    ecrire("event: quota\ndata: closed\n\n");
     term.tuer();
     finir(true);
   };
@@ -235,7 +233,7 @@ async function terminalWs(
   };
   if (estInterSite(requete.headers)) {
     ctx.journal.warn(
-      `[PTY-WS] handshake cross-site refusé origin=${JSON.stringify(requete.headers.origin ?? null)}`,
+      `[PTY-WS] cross-site handshake refused origin=${JSON.stringify(requete.headers.origin ?? null)}`,
     );
     return refuser(4003, "cross-site refused");
   }
@@ -246,7 +244,7 @@ async function terminalWs(
       if ((await ctx.sessions.obtenir(sid, uid)) === null) return refuser(4004, "session not found");
     }
   } catch (e) {
-    ctx.journal.warn(`[PTY-WS] session uid=${uid} sid=${sid} : ${(e as Error).message}`);
+    ctx.journal.warn(`[PTY-WS] session uid=${uid} sid=${sid}: ${(e as Error).message}`);
     return refuser(1011);
   }
   let term;

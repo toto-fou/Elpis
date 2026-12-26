@@ -100,7 +100,7 @@ const sharedRowSchema = z.object({
 /** Échec de la migration : message explicite, la transaction est annulée et la migration rejouée. */
 function echec(motif: string, e: unknown): Error {
   return new Error(
-    `${NOM} : ${motif} ; secrets MCP non repris, migration rejouée au prochain démarrage (${e instanceof Error ? e.message : String(e)})`,
+    `${NOM}: ${motif}; MCP secrets not migrated, migration replayed at the next startup (${e instanceof Error ? e.message : String(e)})`,
     { cause: e },
   );
 }
@@ -118,7 +118,7 @@ async function valeurReprise(
     return completerSecrets(r.valeur, await lireSecretMcp(base, proprietaire, existant, serveur));
   } catch (e) {
     if (!(e instanceof SecretMcpIndisponible)) throw e;
-    if (e.motif === "key_unavailable") throw echec("clé du coffre indisponible (voir ./elpis doctor)", e);
+    if (e.motif === "key_unavailable") throw echec("vault key unavailable (see ./elpis doctor)", e);
     return e.motif === "missing" ? r.valeur : null;
   }
 }
@@ -137,7 +137,7 @@ async function reprendre(
     return await ecrireSecretMcp(base, proprietaire, serveur, valeur, existant, SYSTEME);
   } catch (e) {
     if (e instanceof ErreurSecret && e.code !== "secret_key_unavailable") return null;
-    if (e instanceof ErreurSecret) throw echec("clé du coffre indisponible (voir ./elpis doctor)", e);
+    if (e instanceof ErreurSecret) throw echec("vault key unavailable (see ./elpis doctor)", e);
     throw e;
   }
 }
@@ -149,15 +149,15 @@ function nomServeur(srv: Dict): string {
 }
 
 function signaler(bilan: Bilan, qui: string, srv: Dict, quoi: string): void {
-  bilan.avertissements.push(`${qui}, serveur ${JSON.stringify(nomServeur(srv).slice(0, 80))} : ${quoi}`);
+  bilan.avertissements.push(`${qui}, server ${JSON.stringify(nomServeur(srv).slice(0, 80))}: ${quoi}`);
 }
 
 /** Pourquoi un chiffré n'a pas pu être lu, pour le journal. */
 function motifIllisible(r: RepriseHeritee): string {
   const cause = r.cleAbsente
-    ? "clé de chiffrement indisponible (APP_ENCRYPTION_KEY, user_db/.encryption_key)"
-    : "illisible avec la clé de chiffrement actuelle";
-  return `chiffré ${r.illisibles.join(", ")} ${cause} : laissé en place, signalé, réessayé au prochain démarrage`;
+    ? "encryption key unavailable (APP_ENCRYPTION_KEY, user_db/.encryption_key)"
+    : "unreadable with the current encryption key";
+  return `encrypted ${r.illisibles.join(", ")} ${cause}: left in place, flagged, retried at the next startup`;
 }
 
 /** Une entrée perso : secret repris (`secret_id`), champs hérités retirés sauf les chiffrés illisibles ; vrai si elle a changé. */
@@ -180,9 +180,10 @@ async function migrerEntree(
       srv["secret_error"] = "not_migrated";
       signaler(
         bilan,
-        `compte ${uid}`,
+        `account ${uid}`,
         srv,
-        "valeur refusée par le coffre (taille, nombre de secrets, ou secret déjà au coffre illisible), laissée en place",
+        "value refused by the vault (size, number of secrets, or the secret already in the vault is " +
+          "unreadable), left in place",
       );
       return true;
     }
@@ -192,7 +193,7 @@ async function migrerEntree(
   entreeReprise(srv, r, id);
   if (r.illisibles.length > 0) {
     bilan.illisibles += 1;
-    signaler(bilan, `compte ${uid}`, srv, motifIllisible(r));
+    signaler(bilan, `account ${uid}`, srv, motifIllisible(r));
   }
   return true;
 }
@@ -235,7 +236,7 @@ async function migrerPartages(x: Executeur, base: Base, bilan: Bilan, lire: Lect
       id = await reprendre(base, null, serveur, r, existant);
       if (id === null) {
         bilan.refuses += 1;
-        signaler(bilan, "bibliothèque partagée", ligne, "valeur refusée par le coffre, laissée en place");
+        signaler(bilan, "shared library", ligne, "value refused by the vault, left in place");
         await x.run("UPDATE mcp_shared_servers SET secret_error=? WHERE id=?", ["not_migrated", rid]);
         continue;
       }
@@ -248,7 +249,7 @@ async function migrerPartages(x: Executeur, base: Base, bilan: Bilan, lire: Lect
     if (retireValeur(ligne, r)) bilan.retirees += 1;
     if (r.illisibles.length > 0) {
       bilan.illisibles += 1;
-      signaler(bilan, "bibliothèque partagée", ligne, motifIllisible(r));
+      signaler(bilan, "shared library", ligne, motifIllisible(r));
     }
     await x.run(
       "UPDATE mcp_shared_servers SET auth_mode=?, auth_user=?, auth_enc=?, key_scheme=?, headers_enc=?, env_enc=?, " +
@@ -283,8 +284,8 @@ function notes(b: Bilan): NotesMigration {
     infos:
       b.entrees > 0
         ? [
-            `${b.entrees} serveur(s) MCP repris, ${b.secrets} secret(s) au coffre, ` +
-              `${b.illisibles} chiffré(s) illisible(s) signalé(s), ${b.refuses} refusé(s) par le coffre`,
+            `${b.entrees} MCP server(s) taken over, ${b.secrets} secret(s) in the vault, ${b.illisibles} ` +
+              `unreadable encrypted value(s) reported, ${b.refuses} refused by the vault`,
           ]
         : [],
     avertissements: b.avertissements,
@@ -332,12 +333,12 @@ export async function reprendreMcpAuDemarrage(
     const lire = lecteurDe(FERNET_SANS_CREATION);
     const bilan = await base.ecriture((x) => withSecureDelete(x, () => migrerSecretsMcp(x, base, lire)));
     const n = notes(bilan);
-    for (const i of n.infos ?? []) j.info(`${NOM} : ${i}`);
-    for (const a of n.avertissements ?? []) j.warn(`${NOM} : ${a}`);
+    for (const i of n.infos ?? []) j.info(`${NOM}: ${i}`);
+    for (const a of n.avertissements ?? []) j.warn(`${NOM}: ${a}`);
     return bilan.retirees > 0 ? [...TABLES] : [];
   } catch (e) {
     j.warn(
-      `${NOM} : reprise des secrets MCP restés hors du coffre reportée au prochain démarrage (${e instanceof Error ? e.message : String(e)})`,
+      `${NOM}: migration of the MCP secrets left outside the vault postponed to the next startup (${e instanceof Error ? e.message : String(e)})`,
     );
     return [];
   }

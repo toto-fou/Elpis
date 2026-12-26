@@ -35,15 +35,12 @@ export const familleOutils: Famille = {
       traiter: async (req) => {
         const { file } = parseInput("body", extractForm, { file: (await lireFormulaire(req)).get("file") });
         if (file.taille > MAX_EXTRACTION)
-          throw new HttpError(
-            413,
-            `Fichier trop volumineux (plafond : ${Math.floor(MAX_EXTRACTION / (1024 * 1024))} Mo).`,
-          );
+          throw new HttpError(413, `File too large (cap: ${Math.floor(MAX_EXTRACTION / (1024 * 1024))} MB).`);
         let octets: Buffer;
         try {
           octets = await readFile(file.chemin);
         } catch (e) {
-          throw new HttpError(500, `Erreur lecture fichier: ${messageErreurOs(e, file.chemin)}`);
+          throw new HttpError(500, `File read error: ${messageErreurOs(e, file.chemin)}`);
         }
         let texte: string;
         try {
@@ -67,12 +64,12 @@ export function brancherNettoyageNavigateursEnfants(
 ): void {
   if (["0", "false", "no", ""].includes((env["BROWSER_CHILD_CLEANUP"] ?? "1").trim().toLowerCase())) return;
   cycle.auDemarrage(
-    "sessions de navigateur des sous-agents du process précédent",
+    "browser sessions of subagents of the previous process",
     async () => {
       const n = await fermerNavigateursEnfantsOrphelins(
         base === undefined ? {} : { comptes: async () => await getAllUsers(base) },
       );
-      if (n > 0) journal.info(`${n} session(s) de navigateur de sous-agents du process précédent fermée(s)`);
+      if (n > 0) journal.info(`${n} browser session(s) of subagents of the previous process closed`);
     },
     { modes: ["main"], arrierePlan: true },
   );

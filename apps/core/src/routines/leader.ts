@@ -69,7 +69,7 @@ export class ProcessLeader {
     this.stopSignal?.addEventListener(
       "abort",
       () =>
-        void this.release().catch((e: unknown) => log.warn({ err: e }, "[CRON] verrou de leader non rendu")),
+        void this.release().catch((e: unknown) => log.warn({ err: e }, "[CRON] leader lock not released")),
       { once: true },
     );
   }
@@ -109,16 +109,14 @@ export class ProcessLeader {
     }
     if (this.lock !== null) {
       if (await this.stillOurs(this.lock.chemin)) return true;
-      log.warn("[CRON] verrou de leader repris par un autre process : nouvelle élection");
+      log.warn("[CRON] leader lock taken over by another process: new election");
       await this.release();
     }
     const path = this.lockPath();
     const pid = await flockHolder(path);
     if (pid !== null) {
       if (!this.flockReported)
-        log.warn(
-          `[CRON] ${path} tenu par flock (PID ${pid}, cron_lock.py d'un process Python) : leadership laissé`,
-        );
+        log.warn(`[CRON] ${path} held by flock (PID ${pid}, another process): leadership left to it`);
       this.flockReported = true;
       return false;
     }
@@ -135,7 +133,7 @@ export class ProcessLeader {
       return false;
     }
     this.lock = v;
-    log.info(`[CRON] Ce process (PID ${process.pid}) est le leader cron.`);
+    log.info(`[CRON] This process (PID ${process.pid}) is the cron leader.`);
     return true;
   }
 

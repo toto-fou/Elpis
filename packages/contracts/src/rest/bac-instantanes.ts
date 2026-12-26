@@ -75,7 +75,9 @@ export const schemaReponseRedemarrageBac = z.object({
 
 export const schemaInstantane = z.object({
   id: z.string(),
+  /** Name typed by the user; empty: the interface writes one from `origin` and `ts`. */
   name: z.string(),
+  origin: z.literal("import").optional(),
   ts: entier,
   duration_sec: horodatage,
   file_count: entier,

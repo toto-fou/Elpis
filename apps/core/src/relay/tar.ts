@@ -11,7 +11,7 @@ const BLOC = TAR_BLOCK_SIZE;
 
 function octal(tampon: Buffer, position: number, largeur: number, valeur: number): void {
   const texte = Math.trunc(valeur).toString(8);
-  if (texte.length > largeur - 1) throw new RangeError(`valeur ${valeur} trop grande pour l'en-tête tar`);
+  if (texte.length > largeur - 1) throw new RangeError(`value ${valeur} too large for the tar header`);
   tampon.write(texte.padStart(largeur - 1, "0") + "\0", position, largeur, "latin1");
 }
 

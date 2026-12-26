@@ -42,12 +42,12 @@ export function normaliser(data: PostedTemplate): Gabarit {
   if (name.startsWith("/")) name = name.slice(1);
   if (!NOM.test(name))
     throw new ErreurGabarit(
-      "Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
+      "Invalid shortcut: lowercase letters, digits, - and _ (40 characters at most), no spaces.",
     );
   const content = data.content;
-  if (!content.trim()) throw new ErreurGabarit("Contenu requis.");
+  if (!content.trim()) throw new ErreurGabarit("Content required.");
   if (content.length > CONTENU_MAX)
-    throw new ErreurGabarit(`Contenu trop long (${CONTENU_MAX} caractères au plus).`);
+    throw new ErreurGabarit(`Content too long (${CONTENU_MAX} characters at most).`);
   const title = safeSlice((data.title ?? "").trim().split(/\s+/).join(" "), 0, TITRE_MAX) || name;
   return { name, title, content };
 }
@@ -57,7 +57,7 @@ export async function listTemplates(x: Executeur, uid: number): Promise<Ligne[]>
 }
 
 function doublon(name: string): ErreurGabarit {
-  return new ErreurGabarit(`Un template s'appelle déjà « ${name} ».`, 409);
+  return new ErreurGabarit(`A template named '${name}' already exists.`, 409);
 }
 
 /** `create_template` : 409 au-delà de la limite du compte ou si le raccourci existe déjà. */
@@ -73,7 +73,7 @@ export async function createTemplate(
       uid,
     ]);
     if (Number(n) >= MAX_PAR_COMPTE)
-      throw new ErreurGabarit(`Limite de ${MAX_PAR_COMPTE} templates atteinte.`, 409);
+      throw new ErreurGabarit(`Limit of ${MAX_PAR_COMPTE} templates reached.`, 409);
     let id: number;
     try {
       id = await tx.insertId(

@@ -39,7 +39,7 @@ export function applyChildCancel(username: string, childId: string): boolean {
   const actif = ACTIFS.get(k);
   if (actif) {
     ANNULES.add(k);
-    actif.arret.abort(new CancelledError("sub-agent cancelled"));
+    actif.arret.abort(new CancelledError("sub-agent canceled"));
   }
   return Boolean(actif);
 }
@@ -47,6 +47,6 @@ export function applyChildCancel(username: string, childId: string): boolean {
 /** Annule UN sous-agent sans toucher au tour parent (endpoint `POST /api/chat/task-cancel`). */
 export function cancelChild(username: string, childId: string): boolean {
   const actif = applyChildCancel(username, childId);
-  log.info(`[task_tool] cancel_child ${username}/${childId} (actif=${actif})`);
+  log.info(`[task_tool] cancel_child ${username}/${childId} (active=${actif})`);
   return actif;
 }

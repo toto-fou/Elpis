@@ -9,6 +9,7 @@ import { setupAuth } from "../../features/auth/auth";
 import { SessionManager } from "../../features/auth/session";
 import { setupChat } from "../../features/chat/core/chat";
 import { t } from "../../platform/i18n";
+import { chatTitle } from "../../utils/chat-title";
 import { PRODUCT_VERSION } from "../../platform/version";
 import { ELPIS_LOGO } from "../../features/common/logo";
 import type { Template } from "../../features/chat/composer/templates";
@@ -960,7 +961,9 @@ export function createRoot(options: RootOptions = {}) {
     return (m.chat?.chats.value ?? [])
       .toSorted((a, b) => Number(b.updated_at) - Number(a.updated_at))
       .filter((ch, i) =>
-        search ? titleMatches(ch.title, search) : i < RECENT_ROWS || (ch.project_id ?? null) === null,
+        search
+          ? titleMatches(chatTitle(ch.title), search)
+          : i < RECENT_ROWS || (ch.project_id ?? null) === null,
       );
   });
 
@@ -1024,6 +1027,8 @@ export function createRoot(options: RootOptions = {}) {
     loadMoreNotifs: n.loadMoreNotifs,
     toggleNotifReadState: n.toggleNotifReadState,
     notifIcon: n.notifIcon,
+    notifTitle: n.notifTitle,
+    notifBody: n.notifBody,
     isNotifNew: n.isNotifNew,
     adminAppUrl,
     mainAppUrl,

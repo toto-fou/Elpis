@@ -37,9 +37,9 @@ function egal(d: Uint8Array, debut: number, texte: string): boolean {
 
 /** `lit_entete_wav` : parcours des blocs RIFF (un `LIST` entre `fmt ` et `data` est sauté), taille de `data` bornée à ce qui est reçu. */
 export function litEnteteWav(donnees: Uint8Array): EnTeteWav {
-  if (donnees.length < 44) throw new AudioInvalide("Fichier audio trop court pour être un WAV.");
+  if (donnees.length < 44) throw new AudioInvalide("Audio file too short to be a WAV.");
   if (!egal(donnees, 0, "RIFF") || !egal(donnees, 8, "WAVE"))
-    throw new AudioInvalide("Le fichier n'est pas un WAV (en-tête RIFF absent).");
+    throw new AudioInvalide("The file is not a WAV (RIFF header missing).");
   const vue = new DataView(donnees.buffer, donnees.byteOffset, donnees.byteLength);
   const fin = donnees.length;
   let pos = 12;
@@ -61,9 +61,9 @@ export function litEnteteWav(donnees: Uint8Array): EnTeteWav {
     }
     pos = corps + taille + (taille & 1);
   }
-  if (fmt === null) throw new AudioInvalide("WAV sans bloc de format.");
+  if (fmt === null) throw new AudioInvalide("WAV without a format chunk.");
   const [format, canaux, taux, bits] = fmt;
-  if (format !== 1) throw new AudioInvalide("WAV compressé : seul le PCM non compressé est accepté.");
+  if (format !== 1) throw new AudioInvalide("Compressed WAV: only uncompressed PCM is accepted.");
   return { taux, canaux, bits, octets_donnees: octets };
 }
 
@@ -71,17 +71,13 @@ export function litEnteteWav(donnees: Uint8Array): EnTeteWav {
 export function valideWavDictee(donnees: Uint8Array, maxUtteranceSec: number): EnTeteWav {
   const e = litEnteteWav(donnees);
   if (e.canaux !== CANAUX_ATTENDUS)
-    throw new AudioInvalide(`Audio à ${e.canaux} canaux : il en faut ${CANAUX_ATTENDUS}.`);
-  if (e.bits !== BITS_ATTENDUS)
-    throw new AudioInvalide(`Audio en ${e.bits} bits : il en faut ${BITS_ATTENDUS}.`);
-  if (e.taux !== TAUX_ATTENDU)
-    throw new AudioInvalide(`Audio à ${e.taux} Hz : il faut du ${TAUX_ATTENDU} Hz.`);
-  if (e.octets_donnees <= 0) throw new AudioInvalide("WAV sans données audio.");
+    throw new AudioInvalide(`Audio has ${e.canaux} channels: ${CANAUX_ATTENDUS} required.`);
+  if (e.bits !== BITS_ATTENDUS) throw new AudioInvalide(`${e.bits}-bit audio: ${BITS_ATTENDUS} expected.`);
+  if (e.taux !== TAUX_ATTENDU) throw new AudioInvalide(`Audio is ${e.taux} Hz: ${TAUX_ATTENDU} Hz required.`);
+  if (e.octets_donnees <= 0) throw new AudioInvalide("WAV without audio data.");
   const duree = dureeMs(e);
   if (duree > maxUtteranceSec * 1000.0 + TOLERANCE_DUREE_MS)
-    throw new AudioInvalide(
-      `Énoncé de ${fixedText(duree / 1000, 0)} s : le plafond est ${maxUtteranceSec} s.`,
-    );
+    throw new AudioInvalide(`Utterance of ${fixedText(duree / 1000, 0)} s: the cap is ${maxUtteranceSec} s.`);
   return e;
 }
 

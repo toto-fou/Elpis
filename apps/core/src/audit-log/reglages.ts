@@ -222,7 +222,7 @@ export function lireReglagesJournal(dossier: string | null = null): ReglagesJour
 
 /** Corps d'un PUT appliqué aux réglages actuels (champs absents gardés) ; 400 sur une durée hors bornes, un type inattendu ou un gel sans motif. */
 export function validerReglagesJournal(corps: unknown, actuels: ReglagesJournal): ReglagesJournal {
-  if (!estDict(corps)) throw new HttpError(400, "Le contenu doit être un objet JSON.");
+  if (!estDict(corps)) throw new HttpError(400, "The content must be a JSON object.");
   const r: ReglagesJournal = {
     retention_days: actuels.retention_days,
     hold: actuels.hold,
@@ -234,24 +234,27 @@ export function validerReglagesJournal(corps: unknown, actuels: ReglagesJournal)
     if (typeof v !== "number" || !Number.isInteger(v) || v < RETENTION_MIN || v > RETENTION_MAX)
       throw new HttpError(
         400,
-        `Durée de conservation : un nombre de jours entre ${RETENTION_MIN} et ${RETENTION_MAX}.`,
+        `Retention period: a number of days between ${RETENTION_MIN} and ${RETENTION_MAX}.`,
       );
     r.retention_days = v;
   }
   for (const cle of ["hold", "forwarding_expected"] as const) {
     if (!Object.hasOwn(corps, cle)) continue;
     const v = corps[cle];
-    if (typeof v !== "boolean") throw new HttpError(400, `${cle} : vrai ou faux attendu.`);
+    if (typeof v !== "boolean") throw new HttpError(400, `${cle}: true or false expected.`);
     r[cle] = v;
   }
   if (Object.hasOwn(corps, "hold_reason")) {
     const v = corps["hold_reason"];
-    if (typeof v !== "string") throw new HttpError(400, "hold_reason : texte attendu.");
-    if (!v.isWellFormed()) throw new HttpError(400, "hold_reason : texte mal formé.");
+    if (typeof v !== "string") throw new HttpError(400, "hold_reason: text expected.");
+    if (!v.isWellFormed()) throw new HttpError(400, "hold_reason: malformed text.");
     r.hold_reason = boundedText(v.trim(), MOTIF_GEL_MAX);
   }
   if (!r.hold) r.hold_reason = "";
   else if (!r.hold_reason)
-    throw new HttpError(400, "Le gel demande un motif (incident, enquête, demande d'une autorité…).");
+    throw new HttpError(
+      400,
+      "A hold requires a reason (incident, investigation, request from an authority...).",
+    );
   return r;
 }

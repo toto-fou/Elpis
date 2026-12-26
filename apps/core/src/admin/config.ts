@@ -183,11 +183,11 @@ export function isAboveProtectedKey(parts: readonly string[]): boolean {
 
 /** Refusal of a change to whole sections that hold such keys (text for the administrator). */
 export const wholeSectionRefusal = (paths: readonly string[]): string =>
-  `Section entière refusée : ${paths.join(", ")}. Modifiez les réglages un par un.`;
+  `Whole section refused: ${paths.join(", ")}. Change the settings one by one.`;
 
 /** Refus de la console pour ces clés (texte pour l'administrateur). */
 export const refusGereInstallation = (chemins: readonly string[]): string =>
-  `Géré par l'installation, pas par la console : ${chemins.join(", ")}.`;
+  `Managed by the installation, not by the console: ${chemins.join(", ")}.`;
 
 /** Chemin d'un secret masqué ? */
 export function estSecretMasque(parties: readonly string[]): boolean {

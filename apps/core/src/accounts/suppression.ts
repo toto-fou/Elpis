@@ -65,13 +65,13 @@ async function purgerDossiersDuNom(nom: string): Promise<void> {
     try {
       await deleteEntryUnder(entree);
     } catch (e) {
-      log.error({ err: e }, `[users] purge de ${entree} échouée`);
+      log.error({ err: e }, `[users] purge of ${entree} failed`);
     }
   }
   try {
     await purgerCacheGraphique(nom);
   } catch (e) {
-    log.error({ err: e }, "[users] purge du cache des graphiques échouée");
+    log.error({ err: e }, "[users] chart cache purge failed");
   }
 }
 
@@ -110,7 +110,7 @@ export async function deleteUserFull(base: Base, uid: number): Promise<boolean> 
   try {
     await purgerPersoCompte(uid);
   } catch (e) {
-    log.error({ err: e }, "[users] purge des habillages personnels échouée");
+    log.error({ err: e }, "[users] personal skins purge failed");
   }
   await removeRagFolder(uid);
   if (nom && (await nomSurExclusif(base, nom))) await purgerDossiersDuNom(nom);

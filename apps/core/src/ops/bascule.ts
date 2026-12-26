@@ -24,6 +24,7 @@ import {
 } from "@elpis/config";
 import { parseMaintenanceFlag } from "@elpis/db";
 import type { MaintenanceFlag } from "@elpis/db";
+import type { DatabaseStep } from "@elpis/contracts";
 import type { FastifyInstance } from "fastify";
 
 import { lireConfigPourEcrire } from "../admin/aides";
@@ -120,7 +121,7 @@ export function installerMaintenance(
     return reponse
       .code(503)
       .headers({ "content-type": "application/json", "retry-after": "30" })
-      .send(JSON.stringify({ detail: "Base de données en cours de bascule — réessayer dans un instant." }));
+      .send(JSON.stringify({ detail: "The database is being switched: try again in a moment." }));
   });
 }
 
@@ -157,7 +158,7 @@ export function jobStatus(): Dict {
     return {
       ...st,
       state: "error",
-      error: "bascule interrompue : le process qui la menait s'est arrêté ; la base active n'a pas changé",
+      error: "switch interrupted: the process that ran it has stopped; the active database has not changed",
     };
   }
   return st;
@@ -260,16 +261,22 @@ export interface DependancesBascule {
   readonly pauseGenerationsMs?: number;
 }
 
+/** The step under way, which the interface names, and what it is about (a count, a table). */
+function writeStep(step: DatabaseStep, subject: string | null = null, fields: Dict = {}): void {
+  ecrireJob({ step, subject, ...fields });
+}
+
 let verrouJob = false;
 
 /** `start_job` : lance `migrate` (vers `cible`) ou `sqlite` (retour à un fichier SQLite neuf) en tâche de fond ; refuse si une tâche tourne déjà. */
 export function startJob(kind: "migrate" | "sqlite", cible: Cible & Dict, dep: DependancesBascule): Dict {
-  if (verrouJob || enCours()) return { ok: false, error: "une bascule est déjà en cours" };
+  if (verrouJob || enCours()) return { ok: false, error: "a switch is already running" };
   if (lireConfigDisque() === null) return { ok: false, error: CONFIG_ILLISIBLE };
   ecrireJob({
     state: "running",
     kind,
-    step: "préparation",
+    step: "preparing" satisfies DatabaseStep,
+    subject: null,
     progress: null,
     report: null,
     error: null,
@@ -278,7 +285,7 @@ export function startJob(kind: "migrate" | "sqlite", cible: Cible & Dict, dep: D
   });
   verrouJob = true;
   void executer(kind, cible, dep)
-    .catch((e: unknown) => dep.journal.error({ err: e }, "[db-switch] état de la tâche non écrit"))
+    .catch((e: unknown) => dep.journal.error({ err: e }, "[db-switch] job state not written"))
     .finally(() => {
       verrouJob = false;
     });
@@ -291,10 +298,11 @@ async function attendreGenerations(pauseMs: number, source: SourceGenerations): 
   for (;;) {
     const n = await source();
     if (n === 0) return;
-    const quoi = n === null ? "génération(s) en nombre inconnu (main injoignable)" : `${n} génération(s)`;
     if (performance.now() > limite)
-      throw new Error(`${quoi} toujours en cours après ${WAIT_GENERATIONS_S} s — réessayer plus tard`);
-    ecrireJob({ step: n === null ? "attente des générations de main" : `attente de ${n} génération(s)` });
+      throw new Error(
+        `answers still being written after ${WAIT_GENERATIONS_S} s (${n === null ? "main unreachable, number unknown" : n}): try again later`,
+      );
+    writeStep("waiting", n === null ? null : String(n));
     await new Promise((r) => setTimeout(r, pauseMs));
   }
 }
@@ -327,7 +335,7 @@ export function echangerFichiers(e: { live: string; fresh: string; bak: string }
     }
     if (restes.length > 0)
       throw new Error(
-        `échange de fichiers interrompu et retour arrière incomplet : à remettre sous leur nom d'origine : ${restes.join(", ")}`,
+        `file swap interrupted and not fully undone: give these files their original name back: ${restes.join(", ")}`,
         { cause: x },
       );
     throw x;
@@ -349,16 +357,16 @@ async function executer(kind: string, cible: Cible & Dict, dep: DependancesBascu
       echange = { live, fresh: `${live}.new-${stamp}`, bak: `${live}.bak-${stamp}` };
       cibleEffective = { backend: "sqlite", path: echange.fresh };
     }
-    ecrireJob({ step: "transfert" });
+    writeStep("transfer");
     const rapport = await transferer(source, cibleEffective, {
       freeze: true,
       journal: dep.journal,
-      progress: (table, faits, total) => ecrireJob({ step: `copie ${table}`, progress: [faits, total] }),
+      progress: (table, faits, total) => writeStep("copy", table, { progress: [faits, total] }),
     });
     ecrireJob({ report: rapport });
     if (!rapport["ok"]) {
       const ecarts = (rapport["mismatches"] as string[] | undefined) ?? [];
-      throw new Error(`vérification en échec : ${ecarts.join("; ")}`);
+      throw new Error(`verification failed: ${ecarts.join("; ")}`);
     }
     if (echange) {
       echangerFichiers(echange);
@@ -369,14 +377,14 @@ async function executer(kind: string, cible: Cible & Dict, dep: DependancesBascu
       cheminDrapeau(),
       JSON.stringify({ generation: nouvelle, since: Date.now() / 1000, published: true }),
     );
-    ecrireJob({ state: "done", step: "rechargement", finished_at: Date.now() / 1000 });
+    writeStep("reloading", null, { state: "done", finished_at: Date.now() / 1000 });
     const decrit =
       "path" in cibleEffective || "host" in cibleEffective ? describe(cibleEffective as Cible) : "sqlite";
-    dep.journal.warn(`[db-switch] base basculée vers ${decrit} (génération ${nouvelle})`);
+    dep.journal.warn(`[db-switch] database switched to ${decrit} (generation ${nouvelle})`);
     await dep.recharger();
   } catch (e) {
     const message = e instanceof ErreurTransfert || e instanceof Error ? e.message : String(e);
-    dep.journal.error(`[db-switch] bascule abandonnée : ${message}`);
+    dep.journal.error(`[db-switch] switch given up: ${message}`);
     for (const nettoyer of [
       () => rmSync(cheminDrapeau(), { force: true }),
       () => (echange && existsSync(echange.fresh) ? supprimerSqlite(echange.fresh) : undefined),
@@ -384,7 +392,7 @@ async function executer(kind: string, cible: Cible & Dict, dep: DependancesBascu
       try {
         nettoyer();
       } catch (x) {
-        dep.journal.warn({ err: x }, "[db-switch] nettoyage après échec incomplet");
+        dep.journal.warn({ err: x }, "[db-switch] clean-up after the failure incomplete");
       }
     }
     ecrireJob({ state: "error", error: message, finished_at: Date.now() / 1000 });

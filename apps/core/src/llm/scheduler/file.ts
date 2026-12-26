@@ -64,7 +64,7 @@ type FileServeur = {
 };
 
 const abandon = (signal?: AbortSignal): LLMQueueAborted =>
-  new LLMQueueAborted("attente du modèle interrompue à votre demande", { cause: signal?.reason });
+  new LLMQueueAborted("model wait interrupted at your request", { cause: signal?.reason });
 const auMoins1 = (n: number): number => (Number.isFinite(n) ? Math.max(1, Math.trunc(n)) : 1);
 const normaliser = (p: Politique): Politique => ({
   maxModels: auMoins1(p.maxModels),

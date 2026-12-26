@@ -556,7 +556,7 @@ async function ecrireActif(username: string, target: string): Promise<void> {
     await writeFile(tmp, pyJsonDumps(data, { ensureAscii: false, separators: [", ", ": "] }), "utf-8");
     await rename(tmp, chemin);
   } catch (e) {
-    log.warn(`écriture cible active échouée: ${e instanceof Error ? e.message : String(e)}`);
+    log.warn(`active target not written: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
 

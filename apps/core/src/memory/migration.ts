@@ -46,7 +46,7 @@ async function recopier(base: string, rel: string, cible: string, aCeCompte: boo
       const d = suivant.value;
       if (premier && aCeCompte && fstatSync(d.fd).uid !== process.geteuid?.()) {
         journal("memory").warn(
-          `ancien magasin ${path.posix.join(base, rel)} laissé : il n'est pas à ce compte`,
+          `legacy store ${path.posix.join(base, rel)} left in place: it does not belong to this account`,
         );
         return 0;
       }
@@ -65,7 +65,7 @@ async function recopier(base: string, rel: string, cible: string, aCeCompte: boo
           const st = fstatSync(fd);
           if (st.size > PLAFOND_FICHIER) {
             journal("memory").warn(
-              `ancien magasin : ${path.posix.join(base, d.relDir, nom)} trop gros, laissé`,
+              `legacy store: ${path.posix.join(base, d.relDir, nom)} too large, left in place`,
             );
             continue;
           }
@@ -107,7 +107,7 @@ export async function migrateLegacyMemory(
       try {
         if ((await recopier(r, rel, tmp, aCeCompte)) === 0) continue;
         await rename(tmp, neuf);
-        journal("memory").info(`store migré ${path.posix.join(r, rel)} → ${neuf}`);
+        journal("memory").info(`store migrated ${path.posix.join(r, rel)} → ${neuf}`);
         break;
       } finally {
         await bestEffort("[memory] migration temp cleanup", () => deleteEntryUnder(tmp));
@@ -115,7 +115,7 @@ export async function migrateLegacyMemory(
     }
     await mkdir(neuf, { recursive: true });
   } catch (e) {
-    journal("memory").warn(`migration legacy KO (${neuf}) : ${e instanceof Error ? e.message : String(e)}`);
+    journal("memory").warn(`migration legacy KO (${neuf}): ${e instanceof Error ? e.message : String(e)}`);
     await bestEffort("[memory] migration fallback mkdir", () => mkdir(neuf, { recursive: true }));
   }
   return neuf;

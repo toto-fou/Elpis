@@ -9,6 +9,9 @@ const current = () => formatsFor(activeLanguage.value);
 
 export const formatNumber = (value: number, options?: Intl.NumberFormatOptions): string =>
   current().number(value, options);
+/** A number with a fixed count of decimals: `5,0`, `1,25`. */
+export const formatDecimals = (value: number, digits: number): string =>
+  formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const formatDate = (value: DateInput, options?: Intl.DateTimeFormatOptions): string =>
   current().date(value, options);
 export const formatTime = (value: DateInput, options?: Intl.DateTimeFormatOptions): string =>

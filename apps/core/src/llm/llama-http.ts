@@ -6,6 +6,7 @@ import { raisonAnnulation, estDict, bestEffort, warnThrottled, safeSlice } from 
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
+import { englishText } from "../language";
 import { CancelledError, ClientHttp } from "./client-http";
 import { engineCaps } from "./providers/llama-capacites";
 import { currentEngine, racineIntegre } from "./moteurs";
@@ -24,7 +25,7 @@ export async function dormir(secondes: number, signal?: AbortSignal): Promise<vo
   try {
     await attendre(Math.max(0, secondes * 1000), undefined, { signal });
   } catch (e) {
-    if (signal?.aborted) throw new CancelledError("attente annulée", { cause: signal.reason });
+    if (signal?.aborted) throw new CancelledError("wait canceled", { cause: signal.reason });
     throw e;
   }
 }
@@ -101,7 +102,7 @@ export async function loadedRouterModel(
     const loaded = await getCurrentlyLoadedModel();
     return loaded ? { model: loaded, autoload: caps.autoloadParam ? "autoload=false" : "" } : null;
   } catch (e) {
-    log.debug(`modèle chargé inconnu (${String(e)})`);
+    log.debug(`loaded model unknown (${String(e)})`);
     return undefined;
   }
 }
@@ -155,8 +156,8 @@ export async function llamaGetText(
     if (path === profil.chemins.metriques && r.statusCode === profil.metriques.statutDesactivees) {
       metricsOffUntil.set(metricsKey(options.engine, routed), monotonic() + METRICS_OFF_S);
       log.info(
-        `/metrics non activé sur ${profil.libelle} (${profil.drapeaux.metriques ?? "option du serveur"}) : ` +
-          `relu dans ${Math.trunc(METRICS_OFF_S)} s`,
+        `/metrics is off on ${profil.libelle} (${profil.drapeaux.metriques ? englishText(profil.drapeaux.metriques) : "server option"}): ` +
+          `read again in ${Math.trunc(METRICS_OFF_S)} s`,
       );
     }
   } catch (e) {

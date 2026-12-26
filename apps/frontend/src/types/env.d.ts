@@ -36,7 +36,7 @@ declare module "dompurify" {
   export default purify;
 }
 
-declare module "echarts/i18n/langFR-obj.js" {
+declare module "echarts/i18n/*-obj.js" {
   import type { registerLocale } from "echarts";
   const locale: Exclude<Parameters<typeof registerLocale>[1], string>;
   export default locale;

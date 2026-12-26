@@ -95,7 +95,7 @@ export function travailCourant(r: RunEnfant): Dict[] | null {
   try {
     return r.lireTravail ? r.lireTravail() : null;
   } catch (e) {
-    log.warn(`[task_tool] messages de travail illisibles pour la reprise (${String(e)})`);
+    log.warn(`[task_tool] work messages unreadable for the resume (${String(e)})`);
     return null;
   }
 }

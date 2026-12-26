@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/help-render.ts — help window guide: split into sections by heading, only the displayed section rendered, links to a clip (`media/aide/*.webm`) placed as players loaded when the screen approaches. */
+/** apps/frontend/src/features/settings/help-render.ts — help window guide: split into sections by heading, only the displayed section rendered, links to a clip (`media/help/<language>/*.webm`) placed as players loaded when the screen approaches. */
 import * as marked from "marked";
 
 import { t } from "../../platform/i18n";
@@ -10,9 +10,9 @@ import { wrapCodeBlocks } from "../chat/render/code-blocks";
 import { markdownEngine, purifier } from "../chat/render/instance";
 import { log } from "../../platform/log";
 
-const KEY_MARKER = /^<!--\s*aide:\s*([a-z0-9-]+)\s*-->\s*$/;
-/** Link to a guide clip: only the file name counts, the folder is fixed on the server. */
-const CLIP = /(?:^|\/)media\/aide\/([a-z0-9-]{1,64}\.webm)$/;
+const KEY_MARKER = /^<!--\s*help:\s*([a-z0-9-]+)\s*-->\s*$/;
+/** Link to a guide clip: only the language and the file name count, the folder is fixed on the server. */
+const CLIP = /(?:^|\/)media\/help\/([A-Za-z-]{2,12}\/[a-z0-9-]{1,64}\.webm)$/;
 const ROUTE_CLIPS = "/api/help/media/";
 /** A clip closer than this distance to the screen is loaded. */
 const APPROACH_MARGIN = "300px 0px";
@@ -23,7 +23,7 @@ const SECTIONS_KEPT = 12;
 export interface HelpSection {
   /** Anchor of the heading, the one of the guide's `#…` links. */
   id: string;
-  /** Context-opening key (`<!-- aide: cle -->` under the heading), empty otherwise. */
+  /** Context-opening key (`<!-- help: key -->` under the heading), empty otherwise. */
   key: string;
   title: string;
   /** Top-level heading that tops the section, empty before the first. */

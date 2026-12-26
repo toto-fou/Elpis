@@ -259,10 +259,10 @@ Composition rules:
 - **No card in a card**: one section = one surface; the objects of a list
   are rows, a complex object opens in a drawer or an inline editor.
 - **Chat sidebar** (`elpis-rail-*`, `css/rail.css`): one grid. Rows and buttons
-  are 32 px tall (New chat and the account, 40), icons centred at 24 px, texts start at 44 px; what is added on
-  the right goes in the columns centred at 24, 56 and 88 px from the edge.
+  are 32 px tall (New chat and the account, 40), icons centered at 24 px, texts start at 44 px; what is added on
+  the right goes in the columns centered at 24, 56 and 88 px from the edge.
   Folded (56 px), the first column stays. Its menus are one
-  bubble (`.elpis-bubble`), in its colours and with its rows, held to their button
+  bubble (`.elpis-bubble`), in its colors and with its rows, held to their button
   by a tip: More beside it, the account above its name, the
   notifications above the bell and to the right, over the page. The menu
   of a conversation has no button: a right click opens it at the pointer.

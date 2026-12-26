@@ -302,59 +302,9 @@ export function rendreLot(
   return parts.join("\n");
 }
 
-function dureeFr(s: number): string {
-  const t = Math.max(0, Math.round(s));
-  if (t < 60) return `${t} s`;
-  if (t < 3600) return `${Math.floor(t / 60)} min ${String(t % 60).padStart(2, "0")} s`;
-  return `${Math.floor(t / 3600)} h ${String(Math.floor((t % 3600) / 60)).padStart(2, "0")} min`;
-}
-
-/** Phrase française d'un événement (ligne de réveil, notification). */
-function phraseFr(e: EvenementARendre): string {
-  const c = e.charge;
-  const nom = e.label || e.jobId;
-  const valeur = c.spec.includes(":") ? c.spec.slice(c.spec.indexOf(":") + 1) : "";
-  const duree = c.duration_s !== null ? `, ${dureeFr(c.duration_s)}` : "";
-  if (c.task)
-    return c.trigger === "lost"
-      ? `${nom} : sous-agent interrompu (redémarrage du serveur)`
-      : c.trigger === "killed"
-        ? `${nom} : sous-agent arrêté`
-        : `${nom} : sous-agent terminé${duree}`;
-  switch (c.trigger) {
-    case "exit":
-      return `${nom} terminé, code ${c.exit_code ?? "?"}${c.signal ? ` (${c.signal})` : ""}${duree}`;
-    case "match":
-    case "regex":
-      return `${nom} : motif trouvé dans le journal`;
-    case "port":
-      return `${nom} : port ${valeur} en écoute`;
-    case "file":
-      return `${nom} : fichier ${valeur} présent`;
-    case "idle":
-      return `${nom} : silencieux depuis ${valeur} s`;
-    case "timeout":
-      return `${nom} : toujours en cours après ${valeur} s`;
-    case "lost":
-      return `${nom} : perdu (conteneur arrêté)`;
-    case "killed":
-      return `${nom} : arrêté`;
-    case "max_runtime":
-      return `${nom} : arrêté au plafond de durée`;
-  }
-}
-
-/** Résumé d'un lot : trois phrases au plus, puis le nombre restant. */
-export function resumeFr(evenements: readonly EvenementARendre[]): string {
-  const phrases = evenements.slice(0, 3).map(phraseFr);
-  const reste = evenements.length - phrases.length;
-  return phrases.join(" ; ") + (reste > 0 ? ` ; +${reste} autre(s)` : "");
-}
-
-/** `schemaResumeReveil` : résumé, événements et profondeur du réveil. */
+/** `schemaResumeReveil`: events and depth of the wake-up. */
 export function resumeReveil(evenements: readonly EvenementARendre[], profondeur: number): Dict {
   return {
-    summary: resumeFr(evenements),
     events: evenements.map((e) => ({
       job_id: e.jobId,
       label: e.label,

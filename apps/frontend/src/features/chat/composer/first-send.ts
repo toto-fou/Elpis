@@ -52,7 +52,7 @@ export function slideOnFirstSend(band: HTMLElement | null, page: HTMLElement | n
       page.appendChild(copy);
       const anim = copy.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, fill: "forwards" });
       void anim.finished
-        .catch((err: unknown) => log.debug("[chat] fade animation cancelled", err))
+        .catch((err: unknown) => log.debug("[chat] fade animation canceled", err))
         .finally(() => copy.remove());
     }
     const gap = before - band.getBoundingClientRect().top;

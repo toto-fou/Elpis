@@ -92,7 +92,7 @@ export class SessionCalcul {
       if (this.w === w) this.w = null;
       const enCours = [...this.attentes.values()];
       this.attentes.clear();
-      for (const a of enCours) a.ko(new DelaiCalcul("thread de calcul arrêté"));
+      for (const a of enCours) a.ko(new DelaiCalcul("computing thread stopped"));
     };
     w.on("error", fin);
     w.on("exit", fin);

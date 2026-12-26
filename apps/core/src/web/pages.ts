@@ -10,6 +10,8 @@ import { SCRIPT_HABILLAGE } from "@elpis/contracts";
 import { findLanguage } from "@elpis/i18n";
 import type { TextKey, Translate } from "@elpis/i18n";
 
+import { serverTexts, t } from "../language";
+import { escapeHtml, htmlSentence } from "./html";
 import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
 import { empreinteFichier } from "./statiques";
 
@@ -64,7 +66,7 @@ export const POLITIQUE_APERCU_CODE = [
 
 /** Amorce de l'aperçu : annonce qu'elle est prête, puis écrit le seul HTML reçu de la fenêtre parente. */
 export const PAGE_APERCU_CODE = `<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><title>Aperçu</title></head><body><script>
+<html><head><meta charset="utf-8"><title>Elpis</title></head><body><script>
 addEventListener("message", function recevoir(e) {
   if (e.source !== parent || typeof e.data !== "string") return;
   removeEventListener("message", recevoir);
@@ -82,34 +84,20 @@ interface Morceau {
   imports?: string[];
 }
 
-const ENTITES: Readonly<Record<string, string>> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#x27;",
-};
-
-/** Texte sûr dans un attribut HTML. */
-function echapperHtml(texte: string): string {
-  return texte.replace(/[&<>"']/g, (c) => ENTITES[c] ?? c);
-}
-
 /** The page of `/admin` in the main process when the console's address is not configured, in the language of the page asked. */
-export function adminSeparatedPage(t: Translate): string {
-  const code = (text: string): string => `<code>${echapperHtml(text)}</code>`;
-  const configure = echapperHtml(
-    t("pages:admin_separated.configure", { variable: "\u0001", example: "\u0002" }),
-  )
-    .replace("\u0001", code("ADMIN_PUBLIC_URL"))
-    .replace("\u0002", code(t("pages:admin_separated.example")));
+export function adminSeparatedPage(): string {
+  const code = (text: string): string => `<code>${escapeHtml(text)}</code>`;
+  const configure = htmlSentence(
+    { variable: code("ADMIN_PUBLIC_URL"), example: code(t("pages:admin_separated.example")) },
+    (marks) => t("pages:admin_separated.configure", marks),
+  );
   return (
     "<!doctype html><meta charset=utf-8>" +
-    `<title>${echapperHtml(t("pages:admin_separated.title"))}</title>` +
+    `<title>${escapeHtml(t("pages:admin_separated.title"))}</title>` +
     "<style>body{font-family:system-ui;max-width:560px;margin:8em auto;padding:2em;" +
     "background:#f8fafc;color:#1e293b;border-radius:12px}</style>" +
-    `<h2>${echapperHtml(t("pages:admin_separated.title"))}</h2>` +
-    `<p>${echapperHtml(t("pages:admin_separated.text"))}</p>` +
+    `<h2>${escapeHtml(t("pages:admin_separated.title"))}</h2>` +
+    `<p>${escapeHtml(t("pages:admin_separated.text"))}</p>` +
     `<p>${configure}</p>`
   );
 }
@@ -152,8 +140,8 @@ function diagnosticTexts(t: Translate): string {
 export function localizePage(html: string, code: string, t: Translate): string {
   const dir = findLanguage(code)?.dir ?? "ltr";
   return html
-    .replace(LANGUAGE_ATTRIBUTE, (_m, which: string) => `"${echapperHtml(which === "lang" ? code : dir)}"`)
-    .replace(TEXT, (_m, key: string) => echapperHtml(t(key as TextKey)))
+    .replace(LANGUAGE_ATTRIBUTE, (_m, which: string) => `"${escapeHtml(which === "lang" ? code : dir)}"`)
+    .replace(TEXT, (_m, key: string) => escapeHtml(t(key as TextKey)))
     .replace(
       DIAGNOSTIC_TEXTS,
       () => `<script type="application/json" id="elpis-diagnostic-texts">${diagnosticTexts(t)}</script>`,
@@ -196,7 +184,7 @@ export function balisesEntree(manifeste: Readonly<Record<string, Morceau>>, nom:
   visiter(entree);
   const fichiers = [entree.file, ...css, ...precharges];
   if (!fichiers.every((f) => FICHIER_CONSTRUIT.test(f))) return null;
-  const url = (f: string): string => `static/dist/${echapperHtml(f)}`;
+  const url = (f: string): string => `static/dist/${escapeHtml(f)}`;
   return [
     ...[...css].map((f) => `<link rel="stylesheet" href="${url(f)}">`),
     ...[...precharges].map((f) => `<link rel="modulepreload" href="${url(f)}">`),
@@ -226,13 +214,11 @@ export class Pages {
 
   private readonly frontend: string;
   private readonly buildId: string;
-  private readonly texts: (code: string) => Translate;
 
-  /** Un BUILD_ID hors de la forme sûre est remplacé par un identifiant neuf avant toute injection ; `texts` gives the catalogue texts of a language. */
-  constructor(frontend: string, buildId: string, texts: (code: string) => Translate) {
+  /** A BUILD_ID outside the safe form gives way to a new id before anything is written in a page. */
+  constructor(frontend: string, buildId: string) {
     this.frontend = frontend;
     this.buildId = buildIdFrom(buildId);
-    this.texts = texts;
   }
 
   /** Files the last version of the main stylesheet was built from (the stylesheet alone when it could not be read). */
@@ -266,7 +252,7 @@ export class Pages {
     }
     let localized = enCache.languages.get(code);
     if (localized === undefined) {
-      localized = localizePage(enCache.html, code, this.texts(code));
+      localized = localizePage(enCache.html, code, serverTexts(code));
       enCache.languages.set(code, localized);
     }
     return localized;
@@ -279,7 +265,7 @@ export class Pages {
         if (v === undefined && !rel.startsWith("vendor/")) return tout;
         const version = this.empreinte(rel);
         lus.push(...(rel === MAIN_STYLESHEET ? this.mainSources : [rel]).map((f) => join(this.frontend, f)));
-        return `${a}${chemin}?v=${echapperHtml(version)}${b}`;
+        return `${a}${chemin}?v=${escapeHtml(version)}${b}`;
       })
       .replace(HABILLAGE, () => `<script>${SCRIPT_HABILLAGE}</script>`);
     if (!/<!--\s*@entree\s/.test(texte)) return texte;
@@ -289,7 +275,7 @@ export class Pages {
     return texte.replace(ENTREE, (_m, nom: string) => {
       if (!NOM_ENTREE.test(nom)) return `<!-- @entree: invalid name ${JSON.stringify(nom)} -->`;
       const balises = manifeste ? balisesEntree(manifeste, nom) : null;
-      return balises ?? `<!-- @entree: ${nom} absente du build -->`;
+      return balises ?? `<!-- @entree: ${nom} missing from the build -->`;
     });
   }
 }

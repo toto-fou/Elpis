@@ -160,7 +160,7 @@ export async function ensureContainerRunning(uid: number): Promise<void> {
   if (!enMarche)
     throw new HttpError(
       503,
-      "Sandbox container non démarré. Ouvrez le terminal pour le lancer (POST /api/sandbox/me).",
+      "Sandbox container not started. Open the terminal to start it (POST /api/sandbox/me).",
     );
 }
 

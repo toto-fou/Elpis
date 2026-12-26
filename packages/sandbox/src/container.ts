@@ -121,9 +121,9 @@ export const CAPABILITIES: readonly string[] = CAPABILITIES_SUDO;
 export { RUN_SPEC };
 /** Refusal to enter a container that would keep control of its network filter, or reply of a stale agent; the detail goes to the log. */
 export const RESTART_SANDBOX =
-  "La sandbox doit être relancée. Si le problème persiste, demandez à votre administrateur.";
+  "The sandbox must be restarted. If the problem persists, ask your administrator.";
 /** Start impossible because of the installation (script, network, daemon); the detail goes to the log. */
-const CANNOT_START = "La sandbox ne peut pas démarrer. Demandez à votre administrateur.";
+const CANNOT_START = "The sandbox cannot start. Ask your administrator.";
 const STATUS_FORMAT = "{{.Id}}|{{.Name}}|{{.State.Running}}|{{.Config.Image}}|{{.State.StartedAt}}";
 const FORMAT_STATS =
   '{"cpu":"{{.CPUPerc}}","mem":"{{.MemUsage}}","mem_pct":"{{.MemPerc}}",' + '"pids":"{{.PIDs}}"}';
@@ -253,7 +253,7 @@ export async function resolveProfileDomains(profile: ProfilReseau): Promise<Reco
       if (ips.length > 0) resolved[domain] = ips;
     } catch (e) {
       journalDe("sandbox").warn(
-        `[sandbox] profil ${profile.id} : domaine '${domain}' irrésoluble (${(e as Error).message}) — ignoré`,
+        `[sandbox] profile ${profile.id}: domain '${domain}' cannot be resolved (${(e as Error).message}): ignored`,
       );
     }
   }
@@ -269,7 +269,7 @@ export function privateRoot(root: string): void {
     if (st.uid === process.getuid?.() && st.mode & 0o777 & ~wanted)
       chmodSync(root, wanted | (st.mode & 0o2000));
   } catch (e) {
-    journalDe("sandbox").warn(`[sandbox] ${root} : droits non restreints (${(e as Error).message})`);
+    journalDe("sandbox").warn(`[sandbox] ${root}: permissions not restricted (${(e as Error).message})`);
   }
 }
 
@@ -283,7 +283,7 @@ export function clearAgentFolder(folder: string, execUid: number | null): void {
     fd = openSync(folder, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT")
-      journalDe("sandbox").warn(`[sandbox] ${folder} non relu : ${messageErreurOs(e, folder)}`);
+      journalDe("sandbox").warn(`[sandbox] ${folder} not read again: ${messageErreurOs(e, folder)}`);
     return;
   }
   try {
@@ -294,7 +294,7 @@ export function clearAgentFolder(folder: string, execUid: number | null): void {
         if (st.isDirectory() || st.uid === process.geteuid?.() || st.uid === execUid) continue;
         unlinkSync(viaFd(fd, name));
       } catch (e) {
-        journalDe("sandbox").warn(`[sandbox] ${folder}/${name} non retiré : ${messageErreurOs(e, name)}`);
+        journalDe("sandbox").warn(`[sandbox] ${folder}/${name} not removed: ${messageErreurOs(e, name)}`);
       }
     }
   } finally {
@@ -320,7 +320,7 @@ export function prepareAgentFolder(folder: string): void {
       if ((mode & 0o7777) !== AGENT_FOLDER_MODE && uid === process.geteuid?.())
         fchmodSync(fd, AGENT_FOLDER_MODE);
       else if ((mode & 0o7777) !== AGENT_FOLDER_MODE)
-        reason = `en ${(mode & 0o7777).toString(8).padStart(4, "0")} au lieu de 1707, à un autre compte (uid ${uid})`;
+        reason = `in ${(mode & 0o7777).toString(8).padStart(4, "0")} instead of 1707, owned by another account (uid ${uid})`;
     } finally {
       closeSync(fd);
     }
@@ -329,7 +329,7 @@ export function prepareAgentFolder(folder: string): void {
   }
   if (!reason) return;
   journalDe("sandbox").warn(
-    `[sandbox] dossier de l'agent ${folder} ${reason} : relancez sudo ./elpis service install`,
+    `[sandbox] agent folder ${folder} ${reason}: run sudo ./elpis service install again`,
   );
   throw new ExecError(CANNOT_START);
 }
@@ -370,15 +370,15 @@ export function mountRefusal(sandboxPath: string, root: string, name?: string, a
   let reason = "";
   try {
     if (path.posix.dirname(P) !== S || `${P}/${WORK_SUBDIR}` !== sandboxPath)
-      return `${sandboxPath} hors de ${S}`;
+      return `${sandboxPath} outside ${S}`;
     const fS = openFolder(S);
     if (fS === null) return "";
     const fP = openFolder(viaFd(fS, parentName));
     const fN = entry === parentName ? fP : openFolder(viaFd(fS, entry));
     if ((fP === null) !== (fN === null) || (fP !== null && fN !== null && !sameFolder(fN, fP)))
-      return `${S}/${entry} n'est pas ${P}`;
+      return `${S}/${entry} is not ${P}`;
     if (!ownedByThisAccount(fS) || (fP !== null && !ownedByThisAccount(fP)))
-      return `${S} ou ${P} modifiable par un autre compte`;
+      return `${S} or ${P} can be changed by another account`;
     for (const [fd, n] of [
       [fP, WORK_SUBDIR],
       [fP, AGENT_RUN_DIR],
@@ -386,13 +386,13 @@ export function mountRefusal(sandboxPath: string, root: string, name?: string, a
     ] as const) {
       if (fd === null) continue;
       try {
-        if (!lstatSync(viaFd(fd, n)).isDirectory()) reason = `lien ou entrée inattendue sous ${S} (${n})`;
+        if (!lstatSync(viaFd(fd, n)).isDirectory()) reason = `unexpected link or entry under ${S} (${n})`;
       } catch (e) {
         if (!isMissing(e)) throw e;
       }
     }
   } catch (e) {
-    reason = `lien ou entrée inattendue sous ${S} (${(e as NodeJS.ErrnoException).code ?? String(e)})`;
+    reason = `unexpected link or entry under ${S} (${(e as NodeJS.ErrnoException).code ?? String(e)})`;
   } finally {
     for (const fd of fds) closeSync(fd);
   }
@@ -409,7 +409,7 @@ export function requireSafeMounts(
   const reason = mountRefusal(sandboxPath, root, name, allowMissing);
   if (!reason) return;
   journalDe("sandbox").warn(
-    `[sandbox] montages de ${sandboxPath} refusés : ${reason} : relancez sudo ./elpis service install`,
+    `[sandbox] mounts of ${sandboxPath} refused: ${reason}: run sudo ./elpis service install again`,
   );
   throw new ExecError(CANNOT_START);
 }
@@ -583,7 +583,7 @@ export class UserSandbox implements BacPourAgent {
       return st;
     }
     journalDe("sandbox").info(
-      `[sandbox] ${this.containerName} : /work montait l'ancienne arbo plate → recréation sur ${this.sandboxPath}`,
+      `[sandbox] ${this.containerName}: /work mounted the former flat layout → created again on ${this.sandboxPath}`,
     );
     const res = await sousVerrouDeCycle(
       this.userId,
@@ -673,7 +673,7 @@ export class UserSandbox implements BacPourAgent {
     try {
       return startScriptFingerprint();
     } catch (e) {
-      journalDe("sandbox").warn(`[sandbox] script de démarrage illisible : ${(e as Error).message}`);
+      journalDe("sandbox").warn(`[sandbox] start script unreadable: ${(e as Error).message}`);
       throw new ExecError(CANNOT_START);
     }
   }
@@ -689,15 +689,14 @@ export class UserSandbox implements BacPourAgent {
     } catch (e) {
       if (!(e instanceof ExecError)) throw e;
       journalDe("sandbox").warn(
-        `[sandbox] ${this.containerName} : options périmées, recréation reportée (${e.message})`,
+        `[sandbox] ${this.containerName}: outdated options, re-creation postponed (${e.message})`,
       );
       this.configVerified = false;
       this.configRetryAt = performance.now() / 1000 + sandboxSettings.configRetryS;
       this.deferredRecreation =
-        `image ${this.cfg.image} absente : le conteneur de la sandbox date d'une ` +
-        "version précédente et ne peut pas encore être recréé (fichiers, éditeur et " +
-        "git indisponibles). Construisez l'image (./install.sh --sandbox build) ou " +
-        "chargez son archive (deploy/docker/sandbox/load_image.sh), puis relancez.";
+        `image ${this.cfg.image} missing: the sandbox container dates from an earlier version and cannot ` +
+        "be created again yet (files, editor and git unavailable). Build the image (./install.sh " +
+        "--sandbox build) or load its archive (deploy/docker/sandbox/load_image.sh), then restart.";
       return false;
     }
     this.deferredRecreation = "";
@@ -721,7 +720,8 @@ export class UserSandbox implements BacPourAgent {
       throw e;
     }
     journalDe("sandbox").info(
-      `[sandbox] ${this.containerName} : options de lancement ou config réseau (profil '${this.networkProfileId || "isolated"}') périmées → recréation`,
+      `[sandbox] ${this.containerName}: outdated launch options or network config (profile '${this.networkProfileId || "isolated"}') ` +
+        "→ created again",
     );
     return sousVerrouDeCycle(
       this.userId,
@@ -770,7 +770,8 @@ export class UserSandbox implements BacPourAgent {
       );
       if (rc !== 0) {
         journalDe("sandbox").warn(
-          `[sandbox] droits de /work non repris (${this.containerName}, rc=${rc}) : ${err.length ? safeSlice(decoderRemplace(err), 0, 200) : ""}`,
+          `[sandbox] permissions of /work not taken over (${this.containerName}, rc=${rc}): ` +
+            `${err.length ? safeSlice(decoderRemplace(err), 0, 200) : ""}`,
         );
       } else if (everything) {
         bestEffort("[sandbox] permissions marker not written", () => writeMarker(marker, owner));
@@ -788,7 +789,7 @@ export class UserSandbox implements BacPourAgent {
         throw e;
       }
       journalDe("sandbox").warn(
-        `[sandbox] droits de /work non repris (${this.containerName}) : ${(e as Error).message}`,
+        `[sandbox] permissions of /work not taken over (${this.containerName}): ${(e as Error).message}`,
       );
     }
   }
@@ -864,14 +865,15 @@ export class UserSandbox implements BacPourAgent {
       const stale = exitCode === 0 && (await this.stale(signal));
       if (exitCode !== 0 || stale) {
         journalDe("sandbox").info(
-          `[sandbox] container ${this.containerName} en état exited (code=${exitCode}${stale ? ", options périmées" : ""}) → destroy + recreate`,
+          `[sandbox] container ${this.containerName} in state exited (code=${exitCode}${stale ? ", outdated options" : ""}) ` +
+            "→ destroy + recreate",
         );
         await this.recreate(signal);
       } else {
         this.refuseStale();
         if (!(await this.restartable(signal))) {
           journalDe("sandbox").info(
-            `[sandbox] container ${this.containerName} arrêté, montages à revérifier → destroy + recreate`,
+            `[sandbox] container ${this.containerName} stopped, mounts to check again → destroy + recreate`,
           );
           await this.recreate(signal);
           return this.status(signal);
@@ -1061,10 +1063,10 @@ export class UserSandbox implements BacPourAgent {
     const st = await this.loadImage(this.cfg.image, { blocking: true, ...(signal ? { signal } : {}) });
     if (st.status === "loading")
       throw new ExecError(
-        `Le chargement de l'image '${this.cfg.image}' est toujours en cours (${st.progress_msg}). Réessayez dans quelques instants.`,
+        `Image '${this.cfg.image}' is still loading (${st.progress_msg}). Try again in a few moments.`,
       );
     if (st.status !== "loaded")
-      throw new ExecError(`Image '${this.cfg.image}' indisponible. ${st.error || st.progress_msg}`);
+      throw new ExecError(`Image '${this.cfg.image}' unavailable. ${st.error || st.progress_msg}`);
   }
 
   /** Sandbox network present (created if needed, a race between processes tolerated) and read again after any creation; refused unless exactly Elpis's (bridge, no IPv6, no traffic between containers). */
@@ -1087,10 +1089,11 @@ export class UserSandbox implements BacPourAgent {
     if (seen === RESEAU_CONFORME) return;
     const reason =
       seen === null
-        ? `création refusée : ${safeSlice(error, 0, 300)}`
-        : `il existe en ${seen} au lieu de ${RESEAU_CONFORME} (docker network rm ${RESEAU_BACS} une fois les bacs arrêtés : il sera recréé)`;
-    journalDe("sandbox").warn(`[sandbox] réseau Docker ${RESEAU_BACS} inutilisable : ${reason}`);
-    throw new ExecError("Le réseau de la sandbox est indisponible. Demandez à votre administrateur.");
+        ? `creation refused: ${safeSlice(error, 0, 300)}`
+        : `it exists in ${seen} instead of ${RESEAU_CONFORME} (docker network rm ${RESEAU_BACS} once the ` +
+          "sandboxes are stopped: it will be created again)";
+    journalDe("sandbox").warn(`[sandbox] Docker network ${RESEAU_BACS} unusable: ${reason}`);
+    throw new ExecError("The sandbox network is unavailable. Ask your administrator.");
   }
 
   /** `_create`: idempotent against a concurrent creation; container logs returned when the entrypoint crashes. */
@@ -1108,7 +1111,8 @@ export class UserSandbox implements BacPourAgent {
       const { gardees: pinned, ecartees: dropped } = adressesEpinglables(ips, profile.ips, h);
       if (dropped.length > 0)
         journalDe("sandbox").warn(
-          `[sandbox] profil ${profile.id} : domaine '${domain}' : ${dropped.join(", ")} non épinglée(s) (${h === null ? "machine illisible" : "adresse locale, de la machine ou de métadonnées"}) ; à ajouter aux adresses du profil pour l'autoriser`,
+          `[sandbox] profile ${profile.id}: domain '${domain}': ${dropped.join(", ")} not pinned (${h === null ? "machine unreadable" : "local, machine or metadata address"}); ` +
+            "add to the profile's addresses to allow it",
         );
       if (pinned.length > 0) kept[domain] = pinned;
     }
@@ -1136,7 +1140,8 @@ export class UserSandbox implements BacPourAgent {
       }
     } catch (e) {
       journalDe("sandbox").warn(
-        `[sandbox] dossier du relais Git ${relayFolder} : ${messageErreurOs(e, relayFolder)} : relancez sudo ./elpis service install`,
+        `[sandbox] Git relay folder ${relayFolder}: ${messageErreurOs(e, relayFolder)}: run sudo ./elpis ` +
+          "service install again",
       );
       throw new ExecError(CANNOT_START);
     }
@@ -1163,7 +1168,7 @@ export class UserSandbox implements BacPourAgent {
         resolved = await this.resolveDomains(profile);
       } catch (e) {
         journalDe("sandbox").warn(
-          `[sandbox] résolution domaines profil ${profile.id} KO : ${(e as Error).message}`,
+          `[sandbox] resolution of the domains of profile ${profile.id} failed: ${(e as Error).message}`,
         );
       }
       resolved = await this.pinnable(profile, resolved);
@@ -1174,16 +1179,16 @@ export class UserSandbox implements BacPourAgent {
       blocked = await this.profileRanges(profile);
     } catch (e) {
       journalDe("sandbox").warn(
-        `[sandbox] profil ${profile.id} : protection « hôte » inapplicable (${(e as Error).message})`,
+        `[sandbox] profile ${profile.id}: "host" protection cannot be applied (${(e as Error).message})`,
       );
-      throw new ExecError("La sandbox ne peut pas démarrer. Demandez à votre administrateur.");
+      throw new ExecError("The sandbox cannot start. Ask your administrator.");
     }
     this.requireMounts();
     clearAgentFolder(this.agentFolder(), this.execUid());
     const launch = await checkMounts(this.buildRunArgs(profile, resolved, blocked));
     for (const r of launch.refused)
       journalDe("sandbox").warn(
-        `[sandbox] ${this.containerName} : montage d'executors.extra_run_args écarté : ${r}`,
+        `[sandbox] ${this.containerName}: mount of executors.extra_run_args left out: ${r}`,
       );
     const [rc, , err] = await this.call(launch.args, 60, signal);
     if (rc !== 0) {
@@ -1192,13 +1197,13 @@ export class UserSandbox implements BacPourAgent {
         const st = await this.status(signal);
         if (st.running) {
           journalDe("sandbox").info(
-            `[sandbox] ${this.containerName} déjà créé par un appel concurrent — réutilisé`,
+            `[sandbox] ${this.containerName} already created by a concurrent call: reused`,
           );
           return;
         }
       }
       journalDe("sandbox").warn(
-        `[sandbox] ${this.containerName} : docker run a échoué : ${safeSlice(text, 0, 400)}`,
+        `[sandbox] ${this.containerName}: docker run failed: ${safeSlice(text, 0, 400)}`,
       );
       throw new ExecError(CANNOT_START);
     }
@@ -1212,18 +1217,16 @@ export class UserSandbox implements BacPourAgent {
       const stateText = decoderUtf8(outState).trim();
       if (stateText.startsWith("exited") || stateText.startsWith("dead")) {
         const [rcLogs, outLogs] = await this.call(["logs", "--tail", "30", this.containerName], 5, signal);
-        const logText = rcLogs === 0 ? decoderRemplace(outLogs).trim() : "(logs indisponibles)";
+        const logText = rcLogs === 0 ? decoderRemplace(outLogs).trim() : "(logs unavailable)";
         journalDe("sandbox").warn(
-          `[sandbox] container ${this.containerName} a crashé (état=${stateText}). Logs:\n${safeSlice(logText, -500)}`,
+          `[sandbox] container ${this.containerName} crashed (state=${stateText}). Logs:\n${safeSlice(logText, -500)}`,
         );
-        throw new ExecError(
-          `Container a crashé au démarrage (état=${stateText}).`,
-          safeSlice(logText, -1500),
-        );
+        throw new ExecError(`Container crashed at start (state=${stateText}).`, safeSlice(logText, -1500));
       }
     }
     journalDe("sandbox").info(
-      `[sandbox] container créé : ${this.containerName} pour user_id=${this.userId} (profil=${profile.id}, mode=${String(profile.mode)})`,
+      `[sandbox] container created: ${this.containerName} for user_id=${this.userId} (profile=${profile.id}, ` +
+        `mode=${String(profile.mode)})`,
     );
   }
 
@@ -1245,14 +1248,14 @@ export class UserSandbox implements BacPourAgent {
     let st = await this.ensureRunning();
     if (st.running && !(await this.workMountMatches(undefined, true))) {
       journalDe("sandbox").info(
-        `[sandbox] ${this.containerName} : /work ne monte pas ${this.sandboxPath} → recréation avant de le vider`,
+        `[sandbox] ${this.containerName}: /work does not mount ${this.sandboxPath} → created again before emptying it`,
       );
       st = await sousVerrouDeCycle(this.userId, async () => {
         await this.recreate();
         return this.status();
       });
     }
-    if (!st.running) throw new ExecError(`${this.containerName} : conteneur arrêté, /work non vidé`);
+    if (!st.running) throw new ExecError(`${this.containerName}: container stopped, /work not emptied`);
     await this.requireEntry(null);
     const execUid = this.accountUser().split(":", 1)[0] ?? "";
     if (/^[0-9]+$/u.test(execUid) && execUid !== "0")
@@ -1262,7 +1265,7 @@ export class UserSandbox implements BacPourAgent {
       );
     const empty = async (): Promise<DockerReply> => {
       if (!(await this.workMountMatches(undefined, true)))
-        throw new ExecError(`${this.containerName} : /work ne monte pas ${this.sandboxPath}, non vidé`);
+        throw new ExecError(`${this.containerName}: /work does not mount ${this.sandboxPath}, not emptied`);
       return this.call(
         ["exec", ...ROOT_ENTRY, this.containerName, "find", "/work", "-xdev", "-mindepth", "1", "-delete"],
         600,
@@ -1274,7 +1277,7 @@ export class UserSandbox implements BacPourAgent {
     }
     if (rc !== 0)
       throw new ExecError(
-        `${this.containerName} : /work non vidé : ${safeSlice(decoderRemplace(err).trim(), 0, 300)}`,
+        `${this.containerName}: /work not emptied: ${safeSlice(decoderRemplace(err).trim(), 0, 300)}`,
       );
     await this.destroy();
   }
@@ -1295,7 +1298,8 @@ export class UserSandbox implements BacPourAgent {
     const key = execUser ?? "";
     if (execUser === null && this.deferredRecreation) {
       journalDe("sandbox").warn(
-        `[sandbox] ${this.containerName} : étape root écartée (options du conteneur périmées, étiquette d'utilisateur comprise, recréation reportée)`,
+        `[sandbox] ${this.containerName}: root step left out (outdated container options, user label ` +
+          "included, re-creation postponed)",
       );
       throw new ExecError(RESTART_SANDBOX);
     }
@@ -1303,7 +1307,12 @@ export class UserSandbox implements BacPourAgent {
     const [rc, out] = await this.call(["inspect", "--format", ENTRY_FORMAT, this.containerName], 5, signal);
     if (rc !== 0 || !isEntryAllowed(decoderRemplace(out), execUser, this.hardened(this.networkProfile))) {
       journalDe("sandbox").warn(
-        `[sandbox] ${this.containerName} : entrée refusée (${rc !== 0 ? "inspection impossible" : "conteneur d'avant la mise à jour, options de sécurité surchargées, ou utilisateur root ou non numérique dans un conteneur durci"})`,
+        `[sandbox] ${this.containerName}: entry refused (${
+          rc !== 0
+            ? "inspection impossible"
+            : "container from before the update, overridden security options, or root or non-numeric user in a " +
+              "hardened container"
+        })`,
       );
       throw new ExecError(RESTART_SANDBOX);
     }
@@ -1314,7 +1323,7 @@ export class UserSandbox implements BacPourAgent {
   get agent(): AgentBac {
     if (this.agentClient === null) {
       const f = fabriqueAgent();
-      if (f === null) throw erreurAgent("agent_unavailable", "client de l'agent non installé");
+      if (f === null) throw erreurAgent("agent_unavailable", "agent client not installed");
       this.agentClient = f(this);
     }
     return this.agentClient;
@@ -1354,7 +1363,7 @@ export class UserSandbox implements BacPourAgent {
     );
     if (rc !== 0)
       throw new ExecError(
-        `Agent non démarré dans ${this.containerName} : ${safeSlice(decoderRemplace(err).trim(), 0, 300)}`,
+        `Agent not started in ${this.containerName}: ${safeSlice(decoderRemplace(err).trim(), 0, 300)}`,
       );
   }
 
@@ -1376,7 +1385,7 @@ export class UserSandbox implements BacPourAgent {
     );
     if (rc !== 0)
       throw new ExecError(
-        `Service navigateur non démarré dans ${this.containerName} : ${safeSlice(decoderRemplace(err).trim(), 0, 300)}`,
+        `Browser service not started in ${this.containerName}: ${safeSlice(decoderRemplace(err).trim(), 0, 300)}`,
       );
     const probe = path.posix.join(this.agentFolder(), path.posix.basename(decoderRemplace(out).trim()));
     const { uid } = lstatSync(probe);
@@ -1406,7 +1415,7 @@ export class UserSandbox implements BacPourAgent {
   async exec(cmd: readonly string[], options: ExecOptions = {}): Promise<ExecResult> {
     const signal = options.signal;
     const st = await this.ensureRunning(signal);
-    if (!st.running) throw new ExecError(`Container ${this.containerName} n'a pas pu démarrer`);
+    if (!st.running) throw new ExecError(`Container ${this.containerName} could not start`);
     if (this.deferredRecreation && this.hardened(this.networkProfile))
       throw new ExecError(this.deferredRecreation);
     const timeout = options.timeoutS || this.cfg.timeout_s;
@@ -1524,7 +1533,7 @@ export class UserSandbox implements BacPourAgent {
         sandboxSettings.killExecS,
       );
     } catch (e) {
-      journalDe("sandbox").warn(`[sandbox] exec ${id} non tué dans ${this.containerName} : ${String(e)}`);
+      journalDe("sandbox").warn(`[sandbox] exec ${id} not killed in ${this.containerName}: ${String(e)}`);
     }
   }
 

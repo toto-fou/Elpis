@@ -41,7 +41,7 @@ export interface BacDuCompte {
 function agentLecture(agent: AgentBac): AgentLecture {
   const a = agent as Partial<AgentLecture>;
   if (typeof a.stat !== "function" || typeof a.read !== "function")
-    throw new Error("agent du bac sans stat/read : fabrique d'agent de l'hôte non posée");
+    throw new Error("sandbox agent without stat/read: the host's agent factory is not set");
   return agent as unknown as AgentLecture;
 }
 
@@ -53,7 +53,7 @@ export const BAC_DU_COMPTE: BacDuCompte = {
 
 /** Jeton du chemin réinjecté dans la page (résolveur, Location) seulement sous la forme émise par main ; sinon 403 comme un jeton refusé. */
 export function exigerJetonCanonique(jeton: string): void {
-  if (!JETON_CANONIQUE.test(jeton)) throw new HttpError(403, "Aperçu expiré : rechargez-le");
+  if (!JETON_CANONIQUE.test(jeton)) throw new HttpError(403, "Preview expired: reload it");
 }
 
 /** Path parts without "", "." or "/" (a leading `//` stays one part). */
@@ -81,7 +81,7 @@ async function resoudreDepuis(
   }
   if (candidats.length === 0) return null;
   const agent = await bac.agent(uid);
-  const entrees = await parAgent(agent, "Lecture", (a) => a.stat(candidats));
+  const entrees = await parAgent(agent, "Read", (a) => a.stat(candidats));
   for (const [i, e] of entrees.slice(0, candidats.length).entries())
     if (e.kind === "file") return [agent, candidats[i] ?? "", e];
   return null;
@@ -116,7 +116,7 @@ async function servirApercu(
   } catch (ex) {
     if (!estErreurAgent(ex)) throw ex;
     if (INTROUVABLE_A_LA_LECTURE.has(ex.code)) throw new HttpError(404, "Not found");
-    throw agentHttp(ex, "Lecture");
+    throw agentHttp(ex, "Read");
   }
   const dossier = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
   const base = resolverBase(`${PREVIEW_URL_PREFIX}${jeton}/`, dossier);

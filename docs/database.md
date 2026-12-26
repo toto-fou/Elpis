@@ -51,6 +51,7 @@ at the next start. The registry (`MIGRATIONS_TS`) holds six entries:
 | `0030_git_account_scope` | gives each Git account a path scope (whole host, an organization or a repository); the unique index on the label is replaced by one per scope |
 | `0031_remove_remote_code` | drops the Remote code tables and the former `opencode` personal tokens; a new database gets it stamped, with nothing to drop |
 | `0032_connexion_entreprise` | enterprise sign-in: nothing to convert (the schema creates its columns and tables); only the former index on `revoked_sessions.revoked_at` is dropped, the purge now uses the one on `expires_at` |
+| `0033_untitled_chats` | empties the default title once stored in French for a chat without a title; the interface shows it in its own language |
 
 **What a migration may do to an existing install.** It is forward only: there is no
 down step, and a started install is never rolled back by the code. It is additive: it

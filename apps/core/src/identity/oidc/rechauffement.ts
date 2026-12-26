@@ -25,7 +25,7 @@ export async function rechaufferDecouvertes(dep: DependancesRechauffement): Prom
     try {
       await dep.configurations.rechauffer(f, publicUrl);
     } catch {
-      dep.journal.debug(`découverte SSO ${f.id} non réchauffée`);
+      dep.journal.debug(`SSO discovery ${f.id} not warmed up`);
     }
   }
 }
@@ -40,12 +40,12 @@ export async function maintenirDecouvertesChaudes(
     try {
       await rechaufferDecouvertes(dep);
     } catch (e) {
-      dep.journal.warn({ err: e }, "réchauffement des découvertes SSO en échec");
+      dep.journal.warn({ err: e }, "warming of the SSO discoveries failed");
     }
     try {
       await dormirMs(periodeS * 1000, signal);
     } catch (e) {
-      if (!signal.aborted) dep.journal.warn({ err: e }, "réchauffement des découvertes SSO interrompu");
+      if (!signal.aborted) dep.journal.warn({ err: e }, "warming of the SSO discoveries interrupted");
       return;
     }
   }

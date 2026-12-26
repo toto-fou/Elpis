@@ -45,7 +45,7 @@ async function agentDuCompte(compte: SignedAccount): Promise<AgentJobs> {
 function compteDe(requete: FastifyRequest): SignedAccount {
   const id = requete.identite;
   if (!id || id.user_id <= 0 || !id.username)
-    throw new HttpError(401, "enveloppe d'identité absente ou invalide");
+    throw new HttpError(401, "identity envelope missing or invalid");
   return { user_id: Math.trunc(id.user_id), username: id.username };
 }
 

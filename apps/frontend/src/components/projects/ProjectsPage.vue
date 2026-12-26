@@ -7,6 +7,7 @@ import { useDomain } from "../../features/chat/page/domains";
 import { PROJECTS_KEY } from "../../features/projects/projects";
 import { formatRelativeTime } from "../../features/routines/run-log";
 import { t } from "../../platform/i18n";
+import { chatTitle } from "../../utils/chat-title";
 import ProjectEditor from "./ProjectEditor.vue";
 
 const p = useDomain(PROJECTS_KEY);
@@ -115,7 +116,7 @@ async function create(): Promise<void> {
                 <button
                   v-if="last"
                   type="button"
-                  :title="last.title"
+                  :title="chatTitle(last.title)"
                   :aria-label="t('projects:card_last_named', { name: project.name })"
                   class="h-9 px-3 rounded-lg text-slate-700 hover:bg-slate-100 text-sm font-medium flex items-center gap-1.5 transition-colors"
                   data-card-action="last"

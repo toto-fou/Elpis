@@ -10,6 +10,7 @@ import { slideRail } from "../../../features/common/glide";
 import { ELPIS_LOGO } from "../../../features/common/logo";
 import { useProjects } from "../../../features/projects/projects";
 import { t } from "../../../platform/i18n";
+import { chatTitle } from "../../../utils/chat-title";
 import { focusKeeper } from "../../../utils/focus";
 import BetaBadge from "../../common/BetaBadge.vue";
 import HistoryRow from "./HistoryRow.vue";
@@ -258,7 +259,7 @@ const currentPage = (view: string): "page" | undefined => (b.currentView === vie
             v-for="c in b.chatHistory"
             :id="c.id"
             :key="c.id"
-            :title="c.title"
+            :title="chatTitle(c.title)"
             :project-id="c.project_id"
             :renamed="c._renamed"
           />

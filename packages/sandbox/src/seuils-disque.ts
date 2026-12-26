@@ -27,17 +27,17 @@ function wholeNumber(v: unknown): number | undefined {
 
 /** Section validée pour config.json : entiers bornés, défaut pour une clé absente, alerte sous le refus ; 400 sinon. */
 export function assainirSeuilsDisque(brut: unknown): SeuilsDisque {
-  if (!estDict(brut)) throw new HttpError(400, "disk doit être un objet");
+  if (!estDict(brut)) throw new HttpError(400, "disk must be an object");
   const out: Record<string, number> = {};
   for (const cle of CLES) {
     const v = wholeNumber(Object.hasOwn(brut, cle) ? brut[cle] : DEFAUTS_DISQUE[cle]);
-    if (v === undefined) throw new HttpError(400, `disk.${cle} doit être un entier`);
+    if (v === undefined) throw new HttpError(400, `disk.${cle} must be an integer`);
     const [bas, haut] = BORNES_DISQUE[cle];
-    if (v < bas || v > haut) throw new HttpError(400, `disk.${cle} doit être entre ${bas} et ${haut}`);
+    if (v < bas || v > haut) throw new HttpError(400, `disk.${cle} must be between ${bas} and ${haut}`);
     out[cle] = v;
   }
   if ((out["warn_pct"] ?? 0) >= (out["refuse_pct"] ?? 0))
-    throw new HttpError(400, "disk.warn_pct doit être inférieur à disk.refuse_pct");
+    throw new HttpError(400, "disk.warn_pct must be lower than disk.refuse_pct");
   return out as unknown as SeuilsDisque;
 }
 

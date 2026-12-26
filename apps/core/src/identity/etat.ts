@@ -42,5 +42,5 @@ export async function exigerAdminLocal(x: Executeur, options: { sauf?: number } 
     if (Number(present[0]?.[0] ?? 0) === 0) return;
   }
   if ((await compterAdminsLocaux(x, sauf)) === 0)
-    throw new HttpError(409, "Il doit rester au moins un administrateur actif avec un mot de passe local.");
+    throw new HttpError(409, "At least one active administrator with a local password must remain.");
 }

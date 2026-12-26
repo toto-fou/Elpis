@@ -62,7 +62,8 @@ async function enregistrer(dep: DependancesAdminAgents, req: FastifyRequest): Pr
     user_browser_session_allowed: ecrit.user_browser_session_allowed,
   });
   dep.journal.info(
-    `[admin] réglages des sous-agents enregistrés (max_tasks_per_turn=${ecrit.max_tasks_per_turn}, max_child_tokens_per_turn=${ecrit.max_child_tokens_per_turn})`,
+    `[admin] subagent settings saved (max_tasks_per_turn=${ecrit.max_tasks_per_turn}, ` +
+      `max_child_tokens_per_turn=${ecrit.max_child_tokens_per_turn})`,
   );
   return { ok: true, config: ecrit };
 }

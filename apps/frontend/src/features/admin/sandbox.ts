@@ -14,6 +14,7 @@ import type { Ref } from "vue";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { copyText } from "../../utils/dom";
+import { readableProfile, storedTexts } from "../../utils/network-profile";
 import { reportFailure, reportReadFailure } from "./failure";
 import { DEFAULT_DISK, DEFAULT_JOBS } from "./state";
 import type { BaseAdmin, EditedExecConfig, EditedNetworkProfile } from "./state";
@@ -322,6 +323,7 @@ export function createSandboxAdmin(b: BaseAdmin) {
       network_profiles: (c.network_profiles || []).map((p) => {
         const out: Record<string, unknown> = {};
         for (const k of Object.keys(p)) if (k.charAt(0) !== "_") out[k] = p[k];
+        Object.assign(out, storedTexts(p));
         // "All" forces the list empty: a hidden leftover list must not be sent silently.
         out["ports"] = netPortsMode(p) === "list" ? p.ports || [] : [];
         return out;
@@ -477,7 +479,7 @@ export function createSandboxAdmin(b: BaseAdmin) {
         force_user_docker: !!cfg.force_user_docker,
         idle_kill_hours: cfg.idle_kill_hours || 24,
         network_profiles: (cfg.network_profiles || []).map((p) =>
-          decorateProfile({ ...p, ports: p.ports as (string | number)[] }),
+          decorateProfile({ ...readableProfile(p), ports: p.ports as (string | number)[] }),
         ),
         exec_user: cfg.exec_user || "10001:10001",
         runtime: cfg.runtime || "",

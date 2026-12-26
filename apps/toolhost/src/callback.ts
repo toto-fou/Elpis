@@ -146,7 +146,7 @@ export class CallbackClient {
       const data: unknown = JSON.parse(text);
       return estDict(data) && (!requireOk || data["ok"] === true) ? data : null;
     } catch (e) {
-      this.journal.warn(`[toolhost.client] ${httpMethod} ${path} injoignable : ${decrire(e)}`);
+      this.journal.warn(`[toolhost.client] ${httpMethod} ${path} unreachable: ${decrire(e)}`);
       return null;
     }
   }
@@ -427,7 +427,7 @@ export class CallbackClient {
       }
       return estDict(data) ? { status: r.statusCode, data } : null;
     } catch (e) {
-      this.journal.warn(`[toolhost.client] POST ${path} injoignable : ${decrire(e)}`);
+      this.journal.warn(`[toolhost.client] POST ${path} unreachable: ${decrire(e)}`);
       return null;
     }
   }

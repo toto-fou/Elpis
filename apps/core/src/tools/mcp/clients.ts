@@ -22,6 +22,7 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import { config } from "@elpis/config";
+import { REFERENCE_LANGUAGE } from "@elpis/i18n";
 import {
   brancherInvalidationPool,
   BUILTIN_SENTINEL,
@@ -66,6 +67,7 @@ import * as z from "zod/v4";
 
 import { CTX } from "../../context/config-contexte";
 import { journal } from "../../journal";
+import { inLanguage, t } from "../../language";
 import { LLAMA_TOOL_PARALLELISM } from "../../llm/constantes";
 import { ingestTools } from "../categories";
 import { err } from "../erreur-outil";
@@ -123,7 +125,7 @@ function networkCode(e: unknown, deep: boolean): string | null {
     if (typeof code === "string") return code;
     const msg = String(field(cur, "message") ?? "");
     if (msg.startsWith("SSE error: "))
-      return CODE_IN_MESSAGE.exec(msg)?.[1] ?? (msg.includes(`${MESSAGE_REFUS} : `) ? CODE_REFUS : null);
+      return CODE_IN_MESSAGE.exec(msg)?.[1] ?? (msg.includes(`${MESSAGE_REFUS}: `) ? CODE_REFUS : null);
     if (!deep && !(field(cur, "name") === "TypeError" && msg === "fetch failed")) return null;
     cur = field(cur, "cause");
   }
@@ -169,44 +171,47 @@ function flattenExc(e: unknown): unknown[] {
   return out;
 }
 
-/** Actionable message (HTTP status, unreachable server, timeout) rather than a transport trace. */
+/** Actionable message (HTTP status, unreachable server, timeout) in the language of who reads it, rather than a transport trace. */
 export function friendlyMcpError(e: unknown): string {
   for (const x of flattenExc(e)) {
     const status = httpStatus(x);
-    if (status === 401 || status === 403)
-      return `HTTP ${status} : jeton refusé ou absent. Vérifiez le mode d'authentification et le jeton.`;
-    if (status === 404) return "HTTP 404 : l'URL ne correspond à aucun endpoint MCP.";
-    if (status === 405)
-      return "HTTP 405 : cette URL ne sert pas ce transport (essayez l'autre type, HTTP ou SSE).";
+    if (status === 401 || status === 403) return t("server:mcp_error.unauthorized", { status });
+    if (status === 404) return t("server:mcp_error.not_found");
+    if (status === 405) return t("server:mcp_error.transport");
     if (status !== null) return `HTTP ${status}.`;
     const name = httpxName(x);
-    if (name === "ConnectError") return "Connexion impossible : serveur injoignable à cette adresse.";
-    if (name === "ConnectTimeout" || name === "ReadTimeout")
-      return "Délai de connexion dépassé : adresse injoignable ou filtrée.";
+    if (name === "ConnectError") return t("server:mcp_error.unreachable");
+    if (name === "ConnectTimeout" || name === "ReadTimeout") return t("server:mcp_error.timeout");
   }
   let msg = (messageOf(e) || (e instanceof Error ? e.name : typeof e)).trim();
   if (msg.startsWith("MCP HTTP ") && msg.includes(" — ")) msg = msg.slice(msg.indexOf(" — ") + 3);
-  if (msg.startsWith("ConnectError")) return "Connexion impossible : serveur injoignable à cette adresse.";
-  if (msg.startsWith("ConnectTimeout") || msg.startsWith("ReadTimeout"))
-    return "Délai de connexion dépassé : adresse injoignable ou filtrée.";
+  if (msg.startsWith("ConnectError")) return t("server:mcp_error.unreachable");
+  if (msg.startsWith("ConnectTimeout") || msg.startsWith("ReadTimeout")) return t("server:mcp_error.timeout");
   return safeSlice(msg, 0, 300);
+}
+
+/** The same in English, for the log and the model. */
+function englishMcpError(e: unknown): string {
+  return inLanguage(REFERENCE_LANGUAGE, () => friendlyMcpError(e));
 }
 
 /** Cause of a streamable HTTP open failure, in the diagnostic format. */
 function diagnostic(e: unknown): string {
   const status =
     httpStatus(e) ?? (typeof field(e, "code") === "number" ? (field(e, "code") as number) : null);
-  if (status === 401 || status === 403) return `HTTP ${status} : jeton d'authentification refusé ou absent`;
+  if (status === 401 || status === 403) return `HTTP ${status}: authentication token refused or missing`;
   if (status === 405)
-    return "HTTP 405 : cette URL ne sert pas le transport HTTP streamable (essayez le type SSE)";
+    return "HTTP 405: this URL does not serve the streamable HTTP transport (try the SSE type)";
   if (status !== null && status >= 400) return `HTTP ${status}`;
   const name = httpxName(e, true);
   if (name !== null) {
     const cause = field(e, "cause");
     return `${name}: ${cause instanceof Error ? cause.message : messageOf(e)}`;
   }
-  return "HTTP 200 : négociation MCP échouée";
+  return "HTTP 200: MCP negotiation failed";
 }
+
+const UNREADABLE_URL = "(unreadable URL)";
 
 /** URL without credentials or query, for messages and logs (a token can hide there). */
 export function urlWithoutSecrets(url: string): string {
@@ -216,11 +221,11 @@ export function urlWithoutSecrets(url: string): string {
     return `${u.scheme ? u.scheme + "://" : ""}${netloc}${u.path}${u.query ? "?…" : ""}`;
   } catch (e) {
     if (!(e instanceof RangeError || e instanceof TypeError)) throw e;
-    return "(url illisible)";
+    return UNREADABLE_URL;
   }
 }
 
-const MASKED_ADDRESS = "(adresse masquée)";
+const MASKED_ADDRESS = "(address hidden)";
 
 function literalPattern(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -241,7 +246,7 @@ export function maskAddress(text: string, url: unknown): string {
     host = null;
   }
   const patterns = [...forms]
-    .filter((f) => f && f !== "(url illisible)")
+    .filter((f) => f && f !== UNREADABLE_URL)
     .sort((a, b) => b.length - a.length)
     .map(literalPattern);
   if (host) patterns.push(`(?<![\\w.-])${literalPattern(host)}(?![\\w-]|\\.\\w)`);
@@ -329,8 +334,8 @@ export class LogRouter {
     if (this.calls.has(token)) {
       const alt = "_dup_" + randomBytes(6).toString("hex");
       log.warn(
-        `[mcp_log_router] jeton d'appel '${token}' déjà enregistré (${this.calls.get(token)?.[0] ?? "?"}) — ` +
-          `le nouvel appel '${toolName}' prend un jeton anonyme plutôt que de détourner la sortie du premier.`,
+        `[mcp_log_router] call token '${token}' already registered (${this.calls.get(token)?.[0] ?? "?"}): ` +
+          `the new call '${toolName}' takes an anonymous token rather than the output of the first one.`,
       );
       this.calls.set(alt, [toolName, cb]);
       return alt;
@@ -383,8 +388,8 @@ export class LogRouter {
     this.dropped++;
     if ([1, 10, 100, 1000].includes(this.dropped))
       log.debug(
-        `[mcp_wrapper] notification de log non attribuable (${live.length} appels en vol, logger=${typeof loggerName === "string" ? loggerName : "?"}) — ` +
-          `${this.dropped} ignorée(s) au total`,
+        `[mcp_wrapper] log notification of no known call (${live.length} calls in flight, logger=${typeof loggerName === "string" ? loggerName : "?"}): ` +
+          `${this.dropped} dropped so far`,
       );
     return null;
   }
@@ -608,7 +613,7 @@ abstract class McpNetworkClient implements ClientMcp {
     if (output.validate === null) return;
     let error: ReturnType<typeof meilleureErreur>;
     try {
-      if (output.text === null) throw new Error("schéma trop gros ou trop profond");
+      if (output.text === null) throw new Error("schema too large or too deep");
       const validate = (output.validate ??= withTimeout(
         () => compilerSchema(output.schema),
         OUTPUT_COMPILE_TIMEOUT_MS,
@@ -620,7 +625,7 @@ abstract class McpNetworkClient implements ClientMcp {
     } catch (e) {
       output.validate = null;
       log.warn(
-        `[MCP] sortie de l'outil ${safeSlice(name, 0, 64)} non validée : ${safeSlice(messageOf(e), 0, 300)}`,
+        `[MCP] output of the tool ${safeSlice(name, 0, 64)} not validated: ${safeSlice(messageOf(e), 0, 300)}`,
       );
       return;
     }
@@ -637,13 +642,13 @@ abstract class McpNetworkClient implements ClientMcp {
       try {
         await course(transport.terminateSession(), AbortSignal.timeout(SESSION_END_TIMEOUT_MS));
       } catch (e) {
-        log.debug(`[MCP] fin de session ignorée : ${messageOf(e)}`);
+        log.debug(`[MCP] end of session ignored: ${messageOf(e)}`);
       }
     }
     try {
       await client?.close();
     } catch (e) {
-      log.debug(`[MCP] fermeture partielle ignorée : ${messageOf(e)}`);
+      log.debug(`[MCP] partial close ignored: ${messageOf(e)}`);
     }
   }
 }
@@ -691,7 +696,7 @@ export class McpInProcessClient extends McpNetworkClient {
 
   protected openTransport(): InMemoryTransport {
     const t = transportEnProcessus(this.cfg);
-    if (t === null) throw new UnsupportedTransport("serveur MCP en processus absent");
+    if (t === null) throw new UnsupportedTransport("in-process MCP server missing");
     return t;
   }
 
@@ -729,8 +734,8 @@ const reportedDuplicates = new Set<string>();
 
 function familyReason(e: unknown): string {
   if (field(e, "name") === "TimeoutError" && familyTimeout !== null)
-    return `pas de réponse en ${fixedText(familyTimeout / 1000, 0)} s`;
-  return friendlyMcpError(e);
+    return `no answer within ${fixedText(familyTimeout / 1000, 0)} s`;
+  return englishMcpError(e);
 }
 
 /** Failed families, one line per cause; a cause already reported goes to debug. */
@@ -740,21 +745,18 @@ function reportFamilies(entry: string, failures: readonly (readonly [string, unk
     const cause = familyReason(e);
     const key = `${entry}/${f}`;
     if (familyFailures.get(key) === cause) {
-      log.debug(`[mcp] famille '${f}' de '${entry}' toujours injoignable`);
+      log.debug(`[mcp] family '${f}' of '${entry}' still unreachable`);
       continue;
     }
     familyFailures.set(key, cause);
     byCause.set(cause, [...(byCause.get(cause) ?? []), f]);
   }
   for (const [cause, families] of byCause)
-    log.warn(
-      `[mcp] famille(s) ${families.join(", ")} de '${entry}' injoignable(s), outils retirés : ${cause}`,
-    );
+    log.warn(`[mcp] families of '${entry}' unreachable, tools removed: ${families.join(", ")} (${cause})`);
 }
 
 function familyRecovered(entry: string, f: string): void {
-  if (familyFailures.delete(`${entry}/${f}`))
-    log.info(`[mcp] famille '${f}' de '${entry}' de nouveau servie`);
+  if (familyFailures.delete(`${entry}/${f}`)) log.info(`[mcp] family '${f}' of '${entry}' served again`);
 }
 
 /** Tool host entry with several families: one connection per family (`<mount>/<family>`), tools merged in canonical order; a failing family is reopened or dropped alone, leaving the others. */
@@ -818,7 +820,7 @@ export class McpPerFamilyClient implements ClientMcp {
     if (signal.aborted) throw raisonAnnulation(signal);
     if (!res.some((r) => r.status === "fulfilled" && r.value !== null)) {
       const first = res.find((r) => r.status === "rejected");
-      throw first ? first.reason : new Error(`aucune famille de '${this.name}' joignable`);
+      throw first ? first.reason : new Error(`no family of '${this.name}' reachable`);
     }
     const tools: OutilMcp[] = [];
     const failures: [string, unknown][] = [];
@@ -838,7 +840,7 @@ export class McpPerFamilyClient implements ClientMcp {
           const key = `${this.name}/${name}`;
           if (!reportedDuplicates.has(key))
             log.warn(
-              `[mcp] outil '${name}' servi par deux familles de '${this.name}' : celui de '${f}' ignoré`,
+              `[mcp] tool '${name}' served by two families of '${this.name}': the one of '${f}' is ignored`,
             );
           reportedDuplicates.add(key);
           continue;
@@ -917,7 +919,7 @@ export class McpPerFamilyClient implements ClientMcp {
       const absent = this.families.map(([x]) => x).filter((x) => !this.openFamilies.has(x));
       throw new FamilyError(
         absent.length > 0
-          ? `Outil '${name}' indisponible : famille(s) ${absent.join(", ")} de '${this.name}' injoignable(s).`
+          ? `Tool '${name}' unavailable: family(ies) ${absent.join(", ")} of '${this.name}' unreachable.`
           : `Unknown tool: '${name}'`,
       );
     }
@@ -930,12 +932,12 @@ export class McpPerFamilyClient implements ClientMcp {
       if (options.signal?.aborted || !estErreurTransport(e)) throw e;
       const notSent = estSessionPerdue(e) || estNonEnvoyee(e);
       log.warn(
-        `[mcp] '${name}' : connexion à la famille '${f}' de '${this.name}' coupée (${messageOf(e)}) — réouverture de cette famille seule`,
+        `[mcp] '${name}': connection to family '${f}' of '${this.name}' cut (${messageOf(e)}), reopening that family alone`,
       );
       if (!(await this.reopen(f))) throw unavailable();
       if (!notSent && !this.replayable(name))
         throw new FamilyError(
-          `Tool '${name}': connection to family '${f}' cut during the call (${friendlyMcpError(e)}) — ` +
+          `Tool '${name}': connection to family '${f}' cut during the call (${englishMcpError(e)}) — ` +
             "not replayed, the effect may already have been applied.",
         );
       try {
@@ -944,7 +946,7 @@ export class McpPerFamilyClient implements ClientMcp {
         if (options.signal?.aborted || !estErreurTransport(e2)) throw e2;
         this.openFamilies.delete(f);
         throw new FamilyError(
-          `Outil '${name}' : famille '${f}' de '${this.name}' injoignable (${friendlyMcpError(e2)}).`,
+          `Tool '${name}' unavailable: family '${f}' of '${this.name}' unreachable (${englishMcpError(e2)}).`,
         );
       }
     }
@@ -1070,7 +1072,7 @@ function clientFor(
   for (const [k, v] of Object.entries(h))
     if (!HEADER_NAME.test(k) || /[\0\r\n]/.test(v))
       throw new Error(
-        `En-tête « ${safeSlice(k, 0, 64)} » du serveur MCP « ${name || "?"} » invalide (nom ou valeur non transmissible).`,
+        `Header "${safeSlice(k, 0, 64)}" of the MCP server "${name || "?"}" is invalid (name or value cannot be sent).`,
       );
   const final = Object.keys(h).length > 0 ? h : null;
   const f = guarded ? guardedFetch() : null;
@@ -1086,16 +1088,16 @@ export function resolveMcpClient(cfg: McpConfig): ClientMcp | null {
   if (ctype === "stdio") {
     if (cfg.command === BUILTIN_SENTINEL) return builtinClient(cfg);
     const message =
-      `Serveur MCP « ${name || "?"} » de type commande locale : non pris en charge. ` +
-      "Remplacez-le par une adresse HTTP (streamable) ou SSE.";
+      `MCP server "${name || "?"}" is a local command, which is not supported. ` +
+      "Replace it with an HTTP (streamable) or SSE address.";
     log.warn(message);
     throw new UnsupportedTransport(message);
   }
   if (ctype === "inprocess") {
     if (serveurEnProcessus() !== null) return new McpInProcessClient(cfg);
     const message =
-      `Entrée MCP « ${name || "?"} » servie en processus : aucun serveur MCP dans ce process (seul main sert les ` +
-      "familles du compte).";
+      `MCP entry "${name || "?"}" is served in-process: there is no MCP server in this process (only main serves ` +
+      "the families of the account).";
     log.warn(message);
     throw new UnsupportedTransport(message);
   }
@@ -1116,17 +1118,17 @@ function builtinClient(cfg: McpConfig): ClientMcp | null {
     entry = name ? m.get(name) : null;
     if (entry === null || (entry.role !== ROLE_TOOLHOST && entry.role !== ROLE_APP)) {
       if (name)
-        log.warn(`[mcp] entrée '${name}' absente du manifeste — repli sur l'entrée toolhost par défaut`);
+        log.warn(`[mcp] entry '${name}' missing from the manifest, the default toolhost entry is used`);
       entry = m.toolhost();
     }
   } catch (e) {
-    log.error("[mcp] manifeste illisible : outils intégrés indisponibles", e);
+    log.error("[mcp] manifest unreadable: built-in tools unavailable", e);
     return null;
   }
   const url = (entry !== null && entry.isNetwork ? entry.url : "").trim();
   if (!url || entry === null) {
     log.error(
-      "[mcp] aucun service d'outils joignable déclaré (mcp.json ou LOCAL_MCP_URL) : lancer l'hôte d'outils (./elpis start)",
+      "[mcp] no reachable tool service declared (mcp.json or LOCAL_MCP_URL): start the tool host (./elpis start)",
     );
     return null;
   }
@@ -1232,10 +1234,10 @@ export async function prewarmMcpTools(
     remaining = next;
   }
   log.info(
-    `[startup] outils MCP pré-chauffés (pid=${process.pid}) : ${report.connected} entrée(s), ${report.tools} outil(s)`,
+    `[startup] MCP tools warmed up (pid=${process.pid}): entries=${report.connected}, tools=${report.tools}`,
   );
   if (report.unreachable.length > 0)
-    log.warn(`[startup] entrées d'outils injoignables : ${report.unreachable.join("; ")}`);
+    log.warn(`[startup] unreachable tool entries: ${report.unreachable.join("; ")}`);
   return report;
 }
 
@@ -1262,7 +1264,7 @@ const toolsLog = journal("tools");
 
 /** `timeout` error envelope: the wait is abandoned, the tool may still be running on the server. */
 export function toolTimeoutJson(toolName: string, timeoutS: number): string {
-  toolsLog.warn(`'${toolName}' sans réponse après ${fixedText(timeoutS, 0)}s — appel annulé (timeout)`);
+  toolsLog.warn(`'${toolName}' gave no answer after ${fixedText(timeoutS, 0)} s, call canceled (timeout)`);
   return JSON.stringify({
     ok: false,
     error: "timeout",
@@ -1325,7 +1327,7 @@ export function pickToolPayload(
         .filter(isTextBlock)
         .map((i) => i.text)
         .join("\n\n")
-        .trim() || "erreur outil (MCP isError)";
+        .trim() || "tool error (MCP isError)";
     const decode = jsonOrNull(txt, read);
     if (estDict(decode) && (decode["ok"] === false || Object.hasOwn(decode, "error")))
       return { ...decode, ok: false };
@@ -1362,7 +1364,7 @@ function callError(cfg: McpConfig, toolName: string, e: unknown): string {
   const masked = maskAddress(full, cfg.url);
   if (masked !== full)
     toolsLog.warn(
-      `'${toolName}' sur le serveur partagé '${cfg.name ?? "?"}' en échec : ${safeSlice(full, 0, 300)}`,
+      `'${toolName}' failed on the shared server '${cfg.name ?? "?"}': ${safeSlice(full, 0, 300)}`,
     );
   return safeSlice(masked, 0, 300);
 }
@@ -1407,9 +1409,8 @@ export async function runMcpTool(
         ok: false,
         error: e.message,
         fix:
-          "Le serveur d'outils est saturé par d'autres appels — " +
-          "l'outil n'a PAS été exécuté. Réduis le parallélisme ou " +
-          "réessaie dans un instant.",
+          "The tool server is saturated by other calls: the tool was NOT run. " +
+          "Make fewer calls in parallel or try again in a moment.",
       });
     return JSON.stringify({ error: callError(cfg, toolName, e) });
   }

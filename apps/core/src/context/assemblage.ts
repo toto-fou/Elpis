@@ -182,7 +182,7 @@ export async function buildAxMemoryBlock(workingMessages: readonly unknown[], ow
     if (!blocks.length) return "";
     const header = (config.SYSTEM_PROMPT_AX_MEMORY_HEADER || "").trim();
     if (!header) {
-      log.debug("[ax] header prompt vide/absent → skip injection");
+      log.debug("[ax] header prompt empty or missing → injection skipped");
       throw new SautAx();
     }
     if (!workingMessages.some((m) => roleOf(m) === "system")) return "";

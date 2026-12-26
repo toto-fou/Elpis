@@ -180,7 +180,7 @@ export function skinHex(v: unknown): string {
       if (m) return "#" + [m[1], m[2], m[3]].map((x) => Number(x).toString(16).padStart(2, "0")).join("");
     }
   } catch (err) {
-    log.debug("[admin-skins] colour not parsed, black used", err);
+    log.debug("[admin-skins] color not parsed, black used", err);
   }
   return "#000000";
 }
@@ -341,9 +341,7 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
       if (r.type === "conflict") {
         const ok = await ctx?.openConfirm?.(
           t("admin:appearance.skins.replace_title"),
-          (r.error.detail || t("admin:appearance.skins.exists")) +
-            " " +
-            t("admin:appearance.skins.state_kept"),
+          t("admin:appearance.skins.exists") + " " + t("admin:appearance.skins.state_kept"),
           true,
           t("admin:appearance.skins.replace"),
         );

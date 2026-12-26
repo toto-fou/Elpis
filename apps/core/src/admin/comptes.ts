@@ -27,7 +27,7 @@ export function vueCiblesBureau(): Dict[] {
   try {
     reloadDesktopConfigFromDisk();
   } catch (e) {
-    log.debug({ err: e }, "[admin] relecture de la config desktop en échec");
+    log.debug({ err: e }, "[admin] desktop config re-read failed");
   }
   return getDesktopTargets(false).map((t) => ({
     name: t.name,

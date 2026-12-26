@@ -109,11 +109,11 @@ export function brancherEvenements(options: OptionsMain | OptionsAdmin): Eveneme
           arret: cycle.signalArret,
           pollMs: options.pollJournalMs,
           journal,
-          suivre: (tache) => cycle.suivre("suivi du journal staff", tache),
+          suivre: (tache) => cycle.suivre("staff journal tail", tache),
         });
   const evacuer = (): void => {
     const n = systemEvents.fermer(RECYCLAGE);
-    if (n > 0) journal?.info(`[SHUTDOWN] évacuation : ${n} flux renvoyés vers une reconnexion`);
+    if (n > 0) journal?.info(`[SHUTDOWN] evacuation: ${n} streams sent back to reconnect`);
   };
   if (cycle.signalArret.aborted) evacuer();
   else cycle.signalArret.addEventListener("abort", evacuer, { once: true });
@@ -141,7 +141,7 @@ export function brancherEvenements(options: OptionsMain | OptionsAdmin): Eveneme
     const canal = new CanalInterne({ capacite: options.capaciteCanal });
     systemEvents.surDiffusion((_message, donnees) => canal.publier(donnees));
     const empreinte = new EmpreinteDemarrage(options.redemarrage, canal.generation);
-    cycle.auDemarrage("empreinte de démarrage", () => empreinte.enregistrer(), { modes: ["main"] });
+    cycle.auDemarrage("startup fingerprint", () => empreinte.enregistrer(), { modes: ["main"] });
     const ciblesMain = cibles(options.fermerTerminaux, options.arreterExecutions);
     return {
       mode: "main",
@@ -200,7 +200,7 @@ export function brancherEvenements(options: OptionsMain | OptionsAdmin): Eveneme
     fetch: canalAdmin.fetch,
     surPerte: () => void systemEvents.disconnectUser(null, RECYCLAGE),
   });
-  cycle.auDemarrage("canal interne main → admin", () => abonnement.executer(cycle.signalArret), {
+  cycle.auDemarrage("internal channel main → admin", () => abonnement.executer(cycle.signalArret), {
     modes: ["admin"],
     arrierePlan: true,
   });

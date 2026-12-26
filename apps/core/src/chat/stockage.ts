@@ -22,8 +22,6 @@ import type { ChatSummaryRow } from "./rows-schema";
 
 const log = journal("chats");
 
-export const TITRE_PAR_DEFAUT = "Nouveau chat";
-
 /** A chat as the store reads it: columns typed, `messages` the decoded originals ("valeurs" mode), meta keys read for meaning. */
 export type StoredChat = {
   id: string;
@@ -61,7 +59,7 @@ async function purgerImages(base: Base, uid: number, ids: readonly string[]): Pr
   } catch (e) {
     log.warn(
       { err: e },
-      `[chats] images des conversations supprimées non effacées (user_id=${uid}, ${ids.length} conversation(s))`,
+      `[chats] images of the deleted chats not erased (user_id=${uid}, ${ids.length} chat(s))`,
     );
   }
 }
@@ -85,10 +83,7 @@ export async function apresSuppression(base: Base, uid: number, ids: readonly st
   try {
     await crochets.apresSuppression(uid, ids);
   } catch (e) {
-    log.warn(
-      { err: e },
-      `[chats] suite de suppression en échec (user_id=${uid}, ${ids.length} conversation(s))`,
-    );
+    log.warn({ err: e }, `[chats] deletion follow-up failed (user_id=${uid}, ${ids.length} chat(s))`);
   }
 }
 
@@ -502,20 +497,22 @@ export async function renameChat(x: Executeur, uid: number, chatId: string, titl
   return r.changes > 0;
 }
 
-/** `set_title_if_default` : titre posé seulement sur « Nouveau chat », vide ou le titre `provisoire` du tour (un renommage l'emporte), sans toucher à `updated_at`. */
+/** Title set only over an empty one or the turn's `provisional` one (a rename wins), `updated_at` left alone. */
 export async function setTitleIfDefault(
   x: Executeur,
   uid: number,
   chatId: string,
   title: string,
-  provisoire = "",
+  provisional = "",
 ): Promise<boolean> {
-  const titre = storedTitle(title);
-  if (!titre || titre === TITRE_PAR_DEFAUT) return false;
-  const r = await x.run(
-    "UPDATE chats SET title=? WHERE id=? AND user_id=? AND (title='' OR title='Nouveau chat' OR title=?)",
-    [titre, chatId, uid, storedTitle(provisoire) || TITRE_PAR_DEFAUT],
-  );
+  const stored = storedTitle(title);
+  if (!stored) return false;
+  const r = await x.run("UPDATE chats SET title=? WHERE id=? AND user_id=? AND (title='' OR title=?)", [
+    stored,
+    chatId,
+    uid,
+    storedTitle(provisional),
+  ]);
   return r.changes > 0;
 }
 

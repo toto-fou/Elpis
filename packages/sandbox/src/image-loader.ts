@@ -83,13 +83,13 @@ async function isImageLoaded(image: string): Promise<boolean> {
 async function dockerLoad(archive: string, image: string): Promise<[boolean, string]> {
   journalDe("sandbox").info(`[image-loader] docker load -i ${archive} ...`);
   const r = await callDocker(["load", "-i", archive], loadSettings.loadMs);
-  if (r.timedOut) return [false, `Timeout (>5min) sur docker load ${archive}`];
+  if (r.timedOut) return [false, `docker load ${archive} timed out (> 5 min)`];
   if (r.code !== 0)
-    return [false, `docker load échec : ${safeSlice(decoderRemplace(r.error).trim(), 0, 500)}`];
+    return [false, `docker load failed: ${safeSlice(decoderRemplace(r.error).trim(), 0, 500)}`];
   if (!(await isImageLoaded(image)))
     return [
       false,
-      `docker load OK mais l'image '${image}' n'est pas listée. L'archive contient-elle bien cette image ?`,
+      `docker load OK but image '${image}' is not listed. Does the archive really contain this image?`,
     ];
   return [true, safeSlice(decoderRemplace(r.output).trim(), 0, 300)];
 }
@@ -101,8 +101,8 @@ async function loadInBackground(archive: string, image: string): Promise<void> {
   try {
     [ok, message] = await dockerLoad(archive, image);
   } catch (e) {
-    [ok, message] = [false, `Exception pendant docker load : ${String(e)}`];
-    journalDe("sandbox").error(`[image-loader] docker load a levé : ${String(e)}`);
+    [ok, message] = [false, `Exception during docker load: ${String(e)}`];
+    journalDe("sandbox").error(`[image-loader] docker load threw: ${String(e)}`);
   }
   current = loadState({
     status: ok ? "loaded" : "error",
@@ -111,10 +111,10 @@ async function loadInBackground(archive: string, image: string): Promise<void> {
     started_at: startedAt,
     finished_at: now(),
     error: ok ? null : message,
-    progress_msg: ok ? "Image chargée" : "Échec du chargement",
+    progress_msg: ok ? "Image loaded" : "Loading failed",
   });
-  if (ok) journalDe("sandbox").info(`[image-loader] ✓ ${image} chargée`);
-  else journalDe("sandbox").error(`[image-loader] ✗ ${image} : ${message}`);
+  if (ok) journalDe("sandbox").info(`[image-loader] ✓ ${image} loaded`);
+  else journalDe("sandbox").error(`[image-loader] ✗ ${image}: ${message}`);
 }
 
 /** Process-wide exclusion queue. */
@@ -163,13 +163,14 @@ export async function ensureImageLoaded(
   if (current.status === "loading" && current.image === image) {
     if (current.started_at && now() - current.started_at > loadSettings.staleS) {
       journalDe("sandbox").error(
-        `[image-loader] LOADING périmé (${Math.round(now() - current.started_at)}s) pour ${image} — requalifié en ERROR, nouvel essai`,
+        `[image-loader] outdated LOADING (${Math.round(now() - current.started_at)}s) for ${image}: ` +
+          "turned into ERROR, new attempt",
       );
       current = loadState({
         status: "error",
         image,
-        error: "Chargement interrompu (tâche morte) — nouvel essai en cours.",
-        progress_msg: "Échec",
+        error: "Loading interrupted (dead task): new attempt in progress.",
+        progress_msg: "Failed",
       });
     } else {
       if (blocking) await awaitPending(options.signal);
@@ -180,7 +181,7 @@ export async function ensureImageLoaded(
     if (current.status === "loaded" && current.image === image) return false;
     if (current.status === "loading" && current.image === image) return false;
     if (await isImageLoaded(image)) {
-      current = loadState({ status: "loaded", image, progress_msg: "Image déjà présente" });
+      current = loadState({ status: "loaded", image, progress_msg: "Image already present" });
       return false;
     }
     const archive = findImageArchive(image);
@@ -189,13 +190,12 @@ export async function ensureImageLoaded(
         status: "not_found",
         image,
         error:
-          "Archive de l'image introuvable. Cherché dans :\n" +
-          candidateTarPaths(image)
+          `Image archive not found. Searched in:\n${candidateTarPaths(image)
             .map((p) => `  • ${p}`)
-            .join("\n") +
-          "\n\nBuild l'image avec deploy/docker/sandbox/build_offline.sh " +
-          "et place le .tar.gz à l'un de ces emplacements.",
-        progress_msg: "Archive introuvable",
+            .join("\n")}\n\nBuild ` +
+          "the image with deploy/docker/sandbox/build_offline.sh and put the .tar.gz in one of these " +
+          "places.",
+        progress_msg: "Archive not found",
       });
       return false;
     }
@@ -204,7 +204,7 @@ export async function ensureImageLoaded(
       image,
       archive_path: archive,
       started_at: now(),
-      progress_msg: `Chargement de l'image (${Math.floor(statSync(archive).size / (1024 * 1024))} MB)…`,
+      progress_msg: `Loading the image (${Math.floor(statSync(archive).size / (1024 * 1024))} MB)…`,
     });
     pending = loadInBackground(archive, image);
     return true;

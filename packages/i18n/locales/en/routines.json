@@ -115,7 +115,7 @@
     "response_copied": "Response copied",
     "editor_unavailable": "Editor unavailable",
     "open_failed": "Could not open the file",
-    "wait_cancelled": "Queued run cancelled"
+    "wait_cancelled": "Queued run canceled"
   },
   "page": {
     "region": "Routine management",
@@ -301,5 +301,24 @@
   "editor": {
     "delete_confirm": "Click again to delete",
     "create_paused": "Create paused"
+  },
+  "reason": {
+    "account_not_found": "Account not found",
+    "account_recheck": "Sign-in needed",
+    "account_suspended": "Account suspended",
+    "already_active": "A run of this routine is already running or waiting",
+    "chain_depth": "Too many routines chained",
+    "deleted": "Routine deleted before it started",
+    "disabled": "Routine turned off before it started",
+    "engine_not_allowed": "Server not allowed for this account",
+    "engine_unavailable": "Server unavailable",
+    "engine_unreachable": "The model could not be reached when the routine was due",
+    "interrupted": "Generation interrupted, partial answer kept",
+    "no_slot": "No free slot: all the simultaneous runs of the account are busy",
+    "not_allowed": "Routines are not enabled for this account: ask your administrator",
+    "process_stopped": "Interrupted: the server stopped",
+    "settings_unreadable": "Account settings unreadable",
+    "slot_timeout": "No slot was free within the waiting time",
+    "stopped_by_server": "Stopped by the server"
   }
 }

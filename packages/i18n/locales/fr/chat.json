@@ -719,7 +719,6 @@
     "restore_unconfirmed": "Restauration non confirmée : vérifiez la liste ou demandez à votre administrateur.",
     "archived_named": "« {{title}} » archivée",
     "archived": "Conversation archivée",
-    "undo": "Annuler",
     "archive_failed": "Archivage impossible",
     "archive_unconfirmed": "Archivage non confirmé : vérifiez la liste ou demandez à votre administrateur.",
     "rename_failed": "Renommage impossible",
@@ -800,7 +799,6 @@
       "write_failed": "L'écriture a échoué.",
       "notes_one": "{{count}} note",
       "notes_other": "{{count}} notes",
-      "undo": "Annuler",
       "manage": "Gérer la mémoire",
       "notes_many": "{{count}} notes"
     },
@@ -992,7 +990,8 @@
       "count_one": "{{count}} tâche",
       "count_other": "{{count}} tâches",
       "count_many": "{{count}} tâches"
-    }
+    },
+    "interrupted_marker": "génération interrompue"
   },
   "tools": {
     "card": {
@@ -1305,7 +1304,8 @@
       "gain_too_small": "Trop peu à compacter — reportée",
       "persist_failed": "Échec d'enregistrement — réessayez",
       "llm_error": "Erreur du modèle de compaction",
-      "exception": "Erreur interne — annulée"
+      "exception": "Erreur interne — annulée",
+      "interrupted": "Interrompue"
     },
     "metrics": {
       "cache_title": "Entrée : {{input}} jetons, dont {{cache}} relus du cache et {{useful}} utiles (calculés)",
@@ -1336,7 +1336,6 @@
       "prefill_cache": "Prefill… {{pct}} % · cache {{cache}} %",
       "thinking": "Réflexion…",
       "connecting": "Connexion aux outils…",
-      "waiting": "En attente…",
       "generating": "Génération en cours…",
       "tool_call": "Appel d'outil…",
       "tool_call_named": "Appel d'outil · {{name}}…",
@@ -1471,7 +1470,9 @@
     "zoom_reset": "Réinitialiser",
     "zoom_reset_label": "Réinitialiser le zoom",
     "zoomed_diagram": "Diagramme agrandi",
-    "export_title": "Chat Export"
+    "export_title": "Chat Export",
+    "external_image_from": "image externe ({{host}})",
+    "external_image_link": "image externe (lien)"
   },
   "charts": {
     "not_rendered": "Graphique non rendu",

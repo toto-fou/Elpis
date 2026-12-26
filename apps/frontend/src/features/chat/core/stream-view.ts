@@ -319,14 +319,13 @@ export function createStreamView(c: ChatCore) {
     l.patch(turn.idx, { _toolImageProgress: null });
   }
 
-  function onStatus(turn: Turn): void {
+  function onMode(turn: Turn): void {
     e.isThinking.value = true;
-    e.statusText.value = turn.data.text || "";
     if (turn.idx < 0) return;
-    const st = turn.data.text || "";
-    if (!st || st === "Réflexion...") return;
+    const kind = turn.data["phase"] === "tools" ? "connect" : "think";
+    const line = t(kind === "connect" ? "chat:core.status.connecting" : "chat:core.status.thinking");
     const cur = l.getStreamMsgs()[turn.idx];
-    if (cur && cur._statusLine !== st) l.patch(turn.idx, { _statusLine: st, _statusKind: undefined });
+    if (cur && cur._statusLine !== line) l.patch(turn.idx, { _statusLine: line, _statusKind: kind });
   }
 
   function onThinkingContent(turn: Turn): void {
@@ -1155,8 +1154,8 @@ export function createStreamView(c: ChatCore) {
     if (!d.text) return;
     const alert = d.type === "warning";
     const opts: ToastOptions = { duration: alert ? 12000 : 7000 };
-    if (alert && r.currentChatId.value && /contexte/i.test(d.text)) {
-      opts.actionLabel = "Compacter";
+    if (alert && r.currentChatId.value && d["compact"]) {
+      opts.actionLabel = t("chat:page.context_alert.compact");
       opts.onAction = () => void l.manualCompress();
     }
     turn.toast(d.text, alert ? "warning" : "info", opts);
@@ -1226,9 +1225,8 @@ export function createStreamView(c: ChatCore) {
         return onImage(turn);
       case "image_error":
         return onImageError(turn);
-      case "thinking":
       case "mode":
-        return onStatus(turn);
+        return onMode(turn);
       case "thinking_content":
         return onThinkingContent(turn);
       case "final":

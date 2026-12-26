@@ -10,6 +10,7 @@ import { focusFirst, navigateMenu } from "../../../features/chat/page/menu-keybo
 import { useProjects } from "../../../features/projects/projects";
 import { followSlidePanels } from "../../../features/common/glide";
 import { t } from "../../../platform/i18n";
+import { chatTitle } from "../../../utils/chat-title";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 import ChatMenu from "./ChatMenu.vue";
 
@@ -111,7 +112,7 @@ function onKey(e: KeyboardEvent): void {
             ent.titleFlash ? 'elpis-title-flash' : '',
           ]"
           @dblclick="ent.startChatTitleEdit"
-          >{{ ent.currentChatTitle }}</span
+          >{{ ent.currentChatId ? chatTitle(ent.currentChatTitle) : "" }}</span
         >
       </div>
 

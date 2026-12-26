@@ -77,7 +77,7 @@ export async function refreshModelsEverywhere(): Promise<void> {
   try {
     await relais();
   } catch (e) {
-    log.debug(`diffusion inter-process impossible : ${String(e)}`);
+    log.debug(`inter-process broadcast impossible: ${String(e)}`);
   }
 }
 

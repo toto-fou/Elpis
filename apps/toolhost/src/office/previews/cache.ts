@@ -42,7 +42,7 @@ export function cacheRoot(): string {
     st = lstatSync(root);
   } catch (e) {
     log.warn(`[office] cache ${root} cannot be used: ${(e as Error).message}`);
-    throw new PreviewError("failed", 500, "Cache d'aperçu indisponible");
+    throw new PreviewError("failed", 500, "Preview cache unavailable");
   }
   const isMine = st.isDirectory() && st.uid === process.geteuid?.();
   if (isMine && st.mode & 0o7077) {
@@ -50,12 +50,12 @@ export function cacheRoot(): string {
       chmodSync(root, 0o700);
       st = lstatSync(root);
     } catch {
-      throw new PreviewError("failed", 500, "Cache d'aperçu non sûr");
+      throw new PreviewError("failed", 500, "Unsafe preview cache");
     }
   }
   if (!isMine || st.mode & 0o077) {
     log.warn(`[office] cache ${root} refused: it must be a folder of this account, closed to the others`);
-    throw new PreviewError("failed", 500, "Cache d'aperçu non sûr");
+    throw new PreviewError("failed", 500, "Unsafe preview cache");
   }
   return root;
 }
@@ -63,7 +63,7 @@ export function cacheRoot(): string {
 /** The previews of an account: `<root>/u/<account folder>`. */
 export function userCacheDir(userDir: string): string {
   if (!userDir || userDir.includes("/") || userDir === "." || userDir === "..")
-    throw new PreviewError("failed", 500, "Utilisateur invalide");
+    throw new PreviewError("failed", 500, "Invalid user");
   const d = path.join(cacheRoot(), "u", userDir);
   mkdirSync(d, { recursive: true, mode: 0o700 });
   return d;
@@ -71,7 +71,7 @@ export function userCacheDir(userDir: string): string {
 
 /** Folder of a key (forged key: 400). */
 export function keyDir(userDir: string, key: string): string {
-  if (!KEY_RE.test(key || "")) throw new PreviewError("invalid", 400, "Clé d'aperçu invalide");
+  if (!KEY_RE.test(key || "")) throw new PreviewError("invalid", 400, "Invalid preview key");
   return path.join(userCacheDir(userDir), key);
 }
 

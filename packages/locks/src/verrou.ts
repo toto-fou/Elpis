@@ -100,7 +100,7 @@ function decrire(e: unknown): string {
 /** Les registres de prises sont par fil : un fil de travail jugerait périmées les prises du fil principal (règle 2). */
 function exigerFilPrincipal(): void {
   if (!isMainThread)
-    throw new Error("@elpis/locks : verrous de fichiers réservés au fil principal du processus");
+    throw new Error("@elpis/locks: file locks are reserved for the main thread of the process");
 }
 
 export function definirProcessus(nom: string | null | undefined): void {
@@ -330,7 +330,7 @@ function* supprimerP(chemin: string): Proc<void> {
   } catch (e) {
     if (codeErreur(e) === "ENOENT") return;
     if (!estErreurSysteme(e)) throw e;
-    log().warn(`${chemin} non supprimé : ${decrire(e)}`);
+    log().warn(`${chemin} not deleted: ${decrire(e)}`);
   }
 }
 
@@ -413,20 +413,20 @@ function* effacerSiP(chemin: string, ident: [bigint, bigint], annexe: boolean): 
 /** Règles de péremption de la spec v1.1 (PID, redémarrage, âge du mtime, contenu illisible). */
 function raisonPerime(e: EtatFichier, peremptionMs: number, fixe = false): string | null {
   const ageMs = Date.now() - Number(e.mtimeNs) / 1e6;
-  if (e.interdit) return ageMs > peremptionMs ? "illisible pour ce compte et trop ancien" : null;
+  if (e.interdit) return ageMs > peremptionMs ? "unreadable for this account and too old" : null;
   const c = e.contenu;
   if (c === null) {
     const vu = illisibleDepuis(`${e.dev}:${e.ino}:${e.mtimeNs}`);
     const limite = reglages.illisibleMs;
-    return ageMs > limite || performance.now() - vu > limite ? "contenu illisible" : null;
+    return ageMs > limite || performance.now() - vu > limite ? "unreadable content" : null;
   }
   const limiteMs = fixe ? peremptionMs : Math.max(peremptionMs, c.peremption || 0);
   const [hote, boot, nspid] = identiteMachine();
   if (c.hote === hote) {
-    if (boot && c.boot && c.boot !== boot) return "pris avant le redémarrage de la machine";
+    if (boot && c.boot && c.boot !== boot) return "taken before the machine restarted";
     if ((c.boot === undefined || c.boot === boot) && (c.nspid === undefined || c.nspid === nspid)) {
       if (c.pid === process.pid) {
-        if (!etat.debutsTenus.has(c.debut)) return "pris par un processus précédent de même PID";
+        if (!etat.debutsTenus.has(c.debut)) return "taken by an earlier process with the same PID";
       } else if (!pidVivant(c.pid)) {
         return `pid ${c.pid} absent`;
       }
@@ -434,7 +434,7 @@ function raisonPerime(e: EtatFichier, peremptionMs: number, fixe = false): strin
   }
   if (ageMs > limiteMs) {
     const proc = c.proc ?? "None";
-    return `inchangé depuis plus de ${fixedText(limiteMs / 1000, 0)} s (${proc}, pid ${c.pid}, ${c.hote})`;
+    return `unchanged for over ${fixedText(limiteMs / 1000, 0)} s (${proc}, pid ${c.pid}, ${c.hote})`;
   }
   return null;
 }
@@ -499,11 +499,11 @@ export class Reprise {
     try {
       const e = yield* lireVerrouP(this.chemin);
       if (e !== null && e.brut.equals(this.octets)) yield* supprimerP(this.chemin);
-      else log().warn(`${this.chemin} : reprise cassée par un autre processus avant d'être rendue`);
+      else log().warn(`${this.chemin}: takeover broken by another process before being released`);
     } catch (e) {
       if (!estErreurSysteme(e)) throw e;
       const dans = fixedText(reglages.reprisePeremptionMs / 1000, 0);
-      log().warn(`${this.chemin} non rendue (${decrire(e)}) : périmée dans ${dans} s`);
+      log().warn(`${this.chemin} not released (${decrire(e)}): expires in ${dans} s`);
     } finally {
       libererDebut(this.debut);
     }
@@ -540,7 +540,7 @@ export class Reprise {
           if (!estErreurSysteme(y)) throw y;
         }
       }
-      log().warn(`${this.chemin} : reprise vivante déplacée par erreur, non remise`);
+      log().warn(`${this.chemin}: live takeover moved by mistake, not put back`);
     }
     yield* supprimerP(deplace);
   }
@@ -638,7 +638,7 @@ export class VerrouFichier {
 
   /** Prise SYNCHRONE (attente bloquante), réservée au code synchrone d'initialisation : secret de session, clé de chiffrement. */
   acquerirSync(): void {
-    if (this.battement) throw new Error("@elpis/locks : le battement exige la prise asynchrone");
+    if (this.battement) throw new Error("@elpis/locks: the heartbeat requires the asynchronous acquisition");
     const debut = performance.now();
     let attente = ATTENTE_MIN_MS;
     let signale = false;
@@ -661,7 +661,7 @@ export class VerrouFichier {
   }
 
   private *essayerP(): Proc<boolean> {
-    if (this.prise !== null) throw new Error(`verrou ${this.chemin} déjà tenu par cette instance`);
+    if (this.prise !== null) throw new Error(`lock ${this.chemin} already held by this instance`);
     for (let i = 0; i < ESSAIS; i++) {
       if (yield* this.prendreP()) return true;
       const e = yield* lireVerrouP(this.chemin);
@@ -701,8 +701,8 @@ export class VerrouFichier {
     };
     const supprime = yield* sousRepriseP(chemin, this.processus, (reprise) => bloc(decision(reprise)));
     if (!supprime) return;
-    if (e.contenu === null) log().debug(`${this.chemin} périmé repris : ${raison}`);
-    else log().info(`${this.chemin} périmé repris : ${raison}`);
+    if (e.contenu === null) log().debug(`stale lock ${this.chemin} taken over: ${raison}`);
+    else log().info(`stale lock ${this.chemin} taken over: ${raison}`);
   }
 
   private detacher(): Prise | null {
@@ -722,15 +722,15 @@ export class VerrouFichier {
         const e = yield* lireVerrouP(chemin);
         if (e === null || !e.brut.equals(prise.octets))
           log().warn(
-            `${chemin} repris par un autre processus avant d'être rendu (tenu au-delà de sa péremption ?)`,
+            `${chemin} taken over by another process before being released (held beyond its expiry?)`,
           );
         else if (yield* reprise.tenue()) yield* supprimerP(chemin);
-        else log().warn(`${chemin} non rendu : reprise cassée par un autre processus`);
+        else log().warn(`${chemin} not released: takeover broken by another process`);
       };
       yield* sousRepriseP(chemin, this.processus, (reprise) => bloc(decision(reprise)));
     } catch (e) {
       if (!estErreurSysteme(e)) throw e;
-      log().warn(`${chemin} non rendu : ${decrire(e)}`);
+      log().warn(`${chemin} not released: ${decrire(e)}`);
     } finally {
       libererDebut(prise.debut);
     }
@@ -746,7 +746,7 @@ export class VerrouFichier {
           .then(async (pris) => {
             if (pris) await this.rendre();
           })
-          .catch((e: unknown) => log().warn(`${this.chemin} : tentative annulée en échec (${decrire(e)})`))
+          .catch((e: unknown) => log().warn(`${this.chemin}: canceled attempt failed (${decrire(e)})`))
           .finally(() => {
             this.nettoyage = null;
           });
@@ -771,7 +771,7 @@ export class VerrouFichier {
     if (this.delaiMs === null) return null;
     const reste = this.delaiMs - (performance.now() - debut);
     if (reste <= 0)
-      throw new VerrouOccupe(`verrou ${this.chemin} occupé depuis ${fixedText(this.delaiMs / 1000, 1)} s`);
+      throw new VerrouOccupe(`lock ${this.chemin} busy for ${fixedText(this.delaiMs / 1000, 1)} s`);
     return reste;
   }
 
@@ -787,7 +787,7 @@ export class VerrouFichier {
     const proc = c?.proc ?? "?";
     const ecoule = fixedText((performance.now() - debut) / 1000, 0);
     log().warn(
-      `${this.chemin} attendu depuis ${ecoule} s : tenu par ${proc} (pid ${c?.pid ?? "?"}, ${c?.hote ?? "?"})`,
+      `waiting for ${this.chemin} for ${ecoule} s: held by ${proc} (pid ${c?.pid ?? "?"}, ${c?.hote ?? "?"})`,
     );
     return true;
   }

@@ -47,15 +47,15 @@ import {
   cibleDeRetour,
   ENTETES_RETOUR,
   enteteLiaison,
-  HOTE_NON_CANONIQUE,
   hoteNonCanonique,
-  pageRetour,
-  pageSimple,
+  returnPage,
+  trialDonePage,
 } from "./oidc/page";
 import { RefusOidc } from "./oidc/refus";
 import { lireReglagesAuth } from "./reglages";
 import type { Fournisseur } from "./reglages";
 import type { Famille } from "../routes";
+import { t } from "../language";
 import type { CoreModule } from "../core-module";
 import { oidcConfigurations } from "./oidc/configuration";
 import { accountsDeps } from "../accounts/routes";
@@ -78,11 +78,6 @@ const CORPS_DEPART_MAX = 4096;
 const CORPS_PREUVE_MAX = 4096;
 const STATE_MAX = 256;
 const DUREE_REJEU_S = 900;
-const PREUVE_PERIMEE =
-  "Cette demande n'est plus valable : reconnectez-vous ou demandez à votre administrateur.";
-const REFUS_DEBIT = "Trop de tentatives de connexion : réessayez dans quelques minutes.";
-const INDISPONIBLE =
-  "La connexion par le service d'identité est indisponible : demandez à votre administrateur.";
 const SANS_CACHE = { "cache-control": "no-store" } as const;
 const ENTETES_REFUS = { "cache-control": "no-store", "referrer-policy": "no-referrer" } as const;
 
@@ -124,10 +119,13 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
   }
 
   function limiter(ip: string): void {
-    const t = maintenant();
-    const attente = debit.attenteSsoS(cleAdresseExacte(ip), cleAdresse(ip), t);
-    if (attente > 0) throw new HttpError(429, REFUS_DEBIT, { "Retry-After": String(Math.ceil(attente)) });
-    debit.prendreSso(cleAdresseExacte(ip), cleAdresse(ip), t);
+    const now = maintenant();
+    const attente = debit.attenteSsoS(cleAdresseExacte(ip), cleAdresse(ip), now);
+    if (attente > 0)
+      throw new HttpError(429, t("server:sign_in.rate_limited"), {
+        "Retry-After": String(Math.ceil(attente)),
+      });
+    debit.prendreSso(cleAdresseExacte(ip), cleAdresse(ip), now);
   }
 
   async function depart(req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
@@ -136,7 +134,10 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
     const cible = corps.target;
     const publicUrl = lireReglagesAuth().public_url;
     if (hoteNonCanonique(req, publicUrl))
-      return rep.code(409).headers(ENTETES_REFUS).send({ detail: HOTE_NON_CANONIQUE, canonical: publicUrl });
+      return rep
+        .code(409)
+        .headers(ENTETES_REFUS)
+        .send({ detail: t("server:sign_in.public_address"), canonical: publicUrl });
     const ip = ipDuClient(req, dep.mandataires);
     limiter(ip);
     const secret = secretLiaisonOuNeuf(req.headers.cookie);
@@ -156,10 +157,10 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
       );
     } catch (e) {
       if (!(e instanceof RefusOidc)) throw e;
-      dep.journal.warn(`connexion SSO ${f.id} : départ impossible (${e.cause_})`);
-      throw new HttpError(503, INDISPONIBLE);
+      dep.journal.warn(`SSO sign-in ${f.id}: cannot start (${e.cause_})`);
+      throw new HttpError(503, t("server:sign_in.unavailable"));
     }
-    if (r === "plafond") throw new HttpError(429, REFUS_DEBIT, { "Retry-After": "60" });
+    if (r === "plafond") throw new HttpError(429, t("server:sign_in.rate_limited"), { "Retry-After": "60" });
     void rep.headers({ ...ENTETES_REFUS, "set-cookie": enteteLiaison(secret) });
     return { url: r.url };
   }
@@ -171,7 +172,7 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
   }
 
   const refusDuRetour = new RefusAgreges((raison, n) =>
-    dep.journal.warn(`connexion SSO refusée : ${raison} (${n} sur la dernière minute)`),
+    dep.journal.warn(`SSO sign-in refused: ${raison} (${n} in the last minute)`),
   );
 
   /** Refus d'un retour : référence aléatoire ; avant qu'un flux du navigateur soit retrouvé, journal et audit agrégés (le débit n'est pas audité), sinon cause réelle au journal et à l'audit. */
@@ -195,7 +196,7 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
         });
       return redirection();
     }
-    dep.journal.warn(`connexion SSO ${id} refusée (réf. ${ref}) : ${refus.cause_}`);
+    dep.journal.warn(`SSO sign-in ${id} refused (ref. ${ref}): ${refus.cause_}`);
     const username = refus.uid === null ? null : await nomDe(refus.uid);
     auditEvent({
       userId: refus.uid,
@@ -287,7 +288,7 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
           resultat = await resultatEssaiBlanc(base, f, verifie, t);
         } catch (e) {
           if (!(e instanceof RefusOidc)) throw e;
-          dep.journal.warn(`essai SSO ${id} : ${e.cause_}`);
+          dep.journal.warn(`SSO trial ${id}: ${e.cause_}`);
           resultat = resultatEssaiEchoue(e, t);
         }
         await base.ecriture(async (x) => {
@@ -307,10 +308,7 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
           },
         });
         if (resultat.ok && jetonPris) debit.rendreSso(exacte, cle, t);
-        return rep
-          .headers(ENTETES_RETOUR)
-          .type("text/html; charset=utf-8")
-          .send(pageSimple("L'essai est terminé : vous pouvez fermer cet onglet."));
+        return rep.headers(ENTETES_RETOUR).type("text/html; charset=utf-8").send(trialDonePage());
       }
       ouverte = await dep.configurations.ouvrir(f, publicUrl);
       const verifie = await verifierRetour(ouverte, f, { publicUrl, flux, state, requete, maintenant: t });
@@ -345,18 +343,18 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
         return rep
           .headers({ ...ENTETES_RETOUR, "set-cookie": enteteLiaison(secret) })
           .type("text/html; charset=utf-8")
-          .send(pageRetour("/?auth_link=1"));
+          .send(returnPage("/?auth_link=1"));
       }
       debit.rendreSso(exacte, cle, t);
       if (jetonPris) debit.rendreSso(exacte, cle, t);
       return rep
         .headers(ENTETES_RETOUR)
         .type("text/html; charset=utf-8")
-        .send(pageRetour(cibleDeRetour(publicUrl, flux.cible, flux.oauthNext)));
+        .send(returnPage(cibleDeRetour(publicUrl, flux.cible, flux.oauthNext)));
     } catch (e) {
       if (e instanceof HttpError) throw e;
       if (e instanceof RefusOidc) return refuser(req, rep, id, e, fluxLie);
-      dep.journal.error({ err: e }, `connexion SSO ${id} : erreur interne`);
+      dep.journal.error({ err: e }, `SSO sign-in ${id}: internal error`);
       return refuser(req, rep, id, new RefusOidc("failed", "internal"), fluxLie);
     } finally {
       await ouverte?.terminer();
@@ -366,7 +364,7 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
   const refusParAdresse = new RefusParAdresse();
   const vus = new JetonsVus();
   const refusAgreges = new RefusAgreges((raison, n) =>
-    dep.journal.warn(`déconnexion SSO refusée : ${raison} (${n} sur la dernière minute)`),
+    dep.journal.warn(`SSO logout refused: ${raison} (${n} in the last minute)`),
   );
 
   /** Déconnexion par canal arrière : jeton signé du fournisseur ; 200 sans corps s'il est valide, 400 sinon, jamais rien du jeton en retour. */
@@ -413,7 +411,7 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
       try {
         await dep.revoquer(c.uid, c.sid);
       } catch (e) {
-        dep.journal.warn({ err: e }, `déconnexion SSO ${f.id} : flux non fermés`);
+        dep.journal.warn({ err: e }, `SSO logout ${f.id}: streams not closed`);
       }
     }
     const parCompte = new Map<number, number>();
@@ -454,17 +452,20 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
     void rep.headers(ENTETES_REFUS);
     const { password: motDePasse } = parseBody(req, schemaCorpsPreuveLien);
     const secret = secretLiaisonDe(req.headers.cookie);
-    const t = maintenant();
-    const flux = secret === null ? null : await lireFluxPreuve(base, secret, t);
-    if (flux === null) throw new HttpError(409, PREUVE_PERIMEE);
+    const now = maintenant();
+    const flux = secret === null ? null : await lireFluxPreuve(base, secret, now);
+    if (flux === null) throw new HttpError(409, t("server:sign_in.request_expired"));
     const [f] = await fournisseursActifs(base, cookieSecure, flux.providerId);
-    if (f === undefined) throw new HttpError(409, PREUVE_PERIMEE);
+    if (f === undefined) throw new HttpError(409, t("server:sign_in.request_expired"));
     const ip = ipDuClient(req, dep.mandataires);
     limiter(ip);
     const cle = cleAdresse(ip);
-    const attente = debit.attenteS(flux.username, cle, t);
-    if (attente > 0) throw new HttpError(429, REFUS_DEBIT, { "Retry-After": String(Math.ceil(attente)) });
-    const essai = debit.prendre(flux.username, cle, t);
+    const attente = debit.attenteS(flux.username, cle, now);
+    if (attente > 0)
+      throw new HttpError(429, t("server:sign_in.rate_limited"), {
+        "Retry-After": String(Math.ceil(attente)),
+      });
+    const essai = debit.prendre(flux.username, cle, now);
     const agent = entete(req, "user-agent") ?? null;
     const r = await prouverEtRattacher(connexion.provisionnement, {
       fournisseur: f,
@@ -495,7 +496,7 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
           raison: r.type === "refus" ? r.raison : r.type,
         },
       );
-      throw new HttpError(409, PREUVE_PERIMEE);
+      throw new HttpError(409, t("server:sign_in.request_expired"));
     }
     try {
       await ouvrirSessionOidc(connexion, {
@@ -517,13 +518,13 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
         if (essai.delaiMs > 0) await new Promise((fin) => setTimeout(fin, essai.delaiMs));
         throw new HttpError(401, "invalid credentials");
       }
-      dep.journal.error({ err: e }, "[auth] ouverture de session échouée après la preuve du titulaire");
+      dep.journal.error({ err: e }, "[auth] session opening failed after the holder's proof");
       auditerRefusPreuve(
         { fournisseur: f, profil: flux.profil, ip, userAgent: agent },
         { uid: r.uid, username: flux.username, action: "auth.login.denied", raison: "session_open_failed" },
       );
       debit.annulation(essai, maintenant());
-      throw new HttpError(409, PREUVE_PERIMEE);
+      throw new HttpError(409, t("server:sign_in.request_expired"));
     }
     debit.reussite(essai, maintenant());
     return { ok: true, next: cibleDeRetour(lireReglagesAuth().public_url, flux.cible, flux.oauthNext) };

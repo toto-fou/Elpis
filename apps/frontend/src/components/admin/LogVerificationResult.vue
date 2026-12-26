@@ -169,7 +169,7 @@ const TITLES: Record<string, TextKey> = {
           :class="tile.tint ? 'adm-stat--' + tile.tint : ''"
         >
           <div class="adm-stat__label">{{ t(tile.label) }}</div>
-          <div class="adm-stat__value tabular-nums">{{ tile.value }}</div>
+          <div class="adm-stat__value tabular-nums">{{ formatNumber(tile.value) }}</div>
         </div>
         <div class="adm-stat">
           <div class="adm-stat__label">{{ t("admin:security_log.verify.writers") }}</div>

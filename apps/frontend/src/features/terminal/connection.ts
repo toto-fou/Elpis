@@ -32,6 +32,11 @@ interface ConnectionOptions {
 
 const newShellMessage = (): string => "\r\n\x1b[33m── " + t("terminal:session.new_shell") + " ──\x1b[0m\r\n";
 const endMessage = (): string => "\r\n\x1b[90m" + t("terminal:session.ended_reconnecting") + "\x1b[0m\r\n";
+/** Notice of a sandbox filling up, or whose quota is exceeded (`closed`: the server ends the session). */
+export const quotaMessage = (percent: number, closed: boolean): string =>
+  closed
+    ? "\r\n\x1b[41;97m ⚠  " + t("terminal:session.quota_exceeded") + " \x1b[0m\r\n"
+    : "\r\n\x1b[43;30m ⚠  " + t("terminal:session.quota_warning", { percent }) + " \x1b[0m\r\n";
 
 /** Connection of one session; its timers and socket belong to an owner of the session generation. */
 export class TerminalConnection {
@@ -198,13 +203,15 @@ export class TerminalConnection {
           return;
         }
         if (!obj || typeof obj !== "object") return;
-        const message = obj as { type?: unknown; fresh_shell?: unknown };
+        const message = obj as { type?: unknown; fresh_shell?: unknown; percent?: unknown; closed?: unknown };
         if (message.type === "hello") {
           // New shell after a server recycle: scrollback intact but cwd and processes are gone.
           if (message.fresh_shell && this.seenShell) this.callbacks.write(newShellMessage());
           this.seenShell = true;
         } else if (message.type === "session_expired") {
           this.expired = true;
+        } else if (message.type === "quota") {
+          this.callbacks.write(quotaMessage(Number(message.percent), message.closed === true));
         } else if (message.type === "exit") {
           this.callbacks.write(endMessage());
           try {

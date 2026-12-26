@@ -390,7 +390,7 @@ export async function observeCore(username: string, target = "", o: OptionsObser
       erreurVision = r.erreur;
       if (vision.length > 0) memoPut(d, cle, { sig, vision, ts: maintenant(), cible: cible.name }, ttl, cap);
     }
-    if (vision.length === 0) erreurVision = erreurVision || "0 élément renvoyé";
+    if (vision.length === 0) erreurVision = erreurVision || "0 elements returned";
     else erreurVision = "";
   }
   let elements: unknown[] = mergeElements(a11y, vision);
@@ -418,13 +418,13 @@ export async function observeCore(username: string, target = "", o: OptionsObser
     note =
       "no detection endpoint configured and no accessibility tree — " +
       "set an endpoint in Admin → Vision & Desktop, or act by raw x,y";
-  else if (erreurVision) note = `annotation vision KO : ${erreurVision}`;
+  else if (erreurVision) note = `vision annotation failed: ${erreurVision}`;
   if (tronque) {
     const t = `${total} elements detected, ${elements.length} shown (most actionable) — narrow with prompt= or scroll`;
     note = note ? `${note} · ${t}` : t;
   }
   if (arbreTronque) {
-    const c = `arbre a11y tronqué à ${a11y.length} nœuds (plafond atteint) : des éléments profonds peuvent manquer`;
+    const c = `a11y tree truncated at ${a11y.length} nodes (cap reached): deep elements may be missing`;
     note = note ? `${note} · ${c}` : c;
   }
   return ok({
@@ -498,10 +498,10 @@ export async function readTextCore(
   if (!Array.isArray(g)) return g;
   const [png, w, h] = g;
   let boite: unknown[] | null = null;
-  let zone: unknown = "plein écran";
+  let zone: unknown = "full screen";
   if (Array.isArray(region) && region.length >= 4) {
     boite = region.slice(0, 4).map(floatPy);
-    zone = "zone fournie";
+    zone = "provided region";
   } else if (elementId) {
     const el = await resolveElement(username, cible.name, { element_id: elementId });
     if (veritePy(el) && Array.isArray(getPy(el, "box"))) {
@@ -534,7 +534,7 @@ export async function readTextCore(
     timeout: config.VISION_TIMEOUT_SEC,
   });
   if (lu.texte === null)
-    return err("read_failed", `lecture du texte KO : ${lu.erreur || "?"}`, {
+    return err("read_failed", `text read failed: ${lu.erreur || "?"}`, {
       fix: "check the vision endpoint (is the multimodal model reachable?)",
     });
   return ok({
@@ -681,19 +681,15 @@ export async function actCore(username: string, target: string, kw: Dict): Promi
   ) {
     const amb = await ambiguousQueryCandidates(username, cible.name, query);
     if (veritePy(amb))
-      return err(
-        "need_disambiguation",
-        `« ${strPy(query)} » correspond à ${(amb ?? []).length} éléments distincts`,
-        {
-          fix: "pass the exact element_id from a desktop_observe",
-          nextAction: `desktop_act(op="${op || "click"}", element_id="el_N")`,
-          candidates: (amb ?? []).slice(0, 8).map((e) => ({
-            id: getPy(e, "id"),
-            label: ou(ou(getPy(e, "label"), getPy(e, "name")), ""),
-            role: ou(getPy(e, "role"), ""),
-          })),
-        },
-      );
+      return err("need_disambiguation", `"${strPy(query)}" matches ${(amb ?? []).length} distinct elements`, {
+        fix: "pass the exact element_id from a desktop_observe",
+        nextAction: `desktop_act(op="${op || "click"}", element_id="el_N")`,
+        candidates: (amb ?? []).slice(0, 8).map((e) => ({
+          id: getPy(e, "id"),
+          label: ou(ou(getPy(e, "label"), getPy(e, "name")), ""),
+          role: ou(getPy(e, "role"), ""),
+        })),
+      });
   }
   let point: [number, number] | null = null;
   let resolu: unknown = null;
@@ -887,9 +883,8 @@ export async function actCore(username: string, target: string, kw: Dict): Promi
       poserCle(
         r,
         "fix",
-        "ce contrôle n'expose peut-être pas ce pattern — réessaie " +
-          'en clic simple op="click" sur son element_id, ou ' +
-          "desktop_observe puis cible par auto_id",
+        'this control may not expose that pattern - retry with a plain op="click" on its element_id, or ' +
+          "desktop_observe then target by auto_id",
       );
       poserCle(r, "next_action", "desktop_observe()");
     }
@@ -907,8 +902,8 @@ export async function actCore(username: string, target: string, kw: Dict): Promi
       (SEMANTIC_OPS.has(op) || (semanticClick && (op === "click" || op === "left_click")))
     )
       resultat["note"] =
-        "actionné en clic-coordonnées (pas de control pattern " +
-        "a11y sur cette cible — p.ex. Linux/AT-SPI ou élément vision)";
+        "performed as a coordinate click (no a11y control pattern on this target - e.g. Linux/AT-SPI or " +
+        "vision element)";
   }
   if (resoluPar) resultat["resolved_by"] = resoluPar;
   if (veritePy(settleMs) && floatPy(settleMs) > 0 && op !== "copy") {
@@ -941,14 +936,12 @@ export async function actCore(username: string, target: string, kw: Dict): Promi
   if (sigAvant && veritePy(resultat["sig"]) && hamHex(sigAvant, resultat["sig"]) === 0)
     return err(
       "type_no_effect",
-      "le texte a été émis mais l'écran n'a pas changé — la frappe n'a " +
-        "probablement pas atterri (zone de saisie non focalisée ou fenêtre " +
-        "en arrière-plan)",
+      "the text was sent but the screen did not change - the keystrokes probably did not land (input " +
+        "field not focused or window in the background)",
       {
         fix:
-          'clique d\'abord dans la zone de saisie (desktop_act op="click" ' +
-          'sur son element_id), ou cible le champ par op="set_value", ' +
-          "puis réessaie",
+          'first click into the input field (desktop_act op="click" on its element_id), or target the ' +
+          'field with op="set_value", then retry',
         nextAction: "desktop_observe()",
         target: cible.name,
         frame_token: resultat["frame_token"] ?? null,
@@ -1021,7 +1014,7 @@ export function resolveAppTarget(app: unknown, osName: string): [string, string]
   const cle = normAppName(brut);
   if (Object.hasOwn(ALIAS_WIN, cle)) {
     const canon = ALIAS_WIN[cle] ?? "";
-    return [canon, canon === brut ? "" : `« ${brut} » → ${canon}`];
+    return [canon, canon === brut ? "" : `"${brut}" → ${canon}`];
   }
   const bas = lowerPy(brut);
   const resolvable =
@@ -1030,7 +1023,7 @@ export function resolveAppTarget(app: unknown, osName: string): [string, string]
     brut.includes(":") ||
     EXT_LANCABLES.some((x) => bas.endsWith(x));
   if (resolvable || !brut) return [brut, ""];
-  return [`${brut}.exe`, `« ${brut} » → ${brut}.exe`];
+  return [`${brut}.exe`, `"${brut}" → ${brut}.exe`];
 }
 
 /** `launch_core` : lance un programme sur la cible et attend son initialisation (côté agent) ; fenêtre apparue + trame fraîche. */
@@ -1042,7 +1035,7 @@ export async function launchCore(
   const app = o.app ?? "";
   const cible = await resolveTarget(target, username);
   if (!cible) return noTargetErr();
-  if (!app) return err("need_app", "launch needs `app` (chemin/raccourci/uri)");
+  if (!app) return err("need_app", "launch needs `app` (path/shortcut/uri)");
   let resolue: string;
   try {
     [resolue] = resolveAppTarget(app, strPy(cible.os ?? ""));
@@ -1065,10 +1058,8 @@ export async function launchCore(
   if (veritePy(getPy(r, "error_detail"))) sortie["error_detail"] = r["error_detail"];
   if (sortie["found"] === false)
     sortie["hint"] =
-      `lancé mais aucune nouvelle fenêtre détectée dans ${to} ms — ` +
-      "l'appli est peut-être déjà ouverte ou son activation est " +
-      'lente ; confirme avec desktop_wait(kind="window_ready", ' +
-      "title_re=…) ou desktop_observe.";
+      `launched but no new window detected within ${to} ms - the app may already be open or slow to ` +
+      'activate; confirm with desktop_wait(kind="window_ready", title_re=…) or desktop_observe.';
   const g = await grab(cible);
   if (Array.isArray(g)) {
     const [png, w, h] = g;
@@ -1246,7 +1237,7 @@ export async function windowActionCore(
     if (!(e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError"))) throw e;
     hwnd = 0;
   }
-  if (!hwnd) return err("bad_window", "window_id (hwnd) requis — lister via desktop_windows");
+  if (!hwnd) return err("bad_window", "window_id (hwnd) required - list via desktop_windows");
   const geste = strPy(ou(action, "activate"));
   const r = await agentReq(cible, "/window_action", { action: geste, hwnd });
   if (veritePy(getPy(r, "error"))) return r;

@@ -103,7 +103,7 @@ async function analyser(q: FastifyRequest): Promise<Dict> {
     );
     if (p.delaiDepasse) throw new Error(`Command '${ruff}' timed out after 10 seconds`);
     const brut: unknown = JSON.parse(p.stdout.length ? p.stdout.toString("utf-8") : "[]");
-    if (!Array.isArray(brut)) throw new Error("diagnostics illisibles");
+    if (!Array.isArray(brut)) throw new Error("unreadable diagnostics");
     const diagnostics = parseRuffDiagnostics(brut).map((x) => ({
       row: x.location.row,
       col: x.location.column,
@@ -125,17 +125,16 @@ async function formater(q: FastifyRequest): Promise<Dict> {
   const code = d.content;
   const nom = d.filename || "file.py";
   if (!nom.endsWith(".py") && !nom.endsWith(".pyi"))
-    throw new HttpError(400, "Formatage disponible pour Python seulement");
+    throw new HttpError(400, "Formatting available for Python only");
   const octets = encodeUtf8Strict(code);
-  if (octets.length > FORMAT_MAX_BYTES)
-    throw new HttpError(413, "Fichier trop gros pour le formatage (2 Mo max)");
+  if (octets.length > FORMAT_MAX_BYTES) throw new HttpError(413, "File too large to format (2 MB max)");
   const ruff = trouverRuff();
-  if (ruff === null) throw new HttpError(501, "ruff absent du serveur");
+  if (ruff === null) throw new HttpError(501, "ruff missing from the server");
   const p = await executer([ruff, "format", "--stdin-filename", nomDe(nom), "-"], octets, 15);
-  if (p.delaiDepasse) throw new HttpError(504, "Formatage trop long");
+  if (p.delaiDepasse) throw new HttpError(504, "Formatting took too long");
   if (p.code !== 0) {
     const msg = new TextDecoder("utf-8").decode(p.stderr).trim();
-    const premiere = msg.split(/\r\n|\r|\n/u, 1)[0] || "Formatage impossible";
+    const premiere = msg.split(/\r\n|\r|\n/u, 1)[0] || "Formatting impossible";
     throw new HttpError(422, Array.from(premiere).slice(0, 300).join(""));
   }
   return { content: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(p.stdout) };

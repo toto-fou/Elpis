@@ -1,7 +1,7 @@
 {
   "meta": {
     "version": 1,
-    "note": "Textes/réglages de contexte LLM éditables à froid. Chargé une fois au boot par apps/core/src/context/config-contexte.ts. Convention: \"\"=>l'appelant garde son fallback (=texte actuel) ; {\"file\":\"x.md\"}=>charge un .md ; {\"inline\":\"...\"}=>texte inline ; clé absente=>fallback. Défauts = comportement ACTUEL (zéro changement tant que non édité), SAUF tool_gating.enabled (true : active seulement le kill-switch par outil tools.<nom>.enabled ; la map tool_gating.gated reste inerte).",
+    "note": "Texts and settings of the model's context, read once at start by apps/core/src/context/config-contexte.ts. A text: \"\" or no key keeps the built-in one, {\"file\": \"x.md\"} loads a file, {\"inline\": \"…\"} gives the text itself. The values shipped change nothing.",
     "wired": [
       "tool_gating",
       "tools.<name>.enabled (kill-switch)",
@@ -18,7 +18,7 @@
       "budgets"
     ],
     "roadmap_not_yet_wired": [],
-    "_status": "Externalisation 100% câblée (override-or-keep : défaut=texte actuel). ⚠ tool_gating.enabled=true ne câble QUE le kill-switch par outil (tools.<nom>.enabled) ; la map tool_gating.gated est INERTE — voir _WARNING_NOT_WIRED dans ce bloc. model_profiles.stop n'est pas câblé : aucune requête n'emporte de stop sequence.",
+    "_status": "tool_gating.enabled only turns on the per-tool switch (tools.<name>.enabled): see _WARNING_NOT_WIRED.",
     "not_wired": [
       "model_profiles.stop"
     ]
@@ -30,12 +30,12 @@
   },
   "tool_gating": {
     "enabled": true,
-    "_WARNING_NOT_WIRED": "⚠ 'gated' ci-dessous est INERTE : le gating par mots-clés n'est PAS câblé (décision assumée, cf. llm_core/_chat_with_tools.py:_gated_out). L'appelant ne passe jamais 'keywords_text', donc AUCUNE catégorie n'est masquée, quoi qu'on écrive ici. Raison : faire varier le set d'outils au fil des messages invaliderait le prefix-cache KV, pour un bénéfice déjà couvert par les toggles explicites du panneau Outils (persistés par chat). Un avertissement est émis au boot si cette map est non vide. Pour RETIRER un outil, utiliser tools.<nom>.enabled=false (câblé, lui). Les règles restent ici comme amorce d'un futur opt-in borné.",
-    "_comment": "Modèle SÛR 'drop-listed' : on ne masquerait QUE les catégories listées dans 'gated', et seulement si AUCUN de leurs mots-clés n'apparaît dans le dernier message user. Toute catégorie NON listée resterait TOUJOURS exposée. Catégories réelles du registre live (2026-08-08) : browser, chart, desktop, fs, git, memory, shell, skill, task. ('help' et 'firefox' n'existent pas / plus — 'firefox' était une entrée fantôme, les outils pw_* vivent dans la catégorie 'browser'.)",
+    "_WARNING_NOT_WIRED": "'gated' has no effect: hiding tools by keyword is not wired, on purpose, since a tool set that varies from one message to the next would defeat the prompt cache, and the Tools panel already turns tools off for each chat. A warning is logged at start when this map is not empty. To remove a tool: tools.<name>.enabled=false.",
+    "_comment": "Only the categories listed in 'gated' would be hidden, when none of their keywords is in the last user message. Categories: browser, chart, desktop, fs, git, memory, office, shell, skill, task.",
     "gated": {}
   },
   "tools": {
-    "_comment": "Override par outil (NOMS RÉELS du registre, ex: read_file, execute_shell, git_query, generate_chart, pw_act). 'enabled':false = kill-switch (retire l'outil, indépendant du gating). 'description':\"...\" remplace la docstring exposée au LLM (\"\" ou absent => docstring actuelle conservée). Exemples non-actifs ci-dessous.",
+    "_comment": "Per tool, under its real name (read_file, execute_shell, git_query, generate_chart, pw_act…): 'enabled': false removes it, 'description': \"…\" replaces the description the model reads.",
     "read_file": {
       "enabled": true
     },
@@ -45,49 +45,49 @@
   },
   "system_prompt": {
     "file": "apps/core/systems/CHATBOT_SYSTEM.md",
-    "_comment": "Déjà externalisé (config.py). Listé pour le comptage de budget au boot. Réécriture = éditer le .md."
+    "_comment": "To rewrite the prompt, edit the .md file."
   },
   "assembly": {
     "separator": "",
-    "_comment": "\"\" => séparateur '\\n\\n---\\n\\n' actuel (_system_prompts.py). Mettre une valeur pour le changer."
+    "_comment": "\"\" keeps the separator '\\n\\n---\\n\\n'."
   },
   "skills": {
     "header": "",
-    "_comment": "\"\" => _SKILLS_HEADER actuel (_system_prompts.py:61). Index gardé en mode exhaustif (décision produit : on garde le mappage)."
+    "_comment": "\"\" keeps the built-in header of the skill index."
   },
   "memory": {
     "header_template": "",
-    "_comment": "\"\" => en-tête actuel AVEC télémétrie '## {label} ({chars}/{limit} chars · {pct}%)'. Mettre '## {label}' retire la télémétrie de quota vue par le modèle (non câblé ici, P2)."
+    "_comment": "\"\" keeps the built-in header, with the size of the memory: '## {label} ({chars}/{limit} chars · {pct}%)'."
   },
   "compression": {
     "system_prompt": {
       "file": "apps/core/systems/COMPRESSOR_SYSTEM.md"
     },
     "reinjection_note": "",
-    "_comment_note": "\"\" => note FR actuelle après le résumé (conversation_compressor.py). Placeholder {n}=nb de tours. Cible EN recommandée: 'Compressed memory of {n} earlier turns (authoritative). The most recent messages follow.'"
+    "_comment_note": "\"\" keeps the built-in note after the summary. Placeholder: {n}, the number of turns."
   },
   "context": {
     "sandbox_prefix": "",
-    "_comment_prefix": "\"\" => préfixe <runtime_context> actuel (_chat_with_tools.py). Placeholder {root}=username sandbox. Mettre un texte (ou {file}) pour le remplacer.",
+    "_comment_prefix": "\"\" keeps the built-in <runtime_context> prefix. Placeholder: {root}, the account's sandbox name.",
     "compact_retry": "",
-    "_comment_compact": "\"\" => message 'relance compacte' FR actuel (_chat_with_tools.py)."
+    "_comment_compact": "\"\" keeps the built-in message of the compact retry."
   },
   "vision": {
     "image_caption": "",
-    "_comment": "\"\" => légende FR actuelle de la capture (_chat_with_tools.py). Mettre un texte pour la remplacer/raccourcir/traduire."
+    "_comment": "\"\" keeps the built-in caption of a screenshot."
   },
   "result_formatting": {
     "fallback_wrapper": "",
-    "_comment": "\"\" => wrapper actuel 'Result {tool}: {result}' (chemin non-natif, role:system). Placeholders {tool} {result}."
+    "_comment": "\"\" keeps 'Result {tool}: {result}', for models without native tool calls. Placeholders: {tool}, {result}."
   },
   "model_profiles": {
     "default": {
       "stop": [],
-      "_comment": "stop=[] => aucune stop sequence n'est envoyee. ⚠ AUDIT 2026-08-23 : ce reglage est INERTE — ses deux seuls lecteurs (run_chat_with_forced_tool / run_chat_with_open_tools) etaient du code mort, supprime. Pour le rebrancher, le point d'envoi reel est providers/llamacpp.build_llama_payload."
+      "_comment": "No effect: no stop sequence is sent."
     },
-    "_comment": "stop=[] => stop sequences historiques (_chat_classic.py:_DEFAULT_STOP_SEQUENCES_TUPLE). Liste non vide => remplace (override-or-keep). Câblé."
+    "_comment": "Not wired: see meta.not_wired."
   },
   "errors": {
-    "_comment": "Catalogue d'erreurs éditable à froid. Clé = code d'erreur (cf err(code,...) dans tools/_toolkit.py). Chaque entrée {message?, fix?} surcharge le wording de TOUTES les occurrences de ce code. Vide => messages d'origine. Exemple (désactivé, décommenter pour activer): \"path_outside_sandbox\": {\"message\": \"...\", \"fix\": \"...\"}."
+    "_comment": "Wording of the tool errors, by code: {message?, fix?} replaces that of every error with this code. Example: \"path_outside_sandbox\": {\"message\": \"…\", \"fix\": \"…\"}."
   }
 }

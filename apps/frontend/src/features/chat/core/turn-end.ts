@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/turn-end.ts — closing a stopped or failed turn: running steps stopped (duration frozen), sub-agents cancelled (except background ones), turn budget removed. */
+import { t } from "../../../platform/i18n";
 import type { TranscriptEntry, ChatStep, TaskRun, ChatMessageData, SubAgentTool } from "./types.ts";
 
 const STEP_STOPPED = "stopped";
 
 function stopStep(s: ChatStep, now: number): ChatStep {
-  if (s._kind === "compression") return { ...s, status: "skipped", progress: 0, reasonLabel: "Interrompue" };
+  if (s._kind === "compression")
+    return { ...s, status: "skipped", progress: 0, reasonLabel: t("chat:core.compaction_skip.interrupted") };
   const ms = typeof s.startedAt === "number" ? Math.max(0, now - s.startedAt) : s.durationMs;
   const { progressInfo: _p, ...rest } = s;
   return { ...rest, status: STEP_STOPPED, ...(typeof ms === "number" ? { durationMs: ms } : {}) };

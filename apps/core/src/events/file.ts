@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/file.ts — file bornée d'un abonné, comme `asyncio.Queue` : dépôt immédiat, retrait avec délai ou abandon. */
 
-export const DELAI: unique symbol = Symbol("délai");
+export const DELAI: unique symbol = Symbol("timeout");
 export const ABANDON: unique symbol = Symbol("abandon");
 
 export class FileAttente<T> {

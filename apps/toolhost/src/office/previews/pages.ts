@@ -15,10 +15,10 @@ const WAITED_MS = 80_000;
 
 /** What the interface says of a refusal of the engine, by its code. */
 const REFUSALS: Readonly<Record<string, readonly [code: string, status: number, message: string]>> = {
-  bad_file: ["invalid", 422, "Fichier illisible"],
-  too_large: ["too_large", 413, "Aperçu trop lourd"],
-  timeout: ["timeout", 504, "Conversion trop longue (délai dépassé)"],
-  fonts_missing: ["fonts_missing", 503, "Polices des aperçus absentes du serveur"],
+  bad_file: ["invalid", 422, "Unreadable file"],
+  too_large: ["too_large", 413, "Preview too heavy"],
+  timeout: ["timeout", 504, "Conversion took too long (timed out)"],
+  fonts_missing: ["fonts_missing", 503, "Preview fonts missing from the server"],
 };
 
 interface DrawnPages {
@@ -40,8 +40,8 @@ export async function drawPages(file: Uint8Array, account: string): Promise<Draw
     log.info(`[office] ${count} pages drawn in ${Math.round(performance.now() - start)} ms`);
     return { pdf: bytes as Uint8Array, count, truncated: answer["cut"] === true };
   } catch (error) {
-    if (signal.aborted) throw new PreviewError("timeout", 503, "Serveur occupé, réessayez dans un instant");
+    if (signal.aborted) throw new PreviewError("timeout", 503, "Server busy, try again in a moment");
     if (!(error instanceof OfficeError)) throw error;
-    throw new PreviewError(...(REFUSALS[error.code] ?? (["failed", 500, "Conversion échouée"] as const)));
+    throw new PreviewError(...(REFUSALS[error.code] ?? (["failed", 500, "Conversion failed"] as const)));
   }
 }

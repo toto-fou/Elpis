@@ -16,6 +16,7 @@ import { autoritesTls } from "@elpis/http";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
+import { t } from "../language";
 import { decoderRemplacement } from "../bureau";
 import {
   AGENT_UTILISATEUR,
@@ -27,6 +28,7 @@ import {
 } from "../llm/client-http";
 import { journal } from "../journal";
 import { audioCtxPour } from "./audio";
+import { spokenLanguage } from "./config";
 import type { SttConfig, TtsConfig } from "./config";
 import {
   parseChatText,
@@ -76,7 +78,7 @@ export function delaiStt(timeoutSec: number, dureeMs: number): number {
 /** `_url` : base ou route complète, `/v1` jamais doublé ; adresse vide = fonction désactivée. */
 export function urlMoteur(base: string | null | undefined, suffixe: string): string {
   const b = trimEndChars(base ?? "", "/");
-  if (!b) throw new VoiceDesactive("Aucune adresse configurée pour le moteur vocal.");
+  if (!b) throw new VoiceDesactive("No address configured for the voice engine.");
   if (b.endsWith(suffixe)) return b;
   if (suffixe.startsWith("/v1/") && b.endsWith("/v1")) return b + suffixe.slice(3);
   return b + suffixe;
@@ -136,12 +138,12 @@ export function detailHttp(r: ReponseHttp): string {
 
 /** `_message_http` : ce que veut dire un code du moteur, et le geste qui le corrige. */
 export function messageHttp(code: number): string {
-  if (code === 401 || code === 403) return "Jeton refusé par le moteur vocal : vérifiez le jeton.";
+  if (code === 401 || code === 403) return "Token refused by the voice engine: check the token.";
   if (code === 404 || code === 405)
-    return "Chemin introuvable sur le moteur vocal : vérifiez l'adresse et le format.";
-  if (code === 413) return "Envoi trop volumineux pour le moteur vocal (texte ou audio trop long).";
-  if (code >= 500) return `Le moteur vocal est en erreur (HTTP ${code}) : consultez son journal.`;
-  return `Le moteur vocal a répondu HTTP ${code}.`;
+    return "Path not found on the voice engine: check the address and the format.";
+  if (code === 413) return "Request too large for the voice engine (text or audio too long).";
+  if (code >= 500) return `The voice engine returned an error (HTTP ${code}): check its log.`;
+  return `The voice engine answered HTTP ${code}.`;
 }
 
 const contextes = new WeakMap<readonly string[], tls.SecureContext>();
@@ -220,10 +222,10 @@ async function envoyer(methode: "GET" | "POST", url: string, o: OptionsEnvoi): P
 }
 
 function enVoice(e: unknown, url: string): unknown {
-  const detail = `${url} : ${e instanceof Error ? e.name : "Error"}`;
+  const detail = `${url}: ${e instanceof Error ? e.name : "Error"}`;
   if (e instanceof TimeoutException)
-    return new VoiceTimeout("Le moteur vocal n'a pas répondu à temps.", { detail });
-  if (e instanceof HTTPError) return new VoiceInjoignable("Moteur vocal injoignable.", { detail });
+    return new VoiceTimeout("The voice engine did not answer in time.", { detail });
+  if (e instanceof HTTPError) return new VoiceInjoignable("Voice engine unreachable.", { detail });
   return e;
 }
 
@@ -313,7 +315,7 @@ export async function transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: numbe
     url = urlMoteur(cfg.endpoint_url, "/v1/audio/transcriptions");
     donnees = [
       ["response_format", "verbose_json"],
-      ["language", cfg.language],
+      ["language", spokenLanguage(cfg)],
       ["temperature", "0"],
     ];
     if (cfg.model) donnees.push(["model", cfg.model]);
@@ -326,7 +328,7 @@ export async function transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: numbe
       ["audio_ctx", String(audioCtxPour(dureeMs))],
       ["beam_size", "1"],
       ["response_format", "verbose_json"],
-      ["language", cfg.language],
+      ["language", spokenLanguage(cfg)],
     ];
     if (cfg.prompt) donnees.push(["prompt", cfg.prompt]);
   }
@@ -343,7 +345,7 @@ export async function transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: numbe
     reponse = await envoie(donnees);
   } catch (e) {
     if (cfg.format !== "openai" || !(e instanceof VoiceRefus) || e.code !== 400) throw e;
-    log.info("[voice] verbose_json refusé (HTTP 400) — repli sur json");
+    log.info("[voice] verbose_json refused (HTTP 400): falling back to json");
     reponse = await envoie(donnees.map(([k, v]) => [k, k === "response_format" ? "json" : v]));
   }
   const plain = { text: texteHttpx(reponse).trim(), avg_logprob: null, no_speech_prob: null };
@@ -357,7 +359,7 @@ export async function transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: numbe
   }
   const text = parseTranscriptionText(charge);
   if (text === null)
-    throw new VoiceRefus("Réponse inattendue du moteur vocal.", { detail: "transcription illisible" });
+    throw new VoiceRefus("Unexpected reply from the voice engine.", { detail: "transcription unreadable" });
   const [logprob, silence] =
     typeof charge === "object" && charge !== null && !Array.isArray(charge)
       ? readScores(charge as Record<string, unknown>)
@@ -405,8 +407,8 @@ async function transcribeLlama(
     if (!estErreurJson(e)) throw e;
   }
   if (contenu === null)
-    throw new VoiceRefus("Réponse inattendue du moteur audio.", {
-      detail: "format chat/completions non reconnu",
+    throw new VoiceRefus("Unexpected reply from the audio engine.", {
+      detail: "chat/completions format not recognized",
     });
   let resultat = contenu.replace(THINK, "").trim();
   if (resultat.startsWith("```")) resultat = resultat.replace(FENCES, "").trim();
@@ -445,7 +447,7 @@ export async function synthesize(
     });
   }
   const audio = reponse.content;
-  if (audio.length === 0) throw new VoiceRefus("Le moteur de synthèse a rendu un son vide.");
+  if (audio.length === 0) throw new VoiceRefus("The synthesis engine returned empty audio.");
   let mime = ((reponse.headers.get("content-type") || "audio/wav").split(";")[0] ?? "").trim();
   if (!mime.startsWith("audio/")) mime = "audio/wav";
   return [audio, mime];
@@ -460,7 +462,7 @@ async function synthesePiper(
   tete: Record<string, string>,
 ): Promise<ReponseHttp> {
   const base = trimEndChars(cfg.endpoint_url, "/");
-  if (!base) throw new VoiceDesactive("Aucune adresse configurée pour le moteur vocal.");
+  if (!base) throw new VoiceDesactive("No address configured for the voice engine.");
   const corps: Record<string, unknown> = { text: texteADire };
   if (nomVoix) corps["voice"] = nomVoix;
   if (Math.abs(cfg.speed - 1.0) > 1e-3) corps["length_scale"] = Number(fixedText(1.0 / cfg.speed, 3));
@@ -507,7 +509,7 @@ async function sondeStt(cfg: SttConfig): Promise<Dict> {
 
 /** Bouton « Tester » (synthèse) : trois mots, octets rendus et voix installées. */
 async function sondeTts(cfg: TtsConfig): Promise<Dict> {
-  const [audio, mime] = await synthesize("Essai du moteur vocal.", cfg);
+  const [audio, mime] = await synthesize(t("server:voice_test.sample"), cfg);
   return { bytes: audio.length, mime, voices: await voixDisponibles(cfg) };
 }
 
@@ -527,7 +529,7 @@ export async function voixDisponibles(cfg: TtsConfig): Promise<string[]> {
 /** `_racine` : la base sans une route d'appel collée par l'administrateur. */
 export function racineMoteur(base: string | null | undefined): string {
   const b = trimEndChars(base ?? "", "/");
-  if (!b) throw new VoiceDesactive("Aucune adresse renseignée.");
+  if (!b) throw new VoiceDesactive("No address given.");
   for (const route of ROUTES_CONNUES)
     if (b.endsWith(route)) return trimEndChars(b.slice(0, -route.length), "/");
   return b;
@@ -537,7 +539,7 @@ function jsonAttendu(r: ReponseHttp): unknown {
   try {
     return jsonReponse(r);
   } catch {
-    throw new VoiceRefus("Réponse inattendue du moteur vocal (JSON attendu).", {
+    throw new VoiceRefus("Unexpected reply from the voice engine (JSON expected).", {
       detail: safeSlice(texteHttpx(r), 0, 200),
     });
   }
@@ -602,7 +604,7 @@ async function modelesWhisper(cfg: SectionVoix): Promise<ModelList> {
     await lit(racine + "/health", cfg);
   } catch (e) {
     if (e instanceof VoiceRefus && e.code === 503)
-      throw new VoiceRefus("whisper-server charge encore son modèle : réessayez dans un instant.", {
+      throw new VoiceRefus("whisper-server is still loading its model: try again in a moment.", {
         code: 503,
       });
     if (!(e instanceof VoiceRefus) || e.code !== 404) throw e;
@@ -610,12 +612,10 @@ async function modelesWhisper(cfg: SectionVoix): Promise<ModelList> {
     source = "GET /";
   }
   return {
-    models: [{ id: "", label: "Modèle chargé par le serveur" }],
+    models: [{ id: "", label: t("server:voice_test.server_model") }],
     current: "",
     source,
-    detail:
-      "whisper-server ne publie pas le nom de son modèle ; " +
-      "le champ Modèle est ignoré par ce format (choisi par -m au démarrage).",
+    detail: t("server:voice_test.whisper_model"),
   };
 }
 

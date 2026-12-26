@@ -214,7 +214,7 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         traiter: async (req) => {
           const uid = await exigerRole(base, req, [1], "Full admin required for wipe");
           const { confirm } = parseParams(req, { query: { confirm: textParam().default("") } }).query;
-          if (confirm !== "WIPE") throw new HttpError(400, "confirmation required : pass confirm=WIPE");
+          if (confirm !== "WIPE") throw new HttpError(400, "confirmation required: pass confirm=WIPE");
           const r = await wipeAll(base);
           if ("error" in r) throw new HttpError(500, r.error);
           journal("ax").warn(`[ax] WIPE ALL requested by user_id=${uid}`);

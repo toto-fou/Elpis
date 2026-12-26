@@ -129,9 +129,7 @@ export async function servirCanal(
   let curseur = depart.curseur;
   try {
     if (depart.perte) {
-      options.journal?.info(
-        `canal interne : reprise impossible depuis « ${dernierId ?? ""} », perte signalée`,
-      );
+      options.journal?.info(`internal channel: cannot resume from "${dernierId ?? ""}", loss reported`);
       await sortie.ecrire(tramePerte(canal, curseur));
     } else {
       await sortie.ecrire(trameRepere(canal, curseur));
@@ -160,7 +158,7 @@ export async function servirCanal(
       dernierEnvoi = Date.now();
     }
   } catch (e) {
-    options.journal?.warn({ err: e }, "canal interne : flux interrompu");
+    options.journal?.warn({ err: e }, "internal channel: stream interrupted");
   } finally {
     sortie.signal.removeEventListener("abort", couper);
     options.arret?.removeEventListener("abort", couper);
@@ -240,15 +238,15 @@ export class AbonnementCanal {
   private echec(raison: string, configuration: boolean): void {
     const maintenant = Date.now();
     this.debutPanne ??= maintenant;
-    const texte = `canal interne main → admin : ${raison}`;
+    const texte = `internal channel main → admin: ${raison}`;
     const rappel =
       this.derniereAlerte === undefined ||
       maintenant - this.derniereAlerte >= (this.options.rappelAlerteMs ?? RAPPEL_ALERTE_MS);
     const durable = maintenant - this.debutPanne >= (this.options.seuilAlerteMs ?? SEUIL_ALERTE_MS);
-    if (rappel && configuration) this.options.journal?.error(`${texte} (configuration à vérifier)`);
+    if (rappel && configuration) this.options.journal?.error(`${texte} (check the configuration)`);
     else if (rappel && durable)
       this.options.journal?.warn(
-        `${texte} (injoignable depuis ${Math.round((maintenant - this.debutPanne) / 1000)} s)`,
+        `${texte} (unreachable for ${Math.round((maintenant - this.debutPanne) / 1000)} s)`,
       );
     else {
       this.options.journal?.debug(texte);
@@ -258,7 +256,8 @@ export class AbonnementCanal {
   }
 
   private retabli(): void {
-    if (this.derniereAlerte !== undefined) this.options.journal?.info("canal interne main → admin rétabli");
+    if (this.derniereAlerte !== undefined)
+      this.options.journal?.info("internal channel main → admin restored");
     this.debutPanne = undefined;
     this.derniereAlerte = undefined;
   }
@@ -292,7 +291,7 @@ export class AbonnementCanal {
       if (reponse.status !== 200 || reponse.body === null || !type.startsWith("text/event-stream")) {
         await bestEffort("[events] cancel internal channel body", async () => reponse.body?.cancel());
         const configuration = reponse.status < 500 || reponse.status === 503;
-        this.echec(`HTTP ${reponse.status} ${type || "sans type"}`.trim(), configuration);
+        this.echec(`HTTP ${reponse.status} ${type || "no type"}`.trim(), configuration);
         return false;
       }
       ouvert = true;
@@ -311,7 +310,8 @@ export class AbonnementCanal {
         }
         if (analyseur.dernierId !== "") this.dernierId = analyseur.dernierId;
       }
-      if (!arret.aborted) this.options.journal?.debug("canal interne : flux fermé par main, reconnexion");
+      if (!arret.aborted)
+        this.options.journal?.debug("internal channel: stream closed by main, reconnecting");
     } catch (e) {
       if (!arret.aborted) this.echec(e instanceof Error ? e.message : String(e), false);
     } finally {
@@ -325,7 +325,7 @@ export class AbonnementCanal {
 
   private traiter(evenement: EvenementSse): void {
     if (evenement.type === EVENEMENT_PERTE) {
-      this.options.journal?.info("canal interne : événements de main perdus, la console se resynchronise");
+      this.options.journal?.info("internal channel: events from main lost, the console resyncs");
       this.options.surPerte?.();
       return;
     }
@@ -335,7 +335,7 @@ export class AbonnementCanal {
       message = JSON.parse(evenement.donnees);
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
-      this.options.journal?.debug("canal interne : événement illisible ignoré");
+      this.options.journal?.debug("internal channel: unreadable event ignored");
       return;
     }
     if (message === null || typeof message !== "object" || Array.isArray(message)) return;
@@ -365,10 +365,10 @@ export async function publierVersMain(evenement: Message, appel: AppelInterne): 
     await bestEffort("[events] cancel publish response body", async () => reponse.body?.cancel());
     if (reponse.ok) return true;
     appel.journal?.warn(
-      `publication vers main refusée (HTTP ${reponse.status}, type=${String(evenement["type"])})`,
+      `publish to main refused (HTTP ${reponse.status}, type=${String(evenement["type"])})`,
     );
   } catch (e) {
-    appel.journal?.warn({ err: e }, `publication vers main impossible (type=${String(evenement["type"])})`);
+    appel.journal?.warn({ err: e }, `publish to main failed (type=${String(evenement["type"])})`);
   }
   return false;
 }
@@ -387,7 +387,7 @@ export async function lireStatutMain(appel: AppelInterne): Promise<StatutMain | 
     const statut = (await reponse.json()) as Partial<StatutMain> | null;
     return statut !== null && Array.isArray(statut.pending) ? (statut as StatutMain) : null;
   } catch (e) {
-    appel.journal?.debug({ err: e }, "statut de main illisible");
+    appel.journal?.debug({ err: e }, "main status unreadable");
     return null;
   }
 }

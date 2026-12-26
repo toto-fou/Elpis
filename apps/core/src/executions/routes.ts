@@ -26,9 +26,9 @@ function route(chemin: string, traiter: Traitement): DefinitionRoute {
 async function runDuCompte(base: Base, req: FastifyRequest): Promise<Dict> {
   const uid = requestAccountId(req);
   const runId = parseParams(req, { path: { run_id: textParam() } }).path.run_id;
-  if (!ID.test(runId)) throw new HttpError(404, "Exécution introuvable");
+  if (!ID.test(runId)) throw new HttpError(404, "Run not found");
   const run = await getRun(base, runId);
-  if (run === null || !runAccessible(run, uid)) throw new HttpError(404, "Exécution introuvable");
+  if (run === null || !runAccessible(run, uid)) throw new HttpError(404, "Run not found");
   return run;
 }
 

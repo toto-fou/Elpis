@@ -9,10 +9,12 @@ import { PRODUCT_VERSION } from "../../platform/version";
 import ImageCropper from "../common/ImageCropper.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 import { t } from "../../platform/i18n";
+import { mascotLabel } from "../../utils/look-names";
 
 const adm = useAdminDomain();
 /** Languages an instance can take as its own (not the pseudo-languages). */
 const INSTANCE_LANGUAGES = LANGUAGES.filter((l) => l.status !== "pseudo");
+const IN_PROGRESS = LANGUAGES.some((l) => l.status === "preview");
 const ENGINE_PLACEHOLDER = "llama.cpp";
 </script>
 
@@ -276,7 +278,7 @@ const ENGINE_PLACEHOLDER = "llama.cpp";
               </option>
             </select>
           </div>
-          <div class="adm-row">
+          <div v-if="IN_PROGRESS" class="adm-row">
             <div>
               <label
                 class="adm-row__label"
@@ -590,7 +592,7 @@ const ENGINE_PLACEHOLDER = "llama.cpp";
                       <input
                         type="checkbox"
                         :checked="adm.activeMascot(m.id)"
-                        :aria-label="t('admin:general.welcome.offer_aria', { name: m.label })"
+                        :aria-label="t('admin:general.welcome.offer_aria', { name: mascotLabel(m) })"
                         class="rounded border-slate-300 text-blue-600 shrink-0"
                         @change="adm.toggleMascot(m.id)"
                       />
@@ -614,7 +616,7 @@ const ENGINE_PLACEHOLDER = "llama.cpp";
                           adm.activeMascot(m.id) && (adm.configForm.welcome.scene.mascotte_defaut = m.id)
                         "
                       >
-                        {{ m.label }}
+                        {{ mascotLabel(m) }}
                       </button>
                     </div>
                   </div>
@@ -641,7 +643,7 @@ const ENGINE_PLACEHOLDER = "llama.cpp";
                       class="px-2 py-1 rounded-md border text-xs font-medium transition-colors"
                       @click="adm.customPreview = m.id"
                     >
-                      {{ m.label }}
+                      {{ mascotLabel(m) }}
                     </button>
                   </div>
                 </div>

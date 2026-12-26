@@ -97,7 +97,7 @@ export async function modelStatuses(
     cacheV.data = sortie;
     return new Map(sortie);
   } catch (e) {
-    log.debug(`inventaire indisponible : ${String(e).slice(0, 120)}`);
+    log.debug(`inventory unavailable: ${String(e).slice(0, 120)}`);
     cacheV.ts = maintenant;
     cacheV.data = new Map();
     return new Map();
@@ -139,7 +139,7 @@ async function poster(
   const [racine, headers, cacheV, eng] = resoudre(baseUrl, engine);
   try {
     if (!(await capsPour(baseUrl, eng)).modelsApi) {
-      log.debug(`${chemin} ignoré : pas d'API de modèles`);
+      log.debug(`${chemin} skipped: no models API`);
       return false;
     }
   } catch (e) {
@@ -152,11 +152,11 @@ async function poster(
       headers,
     });
     const ok = r.statusCode === 200;
-    if (!ok) log.warn(`${chemin} ${model} → HTTP ${r.statusCode} : ${r.text.slice(0, 160)}`);
+    if (!ok) log.warn(`${chemin} ${model} → HTTP ${r.statusCode}: ${r.text.slice(0, 160)}`);
     cacheV.ts = 0.0;
     return ok;
   } catch (e) {
-    log.warn(`${chemin} ${model} a échoué : ${String(e).slice(0, 150)}`);
+    log.warn(`${chemin} ${model} failed: ${String(e).slice(0, 150)}`);
     return false;
   }
 }
@@ -273,7 +273,7 @@ export async function watchLoad(
     );
   } catch (e) {
     if (options.signal?.aborted) throw e;
-    log.debug(`suivi du chargement de ${model} interrompu : ${String(e).slice(0, 150)}`);
+    log.debug(`tracking of the load of ${model} interrupted: ${String(e).slice(0, 150)}`);
     return null;
   } finally {
     await client?.aclose();

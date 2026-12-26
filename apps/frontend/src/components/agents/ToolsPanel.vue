@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { useSettingsDomain } from "../../features/settings/domain";
 import { t } from "../../platform/i18n";
+import { categoryLabel } from "../../utils/tool-categories";
 import ToolRow from "./ToolRow.vue";
 
 const rg = useSettingsDomain();
@@ -26,7 +27,7 @@ const rg = useSettingsDomain();
       <ToolRow
         v-for="cat in rg.mcpUserCategories"
         :key="cat.name"
-        :label="cat.label || cat.name"
+        :label="categoryLabel(cat)"
         :icon="cat.icon || 'ph-package'"
         :checked="rg.agentForm.tool_categories.includes(cat.name)"
         :data-agent-cat="cat.name"

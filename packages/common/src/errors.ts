@@ -120,9 +120,9 @@ export function bestEffortDetached(
 ): void {
   const cancelled = (e: unknown): void => {
     try {
-      journalDe("best-effort").debug(`${label}: cancelled (${describeError(e)})`);
+      journalDe("best-effort").debug(`${label}: canceled (${describeError(e)})`);
     } catch {
-      process.stderr.write(`best-effort: ${label} cancelled and the journal is unavailable\n`);
+      process.stderr.write(`best-effort: ${label} canceled and the journal is unavailable\n`);
     }
   };
   try {

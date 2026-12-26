@@ -193,9 +193,8 @@ const taskStep = z.discriminatedUnion("status", [
 const cheminCompression = z.enum(["endpoint", "external_model", "self"]);
 
 export const SCHEMAS_EVENEMENTS = {
-  mode: ev("mode", texte),
+  mode: ev("mode", { phase: z.enum(["tools", "thinking"]) }),
   iteration: ev("iteration", { n: entier, max: entier, tokens_used: entier, context_tokens: entier }),
-  thinking: ev("thinking", texte),
   thinking_token: ev("thinking_token", { ...texte, n: entier.optional() }),
   thinking_content: ev("thinking_content", texte),
   content_token: ev("content_token", { ...texte, n: entier.optional() }),
@@ -356,7 +355,8 @@ export const SCHEMAS_EVENEMENTS = {
   image_error: ev("image_error", { ...erreurImage, source: outil.optional() }),
   info: ev("info", texte),
   notice: ev("notice", { level: z.literal("warn"), message: z.string() }),
-  warning: ev("warning", texte),
+  /** `compact`: the message comes with the « Compact » button. */
+  warning: ev("warning", { ...texte, compact: z.literal(true).optional() }),
   error: ev("error", {
     ...texte,
     detail: z.string().optional(),

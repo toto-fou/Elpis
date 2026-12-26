@@ -2,16 +2,17 @@
 /** apps/core/src/charts/moteur/compile/cartesien.ts — barres, courbes, aires et flux temporel (port de _chart/compile_echarts.py, c_bar_line et c_stream). */
 import { fixedText } from "@elpis/common";
 
+import { t } from "../../../language";
 import { item, rounded, sommeTermes } from "../numerics";
 
 import { monthKey, toDate } from "../normalise";
 import { dims } from "../spec";
 import type { Spec } from "../spec";
 import {
+  amount,
   base,
   cartesian,
   highlightConnu,
-  fr,
   grid,
   legend,
   markLines,
@@ -125,7 +126,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
         const [a, b, r2] = reg;
         out.push({
           type: "line",
-          name: `Tendance ${s.name}`,
+          name: t("server:chart.trend", { name: s.name }),
           symbol: "none",
           data: cats.map((_, i) => rounded(a * i + b, 4)),
           lineStyle: { type: "dashed", width: 1.5, color: "@ink2" },
@@ -133,7 +134,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
           tooltip: { show: false },
           silent: true,
         });
-        spec.notes.fix(`trend '${s.name}': slope ${fr(a, unit)}/step, R² = ${fixedText(r2, 2)}`);
+        spec.notes.fix(`trend '${s.name}': slope ${amount(a, unit)}/step, R² = ${fixedText(r2, 2)}`);
       }
     }
   }

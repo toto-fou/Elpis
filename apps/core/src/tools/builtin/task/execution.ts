@@ -8,6 +8,7 @@ import type { OptionsRun } from "../../../loop/orchestrateur";
 import { dansPorteeExecution } from "../../../loop/ports";
 import type { SortieRun } from "../../../loop/sortie";
 import { journal } from "../../../journal";
+import { forParentModel } from "../../../language";
 import { TASK_RESULT_PERSIST_CAP } from "../../../llm/constantes";
 import { currentEngine } from "../../../llm/moteurs";
 import { BUDGET_WARNINGS_MAX, texteAvertissement } from "./bilan";
@@ -211,9 +212,11 @@ async function fermerNavigateur(r: RunEnfant): Promise<void> {
         delai,
       ]))
     )
-      log.warn(`[task_tool] navigateur privé de ${r.childId} non confirmé fermé (le service le ramassera)`);
+      log.warn(
+        `[task_tool] private browser of ${r.childId} not confirmed closed (the service will collect it)`,
+      );
   } catch (e) {
-    log.warn(`[task_tool] navigateur privé de ${r.childId} non fermé (${String(e)})`);
+    log.warn(`[task_tool] private browser of ${r.childId} not closed (${String(e)})`);
   }
 }
 
@@ -230,7 +233,7 @@ export async function executer(r: RunEnfant): Promise<string> {
   );
   minuterie.unref();
   try {
-    await boucler(r, signal);
+    await forParentModel(() => boucler(r, signal));
   } catch (e) {
     clorePoints(r);
     if (delaiDepasse) issueDelaiDur(r);
@@ -252,7 +255,7 @@ export async function executer(r: RunEnfant): Promise<string> {
       r.etat = "failed";
       r.statut = "error";
       r.erreurMessage = safeSlice(e instanceof Error ? e.message : String(e), 0, 300);
-      log.warn(`[task_tool] sous-agent '${r.agentType}' échoué : ${String(e)}`);
+      log.warn(`[task_tool] subagent '${r.agentType}' failed: ${String(e)}`);
     }
   } finally {
     clearTimeout(minuterie);

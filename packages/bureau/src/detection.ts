@@ -547,14 +547,14 @@ async function llmPass(
     r = await send(c, o.url, json(body), o.headers, o.timeout);
   } catch (e) {
     if (!(e instanceof ErreurRequests)) throw e;
-    log.warn(`llm : request to ${o.url} failed: ${e.message}`);
-    c.error = `endpoint LLM injoignable (${e.name})`;
+    log.warn(`llm: request to ${o.url} failed: ${e.message}`);
+    c.error = `LLM endpoint unreachable (${e.name})`;
     return null;
   }
   if (r.statut !== 200) {
-    log.warn(`llm : ${o.url} returned ${r.statut}: ${prefixePy(texteReponse(r), 300)}`);
+    log.warn(`llm: ${o.url} returned ${r.statut}: ${prefixePy(texteReponse(r), 300)}`);
     const detail = errorDetail(r);
-    c.error = `endpoint LLM → HTTP ${r.statut}` + (detail ? ` : ${prefixePy(detail, 200)}` : "");
+    c.error = `LLM endpoint -> HTTP ${r.statut}` + (detail ? `: ${prefixePy(detail, 200)}` : "");
     return null;
   }
   let parsed: { content: unknown } | null;
@@ -564,8 +564,8 @@ async function llmPass(
     parsed = null;
   }
   if (parsed === null) {
-    log.warn(`llm : unexpected response shape from ${o.url}: ${prefixePy(texteReponse(r), 300)}`);
-    c.error = "réponse LLM inattendue (pas un chat/completions ?)";
+    log.warn(`llm: unexpected response shape from ${o.url}: ${prefixePy(texteReponse(r), 300)}`);
+    c.error = "unexpected LLM response (not a chat/completions?)";
     return null;
   }
   const content = Array.isArray(parsed.content) ? joinParts(parsed.content) : parsed.content;
@@ -573,7 +573,7 @@ async function llmPass(
   const balises = items !== null && items.length > 0 ? [] : extractTagItems(content);
   if ((items === null || items.length === 0) && balises.length === 0) {
     log.info(
-      `llm : no boxes in this pass (model=${o.model || "?"}). Sample=${prefixePy(strPy(content), 200)}`,
+      `llm: no boxes in this pass (model=${o.model || "?"}). Sample=${prefixePy(strPy(content), 200)}`,
     );
     return [];
   }
@@ -643,11 +643,11 @@ async function detectWithLlm(
   if (elements.length > 0) {
     c.error = "";
     log.info(
-      `llm : ${url} → ${elements.length} elements (native ${o.nativeW}x${o.nativeH}, ${Math.max(1, o.passes)} passe(s))`,
+      `llm: ${url} → ${elements.length} elements (native ${o.nativeW}x${o.nativeH}, ${Math.max(1, o.passes)} pass(es))`,
     );
   } else if (!c.error) {
-    log.warn(`llm : 0 box exploitable depuis ${url}`);
-    c.error = "le modèle n'a renvoyé aucune box exploitable (ni JSON, ni tags <box>)";
+    log.warn(`llm: no usable box from ${url}`);
+    c.error = "the model returned no usable box (neither JSON nor <box> tags)";
   }
   return elements;
 }
@@ -742,13 +742,15 @@ export async function detect(png: Uint8Array, o: DetectionOptions): Promise<Dete
   } catch (e) {
     if (!(e instanceof ErreurRequests)) throw e;
     log.warn(`request to ${o.endpoint} failed: ${e.message}`);
-    return { elements: [], erreur: `endpoint injoignable (${e.name})` };
+    return { elements: [], erreur: `endpoint unreachable (${e.name})` };
   }
   if (r.statut !== 200) {
     log.warn(`endpoint ${o.endpoint} returned ${r.statut}: ${prefixePy(texteReponse(r), 300)}`);
     return {
       elements: [],
-      erreur: `endpoint → HTTP ${r.statut} — un serveur llama.cpp se configure avec le format « LLM multimodal », pas un format détecteur dédié`,
+      erreur:
+        `endpoint -> HTTP ${r.statut} - a llama.cpp server is configured with the 'multimodal LLM' ` +
+        "format, not a dedicated detector format",
     };
   }
   let payload: unknown;
@@ -756,7 +758,7 @@ export async function detect(png: Uint8Array, o: DetectionOptions): Promise<Dete
     payload = jsonReponse(r);
   } catch {
     log.warn(`non-JSON response from ${o.endpoint}`);
-    return { elements: [], erreur: "réponse non-JSON de l'endpoint" };
+    return { elements: [], erreur: "non-JSON response from the endpoint" };
   }
   const format = lowerPy(strPy(valueOr(spec, "box_format", "xyxy")));
   const coords = lowerPy(strPy(valueOr(spec, "coords", "auto")));
@@ -802,7 +804,7 @@ export async function detect(png: Uint8Array, o: DetectionOptions): Promise<Dete
     log.warn(`no boxes parsed from ${o.endpoint} (format=${strPy(fmt)}). Top-level=${keys}`);
     return {
       elements,
-      erreur: `réponse 200 mais aucune box parsée (format=${strPy(fmt)}, clés=${keys}) — voir vision.response_map`,
+      erreur: `200 response but no box parsed (format=${strPy(fmt)}, keys=${keys}) - see vision.response_map`,
     };
   }
   log.info(`${o.endpoint} → ${elements.length} elements (native ${nativeW}x${nativeH})`);
@@ -826,7 +828,7 @@ export async function readText(
   o: ReadOptions,
 ): Promise<{ texte: string | null; erreur: string }> {
   const c: Call = { poster: o.poster ?? posterUndici, signal: o.signal, error: "" };
-  if (!o.endpoint || png.length === 0) return { texte: null, erreur: "endpoint vision non configuré" };
+  if (!o.endpoint || png.length === 0) return { texte: null, erreur: "vision endpoint not configured" };
   const url = chatCompletionsUrl(o.endpoint);
   const instruction = stripPy(o.instruction || "") || LLM_READ_PROMPT;
   const headerName = o.authHeader ?? "Authorization";
@@ -852,14 +854,14 @@ export async function readText(
     r = await send(c, url, json(body), headers, o.timeout ?? 60);
   } catch (e) {
     if (!(e instanceof ErreurRequests)) throw e;
-    log.warn(`lecture : request to ${url} failed: ${e.message}`);
-    return { texte: null, erreur: `endpoint LLM injoignable (${e.name})` };
+    log.warn(`read: request to ${url} failed: ${e.message}`);
+    return { texte: null, erreur: `LLM endpoint unreachable (${e.name})` };
   }
   if (r.statut !== 200) {
     const detail = errorDetail(r);
     return {
       texte: null,
-      erreur: `endpoint LLM → HTTP ${r.statut}` + (detail ? ` : ${prefixePy(detail, 200)}` : ""),
+      erreur: `LLM endpoint -> HTTP ${r.statut}` + (detail ? `: ${prefixePy(detail, 200)}` : ""),
     };
   }
   let parsed: { content: unknown } | null;
@@ -868,7 +870,7 @@ export async function readText(
   } catch {
     parsed = null;
   }
-  if (parsed === null) return { texte: null, erreur: "réponse LLM inattendue (pas un chat/completions ?)" };
+  if (parsed === null) return { texte: null, erreur: "unexpected LLM response (not a chat/completions?)" };
   const raw = Array.isArray(parsed.content) ? joinParts(parsed.content) : parsed.content;
   let text = stripPy(stripThink(strPy(raw)));
   if (text.startsWith("```")) text = stripPy(text.replace(/^```[a-zA-Z]*\n?|\n?```$/g, ""));

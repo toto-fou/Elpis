@@ -1575,7 +1575,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
             sceneCharacters.set(nameA, q);
             applyCharacter();
           })
-          .catch((err: unknown) => log.warn(`[accueil] ${nameA} illisible : ${String(err)}`));
+          .catch((err: unknown) => log.warn(`[home] ${nameA} unreadable: ${String(err)}`));
       applyCharacter();
 
       if (p.grow && p.grow !== 1) {
@@ -1596,7 +1596,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
       }
     })
     .catch((err: unknown) => {
-      log.warn(`[accueil] mascotte ${characterName} illisible`, err);
+      log.warn(`[home] mascot ${characterName} unreadable`, err);
       host.classList.add("accueil-erreur");
       host.setAttribute("data-erreur", `mascot "${characterName}" unreadable: ${String(err)}`);
     });

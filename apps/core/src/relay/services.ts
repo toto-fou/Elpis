@@ -62,7 +62,7 @@ export async function fetchRelayedBytes(
     }
     return Buffer.from(await r.body.arrayBuffer());
   } catch (e) {
-    (options.journal ?? journalDomaine("sandbox-relay")).info(`actif ${chemin} : ${decrire(e)}`);
+    (options.journal ?? journalDomaine("sandbox-relay")).info(`asset ${chemin}: ${decrire(e)}`);
     return null;
   } finally {
     void agent.destroy();
@@ -101,7 +101,7 @@ export async function pushSkillsMirror(
     return r.statusCode === 200;
   } catch (e) {
     (options.journal ?? journalDomaine("sandbox-relay")).warn(
-      `miroir des skills non poussé (${hote.id}) : ${decrire(e)}`,
+      `skills mirror not pushed (${hote.id}): ${decrire(e)}`,
     );
     return false;
   } finally {
@@ -121,11 +121,11 @@ export async function ouvrirSessionHistorique(
   try {
     const hote = await sandboxHostFor(uid);
     if (hote === null) {
-      log.warn("session d'historique non ouverte : aucun hôte d'outils déclaré (mcp.json › sandboxHosts)");
+      log.warn("history session not opened: no tool host declared (mcp.json › sandboxHosts)");
       return null;
     }
     if (!hote.token) {
-      log.warn(`session d'historique non ouverte (${hote.id}) : hôte d'outils sans jeton de service`);
+      log.warn(`history session not opened (${hote.id}): tool host without a service token`);
       return null;
     }
     const r = await request(hote.url + FILE_HISTORY_SESSION_PATH, {
@@ -138,9 +138,9 @@ export async function ouvrirSessionHistorique(
     const corps: unknown = r.statusCode === 200 ? JSON.parse(texte) : {};
     const id = historySessionId(corps);
     if (id !== null) return id;
-    log.warn(`session d'historique non ouverte (${hote.id}) : HTTP ${r.statusCode}`);
+    log.warn(`history session not opened (${hote.id}): HTTP ${r.statusCode}`);
   } catch (e) {
-    log.warn(`session d'historique non ouverte : ${decrire(e)}`);
+    log.warn(`history session not opened: ${decrire(e)}`);
   } finally {
     void agent.destroy();
   }

@@ -2,9 +2,15 @@
 /** apps/toolhost/src/files/remplacement.ts — the editor's multi-file replace (routes_files.py `_replace_*`, `_remplacement*`): the person's pattern and template read as the model's tools read theirs (mcp/fs/pattern.ts), line by line, with samples. */
 import { matchesWildcard } from "@elpis/common";
 
-import { compilePattern, escapeLiteral, parseTemplate, PatternError, substitute } from "../mcp/fs/pattern";
+import {
+  compilePattern,
+  escapeLiteral,
+  parseTemplate,
+  PatternError,
+  substitute,
+  TemplateError,
+} from "../mcp/fs/pattern";
 import type { ModelPattern, TemplatePiece } from "../mcp/fs/pattern";
-import { refusalMessage } from "./pattern-refusals";
 
 const REPLACE_MAX_SAMPLES = 5;
 export const GREP_MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -61,7 +67,11 @@ export class Remplaceur {
   }
 }
 
-/** Pattern and template compiled as the route does; a refusal is worded for the person (`Regex invalide : …`, `Remplacement invalide : …`). */
+/** What the file browser shows of a refused pattern or replacement. */
+export const refusalMessage = (e: PatternError): string =>
+  `Invalid ${e instanceof TemplateError ? "replacement" : "pattern"}: ${e.message}`;
+
+/** Pattern and template compiled as the route does, or why they are refused. */
 export function preparerRemplaceur(spec: SpecRemplacement): Remplaceur | { erreur: string } {
   try {
     return new Remplaceur(spec);
@@ -113,8 +123,8 @@ export function remplacement(
   brut: Uint8Array | null,
   r: Remplaceur,
 ): ResultatRemplacement {
-  if (entree.kind === "link" || entree.link === true) return "lien symbolique";
-  if (entree.kind !== "file") return "fichier spécial";
+  if (entree.kind === "link" || entree.link === true) return "symbolic link";
+  if (entree.kind !== "file") return "special file";
   if (brut === null || brut.length > GREP_MAX_FILE_BYTES || brut.subarray(0, 512).includes(0)) return null;
   let texte: string;
   try {
@@ -125,7 +135,7 @@ export function remplacement(
   }
   const [nouveau, n, echantillons] = remplacerDansTexte(texte, r);
   if (!n) return null;
-  if (nouveau.length > GREP_MAX_FILE_BYTES) return "résultat trop gros";
+  if (nouveau.length > GREP_MAX_FILE_BYTES) return "result too large";
   return { texte, nouveau, n, echantillons };
 }
 

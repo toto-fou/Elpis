@@ -53,6 +53,7 @@ import {
   LLMFailure,
 } from "../llm/reprises";
 import { journal } from "../journal";
+import { t } from "../language";
 import { stripToolCallMarkup, withStepReasoning } from "./analyse-appels";
 import { extractThinking } from "./chat-commun";
 import { emit } from "./evenements";
@@ -200,7 +201,9 @@ export class LLMTurnState {
     );
     if (max !== parRun)
       log.info(
-        `[run_chat_multi_mcp] budget de compactions du run : ${max} (réglage ${parRun}, mis à l'échelle sur ${o.maxIter} itérations, cap du compte ${o.compactionMaxRounds === null ? "—" : o.compactionMaxRounds <= 0 ? "illimité" : o.compactionMaxRounds})`,
+        `[run_chat_multi_mcp] run compaction budget: ${max} (setting ${parRun}, scaled to ${o.maxIter} ` +
+          "iterations, account cap " +
+          `${o.compactionMaxRounds === null ? "—" : o.compactionMaxRounds <= 0 ? "unlimited" : o.compactionMaxRounds})`,
       );
     return new LLMTurnState(max, o.compactionThreshold ?? resolveThreshold(), o.compressionPrevState);
   }
@@ -238,7 +241,7 @@ function autoCompactionOn(ctx: RunContext): boolean {
   try {
     reloadCompressionConfigFromDisk();
   } catch (e) {
-    log.debug(`auto_compaction_reload : ${String(e)}`);
+    log.debug(`auto_compaction_reload: ${String(e)}`);
   }
   return Boolean(config.COMPRESSION_ENABLED ?? true);
 }
@@ -259,7 +262,7 @@ function coupureAEcheance(
   const minute = resteS !== null && !(resteS <= 0 && iteration === 0);
   if (!minute && conclure === null) return null;
   const ctrl = new AbortController();
-  const couper = (): void => ctrl.abort(new CancelledError("échéance du run atteinte"));
+  const couper = (): void => ctrl.abort(new CancelledError("run deadline reached"));
   const minuterie = minute ? setTimeout(couper, Math.max(0, (resteS ?? 0) * 1000)) : null;
   minuterie?.unref();
   if (conclure?.aborted) couper();
@@ -378,7 +381,7 @@ export async function callLlm(
     if (final && !ppJournalise && total > 0) {
       ppJournalise = true;
       log.info(
-        `[run_chat_multi_mcp] pré-remplissage iter ${iteration} : ${total} tokens, ${cache} réutilisés du cache KV`,
+        `[run_chat_multi_mcp] prefill iter ${iteration}: ${total} tokens, ${cache} reused from the KV cache`,
       );
     }
   };
@@ -415,7 +418,7 @@ export async function callLlm(
           rec.gaugeCtxTotal = rec.ctxSize;
       } catch (e) {
         if (estErreurAnnulation(e)) throw e;
-        log.debug(`taille de contexte : ${String(e)}`);
+        log.debug(`context size: ${String(e)}`);
       }
     }
     if (rec.toolsTokCounted === null && toolsPayload.length && rec.ctxSize)
@@ -433,7 +436,7 @@ export async function callLlm(
         try {
           reloadCompressionConfigFromDisk();
         } catch (e) {
-          log.debug(`resynchronisation de la compression : ${String(e)}`);
+          log.debug(`compression resync: ${String(e)}`);
         }
         porte = compactionGate(rec.ctxSize, { thinkingMode, threshold: st.compactionThreshold });
         usable = porte.usableTokens;
@@ -477,7 +480,9 @@ export async function callLlm(
       ) {
         st.compactionThresholdLogged = true;
         log.info(
-          `[run_chat_multi_mcp] compaction sur le seuil du compte (${porte.triggerTokens} tk, réglé ${porte.describe()}) à l'itération ${iteration} — occupation ≈${occ}, plafond technique à ${usable} tk.`,
+          `[run_chat_multi_mcp] compaction on the account threshold (${porte.triggerTokens} tk, set ` +
+            `${porte.describe()}) at iteration ${iteration} — occupation ≈${occ}, technical cap at ${usable} ` +
+            "tk.",
         );
       }
       if (occ !== null && occ >= seuil) {
@@ -559,12 +564,13 @@ export async function callLlm(
           st.lastRealCtxTok = null;
           st.realCtxMsgCount = null;
           log.info(
-            `[run_chat_multi_mcp] élagage intra-run iter ${iteration} : ${nouvelles.length} sortie(s) d'outil effacée(s) de la vue (total marqué : ${rec.runPruneKeys.size})`,
+            `[run_chat_multi_mcp] in-run pruning iter ${iteration}: ${nouvelles.length} tool output(s) ` +
+              `cleared from the view (total marked: ${rec.runPruneKeys.size})`,
           );
         }
       } catch (e) {
         if (estErreurAnnulation(e) || signal?.aborted) throw e;
-        log.debug(`[run_chat_multi_mcp] élagage intra-run échoué : ${String(e)}`);
+        log.debug(`[run_chat_multi_mcp] in-run pruning failed: ${String(e)}`);
       }
     }
 
@@ -587,13 +593,11 @@ export async function callLlm(
       st.overBudgetWarned = true;
       const est = fitStats.estimated;
       const bud = fitStats.budget;
-      const chiffres = est && bud ? ` (~${est} tokens estimés pour ~${bud} disponibles)` : "";
+      const figures = est && bud ? t("server:turn.context_figures", { estimated: est, available: bud }) : "";
       await emit(onEvent, {
         type: "warning",
-        text:
-          "Contexte maximum atteint : la conversation est trop longue pour la fenêtre du modèle et n'a pas pu être " +
-          `réduite davantage${chiffres}. Compactez la conversation (/compact), retirez les pièces jointes ` +
-          "volumineuses, ou démarrez un nouveau chat.",
+        text: t("server:turn.context_max", { figures }),
+        compact: true,
       });
     }
 
@@ -637,7 +641,8 @@ export async function callLlm(
   } catch (llmErr) {
     if (coupure?.ctrl.signal.aborted && !ctx.cancelled()) {
       log.warn(
-        `[run_chat_multi_mcp] échéance du run atteinte en pleine génération (iter ${iteration}) — flux coupé, partiel gardé, appels à moitié émis abandonnés`,
+        `[run_chat_multi_mcp] run deadline reached while generating (iter ${iteration}): stream cut, ` +
+          "partial kept, half-emitted calls dropped",
       );
       const tous = rec.allThinking;
       if (resumeReq.think && tous.length && tous[tous.length - 1] === resumeReq.think) tous.pop();
@@ -653,7 +658,7 @@ export async function callLlm(
       throw llmErr;
     }
     log.warn(
-      `[run_chat_multi_mcp] Erreur LLM iter ${iteration}: ${String(llmErr).slice(0, 200)} — termine avec partiel`,
+      `[run_chat_multi_mcp] LLM error iter ${iteration}: ${String(llmErr).slice(0, 200)} — ending with a partial`,
     );
     if (resumeConsumed) resume.restore(resumeReq);
     const cause = llmErr instanceof LLMFailure ? llmErr.cause : llmErr;
@@ -712,7 +717,8 @@ export async function callLlm(
             applied_drop_turns: nouvel.covered_turns ?? 0,
           };
         log.warn(
-          `[run_chat_multi_mcp] contexte dépassé iter ${iteration} → compaction puis relance (${st.ctxOverflowRetries}/${CTX_OVERFLOW_RETRY_MAX} de la série)`,
+          `[run_chat_multi_mcp] context exceeded iter ${iteration} → compaction then retry (${st.ctxOverflowRetries}/${CTX_OVERFLOW_RETRY_MAX} ` +
+            "of the series)",
         );
         return fin("retry");
       }
@@ -725,11 +731,12 @@ export async function callLlm(
     if (aplatir) {
       st.flattenRetryDone = true;
       log.warn(
-        `[run_chat_multi_mcp] échec iter ${iteration} (${errKind}) → aplatissement de l'historique tool et nouvelle tentative (récupération)`,
+        `[run_chat_multi_mcp] failure iter ${iteration} (${errKind}) → flattening the tool history and ` +
+          "retrying (recovery)",
       );
       await emit(onEvent, {
         type: "info",
-        text: "Historique de conversation incompatible avec le moteur — récupération automatique en cours (les détails d'outils des tours précédents sont simplifiés en texte).",
+        text: t("server:turn.history_flattened"),
       });
       workingMessages = flattenToolMessages(workingMessages);
       rec.travail = workingMessages;
@@ -748,9 +755,10 @@ export async function callLlm(
     ) {
       st.llmHiccupStreak += 1;
       log.warn(
-        `[run_chat_multi_mcp] hoquet moteur iter ${iteration} (${errKind}) → nouvelle tentative ${st.llmHiccupStreak}/${LLM_HICCUP_RETRY_MAX} (aucun token émis)`,
+        `[run_chat_multi_mcp] engine hiccup iter ${iteration} (${errKind}) → retry ${st.llmHiccupStreak}/${LLM_HICCUP_RETRY_MAX} ` +
+          "(no token emitted)",
       );
-      await emit(onEvent, { type: "info", text: "Hoquet du moteur LLM — nouvelle tentative…" });
+      await emit(onEvent, { type: "info", text: t("server:turn.engine_hiccup") });
       await rec.guardCancel(onEvent, dormir(2 * st.llmHiccupStreak, signal), signal);
       return fin("retry");
     }
@@ -785,7 +793,7 @@ export async function callLlm(
         countImageBlocks(compacted),
       );
     } catch (e) {
-      log.debug(`ratio mesuré : ${String(e)}`);
+      log.debug(`measured ratio: ${String(e)}`);
     }
     st.realCtxMsgCount = st.fitDropped ? null : workingMessages.length;
   }
@@ -811,17 +819,19 @@ export async function callLlm(
   if (ptReel > kvTotal && kvTotal > 0 && !st.fenetreDepasseeSignalee) {
     st.fenetreDepasseeSignalee = true;
     log.warn(
-      `[run_chat_multi_mcp] prompt réel ${ptReel} tk > fenêtre connue ${kvTotal} tk (iter ${iteration}) — fenêtre ` +
-        "déclarée, lue ou devinée trop petite : jauge et compaction se fondent sur une valeur fausse",
+      `[run_chat_multi_mcp] real prompt ${ptReel} tk > known window ${kvTotal} tk (iter ${iteration}): ` +
+        "window declared, read or guessed too small, the gauge and the compaction rely on a wrong value",
     );
     const cible = currentTarget();
     if (cible.profil.capacites.contexte !== "aucune" || (await declaredWindow(cible.connectorId)) > 0)
       await emit(onEvent, {
         type: "notice",
         level: "warn",
-        message:
-          `Le moteur a traité ${ptReel} jetons, plus que la fenêtre connue (${kvTotal}) : vérifiez la fenêtre ` +
-          `déclarée du connecteur (context_window) ou celle du moteur${OPTION_FENETRE[cible.profil.type] ?? ""}.`,
+        message: t("server:turn.window_exceeded", {
+          tokens: ptReel,
+          window: kvTotal,
+          option: OPTION_FENETRE[cible.profil.type] ?? "",
+        }),
       });
   }
 
@@ -831,14 +841,14 @@ export async function callLlm(
     if (st.emptyChoicesStreak < EMPTY_CHOICES_RETRY_MAX) {
       st.emptyChoicesStreak += 1;
       log.warn(
-        `[run_chat_multi_mcp] réponse sans 'choices' iter ${iteration} → nouvelle tentative ${st.emptyChoicesStreak}/${EMPTY_CHOICES_RETRY_MAX}`,
+        `[run_chat_multi_mcp] reply without 'choices' iter ${iteration} → retry ${st.emptyChoicesStreak}/${EMPTY_CHOICES_RETRY_MAX}`,
       );
-      await emit(onEvent, { type: "info", text: "Réponse vide du moteur — nouvelle tentative…" });
+      await emit(onEvent, { type: "info", text: t("server:turn.engine_empty") });
       await rec.guardCancel(onEvent, dormir(2 * st.emptyChoicesStreak, signal), signal);
       return fin("retry_counted");
     }
     log.error(
-      `[run_chat_multi_mcp] réponse sans 'choices' ${st.emptyChoicesStreak} fois de suite — arrêt du run`,
+      `[run_chat_multi_mcp] reply without 'choices' ${st.emptyChoicesStreak} times in a row — stopping the run`,
     );
     return fin("stop_empty");
   }

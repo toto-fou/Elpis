@@ -30,7 +30,7 @@ async function getSession(
   // A session of another account answers exactly as an unknown one.
   const session = sessions.get(sid ?? "");
   if (!sid || !session || session.owner !== ownerFromRequest(req))
-    return res.status(404).json({ error: "Session introuvable." });
+    return res.status(404).json({ error: "Session not found." });
   // Login in progress: refused before the ping and the lock, checked again under the lock (a client that left gives it back before /login ends).
   if (session._connexionEnCours) return res.status(409).json(LOGIN_IN_PROGRESS);
   // Bounded ping: a frozen page does not hold the call (the routes have their own time limits), a crashed one closes its session.
@@ -131,7 +131,7 @@ export function downloadTracking(req: Call, res: Response, next: NextFunction): 
         try {
           send(body);
         } catch (e) {
-          console.error("[téléchargement] réponse non envoyée :", (e as Error).message);
+          console.error("[download] response not sent:", (e as Error).message);
         }
       });
     return res;
@@ -156,7 +156,7 @@ export function gestureNavigationTracking(req: Call, res: Response, next: NextFu
         try {
           send(body);
         } catch (e) {
-          console.error("[nav] réponse non envoyée :", (e as Error).message);
+          console.error("[nav] response not sent:", (e as Error).message);
         }
       });
     return res;

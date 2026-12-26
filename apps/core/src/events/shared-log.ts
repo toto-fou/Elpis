@@ -48,7 +48,7 @@ const REVALIDATE_MS = 2_000;
 const PREVIEW_TOKEN = /(\/api\/sandbox\/pvs?\/)[^/\s"'?#\\]+/gu;
 
 export function maskPreviewTokens(input: string): string {
-  return input.replace(PREVIEW_TOKEN, "$1<jeton>");
+  return input.replace(PREVIEW_TOKEN, "$1<token>");
 }
 
 /** `app.log.jsonl` in `ELPIS_APP_LOG_DIR` (installation: /var/log/elpis, which rsyslog reads), else in `<data>/user_db/logs`. */

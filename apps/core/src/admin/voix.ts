@@ -6,6 +6,7 @@ import { parseConfigFile } from "@elpis/config";
 
 import { MASQUE_SECRET } from "./config";
 import type { Journal } from "../journal";
+import { t } from "../language";
 import type { SectionVoix } from "../voice/client";
 import { configVoix, drapeauxVoix } from "../voice/config";
 import type { ConfigVoix, SttConfig, TtsConfig } from "../voice/config";
@@ -91,14 +92,12 @@ function avertissements(
 ): string[] {
   const actifs = drapeaux[0] || drapeaux[1];
   const sortie: string[] = [];
-  if (!enregistree.enabled) sortie.push("Moteur vocal désactivé (case Activer).");
-  if (ecarts.length > 0) sortie.push("Configuration non enregistrée : le test porte sur le formulaire.");
-  if (enregistree.enabled && !actifs)
-    sortie.push("Aucune adresse enregistrée : ni dictée ni lecture ne sont actives.");
-  if (actifs) sortie.push("Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.");
-  if (ecarts.length > 0 || !actifs || !enregistree.enabled)
-    sortie.push("Après enregistrement, rechargez la page pour voir le micro.");
-  if (!https) sortie.push("Le micro exige HTTPS (ou localhost) : activez HTTPS dans Sécurité › Accès HTTPS.");
+  if (!enregistree.enabled) sortie.push(t("server:voice_test.off"));
+  if (ecarts.length > 0) sortie.push(t("server:engine_test.unsaved"));
+  if (enregistree.enabled && !actifs) sortie.push(t("server:voice_test.no_saved_address"));
+  if (actifs) sortie.push(t("server:voice_test.each_user"));
+  if (ecarts.length > 0 || !actifs || !enregistree.enabled) sortie.push(t("server:voice_test.reload"));
+  if (!https) sortie.push(t("server:voice_test.https"));
   return sortie;
 }
 
@@ -110,17 +109,17 @@ async function sonder(
   journal: Journal,
 ): Promise<Dict> {
   const cfg = fusionVoix(enregistree, data, section);
-  if (cfg.endpoint_url === "") return { ok: false, error: "Aucune adresse renseignée." };
+  if (cfg.endpoint_url === "") return { ok: false, error: t("server:engine_test.no_address") };
   if (section === "tts" && cfg.format === "openai" && cfg.model === "")
-    return { ok: false, error: "Format openai : renseignez le modèle de synthèse (ex. tts-1)." };
+    return { ok: false, error: t("server:voice_test.speech_model") };
   try {
     const client = clientVoix();
     const sonde = "voice" in cfg ? await client.sondeTts(cfg) : await client.sondeStt(cfg);
     return { ok: true, ...sonde };
   } catch (e) {
     if (e instanceof VoiceError) return { ok: false, error: e.message, detail: e.detail || null };
-    journal.error({ err: e }, `[admin/voice/test] ${section} : erreur inattendue`);
-    return { ok: false, error: `Erreur interne : ${messageDe(e)}` };
+    journal.error({ err: e }, `[admin/voice/test] ${section}: unexpected error`);
+    return { ok: false, error: t("server:engine_test.internal_error", { message: messageDe(e) }) };
   }
 }
 
@@ -151,9 +150,9 @@ export async function modelesVoix(data: Dict, journal: Journal): Promise<Dict> {
   const echec = (error: string): Dict => ({ ok: false, models: [], current: null, source: "", error });
   const asked = data["section"];
   const section = typeof asked === "string" ? asked.trim().toLowerCase() : "";
-  if (section !== "stt" && section !== "tts") return echec("Section inconnue : « stt » ou « tts ».");
+  if (section !== "stt" && section !== "tts") return echec('Unknown section: "stt" or "tts".');
   const cfg = fusionVoix(configVoix(), { [section]: data }, section);
-  if (cfg.endpoint_url === "") return echec("Aucune adresse renseignée.");
+  if (cfg.endpoint_url === "") return echec(t("server:engine_test.no_address"));
   let resultat: Dict;
   try {
     resultat = await clientVoix().listeModeles(section, cfg);
@@ -163,8 +162,8 @@ export async function modelesVoix(data: Dict, journal: Journal): Promise<Dict> {
       if (e.detail) sortie["detail"] = e.detail;
       return sortie;
     }
-    journal.error({ err: e }, `[admin/voice/models] ${section} : erreur inattendue`);
-    return echec(`Erreur interne : ${messageDe(e)}`);
+    journal.error({ err: e }, `[admin/voice/models] ${section}: unexpected error`);
+    return echec(t("server:engine_test.internal_error", { message: messageDe(e) }));
   }
   return { ok: true, ...resultat };
 }

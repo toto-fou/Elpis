@@ -33,7 +33,7 @@ export function createServer(b: BaseAdmin) {
           return;
         }
       } catch (err) {
-        log.debug("[admin-serveur] server still down", err);
+        log.debug("[admin-server] server still down", err);
       }
       setTimeout(() => void tryReload(attempt + 1), 1000);
     };

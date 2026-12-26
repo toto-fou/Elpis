@@ -30,6 +30,7 @@ import { profileServers, serverAllowed } from "./rule";
 import type { ApiAccount, Http, ListResult, Provider } from "./providers";
 import { httpJson, NOT_TLS, NOT_TRUSTED, TLS_REFUSED } from "./http";
 import type { HttpOptions } from "./http";
+import { t } from "../language";
 import type { Famille } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
 import { acteurDe } from "../secrets/routes";
@@ -154,16 +155,13 @@ async function withVault<T>(f: () => Promise<T>): Promise<T> {
 
 /** What to check after a failed test. */
 function hint(status: number | null, error: string, apiBase: string): string | null {
-  if (status === 401 || status === 403)
-    return "401/403: credentials refused by the API. For GitLab/GitHub a Personal Access Token is REQUIRED (the password does not work for the API). For Gitea, check the login/password, or use a token if 2FA is on.";
-  if (error.includes(NOT_TRUSTED))
-    return "The certificate of this server is not trusted here: ask your administrator to add its authority.";
-  if (error.includes(TLS_REFUSED)) return "The https of this server is faulty: ask its administrator.";
-  if (error.includes(NOT_TLS))
-    return `${apiBase} does not answer in https: if this server is in http, write its URL with http://.`;
-  if (!status) return `No response from ${apiBase}: wrong host or port, or service unreachable from the app.`;
-  if (status === 404) return "404: api_base probably wrong (check the /api/v1, /api/v4… path).";
-  return status < 300 ? "Check the type of the account and its API address." : null;
+  if (status === 401 || status === 403) return t("server:git_test.refused");
+  if (error.includes(NOT_TRUSTED)) return t("server:git_test.not_trusted");
+  if (error.includes(TLS_REFUSED)) return t("server:git_test.faulty_https");
+  if (error.includes(NOT_TLS)) return t("server:git_test.not_https", { address: apiBase });
+  if (!status) return t("server:git_test.no_answer", { address: apiBase });
+  if (status === 404) return t("server:git_test.not_found");
+  return status < 300 ? t("server:git_test.check_type") : null;
 }
 
 export function createGitFamily(dep: GitDeps): Famille {

@@ -132,7 +132,7 @@ async function purger(x: Executeur, cibles: readonly string[], corps: PurgeBody,
       if (!simulation)
         supprimees[cible] = (await x.run(`DELETE FROM ${table} WHERE ${where}`, params)).changes || 0;
     } catch (e) {
-      log.warn(`[metrics/purge] ${cible} : ${e instanceof Error ? e.message : String(e)}`);
+      log.warn(`[metrics/purge] ${cible}: ${e instanceof Error ? e.message : String(e)}`);
       if (!Object.hasOwn(comptes, cible)) comptes[cible] = 0;
     }
   }
@@ -348,7 +348,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
             query: { days: intParam().default(7), target: textParam().default("metric_events") },
           });
           if (query.target !== "metric_events" && query.target !== "usage_events")
-            throw new HttpError(400, "Cible d'export inconnue");
+            throw new HttpError(400, "Unknown export target");
           const texte = await exporterCsv(base, query.target, query.days);
           auditerRequete(req, "admin.metrics.export", {
             days: query.days,
@@ -370,10 +370,10 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         traiter: async (req, rep) => {
           const corps = parseBody(req, schemaCorpsPurgeMetriques);
           const cibles = corps.targets;
-          if (!cibles.length) throw new HttpError(400, "Aucune cible : précisez « targets »");
+          if (!cibles.length) throw new HttpError(400, "No target: specify targets");
           const inconnues = cibles.filter((c) => !Object.hasOwn(PURGEABLES, c));
           if (inconnues.length)
-            throw new HttpError(400, `Cible inconnue : ${inconnues.slice(0, 3).join(", ")}`);
+            throw new HttpError(400, `Unknown target: ${inconnues.slice(0, 3).join(", ")}`);
           const simulation = corps.dry_run ?? true;
           const { comptes, supprimees } = simulation
             ? await purger(base, cibles, corps, true)
@@ -479,7 +479,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
           } catch (e) {
             // Une base en échec n'est pas « aucune erreur » : la console doit le dire.
             log.warn(`[obs/tool-failures] query failed: ${e instanceof Error ? e.message : String(e)}`);
-            throw new HttpError(503, "Lecture des appels d'outils impossible");
+            throw new HttpError(503, "Cannot read tool calls");
           }
           void rep.headers(SANS_CACHE);
           return { items, total, offset: debut, limit: limite, hours: heures };
@@ -509,7 +509,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
             );
           } catch (e) {
             log.warn(`[obs/tool-summary] query failed: ${e instanceof Error ? e.message : String(e)}`);
-            throw new HttpError(503, "Lecture des appels d'outils impossible");
+            throw new HttpError(503, "Cannot read tool calls");
           }
           const { totals, perTool } = synthese;
           void rep.headers(SANS_CACHE);

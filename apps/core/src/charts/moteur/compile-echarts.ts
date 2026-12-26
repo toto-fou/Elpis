@@ -11,7 +11,6 @@ import { cGantt, cWaterfall } from "./compile/temporel";
 import type { Spec } from "./spec";
 
 export type { Opt } from "./compile/commun";
-export { echapperHtml } from "./compile/temporel";
 
 type Compilateur = (spec: Spec, maintenant: Date) => [Opt, string];
 

@@ -497,7 +497,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               extra = { ...extra, ...(await performDrag(ctx, page, officialLocator, req.body, _t)) };
             } else {
               return res.status(400).json({
-                error: `Action '${type}' incompatible avec API Playwright officielle. Utilise selector= au lieu de by_*/ref.`,
+                error: `Action '${type}' is not compatible with the official Playwright API. Use selector= instead of by_*/ref.`,
               });
             }
             await postActionWait(page, wait_after);
@@ -557,7 +557,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             // The official locator failed and the caller gave a fallback `selector`: the smart ladder climbs from a text to the ancestor that carries the handler, looks in the iframes and tries aria-label, placeholder and title. `notASelect` is a diagnosis ("not a <select>, use pick"): not tried again.
             if (rawSelector && !(e as { notASelect?: boolean }).notASelect) {
               console.log(
-                `[action] official KO (${(e as Error).message.slice(0, 80)}) → repli smartResolve sur ${rawSelector}`,
+                `[action] official failed (${(e as Error).message.slice(0, 80)}) → falling back to smartResolve on ${rawSelector}`,
               );
               officialLocator = null;
               officialError = (e as Error).message;
@@ -874,7 +874,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           return res.json({ status: "success" });
         }
 
-        return res.status(400).json({ error: `Type d'action inconnu: "${type}"` });
+        return res.status(400).json({ error: `Unknown action type: "${type}"` });
       } catch (e) {
         const code = errorDetails(e).code || errorCode((e as Error).message);
         const close_ =

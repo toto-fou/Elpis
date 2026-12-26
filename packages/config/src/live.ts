@@ -228,7 +228,7 @@ function createTemporary(dir: string, prefix: string, suffix: string): { fd: num
       if ((e as { code?: unknown }).code !== "EEXIST") throw e;
     }
   }
-  throw new Error(`aucun nom de fichier temporaire libre dans ${dir}`);
+  throw new Error(`no free temporary file name in ${dir}`);
 }
 
 function removeIfPossible(filePath: string): void {

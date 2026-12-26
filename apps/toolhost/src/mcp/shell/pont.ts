@@ -21,7 +21,7 @@ import {
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { auditCodeExec, masquerArgv, toContainer } from "@elpis/security";
 
-import { errorTextInEnglish } from "../english";
+import { failureText } from "../agent-errors";
 import { redactedCause } from "../../redacted-cause";
 
 /** Réglages du pont (modifiables par les tests). */
@@ -142,7 +142,7 @@ export interface OptionsShell {
 export function enveloppeAnnulee(outil: string): Dict {
   return err(
     "cancelled",
-    `${outil} was cancelled: its request was abandoned (turn stopped, sub-agent cancelled or timed out) and the command was killed in the container. It may have acted partly before that.`,
+    `${outil} was canceled: its request was abandoned (turn stopped, sub-agent canceled or timed out) and the command was killed in the container. It may have acted partly before that.`,
     {
       fix: "Check the sandbox state (git status, the files it touches) before retrying; never assume the command did not run.",
     },
@@ -538,7 +538,7 @@ export async function saveOutputs(
       await ecrire(o.saveStdoutRel, out !== null ? out.envoi() : r.stdout);
       formatted["saved_bytes"] = n;
     } catch (e) {
-      formatted["save_error"] = safeSlice(errorTextInEnglish(e), 0, 200);
+      formatted["save_error"] = safeSlice(failureText(e), 0, 200);
     }
     return true;
   }
@@ -571,7 +571,7 @@ export async function saveOutputs(
       formatted["saved_bytes"] = n;
       formatted["auto_saved"] = true;
     } catch (e) {
-      formatted["save_error"] = safeSlice(errorTextInEnglish(e), 0, 200);
+      formatted["save_error"] = safeSlice(failureText(e), 0, 200);
     }
     return true;
   }

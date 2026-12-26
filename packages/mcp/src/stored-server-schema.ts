@@ -82,13 +82,13 @@ export function forgetStoredServerWarnings(): void {
 /** One stored entry, or `null` (with a warning naming the key, never the value) when it cannot be read: a server is never connected from half of its entry. */
 export function readStoredServer(raw: unknown, where = "mcp_servers"): StoredServer | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    warnOnce(`${where} : entry skipped (not an object)`);
+    warnOnce(`${where}: entry skipped (not an object)`);
     return null;
   }
   const parsed = storedServerSchema.safeParse(withoutNulls(raw));
   if (parsed.success) return { ...parsed.data, raw: { ...raw } };
   warnOnce(
-    `${where} : entry skipped — ${parsed.error.issues.map((i) => `${i.path.join("/")} : ${i.message}`).join("; ")}`,
+    `${where}: entry skipped — ${parsed.error.issues.map((i) => `${i.path.join("/")}: ${i.message}`).join("; ")}`,
   );
   return null;
 }
@@ -101,7 +101,7 @@ export type StoredItem =
 export function storedItems(raw: unknown): StoredItem[] {
   if (raw === undefined || raw === null) return [];
   if (!Array.isArray(raw)) {
-    warnOnce("mcp_servers : ignored (not a list)");
+    warnOnce("mcp_servers: ignored (not a list)");
     return [];
   }
   const out: StoredItem[] = [];

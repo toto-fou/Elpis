@@ -90,13 +90,13 @@ export async function persistTurn(
     current = await b.readChat(uid, chatId);
   } catch (e) {
     log.warn(
-      `[chat_stream] relecture après conflit échouée chat=${Array.from(chatId).slice(0, 12).join("")} : ${String(e)}`,
+      `[chat_stream] reread after conflict failed chat=${Array.from(chatId).slice(0, 12).join("")}: ${String(e)}`,
     );
     return [false, title];
   }
   if (!current) {
     log.info(
-      `[chat_stream] chat supprimé pendant le tour, non recréé chat=${Array.from(chatId).slice(0, 12).join("")}`,
+      `[chat_stream] chat deleted during the turn, not recreated chat=${Array.from(chatId).slice(0, 12).join("")}`,
     );
     return [false, title];
   }
@@ -104,7 +104,8 @@ export async function persistTurn(
   const stocke = current.title.trim();
   if (stocke && stocke !== (b.baselineTitle || "").trim()) title = stocke;
   log.info(
-    `[chat_stream] conflit bénin (chat modifié sans nouveau message, ex. renommage) chat=${Array.from(chatId).slice(0, 12).join("")} — réécriture sur la nouvelle base`,
+    `[chat_stream] benign conflict (chat changed without a new message, e.g. a rename) chat=${Array.from(chatId).slice(0, 12).join("")} ` +
+      "— rewriting on the new baseline",
   );
   ret = await persist(uid, chatId, title, messages, Date.now() / 1000, current.updated_at);
   return [ret, title];

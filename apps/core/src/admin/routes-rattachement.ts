@@ -30,18 +30,18 @@ interface DependancesAdminRattachement {
 }
 
 const SANS_CACHE = { "cache-control": "no-store" };
-const REQUETE_INVALIDE = "Requête invalide.";
+const REQUETE_INVALIDE = "Invalid request.";
 const DETACHED_GRANTS_KEPT =
-  "Compte détaché, mais ses applications autorisées n'ont pas pu être révoquées : utilisez « Tout révoquer ».";
+  "Account detached, but its authorized apps could not be revoked: use 'Revoke all'.";
 
 const REFUS_PREPARE: Readonly<Record<RaisonRefusPrepare, [number, string]>> = {
-  account_not_found: [404, "Utilisateur introuvable."],
-  account_has_identity: [409, "Ce compte est déjà rattaché à une identité."],
-  prelink_exists: [409, "Ce compte a déjà un rattachement préparé."],
-  expected_taken: [409, "Cet identifiant est déjà attendu pour un autre compte."],
-  waiver_forbidden_for_admin: [400, "La dispense n'est pas permise pour un compte administrateur."],
-  admin_confirmation_required: [400, "La confirmation est requise pour un compte administrateur."],
-  last_local_admin: [409, "Il doit rester au moins un administrateur actif avec un mot de passe local."],
+  account_not_found: [404, "User not found."],
+  account_has_identity: [409, "This account is already linked to an identity."],
+  prelink_exists: [409, "This account already has a prepared link."],
+  expected_taken: [409, "This id is already expected for another account."],
+  waiver_forbidden_for_admin: [400, "A waiver is not allowed for an administrator account."],
+  admin_confirmation_required: [400, "Confirmation is required for an administrator account."],
+  last_local_admin: [409, "At least one active administrator with a local password must remain."],
 };
 
 function route(methode: "GET" | "POST" | "DELETE", chemin: string, traiter: Traitement): DefinitionRoute {
@@ -54,7 +54,7 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
   /** The OIDC provider of that id (enabled or not); a 404 when there is none. */
   function fournisseurOidc(id: string): Fournisseur {
     const f = fournisseurParId(id);
-    if (f === undefined) throw new HttpError(404, "Fournisseur introuvable.");
+    if (f === undefined) throw new HttpError(404, "Provider not found.");
     return f;
   }
 
@@ -65,11 +65,11 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
     const operateur = requestAccountId(req);
     const cible = parseParams(req, { path: { target_id: intParam() } }).path.target_id;
     const { new_password: motDePasse } = parseBody(req, schemaCorpsDetachement);
-    if (cible === operateur) throw new HttpError(400, "Vous ne pouvez pas détacher votre propre compte.");
-    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
+    if (cible === operateur) throw new HttpError(400, "You cannot detach your own account.");
+    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "User not found");
     validerMotDePasse(motDePasse, auth.config());
     const detache = await base.ecriture((x) => detacher(x, cible, motDePasse, maintenant()));
-    if (detache === null) throw new HttpError(409, "Ce compte n'est rattaché à aucune identité.");
+    if (detache === null) throw new HttpError(409, "This account is not linked to any identity.");
     auditer(req, "auth.identity.unlink", {
       target_user_id: cible,
       provider_id: detache.fournisseurId,
@@ -78,7 +78,7 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
     try {
       await dep.revoquer(cible);
     } catch (e) {
-      dep.journal.error({ err: e }, "[admin] publication session_revoked (détachement) échouée");
+      dep.journal.error({ err: e }, "[admin] session_revoked publish failed (detach)");
     }
     const cut = await revokeAccountAccess(auth, cible);
     if (!cut.revoked) {
@@ -143,7 +143,7 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
       "SELECT p.id, p.expected, p.waiver, p.expires_at, u.username FROM auth_prelinks p LEFT JOIN users u ON u.id=p.user_id WHERE p.id=?",
       [r.id],
     );
-    if (ligne === undefined) throw new HttpError(409, "Rattachement préparé introuvable.");
+    if (ligne === undefined) throw new HttpError(409, "Prepared link not found.");
     return vuePrepare(ligne);
   }
 
@@ -160,7 +160,7 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
       await x.run("DELETE FROM auth_prelinks WHERE id=?", [prelinkId]);
       return Number(l.user_id);
     });
-    if (cible === null) throw new HttpError(404, "Rattachement préparé introuvable.");
+    if (cible === null) throw new HttpError(404, "Prepared link not found.");
     auditer(req, "auth.prelink.delete", {
       target_user_id: cible,
       provider_id: id,

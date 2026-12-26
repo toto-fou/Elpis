@@ -34,6 +34,7 @@ import {
 import { currentRun, runScope } from "../executions/registre";
 import { embedChartConfigs } from "../charts/incrustation";
 import { journal } from "../journal";
+import { accountLanguage, inLanguage, t } from "../language";
 import type { LlmTarget } from "../llm/cible";
 import { useLlmTarget } from "../llm/cible";
 import { getModelContextSize } from "../llm/modeles";
@@ -280,7 +281,8 @@ async function cloturerRun(
   if (etat.fini) unregisterChatTask(uid, chatId, controleur);
   else {
     log.warn(
-      `[chat_stream] worker toujours actif 10 s après l'annulation (user=${uid} chat=${chatId}) — présence conservée jusqu'à sa fin réelle`,
+      `[chat_stream] worker still active 10 s after cancellation (user=${uid} chat=${chatId}) — ` +
+        "presence kept until it really ends",
     );
     void tache.finally(() => unregisterChatTask(uid, chatId, controleur));
   }
@@ -434,7 +436,7 @@ export async function* runTurn(
             ) as Dict | null;
         } catch (e) {
           log.warn(
-            `[chat_stream] relecture de l'état de compression échouée — persist SANS carry-forward : ${String(e)}`,
+            `[chat_stream] compaction state reread failed — persisting WITHOUT carry-forward: ${String(e)}`,
           );
         }
       }
@@ -442,7 +444,7 @@ export async function* runTurn(
         stateMessage(nouvelEtatCompression) ?? (comprPrevState ? stateMessage(comprPrevState) : null);
       return etat === null ? full : [etat, ...(stripSummaryMessages(full) as Dict[])];
     } catch (e) {
-      log.warn(`[chat_stream] _with_compr_state échoué (persist sans état) : ${String(e)}`);
+      log.warn(`[chat_stream] compaction state step failed (persisting without state): ${String(e)}`);
       return full;
     }
   };
@@ -514,13 +516,12 @@ export async function* runTurn(
     };
     try {
       await persisterQuestion();
-      const parts: string[] = [];
-      const coches = plan.activeMcpServers.filter(
-        (s) => !Array.isArray(s.filter_categories) || s.filter_categories.length > 0,
-      );
-      if (coches.length) parts.push("MCP: " + coches.map((s) => s.name ?? "?").join(", "));
-      if (plan.imageToolOn) parts.push("Images");
-      await onEvent({ type: "mode", text: parts.length ? parts.join(" + ") : "Génération en cours…" });
+      const withTools =
+        plan.imageToolOn ||
+        plan.activeMcpServers.some(
+          (s) => !Array.isArray(s.filter_categories) || s.filter_categories.length > 0,
+        );
+      await onEvent({ type: "mode", phase: withTools ? "tools" : "thinking" });
 
       let metrics: Dict = {};
       let assistant = "";
@@ -534,7 +535,7 @@ export async function* runTurn(
         useLlmTarget(target, () => reglages.loadWatch(selectedModel ?? "", onEvent, uid, chatId, qstatus));
       }
       await useLlmTarget(target, async () => {
-        await onEvent({ type: "mode", text: "Outils prêts…" });
+        await onEvent({ type: "mode", phase: "tools" });
         let slotParent: number | null = null;
         const taskBuiltin = plan.agentsOn
           ? buildTaskBuiltinTool({
@@ -660,7 +661,8 @@ export async function* runTurn(
         if (ret === false) {
           persistError = "conflict";
           log.warn(
-            `[chat_stream] persist en conflit optimiste (tour concurrent sur le même chat) user_id=${uid} chat_id=${court(chatId)} — non écrasé`,
+            `[chat_stream] persist hit an optimistic conflict (concurrent turn on the same chat) user_id=${uid} ` +
+              `chat_id=${court(chatId)} — not overwritten`,
           );
         } else {
           await enforceRecentChatsCap(db, uid);
@@ -671,7 +673,8 @@ export async function* runTurn(
         if (isChatSaveRefusal(e)) {
           const nouveau = tokenHex(12);
           log.warn(
-            `[chat_stream] collision chat_id cross-user — bascule sur un nouvel id serveur user_id=${uid} ancien=${court(chatId)} nouveau=${nouveau.slice(0, 12)} : ${e.message}`,
+            `[chat_stream] cross-user chat_id collision — switching to a new server id user_id=${uid} old=${court(chatId)} ` +
+              `new=${nouveau.slice(0, 12)}: ${e.message}`,
           );
           try {
             await res.persistChat(uid, nouveau, finalTitle, full, Date.now() / 1000, null);
@@ -681,13 +684,14 @@ export async function* runTurn(
           } catch (e2) {
             persistError = "collision";
             log.warn(
-              `[chat_stream] retry sur nouvel id échoué user_id=${uid} chat_id=${nouveau.slice(0, 12)} : ${String(e2)}`,
+              `[chat_stream] retry on a new id failed user_id=${uid} chat_id=${nouveau.slice(0, 12)}: ${String(e2)}`,
             );
           }
         } else {
           persistError = "db";
           log.warn(
-            `[chat_stream] persistance du tour échouée (réponse générée mais NON sauvegardée) user_id=${uid} chat_id=${court(chatId)} : ${String(e)}`,
+            `[chat_stream] turn persistence failed (reply generated but NOT saved) user_id=${uid} chat_id=${court(chatId)}: ` +
+              `${String(e)}`,
           );
         }
       }
@@ -769,9 +773,9 @@ export async function* runTurn(
       if (estErreurAnnulation(e) || controleur.signal.aborted) {
         annule = true;
         issueDuTour("cancelled");
-        log.info("[chat_stream] Cancellation détectée, sauvegarde du partiel…");
+        log.info("[chat_stream] Cancellation detected, saving the partial…");
       } else {
-        log.error(`[chat_stream] échec de la génération : ${String(e).slice(0, 300)}`);
+        log.error(`[chat_stream] generation failed: ${String(e).slice(0, 300)}`);
         plante = true;
         let texte: string;
         let detail: string;
@@ -779,9 +783,8 @@ export async function* runTurn(
         if (e instanceof LLMFailure) [texte, detail, kind] = [e.message, e.detail, e.kind];
         else {
           kind = llmErrorKind(e);
-          texte =
-            "La génération s'est interrompue sur une erreur interne. Relancez-la ; si le problème persiste, ouvrez un nouveau chat ou signalez le détail ci-dessous.";
-          detail = "Le détail figure dans le journal du serveur.";
+          texte = t("server:turn.error.internal");
+          detail = t("server:turn.error.in_log");
         }
         issueDuTour("error", kind);
         erreurTour = erreurPourMessage(texte, detail, kind);
@@ -796,7 +799,7 @@ export async function* runTurn(
         }
       }
       fluxOuvert = false;
-      let titrePartiel = plan.title || "Nouveau chat";
+      let titrePartiel = plan.title;
       const t = titre as { fini: boolean; valeur: string | null } | null;
       if (t?.fini && t.valeur) titrePartiel = t.valeur;
       if ((annule || plante) && !finalAssistant && !tourPersiste) {
@@ -836,7 +839,8 @@ export async function* runTurn(
           } catch (e) {
             erreur = "db";
             log.warn(
-              `[chat_stream] persistance du partiel échouée (réponse interrompue NON sauvegardée) user_id=${uid} chat_id=${court(chatId)} : ${String(e)}`,
+              `[chat_stream] partial persistence failed (interrupted reply NOT saved) user_id=${uid} chat_id=${court(chatId)}: ` +
+                `${String(e)}`,
             );
           }
           const final: Dict = {
@@ -858,7 +862,7 @@ export async function* runTurn(
           if (plan.titleWasGenerated) final["title"] = titrePartiel;
           await onEvent(final);
         } catch (e) {
-          log.warn(`[chat_stream] Sauvegarde du partiel échouée: ${String(e)}`);
+          log.warn(`[chat_stream] Saving the partial failed: ${String(e)}`);
           if (!drapeaux.finalEnvoye) {
             const texte = contenuPartiel.join("").trim();
             const pensee = raisonnementPartiel.join("").trim();
@@ -892,7 +896,7 @@ export async function* runTurn(
       log.error(`[chat_stream] worker failed: ${descriptionPanne(e)}`);
       if (!(drapeaux.finalEnvoye || drapeaux.detache || drapeaux.lecteurParti))
         await bestEffortUnlessAborted("[turn] worker failure event", () =>
-          onEvent({ type: "error", text: "Flux interrompu : erreur interne du serveur." }),
+          onEvent({ type: "error", text: t("server:turn.error.stream") }),
         );
     } finally {
       if (!(drapeaux.detache || drapeaux.lecteurParti)) await q.put(null);
@@ -913,7 +917,10 @@ export async function* runTurn(
       model: selectedModel || "",
       engine: engineForTarget(target).key,
     },
-    () => usageScope("chat", { userId: uid, originId: chatId }, () => worker()),
+    () =>
+      usageScope("chat", { userId: uid, originId: chatId }, () =>
+        inLanguage(accountLanguage(plan.userSettings), worker),
+      ),
   )
     .catch((e: unknown) => log.error(`[chat_stream] worker scope failed: ${descriptionPanne(e)}`))
     .finally(async () => {
@@ -929,8 +936,8 @@ export async function* runTurn(
   try {
     for await (const ev of drainCoalesced(q, { signal, dormir: (s) => reglages.dormir(s) })) yield ev;
   } catch (e) {
-    log.error(`[chat_stream] erreur dans le drain du flux: ${String(e)}`);
-    yield { type: "error", text: "Flux interrompu : erreur interne du serveur." };
+    log.error(`[chat_stream] error in the stream drain: ${String(e)}`);
+    yield { type: "error", text: t("server:turn.error.stream") };
   } finally {
     stopLoadWatch(uid, chatId);
     const stoppe = isChatCancelled(uid, chatId);
@@ -945,7 +952,8 @@ export async function* runTurn(
       q.couper();
       void tache.finally(() => unregisterChatTask(uid, chatId, controleur));
       log.info(
-        `[chat_stream] client déconnecté — run DÉTACHÉ (user=${uid} chat=${chatId}) : il ira au bout et persistera seul.`,
+        `[chat_stream] client disconnected — run DETACHED (user=${uid} chat=${chatId}): it will run to ` +
+          "the end and persist on its own.",
       );
     } else {
       drapeaux.lecteurParti = true;

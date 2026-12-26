@@ -2,6 +2,7 @@
 /** apps/core/src/charts/moteur/compile/statistiques.ts — nuages, matrices, calendrier, boîtes, histogramme et chandeliers (port de _chart/compile_echarts.py). */
 import { fixedText, generalText } from "@elpis/common";
 
+import { decimals, t } from "../../../language";
 import { ChartDataError } from "../errors";
 import {
   ceilFinite,
@@ -26,7 +27,20 @@ import { num, toDate } from "../normalise";
 import { cellKey, cellText, lg } from "../readers";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
-import { base, fr, grid, label, legend, markLines, MONTHS_FR, OTHER, regression, zoom } from "./commun";
+import {
+  amount,
+  base,
+  calendarNames,
+  grid,
+  label,
+  legend,
+  markLines,
+  otherName,
+  pointWriter,
+  regression,
+  shortDate,
+  zoom,
+} from "./commun";
 import type { Opt } from "./commun";
 import type { Column } from "../normalise";
 import type { Ligne } from "../readers";
@@ -65,7 +79,7 @@ export function cScatter(spec: Spec): [Opt, string] {
     const nUnique = distincts(spec.rows, cand.name);
     if (nUnique <= MAX_SERIES && nUnique < spec.rows.length) {
       group = cand;
-      spec.notes.fix(`colour by '${group.name}'`);
+      spec.notes.fix(`color by '${group.name}'`);
     }
   }
   const nameCol = d.find((c) => c !== group && distincts(spec.rows, c.name) === spec.rows.length) ?? null;
@@ -105,8 +119,8 @@ export function cScatter(spec: Spec): [Opt, string] {
       groups.delete(k);
       return pts;
     });
-    groups.set(OTHER, merged);
-    spec.notes.fix(`${rest.length} groups folded into '${OTHER}'`);
+    groups.set(otherName(), merged);
+    spec.notes.fix(`${rest.length} groups folded into '${otherName()}'`);
   }
   const o = base(spec);
   const series: Opt[] = [];
@@ -119,7 +133,7 @@ export function cScatter(spec: Spec): [Opt, string] {
       emphasis: { focus: "series" },
       itemStyle: { opacity: spec.kind === "scatter" ? 0.8 : 0.6, borderColor: "@surface", borderWidth: 1 },
     };
-    if (g === OTHER) ser["itemStyle"].color = "@muted";
+    if (g === otherName()) ser["itemStyle"].color = "@muted";
     series.push(ser);
   }
   if (spec.opts.trend && !xIsDate) {
@@ -135,7 +149,7 @@ export function cScatter(spec: Spec): [Opt, string] {
       const x1 = maxListe(xsNum);
       series.push({
         type: "line",
-        name: `Tendance (R² = ${fixedText(r2, 2)})`,
+        name: t("server:chart.trend_fit", { r2: decimals(r2, 2) }),
         symbol: "none",
         data: [
           [x0, a * x0 + b],
@@ -147,10 +161,8 @@ export function cScatter(spec: Spec): [Opt, string] {
         silent: true,
       });
       spec.notes.fix(`trend: y = ${generalText(a, 3)}*x + ${generalText(b, 3)} (R² = ${fixedText(r2, 2)})`);
-    }
+    } else spec.notes.warn("trend needs at least 3 numeric points: skipped");
   }
-  if (spec.opts.trend && !xIsDate && !series.some((x) => String(x["name"]).startsWith("Tendance")))
-    spec.notes.warn("trend needs at least 3 numeric points: skipped");
   const ml = markLines(spec, "yAxis");
   if (ml !== null) item(series, 0)["markLine"] = ml;
   o["series"] = series;
@@ -172,8 +184,8 @@ export function cScatter(spec: Spec): [Opt, string] {
   return [
     o,
     `${spec.kind} · ${n} points · x=${xs.name} · y=${ys.name}` +
-      (size !== null ? ` · taille=${size.name}` : "") +
-      (group !== null ? ` · couleur=${group.name}` : ""),
+      (size !== null ? ` · size=${size.name}` : "") +
+      (group !== null ? ` · color=${group.name}` : ""),
   ];
 }
 
@@ -307,13 +319,14 @@ export function cHeatmap(spec: Spec): [Opt, string] {
   };
   const xi = new Map(xs.map((x, i) => [x, i]));
   const yi = new Map(ys.map((y, i) => [y, i]));
+  const pointName = pointWriter();
   const cell = (a: string, b: string, v: number | null): unknown => {
     if (v === null) return [xi.get(a), yi.get(b), "-"];
     const r = vmax > vmin ? (v - vmin) / (vmax - vmin) : 0.5;
     const strong = diverging ? Math.abs(r - 0.5) > 0.3 : r > 0.55;
     return {
       value: [xi.get(a), yi.get(b), v],
-      name: `${a} · ${b} : ${fr(v, spec.opts.unit)}`,
+      name: pointName(`${a} · ${b}`, amount(v, spec.opts.unit)),
       label: { color: strong ? "@onhi" : "@onlo" },
     };
   };
@@ -335,7 +348,7 @@ export function cHeatmap(spec: Spec): [Opt, string] {
   );
   return [
     o,
-    `heatmap · ${xs.length}x${ys.length} cells · max ${fr(hot[2], spec.opts.unit)} (${hot[0]}, ${hot[1]})`,
+    `heatmap · ${xs.length}x${ys.length} cells · max ${amount(hot[2], spec.opts.unit)} (${hot[0]}, ${hot[1]})`,
   ];
 }
 
@@ -381,6 +394,7 @@ export function cCalendar(spec: Spec): [Opt, string] {
   o["series"] = series;
   const top = o["title"] ? 70 : 40;
   const tries = [...pts].sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0));
+  const pointName = pointWriter();
   years.forEach((y, i) => {
     calendar.push({
       range: y,
@@ -391,8 +405,8 @@ export function cCalendar(spec: Spec): [Opt, string] {
       splitLine: { show: false },
       itemStyle: { borderColor: "@surface", borderWidth: 2, color: "@track" },
       yearLabel: { show: years.length > 1, color: "@ink2" },
-      dayLabel: { firstDay: 1, nameMap: ["D", "L", "M", "M", "J", "V", "S"], color: "@ink2", fontSize: 10 },
-      monthLabel: { nameMap: MONTHS_FR, color: "@ink2", fontSize: 11 },
+      dayLabel: { firstDay: 1, nameMap: calendarNames("weekday"), color: "@ink2", fontSize: 10 },
+      monthLabel: { nameMap: calendarNames("month"), color: "@ink2", fontSize: 11 },
     });
     series.push({
       type: "heatmap",
@@ -403,7 +417,10 @@ export function cCalendar(spec: Spec): [Opt, string] {
         .filter(([d]) => d.startsWith(y))
         .map(([d, v]) => ({
           value: [d, v],
-          name: `${Number(d.slice(8))} ${item(MONTHS_FR, Number(d.slice(5, 7)) - 1)} ${d.slice(0, 4)} : ${fr(v, spec.opts.unit)}`,
+          name: pointName(
+            shortDate(Number(d.slice(5, 7)), Number(d.slice(8)), Number(d.slice(0, 4))),
+            amount(v, spec.opts.unit),
+          ),
         })),
     });
   });
@@ -426,7 +443,7 @@ export function cCalendar(spec: Spec): [Opt, string] {
   const best = [...pts].reduce((meilleur, kv) => (kv[1] > meilleur[1] ? kv : meilleur));
   return [
     o,
-    `calendar · ${pts.size} days · ${years.join(", ")} · max ${fr(best[1], spec.opts.unit)} on ${best[0]}`,
+    `calendar · ${pts.size} days · ${years.join(", ")} · max ${amount(best[1], spec.opts.unit)} on ${best[0]}`,
   ];
 }
 
@@ -525,7 +542,7 @@ export function cBoxplot(spec: Spec): [Opt, string] {
   o["series"] = [
     {
       type: "boxplot",
-      name: "Distribution",
+      name: t("server:chart.distribution"),
       data: boxes,
       boxWidth: [12, 46],
       itemStyle: { color: "@series1a", borderColor: "@series1", borderWidth: 1.5 },
@@ -534,7 +551,7 @@ export function cBoxplot(spec: Spec): [Opt, string] {
   if (rawPts.length > 0) {
     o["series"].push({
       type: "scatter",
-      name: "Valeurs",
+      name: t("server:chart.values"),
       data: rawPts,
       symbolSize: 5,
       itemStyle: { color: "@ink2", opacity: 0.35 },
@@ -546,7 +563,7 @@ export function cBoxplot(spec: Spec): [Opt, string] {
   if (outliers.length > 0)
     o["series"].push({
       type: "scatter",
-      name: "Valeurs atypiques",
+      name: t("server:chart.outliers"),
       data: outliers,
       symbolSize: 7,
       itemStyle: { color: "@down" },
@@ -559,7 +576,7 @@ export function cBoxplot(spec: Spec): [Opt, string] {
   grid(o, 36);
   const medianes = names
     .slice(0, 4)
-    .map((n, i) => `${n} ${fr(item(boxesNum, i)[2] ?? null, spec.opts.unit)}`);
+    .map((n, i) => `${n} ${amount(item(boxesNum, i)[2] ?? null, spec.opts.unit)}`);
   return [o, `boxplot · ${names.length} groups · medians: ` + medianes.join(", ")];
 }
 
@@ -642,7 +659,7 @@ export function cHistogram(spec: Spec): [Opt, string] {
   );
   const labels = Array.from(
     { length: nb },
-    (_, i) => `${fr(item(edges, i), "", 2)} – ${fr(item(edges, i + 1), "", 2)}`,
+    (_, i) => `${amount(item(edges, i), "", 2)} – ${amount(item(edges, i + 1), "", 2)}`,
   );
   const o = base(spec);
   const series: Opt[] = [];
@@ -674,7 +691,7 @@ export function cHistogram(spec: Spec): [Opt, string] {
     axisTick: { show: false },
     axisLabel: { hideOverlap: true },
   };
-  o["yAxis"] = { type: "value", name: "effectif", minInterval: 1 };
+  o["yAxis"] = { type: "value", name: t("server:chart.count"), minInterval: 1 };
   o["tooltip"] = { trigger: "axis", axisPointer: { type: "shadow" } };
   const mean = arithmeticMean(allv);
   const med = median(allv);
@@ -683,8 +700,8 @@ export function cHistogram(spec: Spec): [Opt, string] {
   grid(o, 44);
   return [
     o,
-    `histogram · ${allv.length} values · ${nb} bins of ${fr(step)} · ` +
-      `mean ${fr(mean, spec.opts.unit)} · median ${fr(med, spec.opts.unit)}`,
+    `histogram · ${allv.length} values · ${nb} bins of ${amount(step)} · ` +
+      `mean ${amount(mean, spec.opts.unit)} · median ${amount(med, spec.opts.unit)}`,
   ];
 }
 
@@ -736,7 +753,7 @@ export function cCandlestick(spec: Spec): [Opt, string] {
   o["series"] = [
     {
       type: "candlestick",
-      name: spec.opts.title || "Cours",
+      name: spec.opts.title || t("server:chart.price"),
       data,
       barMaxWidth: 14,
       itemStyle: {
@@ -756,7 +773,7 @@ export function cCandlestick(spec: Spec): [Opt, string] {
     });
     o["series"].push({
       type: "line",
-      name: "Moyenne mobile 5",
+      name: t("server:chart.moving_average", { periods: 5 }),
       data: ma,
       symbol: "none",
       smooth: true,

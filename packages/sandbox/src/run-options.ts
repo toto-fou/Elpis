@@ -78,10 +78,10 @@ function isUnder(target: string, root: string): boolean {
 /** Why a source path is refused by its form alone (without touching the disk), `null` if admissible. */
 function pathRefusal(target: string): string | null {
   if (!SAFE_SOURCE.test(target) || target.split("/").some((x) => x === "." || x === ".."))
-    return "source : chemin absolu fait de lettres, chiffres et . _ @ + - seulement";
+    return "source: absolute path made of letters, digits and . _ @ + - only";
   const net = trimEndChars(path.posix.normalize(target), "/") || "/";
-  if (net === "/") return "racine de l'hôte";
-  if (FORBIDDEN_SOURCES.some((r) => isUnder(net, r) || isUnder(r, net))) return "dossier système de l'hôte";
+  if (net === "/") return "root of the host";
+  if (FORBIDDEN_SOURCES.some((r) => isUnder(net, r) || isUnder(r, net))) return "system folder of the host";
   return null;
 }
 
@@ -91,8 +91,8 @@ function bindMount(
   destination: string,
   readOnly: boolean,
 ): { arg: string } | { reason: string } {
-  if (!readOnly) return { reason: "montage en lecture seule seulement" };
-  if (!DESTINATION.test(destination)) return { reason: "destination : /mnt/<nom> seulement" };
+  if (!readOnly) return { reason: "read-only mount only" };
+  if (!DESTINATION.test(destination)) return { reason: "destination: /mnt/<name> only" };
   const m = pathRefusal(source);
   if (m !== null) return { reason: m };
   const net = trimEndChars(path.posix.normalize(source), "/");
@@ -127,22 +127,22 @@ function inspectOption(option: string, value: string): { args: string[] } | { re
   if (option === "--ulimit")
     return ULIMITS.has(trimWhiteSpace(value.split("=", 1)[0] ?? "").toLowerCase())
       ? { args: [`--ulimit=${value}`] }
-      : { reason: "limite non permise (nofile, stack ou memlock)" };
+      : { reason: "limit not allowed (nofile, stack or memlock)" };
   if (PLAIN_OPTIONS.has(option))
-    return value ? { args: [`${option}=${value}`] } : { reason: "valeur manquante" };
+    return value ? { args: [`${option}=${value}`] } : { reason: "missing value" };
   if (option === "--env") {
     const name = value.split("=", 1)[0] ?? "";
     return /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && value.includes("=") && !RESERVED_ENV.test(name)
       ? { args: [`--env=${value}`] }
-      : { reason: "variable réservée ou mal formée" };
+      : { reason: "reserved or malformed variable" };
   }
   if (option === "--label")
     return value && !RESERVED_LABEL.test(value)
       ? { args: [`--label=${value}`] }
-      : { reason: "étiquette réservée" };
+      : { reason: "reserved label" };
   if (option === "--volume") {
     const parts = value.split(":");
-    if (parts.length !== 3) return { reason: "montage : source:/mnt/<nom>:ro attendu" };
+    if (parts.length !== 3) return { reason: "mount: source:/mnt/<name>:ro expected" };
     const [source = "", destination = "", mode = ""] = parts;
     const m = bindMount(source, destination, mode === "ro");
     return "arg" in m ? { args: [m.arg] } : m;
@@ -150,7 +150,7 @@ function inspectOption(option: string, value: string): { args: string[] } | { re
   if (option === "--mount") {
     const fields = mountFields(value);
     if (fields === null || fields.get("type") !== "bind")
-      return { reason: "montage : type=bind sans champ répété" };
+      return { reason: "mount: type=bind without a repeated field" };
     const ro = fields.get("readonly");
     const m = bindMount(
       fields.get("source") ?? "",
@@ -159,7 +159,7 @@ function inspectOption(option: string, value: string): { args: string[] } | { re
     );
     return "arg" in m ? { args: [m.arg] } : m;
   }
-  return { reason: "option non permise" };
+  return { reason: "option not allowed" };
 }
 
 /** Text of a refusal: never the value of a variable (possible secret). */
@@ -182,7 +182,7 @@ export function allowedRunArgs(args: readonly string[]): { allowed: string[]; re
     const raw = trimWhiteSpace(args[i] ?? "");
     if (!raw) continue;
     if (raw.length > MAX_LENGTH || /[\r\n\0]/u.test(raw)) {
-      refused.push(`${optionName(raw)} (argument invalide : une ligne, 200 caractères au plus)`);
+      refused.push(`${optionName(raw)} (invalid argument: one line, 200 characters at most)`);
       continue;
     }
     let option = raw;
@@ -205,7 +205,7 @@ export function allowedRunArgs(args: readonly string[]): { allowed: string[]; re
     const r = inspectOption(option, value ?? "");
     if ("reason" in r) refused.push(refusalText(option, value ?? "", r.reason));
     else if (accepted >= MAX_OPTIONS)
-      refused.push(refusalText(option, value ?? "", "trop d'options (32 au plus)"));
+      refused.push(refusalText(option, value ?? "", "too many options (32 at most)"));
     else {
       accepted++;
       gardes.push(...r.args);
@@ -218,7 +218,7 @@ export function allowedRunArgs(args: readonly string[]): { allowed: string[]; re
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("délai dépassé")), ms);
+    timer = setTimeout(() => reject(new Error("timed out")), ms);
   });
   return Promise.race([p, deadline]).finally(() => clearTimeout(timer));
 }
@@ -251,22 +251,22 @@ async function verifiedSource(
     real = await withTimeout(realpath(source), d);
   } catch (e) {
     warnUnlessAbsent("[sandbox] mount source refused, not resolved", e);
-    return { reason: "source absente, illisible ou sans réponse" };
+    return { reason: "source missing, unreadable or not answering" };
   }
   const shape = pathRefusal(real);
   if (shape !== null) return { reason: shape };
-  if (dataFolders.some((r) => isUnder(real, r) || isUnder(r, real))) return { reason: "données d'Elpis" };
+  if (dataFolders.some((r) => isUnder(real, r) || isUnder(r, real))) return { reason: "Elpis data" };
   try {
-    if (!(await withTimeout(stat(real), d)).isDirectory()) return { reason: "source : un dossier attendu" };
+    if (!(await withTimeout(stat(real), d)).isDirectory()) return { reason: "source: a folder expected" };
     for (let parent = path.posix.dirname(real); ; parent = path.posix.dirname(parent)) {
       const s = await withTimeout(lstat(parent), d);
       if (!s.isDirectory() || s.uid !== 0 || (s.mode & 0o022) !== 0)
-        return { reason: "un dossier parent de la source est modifiable par un autre compte que root" };
+        return { reason: "a parent folder of the source can be changed by an account other than root" };
       if (parent === "/") break;
     }
   } catch (e) {
     warnUnlessAbsent("[sandbox] mount source refused, not readable", e);
-    return { reason: "source illisible ou sans réponse" };
+    return { reason: "source unreadable or not answering" };
   }
   return { chemin: real };
 }

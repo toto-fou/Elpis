@@ -10,6 +10,7 @@ import type { HttpClient } from "../../platform/http/client";
 import { valueOrNull } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
+import { chatTitle } from "../../utils/chat-title";
 import { log } from "../../platform/log";
 
 export type MemoryKind = "user" | "memory";
@@ -102,7 +103,8 @@ export function createMemory(ctx: MemoryContext | null | undefined, target: Memo
     let label: string;
     if (o.source === "settings") label = t("settings:memory.origin.settings");
     else if (o.source === "undo") label = t("settings:memory.origin.undo");
-    else if (o.chat_id && o.chat_title) label = t("settings:memory.origin.chat", { title: o.chat_title });
+    else if (o.chat_id && (o.chat_title || o.chat_exists))
+      label = t("settings:memory.origin.chat", { title: chatTitle(o.chat_title) });
     else if (o.chat_id) label = t("settings:memory.origin.chat_deleted");
     else label = t("settings:memory.origin.assistant");
     return {

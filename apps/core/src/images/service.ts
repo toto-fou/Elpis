@@ -123,35 +123,35 @@ export async function buildRequest(
   source: Uint8Array | null = null,
 ): Promise<ImageRequest> {
   const text = (typeof prompt === "string" ? prompt : "").trim();
-  if (!text) throw refusal("Décrivez l'image à générer.");
-  if (text.length > PROMPT_MAX) throw refusal(`Description trop longue (${PROMPT_MAX} caractères au plus).`);
+  if (!text) throw refusal("Describe the image to generate.");
+  if (text.length > PROMPT_MAX) throw refusal(`Description too long (${PROMPT_MAX} characters at most).`);
   const side = cfg.default_side;
   const wh = parseSize(
     typeof opts["size"] === "string" && opts["size"] !== "" ? opts["size"] : `${side}x${side}`,
   );
-  if (wh === null) throw refusal("Format d'image invalide.");
+  if (wh === null) throw refusal("Invalid image format.");
   let [w, h] = wh;
   if (cfg.size_policy === "fixed") {
     if (!cfg.sizes.includes(`${w}x${h}`))
-      throw refusal("Taille non proposée par ce moteur : " + cfg.sizes.join(", ") + ".");
+      throw refusal(`Size not offered by this engine: ${cfg.sizes.join(", ")}.`);
   } else {
     [w, h] = [roundStep(w), roundStep(h)];
     const maxSide = cfg.max_side;
-    if (Math.max(w, h) > maxSide) throw refusal(`Image trop grande : ${maxSide} px au plus par côté.`);
+    if (Math.max(w, h) > maxSide) throw refusal(`Image too large: ${maxSide} px at most per side.`);
   }
   const limits = readEngineLimits(caps);
   for (const [val, low, high, label] of [
-    [w, limits.min_width, limits.max_width, "Largeur"],
-    [h, limits.min_height, limits.max_height, "Hauteur"],
+    [w, limits.min_width, limits.max_width, "Width"],
+    [h, limits.min_height, limits.max_height, "Height"],
   ] as const) {
     if ((low && val < low) || (high && val > high))
-      throw refusal(`${label} ${val} hors des limites du moteur (${low}–${high}).`);
+      throw refusal(`${label} ${val} outside the engine limits (${low}–${high}).`);
   }
   const n = wholeOr(opts["n"] ?? null, 1);
   let maxN = effectiveMaxN(cfg);
   const batch = limits.max_batch_count;
   if (batch) maxN = Math.min(maxN, batch);
-  if (!(1 <= n && n <= maxN)) throw refusal(`Nombre d'images entre 1 et ${maxN}.`);
+  if (!(1 <= n && n <= maxN)) throw refusal(`Number of images between 1 and ${maxN}.`);
   const req = imageRequest({ prompt: text, width: w, height: h, n });
   const traits = features(cfg, caps);
   if (source !== null && source.length > 0) {
@@ -202,7 +202,7 @@ class QueueSlot {
   }
 }
 
-const cancelled = (): ImageError => new ImageError("Génération annulée.", { code: "cancelled" });
+const cancelled = (): ImageError => new ImageError("Generation canceled.", { code: "cancelled" });
 
 /** One of the server's `cap` slots; `onWait` once when they are all taken; Stop → cancelled; beyond `maxWaitS` → busy. */
 export async function takeSlot(
@@ -255,9 +255,7 @@ export async function takeSlot(
       );
     }
     if (e instanceof LLMQueueAborted)
-      throw tooLong
-        ? new ImageError("Moteur d'images occupé trop longtemps.", { code: "busy" })
-        : cancelled();
+      throw tooLong ? new ImageError("Image engine busy for too long.", { code: "busy" }) : cancelled();
     throw e;
   } finally {
     clearTimeout(timer);

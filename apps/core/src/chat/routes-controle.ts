@@ -78,7 +78,7 @@ async function reasoningEnd(dep: DependancesChatControle, req: FastifyRequest): 
     headers: Object.keys(auth).length ? auth : null,
   });
   log.info(
-    `[reasoning_end] user=${uid} chat=${Array.from(chatId).slice(0, 12).join("")} → ${ok ? "ok" : "refusé"}`,
+    `[reasoning_end] user=${uid} chat=${Array.from(chatId).slice(0, 12).join("")} → ${ok ? "ok" : "refused"}`,
   );
   return { ok, reason: ok ? "" : "engine_refused" };
 }
@@ -107,9 +107,9 @@ async function cancel(dep: DependancesChatControle, req: FastifyRequest): Promis
     const tache = getActiveChatTask(uid, chatId);
     const court = Array.from(chatId).slice(0, 12).join("");
     if (tache !== null && !tache.signal.aborted) {
-      tache.abort(new CancelledError("chat cancelled"));
-      log.info(`[chat_cancel] User ${uid} chat=${court} : tour abandonné`);
-    } else log.info(`[chat_cancel] User ${uid} chat=${court} : aucun tour en cours`);
+      tache.abort(new CancelledError("chat canceled"));
+      log.info(`[chat_cancel] User ${uid} chat=${court}: turn aborted`);
+    } else log.info(`[chat_cancel] User ${uid} chat=${court}: no running turn`);
     await arreterRoutine(dep.base, uid, chatId);
     await cancelEngineStream(uid, chatId);
   } else {
@@ -117,11 +117,12 @@ async function cancel(dep: DependancesChatControle, req: FastifyRequest): Promis
     let annules = 0;
     for (const t of tachesSansChat(uid)) {
       if (t.signal.aborted) continue;
-      t.abort(new CancelledError("chat cancelled"));
+      t.abort(new CancelledError("chat canceled"));
       annules += 1;
     }
     log.warn(
-      `[chat_cancel] User ${uid} : appel SANS chat_id (legacy) — ${annules} task(s) legacy cancellée(s). Le client devrait passer chat_id.`,
+      `[chat_cancel] User ${uid}: call WITHOUT chat_id (legacy), ${annules} legacy task(s) canceled. ` +
+        "The client should pass chat_id.",
     );
   }
   return { status: "cancelled" };
@@ -130,7 +131,7 @@ async function cancel(dep: DependancesChatControle, req: FastifyRequest): Promis
 async function taskCancel(dep: DependancesChatControle, req: FastifyRequest): Promise<Dict> {
   const uid = requestAccountId(req);
   const childId = parseBody(req, schemaCorpsAnnulationTache).child_id;
-  if (!childId) throw new HttpError(400, "child_id requis");
+  if (!childId) throw new HttpError(400, "child_id required");
   const username = (await getUsernameById(dep.base, uid)) || `user_${uid}`;
   const active = cancelChild(username, childId);
   log.info(`[task_cancel] user=${username} child=${childId} active=${active}`);
@@ -207,7 +208,7 @@ async function runEvents(
       await sortie.ecrire(ligneNdjson(ev));
     }
   } catch (e) {
-    log.warn(`[run/events] suivi interrompu : ${String(e).slice(0, 160)}`);
+    log.warn(`[run/events] follow-up interrupted: ${String(e).slice(0, 160)}`);
   } finally {
     sortie.fermer();
   }

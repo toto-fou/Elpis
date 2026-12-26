@@ -16,17 +16,20 @@ export function validateName(
 ): string[] {
   const errs: string[] = [];
   const n = (name || "").trim();
-  if (!n) return ["name : requis"];
+  if (!n) return ["name: required"];
   const longueur = n.length;
-  if (longueur > NAME_MAX) errs.push(`name : ${longueur} > ${NAME_MAX} caractères`);
-  if (n.includes("<") || n.includes(">")) errs.push("name : pas de chevrons/tags XML");
+  if (longueur > NAME_MAX) errs.push(`name: ${longueur} > ${NAME_MAX} characters`);
+  if (n.includes("<") || n.includes(">")) errs.push("name: no angle brackets/XML tags");
   if (!NAME_RE.test(n))
-    errs.push("name : minuscules a-z, chiffres et '-' uniquement, sans '-' en tête/fin ni '--' consécutifs");
+    errs.push(
+      "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+    );
   const bas = n.toLowerCase();
-  if (RESERVED.some((r) => bas.includes(r))) errs.push("name : mot réservé interdit (anthropic / claude)");
+  if (RESERVED.some((r) => bas.includes(r)))
+    errs.push("name: reserved word not allowed (anthropic / claude)");
   const dossier = options.dirName;
   if (dossier !== null && dossier !== undefined && n !== dossier)
-    errs.push(`name doit être identique au nom du dossier (« ${dossier} »)`);
+    errs.push(`name must be the same as the folder's name ("${dossier}")`);
   return errs;
 }
 
@@ -34,9 +37,9 @@ export function validateDescription(description: string | null | undefined): str
   const errs: string[] = [];
   const brut = description || "";
   const d = brut.trim();
-  if (!d) errs.push("description : requise (non vide)");
-  else if (d.length > DESC_MAX) errs.push(`description : ${d.length} > ${DESC_MAX} caractères`);
-  if (brut.includes("<") || brut.includes(">")) errs.push("description : pas de chevrons/tags XML");
+  if (!d) errs.push("description: required (not empty)");
+  else if (d.length > DESC_MAX) errs.push(`description: ${d.length} > ${DESC_MAX} characters`);
+  if (brut.includes("<") || brut.includes(">")) errs.push("description: no angle brackets/XML tags");
   return errs;
 }
 
@@ -52,6 +55,6 @@ export function validateFrontmatter(
   errs.push(...validateDescription(strFrontmatter(veriteFrontmatter(description) ? description : "")));
   const compat = fm.get("compatibility");
   if (compat !== null && compat !== undefined && strFrontmatter(compat).length > COMPAT_MAX)
-    errs.push(`compatibility : > ${COMPAT_MAX} caractères`);
+    errs.push(`compatibility: > ${COMPAT_MAX} characters`);
   return errs;
 }

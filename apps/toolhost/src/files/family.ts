@@ -19,10 +19,10 @@ export function createFilesFamily(ctx: FilesContext): Famille {
         if (q.method === "POST" && path === "/api/sandbox/save")
           return {
             limite: SAVE_MAX_BYTES * 2,
-            message: `Contenu trop volumineux pour l'éditeur (${SAVE_MAX_BYTES / (1024 * 1024)} Mo max)`,
+            message: `Content too large for the editor (${SAVE_MAX_BYTES / (1024 * 1024)} MB max)`,
           };
         if (q.method === "POST" && path === "/api/sandbox/upload-chunk")
-          return { limite: UPLOAD_CHUNK_HARD_CAP, message: "Chunk trop volumineux" };
+          return { limite: UPLOAD_CHUNK_HARD_CAP, message: "Chunk too large" };
         return null;
       }),
   };

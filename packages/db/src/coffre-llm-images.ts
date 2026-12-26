@@ -77,7 +77,7 @@ async function lignesHeritees(x: Executeur): Promise<LigneHeritee[]> {
 /** Ancienne clé lue : son texte, ou le motif pour lequel elle ne peut pas l'être (elle est alors gardée et signalée) ; `cleAbsente` : aucune clé Fernet, rien n'est marqué. */
 export type CleLue = { clair: string } | { motif: string; cleAbsente: boolean };
 
-const MOTIF_ILLISIBLE = "illisible avec la clé de chiffrement actuelle";
+const MOTIF_ILLISIBLE = "unreadable with the current encryption key";
 
 /** Jeton Fernet de la clé maître déchiffré par le port (jamais de clé créée) ; jeton illisible ou clé maître absente : le motif, jamais d'échec de la reprise entière. */
 function ouvrirFernet(enc: string, fernet: PortFernet | null): CleLue {
@@ -86,7 +86,7 @@ function ouvrirFernet(enc: string, fernet: PortFernet | null): CleLue {
   return r.erreur === "illisible"
     ? { motif: MOTIF_ILLISIBLE, cleAbsente: false }
     : {
-        motif: "clé de chiffrement indisponible (APP_ENCRYPTION_KEY, user_db/.encryption_key)",
+        motif: "encryption key unavailable (APP_ENCRYPTION_KEY, user_db/.encryption_key)",
         cleAbsente: true,
       };
 }
@@ -115,9 +115,9 @@ export async function reprendreClesLlm(
       if (!lue.cleAbsente && l.key_scheme !== SCHEMA_ILLISIBLE)
         await x.run("UPDATE llm_connectors SET key_scheme = ? WHERE id = ?", [SCHEMA_ILLISIBLE, id]);
       b.avertissements.push(
-        `connecteur LLM #${id} (${l.provider_type ?? "?"}, ${proprietaire === null ? "partagé" : `compte ${proprietaire}`}) : ` +
-          `ancienne clé ${lue.motif}, gardée et signalée (has_key faux) : ` +
-          "la ressaisir, ou rétablir l'ancienne clé de chiffrement puis redémarrer",
+        `LLM connector #${id} (${l.provider_type ?? "?"}, ` +
+          `${proprietaire === null ? "shared" : `account ${proprietaire}`}): former key ${lue.motif}, kept ` +
+          "and reported (has_key false): enter it again, or put the former encryption key back then restart",
       );
       continue;
     }
@@ -139,7 +139,7 @@ export async function reprendreClesLlm(
     if (sid === null) {
       b.restantes += 1;
       b.avertissements.push(
-        `connecteur LLM #${id} : ancienne clé refusée par le coffre (valeur trop longue ou mal formée), gardée en place`,
+        `LLM connector #${id}: former key refused by the vault (value too long or malformed), kept in place`,
       );
       continue;
     }
@@ -152,7 +152,7 @@ export async function reprendreClesLlm(
   }
   if (rangees.length)
     b.infos.push(
-      `${rangees.length} clé(s) de connecteurs LLM rangée(s) dans le coffre (connecteurs ${rangees.join(", ")})`,
+      `${rangees.length} LLM connector key(s) moved to the vault (connectors ${rangees.join(", ")})`,
     );
   return b;
 }
@@ -217,8 +217,10 @@ export async function semerCleImages(
     b.restantes = 1;
     b.avertissements.push(
       sceau === null
-        ? `clé du moteur d'images (config.json › image.api_key_enc) gardée : le nom ${NOM_CLE_IMAGES} est déjà pris dans le coffre par un secret ${genre ?? "?"}`
-        : `clé du moteur d'images (config.json › image.api_key_enc) ${sceau.motif} : laissée en place, à ressaisir (console › Images)`,
+        ? `image engine key (config.json › image.api_key_enc) kept: the name ${NOM_CLE_IMAGES} is already ` +
+            `taken in the vault by a secret of kind ${genre ?? "?"}`
+        : `image engine key (config.json › image.api_key_enc) ${sceau.motif}: left in place, to enter ` +
+            "again (console › Images)",
     );
     return b;
   }
@@ -234,11 +236,12 @@ export async function semerCleImages(
   if (sid === null) {
     b.restantes = 1;
     b.avertissements.push(
-      "clé du moteur d'images (config.json › image.api_key_enc) refusée par le coffre : laissée en place, à ressaisir (console › Images)",
+      "image engine key (config.json › image.api_key_enc) refused by the vault: left in place, to " +
+        "enter again (console › Images)",
     );
     return b;
   }
-  b.infos.push(`clé du moteur d'images rangée dans le coffre (${NOM_CLE_IMAGES})`);
+  b.infos.push(`image engine key moved to the vault (${NOM_CLE_IMAGES})`);
   return b;
 }
 
@@ -253,10 +256,8 @@ export const MIGRATION_COFFRE_LLM_IMAGES: Migration = {
     if (lignes.length === 0 && !aSemer) return;
     if (ctx.coffre === null) {
       if (lignes.length > 0)
-        throw new MigrationDifferee(
-          "clés de connecteurs à ranger dans le coffre : laissée à main, qui en a la clé",
-        );
-      return { infos: ["clé du moteur d'images (config.json) laissée au prochain démarrage de main"] };
+        throw new MigrationDifferee("connector keys to move to the vault: left to main, which has its key");
+      return { infos: ["image engine key (config.json) left to the next start of main"] };
     }
     const ports: PortsReprise = { coffre: ctx.coffre, fernet: ctx.fernet };
     const llm = await reprendreClesLlm(x, ports, lignes);

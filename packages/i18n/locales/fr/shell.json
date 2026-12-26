@@ -61,7 +61,14 @@
       "copy_path": "Copier le chemin",
       "delete_key": "Suppr"
     },
-    "server_restarting": "Le serveur redémarre…"
+    "server_restarting": "Le serveur redémarre…",
+    "restart": {
+      "https_on": "Le serveur redémarre pour changer de mode d'accès (HTTPS). Reconnexion automatique...",
+      "https_off": "Le serveur redémarre pour changer de mode d'accès (HTTP direct). Reconnexion automatique...",
+      "listen_lan": "Le serveur redémarre pour changer d'écoute (réseau local). Reconnexion automatique...",
+      "listen_local": "Le serveur redémarre pour changer d'écoute (ce serveur seulement). Reconnexion automatique...",
+      "database": "Le serveur redémarre sur sa nouvelle base de données. Reconnexion automatique..."
+    }
   },
   "assistant_button": {
     "label": "Assistant"
@@ -75,13 +82,6 @@
     "canvas_label": "{{word}} — le mot en pixel art, avec une mascotte qui joue autour"
   },
   "mascot": {
-    "logo": "Logo",
-    "catalogue": {
-      "chest": "Coffre",
-      "flame": "Flamme",
-      "blue_flame": "Flamme bleue",
-      "ghost": "Fantôme",
-      "elpis": "Elpis"
-    }
+    "logo": "Logo"
   }
 }

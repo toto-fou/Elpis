@@ -7,7 +7,7 @@ import { z } from "zod";
 /** A switch of the turn: a JSON boolean, absent or null meaning off. */
 const flag = (name: string) =>
   z
-    .boolean({ error: `${name} doit être un booléen` })
+    .boolean({ error: `${name} must be a boolean` })
     .nullish()
     .transform((v) => v === true);
 
@@ -37,11 +37,11 @@ function connectorIdOf(v: unknown): number | null {
 
 const turnBodySchema = z.object({
   chat_id: z
-    .string({ error: "chat_id doit être un texte" })
+    .string({ error: "chat_id must be text" })
     .nullish()
     .transform((v) => trimWhiteSpace(v ?? "")),
   messages: z
-    .array(z.unknown(), { error: "messages doit être une liste" })
+    .array(z.unknown(), { error: "messages must be a list" })
     .nullish()
     .transform((v) => v ?? []),
   active_mcp_servers: looseList,
@@ -68,5 +68,5 @@ export type TurnBody = z.output<typeof turnBodySchema>;
 export function parseTurnBody(raw: Dict): TurnBody {
   const r = turnBodySchema.safeParse(raw);
   if (r.success) return r.data;
-  throw new HttpError(400, r.error.issues[0]?.message ?? "corps du tour illisible");
+  throw new HttpError(400, r.error.issues[0]?.message ?? "unreadable turn body");
 }

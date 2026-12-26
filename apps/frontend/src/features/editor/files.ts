@@ -591,7 +591,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
     const dot = base.lastIndexOf(".");
     const stem = dot > 0 ? base.slice(0, dot) : base;
     const ext = dot > 0 ? base.slice(dot) : "";
-    return dir + stem + " copie" + (n > 1 ? " " + n : "") + ext;
+    return dir + t("editor:files.copy_name", { name: stem }) + (n > 1 ? ` ${n}` : "") + ext;
   }
 
   async function duplicateItem(path: string): Promise<void> {
@@ -1077,11 +1077,11 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
     } else reportFailure(showToast, r, withAdvice(t("editor:files.delete_failed")));
   }
 
-  async function restoreSnapshot(snapId: string, snapName?: string): Promise<void> {
+  async function restoreSnapshot(snapId: string, name: string): Promise<void> {
     if (snapshotBusy.value !== "idle") return;
     const confirmed = await openConfirm(
       t("editor:files.snapshot_restore_title"),
-      t("editor:files.snapshot_restore_text", { name: snapName || t("editor:files.this_snapshot") }),
+      t("editor:files.snapshot_restore_text", { name }),
       true,
       t("editor:banners.restore"),
       t("common:actions.cancel"),

@@ -79,21 +79,19 @@ function filActif(): Worker {
   const w = new Worker(CODE_FIL, { eval: true, name: "elpis-verrous-battement" });
   w.on("message", (m: { id: number; erreur: string }) => {
     const chemin = actifs.get(m.id)?.chemin ?? "?";
-    journalDe("verrou").warn(
-      `${chemin} : battement en échec (${m.erreur}), nouvel essai à la prochaine période`,
-    );
+    journalDe("verrou").warn(`${chemin}: heartbeat failed (${m.erreur}), new attempt at the next period`);
   });
   const perdu = (raison: string): void => {
     if (fil !== w) return;
     fil = null;
     if (actifs.size === 0) return;
-    journalDe("verrou").error(`fil de battement arrêté (${raison}) : relancé pour ${actifs.size} verrou(s)`);
+    journalDe("verrou").error(`heartbeat thread stopped (${raison}): restarted for ${actifs.size} lock(s)`);
     try {
       const neuf = filActif();
       for (const [id, b] of actifs) poster(neuf, id, b);
     } catch (e) {
       journalDe("verrou").error(
-        `fil de battement non relancé : ${e instanceof Error ? e.message : String(e)}`,
+        `heartbeat thread not restarted: ${e instanceof Error ? e.message : String(e)}`,
       );
     }
   };

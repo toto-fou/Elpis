@@ -7,6 +7,7 @@ import { log } from "../../../platform/log";
 import { nextTick } from "vue";
 
 import { ASSISTANTS, framingLines, FEATURE_PREFIX, initialValues, SETTING_PREFIX } from "./assistants.ts";
+import { answerText } from "../interrupted.ts";
 import type { ChatCore } from "./links.ts";
 import type { ChatMessageData, Dict } from "./types.ts";
 
@@ -108,7 +109,7 @@ export function createSend(c: ChatCore, dep: SendDeps) {
   // True if the copy succeeded: the button confirms it in place; a failure stays a toast.
   async function copyAssistantMessage(rawContent: string | null | undefined): Promise<boolean> {
     if (!rawContent) return false;
-    const content = restaurerMarqueursTour(rawContent);
+    const content = restaurerMarqueursTour(answerText(rawContent));
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(content);
       else {

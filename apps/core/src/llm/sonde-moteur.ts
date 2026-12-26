@@ -2,9 +2,13 @@
 /** apps/core/src/llm/sonde-moteur.ts — sonde du moteur déclaré (démarrage, bouton « Tester ») : adresses du profil, version, modèle servi, contexte, métriques, options manquantes et drapeau exact à ajouter. */
 import { estDict, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
+import { ADDRESS_ROLES } from "@elpis/contracts";
+import type { RapportMoteur } from "@elpis/contracts";
+import { REFERENCE_LANGUAGE } from "@elpis/i18n";
 
 import { sonderTokenisation } from "../context/tokens";
 import { journal } from "../journal";
+import { englishText, inLanguage, t } from "../language";
 import {
   parseEngineInfo,
   parseLlamaProps,
@@ -17,7 +21,6 @@ import {
 import { parseBuild } from "./providers/llama-capacites";
 import { getAdminClient, monotonic, perModelPath } from "./llama-http";
 import { etatCharge, metriquesReconnues } from "./metriques-moteur";
-import type { EtatCharge } from "./metriques-moteur";
 import { extractNCtx, extractSlots } from "./modeles";
 import { builtinEngine, currentEngine } from "./moteurs";
 import type { EngineRef } from "./moteurs";
@@ -38,45 +41,9 @@ interface InfosServeur {
   parseurOutils: string | null | undefined;
 }
 
-interface AdresseSondee {
-  role: string;
-  chemin: string;
-  statut: number;
-  ok: boolean;
-}
-
-interface ConseilMoteur {
-  code: string;
-  niveau: "erreur" | "avertissement" | "info";
-  message: string;
-}
-
-export interface RapportMoteur {
-  cle: string;
-  type: TypeMoteur;
-  libelle: string;
-  base_url: string;
-  joignable: boolean;
-  version: string | null;
-  modeles: { id: string; max_model_len: number | null }[];
-  modele_declare: string;
-  modele_servi: string | null;
-  contexte: number | null;
-  metriques: boolean | null;
-  tokenisation: boolean | null;
-  jetons_en_cache: boolean | null;
-  /** Le moteur dit quels parseurs sont actifs (SGLang) ; sinon `parseur_*` restent `null` sans rien conclure. */
-  parseurs_connus: boolean;
-  parseur_reflexion: string | null;
-  parseur_outils: string | null;
-  concurrence: { max: number | null };
-  chargement: boolean;
-  cle_api: boolean;
-  adresses: AdresseSondee[];
-  charge: EtatCharge | null;
-  conseils: ConseilMoteur[];
-  sonde_a: number;
-}
+export type { RapportMoteur };
+type AdresseSondee = RapportMoteur["adresses"][number];
+type ConseilMoteur = RapportMoteur["conseils"][number];
 
 const INFOS_TTL_S = 300.0;
 const INFOS_ECHEC_TTL_S = 30.0;
@@ -151,7 +118,7 @@ export async function infosServeur(
       ttl = INFOS_TTL_S;
     }
   } catch (e) {
-    log.debug(`${chemin} illisible (${String(e).slice(0, 120)})`);
+    log.debug(`${chemin} unreadable (${String(e).slice(0, 120)})`);
   }
   infos.set(cle, { t: monotonic(), ttl, valeur });
   return valeur;
@@ -189,15 +156,15 @@ export function noterObservation(engine: EngineRef, code: ObservationMoteur): vo
   s.add(code);
   const d = engine.profil.drapeaux;
   log.warn(
-    `[moteur] ${engine.profil.libelle} (${engine.key}) : ` +
+    `[engine] ${engine.profil.libelle} (${engine.key}): ` +
       (code === "reflexion_en_ligne"
-        ? `réflexion reçue dans la réponse, ${d.reflexion ?? "parseur de réflexion à activer"}`
+        ? `thinking received inside the answer, ${d.reflexion ? englishText(d.reflexion) : "a reasoning parser is needed"}`
         : code === "outils_en_texte"
-          ? `appels d'outils reçus en texte, ${d.outils ?? "parseur d'outils à activer"}`
+          ? `tool calls received as text, ${d.outils ? englishText(d.outils) : "a tool parser is needed"}`
           : code === "outils_avales"
-            ? "réponse vide après la réflexion alors que des outils étaient offerts : le parseur d'appels d'outils " +
-              "ou le parseur de réflexion ne correspond peut-être pas au modèle"
-            : `jetons repris du cache non rapportés, ${d.jetonsEnCache ?? "option du serveur à activer"}`),
+            ? "empty answer after the thinking although tools were offered: the tool call parser or the reasoning " +
+              "parser may not match the model"
+            : `tokens read from the cache not reported, ${d.jetonsEnCache ? englishText(d.jetonsEnCache) : "a server option is needed"}`),
   );
 }
 
@@ -271,6 +238,7 @@ async function testerJetonsEnCache(engine: EngineRef, modele: string): Promise<b
   }
 }
 
+/** What to change on the engine or in its settings, in the language of who reads it. */
 function conseils(engine: EngineRef, r: RapportMoteur, observees: ReadonlySet<string>): ConseilMoteur[] {
   const profil = engine.profil;
   const d = profil.drapeaux;
@@ -278,13 +246,20 @@ function conseils(engine: EngineRef, r: RapportMoteur, observees: ReadonlySet<st
   const ajouter = (code: string, niveau: ConseilMoteur["niveau"], message: string): void => {
     out.push({ code, niveau, message });
   };
-  const cible = engine.isBuiltin ? "llama.url" : "l'adresse du connecteur";
   if (!r.joignable) {
     const chemin = profil.chemins.sante ?? profil.chemins.modeles;
     ajouter(
       "injoignable",
       "erreur",
-      `${profil.libelle} ne répond pas sur ${r.base_url}${chemin} : vérifiez ${cible} et que le serveur est lancé.`,
+      t(
+        engine.isBuiltin
+          ? "server:engine_advice.unreachable_builtin"
+          : "server:engine_advice.unreachable_connector",
+        {
+          engine: profil.libelle,
+          address: `${r.base_url}${chemin}`,
+        },
+      ),
     );
     return out;
   }
@@ -293,54 +268,75 @@ function conseils(engine: EngineRef, r: RapportMoteur, observees: ReadonlySet<st
     ajouter(
       "cle",
       "erreur",
-      `Clé refusée (HTTP ${refus.statut} sur ${refus.chemin}) : ` +
-        (engine.isBuiltin
-          ? `renseignez llama.api_key avec la valeur de ${d.cle ?? "la clé"} du serveur.`
-          : "vérifiez la clé du connecteur."),
+      t(
+        engine.isBuiltin
+          ? "server:engine_advice.key_refused_builtin"
+          : "server:engine_advice.key_refused_connector",
+        {
+          status: refus.statut,
+          path: refus.chemin,
+          option: d.cle ?? t("server:engine_advice.the_key"),
+        },
+      ),
     );
   for (const a of r.adresses) {
-    if (a.ok || a.statut === 401 || a.statut === 403 || a.role === "métriques") continue;
+    if (a.ok || a.statut === 401 || a.statut === 403 || a.role === "metrics") continue;
     ajouter(
       "adresse",
       "avertissement",
-      `Adresse attendue ${a.chemin} (${a.role}) : ${a.statut ? `HTTP ${a.statut}` : "sans réponse"}.`,
+      t("server:engine_advice.address", {
+        path: a.chemin,
+        role: t(ADDRESS_ROLES[a.role]),
+        result: a.statut
+          ? t("admin:engines.capabilities.http_status", { status: a.statut })
+          : t("admin:engines.capabilities.no_response"),
+      }),
     );
   }
   if (r.metriques === false)
     ajouter(
       "metriques",
       "avertissement",
-      `Métriques indisponibles (cache KV, charge du moteur) : ${d.metriques ?? "activez-les sur le serveur"}.`,
+      t("server:engine_advice.metrics", {
+        advice: t(d.metriques ?? "server:engine_advice.turn_metrics_on"),
+      }),
     );
-  if (r.tokenisation === false)
-    ajouter("tokenisation", "info", "Comptage exact des jetons indisponible : Elpis estime les jetons.");
+  if (r.tokenisation === false) ajouter("tokenisation", "info", t("server:engine_advice.tokenization"));
   if (r.jetons_en_cache === false && d.jetonsEnCache)
-    ajouter("jetons_en_cache", "info", `Jetons repris du cache non rapportés : ${d.jetonsEnCache}.`);
-  if (observees.has("reflexion_en_ligne") && d.reflexion)
-    ajouter("reflexion", "avertissement", `Réflexion reçue dans la réponse : ${d.reflexion}.`);
-  else if (r.parseurs_connus && r.parseur_reflexion === null && d.reflexion)
-    ajouter("reflexion", "info", `Aucun parseur de réflexion : si le modèle réfléchit, ${d.reflexion}.`);
-  if (((r.parseurs_connus && r.parseur_outils === null) || observees.has("outils_en_texte")) && d.outils)
     ajouter(
-      "outils",
-      "avertissement",
-      `Appels d'outils non séparés par le serveur : ${d.outils}, sinon le modèle n'appelle pas les outils d'Elpis.`,
+      "jetons_en_cache",
+      "info",
+      t("server:engine_advice.cached_tokens", { advice: t(d.jetonsEnCache) }),
     );
+  if (observees.has("reflexion_en_ligne") && d.reflexion)
+    ajouter(
+      "reflexion",
+      "avertissement",
+      t("server:engine_advice.reasoning_inline", { advice: t(d.reflexion) }),
+    );
+  else if (r.parseurs_connus && r.parseur_reflexion === null && d.reflexion)
+    ajouter("reflexion", "info", t("server:engine_advice.no_reasoning_parser", { advice: t(d.reflexion) }));
+  if (((r.parseurs_connus && r.parseur_outils === null) || observees.has("outils_en_texte")) && d.outils)
+    ajouter("outils", "avertissement", t("server:engine_advice.tools_in_text", { advice: t(d.outils) }));
   else if (observees.has("outils_avales") && d.outils)
     ajouter(
       "outils",
       "avertissement",
-      `Réponse vide après la réflexion alors que des outils étaient offerts : le parseur d'appels d'outils ou le ` +
-        `parseur de réflexion ne correspond peut-être pas au modèle (outils : ${d.outils} ; réflexion : ` +
-        `${d.reflexion ?? "parseur du modèle"}).`,
+      t("server:engine_advice.tools_swallowed", {
+        tools: t(d.outils),
+        reasoning: t(d.reflexion ?? "server:engine_advice.model_parser"),
+      }),
     );
   const attendus = r.parseurs_connus && r.parseur_outils ? parseursOutilsAttendus(r.modele_servi) : null;
   if (attendus !== null && r.parseur_outils && !attendus.includes(r.parseur_outils))
     ajouter(
       "parseur_outils",
       "info",
-      `Parseur d'appels d'outils « ${r.parseur_outils} » pour ${r.modele_servi ?? "ce modèle"} : son format ` +
-        `attend --tool-call-parser ${attendus[0] ?? ""} (un parseur inadapté avale les appels ou les livre en texte).`,
+      t("server:engine_advice.tool_parser", {
+        parser: r.parseur_outils,
+        model: r.modele_servi ?? t("server:engine_advice.this_model"),
+        expected: attendus[0] ?? "",
+      }),
     );
   if (
     profil.capacites.modelesServisCharges &&
@@ -351,9 +347,16 @@ function conseils(engine: EngineRef, r: RapportMoteur, observees: ReadonlySet<st
     ajouter(
       "modele",
       "avertissement",
-      `Modèle déclaré « ${r.modele_declare} » non servi par ${profil.libelle} (servi : ` +
-        `${r.modeles.map((m) => m.id).join(", ")}) : ` +
-        (engine.isBuiltin ? "corrigez llama.model." : "corrigez le modèle du connecteur."),
+      t(
+        engine.isBuiltin
+          ? "server:engine_advice.model_not_served_builtin"
+          : "server:engine_advice.model_not_served_connector",
+        {
+          model: r.modele_declare,
+          engine: profil.libelle,
+          served: r.modeles.map((m) => m.id).join(", "),
+        },
+      ),
     );
   return out;
 }
@@ -367,7 +370,7 @@ export async function sonderMoteur(
   const client = getAdminClient();
   const h = entetes(engine);
   const adresses: AdresseSondee[] = [];
-  const appeler = async (role: string, chemin: string) => {
+  const appeler = async (role: AdresseSondee["role"], chemin: string) => {
     try {
       const r = await client.get(engine.url(chemin), { timeout: 4.0, headers: h });
       adresses.push({ role, chemin, statut: r.statusCode, ok: r.statusCode === 200 });
@@ -404,7 +407,7 @@ export async function sonderMoteur(
     sonde_a: Date.now() / 1000,
   };
   const sante = await appeler(
-    profil.chemins.sante ? "santé" : "modèles",
+    profil.chemins.sante ? "health" : "models",
     profil.chemins.sante ?? profil.chemins.modeles,
   );
   rapport.joignable = sante !== null && sante.statusCode < 500;
@@ -415,9 +418,9 @@ export async function sonderMoteur(
       : null;
     if (profil.chemins.metriques && cheminMetriques === null) rapport.metriques = null;
     const [modeles, reponseInfos, metriques, tok] = await Promise.all([
-      profil.chemins.sante ? appeler("modèles", profil.chemins.modeles) : Promise.resolve(sante),
+      profil.chemins.sante ? appeler("models", profil.chemins.modeles) : Promise.resolve(sante),
       cheminInfos ? appeler("version", cheminInfos) : Promise.resolve(null),
-      cheminMetriques ? appeler("métriques", cheminMetriques) : Promise.resolve(null),
+      cheminMetriques ? appeler("metrics", cheminMetriques) : Promise.resolve(null),
       sonderTokenisation(engine),
     ]);
     let inf: InfosServeur = { ...VIDE };
@@ -462,7 +465,7 @@ export async function sonderMoteur(
     }
     if (tok === null) rapport.tokenisation = null;
     else {
-      adresses.push({ role: "tokenisation", chemin: profil.chemins.tokenisation ?? "", ...tok });
+      adresses.push({ role: "tokenization", chemin: profil.chemins.tokenisation ?? "", ...tok });
       rapport.tokenisation = tok.ok;
     }
     if (profil.type === "sglang") rapport.jetons_en_cache = inf.jetonsEnCacheActifs;
@@ -475,29 +478,30 @@ export async function sonderMoteur(
   return rapport;
 }
 
-/** Une ligne lisible du rapport (journal du démarrage). */
+/** One readable line of the report, for the start-up log. */
 function resumeRapport(r: RapportMoteur): string {
-  if (!r.joignable) return `${r.libelle} injoignable sur ${r.base_url}`;
+  if (!r.joignable) return `${r.libelle} unreachable at ${r.base_url}`;
+  const yesNo = (v: boolean): string => (v ? "yes" : "no");
   const morceaux = [
-    `${r.libelle}${r.version ? ` ${r.version}` : ""} sur ${r.base_url}`,
-    r.modele_servi ? `modèle ${r.modele_servi}` : "aucun modèle annoncé",
-    r.contexte ? `contexte ${r.contexte} jetons` : "contexte inconnu",
+    `${r.libelle}${r.version ? ` ${r.version}` : ""} at ${r.base_url}`,
+    r.modele_servi ? `model ${r.modele_servi}` : "no model announced",
+    r.contexte ? `context ${r.contexte} tokens` : "unknown context",
   ];
-  if (r.metriques !== null) morceaux.push(`métriques ${r.metriques ? "oui" : "non"}`);
-  if (r.tokenisation !== null) morceaux.push(`tokenisation exacte ${r.tokenisation ? "oui" : "non"}`);
+  if (r.metriques !== null) morceaux.push(`metrics ${yesNo(r.metriques)}`);
+  if (r.tokenisation !== null) morceaux.push(`exact tokenization ${yesNo(r.tokenisation)}`);
   morceaux.push(
-    `concurrence gérée par le moteur${r.concurrence.max ? ` (${r.concurrence.max} requêtes)` : ""}`,
+    `concurrency managed by the engine${r.concurrence.max ? ` (${r.concurrence.max} requests)` : ""}`,
   );
   return morceaux.join(", ");
 }
 
-/** Sonde du serveur intégré au démarrage : une ligne de résumé, puis chaque conseil au niveau qui lui revient. */
+/** Probe of the built-in server at start-up: a summary line, then each piece of advice at its own level. */
 export async function sonderAuDemarrage(): Promise<RapportMoteur> {
-  const r = await sonderMoteur(builtinEngine());
-  log.info(`[moteur] ${resumeRapport(r)}`);
+  const r = await inLanguage(REFERENCE_LANGUAGE, () => sonderMoteur(builtinEngine()));
+  log.info(`[engine] ${resumeRapport(r)}`);
   for (const c of r.conseils) {
-    if (c.niveau === "info") log.info(`[moteur] ${c.message}`);
-    else log.warn(`[moteur] ${c.message}`);
+    if (c.niveau === "info") log.info(`[engine] ${c.message}`);
+    else log.warn(`[engine] ${c.message}`);
   }
   return r;
 }

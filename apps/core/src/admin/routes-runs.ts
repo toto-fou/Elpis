@@ -219,9 +219,9 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
   const runAdmin = async (req: FastifyRequest): Promise<Dict> => {
     const uid = requestAccountId(req);
     const runId = parseParams(req, { path: { run_id: textParam() } }).path.run_id;
-    if (!ID.test(runId)) throw new HttpError(404, "Exécution introuvable");
+    if (!ID.test(runId)) throw new HttpError(404, "Run not found");
     const run = await getRun(dep.base, runId);
-    if (run === null || !runAccessible(run, uid, true)) throw new HttpError(404, "Exécution introuvable");
+    if (run === null || !runAccessible(run, uid, true)) throw new HttpError(404, "Run not found");
     return run;
   };
   return {
@@ -267,10 +267,9 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
             },
           });
           if (query.kind && !(KINDS as readonly string[]).includes(query.kind))
-            throw new HttpError(400, "Genre d'exécution inconnu");
-          if (query.status && !STATUT.test(query.status)) throw new HttpError(400, "Statut inconnu");
-          if (query.run_id && !ID.test(query.run_id))
-            throw new HttpError(400, "Identifiant d'exécution invalide");
+            throw new HttpError(400, "Unknown run kind");
+          if (query.status && !STATUT.test(query.status)) throw new HttpError(400, "Unknown status");
+          if (query.run_id && !ID.test(query.run_id)) throw new HttpError(400, "Invalid run id");
           const filtre: FiltreListe = {
             hours: heures(query.hours),
             userId: query.user_id ?? null,

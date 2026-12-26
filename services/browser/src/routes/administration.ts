@@ -74,7 +74,7 @@ export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
     async (req: Request<ChildCleanupBody>, res: Response): Promise<Response | void> => {
       const ageMinMs = req.body?.older_than_ms;
       if (typeof ageMinMs !== "number" || !(ageMinMs >= 0))
-        return res.status(400).json({ error: "older_than_ms requis (ms, >= 0)." });
+        return res.status(400).json({ error: "older_than_ms required (ms, >= 0)." });
       const sids = oldChildSessions(sessions, ageMinMs);
       await Promise.all(sids.map((sid) => closeSession(ctx, sid, "orphan_children")));
       res.json({ cleaned: sids.length });

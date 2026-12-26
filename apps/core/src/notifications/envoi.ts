@@ -42,7 +42,7 @@ export async function pousserNotification(
   try {
     nid = await createNotification(base, ownerUserId, kind, title, body, refType, refId);
   } catch (e) {
-    log.debug({ err: e }, `[notif] create_notification a échoué (uid=${ownerUserId} kind=${kind})`);
+    log.debug({ err: e }, `[notif] create_notification failed (uid=${ownerUserId} kind=${kind})`);
     return null;
   }
   if (live) await publierLive(base, ownerUserId, nid, kind, title, body, refType, refId);
@@ -61,9 +61,7 @@ async function publierLive(
 ): Promise<void> {
   const publier = publication;
   if (publier === null) {
-    log.debug(
-      `[notif] bus d'événements non branché : événement live non émis (uid=${ownerUserId} kind=${kind})`,
-    );
+    log.debug(`[notif] event bus not wired: live event not emitted (uid=${ownerUserId} kind=${kind})`);
     return;
   }
   try {
@@ -81,6 +79,6 @@ async function publierLive(
       },
     });
   } catch (e) {
-    log.debug({ err: e }, `[notif] push live a échoué (uid=${ownerUserId} kind=${kind})`);
+    log.debug({ err: e }, `[notif] live push failed (uid=${ownerUserId} kind=${kind})`);
   }
 }

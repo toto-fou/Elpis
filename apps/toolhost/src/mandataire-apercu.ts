@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mandataire-apercu.ts — aperçu d'un serveur lancé dans le conteneur du compte (routes_lifecycle.py `_preview_proxy`) : `/api/sandbox/preview/{port}/…` et `/api/sandbox/pvs/{token}/{port}/…`. */
+import path from "node:path";
 import { Readable } from "node:stream";
 
 import type { IpConteneurApercu } from "@elpis/sandbox";
 
 import { HttpError } from "@elpis/common";
+import { config } from "@elpis/config";
 import {
   cheminDecode,
   corpsLu,
@@ -14,6 +16,8 @@ import {
   parseInput,
   premierEntete,
 } from "@elpis/http";
+import type { Translate } from "@elpis/i18n";
+import { createServerTranslator } from "@elpis/i18n/server";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";
@@ -148,7 +152,7 @@ function segments(requete: FastifyRequest): Segments {
 
 async function resoudre(ctx: ContexteMandataire, requete: FastifyRequest): Promise<Demande> {
   const s = segments(requete);
-  if (!(s.port >= 1 && s.port <= 65535)) throw new HttpError(400, "Port invalide");
+  if (!(s.port >= 1 && s.port <= 65535)) throw new HttpError(400, "Invalid port");
   const uid = Math.trunc(requete.identite?.user_id ?? 0);
   return { ...s, uid, ip: await ctx.ipConteneur.ip(uid, requete.identite?.username ?? `user_${uid}`) };
 }
@@ -163,7 +167,17 @@ function demande(ctx: ContexteMandataire, requete: FastifyRequest): Promise<Dema
   return d;
 }
 
-/** `_preview_error_html` : page courte, jamais en cache. */
+let translator: ((code: string) => Translate) | undefined;
+
+/** `t` of the interface's language, sent by the relay and kept from the previewed server. */
+function texts(requete: FastifyRequest): Translate {
+  translator ??= createServerTranslator(path.join(config.PROJECT_ROOT, "packages", "i18n", "locales"), [
+    "pages",
+  ]);
+  return translator(premierEntete(requete, "x-elpis-language") ?? "");
+}
+
+/** Short page, never cached; both texts are plain text. */
 function page(
   reponse: FastifyReply,
   statut: number,
@@ -216,7 +230,9 @@ async function* relayer(corps: Readable, port: number, journal: Journal): AsyncG
   try {
     for await (const morceau of corps) yield morceau as Buffer;
   } catch (e) {
-    journal.info(`[sandbox-preview] flux amont interrompu (port ${port}) : ${JSON.stringify(String(e))}`);
+    journal.info(
+      `[sandbox-preview] upstream stream interrupted (port ${port}): ${JSON.stringify(String(e))}`,
+    );
   }
 }
 
@@ -232,10 +248,8 @@ async function mandater(
     return page(
       reponse,
       409,
-      "Sandbox injoignable",
-      "Le conteneur n'est pas démarré, ou son profil réseau est " +
-        "« Isolé » (aucune adresse IP). Choisissez un profil réseau " +
-        "connecté dans Paramètres → Sandbox, puis relancez le serveur.",
+      texts(requete)("pages:preview.unreachable.title"),
+      texts(requete)("pages:preview.unreachable.text"),
       cors,
     );
   const prefixe =
@@ -266,10 +280,8 @@ async function mandater(
     return page(
       reponse,
       502,
-      `Aucun serveur sur le port ${d.port}`,
-      "Rien ne répond à cette adresse dans la sandbox. Démarrez un " +
-        "serveur (ex. python3 -m http.server) sur ce port, ou vérifiez " +
-        "le numéro.",
+      texts(requete)("pages:preview.no_server.title", { port: d.port }),
+      texts(requete)("pages:preview.no_server.text"),
       cors,
     );
   }
@@ -320,7 +332,7 @@ export function creerFamilleMandataireApercu(ctx: ContexteMandataire): Famille {
         if (req.method !== "POST") return null;
         return {
           limite: CORPS_MAX,
-          message: "Corps de requête trop volumineux",
+          message: "Request body too large",
           avant: async () => (await demande(ctx, req)).ip !== null,
         };
       }),

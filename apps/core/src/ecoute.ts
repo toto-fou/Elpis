@@ -15,12 +15,12 @@ export function hotePourConfig(cfg: Record<string, unknown>): string {
   const brut = cfg["security"];
   const securite = brut ?? {};
   if (securite === null || typeof securite !== "object" || Array.isArray(securite)) {
-    throw new TypeError("section security illisible");
+    throw new TypeError("security section unreadable");
   }
   const s = securite as Record<string, unknown>;
   const https = s["https"] ?? {};
   if (https === null || typeof https !== "object" || Array.isArray(https))
-    throw new TypeError("section https illisible");
+    throw new TypeError("https section unreadable");
   if (configFileOf({ security: { https } }).security.https.enabled !== false) return "127.0.0.1";
   const listen = s["listen"];
   if (listen === undefined || listen === null) return "0.0.0.0";
@@ -35,11 +35,12 @@ export function hoteParDefaut(cheminConfig: string, journal?: Journal): string {
   try {
     const cfg = parseJsonNonFinite(readFileSync(cheminConfig, "utf-8"));
     if (cfg === null || typeof cfg !== "object" || Array.isArray(cfg))
-      throw new TypeError("config.json n'est pas un objet");
+      throw new TypeError("config.json is not an object");
     return hotePourConfig(cfg as Record<string, unknown>);
   } catch (e) {
     journal?.warn(
-      `config.json illisible (${cheminConfig}: ${String(e)}) : écoute sur 127.0.0.1 par prudence. BIND=0.0.0.0:<port> pour forcer.`,
+      `config.json unreadable (${cheminConfig}: ${String(e)}): listening on 127.0.0.1 to be safe. Set ` +
+        "BIND=0.0.0.0:<port> to override.",
     );
     return "127.0.0.1";
   }
@@ -56,6 +57,6 @@ export function adresseEcoute(
   const i = brut.lastIndexOf(":");
   const hote = (i > 0 ? brut.slice(0, i) : "127.0.0.1").replace(/^\[(.*)\]$/, "$1");
   const port = Number(i >= 0 ? brut.slice(i + 1) : brut);
-  if (!Number.isInteger(port) || port <= 0 || port > 65_535) throw new Error(`BIND invalide : ${brut}`);
+  if (!Number.isInteger(port) || port <= 0 || port > 65_535) throw new Error(`BIND is invalid: ${brut}`);
   return { hote, port };
 }

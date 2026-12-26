@@ -20,7 +20,7 @@ const TRAVAIL_MAX_BYTES = 2 ** 40;
 const TRAVAIL_MAX_ENTREES = 5_000_000;
 const PARCOURS_S = 240;
 const MORCEAU = MIO;
-const TROP_TRAVAIL = "/work trop volumineux pour une sauvegarde";
+const TROP_TRAVAIL = "/work too large for a backup";
 
 function mtimeNs(chemin: string): bigint | null {
   try {
@@ -101,14 +101,14 @@ async function sauvegarderTravail(ctx: FilesContext, q: FastifyRequest, r: Fasti
   ctx.arret?.addEventListener("abort", couper, { once: true });
   if (r.raw.destroyed || ctx.arret?.aborted) annule = true;
   try {
-    const agent = await viaAgent("Sauvegarde", () => ctx.bac.agent(uid));
+    const agent = await viaAgent("Save", () => ctx.bac.agent(uid));
     const bac = agent.sandbox;
     travail = bac.sandboxPath;
     arretee = !(await bac.status()).running;
     if (arretee) await bac.ensureRunning();
     avant = mtimeNs(travail);
     if (!annule)
-      flux = await ouvrirArchive(agent, [""], "Sauvegarde", TROP_TRAVAIL, {
+      flux = await ouvrirArchive(agent, [""], "Save", TROP_TRAVAIL, {
         format: "raw",
         strict: false,
         maxBytes: TRAVAIL_MAX_BYTES,
@@ -139,7 +139,7 @@ function texteChamp(v: unknown): string {
 /** `POST /api/internal/sandbox/work-file` : champs `path` et `size` puis fichier `data`, envoyé en flux à l'agent sans copie locale ; un refus de l'agent est rendu avec son code. */
 async function restaurerFichier(ctx: FilesContext, q: FastifyRequest): Promise<Record<string, unknown>> {
   const uid = uidDe(q);
-  const agent = await viaAgent("Restauration", () => ctx.bac.agent(uid));
+  const agent = await viaAgent("Restore", () => ctx.bac.agent(uid));
   let rel = "";
   let taille = -1;
   let vu = false;
@@ -160,16 +160,16 @@ async function restaurerFichier(ctx: FilesContext, q: FastifyRequest): Promise<R
       }
       vu = true;
       if (!rel || !Number.isSafeInteger(taille) || taille < 0)
-        throw new HttpError(400, "champs path et size attendus avant data");
-      if (taille > FICHIER_MAX_BYTES) throw new HttpError(413, "fichier trop volumineux");
+        throw new HttpError(400, "fields path and size expected before data");
+      if (taille > FICHIER_MAX_BYTES) throw new HttpError(413, "file too large");
       let recus = 0;
       const compte = async function* (): AsyncGenerator<Buffer> {
         for await (const b of partie.file as AsyncIterable<Buffer>) {
           recus += b.length;
-          if (recus > taille) throw new HttpError(400, "fichier plus long que sa taille annoncée");
+          if (recus > taille) throw new HttpError(400, "file longer than its announced size");
           yield b;
         }
-        if (recus !== taille) throw new HttpError(400, "fichier tronqué");
+        if (recus !== taille) throw new HttpError(400, "truncated file");
       };
       try {
         await agent.write(rel, { flux: compte(), taille }, { parents: true });
@@ -182,7 +182,7 @@ async function restaurerFichier(ctx: FilesContext, q: FastifyRequest): Promise<R
     if (e instanceof HttpError) throw e;
     throw new HttpError(400, "There was an error parsing the body");
   }
-  if (!vu) throw new HttpError(422, "champ data requis");
+  if (!vu) throw new HttpError(422, "field data required");
   return { ok: true };
 }
 

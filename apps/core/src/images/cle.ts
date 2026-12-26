@@ -36,7 +36,7 @@ async function lire(cfg: Pick<ConfigImage, "url">, x: Executeur): Promise<{ cle:
     return { cle: dechiffrerLigne(l), present: true };
   } catch (e) {
     if (!(e instanceof ErreurSecret)) throw e;
-    log.warn(`clé du moteur d'images illisible dans le coffre (${e.code}) : la ressaisir dans la console`);
+    log.warn(`image engine key unreadable in the vault (${e.code}): enter it again in the console`);
     return { cle: "", present: true };
   }
 }
@@ -46,7 +46,7 @@ export async function cleImages(cfg: Pick<ConfigImage, "url">, x?: Executeur): P
   try {
     return (await lire(cfg, x ?? baseApp())).cle;
   } catch (e) {
-    log.warn(`clé du moteur d'images non lue : ${e instanceof Error ? e.message : String(e)}`);
+    log.warn(`image engine key not read: ${e instanceof Error ? e.message : String(e)}`);
     return "";
   }
 }

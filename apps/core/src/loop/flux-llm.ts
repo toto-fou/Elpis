@@ -192,7 +192,7 @@ function publishCompletion(
     try {
       controleRaisonnement().noteCompletion(chatId, sse.completionId, model, currentEngine().key);
     } catch (e) {
-      log.debug(`reasoning_control.note : ${String(e)}`);
+      log.debug(`reasoning_control.note: ${String(e)}`);
     }
   };
 }
@@ -215,7 +215,8 @@ function reasoningGuard(
     if (vus < capChars || !sse.completionId) return;
     declenche = true;
     log.warn(
-      `[LLM_REQ ${reqId}] raisonnement au-delà du seuil (~${vus} caractères) → fermeture demandée au moteur (le modèle passe à la réponse ; rien n'est tronqué)`,
+      `[LLM_REQ ${reqId}] reasoning past the threshold (~${vus} characters) → closing requested from ` +
+        "the engine (the model moves on to the answer; nothing is truncated)",
     );
     detacher(endReasoning(client, baseDe(target), sse.completionId, model, { headers: oai.headers(target) }));
   };
@@ -274,11 +275,14 @@ async function resumeCutStream(
   const ligne = vivants.get(convId);
   const nom = err instanceof Error ? err.name : typeof err;
   if (!ligne) {
-    log.info(`[LLM_REQ ${c.reqId}] flux coupé (${nom}) et aucune session reprenable — repli sur le partiel`);
+    log.info(
+      `[LLM_REQ ${c.reqId}] stream cut (${nom}) and no resumable session — falling back to the partial`,
+    );
     return null;
   }
   log.warn(
-    `[LLM_REQ ${c.reqId}] flux coupé (${nom}) → REPRISE depuis le tampon du moteur (${String(ligne["total_bytes"])} octets déjà produits, terminé=${String(ligne["is_done"])})`,
+    `[LLM_REQ ${c.reqId}] stream cut (${nom}) → RESUME from the engine's buffer (${String(ligne["total_bytes"])} ` +
+      `bytes already produced, done=${String(ligne["is_done"])})`,
   );
   const vusContenu = c.previous.contentParts.join("").length;
   const vusPensee = c.previous.thinkingParts.join("").length;
@@ -308,13 +312,13 @@ async function resumeCutStream(
   } catch (e2) {
     if (estErreurAnnulation(e2)) throw e2;
     log.warn(
-      `[LLM_REQ ${c.reqId}] reprise du flux impossible (${safeSlice(String(e2), 0, 150)}) — repli sur le partiel`,
+      `[LLM_REQ ${c.reqId}] stream resume impossible (${safeSlice(String(e2), 0, 150)}) — falling back to the partial`,
     );
     keepResumedText(c.previous, fresh);
     return null;
   }
   log.info(
-    `[LLM_REQ ${c.reqId}] reprise réussie : ${fresh.content().length} caractères au total (${vusContenu} déjà lus)`,
+    `[LLM_REQ ${c.reqId}] resume succeeded: ${fresh.content().length} characters in total (${vusContenu} already read)`,
   );
   return fresh;
 }
@@ -348,7 +352,7 @@ async function repli500(
   payload: Dict,
   o: OptionsFlux,
 ): Promise<Dict> {
-  log.info("[tools_stream] 500 sur stream+tools → fallback non-streaming avec tools");
+  log.info("[tools_stream] 500 on stream+tools → non-streaming fallback with tools");
   const fb: Dict = { ...payload, stream: false };
   delete fb["thinking"];
   try {
@@ -376,7 +380,8 @@ async function repli500(
   } catch (fbErr) {
     if (estErreurAnnulation(fbErr)) throw fbErr;
     log.warn(
-      `[tools_stream] Fallback non-stream a aussi échoué (${safeSlice(String(fbErr), 0, 200)}) → retry SANS tools, parsing manuel`,
+      `[tools_stream] Non-stream fallback failed too (${safeSlice(String(fbErr), 0, 200)}) → retry ` +
+        "WITHOUT tools, manual parsing",
     );
   }
   const sansOutils: Dict = Object.fromEntries(
@@ -425,7 +430,7 @@ async function repli500(
     };
   } catch (ntErr) {
     if (!estErreurAnnulation(ntErr))
-      log.error(`[tools_stream] Fallback sans-tools a échoué aussi : ${safeSlice(String(ntErr), 0, 200)}`);
+      log.error(`[tools_stream] Fallback without tools failed too: ${safeSlice(String(ntErr), 0, 200)}`);
     throw ntErr;
   }
 }
@@ -464,7 +469,7 @@ async function auMieux(etiquette: string, fn: () => unknown): Promise<void> {
   try {
     await fn();
   } catch (e) {
-    log.debug(`${etiquette} : ${String(e)}`);
+    log.debug(`${etiquette}: ${String(e)}`);
   }
 }
 
@@ -541,7 +546,7 @@ export async function llamaChatWithToolsStream(
     return n + (textContent(m)?.length ?? 0);
   }, 0);
   log.info(
-    `[LLM_REQ ${reqId}] START_TOOLS user=${userId} model=${targetModel} ${toolsPayload?.length ? `n_tools=${toolsPayload.length}` : "(pas d'outils)"} msgs=${msgs.length} prompt_chars=${promptChars}`,
+    `[LLM_REQ ${reqId}] START_TOOLS user=${userId} model=${targetModel} ${toolsPayload?.length ? `n_tools=${toolsPayload.length}` : "(no tools)"} msgs=${msgs.length} prompt_chars=${promptChars}`,
   );
 
   const samplingParams = llamacppSrv
@@ -579,7 +584,7 @@ export async function llamaChatWithToolsStream(
     const m = Array.isArray(p["messages"]) ? (p["messages"] as unknown[]) : [];
     const outils = Array.isArray(p["tools"]) ? (p["tools"] as unknown[]) : null;
     for (const b of bornerLongueurALaFenetre(p, ctx, measuredRequestTokens(m, outils, targetModel)))
-      log.info(`[LLM_REQ ${reqId}] ${b.cle} ramené de ${b.demandee} à ${b.envoyee} (fenêtre ${ctx})`);
+      log.info(`[LLM_REQ ${reqId}] ${b.cle} lowered from ${b.demandee} to ${b.envoyee} (window ${ctx})`);
   };
 
   const construire = async (nativeResume: boolean): Promise<Dict> => {
@@ -663,7 +668,7 @@ export async function llamaChatWithToolsStream(
       sse.debutMs = debutMs;
       fluxVu = sse;
       try {
-        if (resp.statusCode >= 400) await auMieux("lecture du corps d'erreur", () => resp.aread());
+        if (resp.statusCode >= 400) await auMieux("error body read", () => resp.aread());
         if (resp.statusCode === 500) return await repli500(client, reqUrl, reqHeaders, payload, o);
         if (resp.statusCode >= 400) resp.raiseForStatus();
         sse.contentParts = contentParts;
@@ -745,7 +750,8 @@ export async function llamaChatWithToolsStream(
           builtTcs = recuperes;
           finishReason = "tool_calls";
           log.warn(
-            `[LLM_REQ ${reqId}] ${builtTcs.length} tool-call(s) récupéré(s) depuis le reasoning (canal tool_calls natif manqué — modèle thinking)`,
+            `[LLM_REQ ${reqId}] ${builtTcs.length} tool call(s) recovered from the reasoning (native ` +
+              "tool_calls channel missed — thinking model)",
           );
         } else if (thinkingParts.join("").trim()) noterObservation(currentEngine(), "outils_avales");
       }
@@ -753,10 +759,11 @@ export async function llamaChatWithToolsStream(
         `[LLM_REQ ${reqId}] END_TOOLS user=${userId} n_tool_calls=${builtTcs.length} content_chars=${finalContent.length} finish=${finishReason || "stop"} ${cacheTrace(usage, timings)}`,
       );
       if (silentCut && !builtTcs.length && !finalContent.trim() && !thinkingParts.join("").trim())
-        throw new Error("flux SSE terminé sans finish_reason (0 token)");
+        throw new Error("SSE stream ended without finish_reason (0 token)");
       if (silentCut && builtTcs.length) {
         log.warn(
-          `[LLM_REQ ${reqId}] flux coupé pendant l'émission de ${builtTcs.length} tool_call(s) — arguments incomplets, abandonnés ; le tour repart en partiel.`,
+          `[LLM_REQ ${reqId}] stream cut while emitting ${builtTcs.length} tool_call(s) — arguments ` +
+            "incomplete, dropped; the turn falls back to the partial.",
         );
         builtTcs = [];
       }
@@ -817,7 +824,7 @@ export async function llamaChatWithToolsStream(
         (contentParts.length || thinkingParts.length || toolCallsAcc.size)
       ) {
         log.warn(
-          `[LLM_REQ ${reqId}] tools_stream interrompu après émission partielle — pas de retry, retour du partiel.`,
+          `[LLM_REQ ${reqId}] tools_stream interrupted after partial emission — no retry, returning the partial.`,
         );
         if (!(e instanceof HTTPStatusError)) fireCancelStream(client, target, convId, targetModel);
         detacher(
@@ -851,18 +858,18 @@ export async function llamaChatWithToolsStream(
       if (llmErrorIsFatal(e)) {
         if (o.resumeContent !== null && o.resumeContent !== undefined && http4xx(e)) {
           noteContinueFinalSupport(targetModel, false);
-          log.warn(`[LLM_REQ ${reqId}] continue_final_message refusé — reprise de prose abandonnée`);
+          log.warn(`[LLM_REQ ${reqId}] continue_final_message refused — prose resume abandoned`);
           break;
         }
         if (o.resumeThink !== null && o.resumeThink !== undefined && resumeNative && http4xx(e)) {
           noteContinueFinalSupport(targetModel, false);
-          log.warn(`[LLM_REQ ${reqId}] continue_final_message refusé → repli prefill <think>`);
+          log.warn(`[LLM_REQ ${reqId}] continue_final_message refused → falling back to <think> prefill`);
           resumeNative = false;
           payload = await construire(false);
           continue;
         }
         log.warn(
-          `[LLM_REQ ${reqId}] erreur non-retryable (${safeSlice(String(e), 0, 150)}) — abandon immédiat`,
+          `[LLM_REQ ${reqId}] non-retryable error (${safeSlice(String(e), 0, 150)}) — giving up at once`,
         );
         break;
       }

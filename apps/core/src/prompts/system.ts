@@ -201,6 +201,8 @@ export interface SystemInputs {
   today?: string | null;
   planMode?: boolean;
   modelLabel?: string | null;
+  /** English name of the interface's language. */
+  language?: string | null;
 }
 
 interface SystemMessage {
@@ -218,6 +220,7 @@ export async function assembleSystemMessages(e: SystemInputs): Promise<SystemMes
   if (day) runtime.push(`Today's date: ${day}.`);
   const model = (e.modelLabel || "").trim();
   if (model) runtime.push(`Backing model: ${model}.`);
+  if (e.language) runtime.push(`Interface language: ${e.language}.`);
   if (runtime.length > 0) parts.push(runtime.join("\n"));
   if (e.planMode) parts.push((await loadFragment("PLAN_MODE")) || PLAN_MODE_BLOCK);
   const memory = neutraliserMarqueursTour((e.memoryBlock || "").trim());

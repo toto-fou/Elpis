@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/temporel.ts — cascade et diagramme de Gantt (port de _chart/compile_echarts.py). */
 
+import { t } from "../../../language";
+import { escapeHtml } from "../../../web/html";
 import { ChartDataError } from "../errors";
 import { flottant, item, rounded } from "../numerics";
 import type { Terme } from "../numerics";
@@ -9,7 +11,7 @@ import { num, toDate } from "../normalise";
 import { cellText, fold, lg } from "../readers";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
-import { base, cartesian, fr, grid, label, MONTHS_FR, ou0 } from "./commun";
+import { amount, base, cartesian, grid, label, ou0, shortDate } from "./commun";
 import type { Opt } from "./commun";
 import {
   dateIso,
@@ -180,13 +182,13 @@ export function cWaterfall(spec: Spec): [Opt, string] {
     if (level && cumulC !== undefined && cumulC !== null) v = flottant(cumulC);
     if (level && i > 0 && Math.abs(v.v - running.v) > tolerance(running.v))
       spec.notes.warn(
-        `'${c}' = ${fr(v.v, unit)} but the steps add up to ${fr(running.v, unit)}: check the data`,
+        `'${c}' = ${amount(v.v, unit)} but the steps add up to ${amount(running.v, unit)}: check the data`,
       );
     if (level) {
       baseS.push("-");
       up.push("-");
       down.push("-");
-      tot.push({ value: v.v, label: { formatter: fr(v.v, unit) } });
+      tot.push({ value: v.v, label: { formatter: amount(v.v, unit) } });
       running = v;
       totals += i === cats.length - 1 || i > 0 ? 1 : 0;
       return;
@@ -195,22 +197,22 @@ export function cWaterfall(spec: Spec): [Opt, string] {
     const lo = somme.v < running.v ? somme : running;
     baseS.push(arrondi6(lo));
     if (v.v >= 0) {
-      up.push({ value: v.v, label: { formatter: "+" + fr(v.v, unit) } });
+      up.push({ value: v.v, label: { formatter: "+" + amount(v.v, unit) } });
       down.push("-");
     } else {
-      down.push({ value: -v.v, label: { formatter: fr(v.v, unit) } });
+      down.push({ value: -v.v, label: { formatter: amount(v.v, unit) } });
       up.push("-");
     }
     tot.push("-");
     running = somme;
   });
   if (!totals || tot[tot.length - 1] === "-") {
-    cats = [...cats, "Total"];
+    cats = [...cats, t("server:chart.total")];
     baseS.push("-");
     up.push("-");
     down.push("-");
-    tot.push({ value: arrondi6(running), label: { formatter: fr(running.v, unit) } });
-    spec.notes.fix("a 'Total' bar was added at the end");
+    tot.push({ value: arrondi6(running), label: { formatter: amount(running.v, unit) } });
+    spec.notes.fix(`a '${t("server:chart.total")}' bar was added at the end`);
   }
   const o = base(spec);
   const lab = { show: true, position: "top", color: "@ink2", fontSize: 11 };
@@ -234,21 +236,21 @@ export function cWaterfall(spec: Spec): [Opt, string] {
     },
     {
       ...common,
-      name: "Hausse",
+      name: t("server:chart.increase"),
       data: up,
       label: lab,
       itemStyle: { color: "@up", borderRadius: [3, 3, 0, 0] },
     },
     {
       ...common,
-      name: "Baisse",
+      name: t("server:chart.decrease"),
       data: down,
       label: { ...lab, position: "bottom" },
       itemStyle: { color: "@down", borderRadius: [3, 3, 0, 0] },
     },
     {
       ...common,
-      name: "Total",
+      name: t("server:chart.total"),
       data: tot,
       label: lab,
       itemStyle: { color: "@neutral", borderRadius: [3, 3, 0, 0] },
@@ -256,24 +258,14 @@ export function cWaterfall(spec: Spec): [Opt, string] {
   ];
   o["tooltip"] = { trigger: "axis", axisPointer: { type: "shadow" } };
   o["legend"] = {
-    data: ["Hausse", "Baisse", "Total"],
+    data: [t("server:chart.increase"), t("server:chart.decrease"), t("server:chart.total")],
     top: o["title"] ? 30 : 4,
     icon: "roundRect",
     itemWidth: 12,
     itemHeight: 8,
   };
   grid(o);
-  return [o, `waterfall · ${cats.length} steps · final total ${fr(running.v, unit)}`];
-}
-
-/** Texte inséré dans un `formatter` d'infobulle ECharts, qui est du HTML : `&`, `<`, `>`, `"` et `'` échappés. */
-export function echapperHtml(s: string): string {
-  return s
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+  return [o, `waterfall · ${cats.length} steps · final total ${amount(running.v, unit)}`];
 }
 
 interface Tache {
@@ -285,7 +277,7 @@ interface Tache {
 
 /** The series (and legend entry) of a group; a group without a name is the tasks. */
 function seriesName(group: string): string {
-  return group || "Tâches";
+  return group || t("server:chart.tasks");
 }
 
 export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
@@ -349,9 +341,11 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
       span[i] = {
         value: ms(ed) - ms(sd),
         tooltip: {
-          formatter:
-            `${echapperHtml(name)}<br/>${jour(sd)} ${item(MONTHS_FR, mois(sd) - 1)} → ` +
-            `${jour(veille)} ${item(MONTHS_FR, mois(veille) - 1)} (${days} j)`,
+          formatter: `${escapeHtml(name)}<br/>${t("server:chart.span", {
+            from: shortDate(mois(sd), jour(sd)),
+            to: shortDate(mois(veille), jour(veille)),
+            days,
+          })}`,
         },
       };
     }
@@ -383,7 +377,7 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
       symbol: "none",
       silent: true,
       lineStyle: { color: "@down", type: "solid", width: 1.5 },
-      label: { formatter: "aujourd'hui", color: "@down", fontSize: 10 },
+      label: { formatter: t("server:chart.today"), color: "@down", fontSize: 10 },
       data: [{ xAxis: ms(today) }],
     };
   o["series"] = series;

@@ -59,10 +59,10 @@ export function creerFamillesExploitation(dep: DependancesExploitation): Famille
   const journal = dep.journal.child({ domaine: "admin" });
   const versMain = dep.evenements.versMain;
   const generations = versMain ? () => lireGenerationsMain(versMain) : activeGenerations;
-  dep.cycle.auDemarrage("détection des capacités llama", () => detectLlamaCapabilities(3.0), {
+  dep.cycle.auDemarrage("llama capabilities detection", () => detectLlamaCapabilities(3.0), {
     arrierePlan: true,
   });
-  dep.cycle.auDemarrage("sonde du moteur d'inférence", () => sonderAuDemarrage(), {
+  dep.cycle.auDemarrage("inference engine probe", () => sonderAuDemarrage(), {
     modes: ["main"],
     arrierePlan: true,
   });
@@ -95,7 +95,6 @@ export function creerFamillesExploitation(dep: DependancesExploitation): Famille
             generations,
             ...(versMain ? { jetonMain: versMain.jeton } : {}),
           },
-          "Le serveur redémarre sur sa nouvelle base de données. Reconnexion automatique...",
           "database",
         ),
     }),

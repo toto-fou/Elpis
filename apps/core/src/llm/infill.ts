@@ -33,8 +33,8 @@ export async function llmInfill(
   if (chemin === null)
     return {
       ok: false,
-      error: `Complétion de code (FIM) indisponible sur ${profil.libelle}.`,
-      hint: "Elle demande un serveur llama.cpp (route /infill).",
+      error: `Code completion (FIM) is unavailable on ${profil.libelle}.`,
+      hint: "It needs a llama.cpp server (/infill route).",
     };
   const sampling = await resolveSampling(model, "infill");
   const corps: Dict = {
@@ -56,7 +56,7 @@ export async function llmInfill(
   }
   return {
     ok: false,
-    error: r["error"] ?? "Endpoint /infill non disponible.",
-    hint: "Vérifiez que le modèle supporte FIM (Fill-In-the-Middle).",
+    error: r["error"] ?? "Endpoint /infill not available.",
+    hint: "Check that the model supports FIM (Fill-In-the-Middle).",
   };
 }

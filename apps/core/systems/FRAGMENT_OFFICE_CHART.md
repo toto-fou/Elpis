@@ -6,7 +6,7 @@ make up a ref. A workbook draws its own charts, from its cells: no `chart_<type>
 
 <example>
 "Make a two-page report on Q3 sales with a chart" →
-chart_bar(title="Ventes T3", unit="k€", data=[{"mois":"juillet","ventes":182}, …]) → ref !5e44b60f973d
-docx_create(path="rapports/ventes-T3.docx", title="Ventes du T3",
-            content="# Synthèse\n\nLes ventes progressent de **8 %**…\n\n!5e44b60f973d\n\n## Détail\n…")
+chart_bar(title="Q3 sales", unit="k€", data=[{"month":"July","sales":182}, …]) → ref !5e44b60f973d
+docx_create(path="reports/sales-Q3.docx", title="Q3 sales",
+            content="# Summary\n\nSales are up **8%**…\n\n!5e44b60f973d\n\n## Detail\n…")
 </example>

@@ -12,10 +12,11 @@ import type { SandboxHost } from "./hotes";
 import { enregistrerChoixBac, entetesRelais } from "./identite";
 import { corpsRelaye, decouperCible, entetesFlux } from "@elpis/http";
 import { percentDecode } from "@elpis/common";
+import { currentLanguage } from "../language";
 
 const MESSAGE_INJOIGNABLE =
-  "L'hôte d'outils ne répond pas. Vérifiez qu'il tourne et que mcp.json pointe dessus.";
-const MESSAGE_INACHEVE = "L'hôte d'outils n'a pas fini de répondre.";
+  "The tool host is not responding. Check that it is running and that mcp.json points to it.";
+const MESSAGE_INACHEVE = "The tool host did not finish responding.";
 const METHODES_AVEC_CORPS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const SESSION_EXPIREE_SSE = "data: [SESSION_EXPIRED]\n\n";
 
@@ -58,7 +59,7 @@ async function rendreApresEnregistrement(
   try {
     corps = Buffer.from(await amont.body.arrayBuffer());
   } catch (e) {
-    ctx.journal.warn(`réponse amont interrompue (${url.href}) : ${decrire(e)}`);
+    ctx.journal.warn(`upstream response interrupted (${url.href}): ${decrire(e)}`);
     if (!reponse.raw.destroyed) return refuser(reponse, 502, MESSAGE_INACHEVE);
     reponse.hijack();
     return undefined;
@@ -103,11 +104,13 @@ export async function relayerHttp(
 ): Promise<unknown> {
   const { chemin, requete: query } = decouperCible(requete.originalUrl);
   const url = urlAmont(hote.url, chemin, query, apercu);
-  if (url === null) return refuser(reponse, 400, "chemin refusé");
+  if (url === null) return refuser(reponse, 400, "Path refused.");
   const entetes: Record<string, string> = {
     ...entetesRequete(requete.raw.rawHeaders),
     ...(await entetesRelais(hote, uid)),
   };
+  // Language of the host's own preview pages; the previewed server does not receive it.
+  if (apercu) entetes["x-elpis-language"] = currentLanguage();
   if (requete.ip) entetes["x-forwarded-for"] = requete.ip;
   const brut = reponse.raw;
   const abandon = new AbortController();
@@ -139,7 +142,7 @@ export async function relayerHttp(
       reponse.hijack();
       return undefined;
     }
-    ctx.journal.warn(`hôte ${hote.id} injoignable (${url.href}) : ${decrire(e)}`);
+    ctx.journal.warn(`host ${hote.id} unreachable (${url.href}): ${decrire(e)}`);
     return refuser(reponse, 502, MESSAGE_INJOIGNABLE);
   }
   const entetesAmont = entetesReponse(amont.headers as unknown as string[]);
@@ -184,7 +187,7 @@ export async function relayerHttp(
     }
   } catch (e) {
     coupe = !abandon.signal.aborted;
-    if (coupe) ctx.journal.info(`flux amont interrompu (${url.href}) : ${decrire(e)}`);
+    if (coupe) ctx.journal.info(`upstream stream interrupted (${url.href}): ${decrire(e)}`);
   } finally {
     ctx.flux.delete(finir);
     brut.off("close", surFermeture);

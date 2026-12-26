@@ -7,7 +7,6 @@ import type { Base } from "@elpis/db";
 import { err, ok, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
-import { CustomAgentsError, texteModele } from "../../erreur-bilingue";
 import type { OutilIntegre } from "../catalogue";
 import { agentSaveArgumentsSchema } from "./agent-save-arguments-schema";
 import type { AgentSaveArguments } from "./agent-save-arguments-schema";
@@ -23,7 +22,7 @@ import {
   CUSTOM_PROMPT_MAX,
   RESERVED_AGENT_NAMES,
 } from "./task/fiche-agent";
-import { AGENTS, validateCustomAgents } from "./task/roster";
+import { AGENTS, CustomAgentsError, validateCustomAgents } from "./task/roster";
 
 const TOOL_NAME = "agent_save";
 
@@ -222,7 +221,7 @@ async function agentSave(
   } catch (e) {
     if (e instanceof Refus) return err(e.code, e.message, { retryable: e.code === "invalid_argument" });
     if (e instanceof CustomAgentsError || e instanceof Utf8EncodeError)
-      return err("invalid_argument", texteModele(e), { retryable: true });
+      return err("invalid_argument", e.message, { retryable: true });
     throw e;
   }
 }

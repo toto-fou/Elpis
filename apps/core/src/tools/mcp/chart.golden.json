@@ -278,7 +278,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -533,7 +533,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -789,7 +789,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -1016,7 +1016,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -1238,7 +1238,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -1474,7 +1474,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -1696,7 +1696,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -1928,7 +1928,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -1942,7 +1942,7 @@
     {
       "name": "chart_donut",
       "title": "Chart Donut",
-      "description": "Donut chart: share of a whole, total in the centre.\nRows: {\"label\":\"Windows\",\"value\":1240}.\nReturns `ref` (e.g. !a1b2c3d4e5f6): write it alone on its own line where the chart goes. `summary` says what was drawn, `fixes` what was understood for you.",
+      "description": "Donut chart: share of a whole, total in the center.\nRows: {\"label\":\"Windows\",\"value\":1240}.\nReturns `ref` (e.g. !a1b2c3d4e5f6): write it alone on its own line where the chart goes. `summary` says what was drawn, `fixes` what was understood for you.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2160,7 +2160,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -2387,7 +2387,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -2609,7 +2609,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -2831,7 +2831,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -3053,7 +3053,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -3275,7 +3275,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -3522,7 +3522,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -3773,7 +3773,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -4005,7 +4005,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -4227,7 +4227,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -4449,7 +4449,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -4666,7 +4666,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -4875,7 +4875,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -5084,7 +5084,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -5293,7 +5293,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -5502,7 +5502,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -5716,7 +5716,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -5929,7 +5929,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -6138,7 +6138,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -6360,7 +6360,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -6569,7 +6569,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },
@@ -6773,7 +6773,7 @@
       "_meta": {
         "category": {
           "name": "chart",
-          "label": "Graphiques",
+          "label": "Charts",
           "icon": "ph-chart-bar",
           "color": "emerald"
         },

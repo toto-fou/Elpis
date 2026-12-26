@@ -111,7 +111,7 @@ function bilanInstantane(r: RunEnfant, status: Statut): Bilan {
 /** Enveloppe `task_cancelled` : `task_id` à reprendre si l'enfant a de quoi l'être ; `tourArrete` : le tour entier a été arrêté (Stop), sinon cet agent seul. */
 function enveloppeAnnulee(r: RunEnfant, bilan: Bilan, reprenable: boolean, tourArrete: boolean): string {
   return JSON.stringify(
-    err("task_cancelled", `sub-agent '${r.agentType}' was cancelled by the user`, {
+    err("task_cancelled", `sub-agent '${r.agentType}' was canceled by the user`, {
       nextAction:
         tourArrete && reprenable
           ? "the user stopped the turn: to finish this work, pass task_id to resume this agent from its partial work (its last action may be unconfirmed, check the state first); otherwise continue without its report"

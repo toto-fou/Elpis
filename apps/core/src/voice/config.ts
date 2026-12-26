@@ -4,6 +4,8 @@ import { trimEndChars, fixedText } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import type { ConfigFile } from "@elpis/config";
 
+import { currentLanguage } from "../language";
+
 const BORNES = {
   logprob_min: [-5.0, 0.0],
   timeout_sec: [5, 300],
@@ -29,6 +31,11 @@ export type SttConfig = {
   max_concurrent: number;
   verify: boolean;
 };
+
+/** Language to recognise: the one the administrator fixed, else that of the person who dictates. */
+export function spokenLanguage(stt: Pick<SttConfig, "language">): string {
+  return stt.language || new Intl.Locale(currentLanguage()).language;
+}
 
 /** Read aloud: the text-to-speech service and its limits. */
 export type TtsConfig = {

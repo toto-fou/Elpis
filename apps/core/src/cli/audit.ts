@@ -15,7 +15,7 @@ import type { Sorties } from "./commun";
 import type { RetainAudit } from "./log-cli";
 
 const USAGE =
-  "usage : ./elpis audit verify [--from AAAA-MM-JJ] [--to AAAA-MM-JJ] [--key CHEMIN]… [--host NOM]\n";
+  "usage: ./elpis audit verify [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--key PATH]… [--host NAME]\n";
 
 function readOptions(
   argv: readonly string[],
@@ -28,16 +28,19 @@ function readOptions(
   };
   for (let i = 0; i < argv.length; i += 2) {
     const [name, value] = [argv[i], argv[i + 1]];
-    if (value === undefined) return `option sans valeur : ${name}`;
+    if (value === undefined) return `option without a value: ${name}`;
     if (name === "--from" || name === "--to") {
-      if (!AUDIT_DAY.test(value)) return `date attendue au format AAAA-MM-JJ : ${value}`;
+      if (!AUDIT_DAY.test(value)) return `date expected as YYYY-MM-DD: ${value}`;
       o[name === "--from" ? "du" : "au"] = value;
     } else if (name === "--key") o.cles.push(value);
     else if (name === "--host") o.hote = value;
-    else return `option inconnue : ${name}`;
+    else return `unknown option: ${name}`;
   }
   return o;
 }
+
+/** Where lines are missing, in the summary. */
+const GAP_PLACES = { debut: "start", milieu: "middle", fin: "end", ecrivain: "writer" } as const;
 
 const listLines = (l: readonly { fichier: string; ligne: number }[]): string =>
   l
@@ -47,66 +50,66 @@ const listLines = (l: readonly { fichier: string; ligne: number }[]): string =>
 
 /** Readable summary of a verification (one line per aspect, then the anomalies). */
 function verificationSummary(dir: string, r: ResultatVerificationAudit): string {
-  const n = (x: number): string => x.toLocaleString("fr-FR");
+  const n = (x: number): string => x.toLocaleString("en-US");
   const t = r.totaux;
   const period = r.fichiers.length
-    ? `du ${r.fichiers[0]?.slice(6, 16)} au ${r.fichiers.at(-1)?.slice(6, 16)}`
-    : "aucun fichier";
+    ? `from ${r.fichiers[0]?.slice(6, 16)} to ${r.fichiers.at(-1)?.slice(6, 16)}`
+    : "no file";
   const withoutStop = r.ecrivains.filter((e) => !e.arretPropre).length;
   const lines = [
-    `Journal de sécurité : ${dir} (${n(r.fichiers.length)} fichier(s), ${period})`,
-    `  lignes : ${n(r.lignes)}${r.v0 ? ` (dont ${n(r.v0)} au format v0)` : ""}`,
-    `  signatures : ${n(r.valides)} valide(s), ${n(t.signaturesInvalides)} invalide(s), ` +
-      `${n(r.cleInconnue)} de clé inconnue, ${n(r.sansSignature)} sans signature`,
-    `  continuité : ${n(t.trous)} trou(s), ${n(t.desordres)} désordre(s), ${n(t.illisibles)} illisible(s), ` +
-      `${n(t.horsFichier)} hors de leur fichier`,
-    `  écrivains : ${n(r.ecrivains.length)}${withoutStop ? ` (${n(withoutStop)} sans arrêt propre : encore actifs ou arrêtés brutalement)` : ""}`,
+    `Security log: ${dir} (${n(r.fichiers.length)} file(s), ${period})`,
+    `  lines: ${n(r.lignes)}${r.v0 ? ` (of which ${n(r.v0)} in v0 format)` : ""}`,
+    `  signatures: ${n(r.valides)} valid, ${n(t.signaturesInvalides)} invalid, ${n(r.cleInconnue)} ` +
+      `with an unknown key, ${n(r.sansSignature)} without signature`,
+    `  continuity: ${n(t.trous)} gap(s), ${n(t.desordres)} out of order, ${n(t.illisibles)} ` +
+      `unreadable, ${n(t.horsFichier)} outside their file`,
+    `  writers: ${n(r.ecrivains.length)}${withoutStop ? ` (${n(withoutStop)} without a clean stop: still active or stopped abruptly)` : ""}`,
   ];
-  if (t.signaturesInvalides) lines.push(`  ✗ signatures invalides : ${listLines(r.signaturesInvalides)}`);
+  if (t.signaturesInvalides) lines.push(`  ✗ invalid signatures: ${listLines(r.signaturesInvalides)}`);
   for (const x of r.trous.slice(0, 10))
     lines.push(
       x.nature === "fichiers"
-        ? `  ✗ fichiers manquants au début : ${x.fichier} est postérieur au fichier gardé par la dernière purge (kept_from)`
-        : `  ✗ lignes manquantes (${x.nature}) : ${x.hote}/${x.service} écrivain ${x.boot}, n° ${x.de}` +
-            `${x.a > x.de ? ` à ${x.a}` : ""} (près de ${x.fichier}:${x.ligne})`,
+        ? `  ✗ files missing at the start: ${x.fichier} is later than the file kept by the last purge (kept_from)`
+        : `  ✗ missing lines (${GAP_PLACES[x.nature]}): ${x.hote}/${x.service} writer ${x.boot}, no. ${x.de}${x.a > x.de ? ` to ${x.a}` : ""} ` +
+            `(near ${x.fichier}:${x.ligne})`,
     );
-  if (t.desordres) lines.push(`  ✗ lignes en désordre ou en double : ${listLines(r.desordres)}`);
-  if (t.illisibles) lines.push(`  ✗ lignes illisibles : ${listLines(r.illisibles)}`);
-  if (t.incoherences)
-    lines.push(`  ✗ clé ou hôte incohérents pour un écrivain : ${listLines(r.incoherences)}`);
-  if (t.horsFichier) lines.push(`  ✗ lignes hors du jour de leur fichier : ${listLines(r.horsFichier)}`);
-  if (t.v0Tardives) lines.push(`  ✗ lignes au format v0 après des lignes v1 : ${listLines(r.v0Tardives)}`);
+  if (t.desordres) lines.push(`  ✗ lines out of order or duplicated: ${listLines(r.desordres)}`);
+  if (t.illisibles) lines.push(`  ✗ unreadable lines: ${listLines(r.illisibles)}`);
+  if (t.incoherences) lines.push(`  ✗ inconsistent key or host for a writer: ${listLines(r.incoherences)}`);
+  if (t.horsFichier) lines.push(`  ✗ lines outside the day of their file: ${listLines(r.horsFichier)}`);
+  if (t.v0Tardives) lines.push(`  ✗ lines in v0 format after v1 lines: ${listLines(r.v0Tardives)}`);
   if (t.nonVerifiees)
-    lines.push(`  ⚠ lignes non vérifiées (non signées ou clé inconnue) : ${listLines(r.nonVerifiees)}`);
+    lines.push(`  ⚠ lines not verified (unsigned or unknown key): ${listLines(r.nonVerifiees)}`);
   if (t.doublons)
     lines.push(
-      `  ⚠ lignes reçues deux fois, identiques et signées (rejeu de la file rsyslog) : ${listLines(r.doublons)}`,
+      `  ⚠ lines received twice, identical and signed (rsyslog queue replay): ${listLines(r.doublons)}`,
     );
   for (const f of r.finsIncertaines.slice(0, 10))
     lines.push(
-      `  ⚠ ${f.hote}/${f.service} écrivain ${f.boot} silencieux après ${new Date(f.dernierTs * 1000).toISOString()} ` +
-        "sans ligne de fin : arrêt brutal, ou dernières lignes supprimées",
+      `  ⚠ ${f.hote}/${f.service} writer ${f.boot} silent after ` +
+        `${new Date(f.dernierTs * 1000).toISOString()} without an end line: abrupt stop, or last lines ` +
+        "deleted",
     );
   for (const m of r.motifs.slice(0, 10)) lines.push(`  ⚠ ${m.texte}`);
   // Reasons of an unverified status: signatures, then end or start of the log not established.
   const reasons = [
     ...(t.nonVerifiees || r.valides < r.signees || r.signees === 0
-      ? ["signatures absentes ou clé manquante (--key)"]
+      ? ["signatures absent or key missing (--key)"]
       : []),
     ...(r.motifs.some((m) => m.nature !== "purge_sans_borne")
-      ? ["fin du journal non établie (--to pour une période close)"]
+      ? ["end of the log not established (--to for a closed period)"]
       : []),
-    ...(r.motifs.some((m) => m.nature === "purge_sans_borne") ? ["début du journal non établi"] : []),
+    ...(r.motifs.some((m) => m.nature === "purge_sans_borne") ? ["start of the log not established"] : []),
   ];
   lines.push(
     r.statut === "intact"
-      ? "  ✓ intègre : toutes les lignes signées et valides, aucun trou\n" +
-          "  rappel : une vérification locale ne protège pas contre le compte de service, qui peut réécrire et re-signer le journal ; la preuve est la copie centrale"
+      ? "  ✓ intact: every line signed and valid, no gap\n  note: a local check does not protect against " +
+          "the service account, which can rewrite and re-sign the log; the proof is the central copy"
       : r.statut === "vide"
-        ? "  ⚠ rien à vérifier : aucune ligne sur la période"
+        ? "  ⚠ nothing to verify: no line in the period"
         : r.statut === "non_verifie"
-          ? `  ⚠ NON vérifié : ${reasons.join(" ; ")}`
-          : "  ✗ anomalies : intégrité NON établie",
+          ? `  ⚠ NOT verified: ${reasons.join(" ; ")}`
+          : "  ✗ anomalies: integrity NOT established",
   );
   return lines.join("\n") + "\n";
 }
@@ -118,11 +121,11 @@ function verificationKey(filePath: string): Buffer | string {
     raw = readFileSync(filePath);
   } catch (e) {
     const code = (e as { code?: unknown }).code;
-    return code === "ENOENT" ? `clé absente : ${filePath}` : `clé illisible (${String(code)}) : ${filePath}`;
+    return code === "ENOENT" ? `key missing: ${filePath}` : `key unreadable (${String(code)}): ${filePath}`;
   }
   return (
     readAuditKey(filePath) ??
-    (raw.length ? `clé trop courte (< 32 octets) : ${filePath}` : `clé vide : ${filePath}`)
+    (raw.length ? `key too short (< 32 bytes): ${filePath}` : `empty key: ${filePath}`)
   );
 }
 
@@ -161,7 +164,7 @@ export async function auditCommand(
   if (r.statut === "anomalies") return 1;
   // Signed lines without a usable key: the default key is missing or unreadable by this account.
   if (!cles.length && r.signees > 0) {
-    s.erreur(`${errors.join("\n")}\nlignes signées sans clé pour les vérifier : --key CHEMIN\n`);
+    s.erreur(`${errors.join("\n")}\nsigned lines without a key to verify them: --key PATH\n`);
     return 2;
   }
   return r.statut === "intact" ? 0 : 3;

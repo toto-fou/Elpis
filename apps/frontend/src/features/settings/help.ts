@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/help.ts — help window: user guide (`/api/help/readme`) loaded once, reloaded after a failure, section requested on open. */
+/** apps/frontend/src/features/settings/help.ts — help window: user guide (`/api/help/readme`), or administration guide on the console (`/api/admin/help`), loaded once per language, reloaded after a failure, section requested on open. */
 import { schemaReponseAide } from "@elpis/contracts";
 
-import { t } from "../../platform/i18n";
+import { isConsolePage } from "../../app/page";
+import { activeLanguage, t } from "../../platform/i18n";
 import type { SettingsContext, VueApi } from "./types";
 
-/** Guide section (key `<!-- aide: cle -->`) opened from every page other than the chat. */
+/** Guide section (key `<!-- help: key -->`) opened from every page other than the chat. */
 export const HELP_SECTIONS: Readonly<Record<string, string>> = {
   routines: "routines",
   agents: "agents",
@@ -15,7 +16,7 @@ export const HELP_SECTIONS: Readonly<Record<string, string>> = {
 /** Key of the guide section matching the current screen; empty on the home page. */
 export function helpKey(vue: string, editorOpen: boolean, inChat: boolean): string {
   if (vue !== "chat") return HELP_SECTIONS[vue] ?? "";
-  if (editorOpen) return "editeur";
+  if (editorOpen) return "editor";
   return inChat ? "chat" : "";
 }
 
@@ -25,14 +26,20 @@ export function createHelp(vue: VueApi, ctx: SettingsContext) {
   const readmeContent = ref("");
   const isLoadingReadme = ref(false);
   const helpSection = ref("");
-  let loaded = false;
+  /** Language of the guide on screen; empty as long as none is loaded. */
+  let loaded = "";
   let pending: Promise<void> | null = null;
 
   async function load(): Promise<void> {
+    const lang = activeLanguage.value;
     isLoadingReadme.value = true;
-    const r = await ctx.http.request("/api/help/readme", {}, { schema: schemaReponseAide });
+    const r = await ctx.http.request(
+      isConsolePage() ? "/api/admin/help" : "/api/help/readme",
+      {},
+      { schema: schemaReponseAide },
+    );
     const text = r.type === "ok" ? r.value.content : "";
-    loaded = text !== "";
+    loaded = text && lang;
     readmeContent.value = text || t("settings:help.unavailable");
     isLoadingReadme.value = false;
     pending = null;
@@ -42,7 +49,7 @@ export function createHelp(vue: VueApi, ctx: SettingsContext) {
   async function openHelp(section?: unknown): Promise<void> {
     helpSection.value = typeof section === "string" ? section : (ctx.helpContext?.() ?? "");
     showHelpModal.value = true;
-    if (loaded) return;
+    if (loaded === activeLanguage.value) return;
     pending ??= load();
     await pending;
   }

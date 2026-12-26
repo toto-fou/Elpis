@@ -65,6 +65,8 @@ const storedSettingsSchema = z.object({
   compression_threshold_tokens: number(0),
   compression_max_rounds: number(0),
   system_prompt: text(""),
+  /** Interface language the account chose; `""` follows the instance. */
+  ui_lang: text(""),
   network_profile_id: text(""),
   /** Profile the administrator imposes; `""` imposes none. */
   forced_network_profile_id: z.string({ error: "expected text" }).default(""),

@@ -83,10 +83,9 @@ function askUser(questions: readonly unknown[]): Dict {
     displayed: true,
     count: items.length,
     note:
-      "Questionnaire displayed to the user above their prompt bar. " +
-      "End your turn NOW with one short sentence (e.g. « Answer the " +
-      "questionnaire below 👇 ») without repeating the " +
-      "questions; the answers arrive in the next user message.",
+      "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short " +
+      'sentence (e.g. "Answer the questionnaire below 👇") without repeating the questions; the ' +
+      "answers arrive in the next user message.",
     warning:
       coupes.length > 0
         ? `Input clipped before display — ${coupes.join("; ")}. Only what is listed in \`count\` was actually shown.`

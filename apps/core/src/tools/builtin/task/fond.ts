@@ -106,7 +106,7 @@ function suivreFond(r: RunEnfant, ev: Dict): void {
     const e = FOND.get(r.k);
     const userId = r.t.o.userId;
     if (port === null || r.inscrit === null || !e?.actif || !userId) return;
-    const ligne = typeof d["last_tool"] === "string" ? `étape ${d["step"] ?? "?"} · ${d["last_tool"]}` : "";
+    const ligne = typeof d["last_tool"] === "string" ? `step ${d["step"] ?? "?"} · ${d["last_tool"]}` : "";
     void port
       .progresser(userId, r.inscrit.jobId, e.lire(), ligne)
       .catch((e2: unknown) => warnThrottled("[task] background progress update failed", e2));
@@ -130,7 +130,7 @@ export function relaisEnFond(r: RunEnfant): SurEvenement {
     try {
       await o.onEvent(ev);
     } catch (e) {
-      log.debug(`[task_tool] étape de ${r.childId} non relayée au tour parent (${String(e)})`);
+      log.debug(`[task_tool] step of ${r.childId} not relayed to the parent turn (${String(e)})`);
     }
   };
 }
@@ -207,7 +207,7 @@ export async function inscrireFond(r: RunEnfant): Promise<RefusFond | null> {
       agent: r.agentType,
       enveloppe: JSON.stringify(err("task_busy", message)),
       detail: { ...detail, state: "cancelled" },
-      resume: "refusé : agent déjà en cours",
+      resume: "refused: agent already running",
       dureeS: 0,
     });
     return { code: "task_busy", message, fix: "wait for its result or start a fresh agent" };
@@ -279,7 +279,7 @@ async function terminerFond(r: RunEnfant, jobId: string, out: string): Promise<v
       dureeS,
     });
   } catch (e) {
-    log.warn(`[task_tool] fin du sous-agent en fond ${r.childId} non inscrite (${String(e)})`);
+    log.warn(`[task_tool] end of background subagent ${r.childId} not recorded (${String(e)})`);
   }
 }
 
@@ -290,7 +290,7 @@ export function lancerEnFond(r: RunEnfant, executer: () => Promise<string>): str
   traceEnFond(r.t.o.username, r.childId);
   void executer()
     .catch((e: unknown) => {
-      log.warn(`[task_tool] sous-agent en fond '${r.agentType}' ${r.childId} en échec : ${String(e)}`);
+      log.warn(`[task_tool] background subagent '${r.agentType}' ${r.childId} failed: ${String(e)}`);
       r.etat = "failed";
       return JSON.stringify(err("task_failed", safeSlice(String(e), 0, 300), { task_id: r.childId }));
     })

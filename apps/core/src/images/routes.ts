@@ -52,7 +52,7 @@ interface ImageRoutesDeps extends SessionWatch {
 
 /** Longest wait of the status route for the sd-server probe (seconds). */
 const STATUS_PROBE_S = 3.0;
-const NOT_FOUND = "Image introuvable ou expirée.";
+const NOT_FOUND = "Image not found or expired.";
 const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
 
 /** Name offered for the download, the interface's: `<description>-<seed>.<ext>`, the first 8 characters of the id without a seed. */

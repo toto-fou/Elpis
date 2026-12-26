@@ -77,9 +77,9 @@ interface DependancesAdminConfig {
   readonly fermerClientCompression?: () => Promise<void>;
 }
 
-const MESSAGE_TROP_PROFOND = "Le contenu est trop imbriqué.";
+const MESSAGE_TROP_PROFOND = "The content is nested too deeply.";
 const UNREADABLE_FILE_MASK_REFUSAL =
-  "config.json est illisible : corrigez-le avant d'enregistrer, ou saisissez chaque secret masqué.";
+  "config.json is unreadable: fix it before saving, or enter each masked secret.";
 const MORTES = ["trigger_after_turns", "compress_every", "pct_of_ctx", "cooldown_iters", "min_growth_tokens"];
 
 function route(
@@ -166,19 +166,19 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     try {
       reloadCompressionConfigFromDisk();
     } catch (e) {
-      dep.journal.warn(`[admin] ${contexte} : ${e instanceof Error ? e.message : String(e)}`);
+      dep.journal.warn(`[admin] ${contexte}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
   async function lireCompression(_req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
-    recharger("reload_compression_config_from_disk échoué");
+    recharger("reload_compression_config_from_disk failed");
     void rep.headers({ "Cache-Control": "no-cache" });
     return champsCompression();
   }
 
   async function ecrireCompression(req: FastifyRequest): Promise<Dict> {
     const corps = parseBody(req, schemaCorpsCompressionConfig);
-    recharger("reload avant POST échoué");
+    recharger("reload before POST failed");
     const c = { ...config };
     const avant = champsCompression();
     c.COMPRESSION_ENABLED = corps.enabled ?? c.COMPRESSION_ENABLED;
@@ -246,7 +246,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     } catch (e) {
       if (e instanceof HttpError) throw e;
       dep.journal.warn(
-        `[admin] persist compression_config échoué : ${e instanceof Error ? e.message : String(e)}`,
+        `[admin] persist compression_config failed: ${e instanceof Error ? e.message : String(e)}`,
       );
     }
     for (const k of Object.keys(c))
@@ -275,10 +275,10 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     try {
       entrant = JSON.parse(contenu);
     } catch (e) {
-      if (e instanceof SyntaxError) throw new HttpError(400, "Syntaxe JSON invalide.");
+      if (e instanceof SyntaxError) throw new HttpError(400, "Invalid JSON syntax.");
       throw e;
     }
-    if (!estDict(entrant)) throw new HttpError(400, "Le contenu doit être un objet JSON.");
+    if (!estDict(entrant)) throw new HttpError(400, "The content must be a JSON object.");
     if (tropProfond(entrant)) throw new HttpError(400, MESSAGE_TROP_PROFOND);
     const chemin = config.CONFIG_JSON_PATH;
     let avantDisque: Dict = {};
@@ -312,16 +312,17 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
         const restaures = applySectionOwnership(entrant, disque as Dict, disqueLu);
         if (restaures.length)
           dep.journal.info(
-            `[admin] save config-file : ${restaures.length} section(s) restaurée(s) depuis le disque (le formulaire en portait une copie périmée) : ${restaures.join(", ")}`,
+            `[admin] save config-file: ${restaures.length} section(s) restored from disk (the form carried a ` +
+              `stale copy): ${restaures.join(", ")}`,
           );
         const llm = entrant["llm"];
         if (estDict(llm) && Object.keys(llm).length === 0) delete entrant["llm"];
         texte = `${JSON.stringify(entrant, null, 2)}\n`;
       } catch (e) {
         dep.journal.warn(
-          `[admin] save config-file : fusion échouée, rien n'est écrit (${(e instanceof Error ? e.message : String(e)).slice(0, 200)})`,
+          `[admin] save config-file: merge failed, nothing written (${(e instanceof Error ? e.message : String(e)).slice(0, 200)})`,
         );
-        throw new HttpError(500, "Enregistrement impossible : le fichier n'a pas été modifié.");
+        throw new HttpError(500, "Save failed: the file was not changed.");
       }
       const geres = cheminsGeresChanges(entrant, avantDisque);
       if (geres.length) throw new HttpError(400, refusGereInstallation(geres));
@@ -342,22 +343,21 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     const corps = parseBody(req, schemaCorpsModificationConfig);
     const changements = corps.changes;
     const force = corps.force === true;
-    if (!changements.length) throw new HttpError(400, "Aucune modification à enregistrer.");
-    if (changements.length > PATCH_MAX_CHANGES)
-      throw new HttpError(400, "Trop de modifications en une fois.");
+    if (!changements.length) throw new HttpError(400, "No change to save.");
+    if (changements.length > PATCH_MAX_CHANGES) throw new HttpError(400, "Too many changes at once.");
     const lus: [string[], ConfigChange][] = [];
     for (const c of changements) {
       if (!PATCH_PATH_RE.test(c.path))
-        throw new HttpError(400, `Chemin de réglage invalide : ${JSON.stringify(c.path)}`);
+        throw new HttpError(400, `Invalid setting path: ${JSON.stringify(c.path)}`);
       if (!Object.hasOwn(c, "to") && c.delete !== true)
-        throw new HttpError(400, `Valeur manquante pour ${c.path}.`);
+        throw new HttpError(400, `Missing value for ${c.path}.`);
       if (tropProfond(c.to)) throw new HttpError(400, MESSAGE_TROP_PROFOND);
       lus.push([c.path.split("."), c]);
     }
     const possedes = lus.filter(([p]) => touchesOwned(p)).map(([p]) => p.join("."));
     if (possedes.length)
       return rep.code(400).send({
-        detail: `Réglé par un autre écran : ${possedes.join(", ")}.`,
+        detail: `Set by another screen: ${possedes.join(", ")}.`,
         paths: possedes,
       });
     const sections = lus.filter(([p]) => isAboveProtectedKey(p)).map(([p]) => p.join("."));
@@ -432,14 +432,15 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       return rep.code(400).send({ detail: wholeSectionRefusal(issue[1]), paths: issue[1] });
     if (issue[0] === "unmatched") return rep.code(400).send(unmatchedReply(issue[1]));
     if (issue[0] === "conflit")
-      return rep.code(409).send({ detail: "Modifié ailleurs entre-temps.", conflicts: issue[1] });
+      return rep.code(409).send({ detail: "Changed elsewhere in the meantime.", conflicts: issue[1] });
     invalidateConfigCache();
     auditer(req, "admin.config.patch", { force, ...ecrits });
     dep.journal.info(
-      `[admin] config PATCH${force ? " (forcé)" : ""} : ${issue[1]} champ(s) — ${lus
-        .map(([p]) => cheminLisible(p))
-        .join(", ")
-        .slice(0, 400)}`,
+      `[admin] config PATCH${force ? " (forced)" : ""}: ${issue[1]} field(s): ` +
+        `${lus
+          .map(([p]) => cheminLisible(p))
+          .join(", ")
+          .slice(0, 400)}`,
     );
     return { ok: true, applied: issue[1] };
   }

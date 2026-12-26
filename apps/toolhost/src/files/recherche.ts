@@ -14,7 +14,6 @@ import type { DefinitionRoute } from "../app";
 import { verifierRegexSure } from "../mcp/fs/edition";
 import { PatternError } from "../mcp/fs/pattern";
 import { cheminHote, histEcrire, sousVerrouFichier } from "./aides";
-import { refusalMessage } from "./pattern-refusals";
 import { contextHit, mtimeS, viaAgent, jsonReply, uidDe, firstEntry } from "./common";
 import type { FilesContext } from "./common";
 import { quotaMb, sousVerrouQuota } from "./quota";
@@ -24,6 +23,7 @@ import {
   GREP_MAX_FILE_BYTES,
   posix,
   preparerRemplaceur,
+  refusalMessage,
 } from "./remplacement";
 import type { SpecRemplacement } from "./remplacement";
 import { avecFilCalcul, DelaiCalcul } from "./calcul-execution";
@@ -50,7 +50,7 @@ function route(
 /** `glob`: a name pattern of at most 200 characters, else 400. */
 function motifNom(glob: string | undefined): string {
   const g = glob ?? "";
-  if (g.length > 200) throw new HttpError(400, "glob invalide");
+  if (g.length > 200) throw new HttpError(400, "invalid glob");
   return g;
 }
 
@@ -58,14 +58,14 @@ async function rechercher(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const d = parseBody(q, schemaCorpsRechercheContenu);
   const query = d.query;
-  if (!query.trim()) throw new HttpError(400, "Query vide");
-  if (query.length > 1000) throw new HttpError(400, "Query trop longue (max 1000 caractères)");
+  if (!query.trim()) throw new HttpError(400, "Empty query");
+  if (query.length > 1000) throw new HttpError(400, "Query too long (max 1000 characters)");
   const regex = d.regex === true;
   const sensible = d.case_sensitive === true;
   const motif = motifNom(d.glob);
   const caches = d.include_hidden === true;
   const debut = performance.now();
-  const [fichiers, tronque, trouves, bilan] = await viaAgent("Recherche", async () => {
+  const [fichiers, tronque, trouves, bilan] = await viaAgent("Search", async () => {
     const agent = await ctx.bac.agent(uid);
     const liste = await agent.list("", {
       depth: 4096,
@@ -93,7 +93,7 @@ async function rechercher(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
       : [[], null];
     return [f, t, tr, bi] as const;
   });
-  const matches = await viaAgent("Recherche", async () =>
+  const matches = await viaAgent("Search", async () =>
     trouves.map(contextHit).map((h) => ({
       path: h.file,
       line: h.line,
@@ -138,7 +138,7 @@ async function apercu(
     const entrees = liste.entries.slice(0, GREP_MAX_FILES_SCANNED);
     for (const e of entrees)
       if (e.kind !== "file")
-        skipped.push({ path: e.path, reason: e.kind === "link" ? "lien symbolique" : "fichier spécial" });
+        skipped.push({ path: e.path, reason: e.kind === "link" ? "symbolic link" : "special file" });
     const fichiers = entrees
       .filter((e) => e.kind === "file" && Number(e.size) <= GREP_MAX_FILE_BYTES)
       .map((e) => e.path);
@@ -182,7 +182,7 @@ async function apercu(
       for (const [rel, brut] of resultats) {
         let res = brut;
         if (res === null) continue;
-        if (stripWorkPrefix(rel) !== rel) res = "chemin ambigu (work/)";
+        if (stripWorkPrefix(rel) !== rel) res = "ambiguous path (work/)";
         if (typeof res === "string") {
           skipped.push({ path: rel, reason: res });
           continue;
@@ -200,7 +200,7 @@ async function apercu(
       }
     }
   } catch (e) {
-    if (estErreurAgent(e)) throw agentHttp(e, "Remplacement");
+    if (estErreurAgent(e)) throw agentHttp(e, "Replacement");
     throw e;
   }
   return { files, total: files.reduce((n, f) => n + (f["count"] as number), 0), truncated, skipped };
@@ -228,14 +228,14 @@ async function appliquer(
     let utilise = qMb > 0 ? await sandboxUsageBytes(uid, racine, { quotaBytes: quotaOctets }) : 0;
     for (const brut of seuls) {
       if (stripWorkPrefix(brut) !== brut) {
-        skipped.push({ path: brut, reason: "hors champ" });
+        skipped.push({ path: brut, reason: "out of scope" });
         continue;
       }
       const rel = posix(brut);
       if (vus.has(rel)) continue;
       vus.add(rel);
       if (!dansLeChamp(rel, caches, motif)) {
-        skipped.push({ path: brut, reason: "hors champ" });
+        skipped.push({ path: brut, reason: "out of scope" });
         continue;
       }
       const issue = await sousVerrouFichier(cheminHote(racine, rel), async () => {
@@ -248,7 +248,7 @@ async function appliquer(
         } catch (ex) {
           if (!estErreurAgent(ex)) throw ex;
           if (!PANNES_AGENT.includes(ex.code)) return "suivant" as const;
-          etat.failed = { path: rel, error: detailTexte(agentHttp(ex, "Remplacement")) };
+          etat.failed = { path: rel, error: detailTexte(agentHttp(ex, "Replacement")) };
           return "arret" as const;
         }
         if (e.kind === "missing" || e.kind === "error") return "suivant" as const;
@@ -257,8 +257,8 @@ async function appliquer(
           res = await fil.un(spec, { kind: e.kind, link: e.link }, lu);
         } catch (ex) {
           const message =
-            ex instanceof DelaiCalcul ? "délai dépassé" : ex instanceof Error ? ex.message : String(ex);
-          etat.failed = { path: rel, error: `Remplacement : ${message}` };
+            ex instanceof DelaiCalcul ? "timed out" : ex instanceof Error ? ex.message : String(ex);
+          etat.failed = { path: rel, error: `Replacement: ${message}` };
           return "arret" as const;
         }
         if (res === null) return "suivant" as const;
@@ -270,7 +270,7 @@ async function appliquer(
         const nouveau = Buffer.from(res.nouveau ?? "", "utf-8");
         const delta = nouveau.length - ancien.length;
         if (qMb > 0 && delta > 0 && utilise + delta > quotaOctets) {
-          etat.failed = { path: rel, error: `Quota sandbox dépassé (${qMb} Mo)` };
+          etat.failed = { path: rel, error: `Sandbox quota exceeded (${qMb} MB)` };
           return "arret" as const;
         }
         let r: WriteResult;
@@ -279,10 +279,10 @@ async function appliquer(
         } catch (ex) {
           if (!estErreurAgent(ex)) throw ex;
           if (ex.code === "changed") {
-            skipped.push({ path: rel, reason: "modifié pendant l'opération" });
+            skipped.push({ path: rel, reason: "changed during the operation" });
             return "suivant" as const;
           }
-          etat.failed = { path: rel, error: detailTexte(agentHttp(ex, "Remplacement")) };
+          etat.failed = { path: rel, error: detailTexte(agentHttp(ex, "Replacement")) };
           return "arret" as const;
         }
         return { r, ancien, nouveau, delta, n: res.n };
@@ -329,11 +329,11 @@ async function remplacer(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const d = parseBody(q, schemaCorpsRemplacement);
   const query = d.query;
-  if (!query) throw new HttpError(400, "Query vide");
-  if (query.length > 1000) throw new HttpError(400, "Query trop longue (max 1000 caractères)");
+  if (!query) throw new HttpError(400, "Empty query");
+  if (query.length > 1000) throw new HttpError(400, "Query too long (max 1000 characters)");
   const remplacement = d.replacement;
   if (remplacement.length > REPLACE_MAX_REPLACEMENT)
-    throw new HttpError(400, "Texte de remplacement trop long (10 000 caractères max)");
+    throw new HttpError(400, "Replacement text too long (10,000 characters max)");
   const regex = d.regex === true;
   const sensible = d.case_sensitive === true;
   const caches = d.include_hidden === true;
@@ -341,15 +341,15 @@ async function remplacer(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   const aperçuSeul = d.dry_run === true;
   const seuls = d.paths ?? [];
   if (!aperçuSeul) {
-    if (!seuls.length) throw new HttpError(400, "paths requis pour appliquer");
+    if (!seuls.length) throw new HttpError(400, "paths required to apply");
     if (seuls.length > REPLACE_MAX_FILES)
-      throw new HttpError(400, `Trop de fichiers (${REPLACE_MAX_FILES} max par application)`);
+      throw new HttpError(400, `Too many files (${REPLACE_MAX_FILES} max at once)`);
   }
   if (regex) guardPattern(query);
   const spec: SpecRemplacement = { query, replacement: remplacement, regex, caseSensitive: sensible };
   const prepare = preparerRemplaceur(spec);
   if ("erreur" in prepare) throw new HttpError(400, prepare.erreur);
-  const agent = await viaAgent("Remplacement", () => ctx.bac.agent(uid));
+  const agent = await viaAgent("Replacement", () => ctx.bac.agent(uid));
   return avecFilCalcul((fil) =>
     aperçuSeul
       ? apercu(fil, agent, spec, caches, motif)

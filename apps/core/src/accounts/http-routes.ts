@@ -62,7 +62,7 @@ export async function sessionUidAny(req: FastifyRequest, deps: DependancesAuth):
     row = await ligneUtilisateur(deps.base, uid);
   } catch (e) {
     warnThrottled("[auth] account row unreadable on a write", e);
-    throw new HttpError(503, "Service momentanément indisponible, réessayez.");
+    throw new HttpError(503, "Service temporarily unavailable, try again.");
   }
   const filePath = req.url.split("?")[0] ?? "";
   if (row && mustChangePassword(row.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(filePath))

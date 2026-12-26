@@ -108,7 +108,7 @@
         "suspended": "compte suspendu",
         "mfa_required": "2FA non prouvée",
         "unavailable": "fournisseur injoignable ; revérifier l'émetteur (Fournisseur)",
-        "failed": "échec ; cause dans Supervision › Journaux (« essai SSO »)",
+        "failed": "échec ; cause dans Supervision › Journaux (« SSO trial »)",
         "issuer_mismatch": "identité liée sous un autre émetteur ; détacher le compte (Comptes), puis refaire son lien (Comptes à lier)",
         "name_invalid": "identifiant reçu invalide (vide, réservé, trop long ou e-mail non vérifié) ; voir Claim identifiant (Options avancées)",
         "account_conflict": "compte local du même nom ; le lier (Comptes à lier)",
@@ -277,6 +277,7 @@
       "sso_off": "SSO inactif",
       "prerequisites_aria": "Prérequis",
       "base_url": "URL de base",
+      "base_url_missing": "manquante",
       "https_access": "Accès HTTPS",
       "https": "HTTPS",
       "local_admin_title": "Administrateurs à mot de passe local (Comptes)",
@@ -414,7 +415,14 @@
     "unit_s": "s",
     "active": "Actif",
     "inactive": "Inactif",
-    "unit_mb": "Mo"
+    "unit_mb": "Mo",
+    "unit_seconds": "secondes",
+    "unit_hours": "heures",
+    "unit_days": "jours",
+    "unit_bytes": "octets",
+    "unit_turns": "tours",
+    "unit_images": "images",
+    "unit_calls_per_turn": "appels/tour"
   },
   "engines": {
     "capabilities": {
@@ -450,7 +458,14 @@
       "thinking": "Réflexion",
       "tools": "Outils",
       "no_parser": "sans parseur",
-      "kv_cache": "cache KV {{pct}} %"
+      "kv_cache": "cache KV {{pct}} %",
+      "address": {
+        "health": "santé",
+        "models": "modèles",
+        "version": "version",
+        "metrics": "métriques",
+        "tokenization": "tokenisation"
+      }
     },
     "profile": {
       "llamacpp": {
@@ -594,7 +609,7 @@
       "built_in_title": "Livré avec Elpis",
       "imported": "Importé",
       "built_in": "Intégré",
-      "always_available": "Ardoise reste toujours disponible",
+      "always_available": "{{name}} reste toujours disponible",
       "default_stays_active": "Le skin par défaut reste actif",
       "offered": "Proposé aux comptes",
       "hidden": "Masqué aux comptes",
@@ -869,13 +884,6 @@
       "copy_failed": "Copie impossible",
       "keep_one_mascot": "Il faut en garder au moins une active.",
       "conflict_body": "{{names}} : la valeur a changé sur le serveur depuis l’ouverture de la page."
-    },
-    "mascots": {
-      "vault": "Coffre",
-      "flame": "Flamme",
-      "blue_flame": "Flamme bleue",
-      "ghost": "Fantôme",
-      "elpis": "Elpis"
     }
   },
   "security": {
@@ -1595,6 +1603,8 @@
       "clients": "Clients enregistrés",
       "no_client": "Aucun client.",
       "document_https": "document https",
+      "client_dynamic": "dynamique",
+      "client_manual": "manuel",
       "delete_client": "Supprimer le client",
       "default_tools": "Outils par défaut",
       "default_tools_help": "Un serveur par famille dans mcp.json, chacun avec son endpoint. Retirer l'entrée retire ses outils.",
@@ -1608,6 +1618,7 @@
       "export": "Exporter",
       "reload_title": "Relire mcp.json et réinitialiser le pool d'outils",
       "source": "Source",
+      "source_file": "fichier",
       "legacy_config": "config héritée (aucun fichier)",
       "summary": "synthèse",
       "errors": "Erreurs",
@@ -1617,6 +1628,8 @@
       "col_endpoints": "Endpoints",
       "col_families": "Familles",
       "col_default": "Défaut",
+      "default_yes": "oui",
+      "default_no": "non",
       "col_state": "État",
       "reachable": "joignable",
       "unreachable": "injoignable",
@@ -1705,6 +1718,7 @@
       "advanced": "Avancé",
       "url_help": "Base du serveur ; « /v1 » ou « /v1/chat/completions » en fin d'adresse sont acceptés. Si renseignée, remplace hôte et port.",
       "url": "URL du serveur",
+      "url_placeholder": "http://hote:{{port}}",
       "api_key_help": "Valeur de --api-key du serveur, envoyée en Authorization: Bearer ; jamais réaffichée. Vide = aucune.",
       "api_key": "Clé API",
       "none": "Aucune",
@@ -1795,8 +1809,8 @@
       "openai_compatible": "Compatible OpenAI",
       "llama_server": "llama-server (GGUF audio)",
       "language": "Langue",
-      "language_placeholder": "fr",
-      "language_help": "Code ISO à deux lettres. « auto » laisse le modèle deviner, au prix d'un peu de latence.",
+      "language_placeholder": "langue de l'interface",
+      "language_help": "Code ISO à deux lettres. Vide : la langue de l'interface de chaque utilisateur. « auto » laisse le modèle deviner, au prix d'un peu de latence.",
       "read_from_server": "Lu sur le serveur.",
       "default_loaded": "Celui chargé au démarrage du serveur",
       "model_placeholder": "whisper-1",
@@ -1841,6 +1855,7 @@
       "engine": "Moteur",
       "sd_server": "sd-server (stable-diffusion.cpp)",
       "url_help": "Vide = génération désactivée.",
+      "url_placeholder": "http://machine-gpu:8083",
       "key_help_sent": "Envoyée en Bearer au service.",
       "key_help_optional": "Facultative (proxy devant sd-server).",
       "key": "Clé",
@@ -2248,6 +2263,7 @@
       "subtitle": "Console admin"
     },
     "back_to_chat": "Retour au chat",
+    "help": "Aide",
     "account_appearance": "Compte et apparence",
     "appearance": "Apparence",
     "mode": {
@@ -2721,6 +2737,12 @@
       "uncertain_end": "Fin incertaine"
     },
     "gap_detail": "{{location}} · {{service}} · boot {{boot}} · n° {{from}} à {{to}} ({{lines}}) · {{kind}}",
+    "gap_kind": {
+      "start": "début",
+      "middle": "milieu",
+      "end": "fin",
+      "writer": "écrivain"
+    },
     "uncertain_end_detail": "{{service}} · boot {{boot}} · dernière ligne le {{time}} ({{reason}})",
     "reason": {
       "silence_end": "silence jusqu'à la fin de la période",
@@ -2737,7 +2759,10 @@
       "unsigned_many": "{{n}} lignes non signées (écrites avant la mise en place de la clé).",
       "unknown_key_one": "{{n}} ligne signée avec une clé inconnue.",
       "unknown_key_other": "{{n}} lignes signées avec une clé inconnue.",
-      "unknown_key_many": "{{n}} lignes signées avec une clé inconnue."
+      "unknown_key_many": "{{n}} lignes signées avec une clé inconnue.",
+      "old_end": "dernière ligne de {{host}} le {{time}}",
+      "silent": "{{host}}/{{service}} silencieux depuis le {{time}}, sans ligne de fin",
+      "open_start": "début du journal ({{day}}) non vérifiable : la dernière purge, d'un format antérieur, ne dit pas quel fichier elle a gardé (kept_from)"
     },
     "burst": "+{{n}} en {{seconds}} s ·",
     "export": {
@@ -3260,7 +3285,16 @@
       "confirm_text": "Écritures suspendues pendant la copie, puis redémarrage sur la nouvelle base.",
       "confirm_word": "MIGRER",
       "confirm_action": "Migrer",
-      "preparing": "préparation"
+      "preparing": "préparation",
+      "step": {
+        "waiting_one": "attente de {{count}} génération",
+        "waiting_other": "attente de {{count}} générations",
+        "waiting_many": "attente de {{count}} générations",
+        "waiting_unknown": "attente des générations de main",
+        "transfer": "transfert",
+        "copy": "copie {{table}}",
+        "reloading": "rechargement"
+      }
     },
     "state": {
       "title": "État",
@@ -3589,6 +3623,17 @@
       "title_db": "Sauvegarde de la base",
       "title_sandboxes": "Sauvegarde des sandboxes",
       "title_unknown_scope": "Sauvegarde {{scope}}"
+    },
+    "step": {
+      "database": "base de données",
+      "user_db": "user_db",
+      "images": "images générées",
+      "sandboxes": "bacs",
+      "work": "/work de {{account}}",
+      "skins": "apparences",
+      "skills": "compétences",
+      "security_log": "journal de sécurité",
+      "end": "fin de l'archive"
     }
   },
   "routines": {

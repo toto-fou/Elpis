@@ -44,7 +44,8 @@ export function creerFamilleGraphiques(dep: DependancesGraphiques): Famille {
             if (octets !== null) enCache = { config: chartConfigFromCache(octets) };
           } catch (e) {
             log.warn(
-              `[charts] cache illisible ${id}.json : ${e instanceof Error ? e.message : String(e)} — repli copie durable`,
+              `[charts] cache unreadable ${id}.json: ${e instanceof Error ? e.message : String(e)} — falling ` +
+                "back to the durable copy",
             );
           }
           if (enCache !== null) return { ok: true, chart_id: id, config: enCache.config, source: "cache" };

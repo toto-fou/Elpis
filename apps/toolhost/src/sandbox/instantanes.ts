@@ -84,7 +84,7 @@ export function nomDossierInstantanes(brut: string, uid: number): string {
 }
 
 /** Refus de l'utilisateur quand le dossier des instantanés n'est pas celui attendu ; le détail va au journal. */
-const INSTANTANES_INDISPONIBLES = "Instantanés indisponibles. Demandez à votre administrateur.";
+const INSTANTANES_INDISPONIBLES = "Snapshots unavailable. Ask your administrator.";
 
 /** Vrai dossier ouvert sans suivre de lien ; un lien ou autre chose : 403, détail au journal. */
 function exigerDossier(chemin: string): void {
@@ -92,7 +92,7 @@ function exigerDossier(chemin: string): void {
   try {
     fd = openSync(chemin, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   } catch (e) {
-    journalDe("sandbox").warn(`[snapshots] ${chemin} refusé : ${messageErreurOs(e, chemin)}`);
+    journalDe("sandbox").warn(`[snapshots] ${chemin} refused: ${messageErreurOs(e, chemin)}`);
     throw new HttpError(403, INSTANTANES_INDISPONIBLES);
   }
   closeSync(fd);
@@ -103,7 +103,7 @@ function ouvrirFichier(chemin: string): number {
   const fd = openSync(chemin, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   if (!fstatSync(fd).isFile()) {
     closeSync(fd);
-    throw Object.assign(new Error(`${chemin} : pas un fichier ordinaire`), { code: "EINVAL" });
+    throw Object.assign(new Error(`${chemin}: not a regular file`), { code: "EINVAL" });
   }
   return fd;
 }
@@ -235,26 +235,29 @@ function messageAgent(e: ErreurAgent, quoi: string): string {
   if (e.code === "too_large") {
     const limite = e.data["limit"];
     if (limite === "member")
-      return `Archive refusée : un fichier dépasse le cap par membre (${Math.floor(membre / mo)} Mo ; SNAPSHOT_MAX_MEMBER_MB pour ajuster)`;
+      return (
+        `Archive refused: a file exceeds the cap per member (${Math.floor(membre / mo)} MB; ` +
+        "SNAPSHOT_MAX_MEMBER_MB to adjust)"
+      );
     if (limite === "total")
-      return `Archive refusée : taille décompressée totale au-delà du cap (${Math.floor(total / mo)} Mo ; SNAPSHOT_MAX_TOTAL_GB pour ajuster)`;
-    if (limite === "count") return `Archive refusée : plus de ${MAX_ENTREES} entrées`;
-    return `Sandbox trop volumineuse pour une snapshot (plus de ${Math.floor(total / mo)} Mo ou ${MAX_ENTREES} entrées ; SNAPSHOT_MAX_TOTAL_GB pour ajuster)`;
+      return (
+        `Archive refused: total decompressed size above the cap (${Math.floor(total / mo)} MB; ` +
+        "SNAPSHOT_MAX_TOTAL_GB to adjust)"
+      );
+    if (limite === "count") return `Archive refused: over ${MAX_ENTREES} entries`;
+    return (
+      `Sandbox too large for a snapshot (over ${Math.floor(total / mo)} MB or ${MAX_ENTREES} entries; ` +
+      "SNAPSHOT_MAX_TOTAL_GB to adjust)"
+    );
   }
-  if (e.code === "bad_archive") return `Archive invalide : ${e.message}`;
-  if (e.code === "timeout") return `Erreur ${quoi} : délai dépassé`;
+  if (e.code === "bad_archive") return `Invalid archive: ${e.message}`;
+  if (e.code === "timeout") return `${quoi} error: timed out`;
   if (e.code === "agent_outdated") return RESTART_SANDBOX;
-  if (PANNES_AGENT.includes(e.code)) return "Environnement sandbox indisponible — réessayez dans un instant.";
-  return `Erreur ${quoi} : ${e.code}${e.message ? " — " + e.message : ""}`;
+  if (PANNES_AGENT.includes(e.code)) return "Sandbox environment unavailable: try again in a moment.";
+  return `${quoi} error: ${e.code}${e.message ? " — " + e.message : ""}`;
 }
 
 /** `time.strftime("Snapshot %d/%m/%Y %H:%M")`, heure locale. */
-function nomParDefaut(): string {
-  const d = new Date();
-  const z = (n: number): string => String(n).padStart(2, "0");
-  return `Snapshot ${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`;
-}
-
 /** `str(e)` d'une panne inattendue. */
 function texte(e: unknown): string {
   if (e instanceof HttpError) return `${e.statusCode}: ${e.message}`;
@@ -264,10 +267,10 @@ function texte(e: unknown): string {
 }
 
 /** `_create_snapshot_stream` : `preparing`, `start`, `progress`…, `done` (ou `error`) ; l'archive n'apparaît qu'entière. */
-async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
+async function* fluxCreation(uid: number, nom: string, origin?: "import"): AsyncGenerator<string> {
   yield ev({ event: "preparing", phase: "snapshot" });
   if (occupes.has(uid)) {
-    yield ev({ event: "error", message: "Une opération est déjà en cours sur la sandbox" });
+    yield ev({ event: "error", message: "An operation is already running on the sandbox" });
     return;
   }
   occupes.add(uid);
@@ -329,7 +332,8 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
     fichier = null;
     const meta: Dict = {
       id: snapId,
-      name: safeSlice(nom.trim(), 0, NAME_MAX_LEN) || nomParDefaut(),
+      name: safeSlice(nom.trim(), 0, NAME_MAX_LEN),
+      ...(origin ? { origin } : {}),
       ts: Math.trunc(Date.now() / 1000),
       duration_sec: Number(fixedText(Date.now() / 1000 - debut, 2)),
       file_count: endReport.files,
@@ -345,7 +349,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
   } catch (e) {
     yield ev({
       event: "error",
-      message: estErreurAgent(e) ? messageAgent(e, "snapshot") : `Erreur snapshot : ${texte(e)}`,
+      message: estErreurAgent(e) ? messageAgent(e, "snapshot") : `Snapshot error: ${texte(e)}`,
     });
   } finally {
     await flux
@@ -365,11 +369,11 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
   }
 }
 
-/** `creer_snapshot` : instantané par le même chemin que le bouton (verrou compris) ; métadonnées, ou Error avec le message de l'échec. */
-export async function creerSnapshot(uid: number, nom: string): Promise<Dict> {
+/** Snapshot taken before an import, by the same path as the button (lock included); its metadata, or an Error with the message of the failure. */
+export async function snapshotBeforeImport(uid: number): Promise<Dict> {
   let meta: Dict | null = null;
-  let erreur = "instantané interrompu";
-  for await (const ligne of fluxCreation(uid, nom)) {
+  let erreur = "snapshot interrupted";
+  for await (const ligne of fluxCreation(uid, "", "import")) {
     const evt = creationEventSchema.parse(JSON.parse(ligne));
     if (evt.event === "done" && "snapshot" in evt) meta = evt.snapshot;
     else if (evt.event === "error" && "message" in evt && evt.message) erreur = evt.message;
@@ -430,7 +434,7 @@ async function restaurer(
 async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<string> {
   yield ev({ event: "preparing", phase: "restore" });
   if (occupes.has(uid)) {
-    yield ev({ event: "error", message: "Une opération est déjà en cours sur la sandbox" });
+    yield ev({ event: "error", message: "An operation is already running on the sandbox" });
     return;
   }
   occupes.add(uid);
@@ -440,7 +444,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
     const dossier = await accountDir(uid);
     const chemin = path.posix.join(dossier, `${snapId}.tar.gz`);
     if (!estFichier(chemin)) {
-      yield ev({ event: "error", message: "Snapshot introuvable" });
+      yield ev({ event: "error", message: "Snapshot not found" });
       return;
     }
     const snapshotCounts = readSnapshotCounts(lireMeta(path.posix.join(dossier, `${snapId}.json`)));
@@ -467,7 +471,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
     } catch (e) {
       warnUnlessAbsent("snapshots: opening the snapshot archive", e);
       leverMarqueur(dossier);
-      yield ev({ event: "error", message: "Snapshot introuvable" });
+      yield ev({ event: "error", message: "Snapshot not found" });
       return;
     }
     const envoye = { n: 0 };
@@ -505,7 +509,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
   } catch (e) {
     yield ev({
       event: "error",
-      message: estErreurAgent(e) ? messageAgent(e, "restore") : `Erreur restore : ${texte(e)}`,
+      message: estErreurAgent(e) ? messageAgent(e, "restore") : `Restore error: ${texte(e)}`,
     });
   } finally {
     const en = tache;
@@ -579,7 +583,7 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
         unlinkSync(chemin);
       } catch (e) {
         if ((e as { code?: unknown }).code !== "ENOENT")
-          throw new HttpError(500, `Impossible d'effacer le marqueur : ${messageErreurOs(e, chemin)}`);
+          throw new HttpError(500, `The marker cannot be erased: ${messageErreurOs(e, chemin)}`);
       }
       return jsonReply(r, { ok: true });
     }),

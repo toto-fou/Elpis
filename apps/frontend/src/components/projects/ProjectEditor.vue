@@ -11,6 +11,7 @@ import { shortDate } from "../../features/projects/dates";
 import { PROJECTS_KEY } from "../../features/projects/projects";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
+import { chatTitle } from "../../utils/chat-title";
 import ProjectFolder from "./ProjectFolder.vue";
 import ProjectMemory from "./ProjectMemory.vue";
 
@@ -30,7 +31,7 @@ const limit = ref(PAGE);
 const saving = ref(false);
 
 const all = computed(() => p.projectChats(props.project.id));
-const found = computed(() => all.value.filter((c) => titleMatches(c.title, filter.value)));
+const found = computed(() => all.value.filter((c) => titleMatches(chatTitle(c.title), filter.value)));
 const field = (key: "name" | "instructions") =>
   computed({
     get: () => p.projectDrafts[props.project.id]?.[key] ?? props.project[key],
@@ -142,7 +143,7 @@ async function save(): Promise<void> {
                     :data-project-chat-row="c.id"
                     @click="p.loadChat(c.id)"
                   >
-                    <span class="flex-1 truncate text-sm text-slate-800">{{ c.title }}</span>
+                    <span class="flex-1 truncate text-sm text-slate-800">{{ chatTitle(c.title) }}</span>
                     <span class="text-xs text-slate-500 shrink-0">{{ shortDate(Number(c.updated_at)) }}</span>
                   </button>
                   <button

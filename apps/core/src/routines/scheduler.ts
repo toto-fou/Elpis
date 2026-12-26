@@ -49,6 +49,7 @@ import { logMetric } from "../loop/ports";
 import type { SortieRun } from "../loop/sortie";
 import { cronMatches } from "../events/cron";
 import { journal } from "../journal";
+import { accountLanguage, inLanguage } from "../language";
 import { canUseEngine } from "../llm/acces-moteurs";
 import { EngineUnavailable, resolveLlmTarget, useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
@@ -76,12 +77,12 @@ import {
   markRunOk,
   markRunSkipped,
   reconcileOrphans,
-  routineNotificationTitle,
+  notificationSubject,
 } from "./store";
 import { wholeCount } from "./rows-schema";
 import type { Routine, RoutineRun } from "./rows-schema";
-import { STALE_REASON, notifyStale } from "./staleness";
-import { NOT_ALLOWED, routinesAllowed, routinesPolicy } from "./policy";
+import { STALE, notifyStale } from "./staleness";
+import { routinesAllowed, routinesPolicy } from "./policy";
 import { withRoutineScope } from "./ports";
 
 const log = journal("routines");
@@ -136,11 +137,6 @@ export const SETTINGS = {
   runRetryBackoffS: floatSetting("ROUTINES_RUN_RETRY_BACKOFF_S", 3.0, 0, BACKOFF_MAX_S),
   chainMaxDepth: intSetting("ROUTINES_CHAIN_MAX_DEPTH", 5, 1),
 };
-
-/** Stored reasons of a run refused at admission. */
-export const NO_SLOT_REASON = "no free slot: the account's concurrent runs are all busy";
-export const ALREADY_ACTIVE_REASON = "a run of this routine is already running or waiting";
-const STOPPING_REASON = "server stopping";
 
 /** Identity of this process in the runs it admits (diagnostics). */
 const BOOT_ID = randomBytes(8).toString("hex");
@@ -313,7 +309,8 @@ export async function rehydrateMcpSecrets(
       if (Object.keys(complete).length > 0) out.push(complete);
     } else {
       log.warn(
-        `[ROUTINES] serveur MCP du snapshot sans correspondance (${JSON.stringify(safeSlice(name || id || "?", 0, 80))}) : ignoré`,
+        `[ROUTINES] MCP server of the snapshot has no match (${JSON.stringify(safeSlice(name || id || "?", 0, 80))}): ` +
+          "ignored",
       );
     }
   }
@@ -456,9 +453,9 @@ export class Scheduler {
         if (last === null || tick % RECONCILE_EVERY_TICKS === 0) {
           try {
             const n = await reconcileOrphans(this.base, ORPHAN_STALE_AFTER_S);
-            if (n) log.info(`[ROUTINES] ${n} run(s) orphelin(s) réconcilié(s)`);
+            if (n) log.info(`[ROUTINES] ${n} orphaned run(s) reconciled`);
           } catch (e) {
-            log.warn(`[ROUTINES] reconcile échoué : ${errorMessage(e)}`);
+            log.warn(`[ROUTINES] reconcile failed: ${errorMessage(e)}`);
           }
         }
         if (key === last) continue;
@@ -469,7 +466,7 @@ export class Scheduler {
             const gap = unevaluatedMinutes(now, sinceTime);
             if (gap > 0) {
               logMetric("scheduler_skip", gap, { from: since, to: key });
-              log.warn(`[ROUTINES] ${gap} minute(s) non évaluée(s) entre ${since} et ${key}`);
+              log.warn(`[ROUTINES] ${gap} minute(s) not evaluated between ${since} and ${key}`);
             }
           });
         }
@@ -479,13 +476,13 @@ export class Scheduler {
         try {
           routines = await listEnabledRoutines(this.base);
         } catch (e) {
-          log.warn(`[ROUTINES] list_enabled_routines échoué : ${errorMessage(e)}`);
+          log.warn(`[ROUTINES] list_enabled_routines failed: ${errorMessage(e)}`);
           continue;
         }
         await this.evaluate(routines, now, key, signal);
       } catch (e) {
         if (signal.aborted) break;
-        log.warn(`[ROUTINES] erreur de boucle : ${errorMessage(e)}`);
+        log.warn(`[ROUTINES] loop error: ${errorMessage(e)}`);
       }
     }
   }
@@ -503,14 +500,14 @@ export class Scheduler {
         if (builtin && llmUp === false) {
           await insertSkippedRun(this.base, r.id, r.owner_user_id, {
             trigger: "schedule",
-            reason: "LLM injoignable au déclenchement (démarrage en cours ?)",
+            reason: "engine_unreachable",
           });
-          log.info(`[ROUTINES] SKIP routine=${r.id} : LLM injoignable`);
+          log.info(`[ROUTINES] SKIP routine=${r.id} (engine unreachable)`);
           continue;
         }
         await this.launchRun(r, { trigger: "schedule" });
       } catch (e) {
-        log.warn(`[ROUTINES] évaluation routine ${r.id} échouée : ${errorMessage(e)}`);
+        log.warn(`[ROUTINES] evaluation of routine ${r.id} failed: ${errorMessage(e)}`);
       }
     }
   }
@@ -520,9 +517,9 @@ export class Scheduler {
     const created = await notifyStale(this.base, uid);
     if (trigger !== "schedule" || created)
       await bestEffort("[routines] record skipped run (stale account)", () =>
-        insertSkippedRun(this.base, rid, uid, { trigger, reason: STALE_REASON }),
+        insertSkippedRun(this.base, rid, uid, { trigger, reason: STALE }),
       );
-    log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (compte à reconnecter)`);
+    log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (account to sign in again)`);
   }
 
   /** `launch_run`: atomic admission (account cap and queue, anti-overlap guard) then run in this process, or held waiting unless the process is stopping; `null` = a logged `skipped` run. */
@@ -544,16 +541,16 @@ export class Scheduler {
     if (compteSuspendu(access)) {
       if (o.trigger !== "schedule")
         await bestEffort("[routines] record skipped run (suspended account)", () =>
-          insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: "compte suspendu" }),
+          insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: "account_suspended" }),
         );
-      log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (compte suspendu)`);
+      log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (account suspended)`);
       return null;
     }
     const policy = routinesPolicy();
     if (!(await routinesAllowed(this.base, uid, policy))) {
       if (o.trigger !== "schedule")
         await bestEffort("[routines] record skipped run (routines not allowed)", () =>
-          insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: NOT_ALLOWED }),
+          insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: "not_allowed" }),
         );
       log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (routines not allowed)`);
       return null;
@@ -566,17 +563,17 @@ export class Scheduler {
       queueWhenFull: o.trigger !== "manual" && policy.waitMaxS > 0,
     });
     if ("refused" in admitted) {
-      const reason = admitted.refused === "overlap" ? ALREADY_ACTIVE_REASON : NO_SLOT_REASON;
+      const reason = admitted.refused === "overlap" ? "already_active" : "no_slot";
       await bestEffort("[routines] record skipped run (admission refused)", () =>
-        insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: reason }),
+        insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason }),
       );
       log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (${reason})`);
       return null;
     }
     if (admitted.waiting) {
       if (this.stopped) {
-        await endWaitingRun(this.base, admitted.id, { status: "skipped", reason: STOPPING_REASON });
-        log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} run=${admitted.id} (${STOPPING_REASON})`);
+        await endWaitingRun(this.base, admitted.id, { status: "skipped", reason: "stopped_by_server" });
+        log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} run=${admitted.id} (server stopping)`);
         return null;
       }
       this.waiting.set(admitted.id, { routine, options: o, since: Date.now() / 1000 });
@@ -602,7 +599,7 @@ export class Scheduler {
     entry.done = EMPTY_CONTEXT.runInAsyncScope(() => this.executeMeasured(routine, runId, o, entry))
       .catch((e: unknown) => {
         if (!estErreurAnnulation(e) && !entry.controller.signal.aborted)
-          log.warn({ err: e }, `[ROUTINES] run ${runId} : exception non rattrapée`);
+          log.warn({ err: e }, `[ROUTINES] run ${runId}: uncaught exception`);
       })
       .finally(() => {
         entry.finished = true;
@@ -668,10 +665,9 @@ export class Scheduler {
         if (this.stopped) return;
         try {
           if (t - w.since >= policy.waitMaxS) {
-            const reason = `no free slot within ${Math.round(policy.waitMaxS / 60)} min`;
-            await endWaitingRun(this.base, runId, { status: "skipped", reason });
+            await endWaitingRun(this.base, runId, { status: "skipped", reason: "slot_timeout" });
             this.waiting.delete(runId);
-            log.info(`[ROUTINES] SKIP routine=${w.routine.id} run=${runId} (${reason})`);
+            log.info(`[ROUTINES] SKIP routine=${w.routine.id} run=${runId} (no free slot in time)`);
           } else if (
             await promoteWaitingRun(this.base, runId, {
               ownerUserId: w.routine.owner_user_id,
@@ -682,7 +678,7 @@ export class Scheduler {
           ) {
             if (!this.waiting.delete(runId)) await markRunCancelled(this.base, runId);
             else if (!(await routinesAllowed(this.base, w.routine.owner_user_id, policy)))
-              await markRunSkipped(this.base, runId, { reason: NOT_ALLOWED });
+              await markRunSkipped(this.base, runId, { reason: "not_allowed" });
             else this.startRun(w.routine, runId, w.options);
           } else if (!(await heartbeatRun(this.base, runId))) this.waiting.delete(runId);
         } catch (e) {
@@ -705,7 +701,7 @@ export class Scheduler {
     this.cancellations.set(`${uid}|${runChatKey(routineId, runId)}`, Date.now() / 1000);
     this.sweepCancellations();
     if (entry !== undefined && entry.registered && !entry.finished)
-      entry.controller.abort(new CancelledError("User cancelled"));
+      entry.controller.abort(new CancelledError("User canceled"));
     return true;
   }
 
@@ -741,13 +737,13 @@ export class Scheduler {
       if (w.routine.owner_user_id !== uid) continue;
       this.waiting.delete(runId);
       bestEffortDetached("[routines] skip waiting run (suspended account)", () =>
-        endWaitingRun(this.base, runId, { status: "skipped", reason: "compte suspendu" }),
+        endWaitingRun(this.base, runId, { status: "skipped", reason: "account_suspended" }),
       );
       n += 1;
     }
     for (const r of this.runs.values()) {
       if (r.uid !== uid || r.finished) continue;
-      r.controller.abort(new CancelledError("compte suspendu"));
+      r.controller.abort(new CancelledError("account suspended"));
       n += 1;
     }
     return n;
@@ -771,12 +767,12 @@ export class Scheduler {
     for (;;) {
       const active = [...this.runs.values()].filter((r) => !r.finished);
       if (!active.length) return total;
-      for (const r of active) r.controller.abort(new CancelledError("arrêt du process"));
+      for (const r of active) r.controller.abort(new CancelledError("process stopping"));
       total += active.length;
       const remaining = limit - performance.now();
       if (remaining <= 0 || !(await settlesBefore(Promise.all(active.map((r) => r.done)), remaining))) {
         log.warn(
-          `[ROUTINES] drain shutdown : ${this.activeRunCount()} run(s) toujours actif(s) après ${timeoutS.toFixed(0)}s`,
+          `[ROUTINES] drain shutdown: ${this.activeRunCount()} run(s) still active after ${timeoutS.toFixed(0)}s`,
         );
         return total;
       }
@@ -792,16 +788,16 @@ export class Scheduler {
     for (const runId of [...this.waiting.keys()]) {
       this.waiting.delete(runId);
       await bestEffort("[routines] skip waiting run (server stopping)", () =>
-        endWaitingRun(this.base, runId, { status: "skipped", reason: STOPPING_REASON }),
+        endWaitingRun(this.base, runId, { status: "skipped", reason: "stopped_by_server" }),
       );
     }
     try {
       await this.leader.release();
     } catch (e) {
-      log.warn({ err: e }, "[ROUTINES] verrou de leader non rendu");
+      log.warn({ err: e }, "[ROUTINES] leader lock not released");
     }
     const n = await this.drain();
-    if (n) log.info(`[SHUTDOWN] ${n} run(s) de routine annulé(s)`);
+    if (n) log.info(`[SHUTDOWN] ${n} routine run(s) canceled`);
   }
 
   /** `_execute_routine_run_mesure`: the run inside its execution scope, final status read back from the database. */
@@ -836,7 +832,7 @@ export class Scheduler {
           const status = row === null ? "" : row.status;
           return { status: FINAL_STATUSES.has(status) ? status : null, engine };
         } catch (e) {
-          log.debug(`[ROUTINES] issue du run ${runId} non relue (${errorMessage(e)})`);
+          log.debug(`[ROUTINES] outcome of run ${runId} not reread (${errorMessage(e)})`);
           return { status: null, engine };
         }
       },
@@ -871,21 +867,21 @@ export class Scheduler {
       const username = await getUsernameById(this.base, account);
       checkAborted();
       if (!username) {
-        await markRunError(this.base, runId, { error: "utilisateur introuvable", durationMs: ms() });
+        await markRunError(this.base, runId, { error: "account_not_found", durationMs: ms() });
         return;
       }
       const fresh = await getRoutineInternal(this.base, routine.id);
       checkAborted();
       if (fresh === null) {
         await markRunSkipped(this.base, runId, {
-          reason: "routine supprimée avant démarrage",
+          reason: "deleted",
           durationMs: ms(),
         });
         return;
       }
       if (!fresh.enabled) {
         await markRunSkipped(this.base, runId, {
-          reason: "routine désactivée avant démarrage",
+          reason: "disabled",
           durationMs: ms(),
         });
         return;
@@ -904,9 +900,9 @@ export class Scheduler {
       }
       checkAborted();
       if (settings === null) {
-        log.warn(`[ROUTINES] run ${runId} : réglages illisibles (${errorRepr(settingsError)})`);
+        log.warn(`[ROUTINES] run ${runId}: settings unreadable (${errorRepr(settingsError)})`);
         await markRunError(this.base, runId, {
-          error: "réglages du compte illisibles — run non lancé",
+          error: "settings_unreadable",
           durationMs: ms(),
         });
         return;
@@ -916,7 +912,7 @@ export class Scheduler {
         const owner = await ligneUtilisateur(this.base, account);
         trusted = owner !== undefined && Number(owner["is_admin"]) === 1;
       } catch (e) {
-        log.warn(`[routines.confiance] compte illisible (${String(e)}) — entrées sans confiance`);
+        log.warn(`[routines.confiance] account unreadable (${String(e)}): inputs untrusted`);
         trusted = false;
       }
       const mcpConfigs = await rehydrateMcpSecrets(
@@ -938,15 +934,12 @@ export class Scheduler {
           connId !== null ? connectorKey(connId) : BUILTIN_KEY,
         );
       } catch (e) {
-        log.warn(`[routines.access] contrôle d'accès au moteur impossible (${String(e)}) — refus`);
+        log.warn(`[routines.access] engine access check failed (${String(e)}): denied`);
         allowed = false;
       }
       if (!allowed) {
         await markRunError(this.base, runId, {
-          error:
-            connId !== null
-              ? "serveur non autorisé pour ce compte"
-              : "serveur intégré non autorisé pour ce compte",
+          error: "engine_not_allowed",
           durationMs: ms(),
         });
         return;
@@ -955,11 +948,13 @@ export class Scheduler {
       let target: LlmTarget | null = null;
       if (connId !== null) {
         try {
-          target = await resolveLlmTarget(account, connId, model, { strict: true, touch: false });
+          target = await inLanguage(accountLanguage(settings), () =>
+            resolveLlmTarget(account, connId, model, { strict: true, touch: false }),
+          );
         } catch (e) {
           if (!(e instanceof EngineUnavailable)) throw e;
           await markRunError(this.base, runId, {
-            error: `serveur indisponible : ${e.message}`,
+            error: `engine_unavailable\n${e.message}`,
             durationMs: ms(),
           });
           return;
@@ -1026,10 +1021,11 @@ export class Scheduler {
             break;
           } catch (e) {
             if (estErreurAnnulation(e) || signal.aborted) throw e;
-            if (cancelled()) throw new CancelledError("User cancelled", { cause: e });
+            if (cancelled()) throw new CancelledError("User canceled", { cause: e });
             if (attempt >= SETTINGS.runMaxAttempts) throw e;
             log.warn(
-              `[ROUTINES] run ${runId} tentative ${attempt}/${SETTINGS.runMaxAttempts} échouée (${errorMessage(e)}) — reprise dans ${SETTINGS.runRetryBackoffS.toFixed(0)}s`,
+              `[ROUTINES] run ${runId} attempt ${attempt}/${SETTINGS.runMaxAttempts} failed (${errorMessage(e)}): ` +
+                `retrying in ${SETTINGS.runRetryBackoffS.toFixed(0)}s`,
             );
             await this.clock.sleep(SETTINGS.runRetryBackoffS * 1000, signal);
           }
@@ -1045,7 +1041,7 @@ export class Scheduler {
         const tokensOut = wholeCount(m["output_tokens"]);
         if (m["ended_with_error"] === true) {
           const marked = await markRunError(this.base, runId, {
-            error: "génération interrompue (erreur LLM) — réponse partielle conservée",
+            error: "interrupted",
             durationMs: ms(),
             summary: runSummary,
             inputTokens: tokensIn,
@@ -1071,23 +1067,24 @@ export class Scheduler {
           await this.fireDownstream(routine, runId, "ok", runSummary, chainDepth);
         }
       };
-      await (target !== null ? useLlmTarget(target, runBody) : runBody());
+      await inLanguage(accountLanguage(settings), () =>
+        target !== null ? useLlmTarget(target, runBody) : runBody(),
+      );
     } catch (e) {
       const userStopped = uid !== null && key !== null && this.isCancelled(uid, key);
       if (estErreurAnnulation(e) || signal.aborted) {
-        await bestEffort("[routines] mark cancelled run", async () => {
+        await bestEffort("[routines] mark canceled run", async () => {
           if (userStopped) await markRunCancelled(this.base, runId, ms());
-          else
-            await markRunError(this.base, runId, { error: "annulé (shutdown / cancel)", durationMs: ms() });
+          else await markRunError(this.base, runId, { error: "stopped_by_server", durationMs: ms() });
         });
         throw e;
       }
       if (userStopped) {
-        log.info(`[ROUTINES] run ${runId} arrêté par l'utilisateur (${errorMessage(e)})`);
+        log.info(`[ROUTINES] run ${runId} stopped by the user (${errorMessage(e)})`);
         await bestEffort("[routines] mark user-stopped run", () => markRunCancelled(this.base, runId, ms()));
         return;
       }
-      log.warn(`[ROUTINES] run ${runId} échoué : ${errorMessage(e)}`);
+      log.warn(`[ROUTINES] run ${runId} failed: ${errorMessage(e)}`);
       const detail = `${errorTypeName(e)}: ${errorMessage(e)}`;
       const marked =
         (await bestEffort("[routines] mark failed run", () =>
@@ -1115,8 +1112,8 @@ export class Scheduler {
         await this.clock.sleep(HEARTBEAT_SECONDS * 1000, signal);
         try {
           if (!(await settlesBefore(heartbeatRun(this.base, runId), HEARTBEAT_OP_TIMEOUT_S * 1000)))
-            throw new Error("délai du battement dépassé");
-          if (warned) log.info(`[ROUTINES] heartbeat run ${runId} rétabli après contention DB`);
+            throw new Error("heartbeat deadline exceeded");
+          if (warned) log.info(`[ROUTINES] heartbeat of run ${runId} restored after DB contention`);
           failures = 0;
           warned = false;
         } catch {
@@ -1125,14 +1122,15 @@ export class Scheduler {
           if (failures >= HEARTBEAT_MAX_FAILURES && !warned) {
             warned = true;
             log.warn(
-              `[ROUTINES] heartbeat run ${runId} : ${failures} échecs consécutifs (contention DB ?) — on continue de battre pour ne pas orpheliner un run vivant`,
+              `[ROUTINES] heartbeat of run ${runId}: ${failures} consecutive failures (DB contention?), still ` +
+                "beating so as not to orphan a live run",
             );
           }
         }
       }
     } catch (e) {
       if (signal.aborted || estErreurAnnulation(e)) return;
-      log.warn({ err: e }, `[ROUTINES] heartbeat run ${runId} arrêté`);
+      log.warn({ err: e }, `[ROUTINES] heartbeat of run ${runId} stopped`);
     }
   }
 
@@ -1146,7 +1144,7 @@ export class Scheduler {
       try {
         await pruneRefNotifications(this.base, uid, "routine", rid, keep);
       } catch (e) {
-        log.debug(`[ROUTINES] purge notify_keep non appliquée (routine ${rid}) : ${errorRepr(e)}`);
+        log.debug(`[ROUTINES] notify_keep purge not applied (routine ${rid}): ${errorRepr(e)}`);
       }
     }
   }
@@ -1163,8 +1161,8 @@ export class Scheduler {
       await pousserNotification(
         this.base,
         uid,
-        ok ? "routine_ok" : "routine_error",
-        routineNotificationTitle(name, routineId, ok),
+        ok ? "routine_done" : "routine_failed",
+        notificationSubject(name, routineId),
         {
           body: detail || "",
           refType: "routine",
@@ -1172,7 +1170,7 @@ export class Scheduler {
         },
       );
     } catch (e) {
-      log.debug(`[ROUTINES] notification non émise (run routine ${routineId}) : ${errorRepr(e)}`);
+      log.debug(`[ROUTINES] notification not emitted (routine ${routineId} run): ${errorRepr(e)}`);
     }
   }
 
@@ -1188,7 +1186,7 @@ export class Scheduler {
     try {
       downstream = await listChainedRoutines(this.base, routine.id);
     } catch (e) {
-      log.warn(`[ROUTINES] enchaînement run ${runId} : lookup KO : ${errorMessage(e)}`);
+      log.warn(`[ROUTINES] chaining of run ${runId}: lookup failed: ${errorMessage(e)}`);
       return;
     }
     for (const d of downstream) {
@@ -1197,13 +1195,11 @@ export class Scheduler {
       if (condition === "error" && status !== "error") continue;
       if (d.owner_user_id !== routine.owner_user_id) continue;
       if (chainDepth + 1 > SETTINGS.chainMaxDepth) {
-        log.warn(
-          `[ROUTINES] chaîne coupée (profondeur > ${SETTINGS.chainMaxDepth}) : ${routine.id} → ${d.id}`,
-        );
+        log.warn(`[ROUTINES] chain cut (depth > ${SETTINGS.chainMaxDepth}): ${routine.id} → ${d.id}`);
         await bestEffort("[routines] record skipped run (chain depth)", () =>
           insertSkippedRun(this.base, d.id, d.owner_user_id, {
             trigger: "chain",
-            reason: `profondeur d'enchaînement max (${SETTINGS.chainMaxDepth})`,
+            reason: "chain_depth",
           }),
         );
         continue;
@@ -1213,7 +1209,7 @@ export class Scheduler {
       try {
         await this.launchRun(d, { trigger: "chain", context: context, chainDepth: chainDepth + 1 });
       } catch (e) {
-        log.warn(`[ROUTINES] enchaînement ${routine.id} → ${d.id} KO : ${errorMessage(e)}`);
+        log.warn(`[ROUTINES] chaining ${routine.id} → ${d.id} failed: ${errorMessage(e)}`);
       }
     }
   }

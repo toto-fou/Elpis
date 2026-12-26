@@ -67,7 +67,7 @@ interface OptionsSystemEvents {
   revalidationMs?: number;
 }
 
-const AVERTISSEMENT_SATURATION = "[system_events] client saturé — événements les plus anciens abandonnés";
+const AVERTISSEMENT_SATURATION = "[system_events] client saturated: oldest events dropped";
 
 function dict(v: unknown): Message | undefined {
   return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Message) : undefined;
@@ -190,7 +190,7 @@ export class SystemEvents {
         try {
           donnees = JSON.stringify(element);
         } catch {
-          this.options.journal?.debug("[system_events] payload non sérialisable droppé");
+          this.options.journal?.debug("[system_events] payload not serializable, dropped");
           continue;
         }
         yield donnees;
@@ -256,7 +256,7 @@ export class SystemEvents {
           logger: "system_events",
         });
       } catch (e) {
-        this.options.journal?.debug({ err: e }, "[system_events] log non journalisé");
+        this.options.journal?.debug({ err: e }, "[system_events] log not journaled");
       }
       return;
     }
@@ -275,7 +275,7 @@ export class SystemEvents {
       try {
         relais(message, texte);
       } catch (e) {
-        this.options.journal?.warn({ err: e }, "[system_events] relais en échec");
+        this.options.journal?.warn({ err: e }, "[system_events] relay failed");
       }
     }
   }
@@ -288,7 +288,7 @@ export class SystemEvents {
       notifUid = destinataire(message);
       if (notifUid === null) {
         this.options.journal?.debug(
-          `[system_events] ${String(message["type"])} sans user_id valide — droppée`,
+          `[system_events] ${String(message["type"])} without a valid user_id, dropped`,
         );
         return null;
       }
@@ -318,7 +318,7 @@ export class SystemEvents {
         try {
           texte = JSON.stringify(message);
         } catch {
-          this.options.journal?.debug("[system_events] payload non sérialisable droppé");
+          this.options.journal?.debug("[system_events] payload not serializable, dropped");
           return null;
         }
       }

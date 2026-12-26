@@ -25,15 +25,15 @@ type ToolInfo = { name: string; title?: string; read_only?: boolean; description
 const log = journal("MCP_CATEGORIES");
 
 const STATIC_DISPLAY: Readonly<Record<string, Readonly<Dict>>> = {
-  fs: { label: "Fichiers", icon: "ph-folder", color: "orange", hidden: false },
+  fs: { label: "Files", icon: "ph-folder", color: "orange", hidden: false },
   shell: { label: "Terminal", icon: "ph-terminal-window", color: "slate", hidden: false },
   git: { label: "Git", icon: "ph-git-branch", color: "slate", hidden: false },
-  chart: { label: "Graphiques", icon: "ph-chart-bar", color: "emerald", hidden: false },
-  office: { label: "Documents Office", icon: "ph-file-doc", color: "sky", hidden: false },
-  memory: { label: "Mémoire", icon: "ph-brain", color: "amber", hidden: false },
-  browser: { label: "Navigateur", icon: "ph-globe", color: "sky", hidden: false },
-  desktop: { label: "Contrôle d'écran", icon: "ph-desktop", color: "teal", hidden: false },
-  task: { label: "Tâches", icon: "ph-list-checks", color: "emerald", hidden: true },
+  chart: { label: "Charts", icon: "ph-chart-bar", color: "emerald", hidden: false },
+  office: { label: "Office documents", icon: "ph-file-doc", color: "sky", hidden: false },
+  memory: { label: "Memory", icon: "ph-brain", color: "amber", hidden: false },
+  browser: { label: "Browser", icon: "ph-globe", color: "sky", hidden: false },
+  desktop: { label: "Screen control", icon: "ph-desktop", color: "teal", hidden: false },
+  task: { label: "Tasks", icon: "ph-list-checks", color: "emerald", hidden: true },
 };
 const GENERIC_DISPLAY = { icon: "ph-package", color: "slate", hidden: false } as const;
 const DISK_TTL_SEC = 5;
@@ -279,7 +279,7 @@ export function ingestTools(
     toolToCategory.set(tname, cat);
   }
   if (toolToCategory.size === 0) {
-    log.warn("ingestion vide ignorée (registre existant conservé)");
+    log.warn("empty ingestion ignored (existing registry kept)");
     return getRegistry();
   }
   let reg: CategoryRegistry = {
@@ -300,7 +300,7 @@ export function ingestTools(
     descriptors.size < Object.keys(existing.descriptors).length
   ) {
     reg = mergeRegistries(existing, reg);
-    log.info("ingestion partielle → mergée avec le registre existant");
+    log.info("partial ingestion merged with the existing registry");
   }
   registry = reg;
   disk = { at: now(), reg };

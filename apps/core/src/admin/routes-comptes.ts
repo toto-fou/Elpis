@@ -100,11 +100,10 @@ function route(
 /** Level stored in `users.is_admin` for each role. */
 const LEVELS: Readonly<Record<Role, number>> = { user: 0, admin: 1, moderator: 2 };
 const SUSPENDED_GRANTS_KEPT =
-  "Compte désactivé, mais ses applications autorisées n'ont pas pu être révoquées : utilisez « Tout révoquer ».";
+  "Account disabled, but its authorized apps could not be revoked: use 'Revoke all'.";
 const RESET_GRANTS_KEPT =
-  "Mot de passe réinitialisé, mais les applications autorisées du compte n'ont pas pu être révoquées : utilisez « Tout révoquer ».";
-const TOKENS_ONLY_REVOKED =
-  "Jetons révoqués, mais les applications autorisées n'ont pas pu l'être : réessayez.";
+  "Password reset, but the account's authorized apps could not be revoked: use 'Revoke all'.";
+const TOKENS_ONLY_REVOKED = "Tokens revoked, but the authorized apps could not be: try again.";
 
 function targetIdOf(requete: FastifyRequest): number {
   return parseParams(requete, { path: { target_id: intParam() } }).path.target_id;
@@ -126,37 +125,32 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     });
     const cible = path.target_id;
     const avecBac = query.delete_sandbox;
-    if (uid === cible) throw new HttpError(400, "Vous ne pouvez pas vous supprimer vous-même.");
+    if (uid === cible) throw new HttpError(400, "You cannot delete yourself.");
     await exigerAdminLocal(base, { sauf: cible });
     const parti = await getUsernameById(base, cible);
     try {
       await dep.revoquer(cible);
     } catch (e) {
-      dep.journal.error({ err: e }, "[admin] publication session_revoked (delete) échouée");
+      dep.journal.error({ err: e }, "[admin] session_revoked publish failed (delete)");
     }
     let misDeCote: BacMisDeCote | null = null;
     try {
       if (parti && (await bacDuNomMisDeCote(base, cible, parti)))
         misDeCote = await mettreBacDeCoteDuCompte(cible, parti, dep.bac);
     } catch (e) {
-      dep.journal.error(
-        { err: e },
-        "[admin] espace de travail du compte non mis de côté, suppression refusée",
-      );
-      throw new HttpError(502, "Suppression impossible pour le moment : demandez à votre administrateur.");
+      dep.journal.error({ err: e }, "[admin] account workspace not set aside, deletion refused");
+      throw new HttpError(502, "Deletion not possible right now: ask your administrator.");
     }
     const remettre = async (): Promise<void> => {
       await misDeCote
         ?.remettre()
-        .catch((e: unknown) =>
-          dep.journal.error({ err: e }, "[admin] espace de travail mis de côté non remis en place"),
-        );
+        .catch((e: unknown) => dep.journal.error({ err: e }, "[admin] workspace set aside not restored"));
     };
     const echecsHotes = parti ? await purgerCompteSurHotes(cible, parti) : [];
     if (echecsHotes.length) {
-      for (const echec of echecsHotes) dep.journal.error(`[admin] purge du compte échouée : ${echec}`);
+      for (const echec of echecsHotes) dep.journal.error(`[admin] account purge failed: ${echec}`);
       await remettre();
-      throw new HttpError(502, "Suppression impossible pour le moment : demandez à votre administrateur.");
+      throw new HttpError(502, "Deletion not possible right now: ask your administrator.");
     }
     let supprimeDeLaBase: boolean;
     try {
@@ -165,12 +159,12 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       await remettre();
       throw e;
     }
-    if (!supprimeDeLaBase) throw new HttpError(404, "Utilisateur introuvable");
+    if (!supprimeDeLaBase) throw new HttpError(404, "User not found");
     if (parti) {
       try {
         await definirAccesBureau(parti, new Set());
       } catch (e) {
-        dep.journal.error({ err: e }, "[admin] nettoyage des accès desktop (delete) échoué");
+        dep.journal.error({ err: e }, "[admin] desktop access cleanup (delete) failed");
       }
     }
     let supprime = false;
@@ -186,8 +180,8 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   async function cibleDeSuspension(req: FastifyRequest): Promise<number> {
     const operateur = requestAccountId(req);
     const cible = targetIdOf(req);
-    if (cible === operateur) throw new HttpError(400, "Vous ne pouvez pas suspendre votre propre compte.");
-    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
+    if (cible === operateur) throw new HttpError(400, "You cannot suspend your own account.");
+    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "User not found");
     return cible;
   }
 
@@ -240,8 +234,8 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     const username = body.username.trim();
     const password = body.password.trim();
     const niveau = LEVELS[body.role ?? "user"];
-    if (!username || !password) throw new HttpError(400, "Données invalides");
-    if (await getUser(base, username)) throw new HttpError(400, "L'utilisateur existe déjà");
+    if (!username || !password) throw new HttpError(400, "Invalid data");
+    if (await getUser(base, username)) throw new HttpError(400, "User already exists");
     try {
       await validerNomUtilisateur(base, username);
     } catch (e) {
@@ -268,9 +262,8 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     const { role } = parseBody(req, schemaCorpsRoleCompte);
     const niveau = LEVELS[role];
     const avant = await ligneUtilisateur(base, cible);
-    if (!avant) throw new HttpError(404, "Utilisateur non trouvé");
-    if (cible === uid && niveau !== 1)
-      throw new HttpError(400, "Impossible de retirer vos propres droits admin");
+    if (!avant) throw new HttpError(404, "User not found");
+    if (cible === uid && niveau !== 1) throw new HttpError(400, "Cannot remove your own admin rights");
     const rattache = await base.get<{ provider_id: string }>(
       "SELECT provider_id FROM user_identities WHERE user_id=?",
       [cible],
@@ -279,7 +272,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     if (gere && estPlusHaut(roleDuNiveau(niveau), roleDuNiveau(Number(avant.is_admin))))
       throw new HttpError(
         409,
-        "Le rôle de ce compte est donné par votre fournisseur d'identité : vous pouvez seulement le rétrograder.",
+        "This account's role is given by your identity provider: you can only demote it.",
       );
     await base.ecriture(async (x) => {
       if (niveau !== 1) await exigerAdminLocal(x, { sauf: cible });
@@ -304,14 +297,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       change = await resetUserPassword(base, cible, mdp);
     } catch (e) {
       if (e instanceof ErreurSansMotDePasseLocal)
-        throw new HttpError(409, "Ce compte n'a pas de mot de passe local.");
+        throw new HttpError(409, "This account has no local password.");
       throw e;
     }
     await leverMinSession(base, cible, maintenant());
     try {
       await dep.revoquer(cible);
     } catch (e) {
-      dep.journal.error({ err: e }, "[admin] publication session_revoked (reset-password) échouée");
+      dep.journal.error({ err: e }, "[admin] session_revoked publish failed (reset-password)");
     }
     await base.run("UPDATE users SET must_change_pwd=1 WHERE id=?", [cible]);
     if (change) auditer(req, "admin.user.password_reset", { target_user_id: cible, must_change: true });
@@ -377,11 +370,11 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   async function machinesDuCompte(req: FastifyRequest): Promise<Dict> {
     const cible = targetIdOf(req);
     const compte = await ligneUtilisateur(base, cible);
-    if (!compte) throw new HttpError(404, "Utilisateur introuvable");
+    if (!compte) throw new HttpError(404, "User not found");
     const { targets: noms } = parseBody(req, schemaCorpsMachinesCompte);
     const connues = new Set(vueCiblesBureau().map((t) => t["name"]));
     const inconnues = noms.filter((n) => !connues.has(n));
-    if (inconnues.length) throw new HttpError(400, `Machine inconnue : ${inconnues[0] ?? ""}`);
+    if (inconnues.length) throw new HttpError(400, `Unknown machine: ${inconnues[0] ?? ""}`);
     const username = String(compte.username);
     const modifiees = await definirAccesBureau(username, new Set(noms));
     auditer(req, "admin.user.desktop_targets", {
@@ -395,14 +388,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   async function accesLlmDuCompte(req: FastifyRequest): Promise<Dict> {
     const cible = targetIdOf(req);
-    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
+    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "User not found");
     return vueAccesLlm(base, cible);
   }
 
   async function definirAccesLlmDuCompte(req: FastifyRequest): Promise<Dict> {
     const cible = targetIdOf(req);
     const compte = await ligneUtilisateur(base, cible);
-    if (!compte) throw new HttpError(404, "Utilisateur introuvable");
+    if (!compte) throw new HttpError(404, "User not found");
     const nouveau = await lireCorpsAccesLlm(base, req, await getPolicy(base, "user", cible));
     await setPolicy(base, "user", cible, nouveau);
     auditer(req, "admin.user.llm_access", {
@@ -432,10 +425,10 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     if (profil && !connus.includes(profil))
       throw new HttpError(
         400,
-        `Profil réseau '${profil}' introuvable. Disponibles : [${connus.map((c) => `'${c}'`).join(", ")}]`,
+        `Network profile '${profil}' not found. Available: [${connus.map((c) => `'${c}'`).join(", ")}]`,
       );
     const username = await getUsernameById(base, cible);
-    if (!username) throw new HttpError(404, `User ${cible} introuvable`);
+    if (!username) throw new HttpError(404, `User ${cible} not found`);
     const avant = profilReseauDesReglages(await readUserSettings(base, cible));
     await mergeUserSettings(base, cible, (s) => {
       if (profil) {
@@ -447,12 +440,13 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     let detruit = false;
     if (apres !== avant) {
       try {
-        if (!dep.bac) throw new Error("pas de pilote de bac à sable dans ce process");
+        if (!dep.bac) throw new Error("no sandbox driver in this process");
         await dep.bac.detruireConteneur(cible, username, travailBac(username, cible), avant);
         detruit = true;
       } catch (e) {
         dep.journal.warn(
-          `[admin] destruction container user_id=${cible} après changement de profil réseau : ${e instanceof Error ? e.message : String(e)}`,
+          `[admin] container destruction failed for user_id=${cible} after network profile change: ` +
+            `${e instanceof Error ? e.message : String(e)}`,
         );
       }
     }
@@ -473,14 +467,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   async function accesDuCompte(req: FastifyRequest): Promise<Dict> {
     const cible = targetIdOf(req);
-    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
+    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "User not found");
     const jetons = await listerJetons(base, cible);
     let autorisations: Dict[];
     try {
       autorisations = await listGrants(base, cible, maintenant());
     } catch (e) {
       warnThrottled("[admin] account grants unreadable", e);
-      throw new HttpError(503, "Autorisations momentanément illisibles : réessayez plus tard.");
+      throw new HttpError(503, "Authorizations temporarily unreadable: try again later.");
     }
     return {
       tokens: jetons.map((t) => ({
@@ -504,7 +498,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   async function couperAcces(req: FastifyRequest): Promise<Dict> {
     const cible = targetIdOf(req);
-    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
+    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "User not found");
     const cut = await revokeAccountAccess(auth, cible);
     if (!cut.revoked) {
       reportRevocationFailure(req, dep.journal, "access_revoke", cut.failure);
@@ -525,7 +519,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       politiques = await listPolicies(base, "group");
     } catch (e) {
       warnThrottled("[admin] group policies unreadable", e);
-      throw new HttpError(503, "Politiques des groupes momentanément illisibles : réessayez plus tard.");
+      throw new HttpError(503, "Group policies temporarily unreadable: try again later.");
     }
     for (const g of liste) {
       const pol = politiques.get(`group:${String(g["id"])}`);
@@ -543,7 +537,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   async function creerGroupe(req: FastifyRequest): Promise<Dict> {
     const { nom, description } = groupBody(req);
-    if (!nom) throw new HttpError(400, "Nom requis");
+    if (!nom) throw new HttpError(400, "Name required");
     const id = await createGroup(base, nom, description, maintenant());
     auditer(req, "admin.group.create", { group_id: id, group_name: nom });
     return { ok: true, id };
@@ -552,9 +546,9 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   async function modifierGroupe(req: FastifyRequest): Promise<Dict> {
     const gid = groupIdOf(req);
     const { nom, description } = groupBody(req);
-    if (!nom) throw new HttpError(400, "Nom requis");
+    if (!nom) throw new HttpError(400, "Name required");
     const avant = await getGroup(base, gid);
-    if (!(await updateGroup(base, gid, nom, description))) throw new HttpError(404, "Groupe introuvable");
+    if (!(await updateGroup(base, gid, nom, description))) throw new HttpError(404, "Group not found");
     const before: Dict = {};
     const after: Dict = {};
     for (const [cle, valeur] of [
@@ -576,7 +570,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     };
     const nom = (await getGroup(base, gid))?.["name"] ?? null;
     const supprime = await deleteGroup(base, gid, purger);
-    if (!supprime) throw new HttpError(404, "Groupe introuvable");
+    if (!supprime) throw new HttpError(404, "Group not found");
     auditer(req, "admin.group.delete", { group_id: gid, group_name: nom });
     return { ok: true };
   }
@@ -584,7 +578,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   async function groupesDuCompte(req: FastifyRequest): Promise<Dict> {
     const cible = targetIdOf(req);
     const { group_ids: entiers } = parseBody(req, schemaCorpsGroupesCompte);
-    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Compte introuvable");
+    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Account not found");
     const avant = (await getUserGroups(base, cible)).map((g) => Number(g.id));
     try {
       await setUserGroups(base, cible, entiers);
@@ -595,7 +589,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     try {
       invalidateCache(base, cible);
     } catch (e) {
-      dep.journal.debug({ err: e }, "[groups] invalidation du cache d'accès échouée");
+      dep.journal.debug({ err: e }, "[groups] access cache invalidation failed");
     }
     auditer(req, "admin.user.groups", {
       target_user_id: cible,
@@ -607,14 +601,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   async function accesLlmDuGroupe(req: FastifyRequest): Promise<Dict> {
     const gid = groupIdOf(req);
-    if (!(await getGroup(base, gid))) throw new HttpError(404, "Groupe introuvable");
+    if (!(await getGroup(base, gid))) throw new HttpError(404, "Group not found");
     return { ...(await getPolicy(base, "group", gid)) };
   }
 
   async function definirAccesLlmDuGroupe(req: FastifyRequest): Promise<Dict> {
     const gid = groupIdOf(req);
     const groupe = await getGroup(base, gid);
-    if (!groupe) throw new HttpError(404, "Groupe introuvable");
+    if (!groupe) throw new HttpError(404, "Group not found");
     const nouveau = await lireCorpsAccesLlm(base, req, await getPolicy(base, "group", gid));
     const enregistre = await setPolicy(base, "group", gid, nouveau);
     auditer(req, "admin.group.llm_access", { group_id: gid, group_name: groupe["name"], ...enregistre });
@@ -633,7 +627,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   async function supprimerClientOauth(req: FastifyRequest): Promise<Dict> {
     const { client_id: clientId } = parseParams(req, { query: { client_id: textParam() } }).query;
-    if (!(await deleteClient(base, clientId))) throw new HttpError(404, "Client introuvable.");
+    if (!(await deleteClient(base, clientId))) throw new HttpError(404, "Client not found.");
     auditer(req, "admin.oauth_client.delete", { client_id: clientId });
     return { ok: true };
   }

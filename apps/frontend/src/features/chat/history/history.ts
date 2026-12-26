@@ -639,7 +639,7 @@ export function createChatHistory(
         ? t("chat:history.archived_named", { title: removed.title })
         : t("chat:history.archived"),
       "success",
-      { duration: 6000, actionLabel: t("chat:history.undo"), onAction: undoArchive },
+      { duration: 6000, actionLabel: t("common:actions.undo"), onAction: undoArchive },
     );
     const result = await sent;
     if (result.type === "ok" || !sessionAlive()) return;
@@ -763,7 +763,7 @@ export function createChatHistory(
     };
     showToast(t("chat:history.deleted"), "success", {
       duration: 5000,
-      actionLabel: t("chat:history.undo"),
+      actionLabel: t("common:actions.undo"),
       onAction: undoDelete,
       onExpire: expireDelete,
     });
@@ -788,7 +788,7 @@ export function createChatHistory(
       showToast(
         message,
         type,
-        undo ? { duration: 6000, actionLabel: t("chat:history.undo"), onAction: undo } : {},
+        undo ? { duration: 6000, actionLabel: t("common:actions.undo"), onAction: undo } : {},
       );
     ctx.announce?.(message || "");
     chatSelected.value = [];

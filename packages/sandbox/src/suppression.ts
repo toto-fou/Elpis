@@ -10,7 +10,7 @@ import { warnUnlessAbsent } from "./absence";
 import { WORK_SUBDIR } from "./work";
 
 /** Message rendu à l'appelant : le détail (chemins de l'hôte) reste au journal du serveur. */
-const ERREUR_SUPPRESSION = "Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.";
+const ERREUR_SUPPRESSION = "The sandbox folder could not be deleted. Ask your administrator.";
 
 /** Recursive removal: refused on a symbolic link (`OSError(None, None, path)`), then deleted by descriptors (a link swapped mid-way is never followed). */
 async function rmtree(chemin: string): Promise<void> {
@@ -93,7 +93,7 @@ export function estNomMisDeCote(nom: string, uid: number): boolean {
 /** Un nom sûr commençant par `_` ou `.` désigne un dossier réservé (instantanés, bacs mis de côté) : jamais mis de côté ni remis. */
 function exigerNomSurOrdinaire(nomSur: string): void {
   if (nomSur === "" || nomSur.startsWith("_") || nomSur.startsWith("."))
-    throw new Error(`nom de bac réservé : ${JSON.stringify(nomSur)}`);
+    throw new Error(`reserved sandbox name: ${JSON.stringify(nomSur)}`);
 }
 
 /** `P` et les instantanés du nom sûr renommés en `.supprime-<uid>-<horodatage>` (aucun nom de compte ne commence par un point ni un tiret bas), contenu intact ; un échec remet en place ce qui l'était déjà ; liste des `[origine, destination]` faits (vide sans rien). */

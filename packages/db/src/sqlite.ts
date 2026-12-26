@@ -168,7 +168,7 @@ export class BaseSqlite extends BaseCommune {
     const fin = Date.now() + this.delaiMs;
     const liberer = await this.ecrivain.prendre(
       this.delaiMs,
-      "database is locked: écriture du processus en attente",
+      "database is locked: write of the process waiting",
     );
     try {
       return await fn(fin);
@@ -203,7 +203,7 @@ export class BaseSqlite extends BaseCommune {
     const fin = Date.now() + this.delaiMs;
     const liberer = await this.ecrivain.prendre(
       this.delaiMs,
-      "database is locked: transaction du processus en attente",
+      "database is locked: transaction of the process waiting",
     );
     try {
       await this.avecReprise(() => this.tx.executerSync("BEGIN IMMEDIATE", [], "run"), fin);

@@ -56,8 +56,7 @@ import { getImageConfig } from "../images/config";
 import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
 import { sanitizeStoredOverride } from "../llm/parametres";
-import { CustomAgentsError } from "../erreur-bilingue";
-import { validateCustomAgents } from "../tools/builtin/task/roster";
+import { CustomAgentsError, validateCustomAgents } from "../tools/builtin/task/roster";
 import { refusMcpEnHttp } from "../secrets/mcp";
 import { betaState } from "./beta";
 
@@ -85,7 +84,7 @@ const MUTABLES_MCP = new Set([
   "secret_id",
   "secret_error",
 ]);
-const REFUS_MODIFICATION = "Modification de serveur MCP réservée aux administrateurs.";
+const REFUS_MODIFICATION = "Only administrators can change an MCP server.";
 /** Anciennes clés de l'apparence de l'assistant (icône Phosphor, image chargée) : plus écrites ni relues. */
 const AVATAR_ASSISTANT = ["assistant_icon", "assistant_avatar"] as const;
 
@@ -251,7 +250,7 @@ async function anciennesNormalisees(
   try {
     return (await mergePersonalMcp(anciens, sansPaires, { confiance: true, secrets })).map((f) => f.entree);
   } catch (e) {
-    warnThrottled("[accounts] saved MCP entries not normalised", e);
+    warnThrottled("[accounts] saved MCP entries not normalized", e);
     return anciens.map((x) => ({ ...x.raw }));
   }
 }
@@ -302,7 +301,7 @@ async function serveursMcp(
     const id = s["id"];
     if (s["unreadable"] !== true && typeof id === "string" && id.startsWith(ID_PREFIX)) {
       s["id"] = `server_local_${i}_${id.replaceAll(":", "_")}`;
-      journal.warn(`[settings] id de serveur MCP perso dans l'espace partagé — renommé en ${s["id"]}`);
+      journal.warn(`[settings] personal MCP server id in the shared space, renamed to ${s["id"]}`);
     }
   });
   const { entries: anciens, unreadable } = splitStoredServers(current["mcp_servers"]);
@@ -313,21 +312,21 @@ async function serveursMcp(
     if (key !== null && (storedKeys.has(key) || unreadableKeys.has(key)))
       throw new HttpError(
         409,
-        "Deux serveurs MCP enregistrés portent le même identifiant, l'un d'eux est illisible : supprimez l'entrée illisible avant d'enregistrer.",
+        "Two saved MCP servers share the same id and one of them is unreadable: delete the unreadable " +
+          "entry before saving.",
       );
     if (key !== null) unreadableKeys.add(key);
   }
   for (const s of recus) {
     const problem = receivedEntryProblem(s);
     if (problem !== null)
-      throw new HttpError(400, `Serveur MCP refusé : le champ « ${problem} » n'a pas une forme acceptée.`);
+      throw new HttpError(400, `MCP server refused: the ${problem} field has an invalid shape.`);
   }
   const vus = new Set<string>();
   for (const s of recus) {
     const id = objectKey(s);
     if (id === null) continue;
-    if (vus.has(id))
-      throw new HttpError(400, `Identifiant de serveur MCP en double : « ${id.slice(0, 80)} ».`);
+    if (vus.has(id)) throw new HttpError(400, `Duplicate MCP server id: "${id.slice(0, 80)}".`);
     vus.add(id);
   }
   const moi = await ligneUtilisateur(base, uid);
@@ -358,10 +357,9 @@ async function serveursMcp(
     const avant = parIdentifiant(await anciennesNormalisees(anciens, secrets));
     const apres = parIdentifiant(fusion.map((f) => f.entree));
     for (const sid of avant.keys())
-      if (!apres.has(sid))
-        throw new HttpError(403, "Suppression de serveur MCP réservée aux administrateurs.");
+      if (!apres.has(sid)) throw new HttpError(403, "Only administrators can delete an MCP server.");
     if (fusion.filter((f) => f.asStored === true).length < unreadable.length)
-      throw new HttpError(403, "Suppression de serveur MCP réservée aux administrateurs.");
+      throw new HttpError(403, "Only administrators can delete an MCP server.");
     for (const [sid, ancien] of avant) {
       const nouveau = apres.get(sid);
       if (nouveau === undefined) continue;
@@ -420,9 +418,9 @@ export async function ecrireReglages(
       .filter((k) => !ADMIN_PORT_SETTINGS.has(k))
       .sort();
     if (extra.length > 0)
-      throw new HttpError(403, "Préférence non modifiable depuis la console : " + extra.join(", "));
+      throw new HttpError(403, `Preference that the console cannot change: ${extra.join(", ")}`);
     if (data.skin?.startsWith(PREFIXE_PERSO))
-      throw new HttpError(403, "Habillage personnel indisponible dans la console.");
+      throw new HttpError(403, "Personal skin unavailable in the console.");
   }
   const current = await getUserSettings(base, uid, (m) => journal.error(m));
   if (data.image_prefs !== undefined) data.image_prefs = { ...cleanPrefs(data.image_prefs) };

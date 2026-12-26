@@ -369,6 +369,8 @@ export type BarDomain = Pick<
   readonly notifNowTick: number;
   notifTimeAgo(ts: string, tick: number): string;
   notifIcon(kind: string): string;
+  notifTitle(n: NotificationApp): string;
+  notifBody(n: NotificationApp): string;
   isNotifNew(n: NotificationApp): boolean;
   openNotifItem(n: NotificationApp): unknown;
   toggleNotifReadState(n: NotificationApp): unknown;

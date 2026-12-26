@@ -1,1 +1,63 @@
-{}
+{
+  "tool_categories": {
+    "fs": "Fichiers",
+    "shell": "Terminal",
+    "git": "Git",
+    "chart": "Graphiques",
+    "office": "Documents Office",
+    "memory": "Mémoire",
+    "browser": "Navigateur",
+    "desktop": "Contrôle d'écran",
+    "task": "Tâches",
+    "skill": "Skills"
+  },
+  "skins": {
+    "slate": {
+      "label": "Ardoise",
+      "desc": "Thème clair/sombre bleu ardoise — l'apparence classique de l'application."
+    },
+    "elpis": {
+      "desc": "Titres serif, lumière chaude, ambiance éditoriale. Calme et lumineux."
+    },
+    "llamacpp": {
+      "desc": "Monochrome épuré, colonne centrée, à la manière du WebUI llama.cpp."
+    },
+    "emerald": {
+      "label": "Émeraude",
+      "desc": "Thème sombre gris/noir avec accent vert émeraude et bulles vertes."
+    },
+    "penguins": {
+      "label": "Pingouins",
+      "desc": "Loufoque : Comic Sans, couleurs criardes, bulles penchées. Chaos assumé mais utilisable."
+    },
+    "alize": {
+      "desc": "Une feuille posée sur un fond d'air marin : sans filets, très aéré."
+    },
+    "kiki": {
+      "desc": "Crème, costume noir et nœud orange ; le trio anime le mot KIKI à l'accueil."
+    },
+    "night_light": {
+      "label": "Veilleuse",
+      "desc": "Le travail du soir : nuit prune, texte ivoire, une seule lumière ambre qui part du composeur."
+    },
+    "terminal": {
+      "desc": "L'assistant comme un shell : tout en chasse fixe, bleu nuit et cyan, ligne choisie en vidéo inverse."
+    }
+  },
+  "palettes": {
+    "gold": {
+      "label": "Or",
+      "desc": "Beige léger et or."
+    },
+    "clay": {
+      "label": "Argile",
+      "desc": "Papier crème chaud et argile."
+    }
+  },
+  "mascots": {
+    "chest": "Coffre",
+    "flame": "Flamme",
+    "blue_flame": "Flamme bleue",
+    "ghost": "Fantôme"
+  }
+}

@@ -443,7 +443,7 @@ function analyserClasse(src: Source): Noeud {
 function membre(n: Membre | Noeud): Membre {
   if (n.t === "in") return n.items[0] as Membre;
   if (n.t === "lit" || n.t === "range" || n.t === "cat") return n;
-  throw new Error("membre de classe inattendu");
+  throw new Error("unexpected class member");
 }
 
 /** `_parse_flags` : `None` (drapeaux globaux) ou `[ajoutés, retirés]`. */

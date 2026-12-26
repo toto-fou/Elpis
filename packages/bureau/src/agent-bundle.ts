@@ -69,46 +69,44 @@ export async function agentArchive(root: string): Promise<Buffer | null> {
 /** The `install.sh` template of routes.py (base as `__BASE__`), second source of the CA under `/api/desktop`. */
 export const SHELL_INSTALLER_TEMPLATE = `#!/usr/bin/env bash
 set -euo pipefail
-# Installeur desktop-agent — servi par __BASE__ (réseau local, sans auth).
+# desktop-agent installer, served by __BASE__ (local network, no authentication).
 BASE="__BASE__"
 DIR="\${DESKTOP_AGENT_DIR:-$PWD/desktop-agent}"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-# HTTPS (frontal Caddy, cert LAN auto-signé) : vérif normale → CA locale → repli
-# -k. DEUX sources pour la CA : Caddy la publie en clair sur :80, mais ce chemin
-# n'existe pas sur un déploiement en https direct (ou :80 filtré) — l'app la sert
-# donc aussi elle-même sur /api/desktop/ca.crt. Sans cette seconde source on tombait
-# en « -k » définitif alors qu'une vérification réelle était possible.
+# HTTPS (Caddy in front, self-signed LAN certificate): normal check, then the local CA, then -k.
+# TWO sources for the CA: Caddy publishes it in clear on :80, but that path is missing from a direct https
+# deployment (or when :80 is filtered), so the application also serves it on /api/desktop/ca.crt.
 CURL_TLS=""
 if [ "\${BASE#https://}" != "$BASE" ]; then
   HOST="\${BASE#https://}"; HOST="\${HOST%%[:/]*}"
   if curl -fsS -m 5 --head "$BASE/api/desktop/install.sh" >/dev/null 2>&1; then
-    :      # certificat déjà reconnu par le poste (CA installée) — rien à faire
+    :      # certificate already trusted by this computer (CA installed): nothing to do
   else
     for CA_URL in "http://$HOST/ca.crt" "$BASE/api/desktop/ca.crt"; do
       if curl -fsSk -m 5 "$CA_URL" -o "$TMP/ca.crt" 2>/dev/null \\
          && grep -q 'BEGIN CERTIFICATE' "$TMP/ca.crt" 2>/dev/null \\
          && curl -fsS -m 5 --cacert "$TMP/ca.crt" --head "$BASE/api/desktop/install.sh" >/dev/null 2>&1; then
         CURL_TLS="--cacert $TMP/ca.crt"
-        echo "CA locale récupérée ($CA_URL) — téléchargement https vérifié."
+        echo "Local CA fetched ($CA_URL): https download verified."
         break
       fi
     done
     if [ -z "$CURL_TLS" ]; then
       CURL_TLS="-k"
-      echo "AVERTISSEMENT : certificat https non vérifiable — téléchargement en mode non vérifié (-k)."
-      echo "  Installez la CA de l'app sur ce poste ($BASE/api/desktop/ca.crt) pour y remédier."
+      echo "WARNING: the https certificate cannot be verified, unverified download (-k)."
+      echo "  Install the application's CA on this computer ($BASE/api/desktop/ca.crt) to fix this."
     fi
   fi
 fi
-echo "-> Téléchargement de l'agent depuis $BASE ..."
+echo "-> Downloading the agent from $BASE ..."
 curl -fSL $CURL_TLS "$BASE/api/desktop/agent-bundle" -o "$TMP/desktop-agent.zip"
 PARENT="$(dirname "$DIR")"; mkdir -p "$PARENT"
 rm -rf "$DIR"
 python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$TMP/desktop-agent.zip" "$PARENT"
 cd "$DIR"
 chmod +x install_agent.sh 2>/dev/null || true
-# Délègue à l'installeur embarqué : venv + deps (HORS-LIGNE si wheels embarquées)
-# + choix d'auto-démarrage. Piped => non-interactif (DESKTOP_SERVICE=1 = service).
+# Hands over to the bundled installer: venv and dependencies (OFFLINE with bundled wheels), then the start at
+# sign-in. Piped => non-interactive (DESKTOP_SERVICE=1 = service).
 exec bash install_agent.sh
 `;
 
@@ -121,16 +119,16 @@ function getProbes(template: string, head: string, get: string, expected: number
 }
 
 /** The `install.ps1` template copied byte for byte from routes.py (base as `__BASE__`), all ASCII: PowerShell 5.1 reads scripts without a BOM as ANSI. */
-export const POWERSHELL_INSTALLER_TEMPLATE = `# Installeur desktop-agent -- servi par __BASE__ (reseau local, sans auth).
+export const POWERSHELL_INSTALLER_TEMPLATE = `# desktop-agent installer, served by __BASE__ (local network, no authentication).
 $ErrorActionPreference = 'Stop'
 $Base = '__BASE__'
-# HTTPS (frontal Caddy, cert LAN auto-signe) : si la verification echoue, on la
-# desactive POUR CE SCRIPT (PS7 : SkipCertificateCheck ; PS5.1 : callback).
+# HTTPS (Caddy in front, self-signed LAN certificate): when the check fails, it is turned off
+# FOR THIS SCRIPT (PS7: SkipCertificateCheck; PS5.1: callback).
 if ($Base -like 'https://*') {
   if ($PSVersionTable.PSVersion.Major -lt 6) {
-    # .NET Framework peut demarrer SANS TLS 1.2 alors que Caddy exige TLS >= 1.2
-    # ("The underlying connection was closed") -- on l'ajoute AVANT tout appel.
-    # 3072 = Tls12 (valeur numerique : l'enum manque sur les vieux .NET).
+    # .NET Framework may start WITHOUT TLS 1.2 while Caddy requires TLS >= 1.2
+    # ("The underlying connection was closed"): added BEFORE any call.
+    # 3072 = Tls12 (as a number: the enum is missing from old .NET versions).
     [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
   }
   try { Invoke-WebRequest -UseBasicParsing -Method Head -Uri "$Base/api/desktop/install.ps1" -TimeoutSec 5 | Out-Null }
@@ -138,28 +136,28 @@ if ($Base -like 'https://*') {
     if ($PSVersionTable.PSVersion.Major -ge 6) {
       $PSDefaultParameterValues['Invoke-WebRequest:SkipCertificateCheck'] = $true
     } else {
-      # PAS de scriptblock { $true } : .NET peut invoquer le callback sur un
-      # thread SANS runspace PowerShell -> handshake avorte ("The underlying
-      # connection was closed"). Callback C# COMPILE (Add-Type) = thread-safe.
+      # NO { $true } scriptblock: .NET may run the callback on a thread WITHOUT a PowerShell
+      # runspace, which aborts the handshake ("The underlying connection was closed").
+      # A COMPILED C# callback (Add-Type) is thread-safe.
       if (-not ('ElpisTrustAll' -as [type])) {
         Add-Type 'using System.Net;public class ElpisTrustAll{public static void Go(){ServicePointManager.ServerCertificateValidationCallback=delegate{return true;};}}'
       }
       [ElpisTrustAll]::Go()
     }
-    Write-Host "Certificat https non verifiable (CA locale) -- verification desactivee pour ce script."
+    Write-Host "The https certificate cannot be verified (local CA): check turned off for this script."
   }
 }
 $Dir = if ($env:DESKTOP_AGENT_DIR) { $env:DESKTOP_AGENT_DIR } else { Join-Path $PWD 'desktop-agent' }
 $Parent = Split-Path -Parent $Dir
 $Tmp = (New-Item -ItemType Directory -Force -Path (Join-Path $env:TEMP ('desktop-agent-' + [guid]::NewGuid()))).FullName
 $Zip = Join-Path $Tmp 'desktop-agent.zip'
-Write-Host "-> Telechargement de l'agent depuis $Base ..."
+Write-Host "-> Downloading the agent from $Base ..."
 Invoke-WebRequest -UseBasicParsing -Uri "$Base/api/desktop/agent-bundle" -OutFile $Zip
 if (Test-Path $Dir) { Remove-Item -Recurse -Force $Dir }
 Expand-Archive -Force -Path $Zip -DestinationPath $Parent
 Set-Location $Dir
-# Delegue a l'installeur embarque (Python standalone embarque + vrai venv
-# hors-ligne via run.ps1 + auto-demarrage). Ensuite : double-clic run.bat.
+# Hands over to the bundled installer (standalone Python, real offline venv through run.ps1,
+# start at sign-in). Afterwards: double-click run.bat.
 & powershell -ExecutionPolicy Bypass -File "$Dir\\install_agent.ps1"
 `;
 

@@ -48,8 +48,8 @@ export function brancherJobs(
     ...(o.acces ? { acces: o.acces } : {}),
   });
   installerServiceJobs(service);
-  cycle.auDemarrage("réveilleur des tâches de fond", () => service.demarrer(), { modes: ["main"] });
-  cycle.alArret("réveilleur des tâches de fond", () => {
+  cycle.auDemarrage("background jobs waker", () => service.demarrer(), { modes: ["main"] });
+  cycle.alArret("background jobs waker", () => {
     service.arreter();
     installerServiceJobs(null);
   });

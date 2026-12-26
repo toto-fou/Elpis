@@ -21,15 +21,15 @@ export const PARAM_SCHEMAS: Readonly<Record<string, Readonly<Record<string, unkn
     items: { type: "string" },
     description: "Numeric column(s) to plot. Default: every numeric column.",
   },
-  group: { type: "string", description: "Column that splits rows into series / colours." },
+  group: { type: "string", description: "Column that splits rows into series / colors." },
   size: { type: "string", description: "Numeric column for the bubble size." },
   unit: { type: "string", description: "Unit of the values: €, %, h, kg…" },
   stack: { type: "string", enum: ["none", "stacked", "percent"] },
   horizontal: { type: "boolean" },
   sort: { type: "string", enum: ["none", "asc", "desc"] },
-  top: { type: "integer", description: "Keep the N largest categories, fold the rest into « Autres »." },
+  top: { type: "integer", description: "Keep the N largest categories, fold the rest into one." },
   show_values: { type: "boolean" },
-  highlight: { type: "string", description: "Category to emphasise (others greyed)." },
+  highlight: { type: "string", description: "Category to emphasize (others grayed)." },
   lines: {
     type: "array",
     description: "Reference lines (target, threshold).",
@@ -143,7 +143,7 @@ export const PER_TYPE: ReadonlyMap<string, readonly [string, string, readonly st
   [
     "donut",
     [
-      "Donut chart: share of a whole, total in the centre.",
+      "Donut chart: share of a whole, total in the center.",
       '{"label":"Windows","value":1240}',
       ["x", "y", "unit", "top", "highlight"],
     ],

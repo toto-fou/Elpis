@@ -15,9 +15,18 @@ export const schemaSystemeRecyclage = z.object({ type: z.literal("worker_recycli
 export const schemaSystemeJournalIndisponible = z.object({ type: z.literal("log_unavailable") });
 /** Journal en direct fermé par le serveur au profit d'un flux plus récent du même compte : ne se rouvre qu'au retour de visibilité. */
 export const schemaSystemeJournalRemplace = z.object({ type: z.literal("log_replaced") });
+/** Why the server restarts: the interface says it in its language. */
+export const schemaRestartReason = z.enum([
+  "https_on",
+  "https_off",
+  "listen_lan",
+  "listen_local",
+  "database",
+]);
+export type RestartReason = z.infer<typeof schemaRestartReason>;
 export const schemaSystemeRedemarrage = z.object({
   type: z.literal("restart"),
-  message: z.string(),
+  reason: schemaRestartReason,
   started_at: z.number(),
 });
 /** Relayé de main vers la console ; plus émis par le core TS, gardé pour le front qui le traite comme `restart`. */
@@ -156,10 +165,10 @@ export function decoderEvenementSysteme(donnees: string): DecodageSysteme {
     brut = JSON.parse(donnees);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
-    return { statut: "invalide", erreur: "JSON illisible" };
+    return { statut: "invalide", erreur: "unreadable JSON" };
   }
   const type = brut !== null && typeof brut === "object" ? (brut as { type?: unknown }).type : undefined;
-  if (typeof type !== "string") return { statut: "invalide", erreur: "champ « type » absent" };
+  if (typeof type !== "string") return { statut: "invalide", erreur: 'field "type" missing' };
   if (!(TYPES_EVENEMENTS_SYSTEME as readonly string[]).includes(type)) return { statut: "inconnu", type };
   const r = schemaEvenementSysteme.safeParse(brut);
   return r.success ? { statut: "ok", evenement: r.data } : { statut: "invalide", erreur: r.error.message };

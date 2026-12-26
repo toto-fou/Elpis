@@ -60,6 +60,6 @@ export async function purgeOldMetrics(x: Executeur, retentionDays = 90): Promise
   const cutoff = Date.now() / 1000 - retentionDays * 86400;
   const r = await x.run("DELETE FROM metric_events WHERE created_at < ?", [cutoff]);
   const count = r.changes || 0;
-  if (count) log.info(`[startup] ${count} metric_events purgé(s) (>${retentionDays}j).`);
+  if (count) log.info(`[startup] ${count} metric_events purged (>${retentionDays}d).`);
   return count;
 }

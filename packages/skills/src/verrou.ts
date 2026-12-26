@@ -61,8 +61,8 @@ export class VerrouEcritureSkills {
     } catch (e) {
       this.fichier = null;
       if (e instanceof VerrouOccupe)
-        journal("skills").warn(`flock contention > ${VERROU_DELAI_S.toFixed(0)}s — fail-open (RLock seul)`);
-      else journal("skills").debug({ err: e }, "flock indisponible (fail-open, RLock seul)");
+        journal("skills").warn(`flock contention > ${VERROU_DELAI_S.toFixed(0)}s: left open (RLock only)`);
+      else journal("skills").debug({ err: e }, "flock unavailable (left open, RLock only)");
     }
   }
 

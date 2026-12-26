@@ -115,7 +115,7 @@ function tlvContent(der: Buffer, [start, fin]: [number, number]): Buffer {
 /** Key identifier (SHA-1 of the public key bits, RFC 5280 §4.2.1.2). */
 function keyId(spki: Buffer): Buffer {
   const key = children(spki)[1];
-  if (key === undefined) throw new Error("SPKI illisible");
+  if (key === undefined) throw new Error("SPKI unreadable");
   return createHash("sha1").update(tlvContent(spki, key).subarray(1)).digest();
 }
 
@@ -197,7 +197,9 @@ function openAuthorityDir(folder: string): number {
   if (groupeDonnees() === null || (st.uid === process.geteuid?.() && (st.mode & 0o077) === 0)) return fd;
   closeSync(fd);
   journalDe("navigateur").warn(
-    `[navigateur] autorité du relais ${folder} refusée : elle doit être un dossier de l'hôte d'outils, fermé aux autres comptes (uid ${st.uid}, mode ${(st.mode & 0o7777).toString(8)}) : relancez sudo ./elpis service install`,
+    `[browser] relay authority ${folder} refused: it must be a folder of the tool host, closed to ` +
+      `the other accounts (uid ${st.uid}, mode ${(st.mode & 0o7777).toString(8)}): run sudo ./elpis ` +
+      "service install again",
   );
   throw new Error(`${folder}: browser relay authority refused`);
 }

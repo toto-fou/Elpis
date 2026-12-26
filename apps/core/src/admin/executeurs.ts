@@ -41,6 +41,7 @@ import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
 import { hostAddressesRecent } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
 
+import { t } from "../language";
 import { assainirReglagesJobs, reglagesJobsDepuis } from "../jobs/reglages";
 import type { ReglagesJobs } from "../jobs/reglages";
 import {
@@ -66,16 +67,16 @@ const ETAT_CHARGEMENT_IMAGE = {
   archive_path: null,
   progress_msg: "",
 };
-const INDICE_HOTE = "Demandez à votre administrateur de vérifier l'hôte d'outils.";
+const INDICE_HOTE = "Ask your administrator to check the tool host.";
 
 /** `NetworkProfile.to_dict()` du profil par défaut (« isolated »). */
 function profilIsoleDict(): Dict {
   return {
     id: "isolated",
-    name: "Isolé total",
+    name: "Fully isolated",
     mode: "none",
     ips: [],
-    description: "Aucun accès réseau. Sécurité maximale.",
+    description: "No network access. Highest security.",
     domains: [],
     ports: [],
     dns: [],
@@ -154,43 +155,35 @@ function validerListeBlanche(
 ): number[] {
   const p = JSON.stringify(pid);
   if (ips.length === 0 && domaines.length === 0)
-    throw new HttpError(400, `Profil ${p} : allowlist_ip sans IP ni domaine`);
+    throw new HttpError(400, `Profile ${p}: allowlist_ip without IP or domain`);
   for (const ip of ips) {
     const net = parseNetwork(ip);
     if (net === null)
-      throw new HttpError(400, `Profil ${p} : IP invalide ${JSON.stringify(ip)} (utilise IP ou CIDR)`);
+      throw new HttpError(400, `Profile ${p}: invalid IP ${JSON.stringify(ip)} (use an IP or CIDR)`);
     if (net.version !== 4)
-      throw new HttpError(
-        400,
-        `Profil ${p} : ${JSON.stringify(ip)} est une IPv6 (IPv4 ou CIDR IPv4 seulement)`,
-      );
+      throw new HttpError(400, `Profile ${p}: ${JSON.stringify(ip)} is an IPv6 (IPv4 or IPv4 CIDR only)`);
     if (longueurPrefixe(net) === 0)
-      avertissements.push(
-        `Profil ${p} : ${ip} autorise TOUT internet — autant utiliser le mode Ouvert (bridge).`,
-      );
+      avertissements.push(t("server:sandbox_warning.whole_internet", { profile: p, address: ip }));
     else if (net.version === 4 && recouvre(net, LIEN_LOCAL))
-      avertissements.push(
-        `Profil ${p} : ${ip} recouvre 169.254.0.0/16 (métadonnées cloud, ex. 169.254.169.254).`,
-      );
+      avertissements.push(t("server:sandbox_warning.link_local", { profile: p, address: ip }));
   }
-  if (ips.length > 64) throw new HttpError(400, `Profil ${p} : trop d'IPs (max 64)`);
+  if (ips.length > 64) throw new HttpError(400, `Profile ${p}: too many IPs (max 64)`);
   for (const dom of domaines)
-    if (!DOMAIN_RE.test(dom))
-      throw new HttpError(400, `Profil ${p} : domaine invalide ${JSON.stringify(dom)}`);
-  if (domaines.length > 32) throw new HttpError(400, `Profil ${p} : trop de domaines (max 32)`);
+    if (!DOMAIN_RE.test(dom)) throw new HttpError(400, `Profile ${p}: invalid domain ${JSON.stringify(dom)}`);
+  if (domaines.length > 32) throw new HttpError(400, `Profile ${p}: too many domains (max 32)`);
   const ports: number[] = [];
   for (const x of portsBruts) {
     const port = wholeNumber(x);
-    if (port === undefined) throw new HttpError(400, `Profil ${p} : port invalide ${JSON.stringify(x)}`);
+    if (port === undefined) throw new HttpError(400, `Profile ${p}: invalid port ${JSON.stringify(x)}`);
     if (!(port >= 1 && port <= 65535))
-      throw new HttpError(400, `Profil ${p} : port hors plage ${String(port)}`);
+      throw new HttpError(400, `Profile ${p}: port out of range ${String(port)}`);
     ports.push(port);
   }
-  if (ports.length > 32) throw new HttpError(400, `Profil ${p} : trop de ports (max 32)`);
+  if (ports.length > 32) throw new HttpError(400, `Profile ${p}: too many ports (max 32)`);
   for (const ip of dns)
     if (resolveurValide(ip) === null)
-      throw new HttpError(400, `Profil ${p} : résolveur DNS invalide ${JSON.stringify(ip)} (IPv4 attendue)`);
-  if (dns.length > 4) throw new HttpError(400, `Profil ${p} : trop de résolveurs (max 4)`);
+      throw new HttpError(400, `Profile ${p}: invalid DNS resolver ${JSON.stringify(ip)} (IPv4 expected)`);
+  if (dns.length > 4) throw new HttpError(400, `Profile ${p}: too many resolvers (max 4)`);
   return ports;
 }
 
@@ -198,22 +191,19 @@ function validerListeBlanche(
 function regleGitSaisie(pid: string, p: ProfileBody): Dict {
   const acces = p.git_access ?? "all";
   if (typeof acces !== "string" || !(ACCES_GIT as readonly string[]).includes(acces))
-    throw new HttpError(
-      400,
-      `Profil ${JSON.stringify(pid)} : git_access invalide (all, servers ou accounts)`,
-    );
+    throw new HttpError(400, `Profile ${JSON.stringify(pid)}: invalid git_access (all, servers or accounts)`);
   const serveurs: string[] = [];
   for (const brut of p.git_servers) {
     const v = serveurGitCanonique(brut);
     if (v === null)
       throw new HttpError(
         400,
-        `Profil ${JSON.stringify(pid)} : serveur Git invalide ${JSON.stringify(brut)} (hôte[:port] ou hôte/organisation)`,
+        `Profile ${JSON.stringify(pid)}: invalid Git server ${JSON.stringify(brut)} (host[:port] or host/organization)`,
       );
     if (!serveurs.includes(v)) serveurs.push(v);
   }
   if (serveurs.length > 32)
-    throw new HttpError(400, `Profil ${JSON.stringify(pid)} : trop de serveurs Git (max 32)`);
+    throw new HttpError(400, `Profile ${JSON.stringify(pid)}: too many Git servers (max 32)`);
   return { git_access: acces, git_servers: acces === "servers" ? serveurs : [] };
 }
 
@@ -231,17 +221,15 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
     if (!PROFILE_ID_RE.test(pid))
       throw new HttpError(
         400,
-        `id de profil invalide : ${JSON.stringify(pid)} (lettres minuscules, chiffres, _ ou -)`,
+        `invalid profile id: ${JSON.stringify(pid)} (lowercase letters, digits, _ or -)`,
       );
-    if (vus.has(pid)) throw new HttpError(400, `id de profil dupliqué : ${JSON.stringify(pid)}`);
+    if (vus.has(pid)) throw new HttpError(400, `duplicate profile id: ${JSON.stringify(pid)}`);
     vus.add(pid);
     let mode = p.mode === undefined ? "none" : p.mode;
     if (typeof mode !== "string" || !MODES.includes(mode))
-      throw new HttpError(400, `mode invalide pour profil ${JSON.stringify(pid)}`);
+      throw new HttpError(400, `invalid mode for profile ${JSON.stringify(pid)}`);
     if (pid === "isolated" && mode !== "none") {
-      avertissements.push(
-        "Le profil 'isolated' est le repli de sécurité : son mode est forcé à « Tout bloquer ».",
-      );
+      avertissements.push(t("server:sandbox_warning.isolated_mode"));
       mode = "none";
     }
     let ips = p.ips;
@@ -272,7 +260,7 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
       ...regleGitSaisie(pid, p),
     });
   }
-  if (sortie.length > 20) throw new HttpError(400, "Trop de profils (max 20)");
+  if (sortie.length > 20) throw new HttpError(400, "Too many profiles (max 20)");
   return sortie;
 }
 
@@ -301,12 +289,12 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
         ? askedUser.trim()
         : "";
   if (!EXEC_USER_RE.test(execUser))
-    throw new HttpError(400, "exec_user doit être au format UID:GID (ex. 10001:10001)");
+    throw new HttpError(400, "exec_user must be in the UID:GID format (e.g. 10001:10001)");
   const brutSudo = Object.hasOwn(nouveau, "allow_sudo") ? nouveau["allow_sudo"] : stored.allow_sudo;
-  if (typeof brutSudo !== "boolean") throw new HttpError(400, "allow_sudo doit valoir true ou false");
+  if (typeof brutSudo !== "boolean") throw new HttpError(400, "allow_sudo must be true or false");
   const sudo = brutSudo;
   if (!sudo && /^0+:/u.test(execUser))
-    throw new HttpError(400, "exec_user root refusé : sudo n'est pas permis dans les sandboxes");
+    throw new HttpError(400, "root exec_user refused: sudo is not allowed in sandboxes");
   const keepRuntime = !Object.hasOwn(nouveau, "runtime") && stored.runtime === UNREADABLE;
   const askedRuntime = Object.hasOwn(nouveau, "runtime")
     ? nouveau["runtime"]
@@ -314,37 +302,34 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
       ? ""
       : stored.runtime;
   if (askedRuntime !== null && typeof askedRuntime !== "string")
-    throw new HttpError(400, "runtime invalide (lettres, chiffres, . _ - uniquement)");
+    throw new HttpError(400, "invalid runtime (letters, digits, . _ - only)");
   const runtime = safeSlice((askedRuntime ?? "").trim(), 0, 64);
   if (stored.runtime === UNREADABLE && !keepRuntime && runtime === "")
-    throw new HttpError(400, "runtime invalide (lettres, chiffres, . _ - uniquement)");
+    throw new HttpError(400, "invalid runtime (letters, digits, . _ - only)");
   if (runtime && !RUNTIME_RE.test(runtime))
-    throw new HttpError(400, "runtime invalide (lettres, chiffres, . _ - uniquement)");
+    throw new HttpError(400, "invalid runtime (letters, digits, . _ - only)");
   const keepExtra = !Object.hasOwn(nouveau, "extra_run_args") && stored.extra_run_args === UNREADABLE;
   const brutsExtra = Object.hasOwn(nouveau, "extra_run_args")
     ? nouveau["extra_run_args"]
     : stored.extra_run_args === UNREADABLE
       ? []
       : stored.extra_run_args;
-  if (!Array.isArray(brutsExtra)) throw new HttpError(400, "extra_run_args doit être une liste de chaînes");
+  if (!Array.isArray(brutsExtra)) throw new HttpError(400, "extra_run_args must be a list of strings");
   const unreadableOptions = stored.extra_run_args === UNREADABLE && !keepExtra;
   const extra: string[] = [];
   for (const x of brutsExtra) {
-    if (typeof x !== "string") throw new HttpError(400, "extra_run_args doit être une liste de chaînes");
+    if (typeof x !== "string") throw new HttpError(400, "extra_run_args must be a list of strings");
     const s = x.trim();
     if (!s) continue;
     if (s.length > 200 || s.includes("\n") || s.includes("\r"))
-      throw new HttpError(
-        400,
-        "extra_run_args : un argument dépasse 200 caractères ou tient sur plusieurs lignes",
-      );
+      throw new HttpError(400, "extra_run_args: an argument exceeds 200 characters or spans several lines");
     extra.push(s);
   }
   if (unreadableOptions && extra.length === 0)
-    throw new HttpError(400, "extra_run_args doit être une liste de chaînes");
-  if (extra.length > 32) throw new HttpError(400, "extra_run_args : trop d'arguments (max 32)");
+    throw new HttpError(400, "extra_run_args must be a list of strings");
+  if (extra.length > 32) throw new HttpError(400, "extra_run_args: too many arguments (max 32)");
   const refuses = allowedRunArgs(extra).refused;
-  if (refuses.length > 0) throw new HttpError(400, `extra_run_args refusé : ${refuses.join(", ")}`);
+  if (refuses.length > 0) throw new HttpError(400, `extra_run_args refused: ${refuses.join(", ")}`);
   const limites: Record<string, number> = { ...settings.limits };
   const assainie: Dict = {
     limits: limites,
@@ -369,7 +354,7 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   if (image !== DEFAULT_IMAGE) assainie["image"] = image;
   for (const [cle, bas, haut] of BORNES) {
     const v = limites[cle] ?? 0;
-    if (v < bas || v > haut) throw new HttpError(400, `${cle} doit être entre ${bas} et ${haut}`);
+    if (v < bas || v > haut) throw new HttpError(400, `${cle} must be between ${bas} and ${haut}`);
   }
   return assainie;
 }
@@ -536,14 +521,14 @@ export async function controleSante(acteur: Acteur | undefined, image: string): 
     if (!(e instanceof HttpError)) throw e;
     return { daemon_ok: false, error: e.message, hint: INDICE_HOTE };
   }
-  if (!estDict(r)) throw new Error("réponse de l'hôte illisible");
+  if (!estDict(r)) throw new Error("unreadable host reply");
   return r["daemon_ok"] === true ? { ...r, image_load_state: { ...ETAT_CHARGEMENT_IMAGE } } : r;
 }
 
 /** `GET /api/admin/sandbox/containers` : conteneurs étiquetés `elpis.user_id` relevés par l'hôte d'outils ; 502 si `docker ps` échoue. */
 export async function listerConteneurs(acteur: Acteur | undefined): Promise<Dict> {
   const r = await appelerConsole(acteur, "GET", "/api/internal/sandboxes/containers", { delaiS: 120 });
-  if (!estDict(r)) throw new Error("réponse de l'hôte illisible");
+  if (!estDict(r)) throw new Error("unreadable host reply");
   return r;
 }
 

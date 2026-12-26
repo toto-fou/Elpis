@@ -3,11 +3,11 @@
 import { httpsPorts } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
 
+import { escapeHtml } from "../../web/html";
+import { currentLanguage, t } from "../../language";
 import { decouperHotePort } from "../../web/urls-publiques";
 import { COOKIE_LIAISON, DUREE_FLUX_S } from "./flux";
 import type { CibleFlux } from "./flux";
-
-export const HOTE_NON_CANONIQUE = "Utilisez l'adresse publique du service.";
 
 /** Vrai si le nom d'hôte de la requête n'est pas celui de l'adresse publique réglée. */
 export function hoteNonCanonique(req: FastifyRequest, publicUrl: string): boolean {
@@ -24,25 +24,22 @@ export const ENTETES_RETOUR = {
   "x-content-type-options": "nosniff",
 } as const;
 
-const ENTITES: Readonly<Record<string, string>> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#x27;",
-};
-
-const echapper = (t: string): string => t.replace(/[&<>"']/gu, (c) => ENTITES[c] ?? c);
-
-/** Page HTML minimale qui mène à `cible` : `meta refresh` immédiat et lien, aucun script. */
-export function pageRetour(cible: string, texte = "Continuer"): string {
-  const c = echapper(cible);
-  return `<!doctype html>\n<html lang="fr"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=${c}"><title>Connexion</title></head><body><p><a href="${c}">${echapper(texte)}</a></p></body></html>\n`;
+function minimalPage(head: string, body: string): string {
+  return `<!doctype html>\n<html lang="${escapeHtml(currentLanguage())}"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">${head}<title>${escapeHtml(t("pages:sign_in.title"))}</title></head><body><p>${body}</p></body></html>\n`;
 }
 
-/** Page sans suite : le texte seul, sans lien. */
-export function pageSimple(texte: string): string {
-  return `<!doctype html>\n<html lang="fr"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Connexion</title></head><body><p>${echapper(texte)}</p></body></html>\n`;
+/** Minimal page that leads to `target`: immediate `meta refresh` and a link, no script. */
+export function returnPage(target: string): string {
+  const url = escapeHtml(target);
+  return minimalPage(
+    `<meta http-equiv="refresh" content="0;url=${url}">`,
+    `<a href="${url}">${escapeHtml(t("pages:sign_in.continue"))}</a>`,
+  );
+}
+
+/** End of a provider's trial: nothing follows, the tab can be closed. */
+export function trialDonePage(): string {
+  return minimalPage("", escapeHtml(t("pages:sign_in.trial_done")));
 }
 
 /** Cookie de liaison du navigateur au flux : `__Host-`, HttpOnly, Secure, SameSite=Lax, dix minutes. */

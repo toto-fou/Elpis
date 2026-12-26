@@ -39,7 +39,7 @@ export function installerConnecteurs(impl: PortConnecteurs | null): void {
 }
 
 export function connecteurs(): PortConnecteurs {
-  if (portConnecteurs === null) throw new ErreurPortAbsent("connecteurs LLM non installés");
+  if (portConnecteurs === null) throw new ErreurPortAbsent("LLM connectors not installed");
   return portConnecteurs;
 }
 
@@ -75,7 +75,7 @@ export function installerExecutions(impl: PortExecutions | null): void {
 }
 
 export function executions(): PortExecutions {
-  if (portExecutions === null) throw new ErreurPortAbsent("suivi des exécutions non installé");
+  if (portExecutions === null) throw new ErreurPortAbsent("run tracking not installed");
   return portExecutions;
 }
 
@@ -84,7 +84,7 @@ export function installerAccesMoteurs(impl: PortAccesMoteurs | null): void {
 }
 
 export function accesMoteurs(): PortAccesMoteurs {
-  if (portAccesMoteurs === null) throw new ErreurPortAbsent("accès aux moteurs non installé");
+  if (portAccesMoteurs === null) throw new ErreurPortAbsent("engine access not installed");
   return portAccesMoteurs;
 }
 
@@ -93,7 +93,7 @@ export function installerDiffusion(impl: PortDiffusion | null): void {
 }
 
 export function diffusion(): PortDiffusion {
-  if (portDiffusion === null) throw new ErreurPortAbsent("diffusion des événements non installée");
+  if (portDiffusion === null) throw new ErreurPortAbsent("event broadcast not installed");
   return portDiffusion;
 }
 
@@ -102,6 +102,6 @@ export function installerImages(impl: PortImages | null): void {
 }
 
 export function images(): PortImages {
-  if (portImages === null) throw new ErreurPortAbsent("traitement d'images non installé");
+  if (portImages === null) throw new ErreurPortAbsent("image processing not installed");
   return portImages;
 }

@@ -23,13 +23,13 @@ export async function purgerUnePasse(dep: DependancesAuth, journal: Journal): Pr
   try {
     const maintenant = dep.maintenant ? dep.maintenant() : Date.now() / 1000;
     const n = await purgerRevocations(dep.base, maintenant, MARGE_PURGE_REVOCATIONS_S, DUREE_MAX_SESSION_S);
-    if (n > 0) journal.info(`${n} révocation(s) de session périmée(s) purgée(s)`);
+    if (n > 0) journal.info(`${n} stale session revocation(s) purged`);
     await purgerRattachementsPerimes(dep.base, maintenant);
     const flux = await purgerFluxPerimes(dep.base, maintenant);
-    if (flux > 0) journal.info(`${flux} flux ou session de connexion externe périmé(s) purgé(s)`);
+    if (flux > 0) journal.info(`${flux} stale external sign-in flow(s) or session(s) purged`);
     return n;
   } catch (e) {
-    journal.warn({ err: e }, "purge des révocations de session en échec");
+    journal.warn({ err: e }, "session revocation purge failed");
     return 0;
   }
 }
@@ -46,7 +46,7 @@ export function brancherPurgeRevocations(
   const dormir = options.dormir ?? dormirMs;
   const intervalle = options.intervalleMs ?? INTERVALLE_PURGE_REVOCATIONS_MS;
   cycle.auDemarrage(
-    "purge des révocations de session",
+    "session revocation purge",
     async () => {
       const signal = cycle.signalArret;
       while (!signal.aborted) {

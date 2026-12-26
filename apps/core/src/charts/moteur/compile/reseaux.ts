@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/reseaux.ts — flux, cordes et graphes de liens (port de _chart/compile_echarts.py). */
 
+import { t } from "../../../language";
 import { item, maxListe, rounded } from "../numerics";
 
 import { num } from "../normalise";
@@ -197,7 +198,7 @@ export function cGraph(spec: Spec): [Opt, string] {
     ser["categories"] = [
       ...cats.map((c) => ({ name: c })),
       ...(data.some((d) => d["category"] === cats.length)
-        ? [{ name: "autre", itemStyle: { color: "@muted" } }]
+        ? [{ name: t("server:chart.other_group"), itemStyle: { color: "@muted" } }]
         : []),
     ];
     legend(o, cats.length, true);

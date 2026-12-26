@@ -261,7 +261,7 @@ export function checkServerName(host: string, cert: PeerCertificate): Error | un
   const san = (cert as { subjectaltname?: unknown }).subjectaltname;
   if (typeof san !== "string" || san.trim() === "")
     return Object.assign(new Error("subjectAltName absent"), { code: NAME_INVALID, elpisSansSan: true });
-  const unreadable = Object.assign(new Error("subjectAltName illisible"), { code: NAME_INVALID });
+  const unreadable = Object.assign(new Error("subjectAltName unreadable"), { code: NAME_INVALID });
   const entries = sanEntries(san);
   if (entries === null) return unreadable;
   try {

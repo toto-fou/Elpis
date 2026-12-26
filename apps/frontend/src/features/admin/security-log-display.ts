@@ -252,6 +252,14 @@ interface VerificationAnomaly {
 
 const place = (x: { file: string; line: number }): string =>
   t("admin:security_log.location", { file: x.file, line: x.line });
+/** Where numbers are missing in the lines of a writer. */
+const GAP_KIND_KEYS = {
+  debut: "admin:security_log.gap_kind.start",
+  milieu: "admin:security_log.gap_kind.middle",
+  fin: "admin:security_log.gap_kind.end",
+  ecrivain: "admin:security_log.gap_kind.writer",
+} as const satisfies Record<string, TextKey>;
+
 const shortBoot = (boot: string): string => (boot ? `${boot.slice(0, 8)}…` : "");
 const lineCount = (n: number): string => t("admin:security_log.lines", { count: n, n: formatNumber(n) });
 
@@ -276,7 +284,7 @@ export function anomaliesOf(v: VerificationJournal): VerificationAnomaly[] {
               from: x.from,
               to: x.to,
               lines: lineCount(x.to - x.from + 1),
-              kind: x.kind,
+              kind: t(GAP_KIND_KEYS[x.kind]),
             }),
     });
   for (const x of v.unreadable)
@@ -328,6 +336,18 @@ export function periodText(from: string, to: string): string {
     : t("admin:security_log.period.range", { from: formatServerDay(from), to: formatServerDay(to) });
 }
 
+/** A reason of the server, whose own sentence is for the command line. */
+function serverReason(r: VerificationJournal["reasons"][number]): string {
+  const time = r.last_ts === null ? "" : localDateTime(r.last_ts);
+  const host = r.host || "?";
+  if (r.kind === "fin_ancienne") return t("admin:security_log.unverified.old_end", { host, time });
+  if (r.kind === "fin_incertaine")
+    return t("admin:security_log.unverified.silent", { host, service: r.service || "?", time });
+  return t("admin:security_log.unverified.open_start", {
+    day: r.day === null ? "?" : formatServerDay(r.day),
+  });
+}
+
 /** Why the status is "not verified": unsigned lines, unknown or missing key, then the server's reasons. */
 export function unverifiedReasons(v: VerificationJournal): string[] {
   const reasons: string[] = [];
@@ -343,8 +363,7 @@ export function unverifiedReasons(v: VerificationJournal): string[] {
         n: formatNumber(v.unknown_key),
       }),
     );
-  for (const r of v.reasons) reasons.push(r.text);
-  return reasons;
+  return [...reasons, ...v.reasons.map(serverReason)];
 }
 
 const ANOMALIES_PER_CATEGORY = 20;

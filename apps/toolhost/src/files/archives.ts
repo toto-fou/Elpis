@@ -16,7 +16,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
-import { creerSnapshot } from "../sandbox/instantanes";
+import { snapshotBeforeImport } from "../sandbox/instantanes";
 import { ouvrirArchive, relayer } from "./aides";
 import { viaAgent, jsonReply, uidDe } from "./common";
 import type { FilesContext } from "./common";
@@ -29,7 +29,7 @@ const IMPORT_MAX_BYTES = 2 * 1024 * MIO;
 const WORK_MAX_BYTES = 8 * 1024 * MIO;
 const WORK_MAX_ENTREES = 500_000;
 const WORK_PARCOURS_S = 240.0;
-const TROP_WORK = `/work trop volumineux pour une archive (> ${WORK_MAX_BYTES / (1024 * MIO)} Gio ou ${WORK_MAX_ENTREES} fichiers)`;
+const TROP_WORK = `/work too large for an archive (> ${WORK_MAX_BYTES / (1024 * MIO)} GiB or ${WORK_MAX_ENTREES} files)`;
 
 function route(
   methode: "GET" | "POST",
@@ -47,19 +47,12 @@ async function archiveRecue(q: FastifyRequest, maxi: number): Promise<FichierRec
   return parseInput("body", archiveForm, { archive: f.get("archive") }).archive;
 }
 
-/** `time.strftime("Avant import du %d/%m/%Y %H:%M")` à l'heure locale de l'hôte. */
-function nomInstantaneImport(d = new Date()): string {
-  const deux = (n: number): string => String(n).padStart(2, "0");
-  return `Avant import du ${deux(d.getDate())}/${deux(d.getMonth() + 1)}/${d.getFullYear()} ${deux(d.getHours())}:${deux(d.getMinutes())}`;
-}
-
 /** `api_sandbox_skills_mirror` : `<compte>/skills` (hors du montage /work) remplacé par l'archive tar(.gz) du store de skills de main ; skill_run_script le relit aussitôt (cache de scan vidé). */
 async function miroirSkills(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const P = path.posix.dirname(await ctx.bac.racine(uid));
   const archive = await archiveRecue(q, MIROIR_MAX);
-  if (archive.taille > MIROIR_MAX)
-    throw new HttpError(413, `Fichier trop volumineux (plafond : ${MIROIR_MAX / MIO} Mo).`);
+  if (archive.taille > MIROIR_MAX) throw new HttpError(413, `File too large (cap: ${MIROIR_MAX / MIO} MB).`);
   const donnees = await readFile(archive.chemin);
   const cible = `${P}/skills`;
   const tmp = `${P}/.skills-mirror.tmp`;
@@ -70,9 +63,8 @@ async function miroirSkills(ctx: FilesContext, q: FastifyRequest): Promise<Dict>
     n = await extraireTarBorne(donnees, tmp, { maxTotal: 256 * MIO, maxMembres: 20_000 });
   } catch (e) {
     rmSync(tmp, { recursive: true, force: true });
-    if (e instanceof ArchiveTropGrosse)
-      throw new HttpError(413, "archive trop volumineuse une fois décompressée");
-    if (e instanceof ErreurTar) throw new HttpError(400, "archive invalide");
+    if (e instanceof ArchiveTropGrosse) throw new HttpError(413, "archive too large once decompressed");
+    if (e instanceof ErreurTar) throw new HttpError(400, "invalid archive");
     throw e;
   }
   if (existsSync(cible)) rmSync(cible, { recursive: true, force: true });
@@ -85,16 +77,16 @@ async function miroirSkills(ctx: FilesContext, q: FastifyRequest): Promise<Dict>
 async function importer(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const archive = await archiveRecue(q, IMPORT_MAX_BYTES);
-  if (archive.taille > IMPORT_MAX_BYTES) throw new HttpError(413, "archive trop volumineuse");
+  if (archive.taille > IMPORT_MAX_BYTES) throw new HttpError(413, "archive too large");
   const maxTotal = await quotaOctetsImport(ctx.rappel, uid);
   let meta: Dict;
   try {
-    meta = await creerSnapshot(uid, nomInstantaneImport());
+    meta = await snapshotBeforeImport(uid);
   } catch (e) {
     if (!(e instanceof Error) || e.constructor !== Error) throw e;
     throw new HttpError(
       409,
-      `Import annulé, /work inchangé : instantané préalable impossible : ${e.message}`,
+      `Import canceled, /work unchanged: the snapshot to take first failed: ${e.message}`,
     );
   }
   let res: ExtractResult;
@@ -110,9 +102,9 @@ async function importer(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
     if (e.code === "too_large")
       throw new HttpError(
         413,
-        "archive trop volumineuse une fois décompressée (quota du compte ou nombre de fichiers dépassé)",
+        "archive too large once decompressed (account quota or number of files exceeded)",
       );
-    if (e.code === "bad_archive") throw new HttpError(400, "archive invalide");
+    if (e.code === "bad_archive") throw new HttpError(400, "invalid archive");
     throw agentHttp(e, "Import");
   }
   invalidateSandboxUsage(uid);

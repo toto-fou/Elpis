@@ -10,7 +10,7 @@ import {
   sandboxUsageBytes,
   UPLOAD_TMP_SUFFIX,
 } from "@elpis/sandbox";
-import { base64Strict, estDict, fixedText, HttpError, integerFromText } from "@elpis/common";
+import { base64Strict, estDict, HttpError, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 import { config } from "@elpis/config";
@@ -100,29 +100,10 @@ async function agentFor(ctx: FilesContext, uid: number, label: string): Promise<
 /** Temporary file of an upload by chunks (with or without an upload id). */
 export function uploadTmpRel(relPath: string, uploadId: string): string {
   if (uploadId) {
-    if (!UPLOAD_ID_RE.test(uploadId)) throw new HttpError(400, "upload_id invalide");
+    if (!UPLOAD_ID_RE.test(uploadId)) throw new HttpError(400, "invalid upload_id");
     return `${relPath}.${uploadId}${UPLOAD_TMP_SUFFIX}`;
   }
   return relPath + UPLOAD_TMP_SUFFIX;
-}
-
-/** `_fmt_octets`: "12,4 Go" / "850 Mo" / "42 Ko" / "12 o". */
-export function fmtBytes(n: number): string {
-  const v = Math.max(0, Math.trunc(n));
-  for (const [threshold, unit] of [
-    [1024 ** 3, "Go"],
-    [1024 ** 2, "Mo"],
-    [1024, "Ko"],
-  ] as const)
-    if (v >= threshold)
-      return (
-        fixedText(v / threshold, 1)
-          .replace(".", ",")
-          .replaceAll(",0", "") +
-        " " +
-        unit
-      );
-  return `${v} o`;
 }
 
 /** Body of the 412 (contract of the page). */
@@ -148,37 +129,34 @@ export function saveConflict(
   expectedMtime: number | null,
   expectedSha: string | null,
 ): [number, Dict] | null {
-  if (st.kind === "missing") return [412, conflictDetail(true, null, "Le fichier a été supprimé du disque")];
+  if (st.kind === "missing") return [412, conflictDetail(true, null, "The file was deleted from the disk")];
   if (st.kind === "not_dir")
-    return [409, { code: "not_dir", message: "Un élément du chemin est un fichier, pas un dossier" }];
+    return [409, { code: "not_dir", message: "An item of the path is a file, not a folder" }];
   if (st.kind === "unreadable")
     return [
       412,
-      conflictDetail(false, null, "Fichier illisible : impossible de vérifier qu'il n'a pas changé", {
+      conflictDetail(false, null, "Unreadable file: impossible to check that it has not changed", {
         unreadable: true,
       }),
     ];
-  if (st.kind === "dir") return [409, { code: "is_dir", message: "Un dossier porte ce nom" }];
+  if (st.kind === "dir") return [409, { code: "is_dir", message: "A folder has this name" }];
   if (st.kind === "other")
-    return [
-      409,
-      { code: "not_file", message: "Ce chemin n'est pas un fichier ordinaire (lien ou fichier spécial)" },
-    ];
+    return [409, { code: "not_file", message: "This path is not a regular file (link or special file)" }];
   if (expectedSha !== null) {
     if (st.sha256 === null && !st.readable)
       return [
         412,
-        conflictDetail(false, st, "Fichier illisible : impossible de vérifier qu'il n'a pas changé", {
+        conflictDetail(false, st, "Unreadable file: impossible to check that it has not changed", {
           unreadable: true,
         }),
       ];
     if (st.sha256 === expectedSha) return null;
     if (st.sha256 === null && expectedMtime !== null && Math.abs(st.mtime - expectedMtime) <= SAVE_MTIME_EPS)
       return null;
-    return [412, conflictDetail(false, st, "Le fichier a changé sur le disque")];
+    return [412, conflictDetail(false, st, "The file has changed on the disk")];
   }
   if (Math.abs(st.mtime - (expectedMtime as number)) <= SAVE_MTIME_EPS) return null;
-  return [412, conflictDetail(false, st, "Le fichier a changé sur le disque")];
+  return [412, conflictDetail(false, st, "The file has changed on the disk")];
 }
 
 /** Text of an upload refusal: the message (or the code) of a structured detail. */
@@ -195,8 +173,7 @@ function detailText(d: unknown): string {
 
 /** Content of a received file, 413 beyond `max`. */
 async function readBoundedUpload(f: FichierRecu, max: number): Promise<Buffer> {
-  if (f.taille > max)
-    throw new HttpError(413, `Fichier trop volumineux (plafond : ${Math.floor(max / MIB)} Mo).`);
+  if (f.taille > max) throw new HttpError(413, `File too large (cap: ${Math.floor(max / MIB)} MB).`);
   return readFile(f.chemin);
 }
 
@@ -357,12 +334,12 @@ async function uploadChunk(ctx: FilesContext, q: FastifyRequest): Promise<Dict> 
   const total = p.total;
   const totalSize = p.size;
   if (!relPath || total < 1 || index < 0 || index >= total || totalSize < 0)
-    throw new HttpError(400, "Paramètres chunk invalides");
+    throw new HttpError(400, "Invalid chunk parameters");
   const rel = relEditeur(root, relPath);
   const tmpRel = uploadTmpRel(relPath, p.upload_id);
   const tmp = relEditeur(root, tmpRel);
   const data = q.corpsBrut;
-  if (data.length > UPLOAD_CHUNK_HARD_CAP) throw new HttpError(413, "Chunk trop volumineux");
+  if (data.length > UPLOAD_CHUNK_HARD_CAP) throw new HttpError(413, "Chunk too large");
   const agent = await agentFor(ctx, uid, "Upload (chunk)");
   let received: number;
   if (index === 0) {
@@ -373,7 +350,7 @@ async function uploadChunk(ctx: FilesContext, q: FastifyRequest): Promise<Dict> 
         throw new AgentError("bad_response", "stat without exactly two entries");
       return [first, second] as const;
     });
-    if (e.kind === "dir") throw new HttpError(409, "Un dossier porte déjà ce nom");
+    if (e.kind === "dir") throw new HttpError(409, "A folder already has this name");
     received = await sousVerrouQuota(uid, async () => {
       const cap = await capaciteImport(ctx.rappel, uid, root, false);
       const net = totalSize - (e.kind === "file" ? Number(e.size) : 0);
@@ -381,20 +358,20 @@ async function uploadChunk(ctx: FilesContext, q: FastifyRequest): Promise<Dict> 
       if (cap.limit_bytes !== null && net > cap.limit_bytes)
         throw new HttpError(
           413,
-          `Import trop volumineux (limite ${fmtBytes(cap.limit_bytes)}, ${cap.max_pct} % de la sandbox)`,
+          `Import too large (limit ${Math.floor(cap.limit_bytes / MIB)} MB, ${cap.max_pct}% of the sandbox)`,
         );
       if (!cap.unlimited) {
         if (cap.used_bytes - stale + net > cap.quota_bytes)
-          throw new HttpError(413, `Quota sandbox dépassé (${Math.floor(cap.quota_bytes / MIB)} Mo)`);
+          throw new HttpError(413, `Sandbox quota exceeded (${Math.floor(cap.quota_bytes / MIB)} MB)`);
       } else if (cap.remaining_bytes !== null && net > cap.remaining_bytes)
-        throw new HttpError(413, "Espace disque insuffisant");
+        throw new HttpError(413, "Not enough disk space");
       return appendChunk(agent, uid, tmpRel, data, true);
     });
   } else {
     try {
       received = await appendChunk(agent, uid, tmpRel, data, false);
     } catch (e) {
-      if (e instanceof HttpError && e.statusCode === 404) throw new HttpError(409, "Import interrompu");
+      if (e instanceof HttpError && e.statusCode === 404) throw new HttpError(409, "Import interrupted");
       throw e;
     }
   }
@@ -406,7 +383,7 @@ async function uploadChunk(ctx: FilesContext, q: FastifyRequest): Promise<Dict> 
       if (!(ex instanceof HttpError)) throw ex;
     }
     invalidateSandboxUsage(uid);
-    throw new HttpError(400, "Taille reçue incohérente — import du fichier annulé");
+    throw new HttpError(400, "Inconsistent received size: import of the file canceled");
   }
   if (!isLast) return { ok: true, done: false };
   const [before, st] = await sousVerrouFichier(cheminHote(root, rel), async () => {
@@ -457,7 +434,7 @@ async function precheck(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
       }
     }
   const states = requested.length
-    ? await viaAgent("Pré-contrôle", async () =>
+    ? await viaAgent("Pre-check", async () =>
         statsLots(
           await ctx.bac.agent(uid),
           requested.map(([, r]) => r),
@@ -510,15 +487,15 @@ async function save(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   const announcedLength =
     integerFromText(q.headers["content-length"] ?? "", { trim: false, sign: "none", unbounded: true }) ?? 0;
   if (announcedLength > SAVE_MAX_BYTES * 2)
-    throw new HttpError(413, `Contenu trop volumineux pour l'éditeur (${SAVE_MAX_BYTES / MIB} Mo max)`);
+    throw new HttpError(413, `Content too large for the editor (${SAVE_MAX_BYTES / MIB} MB max)`);
   const data = parseBody(q, schemaCorpsEnregistrement);
   const relPath = data.path;
   const content = data.content;
   let binary: Buffer | null = null;
   if (content === undefined && data.content_b64 !== undefined) {
     binary = base64Strict(data.content_b64);
-    if (binary === null) throw new HttpError(400, "content_b64 invalide");
-    if (binary.length > 8 * MIB) throw new HttpError(413, "contenu binaire trop volumineux (8 Mo max)");
+    if (binary === null) throw new HttpError(400, "invalid content_b64");
+    if (binary.length > 8 * MIB) throw new HttpError(413, "binary content too large (8 MB max)");
   }
   if (!relPath) throw new HttpError(400, "Path required");
   let payload: Buffer;
@@ -526,19 +503,19 @@ async function save(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   else if (content !== undefined) payload = Buffer.from(content, "utf-8");
   else throw new HttpError(400, "Content (string) required");
   if (payload.length > SAVE_MAX_BYTES)
-    throw new HttpError(413, `Contenu trop volumineux pour l'éditeur (${SAVE_MAX_BYTES / MIB} Mo max)`);
+    throw new HttpError(413, `Content too large for the editor (${SAVE_MAX_BYTES / MIB} MB max)`);
   const root = await ctx.bac.racine(uid);
   const rel = relEditeur(root, relPath);
-  const agent = await agentFor(ctx, uid, "Lecture");
+  const agent = await agentFor(ctx, uid, "Read");
   if (binary === null && (await binaireExistant(agent, rel)))
-    throw new HttpError(409, "Fichier binaire : sauvegarde refusée");
+    throw new HttpError(409, "Binary file: saving refused");
   const ifAbsent = data.if_absent === true;
-  const exists = { code: "exists", message: "Un fichier porte déjà ce nom" };
+  const exists = { code: "exists", message: "A file already has this name" };
   const expectedMtime = data.expected_mtime ?? null;
   let expectedSha = data.expected_sha256 ?? null;
   if (expectedSha !== null) {
     if (!SHA_RE.test(expectedSha.toLowerCase()))
-      throw new HttpError(400, "expected_sha256 invalide (64 caractères hexadécimaux)");
+      throw new HttpError(400, "invalid expected_sha256 (64 hexadecimal characters)");
     expectedSha = expectedSha.toLowerCase();
   }
   const source = data.source ?? "editor";
@@ -554,7 +531,7 @@ async function save(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
           if (st.kind === "file")
             condition = st.sha256 ? { ifSha256: st.sha256 } : { ifMtimeNs: st.mtime_ns };
         } else if (st.kind === "dir")
-          throw new HttpError(409, { code: "is_dir", message: "Un dossier porte ce nom" });
+          throw new HttpError(409, { code: "is_dir", message: "A folder has this name" });
         if (ifAbsent) {
           if (st.kind !== "missing") throw new HttpError(409, { ...exists });
           condition = { ifAbsent: true };
@@ -563,7 +540,8 @@ async function save(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
         const netAdded = payload.length - existing;
         if (qMb > 0) {
           const usedBytes = await sandboxUsageBytes(uid, root, { quotaBytes: qMb * MIB });
-          if (usedBytes + netAdded > qMb * MIB) throw new HttpError(413, `Quota sandbox dépassé (${qMb} Mo)`);
+          if (usedBytes + netAdded > qMb * MIB)
+            throw new HttpError(413, `Sandbox quota exceeded (${qMb} MB)`);
         }
         const a = await histAvant(agent, rel, st);
         const t0 = Date.now();
@@ -576,11 +554,11 @@ async function save(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
             const st2 = await etatAgent(agent, rel, DOWNLOAD_SHA_MAX);
             throw new HttpError(
               412,
-              conflictDetail(st2.kind === "missing", st2, "Le fichier a changé sur le disque"),
+              conflictDetail(st2.kind === "missing", st2, "The file has changed on the disk"),
             );
           }
           if (e.code === "exists") throw new HttpError(409, { ...exists });
-          throw agentHttp(e, "Sauvegarde");
+          throw agentHttp(e, "Save");
         }
         bumpSandboxUsage(uid, netAdded);
         const d = (Date.now() - t0) / 1000;
@@ -622,12 +600,12 @@ export function writeRoutes(ctx: FilesContext): DefinitionRoute[] {
         query: { path: textParam().default(""), upload_id: textParam().default("") },
       }).query;
       const uid = uidDe(q);
-      if (!p.path) throw new HttpError(400, "Chemin requis");
+      if (!p.path) throw new HttpError(400, "Path required");
       const root = await ctx.bac.racine(uid);
       const tmpRel = uploadTmpRel(p.path, p.upload_id);
       const tmp = relEditeur(root, tmpRel);
-      const agent = await agentFor(ctx, uid, "Annulation");
-      if ((await statUn(agent, tmp, "Annulation")).kind === "missing")
+      const agent = await agentFor(ctx, uid, "Cancellation");
+      if ((await statUn(agent, tmp, "Cancellation")).kind === "missing")
         return jsonReply(r, { ok: true, removed: false });
       await sandboxDelete(agent, tmpRel);
       invalidateSandboxUsage(uid);
@@ -639,8 +617,8 @@ export function writeRoutes(ctx: FilesContext): DefinitionRoute[] {
       const { path } = parseParams(q, { query: { path: textParam() } }).query;
       const uid = uidDe(q);
       const rel = relEditeur(await ctx.bac.racine(uid), path);
-      const agent = await agentFor(ctx, uid, "Suppression");
-      const e = await statUn(agent, rel, "Suppression");
+      const agent = await agentFor(ctx, uid, "Deletion");
+      const e = await statUn(agent, rel, "Deletion");
       if (e.kind === "missing") throw new HttpError(404, "Not found");
       const isFile = e.kind === "file" && !e.link;
       const before = isFile ? await histAvant(agent, rel, e) : null;
@@ -656,7 +634,7 @@ export function writeRoutes(ctx: FilesContext): DefinitionRoute[] {
       const root = await ctx.bac.racine(uid);
       if (!existsSync(root)) return jsonReply(r, { ok: true, deleted: 0 });
       return orElse500("Clear", async () => {
-        const n = await sandboxClear(await agentFor(ctx, uid, "Vidage sandbox"), uid);
+        const n = await sandboxClear(await agentFor(ctx, uid, "Sandbox emptying"), uid);
         invalidateSandboxUsage(uid);
         return jsonReply(r, { ok: true, deleted: n });
       });
@@ -667,7 +645,7 @@ export function writeRoutes(ctx: FilesContext): DefinitionRoute[] {
       if (!relPath) throw new HttpError(400, "Path required");
       relEditeur(await ctx.bac.racine(uid), relPath);
       return orElse500("Mkdir", async () => {
-        await sandboxMkdir(await agentFor(ctx, uid, "Création dossier"), relPath);
+        await sandboxMkdir(await agentFor(ctx, uid, "Folder creation"), relPath);
         return jsonReply(r, { ok: true });
       });
     }),
@@ -678,11 +656,10 @@ export function writeRoutes(ctx: FilesContext): DefinitionRoute[] {
       const root = await ctx.bac.racine(uid);
       const a = relEditeur(root, oldPath);
       const b = relEditeur(root, newPath);
-      const agent = await agentFor(ctx, uid, "Renommage");
-      if ((await statUn(agent, a, "Renommage")).kind === "missing")
-        throw new HttpError(404, "Source not found");
-      if (b !== a && (await statUn(agent, b, "Renommage")).kind !== "missing")
-        throw new HttpError(409, "Un élément porte déjà ce nom à cet endroit");
+      const agent = await agentFor(ctx, uid, "Rename");
+      if ((await statUn(agent, a, "Rename")).kind === "missing") throw new HttpError(404, "Source not found");
+      if (b !== a && (await statUn(agent, b, "Rename")).kind !== "missing")
+        throw new HttpError(409, "An item already has this name in this place");
       return orElse500("Rename", async () => {
         await sandboxRename(agent, oldPath, newPath);
         await recordMove(uid, a, b);
@@ -692,29 +669,29 @@ export function writeRoutes(ctx: FilesContext): DefinitionRoute[] {
     route("POST", "/api/sandbox/copy", async (q, r) => {
       const uid = uidDe(q);
       const { src: srcRel, dst: dstRel } = parseBody(q, schemaCorpsCopie);
-      if (!srcRel || !dstRel) throw new HttpError(400, "Source et destination requises");
+      if (!srcRel || !dstRel) throw new HttpError(400, "Source and destination required");
       const root = await ctx.bac.racine(uid);
       const src = relEditeur(root, srcRel);
       const dst = relEditeur(root, dstRel);
-      const agent = await agentFor(ctx, uid, "Copie");
-      const e = await statUn(agent, src, "Copie");
-      if (e.kind === "missing") throw new HttpError(404, "Source introuvable");
-      if ((await statUn(agent, dst, "Copie")).kind !== "missing")
-        throw new HttpError(409, "Un élément porte déjà ce nom à cet endroit");
+      const agent = await agentFor(ctx, uid, "Copy");
+      const e = await statUn(agent, src, "Copy");
+      if (e.kind === "missing") throw new HttpError(404, "Source not found");
+      if ((await statUn(agent, dst, "Copy")).kind !== "missing")
+        throw new HttpError(409, "An item already has this name in this place");
       if (!src || dst === src || dst.startsWith(src + "/"))
-        throw new HttpError(400, "Impossible de copier un dossier dans lui-même");
+        throw new HttpError(400, "A folder cannot be copied into itself");
       await sousVerrouQuota(uid, async () => {
         const qMb = await quotaMb(ctx.rappel, uid);
-        const du = await viaAgent("Copie", async () => {
+        const du = await viaAgent("Copy", async () => {
           const r = await agent.fsop("du", { path: src, deadline_s: 30 });
           if (r.bytes === undefined) throw new AgentError("bad_response", "du without a byte count");
           return { bytes: r.bytes, complete: r.complete === true };
         });
         const size = Number(du.bytes);
         if (qMb > 0) {
-          if (!du.complete) throw new HttpError(413, "Arborescence trop grande pour vérifier le quota");
+          if (!du.complete) throw new HttpError(413, "Folder tree too large to check the quota");
           const usedBytes = await sandboxUsageBytes(uid, root, { quotaBytes: qMb * MIB });
-          if (usedBytes + size > qMb * MIB) throw new HttpError(413, `Quota sandbox dépassé (${qMb} Mo)`);
+          if (usedBytes + size > qMb * MIB) throw new HttpError(413, `Sandbox quota exceeded (${qMb} MB)`);
         }
         await sandboxCopy(agent, srcRel, dstRel);
         bumpSandboxUsage(uid, size);

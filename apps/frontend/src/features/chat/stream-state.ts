@@ -75,7 +75,6 @@ export interface RenderState {
   readonly runId: string | null;
   readonly suite: boolean;
   readonly replay: boolean;
-  readonly mode: string;
   readonly image: boolean;
   readonly iteration: { readonly n: number; readonly max: number } | null;
   readonly thinkingInProgress: boolean;
@@ -125,7 +124,6 @@ export function initialState(generation: number, chatId: string | null, replay =
     runId: null,
     suite: false,
     replay,
-    mode: "",
     image: false,
     iteration: null,
     thinkingInProgress: false,
@@ -266,11 +264,9 @@ function modelLoaded(state: RenderState): RenderState {
 function apply(state: RenderState, ev: EvenementFlux): RenderState {
   switch (ev.type) {
     case "mode":
-      return { ...state, mode: ev.text };
+      return state;
     case "iteration":
       return { ...state, iteration: { n: ev.n, max: ev.max } };
-    case "thinking":
-      return { ...state, thinkingInProgress: true, mode: ev.text };
     case "thinking_token":
       return { ...modelLoaded(state), thinkingInProgress: true, thinking: state.thinking + ev.text };
     case "thinking_content":

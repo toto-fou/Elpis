@@ -1,31 +1,31 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-/** tools/version.mts — version unique du produit : `npm run bump -- X.Y.Z` la recopie partout et coupe le CHANGELOG, `--check` vérifie que tout s'accorde, `--align` réaligne sans couper. */
+/** tools/version.mts — the one version of the product: `npm run bump -- X.Y.Z` copies it everywhere and cuts the CHANGELOG, `--check` checks that everything agrees, `--align` aligns again without cutting. */
 import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const RACINE = fileURLToPath(new URL("..", import.meta.url));
-const FORME = /^\d+\.\d+\.\d+$/;
-const NOMBRE = String.raw`(\d+\.\d+\.\d+)`;
-const VERROUS = ["package-lock.json", "services/browser/package-lock.json", "tools/demo/package-lock.json"];
-/** Fichiers hors npm qui portent la version : un seul motif chacun, capture = la version. */
-const TEXTES: readonly (readonly [string, RegExp])[] = [
-  ["pyproject.toml", new RegExp(String.raw`^version = "${NOMBRE}"$`, "m")],
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const VERSION = /^\d+\.\d+\.\d+$/;
+const NUMBER = String.raw`(\d+\.\d+\.\d+)`;
+const LOCKS = ["package-lock.json", "services/browser/package-lock.json", "tools/demo/package-lock.json"];
+/** Files outside npm that carry the version: one pattern each, capture = the version. */
+const TEXT_FILES: readonly (readonly [string, RegExp])[] = [
+  ["pyproject.toml", new RegExp(String.raw`^version = "${NUMBER}"$`, "m")],
 ];
 
 const TYPES = ["added", "changed", "fixed", "removed", "security"] as const;
 
-type Paquet = { version?: string } & Record<string, unknown>;
-type Verrou = { version?: string; packages: Record<string, Paquet> };
+type Package = { version?: string } & Record<string, unknown>;
+type Lock = { version?: string; packages: Record<string, Package> };
 
-const lire = (f: string): string => readFileSync(join(RACINE, f), "utf8");
-const ecrire = (f: string, s: string): void => writeFileSync(join(RACINE, f), s);
+const read = (f: string): string => readFileSync(join(ROOT, f), "utf8");
+const write = (f: string, s: string): void => writeFileSync(join(ROOT, f), s);
 
 /** The package.json files that carry the version: the root and the two projects outside the workspaces; internal packages stay at 0.0.0. */
 const PACKAGE_FILES = ["package.json", "services/browser/package.json", "tools/demo/package.json"];
 
-const normalise = (s: string): string => s.replace(/\r\n/g, "\n");
+const normalize = (s: string): string => s.replace(/\r\n/g, "\n");
 type ChangeType = (typeof TYPES)[number];
 const headingOf = (t: ChangeType): string => `### ${t[0]!.toUpperCase()}${t.slice(1)}`;
 
@@ -36,7 +36,7 @@ function headingIndex(text: string, t: ChangeType): number {
 
 /** Puts each fragment under its `### Type` heading in the section body: in the existing heading, else in its place in the type order. */
 export function assembleChangelog(body: string, fragments: Partial<Record<ChangeType, string[]>>): string {
-  let text = body.trim() ? `\n${normalise(body).trim()}` : "";
+  let text = body.trim() ? `\n${normalize(body).trim()}` : "";
   for (const [n, t] of TYPES.entries()) {
     const bullets = fragments[t];
     if (!bullets?.length) continue;
@@ -73,7 +73,7 @@ export function fragmentProblems(root: string): string[] {
       const where = `changes/${e.name}/${f.name}`;
       if (!f.isFile() || !/^[\w.-]+\.md$/.test(f.name)) out.push(`${where}: not a <slug>.md file`);
       else {
-        const text = normalise(readFileSync(join(dir, e.name, f.name), "utf8")).trim();
+        const text = normalize(readFileSync(join(dir, e.name, f.name), "utf8")).trim();
         if (!text.startsWith("- ")) out.push(`${where}: must start with "- "`);
         else if (/^#/m.test(text)) out.push(`${where}: must not contain a heading line`);
       }
@@ -96,7 +96,7 @@ export function availableFragments(root: string): {
       .filter((n) => n.endsWith(".md"))
       .sort()) {
       files.push(join(folder, f));
-      (byType[t] ??= []).push(normalise(readFileSync(join(folder, f), "utf8")).trim());
+      (byType[t] ??= []).push(normalize(readFileSync(join(folder, f), "utf8")).trim());
     }
   }
   return { files, byType };
@@ -132,120 +132,120 @@ export function internalProblems(root: string): string[] {
       }
     }
   }
-  const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")) as Verrou;
+  const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")) as Lock;
   for (const [k, v] of Object.entries(lock.packages))
     if (k.startsWith("node_modules/@elpis/") && v["link"] !== true)
       out.push(`package-lock.json: ${k} is not a link`);
   return out;
 }
 
-/** `a` > `b` en semver X.Y.Z. */
-function plusRecente(a: string, b: string): boolean {
+/** `a` > `b` in semver X.Y.Z. */
+function isNewer(a: string, b: string): boolean {
   const [x, y] = [a, b].map((v) => v.split(".").map(Number));
   for (let i = 0; i < 3; i++) if (x![i] !== y![i]) return x![i]! > y![i]!;
   return false;
 }
 
-/** Chaque emplacement et la version qu'il porte (`null` : motif introuvable). */
-function releve(): [string, string | null][] {
+/** Each place and the version it carries (`null`: pattern not found). */
+function places(): [string, string | null][] {
   const out: [string, string | null][] = [];
-  for (const f of PACKAGE_FILES) out.push([f, (JSON.parse(lire(f)) as Paquet).version ?? null]);
-  for (const f of VERROUS) {
-    const v = JSON.parse(lire(f)) as Verrou;
+  for (const f of PACKAGE_FILES) out.push([f, (JSON.parse(read(f)) as Package).version ?? null]);
+  for (const f of LOCKS) {
+    const v = JSON.parse(read(f)) as Lock;
     out.push([`${f} (root)`, v.version ?? null], [`${f} packages[""]`, v.packages[""]?.version ?? null]);
   }
-  for (const [f, motif] of TEXTES) out.push([f, motif.exec(lire(f))?.[1] ?? null]);
+  for (const [f, pattern] of TEXT_FILES) out.push([f, pattern.exec(read(f))?.[1] ?? null]);
   return out;
 }
 
 /** Writes `version` at every location: everything is computed and validated before the first file is written. */
-function appliquer(version: string): void {
+function apply(version: string): void {
   const writes: [string, string][] = [];
   for (const f of PACKAGE_FILES) {
-    const s = lire(f);
-    if (!/^(\s*"version": )"[^"]*"/m.test(s)) throw new Error(`${f} : version not found`);
+    const s = read(f);
+    if (!/^(\s*"version": )"[^"]*"/m.test(s)) throw new Error(`${f}: version not found`);
     writes.push([f, s.replace(/^(\s*"version": )"[^"]*"/m, `$1"${version}"`)]);
   }
-  for (const f of VERROUS) {
-    const v = JSON.parse(lire(f)) as Verrou;
+  for (const f of LOCKS) {
+    const v = JSON.parse(read(f)) as Lock;
     if (v.version === undefined || v.packages[""]?.version === undefined)
-      throw new Error(`${f} : version not found`);
+      throw new Error(`${f}: version not found`);
     v.version = version;
     v.packages[""].version = version;
     writes.push([f, JSON.stringify(v, null, 2) + "\n"]);
   }
-  for (const [f, motif] of TEXTES) {
-    const s = lire(f);
-    const m = motif.exec(s);
-    if (!m) throw new Error(`${f} : version not found`);
+  for (const [f, pattern] of TEXT_FILES) {
+    const s = read(f);
+    const m = pattern.exec(s);
+    if (!m) throw new Error(`${f}: version not found`);
     writes.push([f, s.slice(0, m.index) + m[0].replace(m[1]!, version) + s.slice(m.index + m[0].length)]);
   }
-  for (const [f, text] of writes) ecrire(f, text);
+  for (const [f, text] of writes) write(f, text);
 }
 
-/** `--check` : tout égal à la racine, et une section du CHANGELOG pour cette version. */
-function verifier(): number {
-  const attendue = (JSON.parse(lire("package.json")) as Paquet).version ?? "";
-  const ecarts = releve().filter(([, v]) => v !== attendue);
-  for (const [ou, v] of ecarts) console.error(`${ou} : ${v ?? "introuvable"} au lieu de ${attendue}`);
-  const section = new RegExp(String.raw`^## ${attendue.replaceAll(".", "\\.")} — `, "m").test(
-    normalise(lire("CHANGELOG.md")),
+/** `--check`: everything equal to the root, and a CHANGELOG section for this version. */
+function check(): number {
+  const expected = (JSON.parse(read("package.json")) as Package).version ?? "";
+  const gaps = places().filter(([, v]) => v !== expected);
+  for (const [where, v] of gaps) console.error(`${where}: ${v ?? "missing"} instead of ${expected}`);
+  const section = new RegExp(String.raw`^## ${expected.replaceAll(".", "\\.")} — `, "m").test(
+    normalize(read("CHANGELOG.md")),
   );
-  const problemes = [...fragmentProblems(RACINE), ...internalProblems(RACINE)];
-  for (const p of problemes) console.error(p);
-  if (!section) console.error(`CHANGELOG.md : pas de section « ## ${attendue} — »`);
-  if (ecarts.length || !section || problemes.length) return 1;
-  console.log(`version ${attendue} : ${releve().length} emplacements d'accord`);
+  const problems = [...fragmentProblems(ROOT), ...internalProblems(ROOT)];
+  for (const p of problems) console.error(p);
+  if (!section) console.error(`CHANGELOG.md: no section "## ${expected} — "`);
+  if (gaps.length || !section || problems.length) return 1;
+  console.log(`version ${expected}: ${places().length} places agree`);
   return 0;
 }
 
-function principal(args: string[]): number {
-  if (args[0] === "--check") return verifier();
-  const actuelle = (JSON.parse(lire("package.json")) as Paquet).version ?? "";
+function run(args: string[]): number {
+  if (args[0] === "--check") return check();
+  const current = (JSON.parse(read("package.json")) as Package).version ?? "";
   if (args[0] === "--align") {
-    appliquer(actuelle);
-    return verifier();
+    apply(current);
+    return check();
   }
-  const cible = args[0] ?? "";
-  if (!FORME.test(cible)) {
-    console.error("usage : npm run bump -- X.Y.Z [--date AAAA-MM-JJ] [--stable] | --check | --align");
+  const target = args[0] ?? "";
+  if (!VERSION.test(target)) {
+    console.error("usage: npm run bump -- X.Y.Z [--date YYYY-MM-DD] [--stable] | --check | --align");
     return 2;
   }
-  if (!plusRecente(cible, actuelle)) {
-    console.error(`${cible} n'est pas plus récente que ${actuelle}`);
+  if (!isNewer(target, current)) {
+    console.error(`${target} is not newer than ${current}`);
     return 2;
   }
-  if (Number(cible.split(".")[0]) >= 1 && Number(actuelle.split(".")[0]) < 1 && !args.includes("--stable")) {
-    console.error("1.0.0 et au-delà : version stable, décidée par le mainteneur (ajouter --stable)");
+  if (Number(target.split(".")[0]) >= 1 && Number(current.split(".")[0]) < 1 && !args.includes("--stable")) {
+    console.error("1.0.0 and above: stable version, decided by the maintainer (add --stable)");
     return 2;
   }
   const i = args.indexOf("--date");
   const date = i >= 0 ? (args[i + 1] ?? "") : new Date().toISOString().slice(0, 10);
-  const problemes = fragmentProblems(RACINE);
-  if (problemes.length) {
-    for (const p of problemes) console.error(p);
+  const problems = fragmentProblems(ROOT);
+  if (problems.length) {
+    for (const p of problems) console.error(p);
     return 2;
   }
-  const journal = normalise(lire("CHANGELOG.md"));
-  const debut = journal.indexOf("\n## Unreleased\n");
-  const suite = journal.indexOf("\n## ", debut + 1);
-  const end = suite < 0 ? journal.length : suite;
-  const body = debut < 0 ? "" : journal.slice(debut + 15, end);
-  const { files, byType } = availableFragments(RACINE);
-  if (debut < 0 || (!/^(### |- )/m.test(body) && !files.length)) {
+  const changelog = normalize(read("CHANGELOG.md"));
+  const start = changelog.indexOf("\n## Unreleased\n");
+  const following = changelog.indexOf("\n## ", start + 1);
+  const end = following < 0 ? changelog.length : following;
+  const body = start < 0 ? "" : changelog.slice(start + 15, end);
+  const { files, byType } = availableFragments(ROOT);
+  if (start < 0 || (!/^(### |- )/m.test(body) && !files.length)) {
     console.error('CHANGELOG.md: the "## Unreleased" section is empty and `changes/` has no fragment');
     return 2;
   }
-  appliquer(cible);
+  apply(target);
   const released = assembleChangelog(body, byType).replace(/^\s+/, "\n");
-  ecrire(
+  write(
     "CHANGELOG.md",
-    `${journal.slice(0, debut)}\n## Unreleased\n\n## ${cible} — ${date}\n${released}${journal.slice(end)}`,
+    `${changelog.slice(0, start)}\n## Unreleased\n\n## ${target} — ${date}\n${released}${changelog.slice(end)}`,
   );
   for (const f of files) rmSync(f);
-  return verifier();
+  return check();
 }
 
 // `import.meta.main` exists from Node 24.2 on: compare the file with the script otherwise.
 if (import.meta.main ?? import.meta.filename === realpathSync(process.argv[1]!))
-  process.exitCode = principal(process.argv.slice(2));
+  process.exitCode = run(process.argv.slice(2));

@@ -57,7 +57,7 @@ export class InvalidPair extends Error {
 
 /** Refus d'un serveur perso `stdio` à l'enregistrement, montré à l'utilisateur sans détail interne. */
 export const STDIO_REFUSE =
-  "Serveur MCP de type commande locale : non pris en charge. Utilisez une adresse HTTP (streamable) ou SSE.";
+  "MCP server of the local command type: not supported. Use an HTTP (streamable) or SSE address.";
 
 /** Un serveur perso `stdio` (commande lancée sur l'hôte) a été présenté à l'enregistrement : refusé à tous, administrateurs compris (400 côté routes). */
 export class StdioRefused extends Error {
@@ -172,7 +172,7 @@ function pairesEnDict(pairs: readonly Paire[], kind: string): Record<string, str
       if (!signales.has(`${kind}\u0000${p.name}`)) {
         signales.add(`${kind}\u0000${p.name}`);
         journalDe("mcp").warn(
-          `${kind} : nom enregistré refusé par la validation, paire ignorée : ${JSON.stringify(p.name)}`,
+          `${kind}: saved name refused by the validation, pair ignored: ${JSON.stringify(p.name)}`,
         );
       }
       continue;
@@ -285,11 +285,11 @@ export async function secretsPartage(
 }
 
 const MOTIFS: Readonly<Record<MotifSecretMcp, string>> = {
-  undecryptable: "illisible avec la clé actuelle du coffre",
-  key_unavailable: "inaccessible (clé du coffre indisponible)",
-  missing: "absent du coffre",
-  refused: "refusé par sa politique (routines, sous-agents)",
-  not_migrated: "resté hors du coffre à la migration",
+  undecryptable: "unreadable with the vault's current key",
+  key_unavailable: "not reachable (vault key unavailable)",
+  missing: "missing from the vault",
+  refused: "refused by its policy (routines, subagents)",
+  not_migrated: "left out of the vault by the migration",
 };
 
 /** A legacy secret field or flag still filled: non-empty text, an object with keys; absent and `null` hold nothing; a form no version wrote counts as filled, so the server stays unconnected. */
@@ -318,7 +318,7 @@ export function signalerServeurIgnore(nom: string | number | undefined, motif: M
   if (vu !== undefined && t - vu < RAPPEL_IGNORE_MS) return;
   if (ignores.size >= 1000) ignores.clear();
   ignores.set(cle, t);
-  journalDe("mcp").warn(`serveur MCP ${libelle} ignoré : secret ${MOTIFS[motif]}`);
+  journalDe("mcp").warn(`MCP server ${libelle} ignored: secret ${MOTIFS[motif]}`);
 }
 
 // ── Reprise des champs d'avant le coffre (Fernet, clair) ─────────────────────
@@ -937,7 +937,7 @@ export async function personalUrlBlockReason(u: string): Promise<string | null> 
   const vu = verdicts.get(u);
   if (vu !== undefined && maintenant - vu[0] < 60) return vu[1];
   const garde = gardeUrlBranchee();
-  if (garde === null) return "garde SSRF non branchée";
+  if (garde === null) return "SSRF guard not wired";
   let why: string | null;
   try {
     why = await garde(u, ["http", "https"]);
@@ -946,7 +946,7 @@ export async function personalUrlBlockReason(u: string): Promise<string | null> 
       "[mcp] a personal server address could not be read, the entry is refused",
       new Error(e instanceof Error ? e.name : "unreadable"),
     );
-    why = "adresse illisible";
+    why = "unreadable address";
   }
   if (verdicts.size > 512) verdicts.clear();
   verdicts.set(u, [maintenant, why]);
@@ -1097,9 +1097,8 @@ export async function mergePersonalMcp(
         const why = await personalUrlBlockReason(url);
         if (why)
           throw new UrlNotAllowed(
-            `Adresse de serveur MCP refusée (${why}) : les adresses ` +
-              "internes (machine locale, réseau privé) sont réservées " +
-              "aux serveurs publiés par un administrateur.",
+            `MCP server address refused (${why}): internal addresses (local machine, private network) are ` +
+              "reserved for the servers published by an administrator.",
           );
       }
     }
@@ -1200,7 +1199,7 @@ export function clientBuiltinRef(raw: unknown): McpConfig | null {
   const name = textOf(raw["name"]);
   const cfg: McpConfig = {
     type: "stdio",
-    name: prefixe(name || "Outils Locaux", 120),
+    name: prefixe(name || "Local tools", 120),
     command: BUILTIN_SENTINEL,
   };
   const cats = raw["filter_categories"];

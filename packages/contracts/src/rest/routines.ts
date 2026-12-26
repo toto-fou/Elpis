@@ -101,6 +101,27 @@ export const routineRunSchema = z.object({
   files: z.array(z.unknown()),
 });
 export type RoutineRun = z.infer<typeof routineRunSchema>;
+/** Why the server did not start a routine, or ended its run: first line of `error`, sometimes followed by a technical detail. */
+export const ROUTINE_RUN_REASONS = [
+  "account_not_found",
+  "account_recheck",
+  "account_suspended",
+  "already_active",
+  "chain_depth",
+  "deleted",
+  "disabled",
+  "engine_not_allowed",
+  "engine_unavailable",
+  "engine_unreachable",
+  "interrupted",
+  "no_slot",
+  "not_allowed",
+  "process_stopped",
+  "settings_unreadable",
+  "slot_timeout",
+  "stopped_by_server",
+] as const;
+export type RoutineRunReason = (typeof ROUTINE_RUN_REASONS)[number];
 export const routineRunsResponseSchema = z.object({ items: z.array(routineRunSchema) });
 /** `stopping` true: stop requested; false: the run was no longer active (`status` says why). */
 export const runStopSchema = z.union([

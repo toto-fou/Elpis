@@ -39,4 +39,5 @@ export * from "./coffre-git";
 export * from "./portee-git";
 export * from "./connexion-entreprise";
 export * from "./retrait-remote-code";
+export * from "./untitled-chats";
 export * from "./migrations-db";

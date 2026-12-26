@@ -50,13 +50,13 @@ export async function cancelEngineStream(uid: number, chatId: string): Promise<v
       },
     );
   } catch (e) {
-    log.debug(`[chat_cancel] arrêt moteur indisponible : ${String(e).slice(0, 120)}`);
+    log.debug(`[chat_cancel] engine stop unavailable: ${String(e).slice(0, 120)}`);
   }
 }
 
 // ── File du worker et drain vers le client ─────────────────────────────────────
 
-export const DELAI = Symbol("délai");
+export const DELAI = Symbol("timeout");
 
 /** `asyncio.Queue(maxsize)` : `put` attend une place, `get` attend un élément (borné par un délai ou un abandon). */
 export class FileEvenements {
@@ -234,7 +234,7 @@ export function startLoadWatch(
       await watchLoad(model, "", surPas, { timeoutS: 600.0, signal: arret.signal });
       if (!arret.signal.aborted) await onEvent({ type: "queue_cleared" });
     } catch (e) {
-      log.debug(`[queue_status] suivi de chargement abandonné : ${String(e).slice(0, 150)}`);
+      log.debug(`[queue_status] load tracking abandoned: ${String(e).slice(0, 150)}`);
     } finally {
       if (suivis.get(cle) === arret) suivis.delete(cle);
     }

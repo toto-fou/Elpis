@@ -163,11 +163,11 @@ export function drawnRun(
   document: WordFile,
   option: Fields,
   alt: string,
-  { width, name, plot, notes }: { width: number; name: string } & Drawer,
+  { width, name, plot, language, notes }: { width: number; name: string } & Drawer,
 ): XmlElement | null {
   const { theme } = document;
   const size = { width, height: width * 0.56 };
-  const marks = marksIn(size, option, { name, theme, plot, notes, scale: DRAWING_UNIT });
+  const marks = marksIn(size, option, { name, theme, plot, language, notes, scale: DRAWING_UNIT });
   if (marks.length === 0) return null;
   const [top, bottom] = reach(marks, theme.bodyFont);
   const frame = { x: 0, y: 0, width, height: bottom - top + 4 };

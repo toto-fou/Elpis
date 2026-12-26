@@ -7,6 +7,7 @@ import type { BetaFeature, ResumeJob, Secret } from "@elpis/contracts";
 import { serverNowSeconds } from "../../../platform/clock";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
+import { chatTitle } from "../../../utils/chat-title";
 import type { RoutinesSurface } from "../../routines/routines";
 import { scopeText, secretSummary } from "../../secrets/format";
 import { filterRail } from "../../settings/rail.ts";
@@ -274,7 +275,10 @@ export function createCommands(
         question: t("chat:composer.slash.jobs.ask_all", { count: here.length }),
         run: () => c.jobsStopChat(),
       });
-    return [...rows, ...elsewhere.map((j) => row(j, t("chat:composer.slash.jobs.elsewhere"), j.chat_title))];
+    return [
+      ...rows,
+      ...elsewhere.map((j) => row(j, t("chat:composer.slash.jobs.elsewhere"), chatTitle(j.chat_title))),
+    ];
   }
 
   /** Pages of Settings and their sections; memory and usage have their own command. */

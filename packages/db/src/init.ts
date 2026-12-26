@@ -40,10 +40,11 @@ export function migrationRegistry(ts: readonly string[] = MIGRATIONS_TS): string
   const last = MIGRATIONS_PYTHON[MIGRATIONS_PYTHON.length - 1] ?? "";
   let previous = last;
   for (const n of ts) {
-    if (!/^\d{4}_[a-z0-9_]+$/u.test(n) || n <= previous) throw new Error(`migration TS mal numérotée : ${n}`);
+    if (!/^\d{4}_[a-z0-9_]+$/u.test(n) || n <= previous)
+      throw new Error(`TS migration with a wrong number: ${n}`);
     previous = n;
   }
-  if (new Set(names).size !== names.length) throw new Error("nom de migration en double");
+  if (new Set(names).size !== names.length) throw new Error("duplicate migration name");
   return names;
 }
 
@@ -64,7 +65,7 @@ async function legacyAx(x: Executeur): Promise<string[]> {
   const shapes: string[] = [];
   if ((await sql("ax_nodes")).includes("selector_json")) shapes.push("ax_nodes v1 (selector_json)");
   const credentials = await sql("ax_credentials");
-  if (credentials && !credentials.includes("owner")) shapes.push("ax_credentials sans owner");
+  if (credentials && !credentials.includes("owner")) shapes.push("ax_credentials without owner");
   return shapes;
 }
 
@@ -103,7 +104,7 @@ export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitRep
   const ctx: ContexteMigration = { coffre: o.ports?.coffre ?? null, fernet: o.ports?.fernet ?? null };
   const implementations = new Map((o.migrations ?? []).map((m) => [m.name, m]));
   for (const name of implementations.keys())
-    if (!MIGRATIONS_TS.includes(name)) throw new Error(`migration hors du registre : ${name}`);
+    if (!MIGRATIONS_TS.includes(name)) throw new Error(`migration outside the registry: ${name}`);
   migrationRegistry();
   return base.ecriture(async (x) => {
     const isNew = await isFresh(x);
@@ -112,15 +113,15 @@ export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitRep
       const missing = MIGRATIONS_PYTHON.filter((n) => !done.has(n));
       if (missing.length) {
         throw new OutdatedDbError(
-          `base antérieure à la version Python finale (migrations absentes : ${missing.join(", ")}) : ` +
-            "démarrer une fois la dernière version Python d'Elpis pour la mettre à jour, puis relancer Elpis",
+          `database older than the final Python version (migrations missing: ${missing.join(", ")}): start ` +
+            "the last Python version of Elpis once to update it, then start Elpis again",
         );
       }
       const ax = await legacyAx(x);
       if (ax.length) {
         throw new OutdatedDbError(
-          `base antérieure à la version Python finale (tables AX de forme ancienne : ${ax.join(", ")}) : ` +
-            "démarrer une fois la dernière version Python d'Elpis pour la mettre à jour, puis relancer Elpis",
+          `database older than the final Python version (AX tables in their old form: ${ax.join(", ")}): ` +
+            "start the last Python version of Elpis once to update it, then start Elpis again",
         );
       }
     }
@@ -148,7 +149,7 @@ export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitRep
       avertissements: [
         ...schema.avertissements,
         ...schema.impossibles.map(
-          (c) => `${c} manque et ne peut pas être ajoutée (clé, unicité ou NOT NULL sans défaut)`,
+          (c) => `${c} is missing and cannot be added (key, uniqueness or NOT NULL without a default)`,
         ),
       ],
       colonnesAjoutees: schema.ajoutees,
@@ -161,7 +162,7 @@ export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitRep
       if (m === undefined) {
         report.differees.push({
           name,
-          message: "laissée à main (implémentation absente de ce process)",
+          message: "left to main (implementation absent from this process)",
         });
         break;
       }
@@ -180,8 +181,8 @@ export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitRep
       }
       report.appliquees.push(name);
       for (const t of m.tables) if (!report.aCompacter.includes(t)) report.aCompacter.push(t);
-      report.infos.push(...(notes?.infos ?? []).map((n) => `migration ${name} : ${n}`));
-      report.avertissements.push(...(notes?.avertissements ?? []).map((n) => `migration ${name} : ${n}`));
+      report.infos.push(...(notes?.infos ?? []).map((n) => `migration ${name}: ${n}`));
+      report.avertissements.push(...(notes?.avertissements ?? []).map((n) => `migration ${name}: ${n}`));
     }
     return report;
   });
@@ -223,7 +224,8 @@ export function describeLocation(r: {
 /** `db_info` : moteur, version, emplacement, taille, migrations, pool. */
 export async function dbInfo(base: Base, options: DbInfoOptions): Promise<DbInfo> {
   const sqlitePath = options.cheminSqlite;
-  if (base.dialecte === "sqlite" && !sqlitePath) throw new Error("infoBase : cheminSqlite requis en SQLite");
+  if (base.dialecte === "sqlite" && !sqlitePath)
+    throw new Error("infoBase: cheminSqlite required with SQLite");
   let version: string;
   try {
     version =
@@ -315,7 +317,7 @@ export async function deleteWithoutTrace(
 export async function compactAfterMigrations(base: Base, tables: readonly string[]): Promise<boolean> {
   if (base.dialecte !== "sqlite") {
     for (const t of tables) {
-      if (!/^[a-z_][a-z0-9_]*$/u.test(t)) throw new Error(`nom de table invalide : ${t}`);
+      if (!/^[a-z_][a-z0-9_]*$/u.test(t)) throw new Error(`invalid table name: ${t}`);
       await base.exec(`VACUUM FULL ${t}`);
     }
     return true;

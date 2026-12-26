@@ -2,6 +2,7 @@
 /** apps/core/src/llm/profils.ts — profil de chaque type de moteur déclaré (llama.cpp, vLLM, SGLang, générique) : adresses, capacités, métriques, drapeaux de lancement, dialecte ; aucune détection, le type déclaré fait foi. */
 import { llamaEngineType } from "@elpis/config";
 import { estDict } from "@elpis/common";
+import type { TextKey } from "@elpis/i18n";
 
 export type TypeMoteur = "llamacpp" | "vllm" | "sglang" | "generic";
 
@@ -75,12 +76,12 @@ interface MetriquesMoteur {
   readonly statutDesactivees: number | null;
 }
 
-/** Conseil de lancement quand une capacité manque (option exacte du moteur) ; `null` = rien à conseiller. */
+/** Advice on the start-up options when a capability is missing (text with the exact option, or the option itself); `null` = nothing to advise. */
 interface DrapeauxMoteur {
-  readonly metriques: string | null;
-  readonly jetonsEnCache: string | null;
-  readonly reflexion: string | null;
-  readonly outils: string | null;
+  readonly metriques: TextKey | null;
+  readonly jetonsEnCache: TextKey | null;
+  readonly reflexion: TextKey | null;
+  readonly outils: TextKey | null;
   readonly cle: string | null;
   readonly concurrence: string | null;
 }
@@ -237,7 +238,7 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       statutDesactivees: 501,
     },
     drapeaux: {
-      metriques: "ajoutez --metrics",
+      metriques: "server:engine_option.llamacpp.metrics",
       jetonsEnCache: null,
       reflexion: null,
       outils: null,
@@ -290,11 +291,10 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       statutDesactivees: 404,
     },
     drapeaux: {
-      metriques: "retirez --disable-log-stats",
-      jetonsEnCache: "ajoutez --enable-prompt-tokens-details",
-      reflexion: "ajoutez --reasoning-parser <nom> (qwen3, deepseek_r1, openai_gptoss…)",
-      outils:
-        "ajoutez --enable-auto-tool-choice --tool-call-parser <nom> (hermes, llama3_json, qwen3_coder…)",
+      metriques: "server:engine_option.vllm.metrics",
+      jetonsEnCache: "server:engine_option.vllm.cached_tokens",
+      reflexion: "server:engine_option.vllm.reasoning",
+      outils: "server:engine_option.vllm.tools",
       cle: "--api-key",
       concurrence: "--max-num-seqs",
     },
@@ -348,11 +348,10 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       etiquetteReplique: "dp_rank",
     },
     drapeaux: {
-      metriques: "ajoutez --enable-metrics",
-      jetonsEnCache: "ajoutez --enable-cache-report",
-      reflexion: "ajoutez --reasoning-parser <nom> (qwen3, deepseek-r1, gpt-oss…)",
-      outils:
-        "ajoutez --tool-call-parser <nom> (qwen25 pour Qwen3, qwen3_coder pour Qwen3-Coder, glm45, kimi_k2…)",
+      metriques: "server:engine_option.sglang.metrics",
+      jetonsEnCache: "server:engine_option.sglang.cached_tokens",
+      reflexion: "server:engine_option.sglang.reasoning",
+      outils: "server:engine_option.sglang.tools",
       cle: "--api-key",
       concurrence: "--max-running-requests",
     },

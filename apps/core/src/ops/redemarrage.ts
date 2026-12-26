@@ -4,6 +4,8 @@ import { setTimeout as attendre } from "node:timers/promises";
 
 import { bestEffort, estErreurAnnulation, warnThrottled, trimEndChars } from "@elpis/common";
 
+import type { RestartReason } from "@elpis/contracts";
+
 import type { PortCycleVie } from "../admin/securite";
 import type { CycleDeVie } from "../cycle";
 import { DELAI_ARRET_MS } from "../cycle";
@@ -68,12 +70,13 @@ export function planifierRechargement(
     .then((n) => {
       if (n)
         journal.warn(
-          `[reload] ${n} génération(s) en cours : le redémarrage attend leur fin (plafond ${gracefulDrainSeconds()} s), les requêtes restent servies jusque-là.`,
+          `[reload] ${n} generation(s) running: the restart waits for them to finish (cap ` +
+            `${gracefulDrainSeconds()} s), requests stay served until then.`,
         );
     })
-    .catch((e: unknown) => journal.warn({ err: e }, "[reload] générations en cours illisibles"));
+    .catch((e: unknown) => journal.warn({ err: e }, "[reload] running generations unreadable"));
   if (minuterie !== undefined) {
-    journal.info("[reload] rechargement déjà planifié");
+    journal.info("[reload] reload already scheduled");
     return;
   }
   const locales = options.locales ?? activeGenerations;
@@ -100,13 +103,13 @@ export function planifierRechargement(
     }
     minuterie = undefined;
     if (!cycle.demanderRedemarrage())
-      journal.error("[reload] rechargement impossible (arrêt déjà en cours ou non branché)");
+      journal.error("[reload] reload impossible (stop already in progress or not wired)");
   };
   const t = setTimeout(
     () =>
       void drainer().catch((e: unknown) => {
         minuterie = undefined;
-        journal.error({ err: e }, "[reload] rechargement abandonné");
+        journal.error({ err: e }, "[reload] reload abandoned");
       }),
     delaiMs,
   );
@@ -181,13 +184,12 @@ interface DependancesRedemarrage {
 /** `_reloader` (page Base) et `_restart_app` (HTTPS) : bannière `restart`, `restart-self` de main depuis l'admin, puis rechargement de soi ; rend faux si main n'a pas accusé. */
 export async function redemarrerMainPuisSoi(
   dep: DependancesRedemarrage,
-  message: string,
-  etiquette: string,
+  reason: RestartReason,
 ): Promise<boolean> {
   try {
-    await dep.diffuserPartout({ type: "restart", message, started_at: Date.now() / 1000 });
+    await dep.diffuserPartout({ type: "restart", reason, started_at: Date.now() / 1000 });
   } catch (e) {
-    dep.journal.warn({ err: e }, `[${etiquette}] annonce du redémarrage impossible`);
+    dep.journal.warn({ err: e }, `[${reason}] restart not announced`);
   }
   let mainOk = true;
   if (dep.jetonMain) {
@@ -195,10 +197,10 @@ export async function redemarrerMainPuisSoi(
       const r = await appelerRestartSelf(urlMainInterneBrute(), dep.jetonMain(), { fetch: dep.fetch });
       mainOk = r.statut === 200;
       if (!mainOk)
-        dep.journal.warn(`[${etiquette}] main restart-self returned ${r.statut}: ${r.texte.slice(0, 200)}`);
+        dep.journal.warn(`[${reason}] main restart-self returned ${r.statut}: ${r.texte.slice(0, 200)}`);
     } catch (e) {
       mainOk = false;
-      dep.journal.warn(`[${etiquette}] redémarrage de main impossible : ${messageErreurReseau(e)}`);
+      dep.journal.warn(`[${reason}] main not restarted: ${messageErreurReseau(e)}`);
     }
   }
   planifierRechargement(dep.cycle, dep.journal, DELAI_RECHARGEMENT_MS, dep.generations);

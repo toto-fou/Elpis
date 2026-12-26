@@ -209,10 +209,10 @@ export function exigerJetonService(
   jeton: string,
   dep: Pick<DependancesAuth, "signalerRefus"> = {},
 ): void {
-  if (!jeton) throw new HttpError(503, "aucun jeton de service configuré");
+  if (!jeton) throw new HttpError(503, "no service token configured");
   if (!bearerAccepte(requete, jeton)) {
     signalerRefus(dep, requete, "service", { reason: "bad_token" });
-    throw new HttpError(401, "jeton de service requis", { "WWW-Authenticate": "Bearer" });
+    throw new HttpError(401, "service token required", { "WWW-Authenticate": "Bearer" });
   }
 }
 
@@ -224,15 +224,15 @@ export function exigerJetonInterne(
 ): void {
   if (!estLocalDirect(requete.socket.remoteAddress, requete.headers)) {
     requete.log.warn(
-      `[interne] ${requete.method} ${chemin(requete)} refusée depuis ${String(requete.socket.remoteAddress)}`,
+      `[internal] ${requete.method} ${chemin(requete)} refused from ${String(requete.socket.remoteAddress)}`,
     );
     signalerRefus(dep, requete, "internal", { reason: "not_loopback" });
     throw new HttpError(403, "Endpoint restricted to loopback");
   }
-  if (!jeton) throw new HttpError(503, "aucun jeton interne configuré");
+  if (!jeton) throw new HttpError(503, "no internal token configured");
   if (!bearerAccepte(requete, jeton)) {
     signalerRefus(dep, requete, "internal", { reason: "bad_token" });
-    throw new HttpError(401, "jeton interne requis", { "WWW-Authenticate": "Bearer" });
+    throw new HttpError(401, "internal token required", { "WWW-Authenticate": "Bearer" });
   }
 }
 
@@ -253,7 +253,7 @@ export function creerGardes(
     },
     loopback: async (r) => {
       if (!estLocalDirect(r.socket.remoteAddress, r.headers)) {
-        r.log.warn(`[loopback] ${r.method} ${chemin(r)} refusée depuis ${String(r.socket.remoteAddress)}`);
+        r.log.warn(`[loopback] ${r.method} ${chemin(r)} refused from ${String(r.socket.remoteAddress)}`);
         signalerRefus(dep, r, "loopback");
         throw new HttpError(403, "Endpoint restricted to loopback");
       }

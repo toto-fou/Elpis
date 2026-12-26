@@ -44,37 +44,39 @@ function controlerCa(f: Fournisseur, nom: string, maintenantMs: number, l: Ligne
       const fin = new X509Certificate(b).validToDate.getTime();
       if (Number.isNaN(fin)) throw new Error("date");
       if (fin <= maintenantMs) {
-        l.push({ niveau: "warn", texte: `${nom} : NON (autorité de certification expirée le ${jour(fin)})` });
+        l.push({ niveau: "warn", texte: `${nom}: NO (certificate authority expired on ${jour(fin)})` });
         return;
       }
       plusProche = plusProche === null ? fin : Math.min(plusProche, fin);
     } catch {
-      l.push({ niveau: "warn", texte: `${nom} : NON (autorité de certification illisible)` });
+      l.push({ niveau: "warn", texte: `${nom}: NO (certificate authority unreadable)` });
       return;
     }
   }
   if (blocs.length === 0) {
-    l.push({ niveau: "warn", texte: `${nom} : NON (autorité de certification illisible)` });
+    l.push({ niveau: "warn", texte: `${nom}: NO (certificate authority unreadable)` });
     return;
   }
   if (plusProche !== null && plusProche - maintenantMs < JOURS_ALERTE * 86_400_000)
-    l.push({ niveau: "warn", texte: `${nom} : autorité de certification expire le ${jour(plusProche)}` });
+    l.push({ niveau: "warn", texte: `${nom}: certificate authority expires on ${jour(plusProche)}` });
 }
 
 /** Information : rôles et groupes gérés par le fournisseur ; avertissement si des groupes d'administrateurs sont ignorés faute de second facteur, ou si aucun administrateur ne peut le prouver. */
 function controlerDroits(f: Fournisseur, nom: string, l: LigneDiagnostic[]): void {
-  const gere = [f.roles.enabled ? "rôles" : "", f.group_map.enabled ? "groupes" : ""].filter(Boolean);
+  const gere = [f.roles.enabled ? "roles" : "", f.group_map.enabled ? "groups" : ""].filter(Boolean);
   if (gere.length > 0)
-    l.push({ niveau: "info", texte: `${nom} : ${gere.join(" et ")} gérés par le fournisseur` });
+    l.push({ niveau: "info", texte: `${nom}: ${gere.join(" and ")} managed by the provider` });
   if (f.roles.enabled && f.roles.admin_groups.length > 0 && !adminAdmis(f))
     l.push({
       niveau: "warn",
-      texte: `${nom} : NON (groupes d'administrateurs ignorés : aucun second facteur demandé en amr ni déclaré en acr)`,
+      texte: `${nom}: NO (administrator groups ignored: no second factor asked in amr nor declared in acr)`,
     });
   else if (f.roles.enabled && f.roles.admin_groups.length > 0 && adminsToujoursRefuses(f))
     l.push({
       niveau: "warn",
-      texte: `${nom} : NON (administrateurs toujours refusés : aucun niveau exigé en acr n'est déclaré comme second facteur, et aucune méthode forte n'est exigée en amr)`,
+      texte:
+        `${nom}: NO (administrators always refused: no level required in acr is declared as a second ` +
+        "factor, and no strong method is required in amr)",
     });
 }
 
@@ -84,42 +86,44 @@ export async function diagnostiquerAuth(base: Base, o: OptionsDoctorAuth = {}): 
   const l: LigneDiagnostic[] = [];
   const r = lireReglagesAuth();
   if (r.providers.length + r.invalides.length === 0) {
-    l.push({ niveau: "info", texte: "SSO OpenID Connect : aucun fournisseur, connexion locale seule" });
+    l.push({ niveau: "info", texte: "OpenID Connect SSO: no provider, local sign-in only" });
     return l;
   }
   if (r.local.mode === "admins")
     l.push({
       niveau: "info",
-      texte: "SSO OpenID Connect : mot de passe local réservé aux administrateurs",
+      texte: "OpenID Connect SSO: local password reserved for administrators",
     });
   const securise = connexionSecurisee(sessionCookieAttrs().https_only);
   for (const i of r.invalides)
     l.push({
       niveau: i.enabled ? "warn" : "info",
-      texte: `SSO OpenID Connect ${identifiantAffichable(i.id)} : ${i.enabled ? "NON (" : "("}réglages illisibles${i.enabled ? ")" : ", éteint)"}`,
+      texte:
+        `OpenID Connect SSO ${identifiantAffichable(i.id)}: ${i.enabled ? "NO (" : "("}settings ` +
+        `unreadable${i.enabled ? ")" : ", off)"}`,
     });
   for (const f of r.providers) {
     const nom = `SSO OpenID Connect ${f.id} (${hoteDe(f)})`;
     controlerCa(f, nom, t * 1000, l);
     if (!f.enabled) {
-      l.push({ niveau: "info", texte: `${nom} : éteint` });
+      l.push({ niveau: "info", texte: `${nom}: off` });
       continue;
     }
     if (o.secretLisible === false) {
       l.push({
         niveau: "info",
-        texte: `${nom} : secret non vérifiable par ce compte (doctor sous le compte des services, ou avec sudo)`,
+        texte: `${nom}: secret that this account cannot check (run doctor as the services' account, or with sudo)`,
       });
       continue;
     }
     try {
       const e = await etatFournisseur(base, f, r.public_url, securise);
       if (e.ecart === null) {
-        l.push({ niveau: "ok", texte: `${nom} : actif` });
+        l.push({ niveau: "ok", texte: `${nom}: active` });
         controlerDroits(f, nom, l);
-      } else l.push({ niveau: "warn", texte: `${nom} : NON (activé mais inopérant : ${e.ecart})` });
+      } else l.push({ niveau: "warn", texte: `${nom}: NO (on but not working: ${e.ecart})` });
     } catch {
-      l.push({ niveau: "warn", texte: `${nom} : NON (état illisible : base ou coffre injoignable)` });
+      l.push({ niveau: "warn", texte: `${nom}: NO (state unreadable: database or vault unreachable)` });
     }
   }
   try {
@@ -127,12 +131,12 @@ export async function diagnostiquerAuth(base: Base, o: OptionsDoctorAuth = {}): 
       l.push({
         niveau: "warn",
         texte:
-          "SSO OpenID Connect : NON (aucun administrateur actif à mot de passe local, plus d'accès de secours)",
+          "OpenID Connect SSO: NO (no active administrator with a local password, no emergency access left)",
       });
   } catch {
     l.push({
       niveau: "warn",
-      texte: "SSO OpenID Connect : NON (administrateurs locaux illisibles : base injoignable)",
+      texte: "OpenID Connect SSO: NO (local administrators unreadable: database unreachable)",
     });
   }
   return l;

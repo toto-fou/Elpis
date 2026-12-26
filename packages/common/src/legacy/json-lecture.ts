@@ -516,7 +516,7 @@ function lireValeurs(texte: string): unknown {
 function analyserNatif(t: string): unknown {
   let i = 0;
   const echec = (): never => {
-    throw new SyntaxError(`JSON invalide à la position ${i}`);
+    throw new SyntaxError(`invalid JSON at position ${i}`);
   };
   const blancs = (): void => {
     while (t[i] === " " || t[i] === "\t" || t[i] === "\n" || t[i] === "\r") i++;
@@ -669,7 +669,7 @@ export function pyJsonLoads(texte: string, options: { mode?: ModeJsonLoads } = {
 function nombrePy(valeur: number, source: string): unknown {
   if (/[.eE]/.test(source))
     return Number.isInteger(valeur) || !Number.isFinite(valeur) ? new FlottantPy(valeur) : valeur;
-  if (source.replace("-", "").length > 4300) throw new RangeError("entier de plus de 4300 chiffres");
+  if (source.replace("-", "").length > 4300) throw new RangeError("integer over 4300 digits");
   return Number.isSafeInteger(valeur) ? valeur + 0 : BigInt(source);
 }
 
@@ -678,7 +678,7 @@ export function chargerJsonPy(texte: string): unknown {
   try {
     return JSON.parse(texte, (_cle: string, valeur: unknown, contexte?: { source?: string }) => {
       if (typeof valeur !== "number") return valeur;
-      if (contexte?.source === undefined) throw new RangeError("texte source indisponible");
+      if (contexte?.source === undefined) throw new RangeError("source text unavailable");
       return nombrePy(valeur, contexte.source);
     }) as unknown;
   } catch {

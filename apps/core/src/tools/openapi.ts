@@ -69,7 +69,7 @@ export function familyCfg(family: string): McpConfig | null {
   try {
     entree = load().entryForFamily(family);
   } catch (e) {
-    log.warn({ err: e }, "manifeste illisible");
+    log.warn({ err: e }, "manifest unreadable");
     return null;
   }
   if (entree === null || entree.role !== ROLE_TOOLHOST) return null;
@@ -97,7 +97,7 @@ export async function familyTools(family: string, pool: PoolOutils = poolMcp): P
   try {
     [, brut] = await pool.getOrConnect(cfg, resolveMcpClient);
   } catch (e) {
-    log.warn({ err: e }, `service d'outils injoignable pour ${family}`);
+    log.warn({ err: e }, `tool service unreachable for ${family}`);
     throw new FamilyUnavailable(family);
   }
   const outils = filtrerFamille(family, readToolDescriptors(brut, family), cfg).sort((a, b) =>
@@ -289,11 +289,11 @@ export function validationErrors(outil: ToolDescriptor, args: unknown): { path: 
   try {
     const erreurs = erreursSchema(compilerSchema(schema, "2020-12"), schema, args);
     return erreurs.slice(0, 10).map((e) => ({
-      path: e.chemin.map(String).join("/") || "(racine)",
+      path: e.chemin.map(String).join("/") || "(root)",
       message: safeSlice(e.message, 0, 300),
     }));
   } catch (e) {
-    log.warn({ err: e }, `schéma d'entrée illisible pour ${outil.name}`);
+    log.warn({ err: e }, `input schema unreadable for ${outil.name}`);
     return [];
   }
 }
@@ -341,7 +341,7 @@ export async function callTool(
     if (e instanceof DelaiDepasse) return JSON.parse(toolTimeoutJson(nom, delai)) as unknown;
     if (e instanceof McpFileSaturee) throw new ServiceSaturated(e.message);
     if (e instanceof FamilyUnavailable || estErreurTransport(e)) {
-      log.warn({ err: e }, `appel ${family}/${nom} en échec de transport`);
+      log.warn({ err: e }, `call ${family}/${nom} failed at transport level`);
       throw new FamilyUnavailable(family);
     }
     return { ok: false, error: safeSlice(flattenExceptionMessage(e), 0, 2000) };

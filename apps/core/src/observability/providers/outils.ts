@@ -4,19 +4,18 @@ import { fixedText } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 
 import { journal } from "../../journal";
+import { t } from "../../language";
 import { storedAmount, storedCount, storedLabel } from "../figures-schema";
-import { fournisseur, maintenant } from "./base";
+import { fournisseur, maintenant, tightScopeLabel } from "./base";
 import type { Fournisseur } from "./base";
 
 const log = journal("metrics");
 
 const AVAILABLE_SCOPES_HOURS = [24, 168, 720] as const;
 
+/** The period of the figures: the first known one that holds `hours`. */
 function scopeLabelOutils(hours: number): string {
-  if (hours <= 24) return "24h";
-  if (hours <= 168) return "7j";
-  if (hours <= 720) return "30j";
-  return `${hours}h`;
+  return tightScopeLabel(AVAILABLE_SCOPES_HOURS.find((h) => hours <= h) ?? hours);
 }
 
 /** `_read_scope_hours` : la fenêtre passée telle quelle (sans liste blanche), 24 h à défaut. */
@@ -47,7 +46,7 @@ export function fournisseursOutils(): Fournisseur[] {
   return [
     fournisseur({
       id: "tool_error_rate",
-      title: "Outils — taux d'erreur",
+      title: "server:metrics.title.tool_error_rate",
       type: "bar",
       width: "full",
       icon: "ph-wrench",
@@ -95,7 +94,7 @@ export function fournisseursOutils(): Fournisseur[] {
           labels: top.map(([t]) => t),
           datasets: [
             {
-              label: `% erreur / ${scopeLabelOutils(hours)}`,
+              label: t("server:metrics.series.error_rate_over", { period: scopeLabelOutils(hours) }),
               data: taux,
               backgroundColor: taux.map(couleurTaux),
             },
@@ -108,7 +107,7 @@ export function fournisseursOutils(): Fournisseur[] {
     }),
     fournisseur({
       id: "tool_call_volume",
-      title: "Outils — volume d'appels",
+      title: "server:metrics.title.tool_call_volume",
       type: "bar",
       width: "full",
       icon: "ph-stack",
@@ -136,7 +135,7 @@ export function fournisseursOutils(): Fournisseur[] {
           labels: rows.map((r) => r[0]),
           datasets: [
             {
-              label: `appels / ${scopeLabelOutils(hours)}`,
+              label: t("server:metrics.series.calls_over", { period: scopeLabelOutils(hours) }),
               data: rows.map((r) => storedCount(r[1], "tool call count")),
               backgroundColor: "#3B82F6",
             },
@@ -148,7 +147,7 @@ export function fournisseursOutils(): Fournisseur[] {
     }),
     fournisseur({
       id: "tool_call_latency",
-      title: "Outils — latence moyenne",
+      title: "server:metrics.title.tool_call_latency",
       type: "bar",
       width: "full",
       icon: "ph-gauge",
@@ -180,7 +179,7 @@ export function fournisseursOutils(): Fournisseur[] {
           labels: rows.map((r) => r[0]),
           datasets: [
             {
-              label: `durée moyenne (ms) / ${scopeLabelOutils(hours)}`,
+              label: t("server:metrics.series.duration_over", { period: scopeLabelOutils(hours) }),
               data: moyennes,
               backgroundColor: moyennes.map(couleurDuree),
             },
@@ -197,7 +196,7 @@ export function fournisseursOutils(): Fournisseur[] {
     }),
     fournisseur({
       id: "kpi_tool_failures",
-      title: "Outils en échec",
+      title: "server:metrics.title.kpi_tool_failures",
       type: "value",
       width: "1/4",
       icon: "ph-warning-octagon",
@@ -217,7 +216,7 @@ export function fournisseursOutils(): Fournisseur[] {
         }
         return {
           value: n,
-          unit: `échecs / ${scopeLabelOutils(hours)}`,
+          unit: t("server:metrics.unit.failures_over", { period: scopeLabelOutils(hours) }),
           color: "rose",
           icon: "ph-warning-octagon",
           state: n ? "warn" : null,

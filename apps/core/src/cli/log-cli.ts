@@ -34,7 +34,7 @@ function writeEvent(
     const dir = defaultAuditDir(env, existsSync);
     if (!existsSync(dir)) {
       process.stderr.write(
-        `journal de sécurité : ${dir} absent, ligne ${action} non écrite (sudo ./elpis audit setup)\n`,
+        `security log: ${dir} missing, line ${action} not written (sudo ./elpis audit setup)\n`,
       );
       return;
     }
@@ -56,7 +56,7 @@ function writeEvent(
   } catch (e) {
     // the audit does not change the exit code, but its failure is told
     process.stderr.write(
-      `journal de sécurité : ligne ${action} non écrite (${e instanceof Error ? e.name : "erreur"}) ; voir ./elpis doctor\n`,
+      `security log: line ${action} not written (${e instanceof Error ? e.name : "error"}); see ./elpis doctor\n`,
     );
   }
 }

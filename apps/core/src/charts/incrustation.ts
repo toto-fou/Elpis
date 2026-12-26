@@ -105,7 +105,7 @@ function sous(fd: number, nom: string): string {
 }
 
 function ecarte(fichier: string, raison: string): null {
-  log.warn(`[charts] cache écarté ${path.basename(fichier)} : ${raison}`);
+  log.warn(`[charts] cache entry dropped ${path.basename(fichier)}: ${raison}`);
   return null;
 }
 
@@ -127,7 +127,7 @@ function ouvrirDossier(chemin: string): number | null {
     fd = openSync(chemin, O_DOSSIER);
   } catch (e) {
     if (!ABSENTS.has(codeErreur(e)) && codeErreur(e) !== "ELOOP") throw e;
-    if (estLien(chemin)) throw new Ecarte("dossier lien symbolique");
+    if (estLien(chemin)) throw new Ecarte("folder is a symbolic link");
     return null;
   }
   let valide = false;
@@ -137,7 +137,7 @@ function ouvrirDossier(chemin: string): number | null {
     if (!valide) closeSync(fd);
   }
   if (valide) return fd;
-  throw new Ecarte("dossier d'un autre propriétaire ou modifiable par le groupe ou les autres");
+  throw new Ecarte("folder owned by someone else or writable by the group or others");
 }
 
 let procPresent: boolean | null = null;
@@ -146,8 +146,7 @@ let procPresent: boolean | null = null;
 function parcoursPossible(): boolean {
   if (procPresent === null) {
     procPresent = existsSync("/proc/self/fd");
-    if (!procPresent)
-      log.warn("[charts] /proc/self/fd absent : cache des graphiques jamais lu (copie durable seule)");
+    if (!procPresent) log.warn("[charts] /proc/self/fd missing: chart cache never read (durable copy only)");
   }
   return procPresent;
 }
@@ -159,7 +158,7 @@ export async function purgerCacheGraphique(nom: string): Promise<void> {
   try {
     base = ouvrirDossier(path.resolve(baseGraphiques()));
   } catch (e) {
-    if (e instanceof Ecarte) return void log.warn(`[charts] purge du cache écartée : ${e.message}`);
+    if (e instanceof Ecarte) return void log.warn(`[charts] cache purge dropped: ${e.message}`);
     throw e;
   }
   if (base === null) return;
@@ -191,27 +190,25 @@ export function lireCacheGraphique(nom: string, id: string): Buffer | null {
       if (ABSENTS.has(codeErreur(e))) return null;
       throw e;
     }
-    if (vu.isSymbolicLink()) return ecarte(fichier, "lien symbolique");
+    if (vu.isSymbolicLink()) return ecarte(fichier, "symbolic link");
     if (!vu.isFile()) return null;
     if (!fichierValide(vu))
       return ecarte(
         fichier,
-        vu.uid !== uidAttendu()
-          ? "propriétaire autre que le compte de service"
-          : "plusieurs liens vers le fichier",
+        vu.uid !== uidAttendu() ? "owner other than the service account" : "several links to the file",
       );
     let fd: number;
     try {
       fd = openSync(sous(dossier, fichier), O_FICHIER);
     } catch (e) {
       if (ABSENTS.has(codeErreur(e))) return null;
-      if (codeErreur(e) === "ELOOP") return ecarte(fichier, "lien symbolique");
+      if (codeErreur(e) === "ELOOP") return ecarte(fichier, "symbolic link");
       throw e;
     }
     ouverts.push(fd);
     const st = fstatSync(fd);
     if (!fichierValide(st) || st.dev !== vu.dev || st.ino !== vu.ino)
-      return ecarte(fichier, "fichier remplacé pendant la lecture");
+      return ecarte(fichier, "file replaced during the read");
     return readFileSync(fd);
   } catch (e) {
     if (e instanceof Ecarte) return ecarte(fichier, e.message);
@@ -268,7 +265,7 @@ export async function embedChartConfigs(
         resolues.set(cid, chartConfigFromCache(octets));
       } catch (e) {
         log.warn(
-          `[charts] cache illisible ${idGraphiqueSur(cid)}.json : ${e instanceof Error ? e.message : String(e)}`,
+          `[charts] cache unreadable ${idGraphiqueSur(cid)}.json: ${e instanceof Error ? e.message : String(e)}`,
         );
       }
     }

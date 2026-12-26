@@ -58,7 +58,9 @@ function configsMcpEnfant(c: Cadre): McpConfig[] {
   }
   if (!configs.length) {
     log.warn(
-      `[task_tool] agent '${agentType}' : aucune source d'outils résolue (serveurs ${JSON.stringify(s.mcpServerIds)} introuvables) — repli sur le socle ${JSON.stringify([...CUSTOM_DEFAULT_CATEGORIES])}`,
+      `[task_tool] agent '${agentType}': no tool source resolved (servers ` +
+        `${JSON.stringify(s.mcpServerIds)} not found) — falling back to the base set ` +
+        `${JSON.stringify([...CUSTOM_DEFAULT_CATEGORIES])}`,
     );
     configs.push({
       type: "stdio",
@@ -75,7 +77,7 @@ function configsMcpEnfant(c: Cadre): McpConfig[] {
 async function systemeEnfant(c: Cadre): Promise<string> {
   const { s, t } = c;
   const persona = s.personaText !== null ? s.personaText : await loadAgentPersona(s.personaStem);
-  if (!persona) log.warn(`[task_tool] persona '${s.personaStem}' introuvable — enfant sans tête dédiée`);
+  if (!persona) log.warn(`[task_tool] persona '${s.personaStem}' not found — child without a dedicated head`);
   const systeme = (persona + "\n\n" + subagentRulesBlock()).trim();
   const index = await buildSkillsBlock(t.o.userId ?? null);
   return index ? `${systeme}\n\n${index}` : systeme;
@@ -126,7 +128,7 @@ async function echantillonnageEnfant(
     sampling["thinking_budget_tokens"] = budgetReflexionEnfant(sampling["thinking_budget_tokens"]);
   else for (const cle of REGLAGES_REFLEXION) delete sampling[cle];
   log.info(
-    `[task_tool] agent '${c.agentType}' ${childId} : réflexion ${reflexion ? "activée" : "coupée"} (réglage ${mode})`,
+    `[task_tool] agent '${c.agentType}' ${childId}: thinking ${reflexion ? "on" : "off"} (setting ${mode})`,
   );
   return { sampling, reflexion };
 }

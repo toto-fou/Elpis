@@ -55,7 +55,7 @@ function ecrireChaine(s: string, ensureAscii: boolean): string {
 /** Un nombre entier s'écrit en entier Python (JS ne distingue pas `1` de `1.0`). */
 function ecrireNombre(x: number, allowNan: boolean): string {
   if (!Number.isFinite(x)) {
-    if (!allowNan) throw new RangeError(`valeur flottante hors JSON : ${x}`);
+    if (!allowNan) throw new RangeError(`float value outside JSON: ${x}`);
     return Number.isNaN(x) ? "NaN" : x > 0 ? "Infinity" : "-Infinity";
   }
   if (Number.isInteger(x)) return Number.isSafeInteger(x) ? String(x === 0 ? 0 : x) : BigInt(x).toString();
@@ -64,7 +64,7 @@ function ecrireNombre(x: number, allowNan: boolean): string {
 
 function ecrireFlottant(x: number, allowNan: boolean): string {
   if (Number.isFinite(x)) return floatLiteral(x);
-  if (!allowNan) throw new RangeError(`valeur flottante hors JSON : ${x}`);
+  if (!allowNan) throw new RangeError(`float value outside JSON: ${x}`);
   return Number.isNaN(x) ? "NaN" : x > 0 ? "Infinity" : "-Infinity";
 }
 
@@ -139,7 +139,7 @@ function ecrire(racine: unknown, ctx: Contexte): string | undefined {
     let texte = ecrireScalaire(v, ctx);
     if (texte === CONTENEUR) {
       const objet = v as object;
-      if (ctx.enCours.has(objet)) throw new TypeError("référence circulaire détectée");
+      if (ctx.enCours.has(objet)) throw new TypeError("circular reference detected");
       let cles = Array.isArray(objet) ? null : clesOrdonnees(objet);
       if (cles !== null && ctx.sortKeys) cles = [...cles].sort(compareCodePoints);
       const cadre: CadreEcriture = { objet, cles, i: 0, parties: [], niveau: pile.length };
@@ -185,6 +185,6 @@ export function pyJsonDumps(valeur: unknown, options: OptionsDumps = {}): string
     allowNan: options.allowNan ?? true,
     enCours: new Set(),
   });
-  if (texte === undefined) throw new TypeError("valeur racine non sérialisable en JSON");
+  if (texte === undefined) throw new TypeError("root value not serializable to JSON");
   return texte;
 }

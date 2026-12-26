@@ -298,7 +298,7 @@ export interface OptionsVerification {
 
 /** `<charge b64>.<hmac-sha256 b64>` : identité + `ts`, signée avec le jeton de service. */
 export function sign(identity: Identity, key: string, options: OptionsSignature = {}): string {
-  if (!key) throw new MissingServiceTokenError("jeton de service absent : impossible de signer l'identité");
+  if (!key) throw new MissingServiceTokenError("service token missing: the identity cannot be signed");
   return signer({ ...identityToDict(identity), typ: TYPE_IDENTITE }, key, options.now);
 }
 
@@ -319,7 +319,7 @@ export function signClaims(
   key: string,
   options: OptionsSignature & { aud: string },
 ): string {
-  if (!key) throw new MissingServiceTokenError("jeton de service absent : impossible de signer");
+  if (!key) throw new MissingServiceTokenError("service token missing: signing impossible");
   return signer({ ...claims, aud: options.aud }, key, options.now);
 }
 

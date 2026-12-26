@@ -106,8 +106,9 @@ export function famillesNativesActives(
 ): string[] {
   const actives: string[] = [];
   for (const f of tc.familles_natives) {
-    if (!tc.families.includes(f)) journal.warn(`famille native ${f} hors de families : ignorée`);
-    else if (fabriques[f] === undefined) journal.warn(`famille native ${f} sans implémentation TS : ignorée`);
+    if (!tc.families.includes(f)) journal.warn(`native family ${f} outside families: ignored`);
+    else if (fabriques[f] === undefined)
+      journal.warn(`native family ${f} without a TS implementation: ignored`);
     else actives.push(f);
   }
   return FAMILY_NAMES.filter((f) => actives.includes(f));
@@ -122,7 +123,8 @@ export function avertirFamillesIgnorees(
   const ignorees = tc.families.filter((f) => !natives.includes(f));
   for (const f of ignorees)
     journal.warn(
-      `famille ${f} non servie par l'hôte d'outils : ignorée (chart, memory, skill et todo sont servies par main, d'après mcp.json)`,
+      `family ${f} not served by the tool host: ignored (chart, memory, skill and todo are served by ` +
+        "main, from mcp.json)",
     );
   return ignorees;
 }

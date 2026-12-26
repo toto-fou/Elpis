@@ -113,7 +113,7 @@ const PRIMARY =
           type="button"
           :class="ICON"
           :title="t('studio:editor.undo_hint')"
-          :aria-label="t('studio:editor.undo')"
+          :aria-label="t('common:actions.undo')"
           :disabled="!editor.localChanges || !editor.canEdit"
           @click="editor.undoStep()"
         >

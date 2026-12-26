@@ -229,28 +229,28 @@ export function validateRemoteConfig(cfg: RemoteConfig): [boolean, string] {
   const v = (k: "host" | "user" | "remote_path" | "known_hosts" | "dest_path"): string => cfg[k];
   const connector = cfg.connector;
   const unreadable = unreadableOf.get(cfg) ?? [];
-  if (!(CONNECTORS as readonly string[]).includes(connector)) return [false, "Connecteur invalide"];
-  if (!(SCOPES as readonly string[]).includes(cfg.scope)) return [false, "Scope invalide"];
-  if (unreadable.includes("connector")) return [false, "Connecteur invalide"];
-  if (unreadable.includes("scope")) return [false, "Scope invalide"];
+  if (!(CONNECTORS as readonly string[]).includes(connector)) return [false, "Invalid connector"];
+  if (!(SCOPES as readonly string[]).includes(cfg.scope)) return [false, "Invalid scope"];
+  if (unreadable.includes("connector")) return [false, "Invalid connector"];
+  if (unreadable.includes("scope")) return [false, "Invalid scope"];
   if (connector !== "mounted" && unreadable.includes("known_hosts"))
-    return [false, "Chemin known_hosts invalide"];
-  if (connector === "sftp" && unreadable.includes("key_path")) return [false, "Chemin de clé invalide"];
+    return [false, "Invalid known_hosts path"];
+  if (connector === "sftp" && unreadable.includes("key_path")) return [false, "Invalid key path"];
   if (connector === "rsync") {
     if (!v("host") || !HOST_RE.test(v("host")))
-      return [false, "Adresse invalide (caractères autorisés : lettres, chiffres, . _ -)"];
-    if (!v("user") || !USER_RE.test(v("user"))) return [false, "Utilisateur invalide"];
+      return [false, "Invalid address (allowed characters: letters, digits, . _ -)"];
+    if (!v("user") || !USER_RE.test(v("user"))) return [false, "Invalid user"];
     if (!v("remote_path") || !PATH_RE.test(v("remote_path")))
-      return [false, "Chemin cible invalide (pas d'espace ni de métacaractère)"];
-    if (!PATH_RE.test(v("known_hosts"))) return [false, "Chemin known_hosts invalide"];
+      return [false, "Invalid target path (no space or metacharacter)"];
+    if (!PATH_RE.test(v("known_hosts"))) return [false, "Invalid known_hosts path"];
   } else if (connector === "sftp") {
     if (!v("host") || !HOST_RE.test(v("host")))
-      return [false, "Hôte invalide (caractères autorisés : lettres, chiffres, . _ -)"];
-    if (!v("user") || !USER_RE.test(v("user"))) return [false, "Utilisateur invalide"];
+      return [false, "Invalid host (allowed characters: letters, digits, . _ -)"];
+    if (!v("user") || !USER_RE.test(v("user"))) return [false, "Invalid user"];
     if (!v("remote_path") || !PATH_RE.test(v("remote_path")))
-      return [false, "Chemin distant invalide (pas d'espace ni de métacaractère)"];
+      return [false, "Invalid remote path (no space or metacharacter)"];
   } else if (!v("dest_path") || !PATH_RE.test(v("dest_path"))) {
-    return [false, "Dossier de destination invalide"];
+    return [false, "Invalid destination folder"];
   }
   return [true, ""];
 }
@@ -366,7 +366,7 @@ export function storeRsyncPassword(password: string): boolean {
     return false;
   }
   if (password.includes("\n") || password.includes("\r"))
-    throw new BackupSecretError("Le mot de passe ne peut pas contenir de saut de ligne");
+    throw new BackupSecretError("The password cannot contain a line break");
   mkdirSync(path.dirname(filePath), { recursive: true });
   writeBackupSecret(filePath, encodeText(`${password}\n`));
   return true;
@@ -424,14 +424,14 @@ export async function runCommand(
   try {
     result = await spawnProcess(argv, timeoutS, env);
   } catch (e) {
-    if ((e as { code?: unknown }).code === "ENOENT") return [false, `Commande introuvable : ${errorText(e)}`];
+    if ((e as { code?: unknown }).code === "ENOENT") return [false, `Command not found: ${errorText(e)}`];
     throw e;
   }
-  if (result === null) return [false, "Délai dépassé"];
+  if (result === null) return [false, "Timed out"];
   if (result.code === 0) return [true, ""];
   const firstLine = result.stderr.toString("utf8").trim().split("\n")[0] ?? "";
   const msg = safeSlice(firstLine, 0, 300);
-  return [false, msg || `Échec (code ${result.code})`];
+  return [false, msg || `Failed (code ${result.code})`];
 }
 
 /** `ssh-keygen -lf` (best effort, `null` if missing or failed). */
@@ -583,25 +583,25 @@ async function withPassword<T>(f: (env: NodeJS.ProcessEnv | null) => Promise<T>)
 export function sshError(msg: string): string {
   const m = (msg || "").toLowerCase();
   if (m.includes("permission denied") || m.includes("authentication failed"))
-    return "Identifiants refusés (utilisateur ou mot de passe).";
-  if (m.includes("connection refused")) return "Connexion refusée : aucun serveur SSH sur ce port.";
+    return "Credentials refused (user or password).";
+  if (m.includes("connection refused")) return "Connection refused: no SSH server on this port.";
   if (
     m.includes("timed out") ||
     m.includes("no route to host") ||
     m.includes("could not resolve") ||
     m.includes("name or service not known")
   )
-    return "Serveur injoignable (adresse ou réseau).";
+    return "Server unreachable (address or network).";
   if (m.includes("host key verification failed") || m.includes("remote host identification has changed"))
-    return "L'empreinte du serveur a changé (known_hosts) : connexion refusée.";
+    return "The server's fingerprint changed (known_hosts): connection refused.";
   if (m.includes("no such file or directory") || m.includes("change_dir"))
-    return "Dossier cible introuvable sur le serveur.";
+    return "Target folder not found on the server.";
   if (
     m.includes("command not found") ||
     m.includes("rsync: not found") ||
     m.includes("protocol version mismatch")
   )
-    return "rsync absent sur le serveur distant.";
+    return "rsync missing on the remote server.";
   return msg;
 }
 
@@ -628,19 +628,19 @@ export async function runTest(): Promise<Dict> {
   if (cfg.connector === "mounted") {
     const d = cfg.dest_path;
     const isDir = bestEffort("[backup] stat destination", () => statSync(d).isDirectory(), estErreurOs);
-    if (isDir !== true) return { ok: false, error: "Dossier introuvable (monté ?)" };
-    if (!isWritableDir(d)) return { ok: false, error: "Dossier non inscriptible" };
+    if (isDir !== true) return { ok: false, error: "Folder not found (mounted?)" };
+    if (!isWritableDir(d)) return { ok: false, error: "Folder not writable" };
     return { ok: true, error: "" };
   }
   ensureKnownHosts(cfg);
   if (cfg.connector === "rsync") {
     return withPassword(async (env) => {
-      if (env === null) return { ok: false, error: "Mot de passe absent — enregistrez-le d'abord." };
+      if (env === null) return { ok: false, error: "Password missing — save it first." };
       const [ok2, msg] = await runCommand(buildRsyncTestArgv(cfg), 40, env);
       return { ok: ok2, error: sshError(msg) };
     });
   }
-  if (!pathExists(cfg.key_path)) return { ok: false, error: "Clé SSH absente — téléverse-la d'abord." };
+  if (!pathExists(cfg.key_path)) return { ok: false, error: "SSH key missing — upload it first." };
   const [ok2, msg] = await withPrivateKey(cfg, (c) => runCommand(buildTestArgv(c), 20));
   return { ok: ok2, error: msg };
 }
@@ -670,7 +670,7 @@ export async function recordLastSend(
     writeTextAtomic(filePath, `${JSON.stringify(state)}\n`);
     chmodSync(filePath, modePartage(0o600));
   } catch (e) {
-    journal?.debug({ err: e }, "[backup_remote] last_send non persisté");
+    journal?.debug({ err: e }, "[backup_remote] last_send not persisted");
   }
 }
 
@@ -690,7 +690,7 @@ export async function runSend(base: Base, scope: unknown, options: SendOptions =
     if (!estErreurOs(e)) throw e;
     acquired = false;
   }
-  if (!acquired) return { ok: false, error: "Un envoi est déjà en cours." };
+  if (!acquired) return { ok: false, error: "A send is already in progress." };
   try {
     return await send(base, scope, options.trigger ?? "manual", options.journal);
   } catch (e) {
@@ -710,7 +710,7 @@ async function send(base: Base, scope: unknown, trigger: string, journal?: Journ
   const [ok, err] = validateRemoteConfig(cfg);
   if (!ok) return { ok: false, error: err };
   const wanted = scope === undefined || scope === null || scope === "" ? cfg.scope : scope;
-  if (!isBackupScope(wanted)) return { ok: false, error: "Scope invalide" };
+  if (!isBackupScope(wanted)) return { ok: false, error: "Invalid scope" };
   // Scheduled send: the security log goes there only on demand (its reference copy is the collector's).
   const includeAudit = configFile().backup.remote.include_audit;
   const { file: filePath, name } = await makeBackupZip(base, wanted, {
@@ -721,7 +721,7 @@ async function send(base: Base, scope: unknown, trigger: string, journal?: Journ
   try {
     if (cfg.connector === "mounted") {
       const dest = cfg.dest_path;
-      if (!isWritableDir(dest)) res = { ok: false, error: "Dossier de destination indisponible" };
+      if (!isWritableDir(dest)) res = { ok: false, error: "Destination folder unavailable" };
       else {
         const final = path.join(dest, name);
         const part = `${final}.part`;
@@ -740,7 +740,7 @@ async function send(base: Base, scope: unknown, trigger: string, journal?: Journ
     } else if (cfg.connector === "rsync") {
       ensureKnownHosts(cfg);
       res = await withPassword(async (env) => {
-        if (env === null) return { ok: false, error: "Mot de passe absent" };
+        if (env === null) return { ok: false, error: "Password missing" };
         const [ok2, msg] = await runCommand(
           buildRsyncSendArgv(cfg, filePath, name),
           cfg.timeout_sec + 30,
@@ -749,7 +749,7 @@ async function send(base: Base, scope: unknown, trigger: string, journal?: Journ
         return { ok: ok2, error: sshError(msg), filename: ok2 ? name : "" };
       });
     } else if (!pathExists(cfg.key_path)) {
-      res = { ok: false, error: "Clé SSH absente" };
+      res = { ok: false, error: "SSH key missing" };
     } else {
       ensureKnownHosts(cfg);
       const [ok2, msg] = await withPrivateKey(cfg, (c) =>
@@ -765,8 +765,7 @@ async function send(base: Base, scope: unknown, trigger: string, journal?: Journ
       ...res,
       ok: false,
       incomplete: true,
-      error:
-        "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive",
+      error: "Incomplete backup: some data could not be read, see backup-warnings.txt in the archive",
     };
   await recordLastSend(res.ok, res.filename ?? "", res.error, trigger, res.incomplete === true, journal);
   return res;
@@ -785,8 +784,8 @@ export function dueNow(now: number | null = null): boolean {
 async function runIfDue(base: Base, journal: Journal): Promise<boolean> {
   if (!dueNow()) return false;
   const res = await runSend(base, null, { trigger: "schedule", journal });
-  if (res.ok) journal.info(`[backup] envoi planifié réussi : ${res.filename ?? ""}`);
-  else journal.warn(`[backup] envoi planifié en échec : ${res.error}`);
+  if (res.ok) journal.info(`[backup] scheduled send succeeded: ${res.filename ?? ""}`);
+  else journal.warn(`[backup] scheduled send failed: ${res.error}`);
   return true;
 }
 
@@ -812,7 +811,7 @@ export async function backupLoop(deps: BackupLoopDependencies): Promise<void> {
       if (deps.leader && !(await deps.leader())) continue;
       await runIfDue(deps.base, deps.journal);
     } catch (e) {
-      deps.journal.warn(`[backup] erreur de boucle : ${e instanceof Error ? e.message : String(e)}`);
+      deps.journal.warn(`[backup] loop error: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 }
@@ -825,9 +824,9 @@ export function startBackups(
   leader?: () => boolean | Promise<boolean>,
 ): void {
   cycle.auDemarrage(
-    "sauvegarde distante",
+    "remote backup",
     () => {
-      journal.info("[backup] planificateur de sauvegarde distante démarré.");
+      journal.info("[backup] remote backup scheduler started.");
       return backupLoop({ base, journal, stop: cycle.signalArret, ...(leader ? { leader } : {}) });
     },
     { modes: ["main"], arrierePlan: true },

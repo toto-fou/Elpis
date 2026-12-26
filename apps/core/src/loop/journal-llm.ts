@@ -70,7 +70,7 @@ export function jsonBorne(valeur: unknown, limite: number): string {
   const ecrire = (v: unknown): boolean => {
     if (typeof v === "string") return texte(v);
     if (v === null || typeof v !== "object") return pousser(JSON.stringify(v));
-    if (enCours.has(v)) throw new TypeError("référence circulaire détectée");
+    if (enCours.has(v)) throw new TypeError("circular reference detected");
     enCours.add(v);
     try {
       if (Array.isArray(v)) {
@@ -95,7 +95,7 @@ export function jsonBorne(valeur: unknown, limite: number): string {
     }
   };
   const racine = serialisable(valeur);
-  if (saute(racine)) throw new TypeError("valeur racine non sérialisable en JSON");
+  if (saute(racine)) throw new TypeError("root value not serializable to JSON");
   ecrire(racine);
   return safeSlice(parties.join(""), 0, limite);
 }

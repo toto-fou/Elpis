@@ -16,6 +16,6 @@ export function installerComptesSkills(impl: PortComptesSkills | null): void {
 }
 
 export function comptesSkills(): PortComptesSkills {
-  if (comptes === null) throw new ErreurPortAbsent("comptes des skills non installés");
+  if (comptes === null) throw new ErreurPortAbsent("skills accounts not installed");
   return comptes;
 }

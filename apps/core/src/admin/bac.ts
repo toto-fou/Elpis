@@ -21,8 +21,7 @@ import type { SandboxHost } from "../relay/hotes";
 
 const log = journal("admin");
 
-const ERREUR_SUPPRESSION =
-  "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.";
+const ERREUR_SUPPRESSION = "The sandbox folder could not be deleted: the detail is in the server log.";
 
 /** Détail au journal du serveur, message générique pour la console. */
 function echecSuppression(e: unknown): string {

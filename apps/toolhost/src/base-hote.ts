@@ -22,7 +22,7 @@ export async function ouvrirBaseHote(journal: FabriqueJournal): Promise<Base | n
     });
     courante = base;
   } catch (e) {
-    journal("toolhost").warn(`init_db : ${e instanceof Error ? e.message : String(e)}`);
+    journal("toolhost").warn(`init_db: ${e instanceof Error ? e.message : String(e)}`);
   }
   return courante;
 }

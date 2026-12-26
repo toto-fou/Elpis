@@ -148,22 +148,22 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
   installerUsageTerminal((uid, root, quota) => sandboxUsageBytes(uid, root, { quotaBytes: quota }));
   const cycle = o.cycle;
   if (cycle !== undefined) {
-    cycle.auDemarrage("arrêt des bacs à relancer", () => arreterPerimesAuDemarrage(o.journal), {
+    cycle.auDemarrage("stop of the sandboxes to restart", () => arreterPerimesAuDemarrage(o.journal), {
       arrierePlan: true,
     });
-    cycle.auDemarrage("balayage des envois abandonnés", () => boucleBalayage(o.journal, cycle.signalArret), {
+    cycle.auDemarrage("sweep of the abandoned uploads", () => boucleBalayage(o.journal, cycle.signalArret), {
       arrierePlan: true,
     });
     cycle.auDemarrage(
-      "reprise des anciens identifiants AX dans le coffre",
+      "move of the former AX credentials to the vault",
       () => boucleRepriseAx(baseHote, callback, o.journal, cycle.signalArret),
       { arrierePlan: true },
     );
-    cycle.alArret("threads de calcul (remplacements, .docx)", arreterFilsCalcul);
-    cycle.alArret("aperçus Office", drainSheetBuilds);
-    cycle.alArret("moteur Office", () => engine.close());
-    cycle.alArret("abonnement docker events", arreterReadinessCache);
-    cycle.auDemarrage("autorité du relais du navigateur des bacs", () => {
+    cycle.alArret("computing threads (replacements, .docx)", arreterFilsCalcul);
+    cycle.alArret("Office previews", drainSheetBuilds);
+    cycle.alArret("Office engine", () => engine.close());
+    cycle.alArret("Docker events subscription", arreterReadinessCache);
+    cycle.auDemarrage("certificate authority of the sandboxes' browser relay", () => {
       instanceAuthority();
       const { mode, sandbox_users: sandboxUsers } = configFile().browser;
       if ((mode ?? null) !== null || (sandboxUsers ?? null) !== null)
@@ -171,18 +171,14 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
           "[browser] config.json: browser.mode and browser.sandbox_users are ignored, the browser always runs in each account's sandbox",
         );
     });
-    cycle.alArret("relais des navigateurs des bacs", closeBrowserRelays);
-    cycle.auDemarrage(
-      "nettoyage des terminaux",
-      () => sweepLoop(sweepTerminals, cycle.signalArret, o.journal),
-      { arrierePlan: true },
-    );
-    cycle.alArret("terminaux", () => terminals.tuerTout());
-    cycle.auDemarrage("port de la jauge du terminal", () => {
+    cycle.alArret("relay of the sandboxes' browsers", closeBrowserRelays);
+    cycle.auDemarrage("terminal clean-up", () => sweepLoop(sweepTerminals, cycle.signalArret, o.journal), {
+      arrierePlan: true,
+    });
+    cycle.alArret("terminals", () => terminals.tuerTout());
+    cycle.auDemarrage("port of the terminal gauge", () => {
       if (!usageBranchee())
-        o.journal.warn(
-          "[PTY] mesure d'occupation du bac non branchée : quota disque du terminal non appliqué",
-        );
+        o.journal.warn("[PTY] sandbox usage reading not wired: the terminal's disk quota is not applied");
     });
   }
   return {

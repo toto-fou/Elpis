@@ -27,7 +27,7 @@ function statutDans(r: Dict, codes: readonly number[]): boolean {
 
 /** `POST /models/load`; on success the model caches are emptied (n_ctx, slots, parameters, tokenisation). */
 export async function loadLlmModel(modelPath: string): Promise<Dict> {
-  if (!modelPath.trim()) return { ok: false, error: "Chemin requis." };
+  if (!modelPath.trim()) return { ok: false, error: "Path required." };
   const r = await llamaPost("/models/load", { model: modelPath.trim() }, 180.0);
   if (statutDans(r, [200, 201]) && !hasError(r)) {
     invaliderAuChangementDeModele();
@@ -35,8 +35,8 @@ export async function loadLlmModel(modelPath: string): Promise<Dict> {
   }
   return {
     ok: false,
-    error: r["error"] ?? "Endpoint non disponible.",
-    hint: "Assurez-vous que llama-server est lancé en mode routeur (sans spécifier de modèle initial).",
+    error: r["error"] ?? "Endpoint not available.",
+    hint: "Make sure llama-server runs in router mode (without specifying an initial model).",
   };
 }
 
@@ -74,15 +74,14 @@ export async function waitForSlotsIdle(
         if (egalZero(pm["llamacpp_requests_processing"] ?? 0)) return true;
       }
     } catch (e) {
-      log.debug(`/metrics illisible (${String(e)}) : sonde muette si rien d'autre n'a répondu`);
+      log.debug(`/metrics unreadable (${String(e)}): probe counted as silent if nothing else answered`);
     }
     if (joignable) muet = 0;
     else {
       muet += 1;
       if (muet >= SLOTS_PROBE_MAX_UNREACHABLE) {
         log.warn(
-          `llama-server muet sur ${muet} sondes — on cesse d'attendre l'inactivité des slots ` +
-            "(il ne traite rien de toute façon)",
+          `llama-server silent for ${muet} probes: no longer waiting for idle slots (it processes nothing anyway)`,
         );
         return false;
       }
@@ -94,7 +93,7 @@ export async function waitForSlotsIdle(
 
 /** `POST /models/unload` ; succès → mêmes caches vidés qu'au chargement. */
 export async function unloadLlmModel(modelId: string): Promise<Dict> {
-  if (!modelId.trim()) return { ok: false, error: "model_id requis." };
+  if (!modelId.trim()) return { ok: false, error: "model_id required." };
   const r = await llamaPost("/models/unload", { model: modelId.trim() }, 30.0);
   if (statutDans(r, [200, 204])) {
     invaliderAuChangementDeModele();
@@ -102,7 +101,7 @@ export async function unloadLlmModel(modelId: string): Promise<Dict> {
   }
   return {
     ok: false,
-    error: r["error"] ?? "Non supporté par ce build ou modèle introuvable.",
-    hint: "Vérifiez que llama-server est en mode routeur et que le modèle est bien chargé.",
+    error: r["error"] ?? "Not supported by this build, or model not found.",
+    hint: "Check that llama-server is in router mode and that the model is loaded.",
   };
 }

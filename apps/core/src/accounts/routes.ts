@@ -37,6 +37,7 @@ import { bestEffort, HttpError, isErrno, warnThrottled } from "@elpis/common";
 import { schemaCorpsChangementMotDePasse, schemaCorpsConnexion, schemaCorpsReglages } from "@elpis/contracts";
 import { config, inUserDb } from "@elpis/config";
 import type { Base } from "@elpis/db";
+import { isLanguageCode, REFERENCE_LANGUAGE } from "@elpis/i18n";
 import {
   auditEvent,
   auditLogin,
@@ -52,6 +53,7 @@ import {
 } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
+import { currentLanguage, t } from "../language";
 import {
   enteteSuppressionCookie,
   extensionImage,
@@ -71,7 +73,7 @@ import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
 import { reglagesAgents } from "../tools/builtin/task/reglages";
 import { agentTemplates } from "../tools/builtin/task/roster";
-import type { Famille } from "../routes";
+import type { DefinitionRoute, Famille } from "../routes";
 import {
   enregistrerBorne,
   entete,
@@ -109,24 +111,32 @@ const ROLES: Readonly<Record<number, string>> = { 0: "user", 1: "admin", 2: "mod
 /** Body of `login-lite`: identifier and password, read before any session (no size limit). */
 const MAX_LOGIN_BODY = 64 * 1024;
 const MAX_SETTINGS_BODY = 2 * 1024 * 1024;
-const LOGIN_RATE_REFUSAL = "Trop de tentatives de connexion : réessayez dans quelques minutes.";
 const ASSISTANT_AVATAR_REFUSAL =
-  "L'avatar de l'assistant est le logo de l'application, réglé par l'administrateur dans la console.";
-/** Own password changed while some access of the account could not be cut. */
-const PASSWORD_CHANGED_ACCESS_KEPT =
-  "Votre mot de passe est changé, mais certains accès n'ont pas pu être coupés : demandez à votre administrateur.";
+  "The assistant's avatar is the application's logo, set by the administrator in the console.";
 
 function now(deps: AccountsDeps): number {
   return deps.auth.maintenant ? deps.auth.maintenant() : Date.now() / 1000;
 }
 
-/** Guide served to the help window; if it is missing, the cause goes to the log and the window only says help is unavailable. */
-const USER_GUIDE = "docs/fr/user-guide.md";
 /** The user guide is strict UTF-8; a leading BOM is kept as a character of the text. */
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-/** Guide clips: only the name comes from the request, without separator or dot outside the extension. */
-const HELP_CLIPS_DIR = "docs/media/aide";
+/** Guide clips, one folder per language: only the name comes from the request as it is, without separator or dot outside the extension. */
+const HELP_CLIPS_DIR = "docs/media/help";
 const HELP_CLIP = /^[a-z0-9-]{1,64}\.webm$/;
+
+/** Guide of the help in the language of the request: `docs/<code>/<file>`, else the English one. */
+async function guide(file: string): Promise<string> {
+  const lang = currentLanguage();
+  const read = async (...path: string[]): Promise<string> =>
+    STRICT_UTF8.decode(await readFile(join(config.PROJECT_ROOT, "docs", ...path)));
+  if (lang !== REFERENCE_LANGUAGE)
+    try {
+      return await read(lang, file);
+    } catch (e) {
+      if (!isErrno(e, "ENOENT")) throw e;
+    }
+  return read(file);
+}
 
 /** Client address, the same as in the security log (`ipDuClient`). */
 function clientAddress(request: FastifyRequest, deps: AccountsDeps): string {
@@ -163,7 +173,8 @@ async function bootstrapSecret(file: string, log: Journal): Promise<string> {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, `${token}\n`, { flag: "wx", mode: 0o600 });
     log.warn(
-      `[bootstrap] Instance sans compte : premier login « admin » avec le mot de passe initial de ${file} (ou n'importe quel mot de passe depuis la machine elle-même).`,
+      '[bootstrap] Instance without an account: first login "admin" with the initial password of ' +
+        `${file} (or any password from the machine itself).`,
     );
   } catch (e) {
     if ((e as { code?: unknown }).code === "EEXIST") return (await readFile(file, "utf8")).trim();
@@ -261,9 +272,9 @@ async function imageSignature(filePath: string): Promise<string | null> {
 /** Extension taken from the first 64 bytes; the Content-Type header must be image/*. */
 async function validImage(f: FichierRecu): Promise<string> {
   if (!f.contentType || !f.contentType.startsWith("image/"))
-    throw new HttpError(400, "Le fichier doit être une image");
+    throw new HttpError(400, "The file must be an image");
   const ext = await imageSignature(f.chemin);
-  if (!ext) throw new HttpError(400, "Fichier image invalide (signature non reconnue).");
+  if (!ext) throw new HttpError(400, "Invalid image file (unknown signature).");
   return ext;
 }
 
@@ -290,9 +301,23 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
   /** Counts one password attempt, or refuses it with its waiting time. */
   const takeAttempt = (name: string, address: string, at: number): ReturnType<DebitConnexion["prendre"]> => {
     const wait = loginRate.attenteS(name, address, at);
-    if (wait > 0) throw new HttpError(429, LOGIN_RATE_REFUSAL, { "Retry-After": String(Math.ceil(wait)) });
+    if (wait > 0)
+      throw new HttpError(429, t("server:sign_in.rate_limited"), { "Retry-After": String(Math.ceil(wait)) });
     return loginRate.prendre(name, address, at);
   };
+  /** Route serving a guide; the cause of a failure goes to the log, the help window only says that help is unavailable. */
+  const guideRoute = (route: Pick<DefinitionRoute, "chemin" | "processus" | "acces">, file: string) => ({
+    ...route,
+    methode: "GET" as const,
+    traiter: async () => {
+      try {
+        return { content: await guide(file) };
+      } catch (e) {
+        deps.journal.warn({ err: e }, `[help] ${file} (${currentLanguage()}) unreadable`);
+        throw new HttpError(503, "Help unavailable");
+      }
+    },
+  });
   return {
     nom: "comptes",
     routes: [
@@ -435,10 +460,7 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
           } catch (e) {
             if (e instanceof ConnexionRefusee) await floor();
             else {
-              deps.journal.error(
-                { err: e },
-                "[auth] ouverture de session échouée après une vérification réussie",
-              );
+              deps.journal.error({ err: e }, "[auth] session open failed after a successful check");
               auditLogin({
                 userId: uid,
                 username,
@@ -481,7 +503,7 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
               await revoquerSid(base, sid, uid, now(deps), typeof exp === "number" ? exp : 0);
             }
           } catch (e) {
-            deps.journal.warn({ err: e }, "[auth] révocation de session au logout échouée");
+            deps.journal.warn({ err: e }, "[auth] session revocation at logout failed");
           }
           let logoutUrl: string | null = null;
           try {
@@ -489,7 +511,7 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
             if (typeof sid === "string" && sid !== "" && deps.finDeSessionSso !== undefined)
               logoutUrl = await deps.finDeSessionSso(sid);
           } catch (e) {
-            deps.journal.warn({ err: e }, "[auth] fin de session SSO au logout échouée");
+            deps.journal.warn({ err: e }, "[auth] SSO session end at logout failed");
           }
           req.session.vider();
           if (uid !== null) {
@@ -520,27 +542,24 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
           const body = parseBody(req, schemaCorpsChangementMotDePasse);
           const password = body.new_password;
           const previous = body.old_password ?? "";
-          if (password === "") throw new HttpError(400, "Mot de passe requis");
+          if (password === "") throw new HttpError(400, t("server:password.required"));
           const me = await ligneUtilisateur(base, uid);
-          if (!me) throw new HttpError(404, "Utilisateur non trouvé");
+          if (!me) throw new HttpError(404, "User not found");
           const refuse = (reason: string, e: HttpError): never => {
             auditerRefus(req, "auth.password.change.denied", { reason });
             throw e;
           };
           const refuseManaged = (): never =>
-            refuse(
-              "no_local_password",
-              new HttpError(403, "Votre mot de passe est géré par votre organisation."),
-            );
+            refuse("no_local_password", new HttpError(403, t("server:password.managed")));
           if (!aMotDePasseLocal(me)) refuseManaged();
           if (previous === "") {
             if (!mustChangePassword(me.must_change_pwd))
-              refuse("missing_old_password", new HttpError(400, "Ancien mot de passe requis"));
+              refuse("missing_old_password", new HttpError(400, t("server:password.old_required")));
           } else {
             const key = `password:${uid}`;
             const attempt = takeAttempt(key, key, now(deps));
             if ((await verifyUser(base, String(me.username), previous)) === null)
-              refuse("bad_old_password", new HttpError(400, "Ancien mot de passe incorrect"));
+              refuse("bad_old_password", new HttpError(400, t("server:password.old_wrong")));
             loginRate.reussite(attempt, now(deps));
           }
           try {
@@ -555,15 +574,15 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
             if (e instanceof ErreurSansMotDePasseLocal) refuseManaged();
             throw e;
           }
-          const t = now(deps);
-          await leverMinSession(base, uid, t);
-          renouvelerSession(req.session, t);
+          const changedAt = now(deps);
+          await leverMinSession(base, uid, changedAt);
+          renouvelerSession(req.session, changedAt);
           const cut = await revokeAccountAccess(deps.auth, uid);
           await base.run("UPDATE users SET must_change_pwd=0 WHERE id=?", [uid]);
           auditerRequete(req, "auth.password.change", {});
           if (!cut.revoked) {
             reportRevocationFailure(req, deps.journal, "password_change", cut.failure);
-            throw new HttpError(503, PASSWORD_CHANGED_ACCESS_KEPT);
+            throw new HttpError(503, t("server:password.changed_access_kept"));
           }
           return { ok: true };
         },
@@ -598,7 +617,7 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
           } catch (e) {
             deps.journal.warn(
               { err: e },
-              `[avatar] suppression de l'ancien avatar échouée (uid=${uid}) — fichier orphelin dans AVATAR_DIR`,
+              `[avatar] deleting the previous avatar failed (uid=${uid}): orphan file in AVATAR_DIR`,
             );
           }
           await updateUserAvatar(base, uid, name);
@@ -618,7 +637,7 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
           } catch (e) {
             deps.journal.warn(
               { err: e },
-              `[avatar] suppression du fichier avatar échouée (uid=${uid}) — fichier orphelin dans AVATAR_DIR`,
+              `[avatar] deleting the avatar file failed (uid=${uid}): orphan file in AVATAR_DIR`,
             );
           }
           await updateUserAvatar(base, uid, null);
@@ -727,31 +746,17 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
           }
         },
       },
+      guideRoute({ chemin: "/api/help/readme", processus: ["main"], acces: "session" }, "user-guide.md"),
+      guideRoute({ chemin: "/api/admin/help", processus: ["admin"], acces: "staff" }, "admin-guide.md"),
       {
         methode: "GET",
-        chemin: "/api/help/readme",
-        processus: ["main"],
-        acces: "session",
-        traiter: async () => {
-          try {
-            return {
-              content: STRICT_UTF8.decode(await readFile(join(config.PROJECT_ROOT, USER_GUIDE))),
-            };
-          } catch (e) {
-            deps.journal.warn({ err: e }, `[aide] ${USER_GUIDE} illisible`);
-            throw new HttpError(503, "Aide indisponible");
-          }
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/help/media/:nom",
-        processus: ["main"],
+        chemin: "/api/help/media/:lang/:name",
+        processus: ["main", "admin"],
         acces: "session",
         traiter: async (req, rep: FastifyReply) => {
-          const name = (req.params as { nom: string }).nom;
-          if (!HELP_CLIP.test(name)) throw new HttpError(404, "Not Found");
-          const target = join(config.PROJECT_ROOT, HELP_CLIPS_DIR, name);
+          const { lang, name } = req.params as { lang: string; name: string };
+          if (!isLanguageCode(lang) || !HELP_CLIP.test(name)) throw new HttpError(404, "Not Found");
+          const target = join(config.PROJECT_ROOT, HELP_CLIPS_DIR, lang, name);
           const info = await stat(target, { bigint: true }).catch((e: unknown) => {
             if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return null;
             throw e;

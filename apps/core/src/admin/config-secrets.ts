@@ -494,7 +494,7 @@ export function isThroughSecretList(disk: Dict, parts: readonly string[]): boole
 
 /** Refusal of a change to an item of a list that holds a secret (text for the administrator). */
 export const listItemRefusal = (paths: readonly string[]): string =>
-  `Élément de liste refusé : ${paths.join(", ")}. Modifiez la liste entière.`;
+  `List item refused: ${paths.join(", ")}. Change the whole list.`;
 
 /** Refusal of masks without a stored value (text for the administrator): one sentence per machine, then the other places, named by `readable`. */
 export function unmatchedMaskRefusal(
@@ -503,33 +503,29 @@ export function unmatchedMaskRefusal(
 ): string {
   const sentences = unmatched.flatMap(({ machine }) => {
     if (machine?.kind === "renamed")
-      return [
-        `Le jeton de la machine « ${machine.previous} » doit être saisi de nouveau : son nom a changé.`,
-      ];
+      return [`The token of machine "${machine.previous}" must be entered again: its name changed.`];
     if (machine?.kind === "unnamed")
       return [
-        `Le jeton de la machine n° ${machine.position} doit être saisi de nouveau : donnez-lui un nom unique, puis saisissez son jeton.`,
+        `The token of machine no. ${machine.position} must be entered again: give it a unique name, then ` +
+          "enter its token.",
       ];
-    if (machine?.kind === "missing")
-      return [`Le jeton de la machine « ${machine.name} » doit être saisi de nouveau.`];
+    if (machine?.kind === "missing") return [`The token of machine "${machine.name}" must be entered again.`];
     return [];
   });
   if (unmatched.some((u) => u.reason === "name"))
-    sentences.push("Donnez un nom unique à chaque machine avant d'enregistrer son jeton.");
+    sentences.push("Give each machine a unique name before saving its token.");
   for (const u of unmatched)
     if (u.reason === "plain")
-      sentences.push(`Valeur masquée refusée à ${readable(u.path)} : saisissez la valeur réelle.`);
+      sentences.push(`Masked value refused at ${readable(u.path)}: enter the real value.`);
     else if (u.reason === "url")
       sentences.push(
-        `Le secret de l'adresse ${readable(u.path)} doit être saisi de nouveau : l'adresse a changé.`,
+        `The secret of the address ${readable(u.path)} must be entered again: the address changed.`,
       );
     else if (u.reason === "text")
-      sentences.push(
-        `Le secret masqué dans ${readable(u.path)} doit être saisi de nouveau : la valeur a changé.`,
-      );
+      sentences.push(`The masked secret in ${readable(u.path)} must be entered again: the value changed.`);
   const others = unmatched
     .filter((u) => u.reason === "stored" && u.machine === undefined)
     .map((u) => readable(u.path));
-  if (others.length) sentences.push(`Secret masqué à saisir de nouveau : ${others.join(", ")}.`);
+  if (others.length) sentences.push(`Masked secret to enter again: ${others.join(", ")}.`);
   return sentences.join(" ");
 }

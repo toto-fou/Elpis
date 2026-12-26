@@ -209,7 +209,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               min="5"
               max="7200"
               class="font-mono"
-              unit="s"
+              :unit="t('admin:fields.unit_s')"
             />
           </div>
         </div>
@@ -322,7 +322,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               min="0"
               max="168"
               class="font-mono"
-              unit="heures"
+              :unit="t('admin:fields.unit_hours')"
             />
           </div>
 
@@ -523,7 +523,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               min="1"
               max="720"
               class="font-mono"
-              unit="heures"
+              :unit="t('admin:fields.unit_hours')"
             />
           </div>
           <div class="adm-row">
@@ -543,7 +543,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               min="256"
               max="65536"
               class="font-mono"
-              unit="octets"
+              :unit="t('admin:fields.unit_bytes')"
             />
           </div>
           <div class="adm-row">
@@ -563,7 +563,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               min="1024"
               max="262144"
               class="font-mono"
-              unit="octets"
+              :unit="t('admin:fields.unit_bytes')"
             />
           </div>
           <div class="adm-row">
@@ -583,7 +583,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               min="1"
               max="8"
               class="font-mono"
-              unit="tours"
+              :unit="t('admin:fields.unit_turns')"
             />
           </div>
           <div class="adm-row">
@@ -603,7 +603,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               min="1"
               max="365"
               class="font-mono"
-              unit="jours"
+              :unit="t('admin:fields.unit_days')"
             />
           </div>
         </div>

@@ -307,7 +307,7 @@
       "_meta": {
         "category": {
           "name": "memory",
-          "label": "M\u00e9moire",
+          "label": "Memory",
           "icon": "ph-brain",
           "color": "amber",
           "hidden": true
@@ -501,7 +501,7 @@
       "_meta": {
         "category": {
           "name": "memory",
-          "label": "M\u00e9moire",
+          "label": "Memory",
           "icon": "ph-brain",
           "color": "amber",
           "hidden": true

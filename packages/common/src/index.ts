@@ -29,7 +29,7 @@ export {
 export { estCleEntiere } from "./ordre";
 export { brancherJournal, journalDe, journalStderr } from "./journal";
 export type { FabriqueJournal, Journal } from "./journal";
-export { formatGabarit, tailleLisible } from "./format";
+export { formatGabarit, readableSize, scaledSize } from "./format";
 export { caseFold, isFolderNameAlnum } from "./unicode";
 export { decoderUtf8, ErreurDecodage, estErreurValeur, messageErreurOs, messageRmtree } from "./fichiers";
 export {

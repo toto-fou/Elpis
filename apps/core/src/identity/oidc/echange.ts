@@ -70,7 +70,7 @@ function causeDe(e: unknown): string {
   if (e instanceof ResponseBodyError)
     return `token_endpoint:${ERREUR_FOURNISSEUR.test(e.error) ? e.error : "autre"}`;
   const code = (e as { code?: unknown } | null)?.code;
-  return `lib:${typeof code === "string" && /^[A-Z0-9_]{1,64}$/u.test(code) ? code : ((e as Error | null)?.name ?? "inconnu")}`;
+  return `lib:${typeof code === "string" && /^[A-Z0-9_]{1,64}$/u.test(code) ? code : ((e as Error | null)?.name ?? "unknown")}`;
 }
 
 /** Vrai quand le point de jetons refuse l'authentification du client (`invalid_client`, ou 401 avec défi). */

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-sauvegarde.ts — console : sauvegarde suivie (tâche, annulation), restauration, sauvegarde distante (configuration, clé, mot de passe, test, envoi) ; le téléchargement de l'archive n'est pas du JSON. */
+/** packages/contracts/src/rest/admin-sauvegarde.ts — console: followed backup (job, cancel), restore, remote backup (configuration, key, password, test, send); the download of the archive is not JSON. */
 import { z } from "zod";
 
 import { clearableNumber } from "./admin-config";
@@ -35,7 +35,7 @@ export const schemaConfigSauvegardeDistante = z.object({
   key_present: z.boolean(),
   password_present: z.boolean(),
 });
-/** La lecture ajoute la date du prochain envoi planifié ; l'enregistrement ne la renvoie pas. */
+/** Reading adds the date of the next scheduled send; saving does not return it. */
 export const schemaReponseSauvegardeDistante = schemaConfigSauvegardeDistante.extend({
   next_run_at: horodatage.nullable(),
 });
@@ -57,18 +57,32 @@ export const schemaReponseMotDePasseSauvegarde = z.object({
   password_present: z.boolean(),
 });
 
-/** Test ou envoi : toujours un 200, `ok` faux avec `error` si la configuration ou le transfert échoue. */
+/** Test or send: always a 200, `ok` false with `error` when the configuration or the transfer fails. */
 export const schemaReponseEssaiSauvegarde = z.looseObject({ ok: z.boolean(), error: z.string().optional() });
 /** An absent, `null` or empty scope sends the configured scope. */
 export const schemaCorpsEnvoiSauvegarde = z.object({ scope: schemaPorteeSauvegarde.nullable().optional() });
 
-/** The console's backup in progress or just built: part being saved, members written, source bytes read, a cancel not yet effective; `filename` and `size` once the archive is ready to download. */
+/** The part of a backup being saved: the interface names it. */
+export const schemaBackupStep = z.enum([
+  "database",
+  "user_db",
+  "images",
+  "sandboxes",
+  "work",
+  "skins",
+  "skills",
+  "security_log",
+  "end",
+]);
+export type BackupStep = z.infer<typeof schemaBackupStep>;
+/** The console's backup in progress or just built: part being saved (`null` before the first; for `work`, whose), members written, source bytes read, a cancel not yet effective; `filename` and `size` once the archive is ready to download. */
 export const schemaTacheSauvegarde = z.object({
   id: z.string(),
   scope: z.string(),
   state: z.enum(["running", "done", "error", "cancelled"]),
   cancelling: z.boolean(),
-  step: z.string(),
+  step: schemaBackupStep.nullable(),
+  account: z.string().nullable(),
   files: entier,
   bytes: entier,
   started_at: horodatage,
@@ -89,6 +103,6 @@ export const schemaReponseRestauration = z.object({
   restored: entier,
   errors: z.array(z.unknown()),
   restart_required: z.boolean(),
-  /** Base remplacée : toutes les sessions sont coupées, l'administrateur se reconnecte. */
+  /** Database replaced: every session is closed, the administrator signs in again. */
   sessions_closed: z.boolean(),
 });

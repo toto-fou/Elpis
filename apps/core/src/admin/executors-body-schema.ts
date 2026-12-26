@@ -4,17 +4,17 @@ import { HttpError, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 
-const LIST_OF_TEXTS = { error: "doit être une liste de textes" };
+const LIST_OF_TEXTS = { error: "must be a list of texts" };
 
 /** Text or nothing (`null` and absent read as empty), trimmed. */
 const text = z
-  .string({ error: "doit être du texte" })
+  .string({ error: "must be text" })
   .nullish()
   .transform((v) => (v ?? "").trim());
 
 /** A list of texts or nothing; the items are trimmed and blank ones dropped. */
 const textList = z
-  .array(z.string({ error: "doit être une liste de textes" }), LIST_OF_TEXTS)
+  .array(z.string({ error: "must be a list of texts" }), LIST_OF_TEXTS)
   .nullish()
   .transform((items) => (items ?? []).map((x) => x.trim()).filter((x) => x !== ""));
 
@@ -33,13 +33,13 @@ const profileSchema = z.object({
   ips: textList,
   domains: textList,
   dns: textList,
-  ports: z.array(z.unknown(), { error: "doit être une liste" }).nullish(),
+  ports: z.array(z.unknown(), { error: "must be a list" }).nullish(),
   block_metadata: flag,
   block_lan: flag,
   block_host: flag,
   git_access: z.unknown().optional(),
   git_servers: z
-    .array(z.string({ error: "doit être une liste de textes" }), { error: "doit être une liste" })
+    .array(z.string({ error: "must be a list of texts" }), { error: "must be a list" })
     .nullish()
     .transform((items) => (items ?? []).map((x) => x.trim()).filter((x) => x !== "")),
 });
@@ -50,13 +50,13 @@ export type ProfileBody = z.infer<typeof profileSchema>;
 function refusal(prefix: string, error: z.ZodError): HttpError {
   const issue = error.issues[0];
   const path = (issue?.path ?? []).filter((p) => typeof p === "string").join(".");
-  return new HttpError(400, `${prefix}${path === "" ? "" : `${path} `}${issue?.message ?? "invalide"}`);
+  return new HttpError(400, `${prefix}${path === "" ? "" : `${path} `}${issue?.message ?? "invalid"}`);
 }
 
 /** The profile entries of the body: `null` and absent are none; anything but a list is refused. */
 export function readProfileEntries(executors: Dict): unknown[] {
   const parsed = z
-    .array(z.unknown(), { error: "doit être une liste" })
+    .array(z.unknown(), { error: "must be a list" })
     .nullish()
     .safeParse(executors["network_profiles"]);
   if (!parsed.success) throw refusal("network_profiles ", parsed.error);
@@ -65,13 +65,13 @@ export function readProfileEntries(executors: Dict): unknown[] {
 
 export function readProfileHead(entry: Dict, index: number): ProfileHead {
   const parsed = profileHeadSchema.safeParse(entry);
-  if (!parsed.success) throw refusal(`network_profiles[${String(index)}] : `, parsed.error);
+  if (!parsed.success) throw refusal(`network_profiles[${String(index)}]: `, parsed.error);
   return parsed.data;
 }
 
 export function readProfileBody(profileId: string, entry: Dict): ProfileBody {
   const parsed = profileSchema.safeParse(entry);
-  if (!parsed.success) throw refusal(`Profil ${JSON.stringify(profileId)} : `, parsed.error);
+  if (!parsed.success) throw refusal(`Profile ${JSON.stringify(profileId)}: `, parsed.error);
   return parsed.data;
 }
 
@@ -89,7 +89,7 @@ const wholeOr = (fallback: number) =>
     .transform((v, ctx) => {
       if (v === undefined) return fallback;
       const n = wholeNumber(v);
-      if (n === undefined) ctx.addIssue({ code: "custom", message: "doit être un entier" });
+      if (n === undefined) ctx.addIssue({ code: "custom", message: "must be an integer" });
       return n ?? fallback;
     });
 
@@ -104,7 +104,7 @@ const settingsSchema = z.object({
         pids_max: wholeOr(DEFAULT_LIMITS.pids_max),
         timeout_s: wholeOr(DEFAULT_LIMITS.timeout_s),
       },
-      { error: "doit être un objet" },
+      { error: "must be an object" },
     )
     .nullish(),
   force_user_docker: flag,

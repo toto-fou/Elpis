@@ -186,7 +186,7 @@ function outilsDuReveil(
     ? [
         {
           command: "DEFAULT_LOCAL_PYTHON",
-          name: typeof local?.["name"] === "string" ? local["name"] : "Outils Locaux",
+          name: typeof local?.["name"] === "string" ? local["name"] : "Local tools",
           filter_categories: categories,
         },
       ]
@@ -273,7 +273,7 @@ export class ServiceJobs {
   async demarrer(): Promise<void> {
     this.desabonner = surFinDeTour((uid, chatId) => this.surFinDeTour(uid, chatId));
     const rendus = await relacherEnVol(this.base);
-    if (rendus) log.info(`[jobs] ${rendus} événement(s) d'un run interrompu rendus non livrés`);
+    if (rendus) log.info(`[jobs] ${rendus} event(s) of an interrupted run made undelivered again`);
     await this.perdreAgents();
     for (const { uid, chatId } of await conversationsEnAttente(this.base)) {
       this.marques.add(cle(uid, chatId));
@@ -305,7 +305,7 @@ export class ServiceJobs {
   }
 
   private fond(p: Promise<unknown>, ensemble: Set<Promise<unknown>> = this.enFond): void {
-    const suivi = p.catch((e: unknown) => log.warn({ err: e }, "[jobs] tâche de fond en échec"));
+    const suivi = p.catch((e: unknown) => log.warn({ err: e }, "[jobs] background task failed"));
     ensemble.add(suivi);
     void suivi.finally(() => ensemble.delete(suivi));
   }
@@ -535,7 +535,7 @@ export class ServiceJobs {
       };
       await this.dep.publier({ type: "chat_job", data });
     } catch (e) {
-      log.debug({ err: e }, "[jobs] chat_job non publié");
+      log.debug({ err: e }, "[jobs] chat_job not published");
     }
   }
 
@@ -560,7 +560,7 @@ export class ServiceJobs {
       if (o.reason) data["reason"] = o.reason;
       await this.dep.publier({ type: "chat_wake", data });
     } catch (e) {
-      log.debug({ err: e }, "[jobs] chat_wake non publié");
+      log.debug({ err: e }, "[jobs] chat_wake not published");
     }
   }
 
@@ -782,7 +782,7 @@ export class ServiceJobs {
     const avant = this.verifs.get(k);
     const p = (avant ?? Promise.resolve())
       .then(() => this.decider(uid, chatId))
-      .catch((e: unknown) => log.warn({ err: e }, "[jobs] vérification du réveil en échec"))
+      .catch((e: unknown) => log.warn({ err: e }, "[jobs] wake-up check failed"))
       .finally(() => {
         if (this.verifs.get(k) === p) this.verifs.delete(k);
       });
@@ -939,7 +939,7 @@ export class ServiceJobs {
         return;
       }
       this.vus.set(cle(uid, chatId), Math.max(...evts.map((x) => x.id)));
-      log.warn({ err: e }, `[jobs] réveil impossible (user=${uid})`);
+      log.warn({ err: e }, `[jobs] wake-up failed (user=${uid})`);
       await this.publierReveil(uid, chatId, titre, "skipped", wake);
       return;
     }
@@ -1014,7 +1014,7 @@ export class ServiceJobs {
       try {
         await this.hote.tuer(uid, commandes, "user", false);
       } catch (e) {
-        log.warn({ err: e }, `[jobs] arrêt demandé non transmis (user=${uid})`);
+        log.warn({ err: e }, `[jobs] requested stop not forwarded (user=${uid})`);
         throw new HttpError(502, "sandbox_unavailable");
       }
     }
@@ -1036,7 +1036,7 @@ export class ServiceJobs {
         }),
       ),
       detail: { ...j.detail, state: "cancelled" },
-      resume: "arrêté",
+      resume: "stopped",
       dureeS: Math.max(0, this.maintenant() - (j.startedAt ?? j.createdAt)),
     });
   }
@@ -1184,12 +1184,11 @@ export class ServiceJobs {
         agent,
         enveloppe: enveloppePerdue(taskId, agent),
         detail: { ...j.detail, state: "lost" },
-        resume: "interrompu par le redémarrage du serveur",
+        resume: "interrupted by the server restart",
         dureeS: Math.max(0, this.maintenant() - (j.startedAt ?? j.createdAt)),
       });
     }
-    if (perdus.length)
-      log.info(`[jobs] ${perdus.length} sous-agent(s) en fond perdu(s) au redémarrage, annoncé(s)`);
+    if (perdus.length) log.info(`[jobs] ${perdus.length} background subagent(s) lost at restart, announced`);
   }
 
   /** `PUT /api/saved/chats/:chat_id/wake` ; coupé, un réveil en file est retiré ; réactivé, les événements en attente peuvent réveiller. */
@@ -1278,7 +1277,7 @@ export class ServiceJobs {
       return true;
     } catch (e) {
       if (e instanceof HoteIndisponible) return purge;
-      log.warn({ err: e }, `[jobs] arrêt de ${ids.length} job(s) non transmis (user=${uid})`);
+      log.warn({ err: e }, `[jobs] stop of ${ids.length} job(s) not forwarded (user=${uid})`);
       return false;
     }
   }
@@ -1300,11 +1299,11 @@ export class ServiceJobs {
         await this.hote.veiller(uid, ids, await dernierSeqDuCompte(this.base, uid));
       } catch (e) {
         if (e instanceof HoteIndisponible)
-          log.debug(`[jobs] veille non confiée (user=${uid}) : ${e.message}`);
+          log.debug(`[jobs] watch not delegated (user=${uid}): ${e.message}`);
         else
           log.warn(
             { err: e },
-            `[jobs] veille non confiée à l'hôte d'outils (user=${uid}), nouvel essai dans ${VEILLE_S} s`,
+            `[jobs] watch not delegated to the tool host (user=${uid}), retrying in ${VEILLE_S} s`,
           );
       }
     }

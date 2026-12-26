@@ -45,6 +45,8 @@
     "default_name": "Terminal",
     "new_shell": "previous session ended (server restarted): new shell",
     "lost_reconnecting": "terminal connection lost: keystrokes are no longer sent. Reconnecting…",
-    "lost_reopen": "terminal connection lost: keystrokes are no longer sent. Reopen the terminal."
+    "lost_reopen": "terminal connection lost: keystrokes are no longer sent. Reopen the terminal.",
+    "quota_exceeded": "SANDBOX QUOTA EXCEEDED: session closed",
+    "quota_warning": "Sandbox quota at {{percent}}%: free some space, the session closes once it is exceeded"
   }
 }

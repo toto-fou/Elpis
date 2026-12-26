@@ -71,7 +71,7 @@ const REDIRECTIONS_MAX = 10;
 const HOTES_BOUCLE: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 const COLONNES_CLIENT =
   "client_id, kind, name, secret_hash, auth_method, redirect_uris, metadata, created_at, fetched_at, last_used_at";
-const INJOIGNABLE = "Document de client injoignable depuis ce serveur.";
+const INJOIGNABLE = "Client document unreachable from this server.";
 
 /** Erreur OAuth normalisée (`error` RFC 6749 et description courte). */
 export class ErreurOAuth extends Error {
@@ -241,16 +241,16 @@ export function checkResource(
 ): [string, string | null] {
   const base = resourceBase(appUrl);
   const r = stripPy(strPy(veritePy(resource) ? resource : ""));
-  if (!r) throw new ErreurOAuth("invalid_target", "Paramètre resource requis.");
+  if (!r) throw new ErreurOAuth("invalid_target", "Parameter resource required.");
   const p = decouper(r);
-  if (p === null || p.fragment) throw new ErreurOAuth("invalid_target", "Ressource mal formée.");
+  if (p === null || p.fragment) throw new ErreurOAuth("invalid_target", "Malformed resource.");
   const canon = `${lowerPy(p.scheme)}://${lowerPy(p.netloc)}${rstripPy(p.path, "/")}`;
   if (canon === base) return [base, null];
   if (canon.startsWith(`${base}/`)) {
     const fam = canon.slice(base.length + 1);
     if (pol.families.includes(fam)) return [canon, fam];
   }
-  throw new ErreurOAuth("invalid_target", "Ressource inconnue de ce serveur.");
+  throw new ErreurOAuth("invalid_target", "Resource unknown to this server.");
 }
 
 /** `(username, password)` de `urlsplit` : avant le dernier `@`, mot de passe après le premier `:`. */
@@ -343,15 +343,15 @@ export interface MetadonneesClient {
 
 /** `_validate_metadata` : métadonnées RFC 7591 → champs retenus, ou ErreurOAuth. */
 export function validerMetadonnees(meta: unknown): MetadonneesClient {
-  if (!estDict(meta)) throw new ErreurOAuth("invalid_client_metadata", "Objet JSON attendu.");
+  if (!estDict(meta)) throw new ErreurOAuth("invalid_client_metadata", "JSON object expected.");
   const brutes = getOu(meta, "redirect_uris", null);
   if (!Array.isArray(brutes) || brutes.length === 0 || brutes.length > REDIRECTIONS_MAX)
-    throw new ErreurOAuth("invalid_redirect_uri", "redirect_uris : 1 à 10 adresses.");
+    throw new ErreurOAuth("invalid_redirect_uri", "redirect_uris: 1 to 10 addresses.");
   const redirections = brutes.map((u) => strPy(u));
   if (!redirections.every(redirectionPermise))
     throw new ErreurOAuth(
       "invalid_redirect_uri",
-      "Redirections permises : http://127.0.0.1, http://localhost ou https://.",
+      "Allowed redirections: http://127.0.0.1, http://localhost or https://.",
     );
   const g = getOu(meta, "grant_types", null);
   const grants = veritePy(g) ? g : ["authorization_code", "refresh_token"];
@@ -364,15 +364,15 @@ export function validerMetadonnees(meta: unknown): MetadonneesClient {
     !grants.every((x) => x === "authorization_code" || x === "refresh_token") ||
     !grants.includes("authorization_code")
   )
-    throw new ErreurOAuth("invalid_client_metadata", "grant_types : authorization_code (+ refresh_token).");
+    throw new ErreurOAuth("invalid_client_metadata", "grant_types: authorization_code (+ refresh_token).");
   const rt = getOu(meta, "response_types", null);
   const reponses = veritePy(rt) ? rt : ["code"];
   if (!Array.isArray(reponses) || reponses.length !== 1 || reponses[0] !== "code")
-    throw new ErreurOAuth("invalid_client_metadata", "response_types : code seul.");
+    throw new ErreurOAuth("invalid_client_metadata", "response_types: code only.");
   const m = getOu(meta, "token_endpoint_auth_method", null);
   const methode = strPy(veritePy(m) ? m : "client_secret_basic");
   if (!["none", "client_secret_basic", "client_secret_post"].includes(methode))
-    throw new ErreurOAuth("invalid_client_metadata", "token_endpoint_auth_method non pris en charge.");
+    throw new ErreurOAuth("invalid_client_metadata", "token_endpoint_auth_method not supported.");
   const n = getOu(meta, "client_name", null);
   const nom = prefixePy(stripPy(strPy(veritePy(n) ? n : "")), NOM_MAX);
   return { redirect_uris: redirections, grant_types: grants, auth_method: methode, client_name: nom };
@@ -404,7 +404,7 @@ export async function registerClient(
         if (!ancien)
           throw new ErreurOAuth(
             "invalid_client_metadata",
-            "Trop de clients enregistrés ; demandez à l'administrateur.",
+            "Too many registered clients; ask the administrator.",
           );
         await tx.run("DELETE FROM oauth_clients WHERE client_id=?", [ancien.client_id]);
       }
@@ -522,7 +522,7 @@ export function telechargerEpingle(url: string, ip: string): Promise<Uint8Array>
         (rep) => {
           if (rep.statusCode !== 200) {
             rep.destroy();
-            echec("Document de client introuvable.");
+            echec("Client document not found.");
             return;
           }
           const morceaux: Buffer[] = [];
@@ -531,7 +531,7 @@ export function telechargerEpingle(url: string, ip: string): Promise<Uint8Array>
             total += m.length;
             if (total > CIMD_OCTETS_MAX) {
               rep.destroy();
-              echec("Document de client trop volumineux.");
+              echec("Client document too large.");
               return;
             }
             morceaux.push(m);
@@ -544,7 +544,7 @@ export function telechargerEpingle(url: string, ip: string): Promise<Uint8Array>
       echec(INJOIGNABLE);
       return;
     }
-    req.on("timeout", () => req.destroy(new Error("délai dépassé")));
+    req.on("timeout", () => req.destroy(new Error("timed out")));
     req.on("error", () => echec(INJOIGNABLE));
     req.end();
   });
@@ -573,16 +573,16 @@ export async function fetchCimd(dep: DependancesOAuth, clientId: string): Promis
     doc = pyJsonLoadsOctets(brut);
   } catch (e) {
     if (e instanceof SyntaxError || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
-      throw new ErreurOAuth("invalid_client", "Document de client illisible.");
+      throw new ErreurOAuth("invalid_client", "Client document unreadable.");
     throw e;
   }
   const declare = estDict(doc) ? getOu(doc, "client_id", null) : null;
   if (!estDict(doc) || strPy(veritePy(declare) ? declare : "") !== clientId)
-    throw new ErreurOAuth("invalid_client", "Document de client incohérent.");
+    throw new ErreurOAuth("invalid_client", "Client document inconsistent.");
   const methode = getOu(doc, "token_endpoint_auth_method", null);
   const v = validerMetadonnees({ ...doc, token_endpoint_auth_method: veritePy(methode) ? methode : "none" });
   if (v.auth_method !== "none")
-    throw new ErreurOAuth("invalid_client", "Un client CIMD est public (méthode none).");
+    throw new ErreurOAuth("invalid_client", "A CIMD client is public (method none).");
   const t = maintenant(dep);
   await dep.base.transaction(async (tx) => {
     if (existant)
@@ -605,11 +605,11 @@ export async function fetchCimd(dep: DependancesOAuth, clientId: string): Promis
 /** `resolve_client` : client d'une demande d'autorisation (enregistré, ou document CIMD récupéré). */
 export async function resolveClient(dep: DependancesOAuth, clientId: unknown): Promise<ClientOAuth> {
   const cid = stripPy(strPy(veritePy(clientId) ? clientId : ""));
-  if (!cid || longueurPy(cid) > 255) throw new ErreurOAuth("invalid_client", "Client inconnu.");
+  if (!cid || longueurPy(cid) > 255) throw new ErreurOAuth("invalid_client", "Unknown client.");
   const c = await getClient(dep.base, cid);
   if (c && c.kind !== "cimd") return c;
   if (estClientCimd(cid)) return fetchCimd(dep, cid);
-  throw new ErreurOAuth("invalid_client", "Client inconnu.");
+  throw new ErreurOAuth("invalid_client", "Unknown client.");
 }
 
 /** `secrets.compare_digest` de deux textes ASCII. */
@@ -624,9 +624,9 @@ export async function authenticateClient(
   secret: unknown,
 ): Promise<ClientOAuth> {
   const c = await getClient(x, clientId);
-  if (!c) throw new ErreurOAuth("invalid_client", "Client inconnu.", 401);
+  if (!c) throw new ErreurOAuth("invalid_client", "Unknown client.", 401);
   if (c.has_secret && (!veritePy(secret) || !egauxTextes(empreinte(strPy(secret)), c.secret_hash)))
-    throw new ErreurOAuth("invalid_client", "Authentification du client refusée.", 401);
+    throw new ErreurOAuth("invalid_client", "Client authentication refused.", 401);
   return c;
 }
 
@@ -756,7 +756,7 @@ function cibleRefusee(
   try {
     const [canon] = checkResource(resource, appUrl, pol);
     return canon !== attendue
-      ? new ErreurOAuth("invalid_target", `Ressource différente de celle de ${quoi}.`)
+      ? new ErreurOAuth("invalid_target", `Resource different from that of ${quoi}.`)
       : null;
   } catch (e) {
     if (e instanceof ErreurOAuth) return e;
@@ -776,7 +776,7 @@ export interface Echange {
 /** `exchange_code` : code à usage unique, PKCE vérifié ; consommé et révoqué sur rejeu même quand l'échange échoue. */
 export async function exchangeCode(dep: DependancesOAuth, e: Echange): Promise<Dict> {
   const pol = politiqueOauth(dep.config());
-  if (!pol.enabled) throw new ErreurOAuth("invalid_grant", "Autorisation désactivée par l'administrateur.");
+  if (!pol.enabled) throw new ErreurOAuth("invalid_grant", "Authorization turned off by the administrator.");
   const t = maintenant(dep);
   const fraicheurs = await lireFraicheurs(dep);
   const reserve = localReserveDe(dep);
@@ -787,35 +787,34 @@ export async function exchangeCode(dep: DependancesOAuth, e: Echange): Promise<D
         "FROM oauth_codes WHERE code_hash=?",
       [h],
     );
-    if (!r) return [new ErreurOAuth("invalid_grant", "Code inconnu."), {}];
+    if (!r) return [new ErreurOAuth("invalid_grant", "Unknown code."), {}];
     if (r["used_at"] !== null && r["used_at"] !== undefined) {
       await revoquerLot(dep, tx, r["grant_id"]);
-      return [new ErreurOAuth("invalid_grant", "Code déjà utilisé."), {}];
+      return [new ErreurOAuth("invalid_grant", "Code already used."), {}];
     }
     if (
       (await tx.run("UPDATE oauth_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL", [t, h]))
         .changes === 0
     ) {
       await revoquerLot(dep, tx, r["grant_id"]);
-      return [new ErreurOAuth("invalid_grant", "Code déjà utilisé."), {}];
+      return [new ErreurOAuth("invalid_grant", "Code already used."), {}];
     }
     const familles = famillesListe(r["families"]).filter((f) => pol.families.includes(f));
-    const cible = cibleRefusee(e.resource, r["resource"], e.appUrl, pol, "la demande");
+    const cible = cibleRefusee(e.resource, r["resource"], e.appUrl, pol, "the request");
     const ruri = r["redirect_uri"];
     if (r["client_id"] !== e.client.client_id)
-      return [new ErreurOAuth("invalid_grant", "Code émis pour un autre client."), {}];
-    if (Number(r["expires_at"]) < t) return [new ErreurOAuth("invalid_grant", "Code expiré."), {}];
+      return [new ErreurOAuth("invalid_grant", "Code issued to another client."), {}];
+    if (Number(r["expires_at"]) < t) return [new ErreurOAuth("invalid_grant", "Expired code."), {}];
     if (veritePy(ruri) && strPy(veritePy(e.redirectUri) ? e.redirectUri : "") !== ruri)
-      return [new ErreurOAuth("invalid_grant", "redirect_uri différente de celle de la demande."), {}];
+      return [new ErreurOAuth("invalid_grant", "redirect_uri different from that of the request."), {}];
     if (!pkceOk(e.codeVerifier, r["code_challenge"]))
-      return [new ErreurOAuth("invalid_grant", "Vérification PKCE refusée."), {}];
+      return [new ErreurOAuth("invalid_grant", "PKCE check refused."), {}];
     if (cible !== null) return [cible, {}];
     const compte = await ligneAcces(tx, Number(r["user_id"]));
-    if (!compte) return [new ErreurOAuth("invalid_grant", "Compte supprimé."), {}];
+    if (!compte) return [new ErreurOAuth("invalid_grant", "Account deleted."), {}];
     if (compteSuspendu(compte) || accesPerime(compte, fraicheurs, t, reserve))
-      return [new ErreurOAuth("invalid_grant", "Code inconnu."), {}];
-    if (familles.length === 0)
-      return [new ErreurOAuth("invalid_scope", "Aucune famille encore autorisée."), {}];
+      return [new ErreurOAuth("invalid_grant", "Unknown code."), {}];
+    if (familles.length === 0) return [new ErreurOAuth("invalid_scope", "No family allowed any more."), {}];
     const paire = await emettrePaire(
       dep,
       tx,
@@ -845,10 +844,9 @@ export interface Rafraichissement {
 /** `refresh` : rotation du jeton de rafraîchissement ; un jeton rejoué révoque toute l'autorisation. */
 export async function refresh(dep: DependancesOAuth, f: Rafraichissement): Promise<Dict> {
   const pol = politiqueOauth(dep.config());
-  if (!pol.enabled) throw new ErreurOAuth("invalid_grant", "Autorisation désactivée par l'administrateur.");
+  if (!pol.enabled) throw new ErreurOAuth("invalid_grant", "Authorization turned off by the administrator.");
   const jeton = strPy(veritePy(f.refreshToken) ? f.refreshToken : "");
-  if (!jeton.startsWith(REFRESH_PREFIX))
-    throw new ErreurOAuth("invalid_grant", "Jeton de rafraîchissement inconnu.");
+  if (!jeton.startsWith(REFRESH_PREFIX)) throw new ErreurOAuth("invalid_grant", "Unknown refresh token.");
   const t = maintenant(dep);
   const fraicheurs = await lireFraicheurs(dep);
   const reserve = localReserveDe(dep);
@@ -858,7 +856,7 @@ export async function refresh(dep: DependancesOAuth, f: Rafraichissement): Promi
         "FROM oauth_tokens WHERE token_hash=? AND kind='refresh'",
       [empreinte(jeton)],
     );
-    if (!r) return [new ErreurOAuth("invalid_grant", "Jeton de rafraîchissement inconnu."), {}];
+    if (!r) return [new ErreurOAuth("invalid_grant", "Unknown refresh token."), {}];
     let accordees = famillesListe(r["families"]).filter((f2) => pol.families.includes(f2));
     let err: ErreurOAuth | null = null;
     if (veritePy(f.scope)) {
@@ -866,35 +864,33 @@ export async function refresh(dep: DependancesOAuth, f: Rafraichissement): Promi
       if (reduites.every((x) => accordees.includes(x))) accordees = reduites;
       else {
         accordees = [];
-        err = new ErreurOAuth("invalid_scope", "Portée plus large que l'autorisation.");
+        err = new ErreurOAuth("invalid_scope", "Scope wider than the authorization.");
       }
     }
-    const cible = cibleRefusee(f.resource, r["resource"], f.appUrl, pol, "l'autorisation");
+    const cible = cibleRefusee(f.resource, r["resource"], f.appUrl, pol, "the authorization");
     const utilise = r["used_at"] !== null && r["used_at"] !== undefined;
     const revoque = r["revoked_at"] !== null && r["revoked_at"] !== undefined;
     if (r["client_id"] !== f.client.client_id)
-      return [new ErreurOAuth("invalid_grant", "Jeton émis pour un autre client."), {}];
+      return [new ErreurOAuth("invalid_grant", "Token issued to another client."), {}];
     if (utilise || revoque) {
       await revoquerLot(dep, tx, r["grant_id"]);
-      return [new ErreurOAuth("invalid_grant", "Jeton de rafraîchissement déjà utilisé ou révoqué."), {}];
+      return [new ErreurOAuth("invalid_grant", "Refresh token already used or revoked."), {}];
     }
-    if (Number(r["expires_at"]) < t)
-      return [new ErreurOAuth("invalid_grant", "Jeton de rafraîchissement expiré."), {}];
+    if (Number(r["expires_at"]) < t) return [new ErreurOAuth("invalid_grant", "Expired refresh token."), {}];
     if (cible !== null) return [cible, {}];
     const compte = await ligneAcces(tx, Number(r["user_id"]));
-    if (!compte) return [new ErreurOAuth("invalid_grant", "Compte supprimé."), {}];
+    if (!compte) return [new ErreurOAuth("invalid_grant", "Account deleted."), {}];
     if (compteSuspendu(compte) || accesPerime(compte, fraicheurs, t, reserve))
-      return [new ErreurOAuth("invalid_grant", "Jeton de rafraîchissement inconnu."), {}];
+      return [new ErreurOAuth("invalid_grant", "Unknown refresh token."), {}];
     if (err !== null) return [err, {}];
-    if (accordees.length === 0)
-      return [new ErreurOAuth("invalid_scope", "Aucune famille encore autorisée."), {}];
+    if (accordees.length === 0) return [new ErreurOAuth("invalid_scope", "No family allowed any more."), {}];
     const consomme = await tx.run(
       "UPDATE oauth_tokens SET used_at=? WHERE id=? AND used_at IS NULL AND revoked_at IS NULL",
       [t, Number(r["id"])],
     );
     if (consomme.changes === 0) {
       await revoquerLot(dep, tx, r["grant_id"]);
-      return [new ErreurOAuth("invalid_grant", "Jeton de rafraîchissement déjà utilisé ou révoqué."), {}];
+      return [new ErreurOAuth("invalid_grant", "Refresh token already used or revoked."), {}];
     }
     await tx.run(
       "UPDATE oauth_tokens SET revoked_at=? WHERE grant_id=? AND kind='access' AND revoked_at IS NULL",
@@ -995,7 +991,7 @@ export async function verifyAccessToken(
       [empreinte(jeton)],
     );
   } catch (e) {
-    dep.avertir?.("[oauth] vérification impossible", e);
+    dep.avertir?.("[oauth] check impossible", e);
     return null;
   }
   if (!r || (r["revoked_at"] !== null && r["revoked_at"] !== undefined)) return null;

@@ -50,7 +50,7 @@ export function readSharedRow(raw: Ligne): SharedServerRow | null {
       ? String(id)
       : "?";
   warnOnce(
-    `mcp_shared_servers/${label} : row skipped — ${parsed.error.issues.map((i) => `${i.path.join("/")} : ${i.message}`).join("; ")}`,
+    `mcp_shared_servers/${label}: row skipped — ${parsed.error.issues.map((i) => `${i.path.join("/")}: ${i.message}`).join("; ")}`,
   );
   return null;
 }

@@ -153,7 +153,7 @@ async function meGet(requete: FastifyRequest, log: Journal): Promise<Dict> {
   out["daemon_ok"] = demonOk;
   out["daemon_info"] = demonInfo;
   if (!demonOk) {
-    out["container"] = { error: "daemon injoignable" };
+    out["container"] = { error: "daemon unreachable" };
     return out;
   }
   let etatImage = getImageLoadState();
@@ -161,7 +161,7 @@ async function meGet(requete: FastifyRequest, log: Journal): Promise<Dict> {
     try {
       etatImage = await ensureImageLoaded(cfg.image);
     } catch (e) {
-      log.warn(`[sandbox] chargement d'image depuis GET /me : ${(e as Error).message}`);
+      log.warn(`[sandbox] image load from GET /me: ${(e as Error).message}`);
     }
   }
   if (etatImage.status === "loading") {
@@ -227,7 +227,7 @@ async function nettoyerConteneursArretes(uid: number, log: Journal): Promise<num
     .split("\n")
     .filter((x) => x !== "");
   if (ids.length === 0) return 0;
-  log.info(`[sandbox] cleanup forcé user_id=${uid} : ${ids.length} container(s) à détruire`);
+  log.info(`[sandbox] forced cleanup user_id=${uid}: ${ids.length} container(s) to destroy`);
   const rm = await callDocker(["rm", "-fv", ...ids], 15_000, { binary: "docker" });
   if (rm.timedOut) throw Object.assign(new Error(""), { name: "TimeoutError" });
   resetUserSandboxCache(uid);
@@ -244,7 +244,7 @@ async function journauxConteneur(username: string, log: Journal): Promise<string
     const texte = decoderRemplace(Buffer.concat([r.output, r.error])).trim();
     if (texte && !texte.includes("No such container")) return safeSlice(texte, -2000);
   } catch (e) {
-    log.warn(`[sandbox] impossible de récupérer logs : ${(e as Error).message}`);
+    log.warn(`[sandbox] logs could not be read: ${(e as Error).message}`);
   }
   return null;
 }
@@ -257,9 +257,9 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
   let mode = corps.mode ?? "docker";
   const requestedProfile = corps.network_profile_id;
   if (mode !== "folder" && mode !== "docker")
-    throw new HttpError(400, `mode doit être 'docker' (reçu ${JSON.stringify(mode)})`);
+    throw new HttpError(400, `mode must be 'docker' (received ${JSON.stringify(mode)})`);
   if (mode === "folder") {
-    log.info("[sandbox] mode 'folder' demandé par client legacy → forcé à 'docker'");
+    log.info("[sandbox] mode 'folder' asked by a legacy client → forced to 'docker'");
     mode = "docker";
   }
   const cfg: SandboxConfig = loadAdminConfig();
@@ -271,24 +271,25 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
   if (impose && profil !== impose)
     throw new HttpError(
       403,
-      `Votre profil réseau est imposé par l'administrateur (${JSON.stringify(impose)}) et ne peut pas être changé ici.`,
+      `Your network profile is set by the administrator (${JSON.stringify(impose)}) and cannot be changed here.`,
     );
   if (!cfg.network_profiles.some((p) => p.id === profil))
     throw new HttpError(
       400,
-      `Profil réseau ${JSON.stringify(profil)} introuvable. Disponibles : ${JSON.stringify(cfg.network_profiles.map((p) => p.id))}`,
+      `Network profile ${JSON.stringify(profil)} not found. Available: ` +
+        `${JSON.stringify(cfg.network_profiles.map((p) => p.id))}`,
     );
   // Sans imposition transmise (main sans base), un changement de profil ne peut pas être vérifié : refusé.
   if (resolveForcedNetworkProfileId(uid) === null && profil !== ancienProfil)
     throw new HttpError(
       503,
-      "Imposition du profil réseau non transmise par l'application : réessayez dans un instant.",
+      "Forced network profile not transmitted by the application: try again in a moment.",
     );
   const username = await usernameFor(uid);
   log.info(
     ancienProfil !== profil
       ? `[sandbox] user_id=${uid} (${username}) — profil: ${ancienProfil} → ${profil}`
-      : `[sandbox] user_id=${uid} : aucun changement (mode=docker profil=${profil})`,
+      : `[sandbox] user_id=${uid}: no change (mode=docker profile=${profil})`,
   );
   auditEvent({
     userId: uid,
@@ -299,16 +300,16 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
   retenirChoixProfil(uid, profil);
   const amorce: Dict = {};
   if (ancienMode === "docker" && ancienProfil !== profil) {
-    log.info("[sandbox] profil changé : destruction du container existant pour recréation");
+    log.info("[sandbox] profile changed: existing container destroyed to be created again");
     try {
       const ancien = await bacDuCompte(uid, username);
       ancien.networkProfileId = ancienProfil;
       await ancien.destroy();
       log.info(
-        `[sandbox] container détruit : elpis-sb-${username} (raison: changement profil ${ancienProfil} → ${profil})`,
+        `[sandbox] container destroyed: elpis-sb-${username} (reason: profile change ${ancienProfil} → ${profil})`,
       );
     } catch (e) {
-      log.warn(`[sandbox] échec destruction ancien container : ${(e as Error).message}`);
+      log.warn(`[sandbox] former container not destroyed: ${(e as Error).message}`);
     }
     resetUserSandboxCache(uid);
   }
@@ -319,22 +320,22 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
       const sb = await bacDuCompte(uid, username);
       sb.networkProfileId = profil;
       log.info(
-        `[sandbox] démarrage container avec profil=${profil} (mode=${String(sb.networkProfile.mode)})`,
+        `[sandbox] container starting with profile=${profil} (mode=${String(sb.networkProfile.mode)})`,
       );
       const st = await avecDelai(60_000, (signal) => sb.ensureRunning(signal));
       amorce["container"] = { running: st.running, container_name: st.container_name, profile_id: profil };
     } catch (e) {
       const conteneur: Dict = { error: texteErreur(e) };
       amorce["container"] = conteneur;
-      log.warn(`[sandbox] bootstrap échec user_id=${uid}: ${texteErreur(e)}`);
+      log.warn(`[sandbox] bootstrap failed user_id=${uid}: ${texteErreur(e)}`);
       const journaux =
         (e instanceof ExecError ? e.containerLogs : null) || (await journauxConteneur(username, log));
-      if (journaux) log.warn(`[sandbox] container logs (last) :\n${safeSlice(journaux, -1000)}`);
+      if (journaux) log.warn(`[sandbox] container logs (last):\n${safeSlice(journaux, -1000)}`);
       try {
         const n = estDelai(e) ? 0 : await nettoyerConteneursArretes(uid, log);
-        if (n) log.info(`[sandbox] ${n} container(s) zombie(s) nettoyé(s)`);
+        if (n) log.info(`[sandbox] ${n} zombie container(s) cleaned up`);
       } catch (err) {
-        log.warn(`[sandbox] cleanup zombie échec : ${texteErreur(err)}`);
+        log.warn(`[sandbox] zombie cleanup failed: ${texteErreur(err)}`);
       }
     }
   }
@@ -349,19 +350,18 @@ async function meRestart(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const cfg = loadAdminConfig();
   const sb = await bacDuCompte(uid, username);
   const etat = await sb.status();
-  if (!etat.exists)
-    throw new HttpError(400, "Pas de container à redémarrer. Démarre-le d'abord dans tes paramètres.");
+  if (!etat.exists) throw new HttpError(400, "No container to restart. Start it first in your settings.");
   const etatImage = await ensureImageLoaded(cfg.image, { blocking: true });
   if (etatImage.status !== "loaded")
-    throw new HttpError(503, `Image indisponible : ${etatImage.error || etatImage.progress_msg}`);
-  log.info(`[sandbox] restart demandé : ${sb.containerName} (profil=${sb.networkProfileId || "isolated"})`);
+    throw new HttpError(503, `Image unavailable: ${etatImage.error || etatImage.progress_msg}`);
+  log.info(`[sandbox] restart asked: ${sb.containerName} (profile=${sb.networkProfileId || "isolated"})`);
   let st: EtatBac;
   try {
     st = await sb.restart();
-    log.info(`[sandbox] restart OK : ${String(st.container_name)} running=${st.running ? "True" : "False"}`);
+    log.info(`[sandbox] restart OK: ${String(st.container_name)} running=${st.running ? "True" : "False"}`);
   } catch (e) {
-    log.error(`[sandbox] restart échec : ${texteErreur(e)}`);
-    throw new HttpError(502, `Échec restart : ${texteErreur(e)}`);
+    log.error(`[sandbox] restart failed: ${texteErreur(e)}`);
+    throw new HttpError(502, `Restart failed: ${texteErreur(e)}`);
   }
   auditEvent({
     userId: uid,
@@ -384,7 +384,7 @@ async function meDelete(requete: FastifyRequest): Promise<Dict> {
   try {
     await sb.destroy();
   } catch (e) {
-    throw new HttpError(502, `Échec destroy : ${texteErreur(e)}`);
+    throw new HttpError(502, `Destroy failed: ${texteErreur(e)}`);
   }
   auditEvent({
     userId: uid,

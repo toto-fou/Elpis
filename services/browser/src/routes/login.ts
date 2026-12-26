@@ -148,7 +148,7 @@ const withTimeout = <T>(promise: Promise<T>, ms: number) =>
   Promise.race([
     promise,
     new Promise<never>((_, rej) =>
-      setTimeout(() => rej(Object.assign(new Error("délai"), { name: "TimeoutError" })), ms),
+      setTimeout(() => rej(Object.assign(new Error("timeout"), { name: "TimeoutError" })), ms),
     ),
   ]);
 

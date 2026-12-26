@@ -5,10 +5,13 @@ import { useAdminDomain } from "../../features/admin/domain";
 import PeriodPicker from "./PeriodPicker.vue";
 import RefreshStatus from "./RefreshStatus.vue";
 import TransitionMenu from "../common/TransitionMenu.vue";
+import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 
 const adm = useAdminDomain();
+/** The server writes its own texts; a bare number is written here. */
+const shownValue = (v: unknown): string => (typeof v === "number" ? formatNumber(v) : String(v ?? "—"));
 const TOKEN_FORMS = { bearer: "Authorization: Bearer", query: "?token=" } as const;
 </script>
 
@@ -339,11 +342,7 @@ const TOKEN_FORMS = { bearer: "Authorization: Bearer", query: "?token=" } as con
                     class="adm-skeleton adm-skeleton--kpi"
                     aria-hidden="true"
                   ></span>
-                  <span v-else>{{
-                    adm.dashboardData.data[widget.id]?.value != null
-                      ? adm.dashboardData.data[widget.id]?.value
-                      : "—"
-                  }}</span>
+                  <span v-else>{{ shownValue(adm.dashboardData.data[widget.id]?.value) }}</span>
                 </div>
                 <div class="adm-kpi__unit">
                   {{ adm.dashboardData.data[widget.id] && adm.dashboardData.data[widget.id]?.unit }}

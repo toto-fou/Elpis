@@ -35,13 +35,13 @@ export async function verifyLlmAvailability(): Promise<void> {
     target = null;
   }
   let baseUrl = racineIntegre();
-  let label = "Serveur LLM injoignable.";
+  let label = "LLM server unreachable.";
   if (target !== null && !target.isDefault) {
     const base = (target.baseUrl || "").trim();
     if (!base) return;
     const p = urlsplit(base);
     baseUrl = `${p.scheme}://${p.netloc}`;
-    label = `Connecteur LLM injoignable (${p.netloc}). ` + "Vérifiez l'URL du connecteur et le réseau.";
+    label = `LLM connector unreachable (${p.netloc}). Check the connector URL and the network.`;
   }
   try {
     if (monotonic() - (preflightOkAt.get(baseUrl) ?? -Infinity) < PREFLIGHT_OK_TTL_S) return;
@@ -124,7 +124,7 @@ export async function remoteModelsProbe(): Promise<[Dict[], boolean]> {
     if (statut !== 200) return [[], false];
     return analyserSondeModeles(corps(), eng.profil.capacites.modelesServisCharges);
   } catch (e) {
-    log.debug(`serveur d'inférence injoignable ou timeout : ${String(e)}`);
+    log.debug(`inference server unreachable or timed out: ${String(e)}`);
     return [[], false];
   }
 }
@@ -152,7 +152,7 @@ export async function getRemoteModelsWithStatus(): Promise<Dict[]> {
       if (r !== null) return r;
     }
   } catch (e) {
-    log.debug(`serveur d'inférence injoignable ou timeout : ${String(e)}`);
+    log.debug(`inference server unreachable or timed out: ${String(e)}`);
   }
   return [];
 }
@@ -236,7 +236,7 @@ export async function getLlmHealthSync(): Promise<Dict> {
         result["status"] = profil.chemins.sante ? healthStatus(h) : "ok";
       }
     } catch (e) {
-      log.debug(`santé illisible : ${String(e)}`);
+      log.debug(`health unreadable: ${String(e)}`);
     }
     if (!result["server_reachable"]) return result;
     let metricsPath: string | null = profil.chemins.metriques;
@@ -248,7 +248,7 @@ export async function getLlmHealthSync(): Promise<Dict> {
         if (profil.capacites.chargement && metricsPath !== null) metricsPath = routerMetricsPath(data);
       }
     } catch (e) {
-      log.debug(`/v1/models illisible : ${String(e)}`);
+      log.debug(`/v1/models unreadable: ${String(e)}`);
     }
     const cle = `${BUILTIN_KEY}${metricsPath}`;
     if (metricsPath === null || (metricsOffUntil.get(cle) ?? 0) > monotonic()) return result;
@@ -265,10 +265,10 @@ export async function getLlmHealthSync(): Promise<Dict> {
         if (kv !== null) result["kv_cache"] = kv;
       }
     } catch (e) {
-      log.debug(`${metricsPath} illisible : ${String(e)}`);
+      log.debug(`${metricsPath} unreadable: ${String(e)}`);
     }
   } catch (e) {
-    log.debug(`santé directe impossible : ${String(e)}`);
+    log.debug(`direct health probe failed: ${String(e)}`);
   } finally {
     await c?.aclose();
   }

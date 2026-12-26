@@ -203,7 +203,7 @@ export async function ensureTables(
 
 export function tableParNom(nom: string): Table {
   const t = TABLES.find((x) => x.name === nom);
-  if (!t) throw new ErreurSchema(`table inconnue du schéma : ${nom}`);
+  if (!t) throw new ErreurSchema(`table unknown to the schema: ${nom}`);
   return t;
 }
 
@@ -241,7 +241,7 @@ export async function ensureFts(base: Base): Promise<RapportFts> {
         .then(() => true)
         .catch((e: unknown) => {
           r.avertissements.push(
-            `extension unaccent indisponible (${message(e)}) : recherche sensible aux accents`,
+            `unaccent extension unavailable (${message(e)}): the search is sensitive to accents`,
           );
           return false;
         });
@@ -273,7 +273,7 @@ export async function ensureFts(base: Base): Promise<RapportFts> {
     });
     r.fts = true;
   } catch (e) {
-    r.avertissements.push(`plein texte indisponible (${message(e)}) : recherche d'historique en LIKE`);
+    r.avertissements.push(`full text unavailable (${message(e)}): history search with LIKE`);
   }
   return r;
 }

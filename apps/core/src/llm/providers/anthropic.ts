@@ -169,7 +169,7 @@ function assistantBlocks(m: Readonly<Dict>, withTools: boolean): Dict[] {
     const args = callArgumentsOf(callFunction(tc));
     const name = callName(tc) ?? "";
     if (!withTools) {
-      blocks.push({ type: "text", text: `[appel d'outil ${name}] ${jsonText(args)}` });
+      blocks.push({ type: "text", text: `[tool call ${name}] ${jsonText(args)}` });
       continue;
     }
     blocks.push({ type: "tool_use", id: idOrEmpty(tc["id"]), name, input: estDict(args) ? args : {} });
@@ -202,7 +202,7 @@ export function toAnthropicMessages(
       if (res.trim())
         sortie.push({
           role: "user",
-          content: [{ type: "text", text: `[résultat d'outil ${resultName(m) ?? ""}]\n${res}`.trim() }],
+          content: [{ type: "text", text: `[tool result ${resultName(m) ?? ""}]\n${res}`.trim() }],
         });
       continue;
     }
@@ -742,7 +742,7 @@ export async function consumeStream(
     for await (const raw of iterSse(resp)) {
       if (callbacks.isCancelled?.() || callbacks.signal?.aborted) {
         await resp.aclose();
-        throw new CancelledError("User cancelled mid-stream");
+        throw new CancelledError("User canceled mid-stream");
       }
       const event = parseAnthropicEvent(raw);
       if (event.type === "message_stop") break;
@@ -756,7 +756,7 @@ export async function consumeStream(
   try {
     executions().ajouterAppelLlm(null);
   } catch {
-    log.debug("[runs] appel LLM non compté");
+    log.debug("[runs] LLM call not counted");
   }
   return {
     content: r.content.join("").trim(),
@@ -874,7 +874,7 @@ export async function anthropicChatWithToolsStream(
       withoutBinding.add(apiRoot(options.target));
       return anthropicChatWithToolsStream(messages, toolsPayload, options);
     }
-    log.warn("réflexion refusée par l'API (400) : nouvel essai sans blocs de réflexion");
+    log.warn("thinking refused by the API (400): retrying without thinking blocks");
     premierMs = null;
     res = await consumeStream(options.target, sansReflexion(body), callbacks);
   }

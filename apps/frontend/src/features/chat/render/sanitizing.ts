@@ -128,7 +128,11 @@ function neutralizeRemoteMedia(html: string): string {
       a.appendChild(iconClass);
       const alt = (img.getAttribute("alt") ?? "").trim();
       a.appendChild(
-        doc.createTextNode(" " + (alt ? alt + " — " : "") + "image externe (" + (host || "lien") + ")"),
+        doc.createTextNode(
+          " " +
+            (alt ? alt + " — " : "") +
+            (host ? t("chat:render.external_image_from", { host }) : t("chat:render.external_image_link")),
+        ),
       );
       img.parentNode?.replaceChild(a, img);
     }

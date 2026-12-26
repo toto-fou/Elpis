@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/validation-issues.ts — a Zod failure as the 422 list the interface shows (`loc : msg`, French messages, the input never echoed). */
+/** packages/http/src/validation-issues.ts — a Zod failure as the 422 list the interface shows (`loc: msg`, the input never echoed). */
 import type { z } from "zod";
 
 import { ErreurValidation } from "./erreurs";
@@ -8,34 +8,34 @@ import type { Emplacement } from "./erreurs";
 /** One item of the 422 list. */
 type ValidationItem = ErreurValidation["erreurs"][number];
 
-/** Zod's `expected` type names, in the words the interface shows. */
+/** Zod's `expected` type names, in plain words. */
 const EXPECTED_NAMES: Readonly<Record<string, string>> = {
-  string: "texte",
-  number: "nombre",
-  int: "entier",
-  boolean: "booléen",
-  object: "objet",
-  record: "objet",
-  array: "liste",
-  tuple: "liste",
+  string: "text",
+  number: "number",
+  int: "integer",
+  boolean: "boolean",
+  object: "object",
+  record: "object",
+  array: "list",
+  tuple: "list",
   null: "null",
 };
 
-/** French message of one issue (parsed with `reportInput`): an absent value is "champ requis" whatever type was expected. */
+/** Message of one issue (parsed with `reportInput`): an absent value is "field required" whatever type was expected. */
 function messageOf(issue: z.core.$ZodIssue): string {
   switch (issue.code) {
     case "invalid_type": {
-      if (issue.input === undefined) return "champ requis";
+      if (issue.input === undefined) return "field required";
       const name = EXPECTED_NAMES[issue.expected];
-      return name === undefined ? "type invalide" : `type invalide (${name} attendu)`;
+      return name === undefined ? "invalid type" : `invalid type (${name} expected)`;
     }
     case "too_small":
     case "too_big":
-      return "hors bornes";
+      return "out of bounds";
     case "invalid_value":
-      return "valeur non permise";
+      return "value not allowed";
     default:
-      return "valeur invalide";
+      return "invalid value";
   }
 }
 

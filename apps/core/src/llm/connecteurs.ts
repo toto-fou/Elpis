@@ -432,16 +432,15 @@ export function champsDeCreation(
 ): Dict {
   const ptype = nettoyer(data.provider_type);
   if (!Object.hasOwn(PROVIDER_PRESETS, ptype))
-    throw new HttpError(400, `provider_type invalide (${Object.keys(PROVIDER_PRESETS).join(", ")})`);
+    throw new HttpError(400, `invalid provider_type (${Object.keys(PROVIDER_PRESETS).join(", ")})`);
   const preset = PROVIDER_PRESETS[ptype] as Preset;
   if (!admin) {
-    if (!autorises().includes(ptype))
-      throw new HttpError(403, "Ce fournisseur n'est pas autorisé pour les utilisateurs");
-    if (preset.admin_only) throw new HttpError(403, "Connecteur réservé à l'administrateur");
+    if (!autorises().includes(ptype)) throw new HttpError(403, "This provider is not allowed for users");
+    if (preset.admin_only) throw new HttpError(403, "Connector reserved for the administrator");
   }
   const baseUrl =
     !admin && preset.user_base_locked ? preset.base_url : nettoyer(data.base_url, 500) || preset.base_url;
-  if (!baseUrl) throw new HttpError(400, "base_url requise (ex. http://llm.example.lan:8000/v1)");
+  if (!baseUrl) throw new HttpError(400, "base_url required (e.g. http://llm.example.lan:8000/v1)");
   const out: Dict = {
     provider_type: ptype,
     wire: preset.wire,
@@ -468,8 +467,8 @@ export function champsDeLimites(data: LimitFields): Dict {
       continue;
     }
     const v = typeof brut === "number" ? brut : integerFromText(brut, { unbounded: true });
-    if (v === undefined) throw new HttpError(400, `${k} doit être un entier`);
-    if (v < 0 || v > max) throw new HttpError(400, `${k} hors bornes (0-${max})`);
+    if (v === undefined) throw new HttpError(400, `${k} must be an integer`);
+    if (v < 0 || v > max) throw new HttpError(400, `${k} out of bounds (0-${max})`);
     out[k] = v || null;
   }
   return out;

@@ -46,7 +46,7 @@ const BLOC = 64 * 1024;
 /** Lecture en flux d'un fichier du journal ouvert sans attendre ; lève si ce n'est pas un fichier ordinaire (FIFO, périphérique). */
 async function fluxDuFichier(chemin: string, signal?: AbortSignal): Promise<AsyncIterable<unknown>> {
   const fh = await ouvrirFichierJournal(chemin);
-  if (fh === null) throw new Error(`${chemin} : pas un fichier ordinaire`);
+  if (fh === null) throw new Error(`${chemin}: not a regular file`);
   return fh.createReadStream({ highWaterMark: BLOC, ...(signal ? { signal } : {}) });
 }
 

@@ -36,12 +36,12 @@ export function clauseTri(
   parDefaut: { expr: string; sens: "ASC" | "DESC" },
   departage: string,
 ): string {
-  if (sens !== "" && sens !== "asc" && sens !== "desc") throw new HttpError(400, "Sens de tri inconnu");
+  if (sens !== "" && sens !== "asc" && sens !== "desc") throw new HttpError(400, "Unknown sort direction");
   if (colonne === "") {
     const s = sens === "" ? parDefaut.sens : sens === "asc" ? "ASC" : "DESC";
     return `ORDER BY ${parDefaut.expr} ${s}, ${departage} ${s}`;
   }
-  if (!Object.hasOwn(blanche, colonne)) throw new HttpError(400, "Colonne de tri inconnue");
+  if (!Object.hasOwn(blanche, colonne)) throw new HttpError(400, "Unknown sort column");
   const s = sens === "asc" ? "ASC" : "DESC";
   return `ORDER BY ${blanche[colonne]} ${s}, ${departage} ${s}`;
 }

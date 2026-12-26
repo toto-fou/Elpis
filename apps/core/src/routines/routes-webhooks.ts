@@ -32,8 +32,8 @@ interface WebhooksDeps {
 }
 
 const ROUTE_PATH = "/api/webhooks/routines/:routine_id";
-const TOO_LARGE = { ok: false, error: "payload trop volumineux" };
-const TOO_DEEP = { ok: false, error: "payload trop imbriqué" };
+const TOO_LARGE = { ok: false, error: "payload too large" };
+const TOO_DEEP = { ok: false, error: "payload nested too deep" };
 /** Nesting a delivered payload may have: no forge nests near it, and the summary could not quote a deeper one. */
 const PAYLOAD_DEPTH_MAX = 1000;
 const log = journal("webhooks");
@@ -106,11 +106,12 @@ function readPayload(raw: Buffer): Dict | null {
 /** Reason the routine's filter refuses the delivery, `null` when it passes; a filter that cannot be read lets nothing through. */
 function filterRefusal(r: Routine, event: string, payload: Dict): string | null {
   const flt = readWebhookFilter(r.webhook_filter);
-  if (flt.eventsDeclared && !flt.events.includes(event)) return `event ${JSON.stringify(event)} hors filtre`;
+  if (flt.eventsDeclared && !flt.events.includes(event))
+    return `event ${JSON.stringify(event)} not in filter`;
   if (flt.branch === undefined || (flt.branch !== "" && branchOf(event, payload) !== flt.branch))
-    return "branche hors filtre";
+    return "branch not in filter";
   if (flt.repo === undefined || (flt.repo !== "" && payloadRepository(payload).toLowerCase() !== flt.repo))
-    return "dépôt hors filtre";
+    return "repository not in filter";
   return null;
 }
 
@@ -176,7 +177,7 @@ export function createWebhooksFamily(dep: WebhooksDeps): Famille {
     const ip = clientHost(req);
     const [authenticated, kind] = authenticate(req, secret, raw);
     if (!authenticated) {
-      log.warn(`[webhooks] secret invalide routine=${id} ip=${ip} (${kind})`);
+      log.warn(`[webhooks] invalid secret routine=${id} ip=${ip} (${kind})`);
       return ok(rep);
     }
     if (compteSuspendu(await ligneUtilisateur(base, r.owner_user_id))) return ok(rep);
@@ -211,10 +212,8 @@ export function createWebhooksFamily(dep: WebhooksDeps): Famille {
       if (estErreurAnnulation(e)) throw e;
       if (deliveryId) await forgetWebhookDelivery(base, deliveryId, id);
       const exc = e instanceof Error ? `${e.name}(${JSON.stringify(e.message)})` : String(e);
-      log.warn(
-        `[webhooks] routine=${id} : lancement échoué (${exc}) — dédup retirée, l'émetteur peut retenter`,
-      );
-      return rep.code(503).send({ ok: false, error: "lancement temporairement impossible, retentez" });
+      log.warn(`[webhooks] routine=${id}: launch failed (${exc}), dedup removed, the sender may retry`);
+      return rep.code(503).send({ ok: false, error: "launch temporarily impossible, retry" });
     }
     if (runId === null) return ok(rep, { skipped: true });
     log.info(`[webhooks] routine=${id} run=${runId} event=${event || "?"} ip=${ip}`);
@@ -229,7 +228,7 @@ export function createWebhooksFamily(dep: WebhooksDeps): Famille {
         const status = (err as { statusCode?: unknown } | null)?.statusCode;
         if (err instanceof HttpError || err instanceof ErreurValidation) throw err;
         if (typeof status === "number" && status >= 400 && status < 500) throw err;
-        log.error({ err: err }, `500 sur ${req.method} ${req.url.split("?", 1)[0] ?? ""}`);
+        log.error({ err: err }, `500 on ${req.method} ${req.url.split("?", 1)[0] ?? ""}`);
         return rep.code(500).type("text/plain; charset=utf-8").send("Internal Server Error");
       });
       app.addHook("preParsing", async (req, _rep, payload) => {

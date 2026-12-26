@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/i18n/src/namespaces.ts — catalogue namespaces, the i18next options shared by the interface and the server, keys typed from the English catalogue. */
-import type { InitOptions, ParseKeys, TFunction } from "i18next";
+import type { FormatterModule, InitOptions, ParseKeys, TFunction } from "i18next";
 
 import type admin from "../locales/en/admin.json";
 import type agents from "../locales/en/agents.json";
@@ -16,12 +16,14 @@ import type pages from "../locales/en/pages.json";
 import type projects from "../locales/en/projects.json";
 import type routines from "../locales/en/routines.json";
 import type secrets from "../locales/en/secrets.json";
+import type server from "../locales/en/server.json";
 import type settings from "../locales/en/settings.json";
 import type shell from "../locales/en/shell.json";
 import type skills from "../locales/en/skills.json";
 import type studio from "../locales/en/studio.json";
 import type terminal from "../locales/en/terminal.json";
 
+import { formatsFor } from "./format";
 import { LANGUAGES, REFERENCE_LANGUAGE } from "./languages";
 
 /** One `locales/<code>/<namespace>.json` per area; adding one means adding it here and to `CustomTypeOptions`. */
@@ -45,17 +47,36 @@ export const NAMESPACES = [
   "notifications",
   "pages",
   "content",
+  "server",
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
+/** Namespaces of the console: all but the texts only the server writes (left out of the web build too). */
+export const CONSOLE_NAMESPACES: readonly Namespace[] = NAMESPACES.filter(
+  (n) => n !== "server" && n !== "pages",
+);
+
 /** Namespaces of the main application: the console's own (`admin`) loads only in the console. */
-export const APP_NAMESPACES: readonly Namespace[] = NAMESPACES.filter((n) => n !== "admin");
+export const APP_NAMESPACES: readonly Namespace[] = CONSOLE_NAMESPACES.filter((n) => n !== "admin");
 
 /** A catalogue key, always with its namespace (`chat:approval.badge`); a plural goes by its base key. */
 export type TextKey = ParseKeys<typeof NAMESPACES>;
 
 /** `t` of every namespace, typed from English: an unknown key, a missing parameter or count fails the type check. */
 export type Translate = TFunction<typeof NAMESPACES>;
+
+const nothing = (): void => {};
+/** Parameters of the texts: one with decimals takes the marks of the language (`3,5` in French), every digit kept; a whole number stays as it is, it may be a port, a code or a year. */
+export const PARAMETERS: FormatterModule = {
+  type: "formatter",
+  init: nothing,
+  add: nothing,
+  addCached: nothing,
+  format: (value: unknown, _format, language) =>
+    typeof value === "number" && Number.isFinite(value) && !Number.isInteger(value)
+      ? formatsFor(language ?? REFERENCE_LANGUAGE).number(value, { maximumFractionDigits: 20 })
+      : (value as string),
+};
 
 /** Options shared by every i18next instance: no default namespace, English fallback, plain text (Vue and JSON escape). */
 export const I18N_OPTIONS = {
@@ -64,7 +85,7 @@ export const I18N_OPTIONS = {
   fallbackLng: REFERENCE_LANGUAGE,
   supportedLngs: LANGUAGES.map((l) => l.code),
   load: "currentOnly",
-  interpolation: { escapeValue: false },
+  interpolation: { escapeValue: false, alwaysFormat: true },
   returnNull: false,
   returnEmptyString: false,
   initAsync: false,
@@ -93,6 +114,7 @@ declare module "i18next" {
       notifications: typeof notifications;
       pages: typeof pages;
       content: typeof content;
+      server: typeof server;
     };
   }
 }

@@ -64,7 +64,7 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
     try {
       pol = politique(dep.jetons.config());
     } catch (e) {
-      dep.journal.warn({ err: e }, "politique des jetons illisible");
+      dep.journal.warn({ err: e }, "token policy unreadable");
       pol = null;
     }
     if (!pol?.tools_enabled) throw new HttpError(404, "Not Found");
@@ -75,16 +75,16 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
       try {
         info = await resoudreJeton(dep.jetons, jeton);
       } catch (e) {
-        dep.journal.warn({ err: e }, "résolution du jeton en échec");
+        dep.journal.warn({ err: e }, "token resolution failed");
         throw new HttpError(503, "Token verification unavailable.");
       }
     }
     if (!info) throw new HttpError(401, "Tool token invalid, expired or revoked.", DEFI);
     const fams = info.families;
     const permises = EXPOSABLE_FAMILIES.filter((f) => pol.tools_families.includes(f) && fams.includes(f));
-    if (!permises.includes(family)) throw new HttpError(404, "Famille d'outils inconnue.");
+    if (!permises.includes(family)) throw new HttpError(404, "Unknown tool family.");
     await toucherJeton(dep.jetons, info.id, null).catch((e: unknown) => {
-      dep.journal.debug({ err: e }, "last_used_at non mis à jour");
+      dep.journal.debug({ err: e }, "last_used_at not updated");
     });
     return info;
   }
@@ -103,7 +103,7 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
     const { family, tool } = parseParams(requete, { path: { ...FAMILY_PATH, tool: textParam() } }).path;
     const info = await autoriser(requete, family);
     const outil = (await outilsOu502(family)).find((t) => t["name"] === tool);
-    if (outil === undefined) throw new HttpError(404, "Outil inconnu.");
+    if (outil === undefined) throw new HttpError(404, "Unknown tool.");
     appels.set(requete, { info, outil });
   }
 

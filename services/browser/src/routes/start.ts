@@ -299,7 +299,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         ...preset,
         userAgent: preset.userAgent || USER_AGENT,
         viewport: viewport || preset.viewport || { width: 1920, height: 1080 },
-        locale: locale || "fr-FR",
+        locale: locale || "en-US",
         timezoneId: timezone || "Europe/Paris",
         colorScheme: color_scheme || undefined, // 'light' | 'dark' | 'no-preference'
         ignoreHTTPSErrors: tls !== "strict",

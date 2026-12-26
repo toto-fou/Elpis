@@ -51,20 +51,19 @@ const REESSAI_ECRITURE_MS = 5;
 
 const CONTAINER_NOT_READY = {
   error: "container_not_ready",
-  message:
-    "Le container Docker n'est pas démarré. Démarre-le dans tes paramètres ou utilise la modal d'init.",
+  message: "The Docker container is not started. Start it in your settings or with the init window.",
 } as const;
 
 /** État du conteneur illisible pour l'instant : rien à relancer. */
 const CONTAINER_NOT_READY_INSPECTION = {
   error: "container_not_ready",
-  message: "La sandbox ne répond pas pour l'instant. Réessayez dans un instant.",
+  message: "The sandbox does not answer for now. Try again in a moment.",
 } as const;
 
 /** Conteneur d'avant une mise à jour : la relance le recrée. */
 const CONTAINER_A_RELANCER = {
   error: "container_not_ready",
-  message: "La sandbox doit être relancée avant d'ouvrir un terminal. Relancez-la depuis vos paramètres.",
+  message: "The sandbox must be restarted before a terminal can open. Restart it from your settings.",
 } as const;
 
 /** `PTY_MAX_PER_USER` (env, défaut : sessions nommées + 2) : plafond de PTY vivants par compte dans ce process. */
@@ -231,7 +230,7 @@ export class Terminal {
       this.lastIo = Date.now() / 1000;
       return;
     }
-    if (this.octetsEnAttente + octets.length > PLAFOND_ECRITURE) throw new Error("terminal saturé");
+    if (this.octetsEnAttente + octets.length > PLAFOND_ECRITURE) throw new Error("terminal saturated");
     if (octets.length) {
       this.attente.push(octets);
       this.octetsEnAttente += octets.length;
@@ -377,26 +376,27 @@ export class Terminaux {
       durci = await this.reconcilier(uid, nom);
     } catch (e) {
       this.journal.warn(
-        `[pty] terminal refusé dans ${conteneur} : conteneur non remis à jour (${e instanceof Error ? e.message : String(e)})`,
+        `[pty] terminal refused in ${conteneur}: container not brought up to date (${e instanceof Error ? e.message : String(e)})`,
       );
       throw new HttpError(503, { ...CONTAINER_NOT_READY });
     }
     const sure = await entreeSure(conteneur, durci);
     if (sure !== true) {
       this.journal.warn(
-        `[pty] terminal refusé dans ${conteneur} : ${sure === null ? "inspection impossible" : "conteneur à relancer (options d'avant la mise à jour ou surchargées)"}`,
+        `[pty] terminal refused in ${conteneur}: ` +
+          `${sure === null ? "inspection impossible" : "container to restart (options from before the update, or overridden)"}`,
       );
       throw new HttpError(503, {
         ...(sure === null ? CONTAINER_NOT_READY_INSPECTION : CONTAINER_A_RELANCER),
       });
     }
-    if (this.marque(uid, cle) !== marque) throw new Error("terminal fermé pendant sa création");
+    if (this.marque(uid, cle) !== marque) throw new Error("terminal closed while it was created");
     const argv = construireCommandePty(conteneur);
     const mien = this.duCompte(uid);
     if (mien.length >= this.maxParCompte) {
       const victime = mien.reduce((a, b) => (b.lastIo < a.lastIo ? b : a));
       this.journal.info(
-        `[pty] cap user atteint (uid=${uid}, ${mien.length} PTYs) → éviction ${victime.sid.slice(0, 8)}`,
+        `[pty] user cap reached (uid=${uid}, ${mien.length} PTYs) → eviction ${victime.sid.slice(0, 8)}`,
       );
       victime.tuer();
       this.table.delete(Terminaux.cle(uid, victime.sid));
@@ -426,7 +426,7 @@ export class Terminaux {
   tuerDuCompte(uid: number): number {
     this.generationsCompte.set(uid, (this.generationsCompte.get(uid) ?? 0) + 1);
     const tues = this.duCompte(uid).filter((t) => this.tuerSession(uid, t.sid)).length;
-    if (tues) this.journal.info(`[PTY] révocation uid=${uid} : ${tues} terminal(aux) tué(s).`);
+    if (tues) this.journal.info(`[PTY] revocation uid=${uid}: ${tues} terminal(s) killed.`);
     return tues;
   }
 
@@ -436,7 +436,7 @@ export class Terminaux {
     const tous = [...this.table.values()];
     this.table.clear();
     for (const t of tous) t.tuer();
-    if (tous.length) this.journal.info(`[PTY] Shutdown: ${tous.length} terminal(aux) fermé(s).`);
+    if (tous.length) this.journal.info(`[PTY] Shutdown: ${tous.length} terminal(s) closed.`);
     return tous.length;
   }
 
@@ -448,7 +448,7 @@ export class Terminaux {
     }
     if (tues)
       this.journal.info(
-        `[PTY] ${tues} terminal(aux) inactif(s) fermé(s) (>${Math.floor(PTY_IDLE_TIMEOUT_S / 60)}min).`,
+        `[PTY] ${tues} inactive terminal(s) closed (>${Math.floor(PTY_IDLE_TIMEOUT_S / 60)}min).`,
       );
     return tues;
   }

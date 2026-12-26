@@ -23,7 +23,7 @@ import type { SkillSpec } from "@elpis/skills";
 import { userIdFor } from "@elpis/security";
 import type { z } from "zod";
 
-import { errorTextInEnglish } from "../english";
+import { failureText } from "../agent-errors";
 import { uidFor, WorkChanges } from "../changes";
 import { setProfileCallback } from "../space";
 import { noteSavedOutput, plancherDebord, spillFile, spillOptions } from "../shell/budget";
@@ -159,7 +159,7 @@ async function scriptDuSkill(
   try {
     [spec] = await resoudreSkill(a.dossierPerso(username), args.name);
   } catch (e) {
-    return enveloppe("skill_run_failed", `resolution failed: ${errorTextInEnglish(e)}`, { retryable: true });
+    return enveloppe("skill_run_failed", `resolution failed: ${failureText(e)}`, { retryable: true });
   }
   if (spec === null)
     return enveloppe("skill_not_found", `no skill named '${asStr(args.name)}'.`, {
@@ -201,7 +201,7 @@ async function archiveDuSkill(dossier: string): Promise<Dict | Buffer> {
       });
     archive = await archiverDossier(dossier);
   } catch (e) {
-    const texte = e instanceof ErreurArchive ? e.message : errorTextInEnglish(e);
+    const texte = e instanceof ErreurArchive ? e.message : failureText(e);
     return enveloppe("skill_run_failed", `staging failed: ${texte}`, { retryable: true });
   }
   return archive;
@@ -266,7 +266,7 @@ export async function skillRunScript(
     });
   } catch (e) {
     if (ctx.signal?.aborted) return enveloppeAnnulee("skill_run_script");
-    return enveloppe("skill_run_failed", `execution failed: ${errorTextInEnglish(e)}`, { retryable: true });
+    return enveloppe("skill_run_failed", `execution failed: ${failureText(e)}`, { retryable: true });
   } finally {
     await wc.fin();
   }

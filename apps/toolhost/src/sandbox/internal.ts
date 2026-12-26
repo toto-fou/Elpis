@@ -40,7 +40,7 @@ const sessionUrlBodySchema = z.object({ session_id: z.string() });
 function stampFromBody(request: FastifyRequest, required: boolean): number {
   const stamp = parseBody(request, stampBodySchema.optional())?.stamp;
   if (stamp === undefined && !required) return Date.now();
-  if (stamp === undefined || stamp <= 0) throw new HttpError(400, "horodatage invalide");
+  if (stamp === undefined || stamp <= 0) throw new HttpError(400, "invalid timestamp");
   return stamp;
 }
 
@@ -71,7 +71,7 @@ async function setAsideAccountSandbox(request: FastifyRequest, reply: FastifyRep
   }
 }
 
-const REMOVAL_REFUSED = "La suppression de la sandbox a échoué. Demandez à votre administrateur.";
+const REMOVAL_REFUSED = "The sandbox could not be deleted. Ask your administrator.";
 
 /** Generic 502: the cause (host path included) stays in the server log. */
 function removalRefusal(label: string, e: unknown): HttpError {
@@ -143,7 +143,7 @@ async function purgeAccount(request: FastifyRequest, reply: FastifyReply): Promi
   const uid = uidDe(request);
   const username = await usernameFor(uid);
   const database = baseHote();
-  if (database === null) throw new HttpError(503, "base de l'hôte indisponible");
+  if (database === null) throw new HttpError(503, "the host's database is unavailable");
   const credentials = await deleteOwnerCredentials(database, username);
   auditEvent({ userId: uid, username, action: "user.toolhost.purge", details: { credentials } });
   return jsonReply(reply, { ok: true, credentials });
@@ -152,7 +152,7 @@ async function purgeAccount(request: FastifyRequest, reply: FastifyReply): Promi
 /** `POST /cleanup_children` to the browser service of the envelope account's sandbox, without starting it: `{cleaned}`, 0 when the service is stopped or silent. */
 async function closeOrphanChildren(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
   const age = parseBody(request, cleanupBodySchema).older_than_ms;
-  if (age < 0) throw new HttpError(400, "older_than_ms invalide");
+  if (age < 0) throw new HttpError(400, "invalid older_than_ms");
   const username = await usernameFor(uidDe(request));
   const cleaned = await serviceRequest(readService(username), "/cleanup_children", {
     methode: "POST",
@@ -175,7 +175,7 @@ async function closeOrphanChildren(request: FastifyRequest, reply: FastifyReply)
 /** Current URL of the Playwright session `session_id` of the envelope's account, read from its sandbox's service (without starting it); `url` is null on any failure. */
 async function sessionUrl(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
   const id = parseBody(request, sessionUrlBodySchema).session_id;
-  if (id === "") throw new HttpError(400, "session_id invalide");
+  if (id === "") throw new HttpError(400, "invalid session_id");
   const username = await usernameFor(uidDe(request));
   const url = await currentSessionUrl(readService(username), username, id).catch((e: unknown) => {
     warnThrottled("sandbox: reading the browser session URL", redactedCause(e));

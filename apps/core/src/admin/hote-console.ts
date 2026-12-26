@@ -7,7 +7,7 @@ import { journal } from "../journal";
 import { sandboxHostFor } from "../relay/hotes";
 
 const log = journal("sandbox");
-const MESSAGE_INJOIGNABLE = "L'hôte d'outils ne répond pas. Vérifiez qu'il est démarré, puis réessayez.";
+const MESSAGE_INJOIGNABLE = "The tool host does not respond. Check that it is running, then try again.";
 
 /** Compte au nom duquel l'appel est signé : l'admin à la console, le compte visé pour son bac. */
 export interface Acteur {
@@ -47,7 +47,7 @@ export async function appelerConsole(
   } catch (e) {
     if (e instanceof ErreurHote && e.statut === 502 && e.detail) throw new HttpError(502, e.detail);
     if (e instanceof ErreurHote && e.statut === 500) throw e;
-    log.warn(`[console] hôte d'outils injoignable : ${e instanceof Error ? e.message : String(e)}`);
+    log.warn(`[console] tool host unreachable: ${e instanceof Error ? e.message : String(e)}`);
     throw new HttpError(502, MESSAGE_INJOIGNABLE);
   }
 }

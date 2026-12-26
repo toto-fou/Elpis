@@ -27,7 +27,7 @@ export { createGenerationGuard, publishedGeneration, dbSettings } from "@elpis/d
 let courante: Base | undefined;
 
 export function base(): Base {
-  if (!courante) throw new Error("base de l'application non ouverte");
+  if (!courante) throw new Error("application database is not open");
   return courante;
 }
 
@@ -54,12 +54,11 @@ async function reprendreAx(b: Base): Promise<void> {
     const bilan = await repriseAxDuCore(b);
     if (bilan.retirees || bilan.gardees)
       log.info(
-        `anciens identifiants AX : ${bilan.retirees} ligne(s) reprise(s) ou écartée(s), ${bilan.gardees} gardée(s) pour le prochain démarrage`,
+        `legacy AX credentials: ${bilan.retirees} row(s) imported or dropped, ${bilan.gardees} kept for the next startup`,
       );
-    if (!bilan.propre)
-      log.warn("anciens identifiants AX : WAL occupé, fichier nettoyé au prochain démarrage");
+    if (!bilan.propre) log.warn("legacy AX credentials: WAL busy, file cleaned at the next startup");
   } catch (e) {
-    log.warn(`anciens identifiants AX non repris : ${e instanceof Error ? e.message : String(e)}`);
+    log.warn(`former AX credentials not taken over: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
 
@@ -69,14 +68,13 @@ async function compacter(b: Base, tables: readonly string[]): Promise<void> {
   try {
     const propre = await compactAfterMigrations(b, tables);
     log.info(
-      `base compactée après les migrations du coffre (${b.dialecte === "sqlite" ? "VACUUM" : `VACUUM FULL ${tables.join(", ")}`})`,
+      `database compacted after the vault migrations (${b.dialecte === "sqlite" ? "VACUUM" : `VACUUM FULL ${tables.join(", ")}`})`,
     );
-    if (!propre)
-      log.warn("compactage : WAL occupé par un autre process, tronqué au prochain point de contrôle");
+    if (!propre) log.warn("compaction: WAL held by another process, truncated at the next checkpoint");
   } catch (e) {
     log.warn(
-      `compactage après les migrations du coffre impossible (${e instanceof Error ? e.message : String(e)}) : ` +
-        "d'anciennes valeurs peuvent rester dans des pages libres jusqu'au prochain VACUUM",
+      `compaction after the vault migrations failed (${e instanceof Error ? e.message : String(e)}): ` +
+        "former values may stay in free pages until the next VACUUM",
     );
   }
 }

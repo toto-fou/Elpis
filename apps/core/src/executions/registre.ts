@@ -250,7 +250,7 @@ export async function upsertRun(row: Record<string, Valeur>, x: Executeur | null
     );
     return true;
   } catch (e) {
-    log.debug(`[runs] écriture de ${String(row["id"])} impossible (non bloquant) : ${String(e)}`);
+    log.debug(`[runs] writing ${String(row["id"])} failed (non-blocking): ${String(e)}`);
     return false;
   }
 }
@@ -279,7 +279,7 @@ export async function purgeRuns(x: Executeur, retentionDays: number): Promise<nu
     const n = await x.run("DELETE FROM runs WHERE started_at < ?", [horloge() - retentionDays * 86400]);
     return Math.max(0, n.changes ?? 0);
   } catch (e) {
-    log.debug(`[maintenance] purge_runs failed (non-fatal) : ${String(e)}`);
+    log.debug(`[maintenance] purge_runs failed (non-fatal): ${String(e)}`);
     return 0;
   }
 }
@@ -294,7 +294,7 @@ export async function markLostRuns(x: Executeur, maxAgeS: number = RUNNING_STALE
     );
     return Math.max(0, n.changes ?? 0);
   } catch (e) {
-    log.debug(`[maintenance] mark_lost_runs failed (non-fatal) : ${String(e)}`);
+    log.debug(`[maintenance] mark_lost_runs failed (non-fatal): ${String(e)}`);
     return 0;
   }
 }

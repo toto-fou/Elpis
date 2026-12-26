@@ -59,7 +59,8 @@ const ENTETES_RELAYES = [
   "user-agent",
 ];
 const INJOIGNABLE =
-  "Le service MCP partagé ne répond pas. Vérifiez qu'il tourne (./elpis start) et que LOCAL_MCP_URL pointe dessus.";
+  "The shared MCP service is not responding. Check that it is running (./elpis start) and that " +
+  "LOCAL_MCP_URL points to it.";
 
 interface ClientPont {
   user_id: number;
@@ -138,7 +139,7 @@ async function verifierClient(
     try {
       c = await v();
     } catch (e) {
-      dep.journal.warn({ err: e }, "vérificateur de client en échec");
+      dep.journal.warn({ err: e }, "client verifier failed");
       c = null;
     }
     if (c && c.username) return c;
@@ -217,9 +218,9 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
     const enProcessus =
       enService !== null && isFamilyName(local) && estEntreeEnProcessus(local) ? enService : null;
     const [base] = serviceUpstream();
-    if (!base && enProcessus === null) throw new HttpError(404, "Service MCP partagé non configuré.");
+    if (!base && enProcessus === null) throw new HttpError(404, "Shared MCP service not configured.");
     if (!originAllowed(premiereValeur(requete, "origin") ?? null))
-      throw new HttpError(403, "Origine non autorisée.");
+      throw new HttpError(403, "Origin not allowed.");
     return { enProcessus, base: base ?? "" };
   }
 
@@ -232,16 +233,16 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
     if (connu !== undefined) return connu;
     const jeton = jetonAppelant(requete);
     if (!jeton)
-      throw new HttpError(401, "Jeton requis (Paramètres › Connexions).", {
+      throw new HttpError(401, "Token required (Settings › Connections).", {
         "WWW-Authenticate": wwwAuthenticate(requete, config, fam),
       });
     const client = await verifierClient(dep, jeton);
     if (client === null)
-      throw new HttpError(401, "Jeton invalide, expiré ou révoqué.", {
+      throw new HttpError(401, "Token invalid, expired or revoked.", {
         "WWW-Authenticate": wwwAuthenticate(requete, config, fam, "invalid_token"),
       });
     if (client.kind === "oauth" && fam && !client.families.includes(fam))
-      throw new HttpError(403, "Famille d'outils non autorisée pour ce jeton.", {
+      throw new HttpError(403, "Tool family not allowed for this token.", {
         "WWW-Authenticate": wwwAuthenticate(requete, config, fam, "insufficient_scope"),
       });
     const r = { jeton, client };
@@ -269,21 +270,21 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
     if (pv !== undefined && !estInitialize(requete) && !SUPPORTED_PROTOCOL_VERSIONS.includes(pv))
       throw new HttpError(
         400,
-        `Version de protocole MCP non prise en charge : ${Array.from(pv).slice(0, 40).join("")} ` +
-          `(connues : ${SUPPORTED_PROTOCOL_VERSIONS.join(", ")}).`,
+        `MCP protocol version not supported: ${Array.from(pv).slice(0, 40).join("")} (known: ` +
+          `${SUPPORTED_PROTOCOL_VERSIONS.join(", ")}).`,
       );
     const fam = familleNette(family);
     const { jeton, client } = await authentifier(requete, fam);
     if (enProcessus !== null) {
       if (!client.username.trim())
-        throw new HttpError(401, "Jeton invalide, expiré ou révoqué.", {
+        throw new HttpError(401, "Token invalid, expired or revoked.", {
           "WWW-Authenticate": wwwAuthenticate(requete, config, fam, "invalid_token"),
         });
       return { local: { service: enProcessus, client, famille: fam }, jeton };
     }
     let jetonService = serviceUpstream()[1];
-    if (!base || !jetonService) throw new HttpError(404, "Service MCP partagé non configuré.");
-    if (fam && !isFamilyName(fam)) throw new HttpError(404, "Famille d'outils inconnue.");
+    if (!base || !jetonService) throw new HttpError(404, "Shared MCP service not configured.");
+    if (fam && !isFamilyName(fam)) throw new HttpError(404, "Unknown tool family.");
     const entree = fam ? load().entryForFamily(fam) : null;
     let url: string;
     if (entree !== null && entree.role === ROLE_APP && entree.isNetwork) {
@@ -318,7 +319,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
           }
           if (fini) return;
           if (!ok) {
-            dep.journal.info(`jeton révoqué : flux ${url} fermé`);
+            dep.journal.info(`token revoked: stream ${url} closed`);
             couper();
             return;
           }
@@ -376,7 +377,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
         entetes: (h) => entetesFlux(reponse, entetesSortants(h)),
       });
     } catch (e) {
-      dep.journal.warn(`service MCP en processus en échec : ${decrire(e)}`);
+      dep.journal.warn(`in-process MCP service failed: ${decrire(e)}`);
       if (!brut.headersSent) brut.writeHead(500).end();
       else brut.destroy();
     }
@@ -409,7 +410,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
         reponse.hijack();
         return undefined;
       }
-      dep.journal.warn(`service MCP injoignable (${url}) : ${decrire(e)}`);
+      dep.journal.warn(`MCP service unreachable (${url}): ${decrire(e)}`);
       throw new HttpError(502, INJOIGNABLE);
     }
     // SDK MCP : un GET de flux qui répond 405 est ignoré, 400/404 (session périmée après redémarrage) le déconnecte.
@@ -422,12 +423,12 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
       brut.off("close", surFermeture);
       jeter(amont.body);
       dep.journal.warn(
-        `délégation refusée par le service d'outils (${url}, HTTP ${amont.statusCode}) : ` +
-          "vérifier l'horloge, la version et le jeton de service",
+        `delegation refused by the tools service (${url}, HTTP ${amont.statusCode}): check the clock, ` +
+          "the version and the service token",
       );
       throw new HttpError(
         502,
-        "Le service d'outils a refusé la délégation du relais (horloge, version ou jeton de service).",
+        "The tool service refused the relay's delegation (clock, version or service token).",
       );
     }
     const sortants = entetesSortants(amont.headers);
@@ -445,7 +446,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
         if (!brut.write(morceau as Buffer)) await drainOuFermeture(brut);
       }
     } catch (e) {
-      if (!abandon.signal.aborted) dep.journal.info(`flux amont interrompu (${url}) : ${decrire(e)}`);
+      if (!abandon.signal.aborted) dep.journal.info(`upstream stream interrupted (${url}): ${decrire(e)}`);
     } finally {
       arreterVeille();
       flux.delete(finir);

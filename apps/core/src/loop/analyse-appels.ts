@@ -199,7 +199,8 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
     if (!lu) {
       blocsRates.push(block);
       log.warn(
-        `[tool_parsing] bloc <tool_call> non parsable (ni JSON ni GLM-XML) ignoré (${block.length} chars): ${safeSlice(block, 0, 120)}…`,
+        `[tool_parsing] unparsable <tool_call> block (neither JSON nor GLM-XML) ignored (${block.length} ` +
+          `chars): ${safeSlice(block, 0, 120)}…`,
       );
     }
   }
@@ -267,7 +268,7 @@ export function extractToolCalls(text: string | null | undefined): AppelTexte[] 
   const { appels, debutRate } = lireJsonEntier(text);
   if (appels.length) return appels;
   if (debutRate)
-    log.warn(`[tool_parsing] appel JSON non parsable, aucun tool-call extrait (${safeSlice(text, 0, 120)}…)`);
+    log.warn(`[tool_parsing] unparsable JSON call, no tool call extracted (${safeSlice(text, 0, 120)}…)`);
   if (blocsRates.length || debutRate) LAST_PARSE_DIAGNOSTIC = PARSE_DIAGNOSTIC_MSG;
   return null;
 }

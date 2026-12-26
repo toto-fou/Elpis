@@ -3,6 +3,7 @@
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
+import { currentLanguage, t } from "../language";
 import { getLlmHealthSync } from "../llm/sante";
 import { dbSizeBytes, dirSizeBytes } from "./providers/base";
 import type { ContexteMetriques, Fournisseur, SystemeMetriques } from "./providers/base";
@@ -121,7 +122,8 @@ export class MetricsRegistry {
     if (!ctx.garderResultats || ttl <= 0) return this.calculer(ctx, p, scopeHours);
     let gardes = this.gardes.get(ctx);
     if (gardes === undefined) this.gardes.set(ctx, (gardes = new Map()));
-    const cle = p.sansPeriode ? p.id : `${p.id}|${scopeHours}`;
+    // The labels of a result are written in the language of who asked for it.
+    const cle = `${p.id}|${p.sansPeriode ? "" : scopeHours}|${currentLanguage()}`;
     const epoque = this.epoque;
     const vu = gardes.get(cle);
     if (vu !== undefined && vu.epoque === epoque) {
@@ -151,7 +153,7 @@ export class MetricsRegistry {
   getLayout(): Dict[] {
     return this.providers.map((p) => ({
       id: p.id,
-      title: p.title,
+      title: t(p.title),
       type: p.type,
       width: p.width,
       category: p.category,

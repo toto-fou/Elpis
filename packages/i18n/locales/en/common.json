@@ -4,6 +4,7 @@
   },
   "actions": {
     "cancel": "Cancel",
+    "undo": "Undo",
     "delete": "Delete",
     "close": "Close",
     "retry": "Retry",

@@ -89,7 +89,7 @@ export class ConnexionWs {
     const { client, preparation, options } = this;
     client.on("message", (donnees, binaire) => this.versAmont(donnees, binaire));
     client.on("close", () => this.clientFerme());
-    client.on("error", (e) => options.journal.info(`WS ${preparation.chemin} terminé : ${decrire(e)}`));
+    client.on("error", (e) => options.journal.info(`WS ${preparation.chemin} ended: ${decrire(e)}`));
     client.on("pong", () => {
       this.clientVivant = true;
     });
@@ -186,7 +186,8 @@ export class ConnexionWs {
         },
         (e: unknown) => {
           this.options.journal.error(
-            `WS ${this.preparation.chemin} : revalidation en échec (${e instanceof Error ? e.name : "non-error"}), session close`,
+            `WS ${this.preparation.chemin}: revalidation failed (${e instanceof Error ? e.name : "non-error"}), ` +
+              "session closed",
           );
           if (!this.fini) this.expirer();
         },
@@ -205,11 +206,11 @@ export class ConnexionWs {
 
   private amontErreur(erreur: Error): void {
     if (this.ouvert) {
-      this.options.journal.info(`WS ${this.preparation.chemin} terminé : ${decrire(erreur)}`);
+      this.options.journal.info(`WS ${this.preparation.chemin} ended: ${decrire(erreur)}`);
       return;
     }
     if (this.fini) return;
-    this.options.journal.warn(`WS amont ${this.preparation.url.href} : ${decrire(erreur)}`);
+    this.options.journal.warn(`WS upstream ${this.preparation.url.href}: ${decrire(erreur)}`);
     this.fermerClient(1011, "tool host unreachable");
     this.nettoyer();
   }

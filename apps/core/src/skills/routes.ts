@@ -100,7 +100,7 @@ async function exigerAdmin(base: Base, uid: number): Promise<void> {
 function scopeValide(scope: string | null | undefined, defaut = "user"): string {
   const s = (scope || defaut).trim().toLowerCase();
   if (s !== "user" && s !== "learned" && s !== "global")
-    throw new HttpError(400, "scope doit être user, learned ou global");
+    throw new HttpError(400, "scope must be user, learned or global");
   return s;
 }
 
@@ -119,7 +119,7 @@ function nomDuChemin(req: FastifyRequest): string {
 /** `_require_user_skills_dir` : magasin perso protégé du compte, 500 s'il est introuvable. */
 async function dossierPerso(uid: number): Promise<string> {
   const d = await userSkillsDir(uid);
-  if (d === null) throw new HttpError(500, "store de skills utilisateur introuvable");
+  if (d === null) throw new HttpError(500, "user skills store not found");
   return d;
 }
 
@@ -154,9 +154,9 @@ function lireCharge(data: SkillBody): Charge {
   if (typeof rawMd === "string" && rawMd.trim())
     return { brut: true, rawMd, filename: data.filename ?? null };
   const name = texteDe(data.name);
-  if (!name) throw new HttpError(400, "champ 'name' requis");
+  if (!name) throw new HttpError(400, "field 'name' required");
   const body = texteDe(data.body);
-  if (!body) throw new HttpError(400, "champ 'body' requis");
+  if (!body) throw new HttpError(400, "field 'body' required");
   return {
     brut: false,
     name,
@@ -178,9 +178,8 @@ function champs(c: Charge): Champs {
     const fname = f.slice(f.lastIndexOf("/") + 1);
     name = fname.toLowerCase().endsWith(".md") ? fname.slice(0, -3) : fname;
   }
-  if (!name)
-    throw new SkillSaveError("name introuvable : ajoute un frontmatter 'name:' ou un nom de fichier valide");
-  if (!body) throw new SkillSaveError("body requis (la procédure ne peut pas être vide)");
+  if (!name) throw new SkillSaveError("name not found: add a 'name:' frontmatter or a valid file name");
+  if (!body) throw new SkillSaveError("body required (the procedure cannot be empty)");
   return {
     name,
     description: texteFm(meta.get("description")),
@@ -240,7 +239,7 @@ async function enHttp<T>(statut: number, f: () => Promise<T>): Promise<T> {
 async function scopeEtDestination(base: Base, uid: number, brut: string): Promise<[string, string]> {
   const scope = scopeValide(brut);
   if (scope === "learned")
-    throw new HttpError(400, "import vers 'learned' non supporté (scope: user|global)");
+    throw new HttpError(400, "import into 'learned' not supported (scope: user|global)");
   if (scope === "global") {
     await exigerAdmin(base, uid);
     return [scope, globalSkillsRoot()];
@@ -355,13 +354,13 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
             query: { id: textParam(), path: textParam().default("SKILL.md"), scope: textParam().optional() },
           }).query;
           const spec = await trouverSpec(q.id, uid, q.scope ? scopeValide(q.scope) : null);
-          if (spec === null) throw new HttpError(404, `skill introuvable : ${q.id}`);
+          if (spec === null) throw new HttpError(404, `skill not found: ${q.id}`);
           const rel = (q.path || "SKILL.md").replaceAll("\\", "/").replace(/^\/+/u, "");
-          if (remonte(rel)) throw new HttpError(400, "chemin invalide");
+          if (remonte(rel)) throw new HttpError(400, "invalid path");
           if (!spec.skillDir) {
             if (spec.path && (rel === "SKILL.md" || rel === nomDe(spec.path)))
               return { id: spec.id, path: rel, content: await lirePlafonne(spec.path) };
-            throw new HttpError(404, "fichier introuvable");
+            throw new HttpError(404, "file not found");
           }
           let cible: string;
           let fichier: boolean;
@@ -369,18 +368,18 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
             const folder = realpathLenient(spec.skillDir);
             cible = realpathLenient(path.posix.join(folder, rel));
             if (cible !== folder && !estSous(cible, spec.skillDir))
-              throw new HttpError(400, "chemin hors du skill");
+              throw new HttpError(400, "path outside the skill");
             fichier = statSync(cible, { throwIfNoEntry: false })?.isFile() === true;
           } catch (e) {
-            if (estErreurOs(e)) throw new HttpError(400, "chemin invalide");
+            if (estErreurOs(e)) throw new HttpError(400, "invalid path");
             throw e;
           }
-          if (!fichier) throw new HttpError(404, `fichier introuvable : ${rel}`);
+          if (!fichier) throw new HttpError(404, `file not found: ${rel}`);
           let content: string;
           try {
             content = await lirePlafonne(cible);
           } catch (e) {
-            if (estErreurOs(e)) throw new HttpError(503, `lecture échouée : ${messageOs(e)}`);
+            if (estErreurOs(e)) throw new HttpError(503, `read failed: ${messageOs(e)}`);
             throw e;
           }
           return { id: spec.id, path: rel, content };
@@ -397,7 +396,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           const scope = brut ? scopeValide(brut) : null;
           const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
           const spec = await trouverSpec(ident, uid, scope);
-          if (spec === null) throw new HttpError(404, `Skill introuvable : ${ident}`);
+          if (spec === null) throw new HttpError(404, `Skill not found: ${ident}`);
           return { ...resumeSkill(spec), body: spec.body };
         },
       },
@@ -419,7 +418,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
               if (slug && (await skillExiste(scope, uid, slug)))
                 throw new HttpError(
                   409,
-                  `un skill '${slug}' existe déjà (${scope}) — utilise PUT pour le mettre à jour`,
+                  `a skill '${slug}' already exists (${scope}) — use PUT to update it`,
                 );
               return ecrireSkill(scope, uid, charge, null);
             }),
@@ -449,7 +448,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
               if (nouveau && nouveau !== slugifyName(feuille) && (await skillExiste(scope, uid, nouveau)))
                 throw new HttpError(
                   409,
-                  `un skill '${nouveau}' existe déjà (${scope}) — choisis un nom libre`,
+                  `a skill '${nouveau}' already exists (${scope}) — choose a free name`,
                 );
               return ecrireSkill(scope, uid, charge, ident);
             }),
@@ -476,7 +475,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
                 ? await deleteLearnedSkill(ident)
                 : await enHttp(409, () => deleteGlobalSkill(ident));
           }
-          if (!supprime) throw new HttpError(404, `skill introuvable : ${ident}`);
+          if (!supprime) throw new HttpError(404, `skill not found: ${ident}`);
           if (scope === "user") await synchroniser(uid);
           return { ok: true, name: ident, scope, deleted: true };
         },
@@ -488,7 +487,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         acces: "admin",
         traiter: async (req) => {
           const name = texteDe(parseBody(req, schemaCorpsPromotionSkill).name);
-          if (!name) throw new HttpError(400, "champ 'name' requis");
+          if (!name) throw new HttpError(400, "field 'name' required");
           const dest = await enHttp(409, () => promoteLearnedSkill(name));
           return { ok: true, name: stemDe(dest), path: dest, source: "global" };
         },
@@ -508,7 +507,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           try {
             archive = await readFile(fichier.chemin);
           } catch {
-            throw new HttpError(400, "lecture du fichier envoyé échouée — réessaie l'upload");
+            throw new HttpError(400, "reading the uploaded file failed — retry the upload");
           }
           return installer(rep, uid, scope, dest, archive, options.overwrite);
         },
@@ -528,9 +527,9 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           });
           const [scope, dest] = await scopeEtDestination(base, uid, options.scope);
           if (files.length !== paths.length)
-            throw new HttpError(400, "upload invalide (files/paths dépareillés)");
+            throw new HttpError(400, "invalid upload (files/paths mismatched)");
           if (files.length > SKILL_ZIP_MAX_FILES)
-            throw new HttpError(400, `trop de fichiers (${files.length} > ${SKILL_ZIP_MAX_FILES})`);
+            throw new HttpError(400, `too many files (${files.length} > ${SKILL_ZIP_MAX_FILES})`);
           const contenus: [string, Buffer][] = [];
           let total = 0;
           for (const [i, f] of files.entries()) {
@@ -539,23 +538,23 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
             const parts = arc.split("/").filter((p) => p !== "" && p !== ".");
             if (parts.length === 0) continue;
             if (arc.startsWith("/") || parts.includes(".."))
-              throw new HttpError(400, `chemin dangereux refusé : ${brut}`);
+              throw new HttpError(400, `dangerous path refused: ${brut}`);
             if (parts.some((p) => p.startsWith("."))) continue;
             let blob: Buffer;
             try {
               blob = await readFile(f.chemin);
             } catch {
-              throw new HttpError(400, `lecture échouée : ${arc}`);
+              throw new HttpError(400, `read failed: ${arc}`);
             }
             total += blob.length;
             if (total > SKILL_ZIP_MAX_UNCOMPRESSED)
               throw new HttpError(
                 400,
-                `dossier trop volumineux (> ${Math.floor(SKILL_ZIP_MAX_UNCOMPRESSED / 1048576)} Mo)`,
+                `folder too large (> ${Math.floor(SKILL_ZIP_MAX_UNCOMPRESSED / 1048576)} MiB)`,
               );
             contenus.push([parts.join("/"), blob]);
           }
-          if (contenus.length === 0) throw new HttpError(400, "aucun fichier exploitable dans le dossier");
+          if (contenus.length === 0) throw new HttpError(400, "no usable file in the folder");
           return installer(rep, uid, scope, dest, zipDuDossier(contenus), options.overwrite);
         },
       },
@@ -569,7 +568,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           const brut = parametre(req, "scope");
           const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
           const spec = await trouverSpec(ident, uid, brut ? scopeValide(brut) : null);
-          if (spec === null) throw new HttpError(404, `skill '${ident}' introuvable`);
+          if (spec === null) throw new HttpError(404, `skill '${ident}' not found`);
           const archive = await enHttp(400, () => exportSkillZip(spec));
           const disposition = contentDisposition(`${spec.name}.zip`, "attachment", { asciiFallback: true });
           return rep.header("content-disposition", disposition).type("application/zip").send(archive);

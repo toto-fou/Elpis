@@ -30,7 +30,7 @@ export const SSE_MOUNT_PATH = "/sse";
 /** `SSE_PREFIXES` : flux et POST des messages du transport SSE. */
 const SSE_PREFIXES: readonly string[] = ["/sse", "/messages"];
 export const MCP_PREFIXES: readonly string[] = [HTTP_MOUNT_PATH, ...SSE_PREFIXES];
-const MESSAGE_SANS_JETON = "hôte d'outils sans jeton de service : API sandbox fermée";
+const MESSAGE_SANS_JETON = "tool host without a service token: sandbox API closed";
 
 interface ReglagesPorte {
   readonly jeton: string;
@@ -96,12 +96,12 @@ type RequeteAvecPortee = FastifyRequest & { [PORTEE]?: AsyncResource };
 function porteMcp(requete: FastifyRequest, reponse: FastifyReply, chemin: string): boolean {
   if (!originAllowed(premierEntete(requete, "origin"))) {
     refusDeLaPorte(requete, chemin, "origin");
-    void refusMcp(reponse, 403, "origine non autorisée");
+    void refusMcp(reponse, 403, "origin not allowed");
     return true;
   }
   const fam = segmentFamille(chemin);
   if (fam !== undefined && !FAMILY_NAMES.includes(fam)) {
-    void refusMcp(reponse, 404, `famille d'outils inconnue : ${fam}`);
+    void refusMcp(reponse, 404, `unknown tool family: ${fam}`);
     return true;
   }
   return false;
@@ -141,12 +141,12 @@ export function installerPorte(app: FastifyInstance, reglages: ReglagesPorte): v
       };
       if (!reglages.jeton) return refus(503, MESSAGE_SANS_JETON);
       if (!bearerMatches(requete.headers.authorization, reglages.jeton))
-        return refus(401, "jeton de service requis", "service_token");
+        return refus(401, "service token required", "service_token");
       const brut = requete.headers[IDENTITY_HEADER];
       const ident = verify(typeof brut === "string" ? brut : undefined, reglages.jeton, {
         maxSkewS: reglages.decalageMaxS,
       });
-      if (ident === null) return refus(401, "enveloppe d'identité absente ou invalide", "identity");
+      if (ident === null) return refus(401, "identity envelope missing or invalid", "identity");
       requete.identite = ident;
       return avecIdentite(ident, () => {
         (requete as RequeteAvecPortee)[PORTEE] = new AsyncResource("toolhost-identite");

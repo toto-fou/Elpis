@@ -98,7 +98,7 @@ export function ouvrirSortieSse(reponse: FastifyReply, options: OptionsSortie = 
   );
   brut.on("close", () => fin.abort());
   brut.on("error", (e: unknown) => {
-    options.journal?.debug({ err: e }, "flux SSE : erreur d'écriture");
+    options.journal?.debug({ err: e }, "SSE stream: write error");
     fin.abort();
   });
   if (brut.destroyed) fin.abort();
@@ -148,7 +148,7 @@ export async function servirFluxSse(
       await sortie.ecrire(encoderDonneeSse(donnees));
     }
   } catch (e) {
-    options.journal?.warn({ err: e }, "flux SSE interrompu");
+    options.journal?.warn({ err: e }, "SSE stream interrupted");
   } finally {
     clearInterval(ping);
     sortie.fermer();

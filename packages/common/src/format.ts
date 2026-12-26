@@ -7,20 +7,26 @@ export function formatGabarit(gabarit: string, champs: Readonly<Record<string, s
     if (m === "{{") return "{";
     if (m === "}}") return "}";
     if (nom !== undefined && Object.hasOwn(champs, nom)) return champs[nom]!;
-    throw new Error(`champ de gabarit non pris en charge : ${m}`);
+    throw new Error(`template field not supported: ${m}`);
   });
 }
 
-/** Taille en unités binaires (Kio, Mio, Gio, Tio), une décimale sous 10. */
-export function tailleLisible(octets: number): string {
-  const unites = ["o", "Kio", "Mio", "Gio", "Tio"];
-  let v = octets;
-  let i = 0;
-  while (v >= 1024 && i < unites.length - 1) {
-    v /= 1024;
-    i += 1;
+const BINARY_UNITS = ["B", "KiB", "MiB", "GiB", "TiB"] as const;
+
+/** A size brought under 1024, and the rank of its unit: 0 for bytes, 4 for TiB. */
+export function scaledSize(bytes: number): { value: number; rank: number } {
+  let value = bytes;
+  let rank = 0;
+  while (value >= 1024 && rank < BINARY_UNITS.length - 1) {
+    value /= 1024;
+    rank += 1;
   }
-  const texte =
-    v < 10 && i > 0 ? v.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : String(Math.round(v));
-  return `${texte} ${unites[i]}`;
+  return { value, rank };
+}
+
+/** A size in binary units for a command, one decimal under 10. */
+export function readableSize(bytes: number): string {
+  const { value, rank } = scaledSize(bytes);
+  const digits = value < 10 && rank > 0 ? 10 : 1;
+  return `${Math.round(value * digits) / digits} ${BINARY_UNITS[rank] ?? "B"}`;
 }

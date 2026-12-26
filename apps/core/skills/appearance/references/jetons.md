@@ -13,7 +13,7 @@ numeric `rgb()/rgba()/hsl()/hsla()`. Alpha is allowed ONLY on the tokens marked
 | `--text-900` | main text and headings |
 | `--text-600` | secondary text, labels |
 | `--border` (alpha) | lines and outlines |
-| `--accent` | main colour: primary button, focus, active mark |
+| `--accent` | main color: primary button, focus, active mark |
 | `--rail-bg` | side rail background |
 | `--rail-text` | side rail text |
 

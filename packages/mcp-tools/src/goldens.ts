@@ -33,7 +33,7 @@ export function ecartsSignature(
   signature: DefinitionOutil["signature"],
 ): string[] {
   const fonction = golden.fonctions[nom];
-  if (fonction === undefined) return [`outil absent du golden ${golden.famille} : ${nom}`];
+  if (fonction === undefined) return [`tool missing from golden ${golden.famille}: ${nom}`];
   const ts = Object.entries(signature).map(([k, s]) => ({
     nom: s.options.alias ?? k,
     requis: !s.options.defaut,
@@ -41,11 +41,11 @@ export function ecartsSignature(
   const ecarts: string[] = [];
   const goldenNames = fonction.parametres.map((p) => p.nom);
   if (ts.map((p) => p.nom).join(",") !== goldenNames.join(","))
-    ecarts.push(`${nom} : paramètres ${ts.map((p) => p.nom).join(",")} ≠ ${goldenNames.join(",")}`);
+    ecarts.push(`${nom}: parameters ${ts.map((p) => p.nom).join(",")} ≠ ${goldenNames.join(",")}`);
   for (const p of fonction.parametres) {
     const t = ts.find((x) => x.nom === p.nom);
     if (t !== undefined && t.requis !== p.requis)
-      ecarts.push(`${nom}.${p.nom} : ${p.requis ? "requis" : "facultatif"} en Python`);
+      ecarts.push(`${nom}.${p.nom}: ${p.requis ? "required" : "optional"} in Python`);
   }
   return ecarts;
 }
@@ -57,9 +57,9 @@ export function outilDuGolden(
   o: Pick<DefinitionOutil, "signature" | "traiter" | "motsClesSeuls">,
 ): DefinitionOutil {
   const definition = golden.outils.find((d) => d["name"] === nom);
-  if (definition === undefined) throw new Error(`outil absent du golden ${golden.famille} : ${nom}`);
+  if (definition === undefined) throw new Error(`tool missing from golden ${golden.famille}: ${nom}`);
   const ecarts = ecartsSignature(golden, nom, o.signature);
-  if (ecarts.length > 0) throw new Error(`signature différente du Python : ${ecarts.join(" ; ")}`);
+  if (ecarts.length > 0) throw new Error(`signature different from Python's: ${ecarts.join(" ; ")}`);
   return {
     nom,
     famille: golden.famille,

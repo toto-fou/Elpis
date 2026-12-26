@@ -68,7 +68,7 @@ export function noteRealUsage(
     const r = promptChars / promptTokens;
     if (!(r >= RATIO_MIN && r <= RATIO_MAX)) {
       log.debug(
-        `ratio mesuré ${r.toFixed(2)} chars/token hors bornes [1.0, 8.0] (modèle ${String(modelId)}) — ignoré`,
+        `measured ratio ${r.toFixed(2)} chars/token out of bounds [1.0, 8.0] (model ${String(modelId)}): ignored`,
       );
       return;
     }

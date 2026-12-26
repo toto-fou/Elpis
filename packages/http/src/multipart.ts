@@ -65,7 +65,7 @@ const suppressions = new Set<Promise<void>>();
 function nettoyer(t: Temporaires): Promise<void> {
   if (t.dossier === undefined || !t.ferme || !t.envoye) return Promise.resolve();
   const suppression = rm(t.dossier, { recursive: true, force: true, maxRetries: 3 })
-    .catch((e: unknown) => t.journal.warn({ err: e }, "temporaire du formulaire non supprimé"))
+    .catch((e: unknown) => t.journal.warn({ err: e }, "temporary file of the form not deleted"))
     .finally(() => suppressions.delete(suppression));
   suppressions.add(suppression);
   return suppression;
@@ -182,7 +182,7 @@ async function analyser(requete: FastifyRequest, options: OptionsFormulaire): Pr
   if (type !== "multipart/form-data") return new Formulaire([]);
   if (!params.has("boundary")) throw new HttpError(400, "Missing boundary in multipart.");
   const t = temporaires.get(requete);
-  if (t === undefined) throw new Error("formulaire multipart sans suivi de ses temporaires");
+  if (t === undefined) throw new Error("multipart form without tracking of its temporary files");
   const entrees: [string, ValeurFormulaire][] = [];
   let commencees = 0;
   const plafond = options.limiteTotale ?? t.limiteCorps + (options.limiteFichier ?? 0);
@@ -273,10 +273,7 @@ export async function enregistrerBorne(
   await mkdir(dirname(destination), { recursive: true });
   if (f.taille > maxOctets) {
     await rm(destination, { force: true });
-    throw new HttpError(
-      413,
-      `Fichier trop volumineux (plafond : ${Math.floor(maxOctets / (1024 * 1024))} Mo).`,
-    );
+    throw new HttpError(413, `File too large (cap: ${Math.floor(maxOctets / (1024 * 1024))} MB).`);
   }
   await pipeline(createReadStream(f.chemin), createWriteStream(destination, { flags: "wx" }));
   return f.taille;

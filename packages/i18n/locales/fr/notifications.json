@@ -1,1 +1,8 @@
-{}
+{
+  "routine_done": "Routine « {{name}} » terminée",
+  "routine_failed": "Routine « {{name}} » en échec",
+  "account_recheck": {
+    "title": "Reconnexion nécessaire",
+    "body": "Vos routines automatiques sont en pause : reconnectez-vous pour les reprendre. Sinon, demandez à votre administrateur."
+  }
+}

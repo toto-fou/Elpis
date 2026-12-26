@@ -167,7 +167,7 @@ export interface ChatMessageData {
   summary?: string | null;
   _statusLine?: string;
   /** Kind of a status line written here (not by the server): `think` = waiting for the first event, `delta` = tool call being written. */
-  _statusKind?: "think" | "delta";
+  _statusKind?: "think" | "connect" | "delta";
   /** Catalogue key of the phrase this turn shows while it waits (drawn once, when the turn starts). */
   _waitPhrase?: TextKey;
   _pendingPreContent?: string;

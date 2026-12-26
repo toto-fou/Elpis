@@ -137,13 +137,13 @@ async function loadFile(p: string, source: string, domain = ""): Promise<SkillSp
   try {
     content = await readText(p);
   } catch (e) {
-    log().debug(`read échoué pour ${p} : ${errorText(e)}`);
+    log().debug(`read failed for ${p}: ${errorText(e)}`);
     return null;
   }
   const [fm, raw] = splitFrontmatter(content);
   const body = raw.trim();
   if (!body) {
-    log().debug(`corps vide pour ${nomDe(p)}`);
+    log().debug(`empty body for ${nomDe(p)}`);
     return null;
   }
   const name = strFrontmatter(orElse(fm.get("name"), stemDe(p))).trim();
@@ -166,7 +166,7 @@ async function loadFolder(d: string, source: string, domain = ""): Promise<Skill
   try {
     content = await readText(skillmd);
   } catch (e) {
-    log().debug(`read échoué pour ${skillmd} : ${errorText(e)}`);
+    log().debug(`read failed for ${skillmd}: ${errorText(e)}`);
     return null;
   }
   const [fm, raw] = splitFrontmatter(content);
@@ -191,9 +191,9 @@ async function loadFolder(d: string, source: string, domain = ""): Promise<Skill
   }
   try {
     const errs = validateFrontmatter(new Map([...fm, ["name", name]]), { dirName: name });
-    if (errs.length > 0) log().warn(`${skillmd} non conforme (gardé) : ${errs.join("; ")}`);
+    if (errs.length > 0) log().warn(`${skillmd} not compliant (kept): ${errs.join("; ")}`);
   } catch (e) {
-    log().debug(`validation de ${skillmd} impossible : ${errorText(e)}`);
+    log().debug(`validation of ${skillmd} impossible: ${errorText(e)}`);
   }
   return new SkillSpec({
     name,
@@ -294,7 +294,7 @@ async function scanTreeUncached(
       `${parentSpec.id}/${spec.name}`,
       parentSpec.depth + 1,
     ];
-    if (spec.depth > 2) log().warn(`sous-skill au-delà de 3 niveaux (depth=${spec.depth}): ${spec.id}`);
+    if (spec.depth > 2) log().warn(`subskill beyond 3 levels (depth=${spec.depth}): ${spec.id}`);
   };
   for (const spec of specs) if (spec.skillDir !== null) assign(spec);
   for (const spec of specs) if (!spec.id) [spec.parentId, spec.id, spec.depth] = [null, spec.name, 0];
@@ -337,7 +337,7 @@ export async function discoverSkillsBySource(
   if (source === "global") specs = await globalSkills();
   else if (source === "learned") specs = await scanTree(learnedSkillsRoot(), "learned");
   else if (source === "user") specs = userSkillsDir !== null ? await scanTree(userSkillsDir, "user") : [];
-  else throw new Error(`source invalide : ${JSON.stringify(source)}`);
+  else throw new Error(`invalid source: ${JSON.stringify(source)}`);
   return specs.sort((a, b) =>
     a.domain !== b.domain ? (a.domain < b.domain ? -1 : 1) : a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
   );

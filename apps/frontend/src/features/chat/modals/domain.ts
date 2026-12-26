@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/modals/domain.ts — injected domain of the chat windows and the common window (run details): chat surface plus the keys of the legacy root (app.js, console) their templates read. */
+/** apps/frontend/src/features/chat/modals/domain.ts — injected domain of the chat windows and the common windows (run details, help): chat surface plus the keys of the legacy root (app.js, console) their templates read. */
 import { inject, onMounted, provide } from "vue";
 import type { InjectionKey, ShallowUnwrapRef } from "vue";
 
@@ -7,6 +7,14 @@ import { log } from "../../../platform/log";
 import type { SurfaceChat } from "../core/chat";
 import type { ChatMessageData } from "../core/types";
 import type { AxWindow } from "./ax-memory";
+
+/** Help window of the chat and of the console. */
+interface HelpRoot {
+  showHelpModal: boolean;
+  readonly isLoadingReadme: boolean;
+  readonly readmeContent: string;
+  readonly helpSection: string;
+}
 
 type CommonModalsDomain = Pick<
   SurfaceChat,
@@ -24,7 +32,9 @@ type CommonModalsDomain = Pick<
   | "runInput"
   | "runOutput"
   | "runTokensTitle"
->;
+  | "handleMarkdownClick"
+> &
+  HelpRoot;
 
 interface InfoApplication {
   name: string;
@@ -42,10 +52,6 @@ interface MiscRoot {
   showInfoModal: boolean;
   readonly appInfo: InfoApplication;
   readonly appLogo: string;
-  showHelpModal: boolean;
-  readonly isLoadingReadme: boolean;
-  readonly readmeContent: string;
-  readonly helpSection: string;
   imgZoom: string | null;
   goToAdmin(tab?: string): unknown;
   readonly user: { readonly role?: string } | null;
@@ -72,7 +78,6 @@ export type ChatModalsDomain = CommonModalsDomain &
     | "assistantForm"
     | "launchAssistantForm"
     | "renderMarkdown"
-    | "handleMarkdownClick"
     | "imageViewer"
     | "imageViewerCurrent"
     | "imageViewerInfo"
@@ -111,6 +116,11 @@ const COMMON_KEYS: Readonly<Record<keyof CommonModalsDomain, true>> = {
   runInput: true,
   runOutput: true,
   runTokensTitle: true,
+  handleMarkdownClick: true,
+  showHelpModal: true,
+  isLoadingReadme: true,
+  readmeContent: true,
+  helpSection: true,
 };
 
 const CHAT_KEYS: Readonly<Record<Exclude<keyof ChatModalsDomain, keyof CommonModalsDomain>, true>> = {
@@ -130,7 +140,6 @@ const CHAT_KEYS: Readonly<Record<Exclude<keyof ChatModalsDomain, keyof CommonMod
   assistantForm: true,
   launchAssistantForm: true,
   renderMarkdown: true,
-  handleMarkdownClick: true,
   imageViewer: true,
   imageViewerCurrent: true,
   imageViewerInfo: true,
@@ -147,10 +156,6 @@ const CHAT_KEYS: Readonly<Record<Exclude<keyof ChatModalsDomain, keyof CommonMod
   showInfoModal: true,
   appInfo: true,
   appLogo: true,
-  showHelpModal: true,
-  isLoadingReadme: true,
-  readmeContent: true,
-  helpSection: true,
   imgZoom: true,
   showAxModal: true,
   axSites: true,

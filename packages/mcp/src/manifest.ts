@@ -153,7 +153,7 @@ export function substitute(value: unknown, warnings: string[] = []): unknown {
     const arg = (rawArg ?? "").trim();
     if (kind === "env") {
       const v = process.env[arg];
-      if (v === undefined) warnings.push(`variable d'environnement absente : ${arg}`);
+      if (v === undefined) warnings.push(`environment variable missing: ${arg}`);
       return v || "";
     }
     if (kind === "file") {
@@ -161,7 +161,7 @@ export function substitute(value: unknown, warnings: string[] = []): unknown {
         const content = readUtf8Text(underRoot(config.DATA_DIR, arg));
         return (content.split(/\r\n|\r|\n/u, 1)[0] ?? "").trim();
       } catch {
-        warnings.push(`fichier illisible : ${arg}`);
+        warnings.push(`unreadable file: ${arg}`);
         return "";
       }
     }
@@ -591,7 +591,7 @@ function entryKind(alias: ServerEntryFields["type"], hasUrl: boolean, hasCommand
 function wordsOf(words: readonly (string | number)[], where: string, warnings: string[]): string[] {
   return words.map((w, i) => {
     if (typeof w === "number" && !Number.isSafeInteger(w))
-      warnings.push(`${where}/${i} : decimal number read as its text`);
+      warnings.push(`${where}/${i}: decimal number read as its text`);
     return String(w);
   });
 }
@@ -605,10 +605,10 @@ function textEntries(
   const entries: [string, string][] = [];
   for (const [k, v] of Object.entries(map ?? {})) {
     if (v === null) continue;
-    if (k === "") warnings.push(`${where} : entry with an empty name ignored`);
+    if (k === "") warnings.push(`${where}: entry with an empty name ignored`);
     else {
       if (typeof v === "number" && !Number.isSafeInteger(v))
-        warnings.push(`${where}/${k} : decimal number read as its text`);
+        warnings.push(`${where}/${k}: decimal number read as its text`);
       entries.push([k, String(v)]);
     }
   }
@@ -622,10 +622,10 @@ function familyNames(
   where: string,
 ): string[] {
   if (value === undefined || typeof value === "boolean") return [];
-  if (typeof value === "string") return parseFamilies(value, (m) => warnings.push(`${where} : ${m}`));
+  if (typeof value === "string") return parseFamilies(value, (m) => warnings.push(`${where}: ${m}`));
   const wanted = new Set(value.map((x) => x.trim().toLowerCase()));
   for (const u of [...wanted].filter((x) => !FAMILY_NAMES.includes(x)).sort())
-    warnings.push(`${where} : famille d'outils inconnue ignorée : ${JSON.stringify(u)}`);
+    warnings.push(`${where}: unknown tool family ignored: ${JSON.stringify(u)}`);
   return FAMILY_NAMES.filter((f) => wanted.has(f));
 }
 
@@ -656,18 +656,18 @@ interface EntryRead {
 
 function readEntry(name: string, raw: unknown, warnings: string[]): EntryRead {
   if (!estDict(raw)) {
-    warnings.push(`${name} : entrée ignorée (pas un objet)`);
+    warnings.push(`${name}: entry ignored (not an object)`);
     return { entry: null, refusedRole: "" };
   }
   const prepared = prepareEntry(raw, name);
   warnings.push(...prepared.notes);
   const read = readItem(serverEntrySchema, prepared.value, [name], ENTRY_TOLERATED);
   if (!read.ok) {
-    warnings.push(`${name} : entry skipped — ${read.reasons.join("; ")}`);
+    warnings.push(`${name}: entry skipped — ${read.reasons.join("; ")}`);
     return { entry: null, refusedRole: declaredRole(raw) };
   }
   const stripped = unknownKeys(serverEntrySchema, prepared.value);
-  if (stripped.length > 0) warnings.push(`${name} : unknown key ignored (${stripped.join(", ")})`);
+  if (stripped.length > 0) warnings.push(`${name}: unknown key ignored (${stripped.join(", ")})`);
   warnings.push(...read.warnings);
   const entry = buildEntry(name, read.value, warnings);
   return { entry, refusedRole: null };
@@ -683,21 +683,21 @@ function buildEntry(name: string, e: ServerEntryFields, warnings: string[]): Ser
   const isBuiltin = role === ROLE_TOOLHOST || role === ROLE_APP;
   if (role === ROLE_APP && !url && !command) kind = TYPE_INPROCESS;
   if (NETWORK_TYPES.includes(kind) && !url && !isBuiltin) {
-    warnings.push(`${name} : serveur réseau sans url — ignoré`);
+    warnings.push(`${name}: network server without url: ignored`);
     return null;
   }
   if (kind === TYPE_STDIO && !command && !isBuiltin) {
-    warnings.push(`${name} : serveur stdio sans command — ignoré`);
+    warnings.push(`${name}: stdio server without command: ignored`);
     return null;
   }
   if (kind === TYPE_INPROCESS && !isBuiltin) {
-    warnings.push(`${name} : type inprocess réservé aux entrées intégrées — ignoré`);
+    warnings.push(`${name}: type inprocess reserved for the built-in entries: ignored`);
     return null;
   }
 
   let identity = xe.identity ?? (isBuiltin ? IDENTITY_META : IDENTITY_TOKEN);
   if (identity === IDENTITY_META && !isBuiltin) {
-    warnings.push(`${name} : identity=meta refusée pour un serveur externe → token`);
+    warnings.push(`${name}: identity=meta refused for an external server → token`);
     identity = IDENTITY_TOKEN;
   }
 
@@ -721,7 +721,7 @@ function buildEntry(name: string, e: ServerEntryFields, warnings: string[]): Ser
         args: wordsOf(fb.args ?? [], `${name}/x-elpis/fallback/args`, warnings),
         env: textEntries(fb.env, `${name}/x-elpis/fallback/env`, warnings),
       };
-    else warnings.push(`${name} : fallback invalide (command manquante) — ignoré`);
+    else warnings.push(`${name}: invalid fallback (command missing): ignored`);
   }
 
   const sandbox = (xe.sandbox ?? "").trim();
@@ -764,11 +764,12 @@ function inheritedToolhost(warnings: string[]): Dict {
   const accountFamilies = families.filter((f) => (APP_FAMILIES as readonly string[]).includes(f));
   if (accountFamilies.length > 0)
     warnings.push(
-      `sans mcp.json, l'hôte d'outils ne sert plus les familles du compte (${accountFamilies.join(", ")}) : ./elpis configure écrit mcp.json, qui les fait servir par main`,
+      `without mcp.json, the tool host no longer serves the account's families (${accountFamilies.join(", ")}): ` +
+        "./elpis configure writes mcp.json, which has them served by main",
     );
   const entry: Dict = {
     type: url ? (trimEndChars(url, "/").endsWith("/sse") ? TYPE_SSE : TYPE_HTTP) : TYPE_STDIO,
-    description: "Outils intégrés (service local d'outils)",
+    description: "Built-in tools (local tool service)",
     "x-elpis": {
       role: ROLE_TOOLHOST,
       identity: IDENTITY_META,
@@ -789,12 +790,12 @@ function inheritedServers(warnings: string[]): Dict {
   const extras = Object.entries(registry).filter(([k]) => k.trim() !== "" && k !== "local-tools");
   if (extras.length > 0)
     warnings.push(
-      "config.json › mcp.local_servers est déprécié : déclarez ces serveurs dans mcp.json (mcpServers)",
+      "config.json › mcp.local_servers is deprecated: declare these servers in mcp.json (mcpServers)",
     );
   const out: [string, Dict][] = [];
   for (const [name, spec] of extras) {
     if (!estDict(spec)) {
-      warnings.push(`mcp.local_servers/${name} : ignored (not an object)`);
+      warnings.push(`mcp.local_servers/${name}: ignored (not an object)`);
       continue;
     }
     const { transport, type, ...rest } = spec;
@@ -920,7 +921,7 @@ function readHosts(m: Manifest, root: Dict, order: Map<string, string[]>, warnin
     if (!Object.hasOwn(root, section)) continue;
     const declared = root[section];
     if (!estDict(declared)) {
-      warnings.push(`${section} : ignored (not an object)`);
+      warnings.push(`${section}: ignored (not an object)`);
       continue;
     }
     const keys = order.get(section)?.filter((k) => Object.hasOwn(declared, k)) ?? Object.keys(declared);
@@ -931,16 +932,16 @@ function readHosts(m: Manifest, root: Dict, order: Map<string, string[]>, warnin
       const prepared = prepareHost(spec, at);
       const read = estDict(spec)
         ? readItem(hostSchema, prepared.value, [section, key], HOST_TOLERATED)
-        : { ok: false as const, reasons: [`${at} : expected an object`] };
+        : { ok: false as const, reasons: [`${at}: expected an object`] };
       if (!read.ok) {
         m.unreadableHosts.add(key);
         m.sandbox_hosts.delete(key);
-        warnings.push(`${at} : host skipped — ${read.reasons.join("; ")}`);
+        warnings.push(`${at}: host skipped — ${read.reasons.join("; ")}`);
         continue;
       }
       warnings.push(...prepared.notes, ...read.warnings);
       const stripped = unknownKeys(hostSchema, prepared.value);
-      if (stripped.length > 0) warnings.push(`${at} : unknown key ignored (${stripped.join(", ")})`);
+      if (stripped.length > 0) warnings.push(`${at}: unknown key ignored (${stripped.join(", ")})`);
       if (!m.unreadableHosts.has(key))
         m.sandbox_hosts.set(key, { ...m.sandbox_hosts.get(key), ...read.value });
     }
@@ -952,21 +953,22 @@ function readPlacement(m: Manifest, root: Dict, warnings: string[]): void {
   const prepared = preparePlacement(root["placement"]);
   const read = estDict(root["placement"])
     ? readItem(placementSchema, prepared.value, ["placement"], PLACEMENT_TOLERATED)
-    : { ok: false as const, reasons: ["placement : expected an object"] };
+    : { ok: false as const, reasons: ["placement: expected an object"] };
   if (!read.ok) {
     m.placementBlocked = true;
-    warnings.push(`placement : block skipped, no host is chosen implicitly — ${read.reasons.join("; ")}`);
+    warnings.push(`placement: block skipped, no host is chosen implicitly (${read.reasons.join("; ")})`);
     return;
   }
   warnings.push(...prepared.notes, ...read.warnings);
   const stripped = unknownKeys(placementSchema, prepared.value);
-  if (stripped.length > 0) warnings.push(`placement : unknown key ignored (${stripped.join(", ")})`);
+  if (stripped.length > 0) warnings.push(`placement: unknown key ignored (${stripped.join(", ")})`);
   m.placement = read.value;
   if (read.value.host === undefined || m.hostOrder.includes(read.value.host)) return;
   const host = (read.value.host = read.value.host.trim());
   if (host && m.hostOrder.length > 0 && !m.hostOrder.includes(host))
     warnings.push(
-      `placement/host : ${JSON.stringify(host)} is not declared in toolHosts or sandboxHosts, no other host takes its place`,
+      `placement/host: ${JSON.stringify(host)} is not declared in toolHosts or sandboxHosts, no other ` +
+        "host takes its place",
     );
 }
 
@@ -987,16 +989,16 @@ function build(
     : Object.hasOwn(rawSub, "servers")
       ? "servers"
       : null;
-  if (rootKey === null) errors.push("clé racine absente : mcpServers (ou servers)");
-  else if (!estDict(rawSub[rootKey])) errors.push(`${rootKey} doit être un objet nom → serveur`);
+  if (rootKey === null) errors.push("root key missing: mcpServers (or servers)");
+  else if (!estDict(rawSub[rootKey])) errors.push(`${rootKey} must be an object name → server`);
   if (Object.hasOwn(rawSub, "mcpServers") && Object.hasOwn(rawSub, "servers"))
-    errors.push("(racine) : mcpServers and servers are both present, servers is ignored");
+    errors.push("(root): mcpServers and servers are both present, servers is ignored");
   const serversRaw = rootKey !== null && estDict(rawSub[rootKey]) ? rawSub[rootKey] : {};
   for (const [name, spec] of Object.entries(serversRaw)) {
     const trimmed = name.trim();
     if (!trimmed) continue;
     if (!SERVER_NAME_PATTERN.test(trimmed))
-      warnings.push(`${showPath([rootKey ?? "servers", name])} : name outside the published pattern`);
+      warnings.push(`${showPath([rootKey ?? "servers", name])}: name outside the published pattern`);
     const { entry, refusedRole } = readEntry(trimmed, spec, warnings);
     if (entry !== null) m.servers.set(entry.name, entry);
     else if (refusedRole !== null) m.refused.push({ name: trimmed, role: refusedRole });
@@ -1010,7 +1012,7 @@ function build(
     warnings.push("toolhost entries are declared but none can be read: no family is served");
   for (const e of ths)
     if (e.families.length === 0)
-      warnings.push(`${e.name} : entrée toolhost sans x-elpis.families — aucun outil ne lui est rattaché`);
+      warnings.push(`${e.name}: toolhost entry without x-elpis.families: no tool is attached to it`);
   if (source === "file") {
     applyEnvOverrides(m, warnings);
     ths = [...m.servers.values()].filter((e) => e.role === ROLE_TOOLHOST);
@@ -1023,8 +1025,8 @@ function build(
     const v = versionSchema.safeParse(digits ? Number(given.trim()) : given);
     if (v.success) {
       version = v.data;
-      if (digits) warnings.push("version : whole number written as text, read as a number");
-    } else warnings.push("version : ignored (expected a whole number, 1 or more)");
+      if (digits) warnings.push("version: whole number written as text, read as a number");
+    } else warnings.push("version: ignored (expected a whole number, 1 or more)");
   }
   Object.assign(m, {
     source,
@@ -1048,7 +1050,8 @@ function reportInProcessEntries(m: Manifest): void {
   for (const e of m.builtins(false))
     if (e.type === TYPE_INPROCESS)
       log().info(
-        `${e.name} : entrée role=app sans url — familles ${e.families.join(",") || "(aucune)"} servies en processus par le core`,
+        `${e.name}: role=app entry without url: families ${e.families.join(",") || "(none)"} served in ` +
+          "the core's process",
       );
 }
 
@@ -1077,12 +1080,12 @@ export function load(force = false): Manifest {
       text = readUtf8Text(p);
       raw = parseJsonNonFinite(text);
     } catch (e) {
-      errors.push(`${path.basename(p)} illisible : ${e instanceof Error ? e.message : String(e)}`);
+      errors.push(`${path.basename(p)} unreadable: ${e instanceof Error ? e.message : String(e)}`);
       raw = null;
     }
     let m: Manifest;
     if (errors.length > 0 && !estDict(raw)) {
-      log().error(`${errors.join("; ")} — repli sur la configuration héritée`);
+      log().error(`${errors.join("; ")}: falling back to the former configuration`);
       m = build(synthesize(warnings), "synthesized", p, mtime, warnings, errors);
     } else {
       if (!estDict(raw))
@@ -1090,9 +1093,9 @@ export function load(force = false): Manifest {
           `the manifest must hold an object, got ${Array.isArray(raw) ? "a list" : raw === null ? "null" : typeof raw}`,
         );
       m = build(raw, "file", p, mtime, warnings, errors, text);
-      for (const w of errors) log().warn(`schéma : ${w}`);
+      for (const w of errors) log().warn(`schema: ${w}`);
       if (m.toolhost() === null && !m.declaresToolhost())
-        m.warnings.push("aucune entrée role=toolhost : le service d'outils intégré n'est pas déclaré");
+        m.warnings.push("no role=toolhost entry: the built-in tool service is not declared");
     }
     for (const w of m.warnings) log().warn(w);
     reportInProcessEntries(m);

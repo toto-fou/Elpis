@@ -28,7 +28,7 @@ export function corpsJson(requete: FastifyRequest): unknown {
   const r = decoder(requete);
   if (r.ok) return r.valeur;
   if (r.erreur instanceof ErreurJsonPy)
-    throw new HttpError(400, "Corps JSON invalide : " + r.erreur.message.slice(0, 200));
+    throw new HttpError(400, `Invalid JSON body: ${r.erreur.message.slice(0, 200)}`);
   throw r.erreur;
 }
 

@@ -10,7 +10,7 @@ import type { GenreColonne } from "./normalise";
 import { compensatedSum } from "./numerics";
 
 export const MAX_ROWS = 10_000;
-/** Au-delà : repli « Autres » (pas de 9e couleur). */
+/** Beyond it the smallest series are gathered: there is no ninth colour. */
 export const MAX_SERIES = 8;
 
 const STACKS = new Set(["none", "stacked", "percent"]);

@@ -3,6 +3,7 @@
 import type { RaisonEssai, ResultatEssaiBlanc } from "@elpis/contracts";
 import type { Executeur } from "@elpis/db";
 
+import { t } from "../../language";
 import { adminSansPreuve, apercuDroits } from "../correspondance";
 import { deciderIdentite } from "../decision";
 import { nomPrisParRattaches } from "../nom";
@@ -12,9 +13,6 @@ import { SECOND_FACTOR_MISSING } from "./refus";
 import type { RefusOidc } from "./refus";
 
 export const RAISON_REGLAGES_CHANGES = "settings_changed";
-
-const AVERTISSEMENT_SUJET =
-  "Le sujet est égal à l'identifiant : un identifiant réattribué hériterait du compte. Choisissez une autre revendication pour le sujet.";
 
 type Decision = ResultatEssaiBlanc["decision"];
 
@@ -70,7 +68,7 @@ export async function resultatEssaiBlanc(
   maintenant: number,
 ): Promise<ResultatEssaiBlanc> {
   const warnings: string[] = [];
-  if (r.vue.sujetEstIdentifiant) warnings.push(AVERTISSEMENT_SUJET);
+  if (r.vue.sujetEstIdentifiant) warnings.push(t("server:sign_in_check.subject_is_username"));
   const { decision, retraitDe } = await decider(x, f, r, maintenant);
   const entre = decision.outcome !== "refuse";
   return {

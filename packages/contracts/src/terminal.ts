@@ -9,12 +9,19 @@ export const schemaTerminalPong = z.object({ type: z.literal("pong") });
 export const schemaTerminalFin = z.object({ type: z.literal("exit") });
 /** Envoyé par le relais du core juste avant la fermeture 4001. */
 export const schemaTerminalSessionExpiree = z.object({ type: z.literal("session_expired") });
+/** Sandbox filling up: share of the quota in use; `closed`: exceeded, the session ends. */
+export const schemaTerminalQuota = z.object({
+  type: z.literal("quota"),
+  percent: z.number().int(),
+  closed: z.boolean(),
+});
 
 export const schemaTrameTerminalServeur = z.discriminatedUnion("type", [
   schemaTerminalAccueil,
   schemaTerminalPong,
   schemaTerminalFin,
   schemaTerminalSessionExpiree,
+  schemaTerminalQuota,
 ]);
 export type TrameTerminalServeur = z.infer<typeof schemaTrameTerminalServeur>;
 
@@ -59,6 +66,6 @@ export function decoderTrameTerminal(texte: string): TrameTerminalServeur | null
 /** Trame de contrôle sérialisée, refusée au-delà de la limite du serveur. */
 export function encoderControleTerminal(controle: ControleTerminal): string {
   const texte = JSON.stringify(schemaControleTerminal.parse(controle));
-  if ([...texte].length > TERMINAL_CONTROLE_MAX) throw new RangeError("trame de contrôle trop longue");
+  if ([...texte].length > TERMINAL_CONTROLE_MAX) throw new RangeError("control frame too long");
   return texte;
 }

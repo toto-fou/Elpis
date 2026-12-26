@@ -29,7 +29,7 @@ export function fsLocal(paths: readonly string[], s: Sorties, mounts?: string): 
     s.sortie("mount table unreadable\n");
     return 1;
   }
-  s.sortie(`${remote.map(([c, fs]) => `${c} sur ${fs}`).join("; ") || "disques locaux"}\n`);
+  s.sortie(`${remote.map(([c, fs]) => `${c} on ${fs}`).join("; ") || "local disks"}\n`);
   return remote.length ? 1 : 0;
 }
 
@@ -41,7 +41,7 @@ export function printSetting(name: string, s: Sorties): number {
   }
   const v = Object.hasOwn(config, name) ? (config as unknown as Record<string, unknown>)[name] : undefined;
   if (typeof v !== "string") {
-    s.erreur(`réglage inconnu ou non textuel : ${name}\n`);
+    s.erreur(`unknown setting, or not a text: ${name}\n`);
     return 2;
   }
   s.sortie(`${v}\n`);

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/root/AppConsole.vue — root of the separate admin console (admin.html): no editor, no chat pages; the console, the transfer and the run details. -->
+<!-- apps/frontend/src/components/root/AppConsole.vue — root of the separate admin console (admin.html): no editor, no chat pages; the console, the transfer, the run details and the help. -->
 <script setup lang="ts">
 import * as Vue from "vue";
 
@@ -13,6 +13,7 @@ import { createRoot } from "../../app/root/root";
 import { provideRootDomains } from "../../app/root/domain";
 import ConsoleShell from "../admin/ConsoleShell.vue";
 import TransferModal from "../admin/TransferModal.vue";
+import HelpModal from "../chat/modals/HelpModal.vue";
 import RunDetails from "../chat/modals/RunDetails.vue";
 import LoginCards from "./LoginCards.vue";
 import AppChrome from "./AppChrome.vue";
@@ -52,5 +53,6 @@ provideModalsDomain(r, true);
     <ConsoleShell />
     <TransferModal />
     <RunDetails />
+    <HelpModal />
   </div>
 </template>

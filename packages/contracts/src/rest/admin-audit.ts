@@ -129,6 +129,8 @@ export const schemaVerificationJournal = z.object({
       host: z.string().nullable(),
       service: z.string().nullable(),
       last_ts: z.number().nullable(),
+      /** First day of the log (`purge_sans_borne` only). */
+      day: z.string().nullable(),
       text: z.string(),
     }),
   ),

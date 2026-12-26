@@ -213,9 +213,9 @@ export function withoutAnsi(text: unknown): string {
 
 // Stable code of an error message without one: known pattern, else `browser_error` (never a piece of the message).
 const CODES_MESSAGE: [RegExp, string][] = [
-  [/^Navigation (échouée|failed)|net::ERR_/, "navigation_failed"],
+  [/^Navigation failed|net::ERR_/, "navigation_failed"],
   [/^Address refused by the browser policy|^URL blocked/i, "url_blocked"],
-  [/No <option> matching|^Option .+ (introuvable|not found)/, "option_not_found"],
+  [/No <option> matching|^Option .+ not found/, "option_not_found"],
   [/is not a native <select>/, "not_a_select"],
   [/select requires option_value/, "option_required"],
   [/strict mode violation/, "ambiguous_target"],
@@ -225,7 +225,7 @@ const CODES_MESSAGE: [RegExp, string][] = [
   [/not attached to the DOM|Element is detached/i, "element_detached"],
   [/element is not visible/i, "element_not_visible"],
   [/element is not enabled|element is disabled/i, "element_disabled"],
-  [/^Unknown chain action|^Type d'action inconnu|incompatible avec API Playwright/, "unknown_action"],
+  [/^Unknown (chain action|action type)|not compatible with the official Playwright API/, "unknown_action"],
   [/^actions\[\] required/, "actions_required"],
   [/^Max \d+ actions per chain/, "too_many_actions"],
   [/^No target: provide/, "target_required"],
@@ -235,7 +235,7 @@ const CODES_MESSAGE: [RegExp, string][] = [
   [/^Unknown assertion/, "unknown_assertion"],
   [/^script \(string\) required/, "script_required"],
   [/^(page|frame)\.evaluate: /, "script_error"],
-  [/^Session (introuvable|not found)/i, "session_not_found"],
+  [/^Session not found/i, "session_not_found"],
   [/^Session expir/i, "session_expired"],
   [/^Session (queue full|busy)/, "session_busy"],
   [/PDF generation is only supported|Printing is not available/i, "pdf_unsupported"],

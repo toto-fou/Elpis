@@ -59,7 +59,7 @@ export function routesDownloadJobs(ctx: FilesContext): DefinitionRoute[] {
     const racine = await ctx.bac.racine(uid);
     const rels = [...new Set(parseBody(q, downloadJobBodySchema).paths.map((p) => relEditeur(racine, p)))];
     if ([...jobs.values()].filter((j) => j.uid === uid).length >= PENDING_PER_ACCOUNT)
-      throw new HttpError(429, "Trop de téléchargements en attente : réessayez dans une minute.");
+      throw new HttpError(429, "Too many downloads waiting: try again in a minute.");
     const racineNom = nomDe(racine);
     const base = parentOf(rels);
     const agent = await viaAgent("Archive", () => ctx.bac.agent(uid));
@@ -73,7 +73,7 @@ export function routesDownloadJobs(ctx: FilesContext): DefinitionRoute[] {
     });
     if (archive.debut.files === 0) {
       await archive.fermer();
-      throw new HttpError(404, "Aucun fichier à télécharger.");
+      throw new HttpError(404, "No file to download.");
     }
     const id = randomUUID();
     const name = `${nomDe(rels.length === 1 ? (rels[0] ?? "") : base) || racineNom}.zip`;
@@ -86,7 +86,7 @@ export function routesDownloadJobs(ctx: FilesContext): DefinitionRoute[] {
   const fetch: Traitement = async (q, r) => {
     const { id } = parseParams(q, { path: { id: textParam({ max: 64 }) } }).path;
     const j = jobs.get(id);
-    if (!j || j.uid !== uidDe(q)) throw new HttpError(404, "Téléchargement introuvable ou déjà lancé.");
+    if (!j || j.uid !== uidDe(q)) throw new HttpError(404, "Download not found or already started.");
     take(id);
     return relayer(r, j.archive, j.name, "application/zip", ctx.journal);
   };

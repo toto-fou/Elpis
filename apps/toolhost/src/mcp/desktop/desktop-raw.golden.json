@@ -24,7 +24,7 @@
       "_meta": {
         "category": {
           "name": "desktop",
-          "label": "Contr\u00f4le d'\u00e9cran",
+          "label": "Screen control",
           "icon": "ph-desktop",
           "color": "teal"
         },
@@ -67,7 +67,7 @@
       "_meta": {
         "category": {
           "name": "desktop",
-          "label": "Contr\u00f4le d'\u00e9cran",
+          "label": "Screen control",
           "icon": "ph-desktop",
           "color": "teal"
         },

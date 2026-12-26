@@ -126,7 +126,7 @@ export interface AgentForm {
 const PERSONA_TEMPLATE = [
   "# Role",
   "",
-  "You are a <profession> specialised in <domain>. <One sentence on what you are",
+  "You are a <profession> specialized in <domain>. <One sentence on what you are",
   "good at and why people trust your work.>",
   "",
   "# Objective",

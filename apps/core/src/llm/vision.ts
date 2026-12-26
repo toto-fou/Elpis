@@ -63,7 +63,7 @@ export function visionFlagFromEntry(entry: ModelEntry): boolean {
   const avant = VISION_CAPABILITY_CACHE.get(nom);
   if (avant === true && !vision && !entryHasCapabilityMeta(entry)) vision = true;
   VISION_CAPABILITY_CACHE.set(nom, vision);
-  if (vision && avant !== true) log.info(`Modèle ${nom} détecté comme vision-capable`);
+  if (vision && avant !== true) log.info(`Model ${nom} detected as vision-capable`);
   return vision;
 }
 
@@ -111,7 +111,7 @@ export async function modelSupportsVision(modelName: string): Promise<boolean> {
   const declared = await declaredVision(eng, modelName);
   const vision = declared === true || parNom(modelName);
   if (vision || declared === false) VISION_CAPABILITY_CACHE.set(key, vision);
-  if (vision) log.info(`Modèle ${modelName} détecté comme vision-capable`);
+  if (vision) log.info(`Model ${modelName} detected as vision-capable`);
   return vision;
 }
 
@@ -121,13 +121,13 @@ export async function downscaleScreenshot(png: Uint8Array): Promise<Uint8Array |
   try {
     port = images();
   } catch {
-    log.warn("traitement d'images non installé, capture non réduite");
+    log.warn("image processing not installed, screenshot not downscaled");
     return png;
   }
   try {
     return await port.reduireCapture(png, VISION_MAX_WIDTH, VISION_JPEG_QUALITY);
   } catch (e) {
-    log.warn(`Downscale échoué: ${String(e)}`);
+    log.warn(`Downscale failed: ${String(e)}`);
     return null;
   }
 }
@@ -153,10 +153,10 @@ export async function trackLastScreenshotForVision(chatKey: string, pngPath: str
         if (ancienne === undefined) break;
         LAST_SCREENSHOT.delete(ancienne);
       }
-      log.debug(`Screenshot trackée pour ${chatKey}: ${brut.length} → ${reduite.length} bytes`);
+      log.debug(`Screenshot tracked for ${chatKey}: ${brut.length} -> ${reduite.length} bytes`);
     }
   } catch (e) {
-    log.debug(`Track screenshot échoué: ${String(e)}`);
+    log.debug(`Track screenshot failed: ${String(e)}`);
   }
 }
 

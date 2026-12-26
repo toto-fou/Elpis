@@ -92,7 +92,7 @@ function targetUnder(base: string, rel: string): string {
   const root = realpathLenient(base);
   const target = realpathLenient(rel.startsWith("/") ? rel : `${root}/${rel}`);
   const under = root === "/" ? target !== "/" : target.startsWith(`${root}/`);
-  if (target === root || !under) throw new RestoreRefusedError("chemin hors du dossier cible");
+  if (target === root || !under) throw new RestoreRefusedError("path outside the target folder");
   return target;
 }
 
@@ -128,9 +128,7 @@ async function restoreDatabase(source: string, dbPath: string): Promise<void> {
   try {
     const verdict = src.prepare("PRAGMA integrity_check").raw().get() as unknown[] | undefined;
     if (!verdict || verdict[0] !== "ok")
-      throw new RestoreRefusedError(
-        `base de la sauvegarde corrompue : ${verdict ? String(verdict[0]) : "?"}`,
-      );
+      throw new RestoreRefusedError(`backup database corrupt: ${verdict ? String(verdict[0]) : "?"}`);
     try {
       await src.backup(dbPath, { progress: () => 0x7fffffff });
     } catch (e) {
@@ -153,7 +151,7 @@ async function bringUpToDate(base: Base, journal?: Journal): Promise<string | nu
     return report.echec ? `${report.echec.name}: ${report.echec.message}` : null;
   } catch (e) {
     const text = e instanceof Error ? e.message : String(e);
-    journal?.error(`restauration : mise à jour du schéma impossible (${text})`);
+    journal?.error(`restore: schema update failed (${text})`);
     return text;
   } finally {
     await lock?.rendre();
@@ -270,7 +268,8 @@ export async function restoreFromZip(
           if (keyInService(name, live, data)) restored.push(entry);
           else
             leaveOut(
-              `${entry} : clé différente de celle en service, non restaurée (un compte par service : la console ne change pas les clés, voir docs/operations/backup.md)`,
+              `${entry}: key different from the one in use, not restored (one account per service: the console ` +
+                "does not change the keys, see docs/operations/backup.md)",
             );
           return;
         }
@@ -291,7 +290,7 @@ export async function restoreFromZip(
 
   /** Part of the archive left out on purpose: told to the administrator, and in the journal. */
   const leaveOut = (reason: string): void => {
-    journal?.warn(`restauration : ${reason}`);
+    journal?.warn(`restore: ${reason}`);
     errors.push(reason);
   };
 
@@ -300,7 +299,7 @@ export async function restoreFromZip(
     const current = bytesIfPresent(live);
     if (current === undefined || current.equals(data)) return;
     copyFileSync(live, `${live}.before-restore`);
-    leaveOut(`${live} : clé remplacée par celle de l'archive, l'ancienne gardée dans ${live}.before-restore`);
+    leaveOut(`${live}: key replaced by the archive's, the former one kept in ${live}.before-restore`);
   };
 
   const realUserDb = realpathLenient(d.userDbDir);
@@ -319,8 +318,8 @@ export async function restoreFromZip(
       );
       if (sources.length && config.DB_BACKEND !== "sqlite") {
         errors.push(
-          `${sources[0]}: base active sur ${config.DB_BACKEND} — restauration de la ` +
-            "base refusée (revenir à SQLite, restaurer, puis migrer)",
+          `${sources[0]}: active database on ${config.DB_BACKEND}, restoring the database is refused (go ` +
+            "back to SQLite, restore, then migrate)",
         );
       } else if (sources.length) {
         const entry = sources.includes(`db/${dbName}`) ? `db/${dbName}` : (sources[0] as string);
@@ -334,7 +333,7 @@ export async function restoreFromZip(
             dbReplaced = true;
             await closeAllSessions(config.CONFIG_JSON_PATH);
             const failure = await bringUpToDate(base, journal);
-            if (failure) errors.push(`${entry}: mise à jour du schéma impossible (${failure})`);
+            if (failure) errors.push(`${entry}: schema update failed (${failure})`);
           } catch (e) {
             if (
               !(e instanceof Database.SqliteError) &&
@@ -385,13 +384,13 @@ export async function restoreFromZip(
           .split("/")
           .filter((c) => c !== "" && c !== ".");
         if (parts.includes("..") || !parts.length) {
-          errors.push(`${entry}: nom non canonique, ignoré`);
+          errors.push(`${entry}: non-canonical name, ignored`);
           continue;
         }
         const [account, second] = [parts[0] as string, parts[1]];
         if (parts.length > 2 && second === WORK_SUBDIR) {
           const uid = accounts.get(account);
-          if (uid === undefined) errors.push(`${entry}: compte inconnu, /work non restauré`);
+          if (uid === undefined) errors.push(`${entry}: unknown account, /work not restored`);
           else {
             const batch = workBatches.get(uid) ?? [];
             batch.push([entry, parts.slice(2).join("/")]);
@@ -415,11 +414,12 @@ export async function restoreFromZip(
         await getWorkPort().restore(uid, batch, (e) => zf.lireNom(e), restored, errors);
       if (snapshots)
         leaveOut(
-          `sandboxes/${SNAPSHOTS}/: ${snapshots} fichier(s) d'instantanés non restaurés (un compte par service)`,
+          `sandboxes/${SNAPSHOTS}/: ${snapshots} snapshot file(s) not restored (one account per service)`,
         );
       if (browserStates)
         leaveOut(
-          `sandboxes/*/${BROWSER_STATES_DIR}/: ${browserStates} état(s) de session du navigateur non restauré(s) (un compte par service)`,
+          `sandboxes/*/${BROWSER_STATES_DIR}/: ${browserStates} browser session state(s) not restored (one ` +
+            "account per service)",
         );
     }
 
@@ -427,7 +427,7 @@ export async function restoreFromZip(
       const uploaded = names.filter((n) => n.startsWith(FORMER_MCP_PREFIX)).length;
       if (uploaded)
         leaveOut(
-          `${FORMER_MCP_PREFIX}: ${uploaded} fichier(s) non restaurés (les serveurs MCP déposés n'existent plus dans Elpis)`,
+          `${FORMER_MCP_PREFIX}: ${uploaded} file(s) not restored (uploaded MCP servers no longer exist in Elpis)`,
         );
       for (const [prefix, root] of [
         ["user_skins/", d.skinsDir],

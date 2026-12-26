@@ -247,9 +247,9 @@ export class Page {
 
   /** A chart Office has no form for: the marks of its drawing, in the colours of the deck. */
   private drawing({ title, unit, option }: Extract<Content, { form: "drawing" }>, box: Box): void {
-    const { theme, context, notes } = this.shop;
+    const { theme, context, language, notes } = this.shop;
     const frame = this.legend({ title, unit }, box);
-    const drawer = { name: `'${title}'`, theme, plot: context.plot, notes, scale: 1.15 };
+    const drawer = { name: `'${title}'`, theme, plot: context.plot, language, notes, scale: 1.15 };
     const marks = marksIn(frame, option, drawer);
     if (marks.length === 0) this.missing(title, frame);
     else this.canvas.drawing(frame, marks, { name: "Chart", alt: captionOf({ title, unit }) });

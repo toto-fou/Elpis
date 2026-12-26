@@ -9,6 +9,7 @@ import type { Ref } from "vue";
 
 import { reportFailure, reportReadFailure } from "./failure";
 import type { BaseAdmin, SystemPrompt } from "./state";
+import { formatDecimals } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 
@@ -97,9 +98,9 @@ const META: Readonly<Record<string, MetaPromptKeys>> = Object.freeze({
 export function fmtBytes(n: unknown): string {
   const v = Number(n) || 0;
   if (v < 1024) return t("admin:prompts.size.bytes", { value: v });
-  if (v < 1024 * 1024) return t("admin:prompts.size.kilobytes", { value: (v / 1024).toFixed(1) });
-  if (v < 1024 ** 3) return t("admin:prompts.size.megabytes", { value: (v / 1024 / 1024).toFixed(1) });
-  return t("admin:prompts.size.gigabytes", { value: (v / 1024 ** 3).toFixed(2) });
+  if (v < 1024 * 1024) return t("admin:prompts.size.kilobytes", { value: formatDecimals(v / 1024, 1) });
+  if (v < 1024 ** 3) return t("admin:prompts.size.megabytes", { value: formatDecimals(v / 1024 / 1024, 1) });
+  return t("admin:prompts.size.gigabytes", { value: formatDecimals(v / 1024 ** 3, 2) });
 }
 
 export function createPrompts(b: BaseAdmin) {

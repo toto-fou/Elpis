@@ -87,7 +87,7 @@ const detail = computed(() => thread.effectDetail(props.line));
           :disabled="detail?.undoing"
           @click="thread.undoMemoryEffect(line)"
         >
-          {{ t("chat:message.memory_effect.undo") }}
+          {{ t("common:actions.undo") }}
         </button>
         <button type="button" class="elpis-effect-btn" data-effect-manage @click="thread.manageMemory()">
           {{ t("chat:message.memory_effect.manage") }}

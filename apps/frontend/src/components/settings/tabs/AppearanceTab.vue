@@ -11,6 +11,13 @@ import { readMotionChoice } from "../../../platform/motion";
 import type { MotionChoice } from "../../../platform/motion";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
+import {
+  mascotLabel,
+  paletteDescription,
+  paletteLabel,
+  skinDescription,
+  skinLabel,
+} from "../../../utils/look-names";
 
 const settings = useSettingsDomain();
 const section = computed(() => currentSection(settings, "appearance"));
@@ -103,7 +110,7 @@ onMounted(() => void settings.loadPersonalSkins());
         <template v-if="settings.personalSkins.length">
           <optgroup :label="t('settings:appearance.skin.instance')">
             <option v-for="sk in settings.skinsInstance" :key="sk.id || 'defaut'" :value="sk.id">
-              {{ sk.label }}
+              {{ skinLabel(sk) }}
             </option>
           </optgroup>
           <optgroup :label="t('settings:appearance.skin.mine')">
@@ -112,11 +119,11 @@ onMounted(() => void settings.loadPersonalSkins());
         </template>
         <template v-else>
           <option v-for="sk in settings.APP_SKINS" :key="sk.id || 'defaut'" :value="sk.id">
-            {{ sk.label }}
+            {{ skinLabel(sk) }}
           </option>
         </template>
       </select>
-      <p class="text-xs text-slate-500 mt-1.5 leading-snug">{{ settings.currentSkin.desc }}</p>
+      <p class="text-xs text-slate-500 mt-1.5 leading-snug">{{ skinDescription(settings.currentSkin) }}</p>
     </div>
 
     <div
@@ -129,14 +136,14 @@ onMounted(() => void settings.loadPersonalSkins());
       }}</label>
       <select id="set-palette" v-model="settings.settings.skin_palette" class="set-select w-full">
         <option v-for="p in settings.currentSkin.palettes" :key="p.id || 'defaut'" :value="p.id">
-          {{ p.label }}
+          {{ paletteLabel(settings.currentSkin, p) }}
         </option>
       </select>
       <p
         v-if="settings.currentPalette && settings.currentPalette.desc"
         class="text-xs text-slate-500 mt-1.5 leading-snug"
       >
-        {{ settings.currentPalette.desc }}
+        {{ paletteDescription(settings.currentSkin, settings.currentPalette) }}
       </p>
     </div>
 
@@ -213,7 +220,7 @@ onMounted(() => void settings.loadPersonalSkins());
             @change="settings.chooseHome(($event.target as HTMLSelectElement).value)"
           >
             <option v-for="m in settings.homeChoices" :key="m.id || 'logo'" :value="m.id">
-              {{ m.label }}
+              {{ mascotLabel(m) }}
             </option>
           </select>
 

@@ -7,9 +7,11 @@ import type { CookieAttributes, ConfigFile } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
 import { entete } from "@elpis/http";
 
+import { t } from "../language";
+
 const SPECIAL = /[!@#$%^&*(),.?":{}|<>\-_[\]+=\\/~`]/u;
 const BASE_SURE = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/u;
-const REFUS_INTER_SITE = "Requête cross-site refusée.";
+const REFUS_INTER_SITE = "Cross-site request refused.";
 
 /** `security.password_policy` of a configuration, read as `validerMotDePasse` applies it: minimum length (0: none) and the four required character classes. */
 interface PasswordPolicy {
@@ -36,15 +38,15 @@ export function validerMotDePasse(motDePasse: string, config: unknown): void {
   const politique = passwordPolicy(configFileOf(config));
   const longueur = politique.minLength;
   if (longueur > 0 && Array.from(motDePasse).length < longueur)
-    throw new HttpError(400, `Le mot de passe doit faire au moins ${longueur} caractères.`);
+    throw new HttpError(400, t("server:password.min_length", { count: longueur }));
   if (politique.requireUppercase && !/[A-Z]/u.test(motDePasse))
-    throw new HttpError(400, "Le mot de passe doit contenir au moins une majuscule (A-Z).");
+    throw new HttpError(400, t("server:password.uppercase"));
   if (politique.requireLowercase && !/[a-z]/u.test(motDePasse))
-    throw new HttpError(400, "Le mot de passe doit contenir au moins une minuscule (a-z).");
+    throw new HttpError(400, t("server:password.lowercase"));
   if (politique.requireNumbers && !/\p{Nd}/u.test(motDePasse))
-    throw new HttpError(400, "Le mot de passe doit contenir au moins un chiffre (0-9).");
+    throw new HttpError(400, t("server:password.digit"));
   if (politique.requireSpecial && !SPECIAL.test(motDePasse))
-    throw new HttpError(400, "Le mot de passe doit contenir au moins un caractère spécial.");
+    throw new HttpError(400, t("server:password.special"));
 }
 
 /** `_reject_cross_site` du changement de mot de passe : Sec-Fetch-Site, sinon hôte d'Origin = Host (Origin `null` toléré). */
@@ -92,7 +94,7 @@ export function urlDeBase(requete: FastifyRequest): string {
   const hote =
     entete(requete, "host") ?? `${requete.socket.localAddress ?? ""}:${requete.socket.localPort ?? ""}`;
   const brut = trimEndChars(`${requete.protocol}://${hote}`, "/");
-  if (!BASE_SURE.test(brut)) throw new HttpError(400, "Hôte invalide.");
+  if (!BASE_SURE.test(brut)) throw new HttpError(400, "Invalid host.");
   return brut;
 }
 

@@ -293,7 +293,7 @@ export async function purgeUsageEvents(x: Executeur, retentionDays = 90): Promis
   if (retentionDays <= 0) return 0;
   try {
     const n = await deleteUsageEvents(x, null, Date.now() / 1000 - retentionDays * 86400);
-    if (n) log.info(`[maintenance] ${n} usage_events purgé(s) (>${retentionDays}j).`);
+    if (n) log.info(`[maintenance] ${n} usage_events purged (>${retentionDays}d).`);
     return n;
   } catch (e) {
     log.debug({ err: e }, "[maintenance] purge_usage_events failed (non-fatal)");

@@ -8,6 +8,7 @@ import { parseBody } from "@elpis/http";
 import type { z } from "zod";
 
 import { journal } from "../journal";
+import { t } from "../language";
 import { ImageError } from "../images/base";
 import type { ImageCapabilities } from "../images/base";
 import { cleImages, enregistrerCleImages, etatCleImages } from "../images/cle";
@@ -37,8 +38,6 @@ const log = journal("admin");
 
 const KEY_MAX = 4096;
 const CA_MAX = 64 * 1024;
-const NO_ADDRESS = "Aucune adresse renseignée.";
-const INTERNAL_ERROR = "Erreur interne (voir le journal).";
 
 type ImageForm = z.infer<typeof schemaCorpsEssaiImages>;
 
@@ -74,7 +73,7 @@ function failureText(route: string, e: unknown): string {
     return e.message;
   }
   log.error({ err: e }, `[admin/image/${route}] unexpected error`);
-  return INTERNAL_ERROR;
+  return t("server:engine_test.see_log");
 }
 
 /** Tries the engine of the form; `mode`: what its sd-server must run. */
@@ -93,7 +92,7 @@ async function tryEngine(
     ready: imageReady(saved),
   };
   if (cfg.url === "") {
-    out["error"] = NO_ADDRESS;
+    out["error"] = t("server:engine_test.no_address");
     return out;
   }
   forgetCapabilities();
@@ -116,25 +115,25 @@ async function tryEngine(
     out["ok"] = false;
     out["error"] =
       mode === VIDEO_MODE
-        ? `This sd-server runs in "${caps.mode}" mode: start it with a video model.`
-        : `Ce sd-server est en mode « ${caps.mode} » : lancez-le avec un modèle d'images.`;
+        ? t("server:engine_test.sd_server_video", { mode: caps.mode })
+        : t("server:engine_test.sd_server_images", { mode: caps.mode });
   }
   if (cfg.provider === "openai") {
     const models = caps.models ?? [];
-    if (cfg.model === "") warnings.push("Choisissez un modèle.");
+    if (cfg.model === "") warnings.push(t("server:engine_test.choose_model"));
     else if (models.length > 0 && !models.includes(cfg.model))
-      warnings.push(`Modèle « ${cfg.model} » absent de la liste du service.`);
+      warnings.push(t("server:engine_test.model_not_listed", { model: cfg.model }));
   }
-  if (!saved.enabled) warnings.push("Génération désactivée.");
+  if (!saved.enabled) warnings.push(t("server:engine_test.generation_off"));
   if (cfg.url !== saved.url || cfg.provider !== saved.provider || cfg.model !== saved.model)
-    warnings.push("Configuration non enregistrée : le test porte sur le formulaire.");
+    warnings.push(t("server:engine_test.unsaved"));
   out["warnings"] = warnings;
   return out;
 }
 
 async function listModels(data: ImageForm, base: Base): Promise<Dict> {
   const cfg = await merged(data, getImageConfig(), base);
-  if (cfg.url === "") return { ok: false, models: [], error: NO_ADDRESS };
+  if (cfg.url === "") return { ok: false, models: [], error: t("server:engine_test.no_address") };
   try {
     return { ok: true, models: await getProvider(cfg).listModels() };
   } catch (e) {
@@ -156,10 +155,10 @@ async function removeFormerKey(): Promise<void> {
 /** `{api_key, url?}`: key kept in the vault for the origin of `url` (else of the saved address), `""` clears it. */
 async function saveKey(data: z.infer<typeof schemaCorpsCleImages>, base: Base, actor: Acteur): Promise<Dict> {
   const key = data.api_key.trim();
-  if (key.length > KEY_MAX) throw new HttpError(400, "Clé trop longue.");
+  if (key.length > KEY_MAX) throw new HttpError(400, "The key is too long.");
   const url = data.url == null ? getImageConfig().url : normUrl(data.url);
   if (key && (!engineOrigin(url) || exactHttpOrigin(url) === null))
-    throw new HttpError(400, "Renseignez d'abord l'adresse du moteur.");
+    throw new HttpError(400, "Enter the address of the engine first.");
   try {
     await enregistrerCleImages(base, key, url, actor);
   } catch (e) {

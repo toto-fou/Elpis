@@ -368,6 +368,7 @@
       "title": "Commandes",
       "keys": {
         "commands": "Tab compléter · Entrée lancer · Échap fermer",
+        "guess": "Entrée compléter · Échap fermer",
         "list": "Entrée {{gesture}} · Échap fermer",
         "boxes": "Espace cocher · Entrée valider · Échap fermer",
         "question": "Entrée confirmer · Échap annuler"

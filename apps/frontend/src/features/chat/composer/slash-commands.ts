@@ -44,6 +44,8 @@ export interface SlashRow {
   readonly refusal?: string;
   /** Shown in its own list only, never from the first level. */
   readonly listOnly?: boolean;
+  /** Found by a mistyped name. */
+  readonly near?: boolean;
   /** Left out of the "+", which has its own way to it. */
   readonly slashOnly?: boolean;
   /** Command this row stands for. */

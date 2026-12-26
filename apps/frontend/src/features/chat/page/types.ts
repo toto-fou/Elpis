@@ -121,7 +121,7 @@ export interface ComposerDomain {
   /** Command of the "/" menu, whose list the "+" opens too. */
   slashCommand(name: string): SlashCommand | undefined;
   slashSelect(row: SlashRow): void;
-  /** `tick`: a box is ticked and its list stays open. */
+  /** `tick`: a click, which runs a guessed command at once and leaves a list of boxes open. */
   slashChoose(row: SlashRow, tick?: "click"): unknown;
   /** Opens the "/" menu at the caret. */
   slashOpen(): void;

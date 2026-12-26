@@ -281,6 +281,8 @@ The files you mentioned recently come first, under **Récents** (Recent). You ca
 
 In the middle of a message, the menu only offers what has a name or a title starting with the word you type: a path such as `/var/log` stays text.
 
+When the menu only guesses the command, from a mistyped name or a few letters in the middle of a message, the first `Enter` only writes its name or opens its list.
+
 A command followed by an arrow opens a list, which filters the same way. `Backspace` goes back to the commands.
 
 In a list with boxes (skills, secrets, tools), `Space` or a click ticks and the list stays open; `Enter` confirms and closes it. If you ticked nothing, `Enter` takes the highlighted row.

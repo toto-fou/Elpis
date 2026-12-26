@@ -75,6 +75,8 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
   let ticked: Tick | null = null;
   /** Start of the "/" closed by Escape: it stays closed while it is being typed. */
   let closedAt = -1;
+  /** Row chosen by an arrow, not only found by the typing. */
+  const picked = ref<string | null>(null);
   /** The message is leaving: a command it starts with is its text. */
   let isLeaving = false;
 
@@ -125,15 +127,19 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
     const rankOf = rankFor(q, !leads ? 1 : q.length > 2 ? 4 : 2);
     // The pages of Settings carry the names of many paths.
     const lists = q.length > 1 ? direct.value.slice(leads ? 0 : 1) : [];
-    const found = closest([...commands().map(commandRow), ...lists.flatMap((list) => list ?? [])], (row) =>
+    const named = commands()
+      .map(commandRow)
+      .filter((row) => leads || !row.refusal || row.key === q);
+    const found = closest([...named, ...lists.flatMap((list) => list ?? [])], (row) =>
       row.command?.name.startsWith(q) ? -1 : rankOf(row),
     );
     if (found.length) return found;
     if (!leads) return [];
-    const near = commands().filter(
-      (c) => q.length > 3 && [c.name, ...wordsOf(t(c.label))].some((w) => oneMistake(q, w)),
+    // A mistake in a name comes before one in a word of a title.
+    const near = closest(q.length > 3 ? commands() : [], (c) =>
+      oneMistake(q, c.name) ? 0 : wordsOf(t(c.label)).some((w) => oneMistake(q, w)) ? 1 : null,
     );
-    if (near.length) return near.map(commandRow);
+    if (near.length) return near.map((c) => ({ ...commandRow(c), near: true }));
     if (/\s/.test(text)) return [];
     // The text may name what is still being read.
     if (lists.includes(null)) return null;
@@ -177,7 +183,7 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
     // After a tick, the words that follow may be the message: only titles are searched.
     const rows = list && searchRows(list, search, ticked && command === opened ? 2 : verb ? 4 : 5);
     // What finds nothing is a message: several words, or any word after a text.
-    const shown = !rows || !!rows.length || !search || (leads && !/\s/.test(search));
+    const shown = !rows || !!rows.length || !search || (leads && !/\s|^\//.test(search));
     // An empty list has nothing to search: it says why it is empty.
     return { command, filter, search: list?.length ? search : "", rows, shown };
   }
@@ -199,7 +205,9 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
       if (!free && !isTicked && (start < line || (!command && start < last))) continue;
       if (found && levelOf(found).shown) break;
       const text = (free ? message : before).slice(start + 1);
-      found = { start, end: start + 1 + text.length, text, leads, message };
+      const rest = free ? "" : (/^[\w-]+/.exec(message.slice(caret))?.[0] ?? "");
+      const end = start + 1 + text.length + (find(text + rest) ? rest.length : 0);
+      found = { start, end, text, leads, message };
     }
     return found;
   }
@@ -207,6 +215,14 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
   const level = computed((): Level | null =>
     typed.value?.message === inputMessage.value ? levelOf(typed.value) : null,
   );
+
+  /** A command found by a mistyped name, or by part of a name amid other text: written in full before it can run. */
+  const isGuess = (row: SlashRow | undefined): boolean =>
+    !!row?.command &&
+    !row.refusal &&
+    picked.value !== row.key &&
+    (row.near || !typed.value?.leads || !!typed.value.message.slice(typed.value.end).trim()) &&
+    find(typed.value?.text.trim()) !== row.command;
 
   const slashView = computed((): SlashView | null => {
     if (!level.value?.shown || showMentionDropdown.value) return null;
@@ -232,7 +248,7 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
       keys: isAsking
         ? t("chat:composer.slash.keys.question")
         : !command
-          ? t("chat:composer.slash.keys.commands")
+          ? t(isGuess(rows[index]) ? "chat:composer.slash.keys.guess" : "chat:composer.slash.keys.commands")
           : rows[index]?.checked !== undefined
             ? t("chat:composer.slash.keys.boxes")
             : t("chat:composer.slash.keys.list", {
@@ -287,6 +303,7 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
     typed.value = closedAt < 0 ? next : null;
     activeKey.value = null;
     asking.value = null;
+    picked.value = null;
     if (ticked && opened && opened !== "first" && level.value?.command !== opened) {
       // The typing goes on elsewhere: the ticked command leaves the message.
       const message = inputMessage.value;
@@ -325,12 +342,13 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
     activeKey.value = row?.key ?? null;
   }
 
-  /** Runs a row. A `tick` leaves a list of boxes open; Enter closes it with what is ticked, or takes the active row when nothing was, or when a search found it. */
+  /** Runs a row; Enter first writes a guessed command. A `tick` leaves a list of boxes open; Enter closes it with what is ticked, or takes the active row when nothing was, or when a search found it. */
   async function slashChoose(row: SlashRow, tick?: Tick): Promise<void> {
     const command = slashView.value?.command;
     if (row.refusal) return;
     slashSelect(row);
-    if (row.command && !row.run) return complete(row);
+    const isGuessed = !tick && isGuess(row);
+    if (row.command && (!row.run || isGuessed)) return complete(row, isGuessed);
     if (row.question && !asking.value) {
       asking.value = row.key;
       return;
@@ -367,9 +385,13 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
   }
 
   /** Writes the row in full, without running it. */
-  function complete(row: SlashRow): void {
+  function complete(row: SlashRow, isGuessed = false): void {
     const { command = null, from = slashView.value?.command } = row;
-    if (command) replace(`/${command.name}${command.rows || command.typed ? " " : ""}`);
+    // A guess is written before the space typed after it, and alone when it has its own action: the next Enter runs it.
+    if (isGuessed && typed.value?.text.endsWith(" "))
+      typed.value = { ...typed.value, end: typed.value.end - 1 };
+    const isAlone = isGuessed ? command?.run : !command?.rows && !command?.typed;
+    if (command) replace(`/${command.name}${isAlone ? "" : " "}`);
     else if (from?.rows) {
       const verb = row.from ? "" : from.verbs?.exec(slashView.value?.filter ?? "")?.[0];
       const title = row.title.replace(" › ", " ").replace(/\n[^]*/, "");
@@ -453,7 +475,9 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
       if (row) complete(row);
     } else if (rows.length > 1 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       if (ticked) ticked = "key";
-      slashSelect(rows[(index + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length]);
+      const next = rows[(index + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length];
+      picked.value = next?.key ?? null;
+      slashSelect(next);
     } else if (e.key === "Backspace" && view.command && !view.filter) {
       // Back to the commands, unless a selection is being erased.
       if (inputRef.value?.selectionStart !== typed.value?.end) return false;

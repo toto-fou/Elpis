@@ -356,6 +356,7 @@
       "title": "Commands",
       "keys": {
         "commands": "Tab complete · Enter run · Esc close",
+        "guess": "Enter complete · Esc close",
         "list": "Enter {{gesture}} · Esc close",
         "boxes": "Space check · Enter confirm · Esc close",
         "question": "Enter confirm · Esc cancel"

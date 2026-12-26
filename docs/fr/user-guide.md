@@ -281,6 +281,8 @@ Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents
 
 Au milieu d'un message, le menu ne propose que ce dont le nom ou le titre commence par le mot tapé : un chemin comme `/var/log` reste du texte.
 
+Quand le menu ne fait que deviner la commande, d'après un nom mal tapé ou quelques lettres au milieu d'un message, le premier `Entrée` écrit seulement son nom ou ouvre sa liste.
+
 Une commande suivie d'une flèche ouvre une liste, qui se filtre de la même façon. `Retour arrière` revient aux commandes.
 
 Dans une liste à cases (skills, secrets, outils), `Espace` ou un clic coche et la liste reste ouverte ; `Entrée` valide et la ferme. Si vous n'avez rien coché, `Entrée` prend la ligne en surbrillance.

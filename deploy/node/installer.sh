@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# deploy/node/installer.sh — installe le runtime Node.js (archive officielle sans npm, empreinte figée) dans node/, le bundle du core dans apps/core/dist, celui de l'hôte d'outils dans apps/toolhost/dist, le frontend construit dans apps/frontend/dist et le bundle du service navigateur dans services/browser/dist, sans réseau avec --offline.
+# deploy/node/installer.sh — installs the Node.js runtime (official archive without npm, pinned fingerprint) in node/, the core bundle in apps/core/dist, the tool host bundle in apps/toolhost/dist, the built frontend in apps/frontend/dist and the browser service bundle in services/browser/dist, without network with --offline.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
@@ -9,34 +9,34 @@ ROOT="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
 # shellcheck source=deploy/node/runtime.sh
 . "$ROOT/deploy/node/runtime.sh"
 DIST="$ROOT/apps/core/dist"
-DIST_HOTE="$ROOT/apps/toolhost/dist"
+DIST_TOOLHOST="$ROOT/apps/toolhost/dist"
 DIST_WEB="$ROOT/apps/frontend/dist"
-DIST_NAV="$ROOT/services/browser/dist"
-NETTOYER=()
-NPM_CHEMIN=""
-# node_modules swap in progress: ANCIEN_DEPUIS (set aside) goes back to ANCIEN_VERS if the swap is interrupted or fails.
-ANCIEN_DEPUIS=""; ANCIEN_VERS=""
-nettoyer() {
-    if [ -n "$ANCIEN_DEPUIS" ] && [ ! -e "$ANCIEN_VERS" ] && [ ! -L "$ANCIEN_VERS" ] && { [ -e "$ANCIEN_DEPUIS" ] || [ -L "$ANCIEN_DEPUIS" ]; }; then mv -T -- "$ANCIEN_DEPUIS" "$ANCIEN_VERS"; fi
-    rm -rf "${NETTOYER[@]}"
+DIST_BROWSER="$ROOT/services/browser/dist"
+CLEANUP=()
+NPM_PATH=""
+# node_modules swap in progress: ASIDE (set aside) goes back to ASIDE_ORIGIN if the swap is interrupted or fails.
+ASIDE=""; ASIDE_ORIGIN=""
+cleanup() {
+    if [ -n "$ASIDE" ] && [ ! -e "$ASIDE_ORIGIN" ] && [ ! -L "$ASIDE_ORIGIN" ] && { [ -e "$ASIDE" ] || [ -L "$ASIDE" ]; }; then mv -T -- "$ASIDE" "$ASIDE_ORIGIN"; fi
+    rm -rf "${CLEANUP[@]}"
 }
-trap nettoyer EXIT
+trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
 info() { printf '\033[1;34m[ node  ]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[  ok   ]\033[0m %s\n' "$*"; }
-avert() { printf '\033[1;33m[ avert ]\033[0m %s\n' "$*" >&2; }
-die()  { printf '\033[1;31m[erreur ]\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { die "usage : deploy/node/installer.sh node|core|hote|bundles|web|navigateur|navigateur-modules|navigateur-shell [--offline DOSSIER] [--avec-shell] | npm DOSSIER"; }
+warn() { printf '\033[1;33m[ warn  ]\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31m[ error ]\033[0m %s\n' "$*" >&2; exit 1; }
+usage() { die "usage: deploy/node/installer.sh node|core|toolhost|bundles|web|browser|browser-modules|browser-shell [--offline DIR] [--with-shell] | npm DIR"; }
 
 ACTION="${1:-}"; shift || true  # no argument: usage() reports it below
-OFFLINE=""; DOSSIER_NPM=""; AVEC_SHELL=0
-if [ "$ACTION" = npm ]; then DOSSIER_NPM="${1:-}"; [ -n "$DOSSIER_NPM" ] || usage; shift; fi
+OFFLINE=""; NPM_DIR=""; WITH_SHELL=0
+if [ "$ACTION" = npm ]; then NPM_DIR="${1:-}"; [ -n "$NPM_DIR" ] || usage; shift; fi
 while [ $# -gt 0 ]; do
     case "$1" in
         --offline) OFFLINE="${2:-}"; [ -n "$OFFLINE" ] || usage; shift ;;
-        --avec-shell) AVEC_SHELL=1 ;;
+        --with-shell|--avec-shell) WITH_SHELL=1 ;;
         *) usage ;;
     esac
     shift
@@ -48,269 +48,270 @@ node_bin() {
     else command -v node || echo node; fi
 }
 
-# Archive officielle de nodejs.org dans le fichier donné (copiée de ELPIS_NODE_CACHE si elle y est déjà), refusée si sa somme diffère de node.env ; ARCHIVE = son nom.
-archive_officielle() {
+# Official archive from nodejs.org into the given file (copied from ELPIS_NODE_CACHE if already there), refused if its checksum differs from node.env; ARCHIVE = its name.
+official_archive() {
     local va="NODE_ASSET_$(uname -m)" vs="NODE_SHA256_$(uname -m)" cache=""
     ARCHIVE="${!va:-}"
-    [ -n "$ARCHIVE" ] && [ -n "${!vs:-}" ] || die "Node.js : architecture $(uname -m) non prise en charge (x86_64, aarch64)."
+    [ -n "$ARCHIVE" ] && [ -n "${!vs:-}" ] || die "Node.js: architecture $(uname -m) is not supported (x86_64, aarch64)."
     [ -n "${ELPIS_NODE_CACHE:-}" ] && [ -d "$ELPIS_NODE_CACHE" ] && cache="$ELPIS_NODE_CACHE/$ARCHIVE"
     if [ -n "$cache" ] && [ -f "$cache" ] && echo "${!vs}  $cache" | sha256sum -c --quiet - >/dev/null 2>&1; then
         cp "$cache" "$1"
         return 0
     fi
-    info "Téléchargement de Node.js $NODE_VERSION ($ARCHIVE)…"
+    info "Downloading Node.js $NODE_VERSION ($ARCHIVE)…"
     curl -fsSL --retry 3 -o "$1" "https://nodejs.org/dist/v$NODE_VERSION/$ARCHIVE" \
-        || die "Téléchargement de Node.js échoué (hors ligne : ./install.sh --offline <paquet>)."
-    echo "${!vs}  $1" | sha256sum -c --quiet - >/dev/null 2>&1 || die "Somme SHA-256 de $ARCHIVE invalide : archive refusée."
+        || die "Node.js download failed (offline: ./install.sh --offline <package>)."
+    echo "${!vs}  $1" | sha256sum -c --quiet - >/dev/null 2>&1 || die "SHA-256 checksum of $ARCHIVE is invalid: archive refused."
     if [ -n "$cache" ]; then cp "$1" "$cache"; fi
 }
 
-# Runtime du paquet hors ligne, ou archive officielle épurée ; refusé si son empreinte diffère de node.env ; remplacé d'un coup.
-installer_node() {
-    local vr="NODE_RUNTIME_SHA256_$(uname -m)" attendu tgz neuf nom
-    attendu="${!vr:-}"
-    [ -n "$attendu" ] || die "Node.js : architecture $(uname -m) non prise en charge (x86_64, aarch64)."
-    if [ "$(runtime_empreinte "$ROOT/node" 2>/dev/null)" = "$attendu" ]; then  # no runtime yet: install below
-        ok "Node.js $NODE_VERSION déjà en place (node/, sans npm, empreinte vérifiée)."
+# Runtime of the offline package, or stripped official archive; refused if its fingerprint differs from node.env; replaced at once.
+install_node() {
+    local vr="NODE_RUNTIME_SHA256_$(uname -m)" expected tgz fresh name
+    expected="${!vr:-}"
+    [ -n "$expected" ] || die "Node.js: architecture $(uname -m) is not supported (x86_64, aarch64)."
+    if [ "$(runtime_fingerprint "$ROOT/node" 2>/dev/null)" = "$expected" ]; then  # no runtime yet: install below
+        ok "Node.js $NODE_VERSION already in place (node/, without npm, fingerprint verified)."
         return 0
     fi
     tgz="$(mktemp "$ROOT/.node-archive.XXXXXX")"
-    neuf="$(mktemp -d "$ROOT/.node-nouveau.XXXXXX")"
-    NETTOYER+=("$tgz" "$neuf" "$ROOT/.node-ancien")
+    fresh="$(mktemp -d "$ROOT/.node-nouveau.XXXXXX")"
+    CLEANUP+=("$tgz" "$fresh" "$ROOT/.node-ancien")
     if [ -n "$OFFLINE" ]; then
-        nom="$(runtime_archive "$(uname -m)")"
-        cp "$OFFLINE/node/$nom" "$tgz" \
-            || die "$OFFLINE/node/$nom absent ou illisible : paquet hors ligne d'une autre version ou d'une autre architecture."
-        tar -xzf "$tgz" -C "$neuf" --strip-components=1 || die "Archive $nom illisible."
+        name="$(runtime_archive "$(uname -m)")"
+        cp "$OFFLINE/node/$name" "$tgz" \
+            || die "$OFFLINE/node/$name missing or unreadable: offline package of another version or architecture."
+        tar -xzf "$tgz" -C "$fresh" --strip-components=1 || die "Archive $name is unreadable."
     else
-        archive_officielle "$tgz"
-        tar -xzf "$tgz" -C "$neuf" --strip-components=1 || die "Archive $ARCHIVE illisible."
-        runtime_epurer "$neuf"
+        official_archive "$tgz"
+        tar -xzf "$tgz" -C "$fresh" --strip-components=1 || die "Archive $ARCHIVE is unreadable."
+        runtime_strip "$fresh"
     fi
-    [ "$(runtime_empreinte "$neuf")" = "$attendu" ] \
-        || die "Runtime Node.js refusé : son empreinte diffère de deploy/node/node.env (paquet d'une autre version, ou modifié)."
-    [ "$("$neuf/bin/node" -v 2>/dev/null)" = "v$NODE_VERSION" ] || die "Node.js $NODE_VERSION ne s'exécute pas sur cette machine."
-    chmod 755 "$neuf"
+    [ "$(runtime_fingerprint "$fresh")" = "$expected" ] \
+        || die "Node.js runtime refused: its fingerprint differs from deploy/node/node.env (package of another version, or modified)."
+    [ "$("$fresh/bin/node" -v 2>/dev/null)" = "v$NODE_VERSION" ] || die "Node.js $NODE_VERSION does not run on this machine."
+    chmod 755 "$fresh"
     rm -rf "$ROOT/.node-ancien"
     if [ -e "$ROOT/node" ]; then mv "$ROOT/node" "$ROOT/.node-ancien"; fi
-    mv "$neuf" "$ROOT/node"
-    ok "Node.js $NODE_VERSION installé dans node/ (sans npm, empreinte vérifiée)."
+    mv "$fresh" "$ROOT/node"
+    ok "Node.js $NODE_VERSION installed in node/ (without npm, fingerprint verified)."
 }
 
-# npm de l'archive officielle dans DOSSIER (bin/npm, bin/npx), le temps d'une construction en ligne : jamais dans node/.
-installer_npm() {
-    local tgz haut
+# npm of the official archive in DIR (bin/npm, bin/npx), for the duration of an online build: never in node/.
+install_npm() {
+    local tgz top
     mkdir -p "$1"
     tgz="$(mktemp "$1/.archive.XXXXXX")"
-    NETTOYER+=("$tgz")
-    archive_officielle "$tgz"
-    haut="${ARCHIVE%.tar.gz}"
-    tar -xzf "$tgz" -C "$1" --strip-components=1 "$haut/lib/node_modules/npm" "$haut/bin/npm" "$haut/bin/npx" \
-        || die "npm absent de $ARCHIVE."
-    ok "npm de Node.js $NODE_VERSION prêt dans $1, le temps de la construction."
+    CLEANUP+=("$tgz")
+    official_archive "$tgz"
+    top="${ARCHIVE%.tar.gz}"
+    tar -xzf "$tgz" -C "$1" --strip-components=1 "$top/lib/node_modules/npm" "$top/bin/npm" "$top/bin/npx" \
+        || die "npm missing from $ARCHIVE."
+    ok "npm of Node.js $NODE_VERSION ready in $1, for the duration of the build."
 }
 
-# bundle_sain DOSSIER NODE : complet (thread des images, codecs WebP compris), mêmes sources que le dépôt et module natif chargé ; MOTIF dit sinon pourquoi.
-bundle_sain() {
-    local dossier="$1" node="$2" rc=0
-    [ -f "$dossier/exploitation.mjs" ] || { MOTIF="exploitation.mjs absent"; return 1; }
-    [ -f "$dossier/pixels.mjs" ] && [ -f "$dossier/webp/dec/webp_dec.wasm" ] && [ -f "$dossier/webp/enc/webp_enc.wasm" ] \
-        || { MOTIF="thread des images ou codecs WebP absents (pixels.mjs, webp/)"; return 1; }
-    MOTIF="$(ELPIS_RACINE="$ROOT" "$node" "$dossier/exploitation.mjs" empreinte 2>&1)" || rc=$?
-    if [ "$rc" -ne 0 ]; then MOTIF="autre version que ce dépôt : ${MOTIF:-contrôle interrompu (code $rc)}"; return 1; fi
-    MOTIF="$("$node" "$dossier/exploitation.mjs" natif 2>&1)" || rc=$?
-    if [ "$rc" -ne 0 ]; then MOTIF="module natif : ${MOTIF:-contrôle interrompu (code $rc)}"; return 1; fi
+# bundle_sound DIR NODE: complete (image thread, WebP codecs included), same sources as the repository and native module loaded; REASON says why not.
+bundle_sound() {
+    local dir="$1" node="$2" rc=0
+    [ -f "$dir/exploitation.mjs" ] || { REASON="exploitation.mjs missing"; return 1; }
+    [ -f "$dir/pixels.mjs" ] && [ -f "$dir/webp/dec/webp_dec.wasm" ] && [ -f "$dir/webp/enc/webp_enc.wasm" ] \
+        || { REASON="image thread or WebP codecs missing (pixels.mjs, webp/)"; return 1; }
+    REASON="$(ELPIS_RACINE="$ROOT" "$node" "$dir/exploitation.mjs" empreinte 2>&1)" || rc=$?
+    if [ "$rc" -ne 0 ]; then REASON="another version than this repository: ${REASON:-check interrupted (code $rc)}"; return 1; fi
+    REASON="$("$node" "$dir/exploitation.mjs" natif 2>&1)" || rc=$?
+    if [ "$rc" -ne 0 ]; then REASON="native module: ${REASON:-check interrupted (code $rc)}"; return 1; fi
     return 0
 }
 
-# bundle_hote_sain DOSSIER NODE : mêmes sources que le dépôt, node-pty et better-sqlite3 chargés pour cette machine ; MOTIF dit sinon pourquoi ; sous APP_SERVICE=toolhost, comme le service : ni lecture ni création du secret de session.
-bundle_hote_sain() {
-    local dossier="$1" node="$2" rc=0
-    [ -f "$dossier/main.mjs" ] || { MOTIF="main.mjs absent"; return 1; }
-    MOTIF="$(APP_SERVICE=toolhost ELPIS_RACINE="$ROOT" "$node" "$dossier/main.mjs" --empreinte 2>&1)" || rc=$?
-    if [ "$rc" -ne 0 ]; then MOTIF="autre version que ce dépôt : ${MOTIF:-contrôle interrompu (code $rc)}"; return 1; fi
-    MOTIF="$(APP_SERVICE=toolhost timeout 30 "$node" "$dossier/main.mjs" --natif 2>&1)" || rc=$?
-    if [ "$rc" -ne 0 ]; then MOTIF="modules natifs : ${MOTIF:-contrôle interrompu (code $rc)}"; return 1; fi
+# toolhost_bundle_sound DIR NODE: same sources as the repository, node-pty and better-sqlite3 loaded for this machine; REASON says why not; under APP_SERVICE=toolhost, like the service: no reading or creating of the session secret.
+toolhost_bundle_sound() {
+    local dir="$1" node="$2" rc=0
+    [ -f "$dir/main.mjs" ] || { REASON="main.mjs missing"; return 1; }
+    REASON="$(APP_SERVICE=toolhost ELPIS_RACINE="$ROOT" "$node" "$dir/main.mjs" --empreinte 2>&1)" || rc=$?
+    if [ "$rc" -ne 0 ]; then REASON="another version than this repository: ${REASON:-check interrupted (code $rc)}"; return 1; fi
+    REASON="$(APP_SERVICE=toolhost timeout 30 "$node" "$dir/main.mjs" --natif 2>&1)" || rc=$?
+    if [ "$rc" -ne 0 ]; then REASON="native modules: ${REASON:-check interrupted (code $rc)}"; return 1; fi
     return 0
 }
 
-# bundle_navigateur_sain DOSSIER NODE : bundle du service navigateur présent et construit depuis les sources du dépôt (contrôle sans charger le service) ; MOTIF dit sinon pourquoi.
-bundle_navigateur_sain() {
-    local dossier="$1" node="$2" rc=0
-    [ -f "$dossier/main.mjs" ] && [ -f "$dossier/empreinte.mjs" ] || { MOTIF="main.mjs ou empreinte.mjs absent"; return 1; }
-    MOTIF="$(ELPIS_RACINE="$ROOT" "$node" "$dossier/empreinte.mjs" 2>&1)" || rc=$?
-    if [ "$rc" -ne 0 ]; then MOTIF="autre version que ce dépôt : ${MOTIF:-contrôle interrompu (code $rc)}"; return 1; fi
+# browser_bundle_sound DIR NODE: browser service bundle present and built from the sources of the repository (checked without loading the service); REASON says why not.
+browser_bundle_sound() {
+    local dir="$1" node="$2" rc=0
+    [ -f "$dir/main.mjs" ] && [ -f "$dir/empreinte.mjs" ] || { REASON="main.mjs or empreinte.mjs missing"; return 1; }
+    REASON="$(ELPIS_RACINE="$ROOT" "$node" "$dir/empreinte.mjs" 2>&1)" || rc=$?
+    if [ "$rc" -ne 0 ]; then REASON="another version than this repository: ${REASON:-check interrupted (code $rc)}"; return 1; fi
     return 0
 }
 
-# npm_ci : npm ci dans le dossier courant, repris une fois après un échec passager (réseau coupé en plein téléchargement, ETXTBSY d'un postinstall).
+# npm_ci: npm ci in the current folder, tried once more after a passing failure (network cut in the middle of a download, ETXTBSY of a postinstall).
 npm_ci() {
     npm ci --no-audit --no-fund && return 0
-    avert "npm ci échoué : second essai."
+    warn "npm ci failed: second try."
     npm ci --no-audit --no-fund
 }
 
-# npm ci once per installation or upgrade (its steps share ELPIS_NODE_CACHE, deleted at the end), with the npm of the official archive, never in node/; NPM_CHEMIN = PATH of the build.
-preparer_npm() {
-    [ -n "$NPM_CHEMIN" ] && return 0
+# npm ci once per installation or upgrade (its steps share ELPIS_NODE_CACHE, deleted at the end), with the npm of the official archive, never in node/; NPM_PATH = PATH of the build.
+prepare_npm() {
+    [ -n "$NPM_PATH" ] && return 0
     local node npm_tmp
     node="$(node_bin)"
     npm_tmp="$(mktemp -d "$ROOT/.node-npm.XXXXXX")"
-    NETTOYER+=("$npm_tmp")
-    installer_npm "$npm_tmp"
-    NPM_CHEMIN="$npm_tmp/bin:$PATH"
-    case "$node" in */*) NPM_CHEMIN="$(dirname "$node"):$NPM_CHEMIN" ;; esac
+    CLEANUP+=("$npm_tmp")
+    install_npm "$npm_tmp"
+    NPM_PATH="$npm_tmp/bin:$PATH"
+    case "$node" in */*) NPM_PATH="$(dirname "$node"):$NPM_PATH" ;; esac
     [ ! -e "${ELPIS_NODE_CACHE:-/nonexistent}/npm-ci" ] || return 0
-    ( cd "$ROOT" && PATH="$NPM_CHEMIN" npm_ci ) \
-        || die "npm ci échoué deux fois (réseau vers le registre npm ? hors ligne : ./install.sh --offline <paquet>)."
+    ( cd "$ROOT" && PATH="$NPM_PATH" npm_ci ) \
+        || die "npm ci failed twice (network to the npm registry? offline: ./install.sh --offline <package>)."
     [ -z "${ELPIS_NODE_CACHE:-}" ] || touch "$ELPIS_NODE_CACHE/npm-ci"
 }
 
-# construire LIBELLÉ ARGS… : npm ARGS… à la racine, avec le npm de la construction ; tuée par le système (code 137, le plus souvent faute de mémoire), le dit.
-construire() {
-    local libelle="$1" rc=0
+# build LABEL ARGS...: npm ARGS... at the root, with the npm of the build; killed by the system (code 137, most often for lack of memory), says so.
+build() {
+    local label="$1" rc=0
     shift
-    ( cd "$ROOT" && PATH="$NPM_CHEMIN" npm "$@" ) || rc=$?
-    [ "$rc" -ne 137 ] || die "$libelle : construction arrêtée par le système, probablement faute de mémoire (prévoir environ 1,5 Go libres, swap compris) ; fermez des applications ou ajoutez du swap, puis relancez."
+    ( cd "$ROOT" && PATH="$NPM_PATH" npm "$@" ) || rc=$?
+    [ "$rc" -ne 137 ] || die "$label: build stopped by the system, probably for lack of memory (plan for about 1.5 GB free, swap included); close applications or add swap, then rerun."
     return "$rc"
 }
 
-# installer_bundle LIBELLÉ DIST DOSSIER_DU_PAQUET CONTRÔLE ESPACE_NPM ANTÉRIEUR : bundle du paquet hors ligne (vérifié), sinon npm ci et construction (`npm run build -w ESPACE`, ou le script ESPACE s'il ne commence pas par @) ; un bundle abîmé est remplacé d'un coup.
-installer_bundle() {
-    local libelle="$1" dist="$2" paquet="$3" controle="$4" espace="$5" anterieur="$6" node neuf rel
+# install_bundle LABEL DIST PACKAGE_DIR CHECK NPM_WORKSPACE PRIOR: bundle of the offline package (verified), otherwise npm ci and build (`npm run build -w WORKSPACE`, or the script WORKSPACE if it does not start with @); a damaged bundle is replaced at once.
+install_bundle() {
+    local label="$1" dist="$2" package="$3" check="$4" workspace="$5" prior="$6" node fresh rel
     node="$(node_bin)"
     rel="${dist#"$ROOT"/}"
     if [ -n "$OFFLINE" ]; then
-        [ -f "$OFFLINE/$paquet/main.mjs" ] && [ -f "$OFFLINE/$paquet/construction.json" ] \
-            || die "$OFFLINE/$paquet absent : paquet hors ligne antérieur $anterieur, refaites-le avec make_release.sh."
-        if cmp -s "$OFFLINE/$paquet/construction.json" "$dist/construction.json" && "$controle" "$dist" "$node"; then
-            ok "$libelle déjà en place ($rel) : $MOTIF"
+        [ -f "$OFFLINE/$package/main.mjs" ] && [ -f "$OFFLINE/$package/construction.json" ] \
+            || die "$OFFLINE/$package missing: offline package older than $prior, rebuild it with make_release.sh."
+        if cmp -s "$OFFLINE/$package/construction.json" "$dist/construction.json" && "$check" "$dist" "$node"; then
+            ok "$label already in place ($rel): $REASON"
             return 0
         fi
-        neuf="$dist.construction-$$"
-        NETTOYER+=("$neuf" "$dist.ancien-$$")
-        rm -rf "$neuf"
+        fresh="$dist.construction-$$"
+        CLEANUP+=("$fresh" "$dist.ancien-$$")
+        rm -rf "$fresh"
         mkdir -p "$(dirname "$dist")"
-        cp -a "$OFFLINE/$paquet" "$neuf"
-        "$controle" "$neuf" "$node" || die "Bundle du paquet hors ligne ($libelle) refusé ($MOTIF) : prenez le paquet construit pour cette version, sur cette architecture."
+        cp -a "$OFFLINE/$package" "$fresh"
+        "$check" "$fresh" "$node" || die "Offline package bundle ($label) refused ($REASON): use the package built for this version, on this architecture."
         rm -rf "$dist.ancien-$$"
         if [ -e "$dist" ]; then mv "$dist" "$dist.ancien-$$"; fi
-        mv "$neuf" "$dist"
-        ok "$libelle installé depuis le paquet hors ligne ($rel) : $MOTIF"
+        mv "$fresh" "$dist"
+        ok "$label installed from the offline package ($rel): $REASON"
         return 0
     fi
-    if "$controle" "$dist" "$node"; then
-        ok "$libelle déjà construit pour ces sources ($rel) : $MOTIF"
+    if "$check" "$dist" "$node"; then
+        ok "$label already built for these sources ($rel): $REASON"
         return 0
     fi
-    info "$libelle : npm ci puis construction…"
-    preparer_npm
-    local construction=(run build -w "$espace")
-    case "$espace" in @*) ;; *) construction=(run "$espace") ;; esac
-    construire "$libelle" "${construction[@]}" \
-        || die "Construction échouée ($libelle) ; l'hôte d'outils compile node-pty : build-essential et python3 requis (deploy/prerequis-apt.txt)."
-    "$controle" "$dist" "$node" || die "$libelle construit mais inutilisable ($MOTIF)."
-    ok "$libelle construit ($rel) : $MOTIF"
+    info "$label: npm ci then build…"
+    prepare_npm
+    local build_args=(run build -w "$workspace")
+    case "$workspace" in @*) ;; *) build_args=(run "$workspace") ;; esac
+    build "$label" "${build_args[@]}" \
+        || die "Build failed ($label); the tool host compiles node-pty: build-essential and python3 required (deploy/apt-prerequisites.txt)."
+    "$check" "$dist" "$node" || die "$label built but unusable ($REASON)."
+    ok "$label built ($rel): $REASON"
 }
 
-# installer_web : frontend construit (apps/frontend/dist) depuis web/ du paquet hors ligne, sinon npm run build -w @elpis/web ; remplacé d'un coup.
-installer_web() {
-    local neuf
+# install_web: built frontend (apps/frontend/dist) from web/ of the offline package, otherwise npm run build -w @elpis/web; replaced at once.
+install_web() {
+    local fresh
     if [ -n "$OFFLINE" ]; then
         [ -f "$OFFLINE/web/.vite/manifest.json" ] \
-            || die "$OFFLINE/web absent : paquet hors ligne antérieur au frontend construit, refaites-le avec make_release.sh."
-        neuf="$DIST_WEB.construction-$$"
-        NETTOYER+=("$neuf" "$DIST_WEB.ancien-$$")
-        rm -rf "$neuf"
-        cp -a "$OFFLINE/web" "$neuf"
+            || die "$OFFLINE/web missing: offline package older than the built frontend, rebuild it with make_release.sh."
+        fresh="$DIST_WEB.construction-$$"
+        CLEANUP+=("$fresh" "$DIST_WEB.ancien-$$")
+        rm -rf "$fresh"
+        cp -a "$OFFLINE/web" "$fresh"
         if [ -e "$DIST_WEB" ]; then mv "$DIST_WEB" "$DIST_WEB.ancien-$$"; fi
-        mv "$neuf" "$DIST_WEB"
-        ok "Frontend installé depuis le paquet hors ligne (apps/frontend/dist)."
+        mv "$fresh" "$DIST_WEB"
+        ok "Frontend installed from the offline package (apps/frontend/dist)."
         return 0
     fi
-    info "Frontend : npm ci puis construction (Vite)…"
-    preparer_npm
-    construire "Frontend" run build -w @elpis/web || die "Construction du frontend échouée."
-    [ -f "$DIST_WEB/.vite/manifest.json" ] || die "Frontend construit sans manifeste (apps/frontend/dist/.vite/manifest.json)."
-    ok "Frontend construit (apps/frontend/dist)."
+    info "Frontend: npm ci then build (Vite)…"
+    prepare_npm
+    build "Frontend" run build -w @elpis/web || die "Frontend build failed."
+    [ -f "$DIST_WEB/.vite/manifest.json" ] || die "Frontend built without a manifest (apps/frontend/dist/.vite/manifest.json)."
+    ok "Frontend built (apps/frontend/dist)."
 }
 
-installer_core() { installer_bundle "Core" "$DIST" core bundle_sain @elpis/core "au core Node"; }
-installer_hote() { installer_bundle "Hôte d'outils" "$DIST_HOTE" toolhost bundle_hote_sain @elpis/toolhost "à l'hôte d'outils Node"; }
+install_core() { install_bundle "Core" "$DIST" core bundle_sound @elpis/core "the Node core"; }
+install_toolhost() { install_bundle "Tool host" "$DIST_TOOLHOST" toolhost toolhost_bundle_sound @elpis/toolhost "the Node tool host"; }
 # Browser service: its build bundles services/browser/node_modules, installed first with their headless shell when absent; offline, browser/dist of the package.
-installer_navigateur() {
+install_browser() {
     if [ ! -d "$ROOT/services/browser/node_modules" ]; then
-        AVEC_SHELL=1
-        installer_navigateur_modules
+        WITH_SHELL=1
+        install_browser_modules
     fi
-    installer_bundle "Service navigateur" "$DIST_NAV" browser/dist bundle_navigateur_sain build:browser "au service navigateur en TypeScript"
+    install_bundle "Browser service" "$DIST_BROWSER" browser/dist browser_bundle_sound build:browser "the TypeScript browser service"
 }
 
 # Headless shell of Chromium and ffmpeg expected by the Playwright modules of FOLDER, in the cache of this account: from the offline package, or by Playwright (NAME=VALUE: its environment).
 shell_playwright() {
-    local bs="$1" node chemin="$PATH" cache="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
+    local bs="$1" node bin_path="$PATH" cache="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
     shift
     node="$(node_bin)"
-    case "$node" in */*) chemin="$(dirname "$node"):$chemin" ;; esac
-    info "Headless shell de Chromium et ffmpeg (Playwright)…"
+    case "$node" in */*) bin_path="$(dirname "$node"):$bin_path" ;; esac
+    info "Chromium headless shell and ffmpeg (Playwright)…"
     ( umask 022
       if [ -n "$OFFLINE" ]; then mkdir -p "$cache" && tar -xzf "$OFFLINE/browser/ms-playwright.tar.gz" -C "$cache"
-      else cd "$bs" && env PATH="$chemin" "$@" ./node_modules/.bin/playwright install --only-shell chromium; fi )
+      else cd "$bs" && env PATH="$bin_path" "$@" ./node_modules/.bin/playwright install --only-shell chromium; fi )
 }
 
-# Browser service modules: from the offline package or npm ci, in a sibling folder (with --avec-shell, plus the headless shell they expect), then node_modules swapped at once, the old one restored on any failure: Playwright loads from node_modules at run time, so it is never emptied first.
-installer_navigateur_modules() {
-    local bs="$ROOT/services/browser" tmp node chemin neuf ancien="$ROOT/services/browser/.modules-anciens"
-    [ -f "$bs/package-lock.json" ] || die "services/browser/package-lock.json absent."
-    neuf="$(mktemp -d "$bs/.modules-neufs.XXXXXX")" || die "Dossier temporaire impossible dans services/browser : modules du service navigateur non installés."
-    NETTOYER+=("$neuf")
+# Browser service modules: from the offline package or npm ci, in a sibling folder (with --with-shell, plus the headless shell they expect), then node_modules swapped at once, the old one restored on any failure: Playwright loads from node_modules at run time, so it is never emptied first.
+install_browser_modules() {
+    local bs="$ROOT/services/browser" tmp node bin_path fresh aside="$ROOT/services/browser/.modules-anciens"
+    [ -f "$bs/package-lock.json" ] || die "services/browser/package-lock.json missing."
+    fresh="$(mktemp -d "$bs/.modules-neufs.XXXXXX")" || die "Cannot create a temporary folder in services/browser: browser service modules not installed."
+    CLEANUP+=("$fresh")
     if [ -n "$OFFLINE" ]; then
-        info "Service navigateur : modules du paquet hors ligne…"
-        ( umask 022; tar -xzf "$OFFLINE/browser/node_modules.tar.gz" -C "$neuf" ) \
-            || die "Modules du navigateur absents du paquet hors ligne, ou illisibles : node_modules en place inchangé."
+        info "Browser service: modules of the offline package…"
+        ( umask 022; tar -xzf "$OFFLINE/browser/node_modules.tar.gz" -C "$fresh" ) \
+            || die "Browser modules missing from the offline package, or unreadable: node_modules in place unchanged."
     else
         node="$(node_bin)"
-        tmp="$(mktemp -d "$ROOT/.node-npm.XXXXXX")" || die "Dossier temporaire impossible dans $ROOT : modules du service navigateur non installés."
-        NETTOYER+=("$tmp")
-        cp -- "$bs/package.json" "$bs/package-lock.json" "$neuf/" || die "Copie de package.json et du verrou impossible : modules du service navigateur non installés."
-        installer_npm "$tmp"
-        chemin="$tmp/bin:$PATH"
-        case "$node" in */*) chemin="$(dirname "$node"):$chemin" ;; esac
-        info "Service navigateur : npm ci…"
-        ( umask 022; cd "$neuf" && PATH="$chemin" npm_ci ) \
-            || die "npm ci du service navigateur échoué deux fois (réseau ?) : node_modules en place inchangé."
+        tmp="$(mktemp -d "$ROOT/.node-npm.XXXXXX")" || die "Cannot create a temporary folder in $ROOT: browser service modules not installed."
+        CLEANUP+=("$tmp")
+        cp -- "$bs/package.json" "$bs/package-lock.json" "$fresh/" || die "Cannot copy package.json and the lock file: browser service modules not installed."
+        install_npm "$tmp"
+        bin_path="$tmp/bin:$PATH"
+        case "$node" in */*) bin_path="$(dirname "$node"):$bin_path" ;; esac
+        info "Browser service: npm ci…"
+        ( umask 022; cd "$fresh" && PATH="$bin_path" npm_ci ) \
+            || die "Browser service npm ci failed twice (network?): node_modules in place unchanged."
     fi
-    [ "$AVEC_SHELL" -eq 0 ] || shell_playwright "$neuf" PLAYWRIGHT_SKIP_BROWSER_GC=1 \
-        || die "Installation de Chromium échouée (réseau ?) : node_modules en place inchangé."
+    [ "$WITH_SHELL" -eq 0 ] || shell_playwright "$fresh" PLAYWRIGHT_SKIP_BROWSER_GC=1 \
+        || die "Chromium installation failed (network?): node_modules in place unchanged."
     # Leftover of an earlier run: removed, else moved aside; never a permanent failure.
-    rm -rf "$ancien" 2>/dev/null || mv -T -- "$ancien" "$(mktemp -u "$bs/.modules-restes.XXXXXX")" || avert "Ancien node_modules ($ancien) non supprimé : à retirer à la main."
-    ANCIEN_DEPUIS="$ancien"; ANCIEN_VERS="$bs/node_modules"
-    if [ -e "$bs/node_modules" ] || [ -L "$bs/node_modules" ]; then mv -T -- "$bs/node_modules" "$ancien" || die "node_modules en place non déplacé : inchangé."; fi
-    mv -T -- "$neuf/node_modules" "$bs/node_modules" || die "Nouveaux modules non mis en place : node_modules d'avant remis."
-    ANCIEN_DEPUIS=""
+    rm -rf "$aside" 2>/dev/null || mv -T -- "$aside" "$(mktemp -u "$bs/.modules-restes.XXXXXX")" || warn "Old node_modules ($aside) not removed: remove it by hand."
+    ASIDE="$aside"; ASIDE_ORIGIN="$bs/node_modules"
+    if [ -e "$bs/node_modules" ] || [ -L "$bs/node_modules" ]; then mv -T -- "$bs/node_modules" "$aside" || die "node_modules in place not moved: unchanged."; fi
+    mv -T -- "$fresh/node_modules" "$bs/node_modules" || die "New modules not put in place: previous node_modules restored."
+    ASIDE=""
     # Running sandboxes mount the old folder: ELPIS_GARDER_MODULES=1 leaves it to the caller (removed after the restart).
-    [ "${ELPIS_GARDER_MODULES:-0}" = 1 ] || rm -rf "$ancien" || avert "Ancien node_modules ($ancien) non supprimé : à retirer à la main."
-    ok "Modules du service navigateur installés."
+    [ "${ELPIS_GARDER_MODULES:-0}" = 1 ] || rm -rf "$aside" || warn "Old node_modules ($aside) not removed: remove it by hand."
+    ok "Browser service modules installed."
 }
 
 # Chromium headless shell (and ffmpeg) expected by the installed Playwright modules.
-installer_navigateur_shell() {
+install_browser_shell() {
     local bs="$ROOT/services/browser"
-    [ -x "$bs/node_modules/.bin/playwright" ] || die "services/browser/node_modules/.bin/playwright absent : modules du service navigateur d'abord."
+    [ -x "$bs/node_modules/.bin/playwright" ] || die "services/browser/node_modules/.bin/playwright missing: browser service modules first."
     shell_playwright "$bs" \
-        || die "Installation de Chromium échouée (réseau ?) : le navigateur des sandboxes ne démarre pas tant que le headless shell attendu manque (cd services/browser && ./node_modules/.bin/playwright install --only-shell chromium)."
-    ok "Headless shell de Chromium prêt."
+        || die "Chromium installation failed (network?): the sandbox browser does not start until the expected headless shell is there (cd services/browser && ./node_modules/.bin/playwright install --only-shell chromium)."
+    ok "Chromium headless shell ready."
 }
 
 case "$ACTION" in
-    node) installer_node ;;
-    core) installer_core ;;
-    hote) installer_hote ;;
-    bundles) installer_core; installer_hote ;;
-    web) installer_web ;;
-    navigateur) installer_navigateur ;;
-    navigateur-modules) installer_navigateur_modules ;;
-    navigateur-shell) installer_navigateur_shell ;;
-    npm) installer_npm "$DOSSIER_NPM" ;;
+    node) install_node ;;
+    core) install_core ;;
+    toolhost) install_toolhost ;;
+    bundles) install_core; install_toolhost ;;
+    web) install_web ;;
+    # The French words: an ./elpis upgrade of 0.4.18 or earlier finishes on this script; to remove with 0.6.0.
+    browser|navigateur) install_browser ;;
+    browser-modules|navigateur-modules) install_browser_modules ;;
+    browser-shell|navigateur-shell) install_browser_shell ;;
+    npm) install_npm "$NPM_DIR" ;;
     *) usage ;;
 esac

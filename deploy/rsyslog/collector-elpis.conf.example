@@ -3,7 +3,7 @@
 # settings on the input) and the rsyslog-gnutls package. Copy to /etc/rsyslog.d/ on the collector,
 # adapt names and paths, run `rsyslogd -N1` (it must print no error: rsyslog still starts after a
 # configuration error, and a rejected TLS setting leaves the port open in plain TCP), then restart.
-# Security journal lines are stored raw, one folder per sending address and one file per UTC day of
+# Security log lines are stored raw, one folder per sending address and one file per UTC day of
 # the event, named like the originals: `ELPIS_AUDIT_DIR=<folder> ./elpis audit verify` checks a copy.
 
 # Load imtcp here only if the main configuration does not already load it (one load per configuration).
@@ -30,7 +30,7 @@ input(type="imtcp" port="6514" ruleset="elpis-received"
 
 # Folders named after the sending address (from the connection, not from the message, which the
 # sender writes); a lookup table can map addresses to host names.
-template(name="ElpisAuditFile" type="string" string="/var/log/central/%fromhost-ip%/%$.fichier%")
+template(name="ElpisAuditFile" type="string" string="/var/log/central/%fromhost-ip%/%$.file%")
 template(name="ElpisOtherFile" type="string"
          string="/var/log/central/%fromhost-ip%/%programname:::secpath-replace%.log")
 template(name="RawMessage" type="string" string="%msg%\n")
@@ -39,11 +39,11 @@ ruleset(name="elpis-received") {
     if $programname == "elpis-audit" then {
         # Day of the event, from the line itself (v1 lines start with {"v":N,"time":"YYYY-MM-DD...): late
         # or replayed lines land in the file of their day. Any other line goes to unparsed-<arrival day>.jsonl.
-        set $.jour = re_extract($msg, "^[{]\"v\":[0-9]+,\"time\":\"([0-9]{4}-[0-9]{2}-[0-9]{2})T", 0, 1, "");
-        if $.jour != "" then {
-            set $.fichier = "audit-" & $.jour & ".jsonl";
+        set $.day = re_extract($msg, "^[{]\"v\":[0-9]+,\"time\":\"([0-9]{4}-[0-9]{2}-[0-9]{2})T", 0, 1, "");
+        if $.day != "" then {
+            set $.file = "audit-" & $.day & ".jsonl";
         } else {
-            set $.fichier = "unparsed-" & $$now-utc & ".jsonl";
+            set $.file = "unparsed-" & $$now-utc & ".jsonl";
         }
         # Own disk queue, synced on every line, retried forever: lines wait in it while their file cannot
         # be opened; a full disk still drops a line or two (README.md, "What can still be lost").

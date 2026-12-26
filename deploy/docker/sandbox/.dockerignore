@@ -1,4 +1,4 @@
-# Archives d'images produites par build_offline.sh (plusieurs Go) : jamais
-# dans le contexte de build. Motif ancré à la racine : les .tar.gz de
-# build_assets/ (gh, delta, geckodriver) restent COPYables.
+# Image archives made by build_offline.sh (several GB): never in the build
+# context. The pattern is anchored at the root: the .tar.gz files of
+# build_assets/ (gh, delta, geckodriver) stay COPYable.
 elpis-sandbox-*.tar.gz

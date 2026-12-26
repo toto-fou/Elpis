@@ -52,7 +52,7 @@ account is another path: `apps/core/src/accounts/reglages.ts` and `packages/cont
    when the written one does not read. Read it through `configFile()` (typed view) or `configView()`
    (`packages/config/src/live.ts`), never from the raw file.
 2. **Reading.** Read it where it is used, inside the function that needs it. A key read once
-   at module load or at start is *restart-required*; the lint rule `elpis/reglages-vifs`
+   at module load or at start is *restart-required*; the lint rule `elpis/live-settings`
    refuses a hot-reloaded key frozen into a constant at import.
 3. **Writing.** Nothing to add for a key edited by the raw editor or field by field:
    `PATCH /api/admin/config` (`apps/core/src/admin/routes-config.ts`) takes any dotted path, up

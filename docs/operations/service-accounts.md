@@ -60,7 +60,7 @@ What root starts under another account never gets root's terminal: each command 
 session of its own (`setsid`), its input is `/dev/null` when it is a terminal, and its outputs,
 to a terminal, a pipe or the installer's log alike, go through a one-pass filter
 (`deploy/droits.py filtre`: OSC, DCS, APC, PM, SOS and C1 controls dropped, other escape
-sequences too except colours, other control characters shown as `?`; nothing removed can
+sequences too except colors, other control characters shown as `?`; nothing removed can
 rejoin into a sequence); only a backup archive passes as it is. `sudo ./elpis configure` gets
 a new pseudo-terminal (`runuser --pty`) whose screen keeps its cursor sequences but loses the
 OSC, DCS, APC, PM, SOS and C1 ones. The console's commands run with umask `0007`. Under units
@@ -226,7 +226,7 @@ no fallback to one account. Without questions, wherever the clone is:
 
 ```bash
 git clone https://github.com/toto-fou/Elpis.git elpis && cd elpis
-./install.sh --standard      # or ./install.sh, then « Standard installation »; the clone ends in /opt/elpis
+./install.sh --standard      # or ./install.sh, then "Standard installation"; the clone ends in /opt/elpis
 cd /opt/elpis
 ```
 

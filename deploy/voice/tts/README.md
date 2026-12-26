@@ -73,7 +73,7 @@ Response headers useful for diagnosis: `X-Elpis-Voice`,
 The token lives in `/opt/elpis-voice/tts/token.env`, never in the unit:
 `systemctl cat` is readable by everyone. **It is generated at installation
 and must be copied** into Elpis's admin console (Models & services › Voice › Synthesis ›
-Token) — without it, every sentence answers "Jeton refusé par le moteur vocal" (the message as printed today; "Token rejected by the voice engine" in the English UI).
+Token) — without it, every sentence answers "Token rejected by the voice engine".
 Delete this file for a service open on the local network.
 
 ```bash
@@ -108,10 +108,10 @@ in the service, not only in the interface.
 | Symptom | Cause | Action |
 |---|---|---|
 | `health` returns `ok: false` | voice missing | `sudo bash fetch_voices.sh` |
-| Elpis: "Token rejected by the voice engine" (today's UI: "Jeton refusé par le moteur vocal") | the `token.env` token was not copied into the console | see *Settings* above |
+| Elpis: "Token rejected by the voice engine" | the `token.env` token was not copied into the console | see *Settings* above |
 | Machine saturated during playback | `ELPIS_TTS_THREADS=0` with 2 simultaneous syntheses | keep the default (half the cores) |
-| `404 Voix absente du disque` (service message, printed as is) | misspelled name, or `.onnx.json` missing | `ls /opt/elpis-voice/voices` |
-| `503 piper-tts n'est pas installé` (service message, printed as is) | incomplete venv | re-run `install_tts.sh` |
+| `404 Voice not found on disk` (service message, printed as is) | misspelled name, or `.onnx.json` missing | `ls /opt/elpis-voice/voices` |
+| `503 piper-tts is not installed in this venv` (service message, printed as is) | incomplete venv | re-run `install_tts.sh` |
 | First sentence slow, the following ones fast | warm-up failed at startup | `journalctl -u elpis-tts -n 30` |
 | Volume jumping from one sentence to the next | `normalize_audio` re-enabled | do not touch it |
 | Crackling | clipping bypassed, or `pitch` out of bounds | check the settings on the Elpis side |

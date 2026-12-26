@@ -2,14 +2,14 @@
 # Forwarding Elpis logs to a central collector
 
 Elpis writes its logs locally and never sends them over the network. Forwarding to a central
-collector (a "puits de logs", ANSSI R9) is done by the host's rsyslog, from the examples in this
+collector (a log sink, ANSSI R9) is done by the host's rsyslog, from the examples in this
 folder. syslog-ng works the same way (file inputs plus the journal).
 
 ## What is forwarded
 
 | Source | Location | Tag | Content |
 |---|---|---|---|
-| Security journal | `/var/lib/elpis/audit/audit-YYYY-MM-DD.jsonl` | `elpis-audit` | One signed JSON line per security event (v1 format: `docs/audit-events.md`) |
+| Security log | `/var/lib/elpis/audit/audit-YYYY-MM-DD.jsonl` | `elpis-audit` | One signed JSON line per security event (v1 format: `docs/audit-events.md`) |
 | Access log | `/var/log/elpis/app.log.jsonl` | `elpis-app` | HTTP access lines |
 | Service stderr | journald | `elpis-main`, `elpis-admin`, `elpis-toolhost`… | Technical messages |
 
@@ -56,10 +56,10 @@ The Elpis console reads the CA and certificate paths from the rule and warns bef
 5. `rsyslogd -N1` must print no error; then `systemctl restart rsyslog`. `./elpis doctor` reports the
    rule and its packages.
 
-On first activation the whole retained security journal is sent (`freshStartTail="off"`), throttled
+On first activation the whole retained security log is sent (`freshStartTail="off"`), throttled
 by `queue.dequeueSlowdown` (ANSSI R18). Set `freshStartTail="on"` to send only new lines.
 
-The security journal has its own disk queue, synced on every line and filled before imfile records a
+The security log has its own disk queue, synced on every line and filled before imfile records a
 line as read: a crash or a power cut of the Elpis host, or an outage of the collector, keeps the
 lines already queued, though a line can then arrive twice, which `audit verify` of the central copy
 counts as a duplicate (a warning, not an anomaly, when both copies are byte-identical and validly
@@ -71,7 +71,7 @@ remain possible: see "What can still be lost".
 
 `collector-elpis.conf.example` (rsyslog 8.2112 or later) sets mutual TLS and its certificates on the
 input itself, so it holds whatever the collector already loads or sets globally; `rsyslogd -N1` must print no error, since rsyslog
-starts anyway and a rejected setting leaves the port open in plain TCP. Security journal lines are
+starts anyway and a rejected setting leaves the port open in plain TCP. Security log lines are
 stored raw, one folder per sending address (from the connection, not from the message) and one file
 per UTC day of the event (the `time` field of the line, so late or replayed lines land in their day);
 lines that are not v1 go to `unparsed-YYYY-MM-DD.jsonl`. They go through their own disk queue, in
@@ -117,4 +117,4 @@ So watch for losses instead of assuming there are none:
 
 `../journald/60-elpis.conf.example` makes the journal persistent. Its size and age limits, commented
 out, apply to the whole journal of the host (sshd, sudo…), not only to Elpis: choose them for the host.
-Service stderr holds user names and addresses: keep it shorter than the security journal.
+Service stderr holds user names and addresses: keep it shorter than the security log.

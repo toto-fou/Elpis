@@ -9,7 +9,7 @@ In the Elpis folder, under the account that owns it:
 ```bash
 data="$(./elpis data-dir)"
 ls -t "$data"/backups                                 # the backup made by the upgrade
-backup="$data"/backups/backup_complet_<date>.zip
+backup="$data"/backups/backup_full_<date>.zip   # backup_complet_<date>.zip up to 0.5.0
 sudo systemctl stop elpis.target                      # without systemd: ./elpis stop
 git update-index -q --refresh                         # install.sh touched tracked files
 git reset --keep a1b2c3d                              # commit in place before the upgrade

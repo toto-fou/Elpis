@@ -5,7 +5,7 @@
 # error), then `systemctl restart rsyslog`. Elpis itself never sends anything over the network.
 #
 # What is forwarded:
-#   - the security journal   /var/lib/elpis/audit/audit-YYYY-MM-DD.jsonl  (tag elpis-audit, authpriv)
+#   - the security log   /var/lib/elpis/audit/audit-YYYY-MM-DD.jsonl  (tag elpis-audit, authpriv)
 #   - HTTP access lines      /var/log/elpis/app.log.jsonl                 (tag elpis-app, local6)
 #   - service stderr         journald, SyslogIdentifier elpis-<service>   (tags elpis-main, elpis-admin...)
 # Each JSON line is sent as the RFC 5424 message, unchanged (ANSSI R13), over mutual TLS with
@@ -16,7 +16,7 @@ module(load="imfile" mode="inotify")
 # RELP variant (see the end of this file): uncomment.
 # module(load="omrelp")
 
-# Security journal: one file per UTC day, never renamed, deleted by Elpis after the retention period.
+# Security log: one file per UTC day, never renamed, deleted by Elpis after the retention period.
 # freshStartTail="off": on first activation, the whole retained history is sent (throttled below).
 input(type="imfile"
       File="/var/lib/elpis/audit/audit-*.jsonl"
@@ -45,7 +45,7 @@ if ($programname startswith "elpis-") and ($programname != "elpis-audit") and ($
     call elpis-forward
 }
 
-# Security journal (low volume): queue.type="Direct" on the ruleset puts each line in the action's
+# Security log (low volume): queue.type="Direct" on the ruleset puts each line in the action's
 # disk queue, synced to disk, before imfile records it as read; the queue survives a power cut or a
 # crash while the collector is unreachable (ANSSI R8), and a line may then be sent twice. Plain TCP
 # has no acknowledgement: lines in flight when the network fails without closing the connection are
@@ -88,7 +88,7 @@ ruleset(name="elpis-forward") {
            action.resumeRetryCount="-1" action.resumeInterval="10")
 }
 
-# RELP variant for the security journal: the collector (imrelp with TLS, see collector-elpis.conf.example)
+# RELP variant for the security log: the collector (imrelp with TLS, see collector-elpis.conf.example)
 # acknowledges each line, and lines left unacknowledged by a broken connection are sent again, but
 # not after a crash of rsyslog itself. Load omrelp above and use this action instead of the omfwd
 # action of the elpis-audit ruleset.

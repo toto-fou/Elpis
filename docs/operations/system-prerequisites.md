@@ -1,7 +1,7 @@
 # System prerequisites (apt packages)
 
 `install.sh` installs by itself, with `apt-get`, the OS packages listed in
-[`deploy/prerequis-apt.txt`](../../deploy/prerequis-apt.txt) that are missing
+[`deploy/apt-prerequisites.txt`](../../deploy/apt-prerequisites.txt) that are missing
 (`dpkg-query`): the base right after sudo, before the wizard (which runs in
 Python), then, after the summary that lists them, the group for each chosen
 component. `apt-get update` runs once before the first installation, and
@@ -26,10 +26,10 @@ mounted ISO image). Node.js is not listed: it ships with Elpis. The commands,
 for a manual installation (`--no-apt`), with Debian 13 names:
 
 ```bash
-# socle: Python and its venv, downloads, certificates, git updates
+# base: Python and its venv, downloads, certificates, git updates
 sudo apt install --no-install-recommends python3 python3-venv git curl \
     ca-certificates openssl
-# polices: drawn pages of Office files (previews, PDF); without them, the rest installs
+# fonts: drawn pages of Office files (previews, PDF); without them, the rest installs
 sudo apt install --no-install-recommends fonts-dejavu-core fonts-liberation \
     fonts-crosextra-carlito fonts-crosextra-caladea fonts-symbola
 # sandbox: Docker for the users' sandbox (terminal, code execution)
@@ -38,9 +38,9 @@ sudo apt install --no-install-recommends docker.io docker-cli xz-utils
 sudo apt install --no-install-recommends caddy
 # postgresql-local: PostgreSQL server on this machine (--db postgres-local)
 sudo apt install --no-install-recommends postgresql
-# sauvegarde-distante: send backups with scp or rsync over SSH
+# remote-backup: send backups with scp or rsync over SSH
 sudo apt install --no-install-recommends openssh-client rsync
-# construction-hote: compile node-pty when the tool host is built from source (no offline package)
+# host-build: compile node-pty when the tool host is built from source (no offline package)
 sudo apt install --no-install-recommends build-essential python3
 ```
 

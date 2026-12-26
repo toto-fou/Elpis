@@ -132,9 +132,8 @@ export const schemaEvenementReveil = z.object({
 });
 export type EvenementReveil = z.infer<typeof schemaEvenementReveil>;
 
-/** Réveil vu par l'interface (`run_started.wake`, champ `wake` du message `origin: "job_wake"`, `chat_wake`) ; `summary` en français. */
+/** Réveil vu par l'interface (`run_started.wake`, champ `wake` du message `origin: "job_wake"`, `chat_wake`). */
 export const schemaResumeReveil = z.object({
-  summary: z.string(),
   events: z.array(schemaEvenementReveil),
   depth: entier,
 });

@@ -40,7 +40,7 @@ type OptionsOpenAI = {
   horloges?: Horloges;
 };
 
-const annule = (): ImageError => new ImageError("Génération annulée.", { code: "cancelled" });
+const annule = (): ImageError => new ImageError("Generation canceled.", { code: "cancelled" });
 
 export class OpenAIProvider implements ImageProvider {
   readonly url: string;
@@ -66,7 +66,7 @@ export class OpenAIProvider implements ImageProvider {
   }
 
   private endpoint(suffix: string): string {
-    if (!this.url) throw new ImageError("Aucune adresse configurée. " + HINT_ADMIN, { code: "unavailable" });
+    if (!this.url) throw new ImageError(`No address configured. ${HINT_ADMIN}`, { code: "unavailable" });
     return endpoint(this.url, suffix);
   }
 
@@ -81,7 +81,7 @@ export class OpenAIProvider implements ImageProvider {
     );
     raiseForStatus(r, "models");
     const ids = parseModelIds(jsonBody(r, "models"));
-    if (ids === null) throw new ImageError("Liste de modèles illisible.", { code: "engine" });
+    if (ids === null) throw new ImageError("Unreadable model list.", { code: "engine" });
     return ids.sort().map((id) => ({ id, label: id }));
   }
 
@@ -106,7 +106,7 @@ export class OpenAIProvider implements ImageProvider {
       raiseForStatus(r, what);
       const items = parseImagesData(jsonBody(r, what));
       if (items === null || items.length === 0)
-        throw new ImageError("Le moteur n'a renvoyé aucune image.", { code: "engine" });
+        throw new ImageError("The engine returned no image.", { code: "engine" });
       const out: ImageResult[] = [];
       for (const item of items.slice(0, Math.max(1, req.n))) {
         const entry = parseImageEntry(item);
@@ -118,7 +118,7 @@ export class OpenAIProvider implements ImageProvider {
         else continue;
         out.push(toResult(raw, [req.width, req.height], { revisedPrompt: entry.revisedPrompt }));
       }
-      if (out.length === 0) throw new ImageError("Le moteur n'a renvoyé aucune image.", { code: "engine" });
+      if (out.length === 0) throw new ImageError("The engine returned no image.", { code: "engine" });
       return out;
     });
   }
@@ -131,8 +131,7 @@ export class OpenAIProvider implements ImageProvider {
     const surStop = (): void => couper(annule());
     signal?.addEventListener("abort", surStop, { once: true });
     const minuterie = setTimeout(
-      () =>
-        couper(new ImageError(`Génération trop longue (plus de ${this.timeoutSec} s).`, { code: "timeout" })),
+      () => couper(new ImageError(`Generation too long (over ${this.timeoutSec} s).`, { code: "timeout" })),
       Math.max(1, this.timeoutSec * 1000),
     );
     try {
@@ -174,14 +173,14 @@ export class OpenAIProvider implements ImageProvider {
   private async download(c: ClientImages, url: string, signal: AbortSignal | undefined): Promise<Uint8Array> {
     const origin = engineOrigin(url);
     if (!origin || origin !== engineOrigin(this.url))
-      throw new ImageError("Adresse d'image invalide renvoyée par le moteur.", {
+      throw new ImageError("Invalid image address returned by the engine.", {
         code: "engine",
         detail: [...url].slice(0, 200).join(""),
       });
     try {
       const r = await fetch(c, "GET", url, { limit: MAX_DOWNLOAD, signal });
       if (r.statusCode !== 200)
-        throw new ImageError("Image introuvable à l'adresse renvoyée.", {
+        throw new ImageError("Image not found at the returned address.", {
           code: "engine",
           detail: `HTTP ${r.statusCode}`,
         });

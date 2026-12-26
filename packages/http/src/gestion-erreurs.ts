@@ -58,16 +58,16 @@ export function installerGestionErreurs(
     if (erreur instanceof ErreurValidation) return reponse.code(422).send({ detail: erreur.erreurs });
     if (isOverflowError(erreur)) {
       journal.warn(
-        `[400] paramètre hors bornes sur ${cheminJournal(requete)} : OverflowError(${JSON.stringify(erreur.message)})`,
+        `[400] parameter out of bounds on ${cheminJournal(requete)}: OverflowError(${JSON.stringify(erreur.message)})`,
       );
-      return reponse.code(400).send({ detail: "Paramètre hors bornes." });
+      return reponse.code(400).send({ detail: "Parameter out of bounds." });
     }
     const code = champ(erreur, "code");
     const statut = champ(erreur, "statusCode");
     const message = String(champ(erreur, "message") ?? "");
     if (typeof code === "string" && CODES_ENTREE_INVALIDE.has(code)) {
-      journal.warn(`[400] chemin inutilisable sur ${cheminJournal(requete)} : ${message}`);
-      return reponse.code(400).send({ detail: "Chemin ou nom de fichier invalide." });
+      journal.warn(`[400] unusable path on ${cheminJournal(requete)}: ${message}`);
+      return reponse.code(400).send({ detail: "Invalid path or file name." });
     }
     if (
       typeof code === "string" &&
@@ -79,7 +79,7 @@ export function installerGestionErreurs(
       return reponse.code(statut).send({ detail: message });
     }
     erreursInattendues.set(requete, erreur);
-    journal.error({ err: erreur }, `500 sur ${requete.method} ${cheminJournal(requete)}`);
+    journal.error({ err: erreur }, `500 on ${requete.method} ${cheminJournal(requete)}`);
     return reponse.code(500).type("text/plain; charset=utf-8").send("Internal Server Error");
   });
 }

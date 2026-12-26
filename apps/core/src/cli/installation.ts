@@ -55,7 +55,7 @@ async function repondre(entree: string, s: Sorties, traiter: (d: Dict) => Promis
   let reponse: Dict;
   try {
     const d: unknown = JSON.parse(entree);
-    if (d === null || typeof d !== "object" || Array.isArray(d)) throw new TypeError("requête JSON attendue");
+    if (d === null || typeof d !== "object" || Array.isArray(d)) throw new TypeError("JSON request expected");
     reponse = await traiter(d as Dict);
   } catch (e) {
     reponse = { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -88,7 +88,7 @@ export function commandeAdmin(entree: string, s: Sorties): Promise<number> {
             throw e;
           }
         case "create":
-          if (!motDePasse) return { ok: false, error: "mot de passe vide" };
+          if (!motDePasse) return { ok: false, error: "empty password" };
           await createUser(base, nom, motDePasse, {
             isAdmin: 1,
             mustChangePwd: d["must_change_pwd"] === true ? 1 : 0,
@@ -96,13 +96,13 @@ export function commandeAdmin(entree: string, s: Sorties): Promise<number> {
           return { ok: true };
         case "password": {
           const ligne = await getUser(base, nom);
-          if (!ligne) return { ok: false, error: `compte « ${nom} » introuvable` };
-          if (!motDePasse) return { ok: false, error: "mot de passe vide" };
+          if (!ligne) return { ok: false, error: `account "${nom}" not found` };
+          if (!motDePasse) return { ok: false, error: "empty password" };
           try {
             await resetUserPassword(base, Number(ligne.id), motDePasse);
           } catch (e) {
             if (e instanceof ErreurSansMotDePasseLocal)
-              return { ok: false, error: `compte « ${nom} » sans mot de passe local` };
+              return { ok: false, error: `account "${nom}" has no local password` };
             throw e;
           }
           await leverMinSession(base, Number(ligne.id), Date.now() / 1000);
@@ -111,7 +111,7 @@ export function commandeAdmin(entree: string, s: Sorties): Promise<number> {
           return { ok: true };
         }
         default:
-          return { ok: false, error: `action inconnue : ${texte(d, "action")}` };
+          return { ok: false, error: `unknown action: ${texte(d, "action")}` };
       }
     }),
   );
@@ -122,11 +122,11 @@ export function commandeConnecteur(entree: string, s: Sorties): Promise<number> 
   return repondre(entree, s, async (d) => {
     const fournisseur = texte(d, "provider");
     const preset = Object.hasOwn(PROVIDER_PRESETS, fournisseur) ? PROVIDER_PRESETS[fournisseur] : undefined;
-    if (!preset) return { ok: false, error: `fournisseur inconnu : ${fournisseur}` };
+    if (!preset) return { ok: false, error: `unknown provider: ${fournisseur}` };
     const action = texte(d, "action");
     if (action === "preset")
       return { ok: true, wire: preset.wire, base_url: preset.base_url, label: preset.label };
-    if (action !== "save") return { ok: false, error: `action inconnue : ${action}` };
+    if (action !== "save") return { ok: false, error: `unknown action: ${action}` };
     const champs = {
       api_key: texte(d, "api_key"),
       default_model: texte(d, "default_model"),
@@ -136,8 +136,8 @@ export function commandeConnecteur(entree: string, s: Sorties): Promise<number> 
       return {
         ok: false,
         error:
-          "refusé sous root (la base et la clé de repli du coffre appartiendraient à root) : " +
-          "relancez ./elpis configure sans sudo, sous le compte des services",
+          "refused as root (the database and the vault's fallback key would belong to root): run ./elpis " +
+          "configure again without sudo, as the services' account",
       };
     configurerSecuriteDuCore();
     return avecBase(async (base) => {
@@ -145,7 +145,7 @@ export function commandeConnecteur(entree: string, s: Sorties): Promise<number> 
         if (champs.api_key) await clePourChiffrer(base);
       } catch (e) {
         if (e instanceof CleCoffreIndisponible)
-          return { ok: false, error: `coffre indisponible : ${e.message}` };
+          return { ok: false, error: `vault unavailable: ${e.message}` };
         throw e;
       }
       try {

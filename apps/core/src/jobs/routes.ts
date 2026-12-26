@@ -36,7 +36,7 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
               scope: textParam({ max: 16 }).default(""),
             },
           }).query;
-          if (!q.chat_id && q.scope !== "all") throw new HttpError(400, "chat_id ou scope=all requis");
+          if (!q.chat_id && q.scope !== "all") throw new HttpError(400, "chat_id or scope=all required");
           return s.liste(requestAccountId(req), q.scope === "all" ? null : q.chat_id);
         },
       },
@@ -48,7 +48,7 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
         traiter: async (req) => {
           const { ids, chat_id: chatId, all } = parseBody(req, schemaCorpsArretJobs);
           const tous = all === true;
-          if (ids === undefined && !chatId && !tous) throw new HttpError(400, "ids, chat_id ou all requis");
+          if (ids === undefined && !chatId && !tous) throw new HttpError(400, "ids, chat_id or all required");
           return s.arreterJobs(requestAccountId(req), {
             ...(ids === undefined ? {} : { ids: ids.slice(0, 200) }),
             ...(chatId && !tous ? { chatId } : {}),

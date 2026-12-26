@@ -305,5 +305,24 @@
   "editor": {
     "delete_confirm": "Cliquez de nouveau pour supprimer",
     "create_paused": "Créer en pause"
+  },
+  "reason": {
+    "account_not_found": "Compte introuvable",
+    "account_recheck": "Compte à reconnecter",
+    "account_suspended": "Compte suspendu",
+    "already_active": "Une exécution de cette routine est déjà en cours ou en attente",
+    "chain_depth": "Trop de routines enchaînées",
+    "deleted": "Routine supprimée avant le démarrage",
+    "disabled": "Routine désactivée avant le démarrage",
+    "engine_not_allowed": "Serveur non autorisé pour ce compte",
+    "engine_unavailable": "Serveur indisponible",
+    "engine_unreachable": "Modèle injoignable au moment du lancement",
+    "interrupted": "Génération interrompue, réponse partielle conservée",
+    "no_slot": "Aucun créneau libre : toutes les exécutions simultanées du compte sont prises",
+    "not_allowed": "Les routines ne sont pas activées pour ce compte : demandez à votre administrateur",
+    "process_stopped": "Interrompue : le serveur s'est arrêté",
+    "settings_unreadable": "Réglages du compte illisibles",
+    "slot_timeout": "Aucun créneau libre dans le délai d'attente",
+    "stopped_by_server": "Arrêtée par le serveur"
   }
 }

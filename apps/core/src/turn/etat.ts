@@ -130,7 +130,7 @@ export function arreterToursDuCompte(uid: number): number {
   let n = 0;
   for (const e of taches.values()) {
     if (e.uid !== uid || e.valeur.signal.aborted) continue;
-    e.valeur.abort(new CancelledError("compte suspendu"));
+    e.valeur.abort(new CancelledError("account suspended"));
     n += 1;
   }
   return n;

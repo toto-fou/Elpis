@@ -149,7 +149,7 @@ function adoptTab(s: Session, page: Page): void {
   wireTab(s, page);
   s.tabs.push(page);
   (s.openedTabs ||= []).push(page);
-  console.log(`[TABS] onglet ouvert par la page (${s.tabs.length} onglets)`);
+  console.log(`[TABS] tab opened by the page (${s.tabs.length} tabs)`);
 }
 
 // A closed tab leaves the session; if it was active its neighbour takes its place (announced when the page closed by itself).
@@ -178,7 +178,7 @@ export function announceTabs(req: Call, res: Response): void {
         error: this.statusCode >= 400 && !TAB_ROUTES.has(req.path),
       });
     } catch (e) {
-      console.warn("[TABS] annonce impossible :", (e as Error).message);
+      console.warn("[TABS] announcement impossible:", (e as Error).message);
     }
     return send(payload);
   };

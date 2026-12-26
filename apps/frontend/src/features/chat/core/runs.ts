@@ -78,7 +78,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
       }
       for (const id of finished) {
         if (id === shown) continue;
-        const title = e.chats.value.find((x) => String(x.id) === id)?.title || "Conversation";
+        const title = e.chats.value.find((x) => String(x.id) === id)?.title ?? "";
         try {
           ctx.notifyChatDone?.(id, title);
         } catch (err) {

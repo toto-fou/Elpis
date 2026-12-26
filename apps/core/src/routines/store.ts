@@ -2,6 +2,7 @@
 /** apps/core/src/routines/store.ts — scheduled routines and the log of their runs (scheduling/routines_store.py): owner-scoped CRUD, atomic admission, terminal transitions, retention, webhook dedup, webhook secret encrypted by the vault. */
 import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import type { RoutineRunReason } from "@elpis/contracts";
 import { aadWebhookRoutine, castInt, hasTable } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
 import {
@@ -60,14 +61,9 @@ function now(): number {
   return Date.now() / 1000;
 }
 
-/** Title of a run-end notification: single source for the emitter and the rename. */
-export function routineNotificationTitle(
-  name: string | null | undefined,
-  routineId: number,
-  ok: boolean,
-): string {
-  const label = (name || "").trim() || `Routine #${routineId}`;
-  return ok ? `Routine « ${label} » terminée` : `Routine « ${label} » en échec`;
+/** `title` of a run-end notification: the routine's name, around which the interface writes the sentence of its kind. */
+export function notificationSubject(name: string | null | undefined, routineId: number): string {
+  return (name || "").trim() || `#${routineId}`;
 }
 
 /** Shape of the MCP servers kept (type, url, categories…), secrets removed. */
@@ -85,7 +81,7 @@ export async function purgeWebhookDeliveries(base: Base, ttlS = 86400.0): Promis
   try {
     const n = (await base.run("DELETE FROM editor_webhook_deliveries WHERE received_at < ?", [now() - ttlS]))
       .changes;
-    if (n) log.info(`[maintenance] ${n} livraison(s) webhook purgée(s).`);
+    if (n) log.info(`[maintenance] ${n} webhook delivery(ies) purged.`);
     return n;
   } catch (e) {
     log.debug({ err: e }, "[maintenance] purge_webhook_deliveries failed (non-fatal)");
@@ -102,7 +98,7 @@ export async function purgeRoutineRuns(base: Base, retentionDays = 180): Promise
         now() - retentionDays * 86400,
       ])
     ).changes;
-    if (n) log.info(`[maintenance] ${n} editor_routine_runs purgé(s) (>${retentionDays}j).`);
+    if (n) log.info(`[maintenance] ${n} editor_routine_runs purged (>${retentionDays}d).`);
     return n;
   } catch (e) {
     log.debug({ err: e }, "[maintenance] purge_routine_runs failed (non-fatal)");
@@ -299,17 +295,11 @@ export async function updateRoutine(
     const touched =
       (await tx.run(`UPDATE editor_routines SET ${sets.join(", ")} WHERE id=? AND owner_user_id=?`, params))
         .changes > 0;
-    if (touched && Object.hasOwn(f, "name") && (await hasTable(tx, "notifications"))) {
-      const name = f["name"] as string | null;
-      for (const [kind, ok] of [
-        ["routine_ok", true],
-        ["routine_error", false],
-      ] as const)
-        await tx.run(
-          "UPDATE notifications SET title=? WHERE owner_user_id=? AND ref_type='routine' AND ref_id=? AND kind=?",
-          [routineNotificationTitle(name, rid, ok), uid, rid, kind],
-        );
-    }
+    if (touched && Object.hasOwn(f, "name") && (await hasTable(tx, "notifications")))
+      await tx.run(
+        "UPDATE notifications SET title=? WHERE owner_user_id=? AND ref_type='routine' AND ref_id=? AND kind IN ('routine_done','routine_failed')",
+        [notificationSubject(f["name"] as string | null, rid), uid, rid],
+      );
     return touched;
   });
 }
@@ -358,7 +348,7 @@ export async function getRoutineWebhookSecret(x: Executeur, routineId: number): 
     return dechiffrerSecret(enc, aadWebhookRoutine(id));
   } catch (e) {
     if (!(e instanceof SecretIndechiffrable || e instanceof CleCoffreIndisponible)) throw e;
-    log.warn(`[webhooks] secret du webhook de la routine ${id} illisible (${e.message}) : livraison ignorée`);
+    log.warn(`[webhooks] webhook secret of routine ${id} unreadable (${e.message}): delivery ignored`);
     return null;
   }
 }
@@ -398,7 +388,7 @@ export async function forgetWebhookDelivery(
   } catch (e) {
     log.warn(
       { err: e },
-      `[webhooks] dédup non retirée pour la livraison ${JSON.stringify(id)} (routine ${routineId}) — un retry sera ignoré`,
+      `[webhooks] dedup not removed for delivery ${JSON.stringify(id)} (routine ${routineId}): a retry will be ignored`,
     );
     return false;
   }
@@ -555,13 +545,13 @@ export async function promoteWaitingRun(
 export async function endWaitingRun(
   base: Base,
   runId: number,
-  o: { status: "skipped" | "cancelled"; reason: string },
+  o: { status: "skipped" | "cancelled"; reason: RoutineRunReason | "" },
 ): Promise<boolean> {
   return finishRun(
     base,
     runId,
     "UPDATE editor_routine_runs SET status=?, ended_at=?, duration_ms=0, error=? WHERE id=? AND status='waiting'",
-    [o.status, now(), safeSlice(o.reason, 0, 500), runId],
+    [o.status, now(), o.reason, runId],
   );
 }
 
@@ -570,7 +560,7 @@ export async function insertSkippedRun(
   base: Base,
   routineId: number,
   ownerUserId: number,
-  o: { trigger: string; reason: string },
+  o: { trigger: string; reason: RoutineRunReason },
 ): Promise<number> {
   const t = now();
   return base.transaction(async (tx) => {
@@ -578,7 +568,7 @@ export async function insertSkippedRun(
       "INSERT INTO editor_routine_runs(routine_id, owner_user_id, status, " +
         '"trigger", started_at, ended_at, duration_ms, error) ' +
         "VALUES(?,?,'skipped',?,?,?,0,?)",
-      [routineId, ownerUserId, o.trigger, t, t, safeSlice(o.reason || "", 0, 500)],
+      [routineId, ownerUserId, o.trigger, t, t, o.reason],
     );
     await enforceRunsKeep(tx, runId);
     return runId;
@@ -674,13 +664,13 @@ export async function markRunError(
 export async function markRunSkipped(
   base: Base,
   runId: number,
-  o: { reason: string; durationMs?: number },
+  o: { reason: RoutineRunReason; durationMs?: number },
 ): Promise<boolean> {
   return finishRun(
     base,
     runId,
     "UPDATE editor_routine_runs SET status='skipped', ended_at=?, duration_ms=?, error=? WHERE id=? AND status='running'",
-    [now(), wholeCount(o.durationMs), safeSlice(o.reason || "", 0, 500), runId],
+    [now(), wholeCount(o.durationMs), o.reason, runId],
   );
 }
 
@@ -717,13 +707,13 @@ export async function reconcileOrphans(base: Base, staleAfterS = 300.0): Promise
   const duration = castInt("ROUND((COALESCE(heartbeat_at, started_at) - started_at) * 1000)", base.dialecte);
   const running = await base.run(
     `UPDATE editor_routine_runs SET status='orphaned', ended_at=?, duration_ms=${duration}, ` +
-      "error='reconciled: stale heartbeat (process stopped?)' " +
+      "error='process_stopped' " +
       "WHERE status='running' AND (heartbeat_at IS NULL OR heartbeat_at < ?)",
     [t, t - staleAfterS],
   );
   const waiting = await base.run(
     "UPDATE editor_routine_runs SET status='skipped', ended_at=?, duration_ms=0, " +
-      "error='reconciled: the waiting process stopped' " +
+      "error='process_stopped' " +
       "WHERE status='waiting' AND (heartbeat_at IS NULL OR heartbeat_at < ?)",
     [t, t - staleAfterS],
   );

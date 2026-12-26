@@ -59,7 +59,14 @@
       "copy_path": "Copy path",
       "delete_key": "Del"
     },
-    "server_restarting": "The server is restarting…"
+    "server_restarting": "The server is restarting…",
+    "restart": {
+      "https_on": "The server is restarting to change its access mode (HTTPS). Reconnecting automatically…",
+      "https_off": "The server is restarting to change its access mode (direct HTTP). Reconnecting automatically…",
+      "listen_lan": "The server is restarting to change where it listens (local network). Reconnecting automatically…",
+      "listen_local": "The server is restarting to change where it listens (this server only). Reconnecting automatically…",
+      "database": "The server is restarting on its new database. Reconnecting automatically…"
+    }
   },
   "assistant_button": {
     "label": "Assistant"
@@ -73,13 +80,6 @@
     "canvas_label": "{{word}} — the word in pixel art, with a mascot playing around it"
   },
   "mascot": {
-    "logo": "Logo",
-    "catalogue": {
-      "chest": "Chest",
-      "flame": "Flame",
-      "blue_flame": "Blue flame",
-      "ghost": "Ghost",
-      "elpis": "Elpis"
-    }
+    "logo": "Logo"
   }
 }

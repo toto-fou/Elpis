@@ -86,7 +86,7 @@ export const BORNES_AUTH = {
 } as const;
 
 function refus(nom: string, attendu: string): never {
-  throw new HttpError(400, `Champ « ${nom} » : ${attendu}.`);
+  throw new HttpError(400, `Field "${nom}": ${attendu}.`);
 }
 
 function entierLu(v: unknown): number | null {
@@ -97,12 +97,12 @@ function entierLu(v: unknown): number | null {
 
 function entier(v: unknown, nom: string, min: number, max: number): number {
   const n = entierLu(v);
-  if (n === null || n < min || n > max) return refus(nom, `un entier entre ${min} et ${max}`);
+  if (n === null || n < min || n > max) return refus(nom, `an integer between ${min} and ${max}`);
   return n;
 }
 
 function booleen(v: unknown, nom: string): boolean {
-  if (typeof v !== "boolean") return refus(nom, "vrai ou faux attendu");
+  if (typeof v !== "boolean") return refus(nom, "true or false expected");
   return v;
 }
 
@@ -110,13 +110,13 @@ function texte(v: unknown, nom: string, min: number, max: number): string {
   if (typeof v !== "string" || !v.isWellFormed() || v.length < min || v.length > max || CONTROLE.test(v))
     return refus(
       nom,
-      min === 0 && max > 0 ? `texte de ${max} caractères au plus` : `texte de ${min} à ${max} caractères`,
+      min === 0 && max > 0 ? `text of at most ${max} characters` : `text of ${min} to ${max} characters`,
     );
   return v;
 }
 
 function listeTextes(v: unknown, nom: string, max: number, longueur: number): string[] {
-  if (!Array.isArray(v) || v.length > max) return refus(nom, `liste de ${max} textes au plus`);
+  if (!Array.isArray(v) || v.length > max) return refus(nom, `list of at most ${max} texts`);
   const sortie: string[] = [];
   for (const x of v) {
     const t = texte(x, nom, 1, longueur);
@@ -127,19 +127,19 @@ function listeTextes(v: unknown, nom: string, max: number, longueur: number): st
 
 function listeSansDoublon(v: unknown, nom: string, max: number, longueur: number): string[] {
   const sortie = listeTextes(v, nom, max, longueur);
-  if (Array.isArray(v) && sortie.length !== v.length) return refus(nom, "valeurs en double");
+  if (Array.isArray(v) && sortie.length !== v.length) return refus(nom, "duplicate values");
   return sortie;
 }
 
 function objet(v: unknown, nom: string, permises: readonly string[]): Record<string, unknown> {
-  if (!estDict(v)) return refus(nom, "objet attendu");
-  for (const cle of Object.keys(v)) if (!permises.includes(cle)) refus(`${nom}.${cle}`, "champ inconnu");
+  if (!estDict(v)) return refus(nom, "object expected");
+  for (const cle of Object.keys(v)) if (!permises.includes(cle)) refus(`${nom}.${cle}`, "unknown field");
   return v;
 }
 
 function choix<T extends string>(v: unknown, nom: string, permis: readonly T[]): T {
   if (typeof v !== "string" || !(permis as readonly string[]).includes(v))
-    return refus(nom, `une valeur parmi ${permis.join(", ")}`);
+    return refus(nom, `one of ${permis.join(", ")}`);
   return v as T;
 }
 
@@ -157,11 +157,11 @@ function origineHttps(brut: unknown): string | null {
 function adresseIssuer(v: unknown): string {
   const t = texte(v, "issuer", 1, 512);
   if (t !== t.trim() || /[?#\s]/u.test(t) || !URL.canParse(t))
-    return refus("issuer", "adresse https attendue");
+    return refus("issuer", "https address expected");
   const u = new URL(t);
   if (u.protocol !== "https:" || !u.hostname || u.username || u.password)
-    return refus("issuer", "adresse https sans identifiants, requête ni fragment");
-  if (u.port === "0") return refus("issuer", "port invalide");
+    return refus("issuer", "https address without credentials, query or fragment");
+  if (u.port === "0") return refus("issuer", "invalid port");
   return t;
 }
 
@@ -192,10 +192,10 @@ function pemLisible(v: string): boolean {
 
 function certificats(v: unknown): string {
   if (typeof v !== "string" || !v.isWellFormed() || Buffer.byteLength(v) > CA_PEM_MAX)
-    return refus("ca_pem", "certificats PEM de 64 Kio au plus");
+    return refus("ca_pem", "PEM certificates of at most 64 KiB");
   if (v === "") return v;
-  if (!REGEX_PEM.test(v)) return refus("ca_pem", "certificats PEM attendus");
-  if (!pemLisible(v)) return refus("ca_pem", "certificat illisible");
+  if (!REGEX_PEM.test(v)) return refus("ca_pem", "PEM certificates expected");
+  if (!pemLisible(v)) return refus("ca_pem", "unreadable certificate");
   return v;
 }
 
@@ -206,12 +206,12 @@ function nomDePrototype(v: string): boolean {
 
 function nomRevendication(v: unknown, nom: string): string {
   if (typeof v !== "string" || !REGEX_REVENDICATION.test(v) || nomDePrototype(v))
-    return refus(nom, "nom de revendication attendu (lettres, chiffres, _, -, . ou :)");
+    return refus(nom, "claim name expected (letters, digits, _, -, . or :)");
   return v;
 }
 
 function correspondances(v: unknown): CorrespondanceGroupe[] {
-  if (!Array.isArray(v) || v.length > 50) return refus("group_map.map", "50 correspondances au plus");
+  if (!Array.isArray(v) || v.length > 50) return refus("group_map.map", "at most 50 mappings");
   const vues = new Set<string>();
   return v.map((x) => {
     const o = objet(x, "group_map.map", ["external", "group_id"]);
@@ -220,7 +220,7 @@ function correspondances(v: unknown): CorrespondanceGroupe[] {
       group_id: entier(o["group_id"], "group_map.map.group_id", 1, 2 ** 31),
     };
     const cle = JSON.stringify([c.external, c.group_id]);
-    if (vues.has(cle)) return refus("group_map.map", "correspondance en double");
+    if (vues.has(cle)) return refus("group_map.map", "duplicate mapping");
     vues.add(cle);
     return c;
   });
@@ -228,13 +228,13 @@ function correspondances(v: unknown): CorrespondanceGroupe[] {
 
 function portees(v: unknown): string[] {
   if (!Array.isArray(v) || v.length < 1 || v.length > 20)
-    return refus("scopes", "1 à 20 portées dont openid");
+    return refus("scopes", "1 to 20 scopes including openid");
   const scopes = v.map((p) => {
     if (typeof p !== "string" || p.length > 128 || !REGEX_JETON_SCOPE.test(p))
-      return refus("scopes", "portée invalide");
+      return refus("scopes", "invalid scope");
     return p;
   });
-  if (!scopes.includes("openid")) refus("scopes", "la portée openid est obligatoire");
+  if (!scopes.includes("openid")) refus("scopes", "the openid scope is required");
   return [...new Set(scopes)];
 }
 
@@ -280,7 +280,7 @@ function fournisseurDe(o: Record<string, unknown>): Fournisseur {
   const carte = objet(o["group_map"], "group_map", ["enabled", "map"]);
   const id = o["id"];
   if (typeof id !== "string" || !REGEX_ID_FOURNISSEUR.test(id))
-    return refus("id", "minuscules, chiffres et tirets, 31 caractères au plus");
+    return refus("id", "lowercase letters, digits and dashes, at most 31 characters");
   return {
     id,
     type: choix(o["type"], "type", ["oidc"] as const),
@@ -320,7 +320,7 @@ function fournisseurDe(o: Record<string, unknown>): Fournisseur {
 
 /** Fournisseur complet validé strictement (toute clé inconnue, valeur fausse ou hors borne : 400) ; un champ absent n'a pas de défaut ici. */
 export function validerFournisseur(brut: unknown): Fournisseur {
-  return fournisseurDe(objet(brut, "fournisseur", CLES_FOURNISSEUR));
+  return fournisseurDe(objet(brut, "provider", CLES_FOURNISSEUR));
 }
 
 /** Valeurs de départ d'un fournisseur créé : un champ qu'elles fixent peut être omis de la requête. */
@@ -366,22 +366,22 @@ export function fusionner(
 
 /** Corps de création validé : le fournisseur est toujours éteint ; 400 sur tout autre état demandé. */
 export function validerCreation(corps: unknown): Fournisseur {
-  if (!estDict(corps)) return refus("corps", "objet attendu");
+  if (!estDict(corps)) return refus("body", "object expected");
   if (corps["type"] !== "oidc") return refus("type", "oidc");
   if (Object.hasOwn(corps, "enabled") && corps["enabled"] !== false)
-    throw new HttpError(400, "Un fournisseur est créé éteint.");
+    throw new HttpError(400, "A provider is created disabled.");
   return validerFournisseur(fusionner(defautsFournisseur(), corps));
 }
 
 /** Modification validée : champs de la requête fusionnés sur le fournisseur actuel, `id` et `type` jamais changés ; `enabled` ne passe que par les routes d'activation. */
 export function validerModification(corps: unknown, actuel: Fournisseur): Fournisseur {
-  if (!estDict(corps)) return refus("corps", "objet attendu");
+  if (!estDict(corps)) return refus("body", "object expected");
   if (Object.hasOwn(corps, "id") && corps["id"] !== actuel.id)
-    throw new HttpError(400, "L'identifiant ne se modifie pas.");
+    throw new HttpError(400, "The id cannot be changed.");
   if (Object.hasOwn(corps, "type") && corps["type"] !== actuel.type)
-    throw new HttpError(400, "Le type ne se modifie pas.");
+    throw new HttpError(400, "The type cannot be changed.");
   if (Object.hasOwn(corps, "enabled") && corps["enabled"] !== actuel.enabled)
-    throw new HttpError(400, "L'activation passe par les actions Activer et Désactiver.");
+    throw new HttpError(400, "Activation goes only through the Enable and Disable actions.");
   return validerFournisseur(fusionner(actuel as unknown as Record<string, unknown>, corps));
 }
 
@@ -390,13 +390,13 @@ export function validerReglagesGeneraux(
   corps: unknown,
   actuels: Pick<ReglagesAuth, "public_url" | "local">,
 ): { public_url: string; local: { mode: ModeLocal } } {
-  const o = objet(corps, "corps", ["public_url", "local"]);
+  const o = objet(corps, "body", ["public_url", "local"]);
   let publicUrl = actuels.public_url;
   let mode = actuels.local.mode;
   if (Object.hasOwn(o, "public_url")) {
     const brut = o["public_url"];
     const n = brut === "" ? "" : origineHttps(brut);
-    if (n === null) return refus("public_url", "vide, ou une origine https sans chemin ni identifiants");
+    if (n === null) return refus("public_url", "empty, or an https origin without path or credentials");
     publicUrl = n;
   }
   if (Object.hasOwn(o, "local"))

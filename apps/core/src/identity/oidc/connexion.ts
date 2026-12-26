@@ -86,8 +86,7 @@ export async function ouvrirSessionOidc(
         const sid = e.session.get("_sid");
         const expire = e.session.get("_exp");
         try {
-          if (typeof sid !== "string" || typeof expire !== "number")
-            throw new Error("session sans identifiant");
+          if (typeof sid !== "string" || typeof expire !== "number") throw new Error("session without an id");
           await noterSessionExterne(dep.base, {
             sid,
             uid: e.uid,

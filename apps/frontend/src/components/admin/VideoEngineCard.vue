@@ -106,7 +106,7 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
           data-field="config:video.max_seconds"
           min="1"
           max="30"
-          unit="s"
+          :unit="t('admin:fields.unit_s')"
         />
       </div>
       <div class="adm-row">
@@ -123,7 +123,7 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
           min="256"
           max="4096"
           step="64"
-          unit="px"
+          :unit="t('admin:fields.unit_px')"
         />
       </div>
       <div class="adm-row">
@@ -139,7 +139,7 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
           data-field="config:video.timeout_sec"
           min="60"
           max="14400"
-          unit="s"
+          :unit="t('admin:fields.unit_s')"
         />
       </div>
     </div>

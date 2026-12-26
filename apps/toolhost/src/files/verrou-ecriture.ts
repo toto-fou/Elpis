@@ -61,16 +61,14 @@ function flockSurDescripteur(fd: number, delaiS: number, signal?: AbortSignal): 
         ...(signal ? { signal } : {}),
       });
     } catch (e) {
-      journalDe("sandbox").debug({ err: e }, "[file_lock] flock(1) non lancé");
+      journalDe("sandbox").debug({ err: e }, "[file_lock] flock(1) not started");
       fin(false);
       return;
     }
     enfant.once("error", (e: NodeJS.ErrnoException) => {
       if (e.code === "ENOENT" && !flockAbsentSignale) {
         flockAbsentSignale = true;
-        journalDe("sandbox").warn(
-          "[file_lock] commande flock (util-linux) absente : verrou d'écriture en fail-open",
-        );
+        journalDe("sandbox").warn("[file_lock] flock command (util-linux) missing: write lock left open");
       }
       fin(false);
     });
@@ -89,16 +87,16 @@ export async function prendreVerrouEcriture(
   if (base !== null) {
     try {
       mkdirSync(base, { recursive: true, mode: 0o700 });
-      if (!lstatSync(base).isDirectory()) throw new Error(`${base} : pas un dossier`);
+      if (!lstatSync(base).isDirectory()) throw new Error(`${base}: not a folder`);
       fd = openSync(
         path.join(base, lockName(chemin)),
         constants.O_CREAT | constants.O_RDWR | constants.O_NOFOLLOW | constants.O_NONBLOCK,
         0o600,
       );
-      if (!fstatSync(fd).isFile()) throw new Error(`${base} : sidecar qui n'est pas un fichier`);
+      if (!fstatSync(fd).isFile()) throw new Error(`${base}: sidecar that is not a file`);
       obtenu = await flockSurDescripteur(fd, o.delaiS ?? DELAI_VERROU_S, o.signal);
     } catch (e) {
-      journalDe("sandbox").debug({ err: e }, "[file_lock] verrou d'écriture indisponible");
+      journalDe("sandbox").debug({ err: e }, "[file_lock] write lock unavailable");
       obtenu = false;
     }
   }

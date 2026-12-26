@@ -34,7 +34,6 @@ import {
   updateRoutine,
 } from "./store";
 import { NOT_ALLOWED, routinesAllowed, routinesPolicy } from "./policy";
-import { NO_SLOT_REASON } from "./scheduler";
 import type { Scheduler } from "./scheduler";
 import type { Routine } from "./rows-schema";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
@@ -52,7 +51,7 @@ interface RoutinesDeps {
 
 const WEBHOOK_EVENT = /^[a-z0-9][a-z0-9_.:-]{0,63}$/;
 const WEBHOOK_EVENTS_MAX = 16;
-const NOT_FOUND = "Routine introuvable";
+const NOT_FOUND = "Routine not found";
 const WEBHOOKS_OFF = "Public webhooks are turned off on this server: ask your administrator.";
 
 function route(method: DefinitionRoute["methode"], path: string, handle: Traitement): DefinitionRoute {
@@ -72,7 +71,7 @@ async function changedFields(
   const f: Record<string, unknown> = {};
   if (data.name !== undefined) {
     const name = data.name.trim();
-    if (!name) throw new HttpError(400, "Nom requis");
+    if (!name) throw new HttpError(400, "Name required");
     f["name"] = safeSlice(name, 0, 200);
   }
   if (data.cron_expr !== undefined || data.cron !== undefined) {
@@ -105,10 +104,11 @@ export function webhookFilter(data: WebhookFilterBody): Dict {
     const e = raw.trim().toLowerCase();
     if (!e) continue;
     if (!WEBHOOK_EVENT.test(e))
-      throw new HttpError(400, `event invalide : '${e}' (minuscules, chiffres, . _ : - ; 64 car. max)`);
+      throw new HttpError(400, `invalid event: '${e}' (lowercase, digits, . _ : - ; 64 chars max)`);
     if (!norm.includes(e)) norm.push(e);
   }
-  if (norm.length > WEBHOOK_EVENTS_MAX) throw new HttpError(400, `trop d'events (max ${WEBHOOK_EVENTS_MAX})`);
+  if (norm.length > WEBHOOK_EVENTS_MAX)
+    throw new HttpError(400, `too many events (max ${WEBHOOK_EVENTS_MAX})`);
   const clamp = (v: string | null | undefined): string => safeSlice((v ?? "").trim(), 0, 200);
   return { events: norm, branch: clamp(data.branch), repo: clamp(data.repo) };
 }
@@ -182,17 +182,17 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
         const rid = routineIdOf(req);
         const uid = requestAccountId(req);
         const r = await requireRoutine(rid, uid);
-        if (!r.enabled) throw new HttpError(400, "Routine désactivée — réactivez-la pour l'exécuter");
+        if (!r.enabled) throw new HttpError(400, "Routine disabled: enable it to run it");
         await requireAllowed(uid);
         const runId = await scheduler.launchRun(r, { trigger: "manual" });
         if (runId === null) {
-          let reason = NO_SLOT_REASON;
+          let reason: string = "no_slot";
           const latest = await bestEffort(
             "[routines] read skipped run reason",
             async () => (await listRuns(base, rid, uid, { limit: 1 }))[0],
           );
           if (latest && latest.status === "skipped" && latest.error) reason = latest.error;
-          return { ok: false, skipped: true, reason: reason };
+          return { ok: false, skipped: true, reason };
         }
         return { ok: true, run_id: runId };
       }),
@@ -213,7 +213,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
         const rid = path.routine_id;
         await requireRoutine(rid, uid);
         const run = await getRun(base, path.run_id, uid);
-        if (!run || run.routine_id !== rid) throw new HttpError(404, "Run introuvable");
+        if (!run || run.routine_id !== rid) throw new HttpError(404, "Run not found");
         const status = await scheduler.stopRun(uid, run);
         return status === null ? { ok: true, stopping: true } : { ok: true, stopping: false, status };
       }),
@@ -232,7 +232,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
           if (r === null) throw e;
           throw new HttpError(
             r.statut,
-            "Clé du coffre indisponible sur ce serveur : secret du webhook non créé (./elpis doctor).",
+            "Vault key unavailable on this server: webhook secret not created (./elpis doctor).",
           );
         }
         if (!applied) throw new HttpError(404, NOT_FOUND);

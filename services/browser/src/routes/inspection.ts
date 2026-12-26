@@ -842,7 +842,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             for (const it of sub.interactives) {
               it.idx = data.interactives.length;
               it.frame = { name: f.name() || null, url: f.url() };
-              it.frame_hint = 'pw_find(target=…, include_frames=true) → ref, puis pw_act(target="ref=…")';
+              it.frame_hint = 'pw_find(target=…, include_frames=true) → ref, then pw_act(target="ref=…")';
               data.interactives.push(it);
             }
           }

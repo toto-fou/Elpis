@@ -17,13 +17,13 @@ the `docx_*`, `pptx_*` and `xlsx_*` tools; `office_export` makes a PDF of one.
 
 <example>
 "Make a two-page report on Q3 sales" →
-docx_create(path="rapports/ventes-T3.docx", title="Ventes du T3",
-            content="# Synthèse\n\nLes ventes progressent de **8 %**…\n\n## Détail\n\n| Mois | Ventes (k€) |\n|---|---:|\n…")
-then: "Le rapport est prêt : /work/rapports/ventes-T3.docx".
+docx_create(path="reports/sales-Q3.docx", title="Q3 sales",
+            content="# Summary\n\nSales are up **8%**…\n\n## Detail\n\n| Month | Sales (k€) |\n|---|---:|\n…")
+then: "The report is ready: /work/reports/sales-Q3.docx".
 </example>
 
 <example>
-"Turn ventes.csv into a workbook, with the total by region" →
-xlsx_create(path="ventes.xlsx", sheets=[{"name": "Ventes", "source": "ventes.csv", "totals": true},
-            {"name": "Par région", "pivot": {"from": "Ventes", "rows": "Région", "values": {"Montant": "sum"}}}])
+"Turn sales.csv into a workbook, with the total by region" →
+xlsx_create(path="sales.xlsx", sheets=[{"name": "Sales", "source": "sales.csv", "totals": true},
+            {"name": "By region", "pivot": {"from": "Sales", "rows": "Region", "values": {"Amount": "sum"}}}])
 </example>

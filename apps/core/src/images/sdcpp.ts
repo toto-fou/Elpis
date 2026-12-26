@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 
 import { trimEndChars, fixedText } from "@elpis/common";
 
+import { t } from "../language";
 import { journal } from "../journal";
 import { CancelledError } from "../llm/client-http";
 import {
@@ -67,7 +68,7 @@ type SdcppOptions = {
 type SdcppTimeouts = { capacites: number; sondage: number; annulation: number };
 const TIMEOUTS: SdcppTimeouts = { capacites: 10.0, sondage: 30.0, annulation: 5.0 };
 
-const cancelled = (): ImageError => new ImageError("Génération annulée.", { code: "cancelled" });
+const cancelled = (): ImageError => new ImageError("Generation canceled.", { code: "cancelled" });
 
 /** Wait that a Stop interrupts. */
 function pause(s: number, signal: AbortSignal | undefined): Promise<void> {
@@ -119,7 +120,7 @@ export class SdcppProvider implements ImageProvider {
   }
 
   private address(path: string): string {
-    if (!this.url) throw new ImageError("Aucune adresse configurée. " + HINT_ADMIN, { code: "unavailable" });
+    if (!this.url) throw new ImageError(`No address configured. ${HINT_ADMIN}`, { code: "unavailable" });
     return this.url + path;
   }
 
@@ -130,13 +131,13 @@ export class SdcppProvider implements ImageProvider {
     raiseForStatus(r, "capabilities");
     const caps = parseSdcppCapabilities(jsonBody(r, "capabilities"));
     if (caps === null)
-      throw new ImageError("Réponse illisible : est-ce bien un sd-server ?", { code: "engine" });
+      throw new ImageError("Unreadable reply: is this really an sd-server?", { code: "engine" });
     return caps;
   }
 
   async listModels(signal?: AbortSignal): Promise<ModeleImage[]> {
     const name = (await this.capabilities(signal)).model;
-    return [{ id: name, label: name || "(modèle chargé)" }];
+    return [{ id: name, label: name || t("server:engine_test.loaded_model") }];
   }
 
   /** Job payload: steps and cfg stay the model's defaults unless the user changes them; a zone edit sends the source as init and reference image with its mask; a video starts from the init image. */
@@ -191,7 +192,7 @@ export class SdcppProvider implements ImageProvider {
       });
       raiseForStatus(r, kind);
       const jobId = parseJobId(jsonBody(r, kind));
-      if (jobId === null) throw new ImageError("Réponse de soumission illisible.", { code: "engine" });
+      if (jobId === null) throw new ImageError("Unreadable submission reply.", { code: "engine" });
       let terminal = false;
       let startedAt: number | null = null;
       let last = "";
@@ -202,11 +203,11 @@ export class SdcppProvider implements ImageProvider {
           if (signal?.aborted) throw cancelled();
           const now = h.monotone();
           if (startedAt !== null && now - startedAt > this.timeoutSec)
-            throw new ImageError(`Génération trop longue (plus de ${this.timeoutSec} s).`, {
+            throw new ImageError(`Generation too long (over ${this.timeoutSec} s).`, {
               code: "timeout",
             });
           if (startedAt === null && now - submittedAt > QUEUE_MAX_S + this.timeoutSec)
-            throw new ImageError("File d'attente du moteur trop longue.", { code: "busy" });
+            throw new ImageError("Engine queue too long.", { code: "busy" });
           const rj = await this.request(
             c,
             "GET",
@@ -216,17 +217,17 @@ export class SdcppProvider implements ImageProvider {
           );
           if (rj.statusCode === 404 || rj.statusCode === 410) {
             terminal = true;
-            throw new ImageError("Le moteur a perdu la génération (redémarré ?).", {
+            throw new ImageError("The engine lost the generation (restarted?).", {
               code: "engine",
               status: rj.statusCode,
             });
           }
           raiseForStatus(rj, "jobs");
           const st = parseJobState(jsonBody(rj, "jobs"));
-          if (st === null) throw new ImageError("État de génération illisible.", { code: "engine" });
+          if (st === null) throw new ImageError("Unreadable generation state.", { code: "engine" });
           pollsWithoutState = st.status === null ? pollsWithoutState + 1 : 0;
           if (pollsWithoutState >= UNREADABLE_POLLS_MAX)
-            throw new ImageError("État de génération illisible.", { code: "engine" });
+            throw new ImageError("Unreadable generation state.", { code: "engine" });
           const status = st.status ?? "";
           if (TERMINAL.has(status)) terminal = true;
           if (status === "completed")
@@ -234,12 +235,12 @@ export class SdcppProvider implements ImageProvider {
           if (status === "failed")
             throw new ImageError(
               req.video === null
-                ? "Le moteur n'a pas pu générer l'image."
+                ? "The engine could not generate the image."
                 : "The engine could not generate the video.",
               { code: "refused", detail: [...st.error].slice(0, 300).join("") },
             );
           if (status === "cancelled")
-            throw new ImageError("Génération annulée par le moteur.", { code: "cancelled" });
+            throw new ImageError("Generation canceled by the engine.", { code: "cancelled" });
           const info = st.info;
           if (status === "generating" && startedAt === null) {
             const started = info.started_at;
@@ -291,7 +292,7 @@ export class SdcppProvider implements ImageProvider {
       );
     } catch (e) {
       const detail = e instanceof ImageError ? e.detail || e.message : String(e);
-      log.info(`job ${jobId} not cancelled: ${detail}`);
+      log.info(`job ${jobId} not canceled: ${detail}`);
       return;
     }
     if (r.statusCode === 409) log.info(`job ${jobId} already running: given up, its result ignored`);
@@ -300,7 +301,7 @@ export class SdcppProvider implements ImageProvider {
   private images(result: unknown, req: ImageRequest): ImageResult[] {
     const images = parseResultImages(result);
     if (images === null || images.length === 0)
-      throw new ImageError("Le moteur n'a renvoyé aucune image.", { code: "engine" });
+      throw new ImageError("The engine returned no image.", { code: "engine" });
     return images.map((raw, i) => {
       if (raw === null) throw unreadableImage("an image is not text");
       return toResult(raw, [req.width, req.height], { seed: req.seed >= 0 ? req.seed + i : null });

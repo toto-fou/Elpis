@@ -31,7 +31,7 @@ export function installerComptesMemoire(impl: PortComptesMemoire | null): void {
 }
 
 export function comptesMemoire(): PortComptesMemoire {
-  if (comptes === null) throw new ErreurPortAbsent("comptes de la mémoire non installés");
+  if (comptes === null) throw new ErreurPortAbsent("memory accounts not installed");
   return comptes;
 }
 
@@ -40,6 +40,6 @@ export function installerIndexSessions(impl: PortIndexSessions | null): void {
 }
 
 export function indexSessions(): PortIndexSessions {
-  if (index === null) throw new ErreurPortAbsent("index des sessions non installé");
+  if (index === null) throw new ErreurPortAbsent("session index not installed");
   return index;
 }

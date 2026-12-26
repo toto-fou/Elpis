@@ -44,7 +44,7 @@ export function exportMcpServers(view: HostView, transport = "http", baseUrl = "
     const name = `${prefix}${fam.replaceAll("_", "-")}`;
     if (t === "stdio") servers[name] = view.stdio(fam);
     else if (Object.hasOwn(eps, t) && eps[t])
-      servers[name] = { type: t, url: eps[t], headers: { Authorization: "Bearer <jeton de service>" } };
+      servers[name] = { type: t, url: eps[t], headers: { Authorization: "Bearer <service token>" } };
   }
   return { mcpServers: servers };
 }

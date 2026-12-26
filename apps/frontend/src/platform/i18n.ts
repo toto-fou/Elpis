@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/platform/i18n.ts — the interface language: the page's i18next instance, a reactive `t`, catalogues loaded on demand, the `elpis_lang` cookie and `<html lang dir>`. */
 import {
+  CONSOLE_NAMESPACES,
   findLanguage,
   I18N_OPTIONS,
   LANGUAGE_COOKIE,
-  NAMESPACES,
   offeredLanguages,
+  PARAMETERS,
   pseudoCatalogue,
   readLanguageConfig,
   REFERENCE_LANGUAGE,
@@ -21,7 +22,7 @@ import { log } from "./log";
 
 export type { TextKey };
 
-const instance = i18next.createInstance();
+const instance = i18next.createInstance().use(PARAMETERS);
 const revision = shallowRef(0);
 const active = shallowRef(REFERENCE_LANGUAGE);
 const instanceConfig = shallowRef<LanguageConfig>(readLanguageConfig(undefined));
@@ -33,13 +34,14 @@ let target: string = REFERENCE_LANGUAGE;
 /** Key of the page title, applied again at each change (the console's). */
 let titleKey: TextKey | undefined;
 /** Namespaces this page loads (the main application leaves out the console's). */
-let pageNamespaces: readonly Namespace[] = NAMESPACES;
+let pageNamespaces: readonly Namespace[] = CONSOLE_NAMESPACES;
 /** The `i18n` section kept in this browser's storage. */
 const CONFIG_STORAGE_KEY = "elpis.i18n";
 
-const loaders = import.meta.glob<Record<string, unknown>>("../../../../packages/i18n/locales/*/*.json", {
-  import: "default",
-});
+const loaders = import.meta.glob<Record<string, unknown>>(
+  ["../../../../packages/i18n/locales/*/*.json", "!../../../../packages/i18n/locales/*/{server,pages}.json"],
+  { import: "default" },
+);
 
 /** Language shown (registry code), reactive. */
 export const activeLanguage = readonly(active);
@@ -72,7 +74,7 @@ async function loadNamespaces(code: string): Promise<void> {
         instance.addResourceBundle(code, ns, bundle, true, true);
       } catch (e) {
         unreadable = true;
-        log.warn(`[i18n] catalogue ${source}/${ns} unreadable: English is shown`, e);
+        log.warn(`[i18n] catalog ${source}/${ns} unreadable: English is shown`, e);
       }
     }),
   );
@@ -174,7 +176,7 @@ export async function startI18n(
   options: { language?: string; title?: TextKey; namespaces?: readonly Namespace[] } = {},
 ): Promise<void> {
   titleKey = options.title;
-  pageNamespaces = options.namespaces ?? NAMESPACES;
+  pageNamespaces = options.namespaces ?? CONSOLE_NAMESPACES;
   if (!instance.isInitialized) {
     await instance.init({ ...I18N_OPTIONS, resources: {}, saveMissing: true, missingKeyHandler: missingKey });
     instance.store.on("added", () => (revision.value += 1));

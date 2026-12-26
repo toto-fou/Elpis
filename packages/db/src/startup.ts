@@ -32,7 +32,7 @@ export function dbSettings(): ReglagesBase {
     throw new Error(retiredBackendMessage(config.DB_BACKEND));
   if (config.DB_BACKEND === "sqlite") return { backend: "sqlite", path: config.DB_PATH };
   if (config.DB_BACKEND !== "postgres")
-    throw new Error(`moteur serveur inconnu : ${JSON.stringify(config.DB_BACKEND)}`);
+    throw new Error(`unknown server engine: ${JSON.stringify(config.DB_BACKEND)}`);
   return {
     backend: "postgres",
     host: config.DB_HOST,
@@ -71,7 +71,7 @@ export function createGenerationGuard(
   const now = o.maintenant ?? (() => performance.now());
   let checkedAt = Number.NEGATIVE_INFINITY;
   let stale = false;
-  const refusal = () => new ErreurOperation("base de données basculée : ce processus doit être rechargé");
+  const refusal = () => new ErreurOperation("database switched: this process must be reloaded");
   return () => {
     if (stale) throw refusal();
     const t = now();
@@ -81,7 +81,8 @@ export function createGenerationGuard(
     if (published > config.DB_GENERATION) {
       stale = true;
       (o.journal ?? journalDe)("db").error(
-        `base basculée (génération ${published} > ${config.DB_GENERATION}) : emprunts refusés jusqu'au rechargement de ce processus.`,
+        `database switched (generation ${published} > ${config.DB_GENERATION}): borrowing refused until ` +
+          "this process is reloaded.",
       );
       throw refusal();
     }
@@ -108,7 +109,7 @@ export async function takeSchemaLock(logFactory: FabriqueJournal = journalDe): P
     return lock;
   } catch (e) {
     if (typeof (e as { code?: unknown }).code !== "string") throw e;
-    logFactory("init_db").warn(`verrou de schéma indisponible : ${message(e)}`);
+    logFactory("init_db").warn(`schema lock unavailable: ${message(e)}`);
     return null;
   }
 }
@@ -134,7 +135,7 @@ export async function cleanUpUnderLock(
     }
   } catch (e) {
     logFactory("startup").warn(
-      `_run_startup_cleanup: verrou inaccessible (${message(e)}), nettoyage exécuté quand même en fallback.`,
+      `_run_startup_cleanup: lock not reachable (${message(e)}), clean-up run anyway as a fallback.`,
     );
     await cleanup(b);
   }
@@ -159,7 +160,7 @@ export async function startDb(o: StartupOptions = {}): Promise<{ base: Base; rap
   const settings = dbSettings();
   if (settings.backend === "sqlite") {
     for (const fixed of hardenPermissions(settings.path, config.DATA_DIR))
-      log.info(`droits resserrés : ${fixed}`);
+      log.info(`permissions tightened: ${fixed}`);
   }
   const opened = ouvrirBase(settings, o.garde ? { garde: o.garde } : {});
   try {
@@ -172,9 +173,9 @@ export async function startDb(o: StartupOptions = {}): Promise<{ base: Base; rap
     }
     for (const info of report.infos) log.info(info);
     for (const warning of report.avertissements) log.warn(warning);
-    if (report.appliquees.length) log.info(`migrations appliquées : ${report.appliquees.join(", ")}`);
-    for (const d of report.differees) log.info(`migration ${d.name} différée : ${d.message}`);
-    if (report.echec) log.error(`migration ${report.echec.name} en échec : ${report.echec.message}`);
+    if (report.appliquees.length) log.info(`migrations applied: ${report.appliquees.join(", ")}`);
+    for (const d of report.differees) log.info(`migration ${d.name} postponed: ${d.message}`);
+    if (report.echec) log.error(`migration ${report.echec.name} failed: ${report.echec.message}`);
     await o.apres?.(opened);
     return { base: opened, rapport: report };
   } catch (e) {

@@ -42,17 +42,12 @@ export const kindOf = (p: string): string | null => OFFICE_KINDS[posix.extname(p
 
 export function agentRefusal(e: { code: string }): PreviewError {
   if (UNAVAILABLE_CODES.has(e.code))
-    return new PreviewError(
-      "unavailable",
-      503,
-      "Environnement sandbox arrêté — nouvelle tentative dans quelques instants.",
-    );
+    return new PreviewError("unavailable", 503, "Sandbox environment stopped: try again in a few moments.");
   if (e.code === "bad_response")
-    return new PreviewError("unavailable", 502, "Réponse invalide de l'environnement sandbox");
+    return new PreviewError("unavailable", 502, "Invalid response from the sandbox environment");
   if (e.code === "agent_outdated") return new PreviewError("unavailable", 503, RESTART_SANDBOX);
-  if (e.code === "changed")
-    return new PreviewError("changed", 409, "Fichier en cours de modification, réessayez");
-  return new PreviewError("not_found", 404, "Fichier introuvable");
+  if (e.code === "changed") return new PreviewError("changed", 409, "File being changed, try again");
+  return new PreviewError("not_found", 404, "File not found");
 }
 
 /** The file as the agent sees it (link followed under /work only), supported format, bounded size. */
@@ -61,11 +56,11 @@ export async function openSource(agent: AgentClient, root: string, userPath: str
   try {
     rel = lexicalRel(root, userPath, { allowRoot: false, tilde: false });
   } catch (e) {
-    if (e instanceof SandboxPathError) throw new PreviewError("not_found", 404, "Fichier introuvable");
+    if (e instanceof SandboxPathError) throw new PreviewError("not_found", 404, "File not found");
     throw e;
   }
   const kind = kindOf(rel);
-  if (!kind) throw new PreviewError("unsupported", 415, "Format non pris en charge");
+  if (!kind) throw new PreviewError("unsupported", 415, "Format not supported");
   let entries: StatEntry[];
   try {
     entries = await agent.stat([rel]);
@@ -76,7 +71,7 @@ export async function openSource(agent: AgentClient, root: string, userPath: str
   if (entries.length !== 1)
     throw new Error(`the agent described ${entries.length} files where one was asked`);
   const e = entries[0];
-  if (e?.kind !== "file") throw new PreviewError("not_found", 404, "Fichier introuvable");
+  if (e?.kind !== "file") throw new PreviewError("not_found", 404, "File not found");
   const st: SourceState = {
     size: Number(e.size),
     mtimeNs: e.mtime_ns,
@@ -88,7 +83,7 @@ export async function openSource(agent: AgentClient, root: string, userPath: str
     throw new PreviewError(
       "too_large",
       413,
-      `Fichier trop lourd (max ${Math.floor(maxBytes(kind) / (1024 * 1024))} Mo)`,
+      `File too large (max ${Math.floor(maxBytes(kind) / (1024 * 1024))} MB)`,
     );
   return { agent, rel, kind, st };
 }
@@ -117,7 +112,7 @@ export async function snapshotTo(src: Source, dest: string): Promise<void> {
         if (estErreurAgent(ex)) throw agentRefusal(ex);
         throw ex;
       }
-      if (!data.length) throw new PreviewError("changed", 409, "Fichier en cours de modification, réessayez");
+      if (!data.length) throw new PreviewError("changed", 409, "File being changed, try again");
       await out.write(data);
       pos += data.length;
     }

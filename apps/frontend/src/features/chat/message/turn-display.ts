@@ -101,7 +101,7 @@ export function useTurn(entry: () => MessageEntry) {
     thread.openImageViewer(viewer.value.items, index, { captures: true });
   }
 
-  // While browsing: the dernier capture under the dernier step group, as long as nothing else follows it.
+  // While browsing: the last capture under the last step group, as long as nothing else follows it.
   const preview = computed(() => {
     const c = captures.value[captures.value.length - 1];
     if (!c || !msg().isStreaming || !last.value || live.value) return null;

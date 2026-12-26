@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, onUpdated, useTemplateRef } from "vue";
 
+import { answerText } from "../../features/chat/interrupted";
 import { vHtmlBlock } from "../../features/chat/render/html-block";
 import { scheduleHighlighting } from "../../features/chat/render/highlighting";
 import {
@@ -42,7 +43,7 @@ const props = defineProps<{
 const emit = defineEmits<{ "click-markdown": [event: MouseEvent] }>();
 const engine = markdownEngine();
 
-const text = computed(() => props.msg.displayContent || props.msg.content || "");
+const text = computed(() => answerText(props.msg.displayContent || props.msg.content || ""));
 const inBlocks = computed(
   () =>
     !!props.msg.isStreaming || (!!props.msg._mdBlocks?.length && props.msg._mdStream?.source === text.value),

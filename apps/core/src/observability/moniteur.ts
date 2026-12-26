@@ -107,7 +107,7 @@ export class MoniteurFond {
         this.precedentDisque = null;
       }
     } catch (e) {
-      this.journal?.warn({ err: e }, "[metrics] itération de sampling échouée");
+      this.journal?.warn({ err: e }, "[metrics] sampling iteration failed");
     }
   }
 

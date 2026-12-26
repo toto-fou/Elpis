@@ -100,7 +100,9 @@ async function chooseMode(mode: (typeof MODES)[number]["id"]): Promise<void> {
                         : t("admin:sso.page.condition_unmet")
                     }}</span
                   >
-                  <span class="font-mono text-xs">{{ adm.authState.public_url || "manquante" }}</span>
+                  <span class="font-mono text-xs">{{
+                    adm.authState.public_url || t("admin:sso.page.base_url_missing")
+                  }}</span>
                 </button>
               </li>
               <li data-prerequis="https">

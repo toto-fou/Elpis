@@ -448,7 +448,7 @@ export class AnalyseurXml {
         return true;
       }
       if (s.startsWith("<!DOCTYPE", p) || (!final && "<!DOCTYPE".startsWith(s.slice(p))))
-        throw new ErreurXml("DOCTYPE refusé (aucune DTD n'est lue)");
+        throw new ErreurXml("DOCTYPE refused (no DTD is read)");
       throw new ErreurXml("not well-formed (invalid token)");
     }
     const fin = this.finDeBalise(s, p + 1);

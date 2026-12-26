@@ -160,7 +160,7 @@ export function keyId(cle: Buffer): string {
 /** Keys whose read was refused (any error other than absence), reported once per path. */
 const refusedKeys = new Set<string>();
 
-const REASON_TEXTS = { missing: "absente", unreadable: "illisible", too_short: "trop courte" } as const;
+const REASON_TEXTS = { missing: "missing", unreadable: "unreadable", too_short: "too short" } as const;
 
 type NoKeyReason = "missing" | "unreadable" | "too_short";
 
@@ -175,10 +175,11 @@ function readKey(filePath: string): { cle: Buffer | null; motif: NoKeyReason | n
     if (!refusedKeys.has(filePath)) {
       refusedKeys.add(filePath);
       journalDe("audit").warn(
-        `clé HMAC de ${filePath} illisible (${String(code)}) : audit sans HMAC` +
-          (isPermissionError(e)
-            ? " (groupe de la clé absent de ce process ? le relancer depuis une nouvelle session)"
-            : ""),
+        `HMAC key of ${filePath} unreadable (${String(code)}): audit without HMAC${
+          isPermissionError(e)
+            ? " (key's group missing from this process? start it again from a new session)"
+            : ""
+        }`,
       );
     }
     return { cle: null, motif: "unreadable" };
@@ -186,7 +187,7 @@ function readKey(filePath: string): { cle: Buffer | null; motif: NoKeyReason | n
   const raw = stripAscii(content);
   if (raw.length >= 32) return { cle: raw, motif: null };
   journalDe("audit").warn(
-    `clé HMAC de ${filePath} trop courte (${raw.length} octet(s) < 32) : audit sans HMAC`,
+    `HMAC key of ${filePath} too short (${raw.length} byte(s) < 32): audit without HMAC`,
   );
   return { cle: null, motif: "too_short" };
 }
@@ -238,8 +239,9 @@ export function configureAudit(r: AuditSettings): void {
     keySignalSent = true;
     const prefix = isJournaldStream() ? "<2>" : "";
     process.stderr.write(
-      `\n${prefix}[CRITICAL] Elpis journal de sécurité NON SIGNÉ (clé HMAC ${REASON_TEXTS[motif]} : ${r.hmacKeyPath}) — les lignes s'écrivent sans signature. ` +
-        "Redonner la clé à ce service (./elpis doctor), puis le redémarrer.\n\n",
+      `\n${prefix}[CRITICAL] Elpis security log NOT SIGNED (HMAC key ${REASON_TEXTS[motif]}: ` +
+        `${r.hmacKeyPath}): the lines are written without a signature. Give the key back to this service ` +
+        "(./elpis doctor), then restart it.\n\n",
     );
     auditEvent({
       userId: null,
@@ -320,7 +322,7 @@ function headerJson(s: State): string {
 
 /** `JSON.rawJSON` (Node 21+), missing from the TypeScript 6 declarations. */
 const rawJSON = (JSON as unknown as { rawJSON(text: string): unknown }).rawJSON;
-const OUT_OF_DOMAIN = new Error("détails hors du domaine de JSON.stringify");
+const OUT_OF_DOMAIN = new Error("details outside the domain of JSON.stringify");
 const SURROGATE = /[\uD800-\uDFFF]/;
 
 /** `clean` and key sorting in one copy that JSON.stringify writes as canonical JSON; throws OUT_OF_DOMAIN (integer, `__proto__` or lone-surrogate key, non-plain object, BigInt). */
@@ -385,7 +387,7 @@ function bodyV1(r: LogRecord, details: string, kid: string | null): string {
 /** HMAC-SHA256 signature of the body, added as the last field: verification removes `,"hmac":"…"` and recomputes without re-serializing. */
 function lineV1(r: LogRecord, details: string, cle: KeyObject | null, kid: string | null): Buffer {
   const body = bodyV1(r, details, cle ? kid : null);
-  if (!body.isWellFormed()) throw new Error("demi-paire UTF-16 : ligne non encodable en UTF-8");
+  if (!body.isWellFormed()) throw new Error("UTF-16 half pair: line that cannot be encoded in UTF-8");
   if (!cle) return Buffer.from(`${body}\n`, "utf8");
   const hmac = createHmac("sha256", cle).update(body, "utf8").digest("hex");
   return Buffer.from(`${body.slice(0, -1)},"hmac":"${hmac}"}\n`, "utf8");
@@ -446,7 +448,7 @@ function dayFd(dir: string, day: string): number {
   const st = fstatSync(fd);
   if (!st.isFile() || st.nlink !== 1) {
     closeSync(fd);
-    throw new Error(`${filePath} : pas un fichier régulier à un seul lien`);
+    throw new Error(`${filePath}: not a regular file with a single link`);
   }
   if (created) {
     bestEffort(
@@ -514,7 +516,7 @@ export function auditEvent(e: AuditEvent): void {
       bytes = lineV1(r, canonicalJson(lost), s.cleHmac, s.kid);
     }
     const written = writeSync(dayFd(s.dossier, day), bytes);
-    if (written !== bytes.length) throw new Error(`écriture partielle (${written}/${bytes.length} octets)`);
+    if (written !== bytes.length) throw new Error(`partial write (${written}/${bytes.length} bytes)`);
     writer.seq = r.seq;
   } catch (error) {
     writer.echecs += 1;
@@ -522,7 +524,7 @@ export function auditEvent(e: AuditEvent): void {
     try {
       // Fallback line on stderr: the lost event stays at least visible in the process log.
       journalDe("audit").error(
-        `audit_event a échoué (non-bloquant) : action=${e.action} user_id=${String(e.userId)}`,
+        `audit_event failed (non-blocking): action=${e.action} user_id=${String(e.userId)}`,
         error,
       );
     } catch {

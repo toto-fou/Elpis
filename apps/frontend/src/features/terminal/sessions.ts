@@ -20,7 +20,7 @@ import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { captureSession } from "../auth/session-guard";
 import type { SessionManager } from "../auth/session";
-import { TerminalConnection } from "./connection";
+import { TerminalConnection, quotaMessage } from "./connection";
 import type { TerminalStatus } from "./connection";
 import { loadXterm, createTerminal } from "./xterm";
 import type { OwnedTerminal } from "./xterm";
@@ -589,6 +589,9 @@ export function setupEditorTerminal(
         }
       }
     };
+    sse.addEventListener("quota", () => {
+      if (state.sse === sse) state.term.write(quotaMessage(100, true));
+    });
     sse.onerror = () => {
       if (state.sse !== sse) return;
       state.sse = null;

@@ -62,8 +62,8 @@ export function auditer(req: FastifyRequest, action: string, details: Dict, reus
 /** Échec d'écriture d'un connecteur : refus du coffre avec son statut, sinon 503 ; jamais la valeur de la clé. */
 export function refusStockage(prefixe: string, e: unknown): HttpError {
   const refus = refusEcritureCle(e);
-  if (refus !== null) return new HttpError(refus.statut, `${prefixe} : ${refus.message}`);
-  return new HttpError(503, `${prefixe} : ${safeSlice(e instanceof Error ? e.message : String(e), 0, 160)}`);
+  if (refus !== null) return new HttpError(refus.statut, `${prefixe}: ${refus.message}`);
+  return new HttpError(503, `${prefixe}: ${safeSlice(e instanceof Error ? e.message : String(e), 0, 160)}`);
 }
 
 /** Liste blanche relue sur la config (`_allowed_provider_types`). */
@@ -110,7 +110,7 @@ async function creerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): P
       acteurDe(req),
     );
   } catch (e) {
-    throw refusStockage("Stockage impossible", e);
+    throw refusStockage("Cannot store the connector", e);
   }
   auditer(req, "llm.connector.create", {
     connector_id: cid,
@@ -135,9 +135,9 @@ async function modifierConnecteur(dep: DependancesAdminLlm, req: FastifyRequest)
   try {
     ok = await updateSharedConnector(dep.base, cid, champs, acteurDe(req));
   } catch (e) {
-    throw refusStockage("Mise à jour impossible", e);
+    throw refusStockage("Update failed", e);
   }
-  if (!ok) throw new HttpError(404, "Connecteur introuvable ou rien à modifier");
+  if (!ok) throw new HttpError(404, "Connector not found or nothing to change");
   auditer(req, "llm.connector.update", { connector_id: cid, scope: "shared" });
   oublierFenetres();
   oublierMoteur();
@@ -147,7 +147,7 @@ async function modifierConnecteur(dep: DependancesAdminLlm, req: FastifyRequest)
 async function supprimerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): Promise<Dict> {
   const { cid } = parseParams(req, { path: { cid: intParam() } }).path;
   if (!(await deleteSharedConnector(dep.base, cid, acteurDe(req))))
-    throw new HttpError(404, "Connecteur introuvable");
+    throw new HttpError(404, "Connector not found");
   const purgees = await purgeEngineKey(dep.base, connectorKey(cid));
   auditer(req, "llm.connector.delete", {
     connector_id: cid,
@@ -165,7 +165,7 @@ async function testerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): 
     query: { sonde: textParam().optional() },
   });
   const ligne = await getSharedSecret(dep.base, path.cid);
-  if (!ligne) throw new HttpError(404, "Connecteur introuvable");
+  if (!ligne) throw new HttpError(404, "Connector not found");
   return testConnector(ligne, { sonde: query.sonde === "1" || query.sonde === "true" });
 }
 
@@ -229,7 +229,7 @@ async function detailTrafic(dep: DependancesAdminLlm, req: FastifyRequest, rep: 
   exigerLectureConsole(req);
   const { call_id: id } = parseParams(req, { path: { call_id: intParam() } }).path;
   const ligne = await getLlmCall(dep.base, id);
-  if (ligne === null) throw new HttpError(404, "échange introuvable");
+  if (ligne === null) throw new HttpError(404, "exchange not found");
   auditerRequete(req, "admin.llm_traffic.read", { call_id: id });
   void rep.headers(SANS_CACHE);
   return ligne;

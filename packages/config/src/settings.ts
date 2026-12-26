@@ -126,11 +126,10 @@ export const DB_BACKENDS_RETIRED: readonly string[] = Object.freeze(["mysql", "m
 /** `retired_backend_message`: why an instance on a retired engine does not start, and how to get out of it. */
 export function retiredBackendMessage(backend: string): string {
   return (
-    `moteur de base ${JSON.stringify(backend)} (config.json › database.backend ou APP_DB_BACKEND) : ` +
-    "MariaDB/MySQL n'est plus pris en charge. Revenir à la version précédente " +
-    "d'Elpis, y quitter ce moteur (console › Base de données › « Revenir à SQLite », " +
-    "ou « ./elpis db transfer » puis « ./elpis db use » vers PostgreSQL), puis " +
-    "refaire la mise à jour (docs/operations.md, « Upgrading »)."
+    `database engine ${JSON.stringify(backend)} (config.json › database.backend or APP_DB_BACKEND): ` +
+    "MariaDB/MySQL is no longer supported. Go back to the previous version of Elpis, leave this " +
+    'engine there (console › Database › “Back to SQLite”, or "./elpis db transfer" then "./elpis db ' +
+    'use" to PostgreSQL), then update again (docs/operations.md, "Upgrading").'
   );
 }
 
@@ -304,9 +303,9 @@ function warnWeakSecret(secret: string, source: string): void {
   const s = trimWhiteSpace(secret);
   if (!WEAK_SESSION_SECRETS.has(s.toLowerCase()) && s.length >= 32) return;
   process.stderr.write(
-    `\n[CRITICAL] Elpis SESSION_SECRET FAIBLE/PAR DÉFAUT (source=${source}, len=${s.length}) — cookies de ` +
-      "session FORGEABLES. Définissez un APP_SESSION_SECRET fort en environnement et faites-le tourner (retirez " +
-      "toute valeur committée de config.json / config.json.bak).\n\n",
+    `\n[CRITICAL] Elpis SESSION_SECRET WEAK/DEFAULT (source=${source}, len=${s.length}): session ` +
+      "cookies can be FORGED. Set a strong APP_SESSION_SECRET in the environment and rotate it (remove " +
+      "any value committed in config.json / config.json.bak).\n\n",
   );
 }
 
@@ -328,7 +327,8 @@ function hardenSecretMode(file: string): void {
     const wanted = groupeDonnees() === null ? 0o600 : mode & 0o740;
     chmodSync(file, wanted);
     process.stderr.write(
-      `[startup] ${file} était en ${mode.toString(8)} (lisible hors propriétaire) — remis en ${wanted.toString(8).padStart(4, "0")}.\n`,
+      `[startup] ${file} was in ${mode.toString(8)} (readable by others than its owner): set back to ` +
+        `${wanted.toString(8).padStart(4, "0")}.\n`,
     );
   } catch (e) {
     if (!isSystemError(e)) throw e;
@@ -356,7 +356,7 @@ function createSecretExclusive(file: string): string {
     }
     const other = readSecret(file);
     if (other !== null && other.length >= 40) return other;
-    if (other === null && existsSync(file)) throw new Error(`${file} illisible pour ce compte`);
+    if (other === null && existsSync(file)) throw new Error(`${file} unreadable for this account`);
     renameSync(temporary, file);
     return secret;
   } finally {
@@ -381,8 +381,8 @@ function loadOrCreateSecret(dir: string): string | null {
     mkdirSync(dir, { recursive: true });
   } catch (e) {
     process.stderr.write(
-      `[startup] Impossible de créer ${dir} pour persister SESSION_SECRET (${String(e)}) — sessions NON ` +
-        "persistées entre process et redémarrages.\n",
+      `[startup] ${dir} could not be created to keep SESSION_SECRET (${String(e)}): sessions NOT kept ` +
+        "between processes and restarts.\n",
     );
     return ephemeralSecret();
   }
@@ -393,9 +393,9 @@ function loadOrCreateSecret(dir: string): string | null {
     });
   } catch (e) {
     process.stderr.write(
-      `[startup] Échec d'écriture du SESSION_SECRET dans ${file} : ${String(e)}. Fallback EPHEMERAL — les ` +
-        "sessions ne survivront PAS au prochain redémarrage. Vérifier les permissions du dossier de la base, OU " +
-        "définir APP_SESSION_SECRET dans l'environnement.\n",
+      `[startup] SESSION_SECRET could not be written to ${file}: ${String(e)}. EPHEMERAL fallback: the ` +
+        "sessions will NOT survive the next restart. Check the permissions of the database folder, OR " +
+        "set APP_SESSION_SECRET in the environment.\n",
     );
   }
   return ephemeralSecret();
@@ -404,18 +404,20 @@ function loadOrCreateSecret(dir: string): string | null {
 /** Secret of the explicit file `APP_SESSION_SECRET_FILE`, read only; fails (CRITICAL naming the variable) if missing or under 40 characters. */
 function readExplicitSecret(file: string): string {
   const refuse = (reason: string): never => {
-    const message = `APP_SESSION_SECRET_FILE (${file}) ${reason} : fichier non modifié, démarrage refusé (sessions cassées entre process sinon).`;
-    process.stderr.write(`\n[CRITICAL] Elpis SESSION_SECRET : ${message}\n\n`);
+    const message =
+      `APP_SESSION_SECRET_FILE (${file}) ${reason}: file not changed, start refused (sessions would ` +
+      "break between processes otherwise).";
+    process.stderr.write(`\n[CRITICAL] Elpis SESSION_SECRET: ${message}\n\n`);
     throw new Error(message);
   };
   let secret: string | null;
   try {
     secret = readSecret(file);
   } catch (e) {
-    return refuse(`illisible (${String(e)})`);
+    return refuse(`unreadable (${String(e)})`);
   }
-  if (secret === null) return refuse("introuvable ou illisible");
-  if (secret.length < 40) return refuse("trop court (moins de 40 caractères)");
+  if (secret === null) return refuse("not found or unreadable");
+  if (secret.length < 40) return refuse("too short (under 40 characters)");
   return secret;
 }
 
@@ -432,7 +434,8 @@ function resolveSessionSecret(env: Env, sessionJson: string, dbPath: string): st
   if (sessionJson && explicit && !sessionJsonReported) {
     sessionJsonReported = true;
     process.stderr.write(
-      "[WARNING] app.session_secret de config.json ignoré : le secret de session vient de APP_SESSION_SECRET_FILE (installation).\n",
+      "[WARNING] app.session_secret of config.json ignored: the session secret comes from " +
+        "APP_SESSION_SECRET_FILE (installation).\n",
     );
   } else if (
     sessionJson &&
@@ -448,15 +451,16 @@ function resolveSessionSecret(env: Env, sessionJson: string, dbPath: string): st
   if (secret === null) {
     if (env["APP_MODE"])
       process.stderr.write(
-        `\n[CRITICAL] Elpis SESSION_SECRET illisible pour ce compte (${path.posix.dirname(dbPath)}/.session_secret, jamais remplacé) — ` +
-          "sessions cassées entre process et redémarrages. Donner à ce service la lecture du fichier, ou configurer APP_SESSION_SECRET.\n\n",
+        `\n[CRITICAL] Elpis SESSION_SECRET unreadable for this account (${path.posix.dirname(dbPath)}/.session_secret, ` +
+          "never replaced): sessions break between processes and restarts. Let this service read the file, " +
+          "or configure APP_SESSION_SECRET.\n\n",
       );
     return ephemeralSecret();
   }
   if (secret.startsWith("EPHEMERAL_")) {
     process.stderr.write(
-      "\n[CRITICAL] Elpis SESSION_SECRET est ÉPHÉMÈRE — sessions cassées entre process et redémarrages. " +
-        "Configurez APP_SESSION_SECRET en environnement.\n\n",
+      "\n[CRITICAL] Elpis SESSION_SECRET is EPHEMERAL: sessions break between processes and restarts. " +
+        "Configure APP_SESSION_SECRET in the environment.\n\n",
     );
   }
   return secret;
@@ -697,7 +701,7 @@ export function computeSettings(env: Env, raw: unknown, root: string, configPath
   DB_BACKEND = DB_ALIASES.get(DB_BACKEND) ?? DB_BACKEND;
   if (!["sqlite", "postgres"].includes(DB_BACKEND) && !DB_BACKENDS_RETIRED.includes(DB_BACKEND)) {
     process.stderr.write(
-      `[config] database.backend=${JSON.stringify(DB_BACKEND)} inconnu — SQLite utilisé.\n`,
+      `[config] unknown database.backend=${JSON.stringify(DB_BACKEND)}: SQLite is used.\n`,
     );
     DB_BACKEND = "sqlite";
   }

@@ -31,7 +31,7 @@ export async function sousVerrouQuota<T>(uid: number, f: () => Promise<T>): Prom
 /** `_user_quota_mb` : surcharge du compte, sinon `app.sandbox_quota_mb` ; 0 = illimité ; surcharge inconnue (core injoignable) : 503. */
 export async function quotaMb(rappel: Pick<FilesCallback, "accountQuota">, uid: number): Promise<number> {
   const compte = await rappel.accountQuota(uid);
-  if (compte === undefined) throw new HttpError(503, "Quota du compte indisponible (core injoignable)");
+  if (compte === undefined) throw new HttpError(503, "Account quota unavailable (core unreachable)");
   return compte !== null ? compte : configFile().app.sandbox_quota_mb;
 }
 

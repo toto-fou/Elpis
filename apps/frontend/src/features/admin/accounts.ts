@@ -15,6 +15,7 @@ import { compareText, formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { asObjectArray, asObject } from "../../utils/json-read";
+import { profileName } from "../../utils/network-profile";
 import { confirmByWord } from "./confirmation";
 import { adminFailureMessage, objectSchema, reportFailure, reportReadFailure } from "./failure";
 import { localDateTime } from "./timestamps";
@@ -525,7 +526,10 @@ export function createAccounts(b: BaseAdmin) {
     if (pid) {
       const prof = usersNetProfiles.value.find((p) => p.id === pid);
       const ok = await openConfirm(
-        t("admin:accounts.network.force_title", { profile: prof ? prof.name : pid, name: u.username }),
+        t("admin:accounts.network.force_title", {
+          profile: prof ? profileName(prof) : pid,
+          name: u.username,
+        }),
         t("admin:accounts.network.force_text"),
         false,
         t("admin:accounts.network.force"),
@@ -781,7 +785,7 @@ export function createAccounts(b: BaseAdmin) {
     rolesByLevel().slice(rolesByLevel().findIndex((r) => r.value === roleOf(u)));
   function admNetProfileName(id: string): string {
     const p = usersNetProfiles.value.find((x) => x.id === id);
-    return p ? p.name : id || "—";
+    return p ? profileName(p) : id || "—";
   }
   function allowedMachines(u: CompteConsole): string[] {
     const ts = usersDesktopTargets.value;
@@ -983,7 +987,10 @@ export function createAccounts(b: BaseAdmin) {
     if (ed.network && ed.network !== o["network"]) {
       const prof = usersNetProfiles.value.find((p) => p.id === ed.network);
       const ok = await openConfirm(
-        t("admin:accounts.network.force_title", { profile: prof ? prof.name : ed.network, name: u.username }),
+        t("admin:accounts.network.force_title", {
+          profile: prof ? profileName(prof) : ed.network,
+          name: u.username,
+        }),
         t("admin:accounts.network.force_locked_text"),
         false,
         t("admin:accounts.network.force"),

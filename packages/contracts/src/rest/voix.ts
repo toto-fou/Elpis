@@ -26,5 +26,5 @@ export const speakBodySchema = z.object({
 export const schemaReponseTranscription = z.object({
   text: z.string(),
   duration_ms: entier.optional(),
-  rejected: z.string().optional(),
+  rejected: z.enum(["too_short", "noise", "low_confidence"]).optional(),
 });

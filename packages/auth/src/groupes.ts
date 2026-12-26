@@ -87,7 +87,7 @@ export async function setUserGroups(base: Base, userId: number, groupIds: readon
         ),
       );
       const inconnus = groupIds.filter((g) => !connus.has(g));
-      if (inconnus.length) throw new ErreurGroupe(`Groupe introuvable : ${inconnus.join(", ")}`);
+      if (inconnus.length) throw new ErreurGroupe(`Group not found: ${inconnus.join(", ")}`);
     }
     await x.run("DELETE FROM user_groups WHERE user_id=?", [userId]);
     for (const gid of new Set(groupIds))

@@ -5,6 +5,7 @@ import { computed } from "vue";
 
 import { useSettingsDomain } from "../../../features/settings/domain";
 import { t } from "../../../platform/i18n";
+import { categoryLabel } from "../../../utils/tool-categories";
 
 const settings = useSettingsDomain();
 const tokens = computed(() => settings.cnxState.tokens);
@@ -190,7 +191,7 @@ const creatable = computed(() => !settings.cnxState.policy || settings.cnxState.
               class="inline-flex items-center gap-1.5 text-sm text-slate-700 cursor-pointer"
             >
               <input v-model="form.families[f.name]" type="checkbox" class="rounded border-slate-300" />
-              {{ f.label }} <span class="font-mono text-xs text-slate-400">{{ f.name }}</span>
+              {{ categoryLabel(f) }} <span class="font-mono text-xs text-slate-400">{{ f.name }}</span>
             </label>
           </div>
           <p v-if="form.families.desktop" class="text-xs text-amber-700 mt-1">

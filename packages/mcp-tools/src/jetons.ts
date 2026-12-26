@@ -63,8 +63,8 @@ export function erreurConfigJetons(
 ): string | null {
   if (Object.keys(jetonsClients).length > 0 && !jetonService)
     return (
-      "LOCAL_MCP_CLIENT_TOKENS est posé sans LOCAL_MCP_TOKEN : l'app " +
-      "elle-même serait rejetée (401). Posez aussi le jeton de service."
+      "LOCAL_MCP_CLIENT_TOKENS is set without LOCAL_MCP_TOKEN: the application itself would be " +
+      "rejected (401). Set the service token too."
     );
   return null;
 }
@@ -145,7 +145,7 @@ export class VerificateurJetons {
     try {
       ident = this.resoudre ? await this.resoudre(jeton) : null;
     } catch (e) {
-      journalDe("outils-mcp").warn(`vérification du jeton personnel impossible : ${String(e)}`);
+      journalDe("outils-mcp").warn(`personal token could not be checked: ${String(e)}`);
       ident = null;
     }
     if (ident !== null && ident.username === "") ident = null;

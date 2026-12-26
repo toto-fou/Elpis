@@ -140,13 +140,13 @@ export function creerFamilleAdminCycle(dep: DependancesAdminCycle): Famille {
           } catch (e) {
             throw new HttpError(
               500,
-              `Erreur invalidation cache : ${e instanceof Error ? e.message : String(e)}`,
+              `Cache invalidation error: ${e instanceof Error ? e.message : String(e)}`,
             );
           }
           const nom = (await getUsernameById(dep.base, uid)) || `user_${uid}`;
           dep.systemEvents.broadcast({
             type: "log",
-            message: `[CACHE] Invalidation globale demandée par ${nom}`,
+            message: `[CACHE] Global invalidation requested by ${nom}`,
             level: "INFO",
           });
           return { ok: true, cleared: resume };

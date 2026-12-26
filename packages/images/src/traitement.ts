@@ -62,7 +62,7 @@ function demarrer(): Thread | null {
     }
   };
   t.w.on("error", arret);
-  t.w.on("exit", (code) => arret(new Error(`thread des images arrêté (code ${code})`)));
+  t.w.on("exit", (code) => arret(new Error(`image thread stopped (code ${code})`)));
   return t;
 }
 
@@ -113,25 +113,25 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : String
 /** A stored image an edit or a video starts from → RGB PNG of exactly `width × height`, centre-cropped (cover); `ImageError` invalid (400) beyond what an upload may weigh or when it does not decode. */
 export async function prepareSource(data: Uint8Array, width: number, height: number): Promise<Uint8Array> {
   if (data.length === 0 || data.length > UPLOAD_MAX_BYTES)
-    throw new ImageError(`Image source trop lourde (${UPLOAD_MAX_BYTES / (1024 * 1024)} Mo au plus).`, {
+    throw new ImageError(`Source image too large (${UPLOAD_MAX_BYTES / (1024 * 1024)} MB at most).`, {
       code: "invalid",
       status: 400,
     });
   if (sniffMime(data) === null)
-    throw new ImageError("Image source : PNG, JPEG ou WEBP seulement.", { code: "invalid", status: 400 });
+    throw new ImageError("Source image: PNG, JPEG or WEBP only.", { code: "invalid", status: 400 });
   const dims = dimensionsImage(data, IMAGE_FORMATS);
   if (dims === null)
-    throw new ImageError("Image source illisible.", {
+    throw new ImageError("Unreadable source image.", {
       code: "invalid",
       status: 400,
-      detail: "en-tête refusé",
+      detail: "header refused",
     });
   if (dims[0] * dims[1] > SOURCE_MAX_PIXELS)
-    throw new ImageError("Image source trop grande.", { code: "invalid", status: 400 });
+    throw new ImageError("Source image dimensions too large.", { code: "invalid", status: 400 });
   try {
     return await executer("preparerSource", data, width, height);
   } catch (e) {
-    throw new ImageError("Image source illisible.", {
+    throw new ImageError("Unreadable source image.", {
       code: "invalid",
       status: 400,
       detail: JSON.stringify(message(e)),
@@ -222,10 +222,10 @@ export const tailleVignette = (w: number, h: number, cote = THUMB_SIDE): [number
 /** Vignette WebP (qualité 80) de la grille et de la galerie ; `null` si l'image ne se décode pas. */
 export async function vignette(data: Uint8Array): Promise<Uint8Array | null> {
   try {
-    if (dimensionsImage(data, IMAGE_FORMATS) === null) throw new Error("en-tête refusé");
+    if (dimensionsImage(data, IMAGE_FORMATS) === null) throw new Error("header refused");
     return await executer("vignetter", data, THUMB_SIDE);
   } catch (e) {
-    log.info(`vignette impossible : ${message(e)}`);
+    log.info(`thumbnail impossible: ${message(e)}`);
     return null;
   }
 }
@@ -238,7 +238,7 @@ export async function reduireLargeur(
 ): Promise<{ octets: Uint8Array; largeur: number }> {
   if (largeurNative <= largeurMax || largeurNative <= 0) return { octets: png, largeur: largeurNative || 0 };
   try {
-    if (dimensionsImage(png) === null) throw new Error("en-tête refusé");
+    if (dimensionsImage(png) === null) throw new Error("header refused");
     return { octets: await executer("reduireEnPng", png, largeurMax), largeur: largeurMax };
   } catch (e) {
     log.debug(`[detect] downscale skipped: ${message(e)}`);
@@ -253,10 +253,10 @@ export async function reduireCapture(
   qualite: number,
 ): Promise<Uint8Array | null> {
   try {
-    if (dimensionsImage(png) === null) throw new Error("en-tête refusé");
+    if (dimensionsImage(png) === null) throw new Error("header refused");
     return await executer("reduireEnJpeg", png, largeurMax, qualite);
   } catch (e) {
-    log.warn(`[vision] Downscale échoué: ${message(e)}`);
+    log.warn(`[vision] Downscale failed: ${message(e)}`);
     return null;
   }
 }

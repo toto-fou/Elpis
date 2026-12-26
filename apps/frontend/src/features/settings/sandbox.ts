@@ -13,6 +13,8 @@ import { z } from "zod";
 import { log } from "../../platform/log";
 import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
+import { profileName } from "../../utils/network-profile";
+import { snapshotName } from "../../utils/snapshot-name";
 import { networkAccess } from "./network-access";
 import type { SettingsContext, VueApi } from "./types";
 
@@ -301,7 +303,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     if (profileId === sandboxState.value.network_profile_id) return;
     const next = (sandboxState.value.network_profiles ?? []).find((p) => p.id === profileId);
     const ok = await openConfirm(
-      t("settings:sandbox.network_switch.title", { name: next?.name || profileId }),
+      t("settings:sandbox.network_switch.title", { name: next ? profileName(next) : profileId }),
       t("settings:sandbox.network_switch.message"),
       false,
       t("settings:sandbox.network_switch.confirm"),
@@ -335,7 +337,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
         await sleep(200);
         advance(5);
       });
-      showToast(t("settings:sandbox.network_switch.done", { name: next?.name }), "success");
+      showToast(t("settings:sandbox.network_switch.done", { name: next && profileName(next) }), "success");
     } catch {
       showToast(failureText(), "error");
       await loadSandboxState();
@@ -423,9 +425,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
 
   async function deleteSandboxSnapshot(snap: Instantane): Promise<void> {
     const ok = await openConfirm(
-      t("settings:sandbox.snapshot_delete.title", {
-        name: snap.name || t("settings:sandbox.snapshot_delete.this_snapshot"),
-      }),
+      t("settings:sandbox.snapshot_delete.title", { name: snapshotName(snap) }),
       t("settings:sandbox.snapshot_delete.message"),
       true,
       t("common:actions.delete"),

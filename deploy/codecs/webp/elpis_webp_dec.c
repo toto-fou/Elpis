@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// deploy/codecs/webp/elpis_webp_dec.c — décodage WebP du thread des images : première image en RGBA, comme Pillow (WebPAnimDecoder).
+// deploy/codecs/webp/elpis_webp_dec.c — WebP decoding for the image thread: first frame as RGBA, like Pillow (WebPAnimDecoder).
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,28 +7,28 @@
 #include "src/webp/decode.h"
 #include "src/webp/demux.h"
 
-// Première image du flux en RGBA (`largeur` × `hauteur` × 4 octets, à libérer par free) ; NULL si le flux est refusé.
-uint8_t* elpis_webp_decode(const uint8_t* donnees, size_t taille, int* largeur, int* hauteur) {
-  WebPData flux = {donnees, taille};
+// First frame of the stream as RGBA (`width` × `height` × 4 bytes, freed with free); NULL if the stream is rejected.
+uint8_t* elpis_webp_decode(const uint8_t* data, size_t size, int* width, int* height) {
+  WebPData stream = {data, size};
   WebPAnimDecoderOptions options;
   if (!WebPAnimDecoderOptionsInit(&options)) return NULL;
   options.color_mode = MODE_RGBA;
   options.use_threads = 0;
-  WebPAnimDecoder* decodeur = WebPAnimDecoderNew(&flux, &options);
-  if (decodeur == NULL) return NULL;
+  WebPAnimDecoder* decoder = WebPAnimDecoderNew(&stream, &options);
+  if (decoder == NULL) return NULL;
   WebPAnimInfo info;
   uint8_t* image = NULL;
-  uint8_t* sortie = NULL;
-  int horodatage = 0;
-  if (WebPAnimDecoderGetInfo(decodeur, &info) && WebPAnimDecoderGetNext(decodeur, &image, &horodatage)) {
+  uint8_t* output = NULL;
+  int timestamp = 0;
+  if (WebPAnimDecoderGetInfo(decoder, &info) && WebPAnimDecoderGetNext(decoder, &image, &timestamp)) {
     const size_t n = (size_t)info.canvas_width * info.canvas_height * 4;
-    sortie = (uint8_t*)malloc(n);
-    if (sortie != NULL) {
-      memcpy(sortie, image, n);
-      *largeur = (int)info.canvas_width;
-      *hauteur = (int)info.canvas_height;
+    output = (uint8_t*)malloc(n);
+    if (output != NULL) {
+      memcpy(output, image, n);
+      *width = (int)info.canvas_width;
+      *height = (int)info.canvas_height;
     }
   }
-  WebPAnimDecoderDelete(decodeur);
-  return sortie;
+  WebPAnimDecoderDelete(decoder);
+  return output;
 }

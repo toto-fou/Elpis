@@ -230,7 +230,7 @@ export function texteDocx(donnees: Buffer): string {
     const [, doc] = new Paquet(donnees).documentPrincipal();
     corps = premier(doc, W + "body");
   } catch (e) {
-    throw new HttpError(422, `Lecture .docx impossible : ${e instanceof Error ? e.message : String(e)}`);
+    throw new HttpError(422, `Reading the .docx failed: ${e instanceof Error ? e.message : String(e)}`);
   }
   if (corps === undefined) throw new Error("document body missing");
   const lignes: string[] = enfants(corps, W + "p").map((p) => textePara(p).trimEnd());

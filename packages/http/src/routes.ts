@@ -94,13 +94,11 @@ function preparer<M extends string, A extends string>(
       : (gardes as Readonly<Record<string, Garde | undefined>>)[route.acces];
   if (route.acces !== "public" && !garde) {
     throw new Error(
-      `route ${methodes.join(",")} ${route.chemin} (${famille.nom}) : garde « ${route.acces} » absente`,
+      `route ${methodes.join(",")} ${route.chemin} (${famille.nom}): guard "${route.acces}" missing`,
     );
   }
   if (route.ws && (methodes.length !== 1 || methodes[0] !== "GET")) {
-    throw new Error(
-      `route ${route.chemin} (${famille.nom}) : une WebSocket se déclare sur une route GET seule`,
-    );
+    throw new Error(`route ${route.chemin} (${famille.nom}): a WebSocket is declared on a GET-only route`);
   }
   return { route, methodes, garde };
 }

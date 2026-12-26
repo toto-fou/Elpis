@@ -187,7 +187,7 @@ export function createVoicePlayer(ctx: ReaderContext): VoicePlayer {
           // The queue may have been replaced while waiting: we only touch our own element.
           if (file[0] === element) file.shift();
           if (element.gen === generation && !isAbandon(e)) {
-            void onError((e instanceof Error && e.message) || "Lecture impossible.");
+            void onError((e instanceof Error && e.message) || t("chat:voice.playback_failed"));
             // A service failure applies to the whole reply: not one toast per sentence.
             abandonAll();
           }

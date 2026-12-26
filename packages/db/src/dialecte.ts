@@ -17,7 +17,7 @@ export function groupConcat(expr: string, d: Dialecte, sep = ",", distinct = fal
   const dist = distinct ? "DISTINCT " : "";
   if (d === "postgres") return `string_agg(${dist}CAST(${expr} AS TEXT), ${lit})`;
   if (distinct) {
-    if (sep !== ",") throw new ErreurDialecte("SQLite : GROUP_CONCAT(DISTINCT …) n'accepte que la virgule");
+    if (sep !== ",") throw new ErreurDialecte("SQLite: GROUP_CONCAT(DISTINCT …) only accepts the comma");
     return `GROUP_CONCAT(DISTINCT ${expr})`;
   }
   return `GROUP_CONCAT(${expr}, ${lit})`;
@@ -57,7 +57,7 @@ export function nullsFirst(expr: string, d: Dialecte, desc = false): string {
 
 export function jsonGet(col: string, cle: string, d: Dialecte): string {
   if (!/^[\p{L}\p{N}_]+$/u.test(cle) || !/[\p{L}\p{N}]/u.test(cle)) {
-    throw new ErreurDialecte(`clé JSON inattendue : ${cle}`);
+    throw new ErreurDialecte(`unexpected JSON key: ${cle}`);
   }
   return d === "postgres" ? `(CAST(${col} AS JSONB) ->> '${cle}')` : `json_extract(${col}, '$.${cle}')`;
 }
@@ -135,10 +135,10 @@ export function localOffsetSql(col: string, maintenant?: number): string {
 function verifierFormat(fmt: string): void {
   for (const m of fmt.matchAll(/%[^\n]/gu)) {
     if (!(m[0] in DIRECTIVES_PG) && m[0] !== "%w") {
-      throw new ErreurDialecte(`directive de date non prise en charge : ${m[0]}`);
+      throw new ErreurDialecte(`date directive not supported: ${m[0]}`);
     }
   }
-  if (fmt.includes("'")) throw new ErreurDialecte("format de date : apostrophe interdite");
+  if (fmt.includes("'")) throw new ErreurDialecte("date format: apostrophe not allowed");
 }
 
 function formatPg(fmt: string): string {
@@ -175,8 +175,7 @@ export function localStrftime(fmt: string, col: string, d: Dialecte, maintenant?
 }
 
 export function localPartInt(part: "%H" | "%w", col: string, d: Dialecte, maintenant?: number): string {
-  if (part !== "%H" && part !== "%w")
-    throw new ErreurDialecte(`composante non prise en charge : ${String(part)}`);
+  if (part !== "%H" && part !== "%w") throw new ErreurDialecte(`date part not supported: ${String(part)}`);
   if (d === "sqlite") return `CAST(${localStrftime(part, col, d)} AS INTEGER)`;
   const champ = part === "%H" ? "HOUR" : "DOW";
   const decale = `(${col} + ${localOffsetSql(col, maintenant)})`;

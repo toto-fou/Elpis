@@ -59,5 +59,5 @@ export async function tenirParAutreProcessus(
     await dormir(20);
   }
   detenteur.tuer();
-  throw new Error(`l'autre processus n'a pas pris ${verrou}`);
+  throw new Error(`the other process did not take ${verrou}`);
 }

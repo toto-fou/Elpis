@@ -32,7 +32,6 @@ import {
   setChatPlanMode,
   setChatTools,
   storedTitle,
-  TITRE_PAR_DEFAUT,
   unarchiveChat,
   upsertChat,
 } from "./stockage";
@@ -93,7 +92,7 @@ function avecEtatCompression(existant: StoredChat, messages: readonly unknown[])
       ...stripSummaryMessages(messages),
     ];
   } catch (e) {
-    log.warn({ err: e }, "[save-messages] carry-forward état compression échoué");
+    log.warn({ err: e }, "[save-messages] carrying the compaction state forward failed");
     return messages;
   }
 }
@@ -153,7 +152,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           const uid = requestAccountId(req);
           const body = parseBody(req, schemaCorpsNouveauChat.optional()) ?? {};
           const chatId = randomBytes(12).toString("hex");
-          await upsertChat(base, uid, chatId, TITRE_PAR_DEFAUT, [], maintenant());
+          await upsertChat(base, uid, chatId, "", [], maintenant());
           if (body.plan_mode === true) await setChatPlanMode(base, uid, chatId, true);
           const noProject =
             !!body.project_id && (await setChatProject(base, uid, chatId, body.project_id)) === null;
@@ -233,14 +232,16 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           const body = parseBody(req, schemaCorpsSauvegardeMessages);
           if (dep.generationEnCours?.(uid, chatId)) {
             log.info(
-              `[save-messages] chat=${safeSlice(chatId, 0, 12)} tenu par un run en cours : sauvegarde partielle ignorée (le run persiste lui-même).`,
+              `[save-messages] chat=${safeSlice(chatId, 0, 12)} held by a running run: partial save ignored ` +
+                "(the run persists it itself).",
             );
             return { ok: true, skipped: "generation_running" };
           }
           const existant = await getChat(base, uid, chatId);
           if (!existant) {
             log.info(
-              `[save-messages] chat=${safeSlice(chatId, 0, 12)} absent : sauvegarde partielle ignorée (conversation supprimée entre-temps).`,
+              `[save-messages] chat=${safeSlice(chatId, 0, 12)} missing: partial save ignored (chat deleted in ` +
+                "the meantime).",
             );
             return { ok: true, skipped: "absent" };
           }
@@ -248,7 +249,8 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           const stored = Array.isArray(existant.messages) ? existant.messages : [];
           if (longueurContenu(body.messages) < longueurContenu(stored)) {
             log.info(
-              `[save-messages] payload périmé ignoré pour chat=${safeSlice(chatId, 0, 12)} (contenu entrant plus court que le stocké) — garde anti-écrasement de la sauvegarde finale.`,
+              `[save-messages] stale payload ignored for chat=${safeSlice(chatId, 0, 12)} (incoming content ` +
+                "shorter than the stored one): guard against overwriting the final save.",
             );
             return { ok: true, skipped: "stale" };
           }

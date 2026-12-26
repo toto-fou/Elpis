@@ -54,13 +54,13 @@ export function enregistrerFamilleEnProcessus(
   outils: readonly ToolDefinition[],
   ressources: readonly DefinitionRessource[] = [],
 ): boolean {
-  if (serveur === null) throw new Error("serveur MCP en processus absent (composition de main)");
+  if (serveur === null) throw new Error("in-process MCP server missing (main composition)");
   return serveur.enregistrerFamille(famille, outils, ressources);
 }
 
 /** Vague de familles du compte portées en TS : enregistrées ensemble, extinctions de la configuration appliquées une fois ensuite. */
 export function enregistrerFamillesEnProcessus(vague: readonly FamilleAEnregistrer[]): string[] {
-  if (serveur === null) throw new Error("serveur MCP en processus absent (composition de main)");
+  if (serveur === null) throw new Error("in-process MCP server missing (main composition)");
   return serveur.enregistrerFamilles(vague);
 }
 
@@ -89,7 +89,7 @@ export function transportEnProcessus(cfg: McpConfig): InMemoryTransport | null {
   serveur
     .connecter(cote, { famille: null, niveau: null, jetonDefaut: jetonInterne(familles) })
     .catch((e: unknown) => {
-      journal("mcp").error("[mcp] serveur en processus : connexion impossible", e);
+      journal("mcp").error("[mcp] in-process server: cannot connect", e);
     });
   return client;
 }

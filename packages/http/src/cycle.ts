@@ -53,7 +53,7 @@ export class CycleDeVie<M extends string = never> {
 
   suivre(nom: string, tache: Promise<unknown>): void {
     const suivie = tache.catch((e: unknown) => {
-      this.journal.warn({ err: e }, `tâche de fond ${nom} en échec`);
+      this.journal.warn({ err: e }, `background task ${nom} failed`);
     });
     this.enCours.add(suivie);
     void suivie.finally(() => this.enCours.delete(suivie));
@@ -70,13 +70,13 @@ export class CycleDeVie<M extends string = never> {
       try {
         await d.executer();
       } catch (e) {
-        this.journal.warn({ err: e }, `démarrage : ${d.nom} en échec`);
+        this.journal.warn({ err: e }, `start: ${d.nom} failed`);
       }
     }
   }
 
   annoncerArret(): void {
-    if (!this.controleurArret.signal.aborted) this.controleurArret.abort(new Error("arrêt du process"));
+    if (!this.controleurArret.signal.aborted) this.controleurArret.abort(new Error("process stopping"));
   }
 
   /** Background tasks first (they see `signalArret`), then the stop actions, each bounded. */
@@ -89,9 +89,9 @@ export class CycleDeVie<M extends string = never> {
     for (const a of this.arrets) {
       try {
         const fini = await borner(Promise.resolve().then(a.executer), delaiActionMs);
-        if (!fini) this.journal.warn(`arrêt : ${a.nom} dépasse ${delaiActionMs / 1000} s, abandonné`);
+        if (!fini) this.journal.warn(`stop: ${a.nom} exceeds ${delaiActionMs / 1000} s, given up`);
       } catch (e) {
-        this.journal.warn({ err: e }, `arrêt : ${a.nom} en échec`);
+        this.journal.warn({ err: e }, `stop: ${a.nom} failed`);
       }
     }
   }

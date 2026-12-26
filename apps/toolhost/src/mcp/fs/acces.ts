@@ -22,7 +22,7 @@ import { unquote } from "@elpis/mcp-tools";
 import { lexicalRel, toContainer } from "@elpis/security";
 
 import { ToolRefusal } from "../../tool-refusal";
-import { AGENT_OUTDATED, agentErrorText } from "../english";
+import { AGENT_OUTDATED, agentErrorText } from "../agent-errors";
 import type { Space, FoundEntry } from "../space";
 import { errFs, HASH_PERIME } from "./edition";
 import { redactedCause } from "../../redacted-cause";

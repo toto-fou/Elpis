@@ -31,7 +31,7 @@ export const SSO_TEMPLATES = {
       ["Standard flow", "On"],
       ["Valid redirect URIs", CALLBACK_URL],
       ["Backchannel logout URL", LOGOUT_URL],
-      ["Mapper Group Membership", "groups · Full group path : Off"],
+      ["Mapper Group Membership", "groups · Full group path: Off"],
     ],
   },
   entra: {

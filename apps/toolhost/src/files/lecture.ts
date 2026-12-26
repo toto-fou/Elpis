@@ -116,7 +116,7 @@ async function lectureStable(
     } catch (e) {
       if (!estErreurAgent(e)) throw e;
       if (e.code === "transport" || e.code === "changed") continue;
-      if (PANNES_AGENT.includes(e.code)) throw agentHttp(e, "Téléchargement");
+      if (PANNES_AGENT.includes(e.code)) throw agentHttp(e, "Download");
       return null;
     }
     const st = lu.stat;
@@ -191,8 +191,8 @@ async function verifierEtats(
     });
   }
   if (!demandes.length) return { stale: [], truncated };
-  const agent = await agentDe(ctx, uid, "Vérification");
-  const etats = await viaAgent("Vérification", () =>
+  const agent = await agentDe(ctx, uid, "Check");
+  const etats = await viaAgent("Check", () =>
     agent.stat(
       demandes.map((d) => d.rel),
       { passive: true },
@@ -232,7 +232,7 @@ async function verifierEtats(
     });
   });
   if (aHacher.length) {
-    const empreintes = await viaAgent("Vérification", () =>
+    const empreintes = await viaAgent("Check", () =>
       agent.stat(
         aHacher.map(([, r]) => r),
         { hash: true, hashMax: CHECK_SHA_MAX, passive: true },
@@ -272,8 +272,8 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       }).query;
       const uid = uidDe(q);
       const racine = await ctx.bac.racine(uid);
-      const agent = await agentDe(ctx, uid, "Arborescence");
-      const liste = await viaAgent("Arborescence", () =>
+      const agent = await agentDe(ctx, uid, "Folder tree");
+      const liste = await viaAgent("Folder tree", () =>
         agent.list("", {
           depth: 41,
           maxEntries: TREE_MAX_ENTRIES,
@@ -295,8 +295,8 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       const racine = await ctx.bac.racine(uid);
       const rel = (p: string): string => relEditeur(racine, p);
       const known = Object.fromEntries(Object.entries(body.known ?? {}).map(([p, m]) => [rel(p), m]));
-      const agent = await agentDe(ctx, uid, "Arborescence");
-      const read = await viaAgent("Arborescence", () =>
+      const agent = await agentDe(ctx, uid, "Folder tree");
+      const read = await viaAgent("Folder tree", () =>
         agent.tree(body.paths.map(rel), {
           known,
           hidden: body.hidden ?? false,
@@ -341,7 +341,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
     routeLecture("GET", "/api/sandbox/serve/*", async (q, r) => {
       const { "*": path } = parseParams(q, { path: { "*": textParam() } }).path;
       const uid = uidDe(q);
-      const trouve = await fichierAgent(await ctx.bac.racine(uid), () => agentDe(ctx, uid, "Lecture"), path);
+      const trouve = await fichierAgent(await ctx.bac.racine(uid), () => agentDe(ctx, uid, "Read"), path);
       if (trouve === null) throw new HttpError(404, "Not found");
       const [agent, rel, e] = trouve;
       return reponseAgent(q, r, agent, rel, e, contentTypeOf(nomDe(rel)) || "text/plain");
@@ -352,11 +352,11 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       }).query;
       const uid = uidDe(q);
       if (!texte) return jsonReply(r, { items: [] });
-      const agent = await agentDe(ctx, uid, "Recherche");
+      const agent = await agentDe(ctx, uid, "Search");
       const echeance = performance.now() + 3000;
       const maxHits = 200;
       if (mode === "name") {
-        const liste = await viaAgent("Recherche", () =>
+        const liste = await viaAgent("Search", () =>
           agent.list("", {
             depth: 4096,
             maxEntries: maxHits,
@@ -376,7 +376,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       const maxFile = 512 * 1024;
       const maxScanned = 5000;
       const apercu = 120;
-      const [liste, trouves, bilan, tronque] = await viaAgent("Recherche", async () => {
+      const [liste, trouves, bilan, tronque] = await viaAgent("Search", async () => {
         const l = await agent.list("", {
           depth: 4096,
           maxEntries: 50_000,
@@ -402,7 +402,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
         return [l, tr, bi, t] as const;
       });
       const truncated = tronque || bilan?.hits_truncated === true || bilan?.timed_out === true;
-      const items = await viaAgent("Recherche", async () => trouves.map((h) => apercuRecherche(h, apercu)));
+      const items = await viaAgent("Search", async () => trouves.map((h) => apercuRecherche(h, apercu)));
       return jsonReply(r, { items, errors: liste.errors, truncated });
     }),
     routeLecture("GET", "/api/sandbox/download", async (q, r) => {
@@ -410,8 +410,8 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       const uid = uidDe(q);
       const racine = await ctx.bac.racine(uid);
       const rel = relEditeur(racine, path);
-      const agent = await agentDe(ctx, uid, "Téléchargement");
-      let e = await statUn(agent, rel, "Téléchargement");
+      const agent = await agentDe(ctx, uid, "Download");
+      let e = await statUn(agent, rel, "Download");
       if (e.kind === "dir") {
         const nom = nomDe(rel) || nomDe(racine);
         const flux = await ouvrirArchive(agent, [rel], "Archive", ARCHIVE_TOO_MANY, {
@@ -442,7 +442,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
             })
             .send(donnees);
         }
-        e = await statUn(agent, rel, "Téléchargement");
+        e = await statUn(agent, rel, "Download");
         if (e.kind !== "file") throw new HttpError(404, "Not found");
       }
       return reponseAgent(q, r, agent, rel, e, mt, (servie) =>
@@ -452,14 +452,14 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
     routeLecture("GET", "/api/sandbox/read-docx", async (q, r) => {
       const { path } = parseParams(q, { query: { path: textParam() } }).query;
       const uid = uidDe(q);
-      if (!path || Array.from(path).length > 1024) throw new HttpError(400, "Path invalide");
+      if (!path || Array.from(path).length > 1024) throw new HttpError(400, "Invalid path");
       const rel = relEditeur(await ctx.bac.racine(uid), path);
-      if (!rel.toLowerCase().endsWith(".docx")) throw new HttpError(400, "Pas un fichier .docx");
-      const agent = await agentDe(ctx, uid, "Lecture");
-      const e = await statUn(agent, rel, "Lecture");
-      if (e.kind !== "file") throw new HttpError(404, "Fichier introuvable");
+      if (!rel.toLowerCase().endsWith(".docx")) throw new HttpError(400, "Not a .docx file");
+      const agent = await agentDe(ctx, uid, "Read");
+      const e = await statUn(agent, rel, "Read");
+      if (e.kind !== "file") throw new HttpError(404, "File not found");
       const taille = Number(e.size);
-      const trop = (): HttpError => new HttpError(413, `Fichier trop gros (max ${DOCX_MAX_BYTES / MIO} MB)`);
+      const trop = (): HttpError => new HttpError(413, `File too large (max ${DOCX_MAX_BYTES / MIO} MB)`);
       if (taille > DOCX_MAX_BYTES) throw trop();
       let donnees: Buffer;
       try {
@@ -467,15 +467,15 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       } catch (ex) {
         if (!estErreurAgent(ex)) throw ex;
         if (ex.code === "too_large") throw trop();
-        if (["not_found", "is_dir", "not_file"].includes(ex.code))
-          throw new HttpError(404, "Fichier introuvable");
-        throw agentHttp(ex, "Lecture");
+        if (["not_found", "is_dir", "not_file"].includes(ex.code)) throw new HttpError(404, "File not found");
+        throw agentHttp(ex, "Read");
       }
       let texte: string;
       try {
         texte = await avecFilCalcul((fil) => fil.docx(donnees));
       } catch (ex) {
-        if (ex instanceof DelaiCalcul) throw new HttpError(504, "Lecture .docx trop longue (délai dépassé)");
+        if (ex instanceof DelaiCalcul)
+          throw new HttpError(504, "Reading the .docx took too long (timed out)");
         throw ex;
       }
       return jsonReply(r, {
@@ -496,9 +496,9 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
     routeLecture("GET", "/api/sandbox/history/file", async (q, r) => {
       const { path } = parseParams(q, { query: { path: textParam().default("") } }).query;
       const uid = uidDe(q);
-      if (!path || Array.from(path).length > 1024) throw new HttpError(400, "Chemin requis");
+      if (!path || Array.from(path).length > 1024) throw new HttpError(400, "Path required");
       const ent = await fileEntry(uid, path);
-      if (!ent) throw new HttpError(404, "Aucun historique pour ce fichier");
+      if (!ent) throw new HttpError(404, "No history for this file");
       let courant: Dict = { exists: false, sha256: null, size: null, mtime: null };
       let rel: string | null;
       try {
@@ -508,7 +508,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
         rel = null;
       }
       if (rel !== null) {
-        const agent = await agentDe(ctx, uid, "Lecture");
+        const agent = await agentDe(ctx, uid, "Read");
         const st = await etatAgent(agent, rel, DOWNLOAD_SHA_MAX);
         if (st.kind === "file") courant = { exists: true, sha256: st.sha256, size: st.size, mtime: st.mtime };
       }
@@ -518,7 +518,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
     routeLecture("GET", "/api/sandbox/history/blob", async (q, r) => {
       const { sha } = parseParams(q, { query: { sha: textParam().default("") } }).query;
       const donnees = await getBlob(uidDe(q), (sha || "").toLowerCase());
-      if (donnees === null) throw new HttpError(404, "Version introuvable");
+      if (donnees === null) throw new HttpError(404, "Version not found");
       let mt = "text/plain; charset=utf-8";
       try {
         new TextDecoder("utf-8", { fatal: true }).decode(donnees);

@@ -8,6 +8,7 @@ import {
   schemaReponseSauvegardeDistante,
   schemaReponseTacheSauvegarde,
 } from "@elpis/contracts";
+import type { BackupStep } from "@elpis/contracts";
 import type { z } from "zod";
 import type { Ref } from "vue";
 
@@ -109,11 +110,25 @@ interface SendResponse {
 
 type BackupTask = NonNullable<z.infer<typeof schemaReponseTacheSauvegarde>["job"]>;
 
+const BACKUP_STEPS: Readonly<Record<BackupStep, TextKey>> = {
+  database: "admin:transfers.step.database",
+  user_db: "admin:transfers.step.user_db",
+  images: "admin:transfers.step.images",
+  sandboxes: "admin:transfers.step.sandboxes",
+  work: "admin:transfers.step.work",
+  skins: "admin:transfers.step.skins",
+  skills: "admin:transfers.step.skills",
+  security_log: "admin:transfers.step.security_log",
+  end: "admin:transfers.step.end",
+};
+
 /** Wait line of a backup being built: part, members written, bytes read. */
 export function backupProgressLabel(task: BackupTask): string {
   if (task.cancelling) return t("admin:transfers.cancelling");
   return t("admin:transfers.compression", {
-    step: task.step || t("admin:transfers.preparing"),
+    step: t(task.step ? BACKUP_STEPS[task.step] : "admin:transfers.preparing", {
+      account: task.account ?? "",
+    }),
     files: t("admin:transfers.files", { count: task.files, n: formatNumber(task.files) }),
     size: fmtBytes(task.bytes),
   });
@@ -159,7 +174,7 @@ export function createTransfers(b: BaseAdmin) {
       try {
         cancel();
       } catch (err) {
-        log.debug("[admin-transferts] cancel failed, already cancelled", err);
+        log.debug("[admin-transferts] cancel failed, already canceled", err);
       }
       cancel = null;
     }

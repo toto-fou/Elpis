@@ -7,18 +7,22 @@ import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { jsonGet, localStrftime, round as roundSql } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
+import { formatsFor } from "@elpis/i18n";
 
 import { sharedLogPath } from "../../events/shared-log";
+import { currentLanguage, decimals, t } from "../../language";
 import { gaugeUnionParams, gaugeUnionSql } from "../echantillonneur";
 import { storedAmount, storedCount, storedFigure, storedLabel } from "../figures-schema";
 import {
   avgMetric,
+  bucketLabel,
   countMetric,
   distinctUsers,
   fillState,
   fournisseur,
   maintenant,
   nomCourt,
+  percent,
   percentileMetric,
   percentilesMetric,
   scopeHours,
@@ -41,9 +45,9 @@ async function countRows(x: Executeur, sql: string): Promise<number> {
 
 /** Readable size: GB with two decimals, MB or KB rounded to the unit. */
 function sizeValue(n: number, color: string, icon: string): Dict {
-  if (n >= GB) return { value: fixedText(n / GB, 2), unit: "Go", color, icon };
-  if (n >= MB) return { value: fixedText(n / MB, 0), unit: "Mo", color, icon };
-  return { value: fixedText(n / 1024, 0), unit: "Ko", color, icon };
+  if (n >= GB) return { value: decimals(n / GB, 2), unit: t("server:metrics.unit.gb"), color, icon };
+  if (n >= MB) return { value: fixedText(n / MB, 0), unit: t("server:metrics.unit.mb"), color, icon };
+  return { value: fixedText(n / 1024, 0), unit: t("server:metrics.unit.kb"), color, icon };
 }
 
 function lineSeries(
@@ -72,7 +76,7 @@ async function procTrendChart(
   series: readonly (readonly [string, string, string, boolean])[],
   days = 7,
 ): Promise<Dict> {
-  const bucket = localStrftime("%d/%m %Hh", "created_at", x.dialecte);
+  const bucket = localStrftime("%Y-%m-%d %H", "created_at", x.dialecte);
   const datasets: Dict[] = [];
   let labels: unknown[] = [];
   const since = maintenant() - days * 86400;
@@ -82,7 +86,11 @@ async function procTrendChart(
                     WHERE v IS NOT NULL GROUP BY h ORDER BY MIN(ts) ASC`,
       gaugeUnionParams(metric, since),
     );
-    if (rows.length > labels.length) labels = rows.map((r) => r[0]);
+    if (rows.length > labels.length)
+      labels = rows.map((r) => {
+        const [day = "", hour = ""] = storedLabel(r[0], "").split(" ");
+        return `${bucketLabel(day)} ${t("server:metrics.hour", { hour })}`;
+      });
     datasets.push({
       label,
       data: rows.map((r) => storedAmount(r[1], "chart value")),
@@ -97,7 +105,7 @@ async function procTrendChart(
   return { labels, datasets };
 }
 
-/** `_daily_chart`: count per day (`DD/MM`) in chronological order, as bars or a line. */
+/** `_daily_chart`: count per day in chronological order, as bars or a line. */
 async function dailyChart(
   x: Executeur,
   eventType: string,
@@ -107,7 +115,7 @@ async function dailyChart(
   chartType: "bar" | "line" = "bar",
 ): Promise<Dict> {
   const rows = await x.valeurs(
-    `SELECT ${localStrftime("%d/%m", "created_at", x.dialecte)} as d, COUNT(*) as c
+    `SELECT ${localStrftime("%Y-%m-%d", "created_at", x.dialecte)} as d, COUNT(*) as c
             FROM metric_events WHERE event_type=? AND created_at>? GROUP BY d ORDER BY MIN(created_at) ASC`,
     [eventType, maintenant() - days * 86400],
   );
@@ -122,7 +130,7 @@ async function dailyChart(
       borderWidth: 2,
       pointRadius: 4,
     });
-  return { labels: rows.map((r) => r[0]), datasets: [ds] };
+  return { labels: rows.map((r) => bucketLabel(storedLabel(r[0], ""))), datasets: [ds] };
 }
 
 /** Hourly average (folded over 24 h) of an event type, rounded to `digits`. */
@@ -180,18 +188,23 @@ export function engineProviders(): Fournisseur[] {
   return [
     fournisseur({
       id: "kpi_users",
-      title: "Utilisateurs",
+      title: "server:metrics.title.kpi_users",
       type: "value",
       width: "1/4",
       icon: "ph-users",
       color: "blue",
       category: "activity",
       getData: async (c) =>
-        widgetValue(await countRows(c.base, "SELECT COUNT(*) FROM users"), "comptes", "blue", "ph-users"),
+        widgetValue(
+          await countRows(c.base, "SELECT COUNT(*) FROM users"),
+          t("server:metrics.unit.accounts"),
+          "blue",
+          "ph-users",
+        ),
     }),
     fournisseur({
       id: "kpi_dau",
-      title: "Utilisateurs actifs",
+      title: "server:metrics.title.kpi_dau",
       type: "value",
       width: "1/4",
       icon: "ph-user-circle",
@@ -202,7 +215,7 @@ export function engineProviders(): Fournisseur[] {
         const h = scopeHours(s);
         return widgetValue(
           await distinctUsers(c.base, h),
-          `actifs / ${scopeLabel(h)}`,
+          t("server:metrics.unit.active_over", { period: scopeLabel(h) }),
           "emerald",
           "ph-user-circle",
         );
@@ -210,7 +223,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "kpi_wau",
-      title: "Actifs (7j)",
+      title: "server:metrics.title.kpi_wau",
       type: "value",
       width: "1/4",
       icon: "ph-users-three",
@@ -218,11 +231,16 @@ export function engineProviders(): Fournisseur[] {
       category: "activity",
       eventTypes: ["message_sent"],
       getData: async (c) =>
-        widgetValue(await distinctUsers(c.base, 24 * 7), "users / 7j", "emerald", "ph-users-three"),
+        widgetValue(
+          await distinctUsers(c.base, 24 * 7),
+          t("server:metrics.unit.users_7d"),
+          "emerald",
+          "ph-users-three",
+        ),
     }),
     fournisseur({
       id: "kpi_mau",
-      title: "Actifs (30j)",
+      title: "server:metrics.title.kpi_mau",
       type: "value",
       width: "1/4",
       icon: "ph-users-four",
@@ -230,11 +248,16 @@ export function engineProviders(): Fournisseur[] {
       category: "activity",
       eventTypes: ["message_sent"],
       getData: async (c) =>
-        widgetValue(await distinctUsers(c.base, 24 * 30), "users / 30j", "emerald", "ph-users-four"),
+        widgetValue(
+          await distinctUsers(c.base, 24 * 30),
+          t("server:metrics.unit.users_30d"),
+          "emerald",
+          "ph-users-four",
+        ),
     }),
     fournisseur({
       id: "kpi_chats",
-      title: "Conversations actives",
+      title: "server:metrics.title.kpi_chats",
       type: "value",
       width: "1/4",
       icon: "ph-chat-dots",
@@ -243,14 +266,14 @@ export function engineProviders(): Fournisseur[] {
       getData: async (c) =>
         widgetValue(
           await countRows(c.base, "SELECT COUNT(*) FROM chats WHERE archived=0"),
-          "actives",
+          t("server:metrics.unit.active_chats"),
           "purple",
           "ph-chat-dots",
         ),
     }),
     fournisseur({
       id: "kpi_new_chats",
-      title: "Nouveaux chats",
+      title: "server:metrics.title.kpi_new_chats",
       type: "value",
       width: "1/4",
       icon: "ph-plus-circle",
@@ -258,11 +281,16 @@ export function engineProviders(): Fournisseur[] {
       category: "activity",
       eventTypes: ["new_chat"],
       getData: async (c) =>
-        widgetValue(await countMetric(c.base, "new_chat"), "chats/24h", "violet", "ph-plus-circle"),
+        widgetValue(
+          await countMetric(c.base, "new_chat"),
+          t("server:metrics.unit.chats_24h"),
+          "violet",
+          "ph-plus-circle",
+        ),
     }),
     fournisseur({
       id: "kpi_logins",
-      title: "Connexions",
+      title: "server:metrics.title.kpi_logins",
       type: "value",
       width: "1/4",
       icon: "ph-sign-in",
@@ -270,11 +298,16 @@ export function engineProviders(): Fournisseur[] {
       category: "activity",
       eventTypes: ["user_login"],
       getData: async (c) =>
-        widgetValue(await countMetric(c.base, "user_login"), "logins/24h", "blue", "ph-sign-in"),
+        widgetValue(
+          await countMetric(c.base, "user_login"),
+          t("server:metrics.unit.logins_24h"),
+          "blue",
+          "ph-sign-in",
+        ),
     }),
     fournisseur({
       id: "kpi_groups",
-      title: "Groupes",
+      title: "server:metrics.title.kpi_groups",
       type: "value",
       width: "1/4",
       icon: "ph-users-three",
@@ -287,12 +320,12 @@ export function engineProviders(): Fournisseur[] {
         } catch {
           n = 0;
         }
-        return widgetValue(n, "groupes", "teal", "ph-users-three");
+        return widgetValue(n, t("server:metrics.unit.groups"), "teal", "ph-users-three");
       },
     }),
     fournisseur({
       id: "kpi_archived",
-      title: "Chats archivés",
+      title: "server:metrics.title.kpi_archived",
       type: "value",
       width: "1/4",
       icon: "ph-archive",
@@ -301,14 +334,14 @@ export function engineProviders(): Fournisseur[] {
       getData: async (c) =>
         widgetValue(
           await countRows(c.base, "SELECT COUNT(*) FROM chats WHERE archived=1"),
-          "archivés",
+          t("server:metrics.unit.archived"),
           "slate",
           "ph-archive",
         ),
     }),
     fournisseur({
       id: "kpi_messages",
-      title: "Messages",
+      title: "server:metrics.title.kpi_messages",
       type: "value",
       width: "1/4",
       icon: "ph-chat-text",
@@ -319,7 +352,7 @@ export function engineProviders(): Fournisseur[] {
         const h = scopeHours(s);
         return widgetValue(
           await countMetric(c.base, "message_sent", h),
-          `messages / ${scopeLabel(h)}`,
+          t("server:metrics.unit.messages_over", { period: scopeLabel(h) }),
           "sky",
           "ph-chat-text",
         );
@@ -327,7 +360,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "kpi_avg_msgs_per_chat",
-      title: "Msgs / chat (moy.)",
+      title: "server:metrics.title.kpi_avg_msgs_per_chat",
       type: "value",
       width: "1/4",
       icon: "ph-conversation",
@@ -344,12 +377,12 @@ export function engineProviders(): Fournisseur[] {
         } catch {
           average = 0;
         }
-        return widgetValue(average, "msgs/chat", "sky", "ph-conversation");
+        return widgetValue(average, t("server:metrics.unit.messages_per_chat"), "sky", "ph-conversation");
       },
     }),
     fournisseur({
       id: "kpi_sandbox_writes",
-      title: "Fichiers écrits",
+      title: "server:metrics.title.kpi_sandbox_writes",
       type: "value",
       width: "1/4",
       icon: "ph-file-code",
@@ -357,11 +390,16 @@ export function engineProviders(): Fournisseur[] {
       category: "volume",
       eventTypes: ["sandbox_write"],
       getData: async (c) =>
-        widgetValue(await countMetric(c.base, "sandbox_write"), "fichiers/24h", "emerald", "ph-file-code"),
+        widgetValue(
+          await countMetric(c.base, "sandbox_write"),
+          t("server:metrics.unit.files_24h"),
+          "emerald",
+          "ph-file-code",
+        ),
     }),
     fournisseur({
       id: "kpi_tool_calls",
-      title: "Appels outils",
+      title: "server:metrics.title.kpi_tool_calls",
       type: "value",
       width: "1/4",
       icon: "ph-wrench",
@@ -369,11 +407,16 @@ export function engineProviders(): Fournisseur[] {
       category: "volume",
       eventTypes: ["tool_call"],
       getData: async (c) =>
-        widgetValue(await countMetric(c.base, "tool_call"), "appels/24h", "amber", "ph-wrench"),
+        widgetValue(
+          await countMetric(c.base, "tool_call"),
+          t("server:metrics.unit.calls_24h"),
+          "amber",
+          "ph-wrench",
+        ),
     }),
     fournisseur({
       id: "kpi_model_loads",
-      title: "Chargements modèle",
+      title: "server:metrics.title.kpi_model_loads",
       type: "value",
       width: "1/4",
       icon: "ph-upload",
@@ -381,11 +424,16 @@ export function engineProviders(): Fournisseur[] {
       category: "volume",
       eventTypes: ["model_load"],
       getData: async (c) =>
-        widgetValue(await countMetric(c.base, "model_load"), "loads/24h", "blue", "ph-upload"),
+        widgetValue(
+          await countMetric(c.base, "model_load"),
+          t("server:metrics.unit.loads_24h"),
+          "blue",
+          "ph-upload",
+        ),
     }),
     fournisseur({
       id: "kpi_total_messages",
-      title: "Messages totaux",
+      title: "server:metrics.title.kpi_total_messages",
       type: "value",
       width: "1/4",
       icon: "ph-chats",
@@ -398,8 +446,8 @@ export function engineProviders(): Fournisseur[] {
           "SELECT COUNT(*) FROM metric_events WHERE event_type='message_sent'",
         );
         return widgetValue(
-          n >= 1000 ? `${fixedText(n / 1000, 1)}k` : String(n),
-          "messages",
+          n >= 1000 ? `${decimals(n / 1000)}k` : String(n),
+          t("server:metrics.unit.messages"),
           "emerald",
           "ph-chats",
         );
@@ -407,7 +455,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "kpi_avg_tps",
-      title: "Vitesse moy.",
+      title: "server:metrics.title.kpi_avg_tps",
       type: "value",
       width: "1/4",
       icon: "ph-speedometer",
@@ -416,14 +464,20 @@ export function engineProviders(): Fournisseur[] {
       eventTypes: ["write_tps"],
       getData: async (c, s) => {
         const h = scopeHours(s);
-        return widgetValue(await avgMetric(c.base, "write_tps", h), "tokens/s", "orange", "ph-speedometer", {
-          detail: `moyenne sur ${scopeLabel(h)}`,
-        });
+        return widgetValue(
+          await avgMetric(c.base, "write_tps", h),
+          t("server:metrics.unit.tokens_per_second"),
+          "orange",
+          "ph-speedometer",
+          {
+            detail: t("server:metrics.detail.average_over", { period: scopeLabel(h) }),
+          },
+        );
       },
     }),
     fournisseur({
       id: "kpi_latency",
-      title: "Latence moy. LLM",
+      title: "server:metrics.title.kpi_latency",
       type: "value",
       width: "1/4",
       icon: "ph-timer",
@@ -431,11 +485,16 @@ export function engineProviders(): Fournisseur[] {
       category: "performance",
       eventTypes: ["llm_latency"],
       getData: async (c) =>
-        widgetValue(await avgMetric(c.base, "llm_latency"), "sec/réponse", "rose", "ph-timer"),
+        widgetValue(
+          await avgMetric(c.base, "llm_latency"),
+          t("server:metrics.unit.seconds_per_answer"),
+          "rose",
+          "ph-timer",
+        ),
     }),
     fournisseur({
       id: "kpi_latency_p95",
-      title: "Latence P95",
+      title: "server:metrics.title.kpi_latency_p95",
       type: "value",
       width: "1/4",
       icon: "ph-arrow-up-right",
@@ -446,18 +505,18 @@ export function engineProviders(): Fournisseur[] {
         const h = scopeHours(s);
         return widgetValue(
           await percentileMetric(c.base, "llm_latency", h, 95),
-          "sec (95e)",
+          t("server:metrics.unit.seconds_p95"),
           "rose",
           "ph-arrow-up-right",
           {
-            detail: `sur ${scopeLabel(h)}`,
+            detail: t("server:metrics.detail.over", { period: scopeLabel(h) }),
           },
         );
       },
     }),
     fournisseur({
       id: "kpi_latency_p99",
-      title: "Latence P99",
+      title: "server:metrics.title.kpi_latency_p99",
       type: "value",
       width: "1/4",
       icon: "ph-warning",
@@ -465,11 +524,16 @@ export function engineProviders(): Fournisseur[] {
       category: "performance",
       eventTypes: ["llm_latency"],
       getData: async (c) =>
-        widgetValue(await percentileMetric(c.base, "llm_latency", 24, 99), "sec (99e)", "red", "ph-warning"),
+        widgetValue(
+          await percentileMetric(c.base, "llm_latency", 24, 99),
+          t("server:metrics.unit.seconds_p99"),
+          "red",
+          "ph-warning",
+        ),
     }),
     fournisseur({
       id: "kpi_kv_prefix_reuse",
-      title: "Requêtes servies par le cache",
+      title: "server:metrics.title.kpi_kv_prefix_reuse",
       type: "value",
       width: "1/4",
       icon: "ph-recycle",
@@ -487,21 +551,21 @@ export function engineProviders(): Fournisseur[] {
           storedCount(row?.[1], "cache hits"),
         ];
         if (!requests)
-          return widgetValue("—", "aucune requête mesurée", "slate", "ph-recycle", {
-            detail: `sur ${scopeLabel(h)}`,
+          return widgetValue("—", t("server:metrics.unit.no_request"), "slate", "ph-recycle", {
+            detail: t("server:metrics.detail.over", { period: scopeLabel(h) }),
           });
         return widgetValue(
-          `${Number(fixedText((100.0 * hits) / requests, 1)).toFixed(1)} %`,
-          "des requêtes",
+          percent(Number(fixedText((100.0 * hits) / requests, 1))),
+          t("server:metrics.unit.of_requests"),
           "emerald",
           "ph-recycle",
-          { detail: `${hits} sur ${requests} requêtes mesurées · ${scopeLabel(h)}` },
+          { detail: t("server:metrics.detail.requests_measured", { hits, requests, period: scopeLabel(h) }) },
         );
       },
     }),
     fournisseur({
       id: "kpi_top_model",
-      title: "Modèle dominant",
+      title: "server:metrics.title.kpi_top_model",
       type: "value",
       width: "1/4",
       icon: "ph-robot",
@@ -517,14 +581,14 @@ export function engineProviders(): Fournisseur[] {
         );
         const raw = storedLabel(row?.[0], "");
         const name = raw ? (raw.split("/").pop() ?? "") : "—";
-        return widgetValue(nomCourt(name), "modèle dominant", "indigo", "ph-robot");
+        return widgetValue(nomCourt(name), t("server:metrics.unit.top_model"), "indigo", "ph-robot");
       },
     }),
     fournisseur({
       id: "kpi_llm_status",
       ttlMs: 5_000,
       sansPeriode: true,
-      title: "LLM Server",
+      title: "server:metrics.title.kpi_llm_status",
       type: "value",
       width: "1/4",
       icon: "ph-hard-drives",
@@ -535,8 +599,8 @@ export function engineProviders(): Fournisseur[] {
           const h = await c.santeLlm();
           if (h["server_reachable"] !== true)
             return {
-              value: "Hors ligne",
-              unit: "serveur",
+              value: t("server:metrics.value.offline"),
+              unit: t("server:metrics.unit.server"),
               color: "red",
               icon: "ph-hard-drives",
               state: "danger",
@@ -546,7 +610,7 @@ export function engineProviders(): Fournisseur[] {
           if (Array.isArray(models) && models.length > 0) {
             const first = (models as unknown[])[0];
             const id = estDict(first) && Object.hasOwn(first, "id") ? first["id"] : undefined;
-            if (typeof id !== "string") throw new Error("models_loaded illisible");
+            if (typeof id !== "string") throw new Error("models_loaded is unreadable");
             name = id.split("/").pop() ?? "";
           }
           return {
@@ -557,7 +621,13 @@ export function engineProviders(): Fournisseur[] {
           };
         } catch (e) {
           warnThrottled("[observability] llm server widget", e);
-          return { value: "Erreur", unit: "serveur", color: "red", icon: "ph-hard-drives", state: "danger" };
+          return {
+            value: t("server:metrics.status.error"),
+            unit: t("server:metrics.unit.server"),
+            color: "red",
+            icon: "ph-hard-drives",
+            state: "danger",
+          };
         }
       },
     }),
@@ -565,7 +635,7 @@ export function engineProviders(): Fournisseur[] {
       id: "kpi_disk",
       ttlMs: 5_000,
       sansPeriode: true,
-      title: "Disque",
+      title: "server:metrics.title.kpi_disk",
       type: "value",
       width: "1/4",
       icon: "ph-hard-drive",
@@ -574,8 +644,8 @@ export function engineProviders(): Fournisseur[] {
       getData: async (c) => {
         const d = c.systeme.diskUsage("/");
         return {
-          value: Number(fixedText(d.used / GB, 1)).toFixed(1),
-          unit: `/ ${Number(fixedText(d.total / GB, 1)).toFixed(1)} Go`,
+          value: decimals(d.used / GB),
+          unit: t("server:metrics.unit.of_gb", { total: decimals(d.total / GB) }),
           color: d.percent < 80 ? "amber" : "red",
           icon: "ph-hard-drive",
           state: fillState(d.percent),
@@ -586,7 +656,7 @@ export function engineProviders(): Fournisseur[] {
       id: "kpi_ram",
       ttlMs: 5_000,
       sansPeriode: true,
-      title: "RAM",
+      title: "server:metrics.title.kpi_ram",
       type: "value",
       width: "1/4",
       icon: "ph-memory",
@@ -595,8 +665,8 @@ export function engineProviders(): Fournisseur[] {
       getData: async (c) => {
         const m = c.systeme.virtualMemory();
         return {
-          value: Number(fixedText(m.used / GB, 1)).toFixed(1),
-          unit: `/ ${Number(fixedText(m.total / GB, 1)).toFixed(1)} Go`,
+          value: decimals(m.used / GB),
+          unit: t("server:metrics.unit.of_gb", { total: decimals(m.total / GB) }),
           color: m.percent < 80 ? "purple" : "red",
           icon: "ph-memory",
           state: fillState(m.percent),
@@ -607,7 +677,7 @@ export function engineProviders(): Fournisseur[] {
       id: "kpi_db_size",
       ttlMs: 5_000,
       sansPeriode: true,
-      title: "Base de données",
+      title: "server:metrics.title.kpi_db_size",
       type: "value",
       width: "1/4",
       icon: "ph-database",
@@ -619,7 +689,7 @@ export function engineProviders(): Fournisseur[] {
       id: "kpi_sandbox_storage",
       ttlMs: 5_000,
       sansPeriode: true,
-      title: "Stockage sandbox",
+      title: "server:metrics.title.kpi_sandbox_storage",
       type: "value",
       width: "1/4",
       icon: "ph-folder",
@@ -639,7 +709,7 @@ export function engineProviders(): Fournisseur[] {
       id: "kpi_uptime",
       ttlMs: 5_000,
       sansPeriode: true,
-      title: "Uptime application",
+      title: "server:metrics.title.kpi_uptime",
       type: "value",
       width: "1/4",
       icon: "ph-clock-clockwise",
@@ -651,17 +721,32 @@ export function engineProviders(): Fournisseur[] {
           const d = Math.floor(secs / 86400);
           const h = Math.floor((secs - d * 86400) / 3600);
           const m = Math.floor((secs - d * 86400 - h * 3600) / 60);
-          const label = d > 0 ? `${d}j ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
-          return { value: label, unit: "depuis le démarrage", color: "teal", icon: "ph-clock-clockwise" };
+          const label =
+            d > 0
+              ? t("server:metrics.value.uptime_days", { days: d, hours: h })
+              : h > 0
+                ? `${h}h ${m}m`
+                : `${m}m`;
+          return {
+            value: label,
+            unit: t("server:metrics.unit.since_startup"),
+            color: "teal",
+            icon: "ph-clock-clockwise",
+          };
         } catch (e) {
           warnThrottled("[observability] uptime widget", e);
-          return { value: "—", unit: "depuis le démarrage", color: "slate", icon: "ph-clock-clockwise" };
+          return {
+            value: "—",
+            unit: t("server:metrics.unit.since_startup"),
+            color: "slate",
+            icon: "ph-clock-clockwise",
+          };
         }
       },
     }),
     fournisseur({
       id: "system_load",
-      title: "Charge Système Live — CPU / RAM (10 min)",
+      title: "server:metrics.title.system_load",
       type: "line",
       width: "full",
       ttlMs: 1000,
@@ -682,14 +767,20 @@ export function engineProviders(): Fournisseur[] {
           ramGb = 0;
           ghz = null;
         }
-        const freq = ghz !== null && Number(ghz) ? ` @ ${String(ghz)} GHz` : "";
+        const freq =
+          ghz !== null && Number(ghz) ? ` @ ${formatsFor(currentLanguage()).number(Number(ghz))} GHz` : "";
         return {
-          title: `Charge Système Live — ${physical}c/${logical}t${freq} · ${String(ramGb)} Go RAM (10 min)`,
+          title: t("server:metrics.system_load_title", {
+            cores: physical,
+            threads: logical,
+            frequency: freq,
+            ram: Number(ramGb),
+          }),
           host: { cores_logical: logical, cores_physical: physical, ram_total_gb: ramGb, cpu_ghz: ghz },
           labels: h.map((p) => p.time),
           datasets: [
             {
-              label: "CPU %",
+              label: t("server:metrics.series.cpu"),
               data: h.map((p) => p.cpu),
               borderColor: "#3b82f6",
               backgroundColor: "rgba(59,130,246,0.08)",
@@ -699,7 +790,7 @@ export function engineProviders(): Fournisseur[] {
               pointRadius: 0,
             },
             {
-              label: "RAM %",
+              label: t("server:metrics.series.ram"),
               data: h.map((p) => p.ram),
               borderColor: "#8b5cf6",
               backgroundColor: "rgba(139,92,246,0.08)",
@@ -714,7 +805,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "disk_io",
-      title: "Disque I/O Live (Mo/s)",
+      title: "server:metrics.title.disk_io",
       type: "line",
       width: "full",
       ttlMs: 1000,
@@ -724,7 +815,7 @@ export function engineProviders(): Fournisseur[] {
           labels: h.map((p) => p.time),
           datasets: [
             {
-              label: "Lecture Mo/s",
+              label: t("server:metrics.series.disk_read"),
               data: h.map((p) => p.disk_read),
               borderColor: "#10b981",
               backgroundColor: "rgba(16,185,129,0.08)",
@@ -734,7 +825,7 @@ export function engineProviders(): Fournisseur[] {
               pointRadius: 0,
             },
             {
-              label: "Écriture Mo/s",
+              label: t("server:metrics.series.disk_write"),
               data: h.map((p) => p.disk_write),
               borderColor: "#ef4444",
               backgroundColor: "rgba(239,68,68,0.08)",
@@ -749,7 +840,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "proc_live",
-      title: "Process worker — RSS Mo / fd ouverts (live, 10 min)",
+      title: "server:metrics.title.proc_live",
       type: "line",
       width: "full",
       category: "system",
@@ -760,7 +851,7 @@ export function engineProviders(): Fournisseur[] {
           labels: h.map((p) => p.time),
           datasets: [
             {
-              label: "RSS Mo",
+              label: t("server:metrics.series.rss"),
               data: h.map((p) => p.rss_mb),
               borderColor: "#8b5cf6",
               backgroundColor: "rgba(139,92,246,0.08)",
@@ -770,7 +861,7 @@ export function engineProviders(): Fournisseur[] {
               pointRadius: 0,
             },
             {
-              label: "fd ouverts",
+              label: t("server:metrics.series.open_fds"),
               data: h.map((p) => p.num_fds),
               borderColor: "#f59e0b",
               backgroundColor: "rgba(245,158,11,0.08)",
@@ -780,7 +871,7 @@ export function engineProviders(): Fournisseur[] {
               pointRadius: 0,
             },
             {
-              label: "threads",
+              label: t("server:metrics.series.threads"),
               data: h.map((p) => p.num_threads),
               borderColor: "#10b981",
               backgroundColor: "rgba(16,185,129,0.08)",
@@ -795,36 +886,36 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "proc_resources",
-      title: "Process — RSS Mo / fd / threads (tendance 7j, pire worker)",
+      title: "server:metrics.title.proc_resources",
       type: "line",
       width: "full",
       category: "system",
       getData: (c) =>
         procTrendChart(c.base, [
-          ["proc_rss_mb", "RSS Mo", "139,92,246", true],
-          ["proc_num_fds", "fd ouverts", "245,158,11", false],
-          ["proc_num_threads", "threads", "16,185,129", false],
+          ["proc_rss_mb", t("server:metrics.series.rss"), "139,92,246", true],
+          ["proc_num_fds", t("server:metrics.series.open_fds"), "245,158,11", false],
+          ["proc_num_threads", t("server:metrics.series.threads"), "16,185,129", false],
         ]),
     }),
     fournisseur({
       id: "proc_app_counters",
-      title: "Process — tasks chat / PTY / SSE / bg / routines (tendance 7j)",
+      title: "server:metrics.title.proc_app_counters",
       type: "line",
       width: "full",
       category: "system",
       getData: (c) =>
         procTrendChart(c.base, [
-          ["proc_active_chat_tasks", "tasks chat", "59,130,246", false],
-          ["proc_pty_terminals", "PTY", "239,68,68", false],
-          ["proc_sse_clients", "clients SSE", "16,185,129", false],
-          ["proc_bg_tasks", "bg tasks", "245,158,11", false],
-          ["proc_routine_tasks", "routines", "168,85,247", false],
-          ["proc_sqlite_wal_mb", "WAL Mo", "6,182,212", true],
+          ["proc_active_chat_tasks", t("server:metrics.series.chat_tasks"), "59,130,246", false],
+          ["proc_pty_terminals", t("server:metrics.series.pty"), "239,68,68", false],
+          ["proc_sse_clients", t("server:metrics.series.sse_clients"), "16,185,129", false],
+          ["proc_bg_tasks", t("server:metrics.series.bg_tasks"), "245,158,11", false],
+          ["proc_routine_tasks", t("server:metrics.series.routines"), "168,85,247", false],
+          ["proc_sqlite_wal_mb", t("server:metrics.series.wal"), "6,182,212", true],
         ]),
     }),
     fournisseur({
       id: "write_tps_history",
-      title: "Vitesse tokens/s (24h)",
+      title: "server:metrics.title.write_tps_history",
       type: "line",
       width: "1/2",
       eventTypes: ["write_tps"],
@@ -834,7 +925,7 @@ export function engineProviders(): Fournisseur[] {
           labels: rows.map((r) => r[0]),
           datasets: [
             lineSeries(
-              "t/s moyen",
+              t("server:metrics.series.average_speed"),
               rows.map((r) => floatOrNull(r[1])),
               "#f97316",
               "rgba(249,115,22,0.1)",
@@ -846,7 +937,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "llm_latency_history",
-      title: "Latence LLM/heure (sec)",
+      title: "server:metrics.title.llm_latency_history",
       type: "line",
       width: "1/2",
       eventTypes: ["llm_latency"],
@@ -856,7 +947,7 @@ export function engineProviders(): Fournisseur[] {
           labels: rows.map((r) => r[0]),
           datasets: [
             lineSeries(
-              "Latence (s)",
+              t("server:metrics.series.latency"),
               rows.map((r) => floatOrNull(r[1])),
               "#ec4899",
               "rgba(236,72,153,0.1)",
@@ -868,7 +959,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "latency_percentiles",
-      title: "Latence LLM — percentiles",
+      title: "server:metrics.title.latency_percentiles",
       type: "bar",
       width: "1/2",
       eventTypes: ["llm_latency"],
@@ -880,7 +971,7 @@ export function engineProviders(): Fournisseur[] {
           labels: ps.map((p) => `P${p}`),
           datasets: [
             {
-              label: "Secondes",
+              label: t("server:metrics.series.seconds"),
               data: vals,
               backgroundColor: ["#10b981", "#3b82f6", "#f59e0b", "#ef4444"],
               borderRadius: 6,
@@ -891,7 +982,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "code_write_time",
-      title: "Temps écriture fichiers (24h)",
+      title: "server:metrics.title.code_write_time",
       type: "line",
       width: "1/2",
       eventTypes: ["code_write_time"],
@@ -901,7 +992,7 @@ export function engineProviders(): Fournisseur[] {
           labels: rows.map((r) => r[0]),
           datasets: [
             lineSeries(
-              "sec/fichier",
+              t("server:metrics.series.seconds_per_file"),
               rows.map((r) => floatOrNull(r[1])),
               "#10b981",
               "rgba(16,185,129,0.1)",
@@ -913,31 +1004,32 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "chats_per_day",
-      title: "Nouveaux chats/jour (7j)",
+      title: "server:metrics.title.chats_per_day",
       type: "line",
       width: "1/2",
       eventTypes: ["new_chat"],
-      getData: (c) => dailyChart(c.base, "new_chat", "Nouveaux chats", "99,102,241", 7, "line"),
+      getData: (c) =>
+        dailyChart(c.base, "new_chat", t("server:metrics.series.new_chats"), "99,102,241", 7, "line"),
     }),
     fournisseur({
       id: "messages_per_day",
-      title: "Messages/jour (7j)",
+      title: "server:metrics.title.messages_per_day",
       type: "bar",
       width: "1/2",
       eventTypes: ["message_sent"],
-      getData: (c) => dailyChart(c.base, "message_sent", "Messages", "99,102,241"),
+      getData: (c) => dailyChart(c.base, "message_sent", t("server:metrics.series.messages"), "99,102,241"),
     }),
     fournisseur({
       id: "sandbox_writes_history",
-      title: "Fichiers sandbox/jour (7j)",
+      title: "server:metrics.title.sandbox_writes_history",
       type: "bar",
       width: "1/2",
       eventTypes: ["sandbox_write"],
-      getData: (c) => dailyChart(c.base, "sandbox_write", "Fichiers", "16,185,129"),
+      getData: (c) => dailyChart(c.base, "sandbox_write", t("server:metrics.series.files"), "16,185,129"),
     }),
     fournisseur({
       id: "sandbox_writes_ext",
-      title: "Fichiers par extension (7j)",
+      title: "server:metrics.title.sandbox_writes_ext",
       type: "doughnut",
       width: "1/4",
       eventTypes: ["sandbox_write"],
@@ -950,7 +1042,9 @@ export function engineProviders(): Fournisseur[] {
           [maintenant() - 604800],
         );
         return {
-          labels: rows.map((r) => (storedLabel(r[0], "") ? "." + storedLabel(r[0], "") : "autre")),
+          labels: rows.map((r) =>
+            storedLabel(r[0], "") ? "." + storedLabel(r[0], "") : t("server:metrics.series.other_extension"),
+          ),
           datasets: [
             {
               data: rows.map((r) => storedCount(r[1], "chart count")),
@@ -962,7 +1056,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "sandbox_writes_user",
-      title: "Fichiers par utilisateur (7j)",
+      title: "server:metrics.title.sandbox_writes_user",
       type: "bar",
       width: "1/2",
       eventTypes: ["sandbox_write"],
@@ -978,7 +1072,7 @@ export function engineProviders(): Fournisseur[] {
           labels: rows.map((r) => r[0]),
           datasets: [
             {
-              label: "Fichiers",
+              label: t("server:metrics.series.files"),
               data: rows.map((r) => storedCount(r[1], "chart count")),
               backgroundColor: USER_COLORS.slice(0, rows.length),
               borderRadius: 4,
@@ -989,32 +1083,32 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "logins_per_day",
-      title: "Connexions/jour (7j)",
+      title: "server:metrics.title.logins_per_day",
       type: "bar",
       width: "1/2",
       eventTypes: ["user_login"],
-      getData: (c) => dailyChart(c.base, "user_login", "Connexions", "59,130,246"),
+      getData: (c) => dailyChart(c.base, "user_login", t("server:metrics.series.logins"), "59,130,246"),
     }),
     fournisseur({
       id: "active_users_day",
-      title: "Utilisateurs actifs/jour (7j)",
+      title: "server:metrics.title.active_users_day",
       type: "line",
       width: "1/2",
       eventTypes: ["message_sent"],
       getData: async (c) => {
         const user = jsonGet("tags_json", "user", c.base.dialecte);
         const rows = await c.base.valeurs(
-          `SELECT ${localStrftime("%d/%m", "created_at", c.base.dialecte)} as d,
+          `SELECT ${localStrftime("%Y-%m-%d", "created_at", c.base.dialecte)} as d,
                 COUNT(DISTINCT ${user}) as c
                 FROM metric_events WHERE event_type='message_sent' AND created_at>?
                 AND ${user} IS NOT NULL GROUP BY d ORDER BY MIN(created_at) ASC`,
           [maintenant() - 604800],
         );
         return {
-          labels: rows.map((r) => r[0]),
+          labels: rows.map((r) => bucketLabel(storedLabel(r[0], ""))),
           datasets: [
             lineSeries(
-              "Actifs",
+              t("server:metrics.series.active"),
               rows.map((r) => storedCount(r[1], "chart count")),
               "#10b981",
               "rgba(16,185,129,0.1)",
@@ -1026,7 +1120,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "tools_usage",
-      title: "Top Outils MCP (7j)",
+      title: "server:metrics.title.tools_usage",
       type: "doughnut",
       width: "1/4",
       eventTypes: ["tool_call"],
@@ -1049,22 +1143,22 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "messages_history_30d",
-      title: "Messages échangés (30 jours)",
+      title: "server:metrics.title.messages_history_30d",
       type: "line",
       width: "1/2",
       eventTypes: ["message_sent"],
       getData: async (c) => {
         const rows = await c.base.valeurs(
-          `SELECT ${localStrftime("%d/%m", "created_at", c.base.dialecte)} as d, COUNT(*) as c
+          `SELECT ${localStrftime("%Y-%m-%d", "created_at", c.base.dialecte)} as d, COUNT(*) as c
                 FROM metric_events WHERE event_type='message_sent' AND created_at>?
                 GROUP BY d ORDER BY MIN(created_at) ASC`,
           [maintenant() - 30 * 86400],
         );
         return {
-          labels: rows.map((r) => r[0]),
+          labels: rows.map((r) => bucketLabel(storedLabel(r[0], ""))),
           datasets: [
             lineSeries(
-              "Messages",
+              t("server:metrics.series.messages"),
               rows.map((r) => storedCount(r[1], "chart count")),
               "#3b82f6",
               "rgba(59,130,246,0.1)",
@@ -1076,7 +1170,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "chat_lifecycle",
-      title: "Chats : création vs archivage (30j)",
+      title: "server:metrics.title.chat_lifecycle",
       type: "line",
       width: "1/2",
       eventTypes: ["new_chat"],
@@ -1084,7 +1178,7 @@ export function engineProviders(): Fournisseur[] {
         const cutoff = maintenant() - 30 * 86400;
         const created = new Map<string, unknown>();
         for (const r of await c.base.valeurs(
-          `SELECT ${localStrftime("%d/%m", "created_at", c.base.dialecte)} as d, COUNT(*) as c
+          `SELECT ${localStrftime("%Y-%m-%d", "created_at", c.base.dialecte)} as d, COUNT(*) as c
                 FROM metric_events WHERE event_type='new_chat' AND created_at>?
                 GROUP BY d ORDER BY MIN(created_at) ASC`,
           [cutoff],
@@ -1093,7 +1187,7 @@ export function engineProviders(): Fournisseur[] {
         const archived = new Map<string, unknown>();
         try {
           for (const r of await c.base.valeurs(
-            `SELECT ${localStrftime("%d/%m", "archived_at", c.base.dialecte)} as d, COUNT(*) as c
+            `SELECT ${localStrftime("%Y-%m-%d", "archived_at", c.base.dialecte)} as d, COUNT(*) as c
                     FROM chats WHERE archived=1 AND archived_at IS NOT NULL AND archived_at>?
                     GROUP BY d ORDER BY MIN(archived_at) ASC`,
             [cutoff],
@@ -1104,10 +1198,10 @@ export function engineProviders(): Fournisseur[] {
         }
         const labels = [...new Set([...created.keys(), ...archived.keys()])].sort();
         return {
-          labels,
+          labels: labels.map(bucketLabel),
           datasets: [
             {
-              label: "Créés",
+              label: t("server:metrics.series.created"),
               data: labels.map((d) => created.get(d) ?? 0),
               borderColor: "#10b981",
               backgroundColor: "rgba(16,185,129,0.1)",
@@ -1117,7 +1211,7 @@ export function engineProviders(): Fournisseur[] {
               pointRadius: 3,
             },
             {
-              label: "Archivés",
+              label: t("server:metrics.series.archived"),
               data: labels.map((d) => archived.get(d) ?? 0),
               borderColor: "#94a3b8",
               backgroundColor: "rgba(148,163,184,0.1)",
@@ -1132,7 +1226,7 @@ export function engineProviders(): Fournisseur[] {
     }),
     fournisseur({
       id: "storage_breakdown",
-      title: "Stockage : répartition",
+      title: "server:metrics.title.storage_breakdown",
       type: "doughnut",
       width: "1/4",
       sansPeriode: true,
@@ -1141,12 +1235,16 @@ export function engineProviders(): Fournisseur[] {
           (await bestEffort("[observability] storage size widget", () => c.systeme.tailleDossier(dir))) ?? 0;
         const folders = await Promise.all([config.SANDBOX_DIR, dirname(sharedLogPath())].map(size));
         return {
-          labels: ["Base de données", "Sandboxes", "Logs"],
+          labels: [
+            t("server:metrics.series.database"),
+            t("server:metrics.series.sandboxes"),
+            t("server:metrics.series.logs"),
+          ],
           datasets: [
             {
               data: [c.systeme.tailleBase(), ...folders].map((n) => Number(fixedText(n / MB, 2))),
               backgroundColor: ["#06b6d4", "#f97316", "#94a3b8"],
-              label: "Mo",
+              label: t("server:metrics.unit.mb"),
             },
           ],
         };

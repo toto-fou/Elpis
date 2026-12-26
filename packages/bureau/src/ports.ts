@@ -70,7 +70,7 @@ export function rechercheRegexBureau(): RechercheRegex | null {
 }
 
 export function primitivesBureau(): PrimitivesBureau {
-  if (primitives === null) throw new Error("primitives du bureau non installées (installerPrimitivesBureau)");
+  if (primitives === null) throw new Error("desktop primitives not installed (installerPrimitivesBureau)");
   return primitives;
 }
 
@@ -122,8 +122,7 @@ export function installerSocleBureau(s: Partial<SocleBureau>): void {
 }
 
 export function imagesBureau(): ImagesBureau {
-  if (socle.images === null)
-    throw new PortNonInstalle("images du bureau non installées (installerSocleBureau)");
+  if (socle.images === null) throw new PortNonInstalle("desktop images not installed (installerSocleBureau)");
   return socle.images;
 }
 

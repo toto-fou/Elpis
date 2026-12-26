@@ -60,7 +60,7 @@ export function processService(mode: ModeApp, env: NodeJS.ProcessEnv = process.e
   return (env["APP_SERVICE"] ?? mode).toLowerCase() || mode;
 }
 
-/** Security journal of the process: the service is `APP_SERVICE` (set by `elpis`) or the mode, the fallback folder is in the data folder. */
+/** Security log of the process: the service is `APP_SERVICE` (set by `elpis`) or the mode, the fallback folder is in the data folder. */
 export function configureCoreAudit(
   mode: ModeApp,
   journal: Journal,
@@ -74,7 +74,7 @@ export function configureCoreAudit(
       cleRequise: auditKeyRequired(env),
     });
   } catch (e) {
-    journal.warn({ err: e }, "[audit] configuration impossible : audit sans signature HMAC");
+    journal.warn({ err: e }, "[audit] configuration failed: audit runs without HMAC signature");
   }
 }
 
@@ -92,7 +92,7 @@ function wireBus(
   let writeLog = processWriter(logPath);
   if (writeLog === null) {
     const ownWriter = sharedLogWriter(logPath, processService(mode));
-    cycle.alArret("journal commun", () => ownWriter.close());
+    cycle.alArret("shared log", () => ownWriter.close());
     writeLog = ownWriter;
   }
   const shared = {
@@ -133,11 +133,11 @@ function wireScheduler(
   if (mode !== "main") return scheduler;
   installLeader(leader);
   installScheduler(scheduler);
-  cycle.auDemarrage("planificateur des routines", () => scheduler.start(cycle.signalArret), {
+  cycle.auDemarrage("routine scheduler", () => scheduler.start(cycle.signalArret), {
     modes: ["main"],
     arrierePlan: true,
   });
-  cycle.alArret("planificateur des routines", () => scheduler.stop());
+  cycle.alArret("routine scheduler", () => scheduler.stop());
   return scheduler;
 }
 
@@ -249,7 +249,7 @@ export async function composeCore(
       : undefined;
   if (relay !== undefined) {
     built.relay = relay;
-    cycle.alArret("relais vers l'hôte d'outils", () => relay.fermer());
+    cycle.alArret("relay to the tool host", () => relay.fermer());
   }
   reach("relay");
   wireModules(modules, ctx, "relay");

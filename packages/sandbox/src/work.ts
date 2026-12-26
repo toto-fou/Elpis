@@ -78,7 +78,7 @@ export function writeMarker(file: string, text: string): void {
     0o666,
   );
   try {
-    if (!fstatSync(fd).isFile()) throw new Error(`${file} : pas un fichier ordinaire`);
+    if (!fstatSync(fd).isFile()) throw new Error(`${file}: not a regular file`);
     writeSync(fd, text);
   } finally {
     closeSync(fd);

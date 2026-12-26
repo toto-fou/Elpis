@@ -95,7 +95,7 @@ async function dossierOk(): Promise<boolean> {
     return false;
   }
   if (!infos.isDirectory() || !dossierDeConfiance(infos)) {
-    log().warn(`${dossier} n'est pas un dossier privé de ce compte : sidecars ignorés`);
+    log().warn(`${dossier} is not a private folder of this account: sidecars ignored`);
     return false;
   }
   return true;
@@ -137,7 +137,7 @@ async function ecrireCompagnon(sid: string, username: string): Promise<void> {
     await rename(tmp, chemin);
   } catch (e) {
     log().warn(
-      `sidecar non écrit (${sid.slice(0, 8)}) : ${e instanceof Error ? e.name : "error"}${codeDe(e)}`,
+      `sidecar not written (${sid.slice(0, 8)}): ${e instanceof Error ? e.name : "error"}${codeDe(e)}`,
     );
   }
 }
@@ -228,7 +228,7 @@ export async function trackPwSessionOwnership(
   } else if (action === "cleanup") {
     const retires = [...proprietaires].filter(([, u]) => u === username).map(([s]) => s);
     for (const s of retires) proprietaires.delete(s);
-    if (retires.length > 0) log().info(`Cleanup user ${username}: ${retires.length} sessions retirées`);
+    if (retires.length > 0) log().info(`Cleanup user ${username}: ${retires.length} sessions removed`);
   }
 }
 

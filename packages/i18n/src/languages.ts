@@ -45,6 +45,18 @@ export function findLanguage(code: unknown): Language | undefined {
   return typeof code === "string" ? LANGUAGES.find((l) => l.code === code) : undefined;
 }
 
+/** English name of a language ("French"), for the texts a model reads. */
+export function englishName(code: string): string {
+  const locale = findLanguage(code)?.intl ?? REFERENCE_LANGUAGE;
+  return new Intl.DisplayNames("en", { type: "language" }).of(locale) ?? locale;
+}
+
+/** Language and region of a language's own country, for a browser (`fr` → `fr-FR`, `en` → `en-US`). */
+export function regionalTag(code: string): string {
+  const { language, region } = new Intl.Locale(findLanguage(code)?.intl ?? code).maximize();
+  return `${language}-${region}`;
+}
+
 export function isLanguageCode(code: unknown): code is string {
   return findLanguage(code) !== undefined;
 }

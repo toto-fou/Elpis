@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/contracts/src/rest/apparence.ts — skins visibles par l'utilisateur (`/api/skins`) ; la forme de la console en dérive. */
+import type { TextKey } from "@elpis/i18n";
 import { z } from "zod";
 
 import { dictionnaire } from "./commun";
@@ -30,6 +31,20 @@ export const schemaSkin = z.object({
   perso: z.boolean().optional(),
 });
 export type Skin = z.infer<typeof schemaSkin>;
+
+/** Catalogue texts of the skins shipped with the application, by id; no `label`: a proper noun, the same in every language. */
+export const SHIPPED_SKIN_TEXTS: ReadonlyMap<string, { readonly label?: TextKey; readonly desc: TextKey }> =
+  new Map([
+    ["", { label: "content:skins.slate.label", desc: "content:skins.slate.desc" }],
+    ["alize", { desc: "content:skins.alize.desc" }],
+    ["elpis", { desc: "content:skins.elpis.desc" }],
+    ["emeraude", { label: "content:skins.emerald.label", desc: "content:skins.emerald.desc" }],
+    ["kiki", { desc: "content:skins.kiki.desc" }],
+    ["llamacpp", { desc: "content:skins.llamacpp.desc" }],
+    ["pingouins", { label: "content:skins.penguins.label", desc: "content:skins.penguins.desc" }],
+    ["terminal", { desc: "content:skins.terminal.desc" }],
+    ["veilleuse", { label: "content:skins.night_light.label", desc: "content:skins.night_light.desc" }],
+  ]);
 
 export const schemaReponseSkins = z.object({
   skins: z.array(schemaSkin),

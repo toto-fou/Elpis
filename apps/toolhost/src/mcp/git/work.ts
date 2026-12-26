@@ -7,7 +7,6 @@ import { overwriting, remoteUrl, untrackedInPlaceOf } from "../../files";
 import type { CallbackAccount } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
-import { toEnglish } from "../english";
 import { textLines } from "../fs/lines";
 import {
   agentBranch,
@@ -352,7 +351,7 @@ export function gitSubmit(
       if (!(e instanceof RelayRefused)) throw e;
       const none =
         "No 'origin' remote configured. Add one via `git remote add origin <url>` (currently not exposed as a tool — ask the user to do it).";
-      return gitError(e.code, e.code === "no_remote" ? none : toEnglish(e.message));
+      return gitError(e.code, e.code === "no_remote" ? none : e.message);
     }
     const base = askedBase(a.base) ?? pol.default_branch;
     if (base === null) return noBase(c, rp, base);

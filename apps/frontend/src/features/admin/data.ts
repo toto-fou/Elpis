@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/admin/data.ts — console › Data and services: database (test, dry run, switchover, return to SQLite), voice engine (test, loaded models) and image engine (test, models, sealed key, groups, sizes). */
 import { schemaReponseBase } from "@elpis/contracts";
-import type { ReponseBase } from "@elpis/contracts";
+import type { DatabaseStep, ReponseBase } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { formatNumber } from "../../platform/format";
@@ -42,10 +42,30 @@ type TrialState<T> =
   { state: "idle" | "busy"; detail: null } | { state: "ok"; detail: T } | { state: "err"; detail: string };
 interface BaseTaskState {
   state: string;
-  step?: string;
+  step?: DatabaseStep;
+  /** Number of answers waited for, or table being copied. */
+  subject?: string | null;
   progress?: number[];
   error?: string;
   [key: string]: unknown;
+}
+
+/** The step of a database switch, in the interface's language. */
+export function databaseStepText(job: Pick<BaseTaskState, "step" | "subject">): string {
+  switch (job.step) {
+    case "waiting":
+      return job.subject === null || job.subject === undefined
+        ? t("admin:data.migrate.step.waiting_unknown")
+        : t("admin:data.migrate.step.waiting", { count: Number(job.subject) });
+    case "transfer":
+      return t("admin:data.migrate.step.transfer");
+    case "copy":
+      return t("admin:data.migrate.step.copy", { table: job.subject ?? "" });
+    case "reloading":
+      return t("admin:data.migrate.step.reloading");
+    default:
+      return t("admin:data.migrate.preparing");
+  }
 }
 interface VoiceTrialState {
   state: string;
@@ -218,7 +238,7 @@ export function createData(b: BaseAdmin) {
       showToast(asString(d["error"]) || t("admin:data.toast.failed"), "error");
       return;
     }
-    dbJob.value = { state: "running", step: t("admin:data.migrate.preparing") };
+    dbJob.value = { state: "running", step: "preparing" };
     pollTask();
   }
   async function revertDatabaseToSqlite(): Promise<void> {
@@ -235,7 +255,7 @@ export function createData(b: BaseAdmin) {
       showToast(asString(d["error"]) || t("admin:data.toast.failed"), "error");
       return;
     }
-    dbJob.value = { state: "running", step: t("admin:data.migrate.preparing") };
+    dbJob.value = { state: "running", step: "preparing" };
     pollTask();
   }
 
@@ -263,7 +283,7 @@ export function createData(b: BaseAdmin) {
             endpoint_url: stt?.endpoint_url || "",
             format: stt?.format || "whisper.cpp",
             model: stt?.model || "",
-            language: stt?.language || "fr",
+            language: stt?.language || "",
             prompt: stt?.prompt || "",
             token: stt?.token || "",
             verify: stt?.verify !== false,

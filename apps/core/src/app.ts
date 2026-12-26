@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 
 import { famillesParDefaut } from "./familles";
 import { installerCompressionJson } from "./web/compression";
+import { installRequestLanguage } from "./language";
 import type { Journal } from "./journal";
 import type { ModeApp } from "./mode";
 import { verificationDuMode } from "./routes";
@@ -32,7 +33,7 @@ export async function creerApp(options: OptionsApp): Promise<FastifyInstance> {
   return creerAppHttp({
     ...options,
     corsOrigines: options.mode === "admin" ? [] : (options.corsOrigines ?? []),
-    extensions: [...(options.extensions ?? []), installerCompressionJson],
+    extensions: [...(options.extensions ?? []), installRequestLanguage, installerCompressionJson],
     famillesParDefaut: () => famillesParDefaut(options.mode),
     verifierRoute: verificationDuMode(options.mode),
   });

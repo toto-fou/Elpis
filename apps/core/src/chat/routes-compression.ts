@@ -26,11 +26,10 @@ import { resolveMaxRounds } from "../context/porte-compaction";
 import { measuredPromptTokens } from "../context/tokens";
 import { runScope } from "../executions/registre";
 import { journal } from "../journal";
-import { exigerMoteurOuvert } from "../llm/acces-moteurs";
-import { EngineUnavailable, resolveLlmTarget, useLlmTarget } from "../llm/cible";
-import type { LlmTarget } from "../llm/cible";
+import { useLlmTarget } from "../llm/cible";
 import { resolveContextWindow } from "../llm/fenetre-contexte";
-import { BUILTIN_KEY, connectorKey, engineForTarget } from "../llm/moteurs";
+import { engineForTarget } from "../llm/moteurs";
+import { resolveOpenTarget } from "../llm/open-target";
 import { getCurrentlyLoadedModel } from "../llm/sante";
 import { usageScope } from "../observability/usage-contexte";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
@@ -105,7 +104,7 @@ async function etatCompression(dep: DependancesChatCompression, req: FastifyRequ
     try {
       vue = applyPersistedState(vue, etat)[0] as Dict[];
     } catch (e) {
-      log.warn(`[compression-state] apply état échoué (vue brute) : ${String(e)}`);
+      log.warn(`[compression-state] applying the state failed (raw view): ${String(e)}`);
     }
   }
   const tour = roundOf(etat);
@@ -131,8 +130,6 @@ async function etatCompression(dep: DependancesChatCompression, req: FastifyRequ
   };
 }
 
-const milliers = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/gu, " ");
-
 /** Compaction manuelle du chat persisté (seuils ignorés) ; état et jalon persistés sous la garde optimiste ; un échec métier reste un 200. */
 async function compresser(dep: DependancesChatCompression, req: FastifyRequest, rep: FastifyReply) {
   const uid = requestAccountId(req);
@@ -144,20 +141,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
   const body = parseBody(req, schemaCorpsCompressionChat.optional()) ?? {};
   let model = body.model?.trim() || null;
   const cid = connectorOf(body.connector_id);
-  let cible: LlmTarget;
-  try {
-    cible = await resolveLlmTarget(uid, cid, model, { strict: true });
-  } catch (e) {
-    if (e instanceof EngineUnavailable)
-      throw new HttpError(409, { code: "engine_unavailable", reason: e.reason, message: e.message });
-    throw e;
-  }
-  if (!(await exigerMoteurOuvert(dep.base, uid, cid ? connectorKey(cid) : BUILTIN_KEY)))
-    throw new HttpError(409, {
-      code: "engine_unavailable",
-      reason: "forbidden",
-      message: "Ce serveur ne vous est pas ouvert.",
-    });
+  const cible = await resolveOpenTarget(dep.base, uid, cid, model);
   if (!model && cible.isDefault) {
     try {
       model = await getCurrentlyLoadedModel();
@@ -233,7 +217,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
         ts: Date.now() / 1000,
         round: countOf(recu["round"]),
         tokens_after: apres,
-        content: `Conversation compactée — contexte ≈ ${milliers(apres)} tokens`,
+        content: "",
         summary: safeSlice(summary, 0, 12000),
       };
       const nouveaux = [etatMsg, ...stripSummaryMessages(persistes), jalon];
@@ -242,7 +226,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
           dep.base,
           uid,
           chatId,
-          chat.title || "Nouveau chat",
+          chat.title,
           nouveaux,
           Date.now() / 1000,
           chat.updated_at,
@@ -257,7 +241,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
           log.debug(`[chat_manual.ctx_usage] ${String(e)}`);
         }
       } catch (e) {
-        log.warn(`[chat_manual] persist post-compression échoué : ${String(e)}`);
+        log.warn(`[chat_manual] persisting after compaction failed: ${String(e)}`);
         rep.code(500);
         return { ok: false, compressed: false, reason: "persist_failed" };
       }

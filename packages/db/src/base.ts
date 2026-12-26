@@ -69,15 +69,13 @@ interface Contexte {
 }
 
 const CONTROLE = new Set(["BEGIN", "START", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE"]);
-const EN_COURS = "transaction imbriquée encore en cours à la fin de sa parente";
+const EN_COURS = "nested transaction still running at the end of its parent";
 
 /** Les transactions passent par transaction()/ecriture() : un BEGIN brut laisserait une connexion partagée en transaction. */
 function verifierInstruction(sql: string): void {
   const mot = firstWord(sql);
   if (CONTROLE.has(mot)) {
-    throw new ErreurProgrammation(
-      `instruction de transaction refusée (${mot}) : utiliser transaction() ou ecriture()`,
-    );
+    throw new ErreurProgrammation(`transaction statement refused (${mot}): use transaction() or ecriture()`);
   }
 }
 
@@ -114,7 +112,7 @@ function exigerUtf8(texte: string): void {
 /** Parameters bound like sqlite3 / psycopg: an exact integer as INTEGER (better-sqlite3 would bind REAL), a list or an object refused. */
 export function adapterParametres(params: Parametres | undefined, postgres: boolean): Valeur[] {
   return (params ?? []).map((v: unknown) => {
-    if (v === undefined) throw new ErreurProgrammation("paramètre SQL indéfini");
+    if (v === undefined) throw new ErreurProgrammation("undefined SQL parameter");
     if (typeof v === "boolean") return postgres ? Number(v) : BigInt(v);
     if (typeof v === "string") {
       exigerUtf8(v);
@@ -173,7 +171,7 @@ export abstract class BaseCommune implements Base {
   private async dansContexte<T>(c: Contexte, fn: () => Promise<T>): Promise<T> {
     const liberer = await c.verrou.prendre(
       this.delaiMs,
-      "database is locked: transaction imbriquée en cours",
+      "database is locked: nested transaction in progress",
     );
     try {
       return await fn();
@@ -275,10 +273,10 @@ export abstract class BaseCommune implements Base {
   ): Promise<T> {
     const liberer = await parent.verrou.prendre(
       this.delaiMs,
-      "database is locked: transaction imbriquée en attente",
+      "database is locked: nested transaction waiting",
     );
     try {
-      if (!parent.actif) throw new ErreurProgrammation("transaction parente déjà terminée");
+      if (!parent.actif) throw new ErreurProgrammation("parent transaction already ended");
       const enfant: Contexte = {
         ...parent,
         parent,

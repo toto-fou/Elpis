@@ -37,7 +37,7 @@ import "../../../tools/patch-reamkit.mjs";
 const HOST = path.join(RACINE, "apps", "toolhost");
 const REPOSITORY_LICENSES = path.join(RACINE, "THIRD_PARTY_LICENSES", "npm-toolhost.txt");
 const NOTICES = path.join(RACINE, "THIRD_PARTY_NOTICES.md");
-const TABLE_START = "<!-- npm-toolhost : table written by `npm run licences`, do not edit by hand -->";
+const TABLE_START = "<!-- npm-toolhost: table written by `npm run licences`, do not edit by hand -->";
 const TABLE_END = "<!-- /npm-toolhost -->";
 const BUILD_FILES = [
   "package.json",
@@ -110,7 +110,8 @@ function copyNodePty(output: string, targets: readonly string[]): void {
     ].find((f) => existsSync(f));
     if (binary === undefined)
       throw new Error(
-        `node-pty : pas de binaire précompilé pour ${target} (construire le bundle sur une machine ${target} : npm ci y compile node-pty)`,
+        `node-pty: no prebuilt binary for ${target} (build the bundle on a ${target} machine: npm ci ` +
+          "compiles node-pty there)",
       );
     mkdirSync(path.join(dest, "prebuilds", target), { recursive: true });
     cpSync(binary, path.join(dest, "prebuilds", target, "pty.node"));
@@ -149,7 +150,7 @@ export function writeHostLicenses(packages: readonly HostPackage[]): void {
   writeFileSync(REPOSITORY_LICENSES, repositoryLicenses(packages));
   const notices = readFileSync(NOTICES, "utf-8");
   const current = hostTableIn(notices);
-  if (!current) throw new Error(`marques ${TABLE_START} … ${TABLE_END} absentes de THIRD_PARTY_NOTICES.md`);
+  if (!current) throw new Error(`markers ${TABLE_START} … ${TABLE_END} missing from THIRD_PARTY_NOTICES.md`);
   writeFileSync(
     NOTICES,
     notices.replace(current, () => hostLicenseTable(packages)),
@@ -175,7 +176,7 @@ export function hostLicenses(
 ): string {
   const refused = packages.filter((p) => !p.licence || !licenceConforme(p.licence, allowed));
   if (refused.length)
-    throw new Error(`licence hors politique : ${refused.map((p) => `${p.nom}@${p.version}`).join(", ")}`);
+    throw new Error(`license outside the policy: ${refused.map((p) => `${p.nom}@${p.version}`).join(", ")}`);
   if (write) return repositoryLicenses(packages);
   const blocks = licenseBlocks(
     existsSync(REPOSITORY_LICENSES) ? readFileSync(REPOSITORY_LICENSES, "utf-8") : "",
@@ -183,7 +184,8 @@ export function hostLicenses(
   const missing = packages.filter((p) => !blocks.has(`${p.nom} ${p.version}`));
   if (missing.length)
     throw new Error(
-      `paquets absents de THIRD_PARTY_LICENSES/npm-toolhost.txt (lancer npm run licences) : ${missing.map((p) => `${p.nom}@${p.version}`).join(", ")}`,
+      "packages missing from THIRD_PARTY_LICENSES/npm-toolhost.txt (run npm run licences): " +
+        `${missing.map((p) => `${p.nom}@${p.version}`).join(", ")}`,
     );
   return (
     "npm packages bundled in the Elpis TypeScript tool host (apps/toolhost/dist): license text of each.\n" +
@@ -200,7 +202,7 @@ export async function buildHost(
   const targets = options.targets ?? [LOCAL_TARGET];
   const unknown = targets.filter((c) => !CIBLES.includes(c));
   if (unknown.length || !targets.length)
-    throw new Error(`cibles : ${CIBLES.join(", ")} (reçu : ${targets.join(", ")})`);
+    throw new Error(`targets: ${CIBLES.join(", ")} (received: ${targets.join(", ")})`);
   const temporary = `${output}.construction-${process.pid}`;
   rmSync(temporary, { recursive: true, force: true });
   try {
@@ -279,7 +281,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
     else if (argv[i] === "--sortie" && argv[i + 1]) output = path.resolve(argv[(i += 1)] ?? "");
     else if (argv[i] === "--cible" && argv[i + 1]) targets.push(argv[(i += 1)] ?? "");
     else
-      throw new Error(`usage : construire.ts [--sortie DOSSIER] [--cible ${CIBLES.join("|")}]… [--licences]`);
+      throw new Error(`usage: construire.ts [--sortie FOLDER] [--cible ${CIBLES.join("|")}]… [--licences]`);
   }
   const done = await buildHost(output, {
     writeLicenses: licenses,
@@ -287,8 +289,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
   });
   if (licenses) writeHostLicenses(done.packages);
   process.stdout.write(
-    `hôte d'outils construit dans ${path.relative(RACINE, done.output) || done.output} : ${done.packages.length} paquets npm livrés, ` +
-      `cibles ${(targets.length ? targets : [LOCAL_TARGET]).join(", ")}, empreinte ${done.fingerprint.slice(0, 12)}` +
-      `${licenses ? " ; licences du dépôt réécrites" : ""}\n`,
+    `tool host built in ${path.relative(RACINE, done.output) || done.output}: ${done.packages.length} ` +
+      `npm packages shipped, targets ${(targets.length ? targets : [LOCAL_TARGET]).join(", ")}, ` +
+      `fingerprint ${done.fingerprint.slice(0, 12)}${licenses ? "; licenses of the repository rewritten" : ""}\n`,
   );
 }

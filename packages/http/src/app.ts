@@ -107,7 +107,7 @@ function upgradeWebSocket(requete: IncomingMessage): boolean {
 function erreurWebSocket(erreur: Error, socket: WebSocket, requete: FastifyRequest): void {
   const code = (erreur as { code?: unknown }).code;
   if (typeof code === "string" && code.startsWith("WS_ERR_")) {
-    requete.log.debug(`WebSocket ${requete.routeOptions.url ?? ""} fermée : ${erreur.message}`);
+    requete.log.debug(`WebSocket ${requete.routeOptions.url ?? ""} closed: ${erreur.message}`);
   } else {
     requete.log.error(erreur);
   }

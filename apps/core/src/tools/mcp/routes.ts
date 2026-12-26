@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/mcp/routes.ts — `/api/mcp`: tool categories, servers of the manifest, shared library (written by admins, stdio refused), « Tester » button. */
+/** apps/core/src/tools/mcp/routes.ts — `/api/mcp`: tool categories, servers of the manifest, shared library (written by admins, stdio refused), "Test" button. */
 import { ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import { schemaCorpsServeurPartage, schemaCorpsTestMcp } from "@elpis/contracts";
 import type { CorpsServeurPartage } from "@elpis/contracts";
@@ -41,6 +41,7 @@ import type { ActeurMcp, ChampsPartage, ClientMcp, McpConfig, EtatSecrets } from
 import type { FastifyRequest } from "fastify";
 
 import { ipDeRequete } from "../../audit-log/auditer";
+import { t } from "../../language";
 import { getCategories, toolInfo } from "../categories";
 import { friendlyMcpError, maskAddress, resolveMcpClient } from "./clients";
 import type { Famille } from "../../routes";
@@ -72,12 +73,12 @@ interface DependancesMcp {
   readonly base: Base;
 }
 
-/** Délai de l'essai d'un serveur (« Tester »), réglable par les tests. */
+/** Time given to the test of a server ("Test" button); the tests change it. */
 export const reglagesMcp = { delaiEssaiMs: 20_000 };
 
 export { STDIO_REFUSE };
 
-// ── Catalogue : catégories et serveurs du manifeste ─────────────────────────
+// ── Catalogue: categories and servers of the manifest ───────────────────────
 
 function categories(req: FastifyRequest): Dict {
   requestAccountId(req);
@@ -103,30 +104,30 @@ function serveursDuManifeste(req: FastifyRequest): Dict {
   return { ok: true, servers };
 }
 
-// ── Bibliothèque partagée ────────────────────────────────────────────────────
+// ── Shared library ───────────────────────────────────────────────────────────
 
 async function estAdmin(dep: DependancesMcp, uid: number): Promise<boolean> {
   return (await ligneUtilisateur(dep.base, uid))?.is_admin === 1;
 }
 
-/** `_shared_payload` : corps validé et normalisé ; stdio refusé dès l'écriture (le core ne lance plus de commande, E22). */
+/** Body checked and normalised; stdio refused when it is written (the core starts no command). */
 export function champsPartage(data: CorpsServeurPartage): ChampsPartage {
   const name = safeSlice((data.name ?? "").trim(), 0, 120);
   const type = (data.type || "sse").trim().toLowerCase();
   if (!(SERVER_TYPES as readonly string[]).includes(type))
-    throw new HttpError(400, "type doit être 'sse' ou 'http'");
+    throw new HttpError(400, "type must be 'sse' or 'http'");
   if (type === "stdio") throw new HttpError(400, STDIO_REFUSE);
   const url = safeSlice((data.url ?? "").trim(), 0, 2000);
   const command = safeSlice((data.command ?? "").trim(), 0, 2000);
   if ((HTTP_TYPES as readonly string[]).includes(type) && !url)
-    throw new HttpError(400, "URL requise pour un serveur SSE/HTTP");
+    throw new HttpError(400, "URL required for an SSE/HTTP server");
   const mode = (data.auth_mode ?? "").trim().toLowerCase();
   if (!(AUTH_MODES as readonly string[]).includes(mode))
-    throw new HttpError(400, "auth_mode doit être '', 'basic', 'bearer', 'raw' ou 'header'");
+    throw new HttpError(400, "auth_mode must be '', 'basic', 'bearer', 'raw' or 'header'");
   let authUser = safeSlice((data.auth_user ?? "").trim(), 0, 200);
   if (mode === "header") {
     authUser = authUser || DEFAULT_HEADER_NAME;
-    if (!headerNameOk(authUser)) throw new HttpError(400, `Nom d'en-tête invalide : ${authUser}`);
+    if (!headerNameOk(authUser)) throw new HttpError(400, `Invalid header name: ${authUser}`);
   }
   let headers: unknown[];
   let env: unknown[];
@@ -135,7 +136,7 @@ export function champsPartage(data: CorpsServeurPartage): ChampsPartage {
     env = sanitizePairs(data.env ?? [], "env", true);
   } catch (e) {
     if (e instanceof InvalidPair)
-      throw new HttpError(400, `Nom refusé (réservé ou mal formé) : ${e.message}`);
+      throw new HttpError(400, `Name refused (reserved or malformed): ${e.message}`);
     throw e;
   }
   return {
@@ -157,7 +158,7 @@ async function listerPartages(dep: DependancesMcp, req: FastifyRequest): Promise
   return { ok: true, servers: await listShared(dep.base, { admin }), can_publish: admin };
 }
 
-/** Qui écrit, pour le journal de sécurité des secrets d'instance. */
+/** Who writes, for the security log of the instance secrets. */
 function acteurDe(req: FastifyRequest): ActeurMcp {
   return {
     userId: req.utilisateur?.id ?? null,
@@ -166,14 +167,14 @@ function acteurDe(req: FastifyRequest): ActeurMcp {
   };
 }
 
-/** Refus du coffre ou ancienne clé Fernet absente, en erreur HTTP ; le reste remonte. */
+/** Refusal of the vault or former Fernet key missing, as an HTTP error; the rest goes up. */
 function refusEcriture(e: unknown): unknown {
   return refusMcpEnHttp(e) ?? e;
 }
 
 async function publier(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
   const p = champsPartage(parseBody(req, schemaCorpsServeurPartage));
-  if (!p.name) throw new HttpError(400, "Nom requis");
+  if (!p.name) throw new HttpError(400, "Name required");
   let id: number;
   try {
     id = await createShared(dep.base, p, acteurDe(req));
@@ -187,14 +188,14 @@ async function publier(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> 
 function idPartage(req: FastifyRequest): number {
   const { server_id } = parseParams(req, { path: { server_id: textParam() } }).path;
   const rid = sharedId(server_id);
-  if (rid === null) throw new HttpError(400, "Identifiant invalide");
+  if (rid === null) throw new HttpError(400, "Invalid id");
   return rid;
 }
 
 async function modifierPartage(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
   const rid = idPartage(req);
   const p = champsPartage(parseBody(req, schemaCorpsServeurPartage));
-  if (!p.name) throw new HttpError(400, "Nom requis");
+  if (!p.name) throw new HttpError(400, "Name required");
   const avant = await resolveConfig(dep.base, rid);
   let ok: boolean;
   try {
@@ -202,7 +203,7 @@ async function modifierPartage(dep: DependancesMcp, req: FastifyRequest): Promis
   } catch (e) {
     throw refusEcriture(e);
   }
-  if (!ok) throw new HttpError(404, "Serveur introuvable");
+  if (!ok) throw new HttpError(404, "Server not found");
   await invaliderMcp({ type: "partage", avant });
   return { ok: true, server: await getShared(dep.base, rid, { admin: true }) };
 }
@@ -216,19 +217,19 @@ async function retirerPartage(dep: DependancesMcp, req: FastifyRequest): Promise
   } catch (e) {
     throw refusEcriture(e);
   }
-  if (!ok) throw new HttpError(404, "Serveur introuvable");
+  if (!ok) throw new HttpError(404, "Server not found");
   await invaliderMcp({ type: "partage", avant });
   return { ok: true };
 }
 
-// ── Bouton « Tester » ────────────────────────────────────────────────────────
+// ── "Test" button ────────────────────────────────────────────────────────────
 
 /** The client's "MCP HTTP <url> — …" envelope hides the cause that the friendly error mapper reads. */
 function causeDeConnexion(e: unknown): unknown {
   return e instanceof Error && e.message.startsWith("MCP HTTP ") && e.cause !== undefined ? e.cause : e;
 }
 
-/** `_probe_mcp` : connexion jetable hors pool, liste des outils, 20 s au plus ; jamais d'exception. */
+/** Throw-away connection outside the pool, list of the tools, 20 s at most; never throws. */
 async function sonderMcp(cfg: McpConfig): Promise<Dict> {
   let client: ClientMcp | null;
   try {
@@ -236,7 +237,7 @@ async function sonderMcp(cfg: McpConfig): Promise<Dict> {
   } catch (e) {
     return { ok: false, error: friendlyMcpError(e) };
   }
-  if (client === null) return { ok: false, error: "Configuration incomplète (type ou URL/commande)." };
+  if (client === null) return { ok: false, error: t("server:mcp_error.incomplete") };
   const borne = signalBorne(undefined, reglagesMcp.delaiEssaiMs);
   const debut = performance.now();
   try {
@@ -248,8 +249,7 @@ async function sonderMcp(cfg: McpConfig): Promise<Dict> {
       ms: Number(fixedText(performance.now() - debut, 0)),
     };
   } catch (e) {
-    if (borne.signal.reason === borne.delai)
-      return { ok: false, error: "Délai dépassé (20 s) : serveur injoignable ?" };
+    if (borne.signal.reason === borne.delai) return { ok: false, error: t("server:mcp_error.test_timeout") };
     return { ok: false, error: friendlyMcpError(causeDeConnexion(e)) };
   } finally {
     borne.liberer();
@@ -273,7 +273,7 @@ function storedId(s: Dict): string | null {
   return typeof id === "number" ? String(id) : null;
 }
 
-/** Cible d'un serveur (type normalisé, adresse ou commande) : le bouton « Tester » ne joint jamais les secrets enregistrés d'un serveur à une autre cible. */
+/** Target of a server (normalised type, address or command): the "Test" button never sends the saved secrets of a server to another target. */
 function cibleServeur(s: Dict): string {
   const brut = (textField(s, "type") || "sse").trim().toLowerCase();
   const type = (SERVER_TYPES as readonly string[]).includes(brut) ? brut : "sse";
@@ -338,13 +338,8 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
     throw e;
   }
   const premier = fusion[0];
-  if (premier === undefined) throw new HttpError(400, "Configuration vide");
-  if (premier.valeur === null)
-    return {
-      ok: false,
-      error:
-        "Secret enregistré inutilisable (illisible, retiré du coffre ou clé indisponible) : ressaisissez-le.",
-    };
+  if (premier === undefined) throw new HttpError(400, "Empty configuration");
+  if (premier.valeur === null) return { ok: false, error: t("server:mcp_error.secret_unusable") };
   const stored = readStoredServer(premier.entree);
   const resultat = await sonderMcp(
     stored === null ? {} : await personalToConfig(stored, { confiance: admin, secrets: premier.valeur }),
@@ -375,7 +370,7 @@ function creerFamilleMcp(dep: DependancesMcp): Famille {
   };
 }
 
-/** Pré-chauffage des outils MCP au démarrage de main seul, en arrière-plan (`prewarm_mcp_pool`) ; `MCP_PREWARM=0` le coupe. */
+/** MCP tools warmed up in the background when main starts; `MCP_PREWARM=0` turns it off. */
 function brancherPrechauffageMcp(
   mode: ModeApp,
   cycle: CycleDeVie,
@@ -384,7 +379,7 @@ function brancherPrechauffageMcp(
   if (mode !== "main" || ["0", "false", "no", ""].includes((env["MCP_PREWARM"] ?? "1").trim().toLowerCase()))
     return;
   cycle.auDemarrage(
-    "pré-chauffage des outils MCP",
+    "warm-up of the MCP tools",
     async () => {
       try {
         await prewarmMcpTools({ signal: cycle.signalArret });
@@ -408,7 +403,7 @@ export const module: CoreModule = {
   routes: (ctx) => creerFamilleMcp({ base: ctx.base }),
 };
 
-/** Familles du compte portées en TS (chart, memory, skill, todo) : enregistrées sur le serveur MCP en processus, qui sert les entrées `inprocess` du manifeste (défaut) ; une entrée à URL est servie par ce serveur distant. */
+/** Families of the account (chart, memory, skill, todo) registered on the in-process MCP server, which serves the `inprocess` entries of the manifest (default); an entry with a URL is served by that remote server. */
 export function brancherFamillesDuCompte(base: Base): void {
   const comptes = { idUtilisateur: (nom: string) => comptesMemoire().idUtilisateur(nom) };
   enregistrerFamillesEnProcessus([
@@ -428,7 +423,7 @@ export const inProcess: CoreModule = {
       if (serveurEnProcessus() !== null) return;
       creerServeurEnProcessus();
       brancherFamillesDuCompte(ctx.base);
-      ctx.cycle.alArret("serveur MCP en processus", async () => {
+      ctx.cycle.alArret("in-process MCP server", async () => {
         await serviceEnProcessus()?.fermer();
         oublierServeurEnProcessus();
       });

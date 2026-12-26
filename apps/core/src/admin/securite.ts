@@ -4,6 +4,7 @@ import { connect } from "node:net";
 
 import { estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import type { RestartReason } from "@elpis/contracts";
 import type { FastifyRequest } from "fastify";
 
 import { hotePourConfig } from "../ecoute";
@@ -96,13 +97,13 @@ export function caddyEcoute(port: number, hote = "127.0.0.1"): Promise<boolean> 
 }
 
 /** `_restart_app` : fenêtre de maintenance diffusée, redémarrage de main puis rechargement de ce process ; faux si main n'a pas accusé, ou sans cycle de vie (rien n'est diffusé). */
-export async function redemarrerApp(dep: DependancesRedemarrage, message: string): Promise<boolean> {
+export async function redemarrerApp(dep: DependancesRedemarrage, reason: RestartReason): Promise<boolean> {
   if (!dep.cycleVie) {
-    dep.journal.warn("[security/https] cycle de vie non branché : redémarrage à faire à la main");
+    dep.journal.warn("[security/https] life cycle not wired: restart the server by hand");
     return false;
   }
   try {
-    await dep.diffuser({ type: "restart", message, started_at: dep.maintenant() });
+    await dep.diffuser({ type: "restart", reason, started_at: dep.maintenant() });
   } catch (e) {
     dep.journal.warn(`[security/https] file broadcast failed: ${e instanceof Error ? e.message : String(e)}`);
   }

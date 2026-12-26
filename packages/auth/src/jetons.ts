@@ -113,13 +113,13 @@ export function validerDemandeOutils(
   const demandees = fams.map((f) => f.trim()).filter(Boolean);
   const refusees = demandees.filter((f) => !permises.includes(f));
   if (refusees.length)
-    throw new ErreurJeton(`Famille non autorisée : ${[...new Set(refusees)].sort().join(", ")}.`);
+    throw new ErreurJeton(`Family not allowed: ${[...new Set(refusees)].sort().join(", ")}.`);
   const retenues = permises.filter((f) => demandees.includes(f));
-  if (!retenues.length) throw new ErreurJeton("Cochez au moins une famille d'outils.");
+  if (!retenues.length) throw new ErreurJeton("Tick at least one tool family.");
   let d = jours === undefined ? 0 : typeof jours === "number" ? jours : integerFromText(jours);
-  if (d === undefined || !Number.isSafeInteger(d) || d < 0) throw new ErreurJeton("Durée invalide.");
+  if (d === undefined || !Number.isSafeInteger(d) || d < 0) throw new ErreurJeton("Invalid duration.");
   if (pol.max_days && (d === 0 || d > pol.max_days)) {
-    if (d > pol.max_days) throw new ErreurJeton(`Durée maximale : ${pol.max_days} jours.`);
+    if (d > pol.max_days) throw new ErreurJeton(`Maximum duration: ${pol.max_days} days.`);
     d = pol.max_days;
   }
   return [retenues, d ? t + d * 86400 : null];
@@ -145,7 +145,7 @@ export async function verifierQuota(x: Executeur, userId: number, pol: Politique
     [userId, TOKEN_KIND, t],
   );
   if (r && Number(r.n) >= pol.max_per_user) {
-    throw new ErreurJeton(`Nombre maximal de jetons atteint (${pol.max_per_user}). Révoquez-en un d'abord.`);
+    throw new ErreurJeton(`Maximum number of tokens reached (${pol.max_per_user}). Revoke one first.`);
   }
 }
 
@@ -158,13 +158,13 @@ export async function creerJeton(
   fams: readonly string[] = [],
   jours?: number | string,
 ): Promise<[string, Jeton]> {
-  if (type !== TOKEN_KIND) throw new ErreurJeton("Type de jeton inconnu.");
+  if (type !== TOKEN_KIND) throw new ErreurJeton("Unknown token type.");
   const pol = politique(dep.config());
-  if (!pol.tools_enabled) throw new ErreurJeton("Les jetons d'outils sont désactivés par l'administrateur.");
+  if (!pol.tools_enabled) throw new ErreurJeton("Tool tokens are turned off by the administrator.");
   const [retenues, expire] = validerDemandeOutils(fams, jours, pol, maintenant(dep));
   const jeton = TOKEN_PREFIX + tokenUrlsafe(30);
   const t = maintenant(dep);
-  const propre = nomPropre(nom, "outils");
+  const propre = nomPropre(nom, "tools");
   const id = await dep.base.ecriture(async (x) => {
     await verifierQuota(x, userId, pol, t);
     return x.insertId(
@@ -220,7 +220,7 @@ export async function resoudreJeton(
       [tokenDigest(tok)],
     );
   } catch (e) {
-    dep.avertir?.("[tokens] vérification impossible", e);
+    dep.avertir?.("[tokens] check impossible", e);
     return null;
   }
   if (!r) return null;
@@ -281,10 +281,9 @@ export async function regenererJeton(
       jours = Math.max(1, Math.round((ancien.expires_at - ancien.created_at) / 86400));
       if (pol.max_days) jours = Math.min(jours, pol.max_days);
     }
-    if (!pol.tools_enabled)
-      throw new ErreurJeton("Les jetons d'outils sont désactivés par l'administrateur.");
+    if (!pol.tools_enabled) throw new ErreurJeton("Tool tokens are turned off by the administrator.");
     const fams = ancien.families.filter((f) => pol.tools_families.includes(f));
-    if (!fams.length) throw new ErreurJeton("Aucune des familles de ce jeton n'est encore autorisée.");
+    if (!fams.length) throw new ErreurJeton("None of the families of this token is allowed any more.");
     await x.run("DELETE FROM tool_tokens WHERE id=? AND user_id=?", [id, userId]);
     return creerJeton(dep, userId, ancien.kind, ancien.name, fams, jours);
   });
@@ -314,6 +313,6 @@ export async function revoquerTousAcces(
     throw new AccessRevocationError(userId, tokens, e);
   }
   if (tokens || grants)
-    dep.informer?.(`[tokens] compte ${userId} : ${tokens} jeton(s) et ${grants} application(s) révoqués`);
+    dep.informer?.(`[tokens] account ${userId}: ${tokens} token(s) and ${grants} application(s) revoked`);
   return { tokens, grants };
 }

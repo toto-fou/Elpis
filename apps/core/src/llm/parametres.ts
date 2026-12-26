@@ -121,7 +121,7 @@ export function invalidateParamsCache(modelId?: string | null): void {
       ts.clear();
     }
     rawPropsShared.clear();
-    log.info("Cache global invalidé.");
+    log.info("Global cache invalidated.");
     return;
   }
   for (const [c, ts] of PAIRES) {
@@ -138,7 +138,7 @@ export function invalidateParamsCache(modelId?: string | null): void {
     const [k] = JSON.parse(cle) as [string, boolean];
     if (k === "" || k === modelId || k.endsWith("|" + modelId)) rawPropsShared.delete(cle);
   }
-  log.info(`Cache invalidé pour model_id=${modelId}`);
+  log.info(`Cache invalidated for model_id=${modelId}`);
 }
 
 /** Sampling values an engine reports: numbers only; any other form of a key reads as absent. */
@@ -226,13 +226,13 @@ export function sanitizeOverride(override: unknown): Dict {
   for (const [cle, valeur] of Object.entries(override)) {
     const forms = ALLOWED_SAMPLING_KEYS.has(cle) ? OVERRIDE_FORMS[cle] : undefined;
     if (forms === undefined) {
-      log.debug(`Clé ignorée dans override : ${cle}`);
+      log.debug(`Key ignored in override: ${cle}`);
       continue;
     }
     if (valeur === null || valeur === undefined) continue;
     const parsed = forms.safeParse(valeur);
     if (parsed.success) propre[cle] = parsed.data;
-    else log.debug(`Valeur invalide pour ${cle}`);
+    else log.debug(`Invalid value for ${cle}`);
   }
   return propre;
 }
@@ -250,8 +250,8 @@ export async function resolveSampling(
   let props = await getCachedProps(modelId);
   if (Object.keys(props).length === 0) {
     log.warn(
-      `/props indisponible pour ${modelId || "<default>"} — fallback hardcode. ` +
-        "Vérifier que /props?model=<id> renvoie bien default_generation_settings.params",
+      `/props unavailable for ${modelId || "<default>"}: hard-coded fallback. Check that ` +
+        "/props?model=<id> does return default_generation_settings.params",
     );
     props = { ...HARDCODED_FALLBACK };
   }
@@ -283,7 +283,7 @@ export async function getCachedProps(
     if (!hasFields(props)) props = await llamaGet("/props", 3.0);
   } else props = await llamaGet("/props", 3.0);
   if (!hasFields(props)) {
-    log.debug(`/props injoignable pour ${String(modelId)}`);
+    log.debug(`/props unreachable for ${String(modelId)}`);
     return {};
   }
   const extrait = extractSamplingFromProps(props);
@@ -291,8 +291,8 @@ export async function getCachedProps(
     setBounded(propsCache, cle, extrait);
     setBounded(propsCacheTs, cle, monotonic());
     log.info(
-      `Props cachés pour ${modelId || "<default>"} : ${Object.keys(extrait).length} paramètres — ` +
-        Object.keys(extrait).sort().join(", "),
+      `Props cached for ${modelId || "<default>"}: ${Object.keys(extrait).length} parameters, ` +
+        `${Object.keys(extrait).sort().join(", ")}`,
     );
   }
   return extrait;
@@ -333,7 +333,7 @@ export async function fetchRawProps(
   try {
     if (!currentEngine().profil.capacites.props) return {};
   } catch (e) {
-    log.debug(`_fetch_raw_props: moteur inconnu (${String(e)})`);
+    log.debug(`fetchRawProps: unknown engine (${String(e)})`);
     return {};
   }
   const cle = JSON.stringify([engineKey(modelId), autoload]);
@@ -390,7 +390,7 @@ export async function getThinkingSupport(
   if (Object.keys(brut).length === 0) return resultat;
   setBounded(thinkingCache, cle, resultat);
   setBounded(thinkingCacheTs, cle, monotonic());
-  log.info(`thinking support pour ${modelId || "<default>"} : ${resultat ? "True" : "False"}`);
+  log.info(`thinking support for ${modelId || "<default>"}: ${resultat ? "True" : "False"}`);
   return resultat;
 }
 
@@ -425,7 +425,8 @@ export async function getReasoningEffortValues(
   setBounded(reasoningEffortCache, cle, resultat);
   setBounded(reasoningEffortCacheTs, cle, monotonic());
   log.info(
-    `reasoning_effort pour ${modelId || "<default>"} : ${resultat.length > 0 ? `[${resultat.map((v) => `'${v}'`).join(", ")}]` : "non supporté"}`,
+    `reasoning_effort for ${modelId || "<default>"}: ` +
+      `${resultat.length > 0 ? `[${resultat.map((v) => `'${v}'`).join(", ")}]` : "unsupported"}`,
   );
   return resultat;
 }

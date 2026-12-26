@@ -34,7 +34,7 @@ Injected automatically, and only when the matching capability is active, by
 | `FRAGMENT_OFFICE_CHART.md` | content | `office` **and** `chart` | charts in Word and PowerPoint files through `!id` |
 | `FRAGMENT_MEMORY.md` | content | `memory` (`memory`/`session_search`) | long-term memory: what / where to save |
 
-The `<runtime_context>` (sandbox) blocks, `# Mémoire (instantané)`, the skills index and `AX memory`
+The `<runtime_context>` (sandbox) blocks, `# Memory (snapshot)`, the skills index and `AX memory`
 are also conditional and injected by the backend — do not copy them into a prompt.
 
 ---

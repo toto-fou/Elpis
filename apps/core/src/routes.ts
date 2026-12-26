@@ -45,9 +45,7 @@ function estRouteAdministration(chemin: string): boolean {
 export function verificationDuMode(mode: ModeApp): VerificationRoute<ModeApp, Acces> {
   return (famille, route) => {
     if (mode === "main" && estRouteAdministration(route.chemin)) {
-      throw new Error(
-        `route ${route.chemin} (${famille.nom}) : une route d'administration ne se monte pas dans main`,
-      );
+      throw new Error(`route ${route.chemin} (${famille.nom}): an admin route is never mounted in main`);
     }
   };
 }

@@ -9,7 +9,6 @@
     "filter_chat": "This chat",
     "filter_chat_title": "Open chat: {{title}}",
     "filter_chat_none": "No chat open",
-    "untitled_chat": "New chat",
     "image_gone": "Image not found or expired",
     "import": "Import",
     "import_title": "Add images from your computer (PNG, JPEG or WebP)",
@@ -139,7 +138,6 @@
     "region": "Image editing",
     "title": "Edit",
     "back": "Back to the gallery",
-    "undo": "Undo",
     "undo_hint": "Undo (Ctrl+Z)",
     "redo": "Redo",
     "redo_hint": "Redo (Ctrl+Shift+Z)",
@@ -211,7 +209,7 @@
       "mirror": "Mirrored",
       "flip": "Flipped",
       "straighten": "Straightened by {{degrees}}°",
-      "adjust": "Colours adjusted",
+      "adjust": "Colors adjusted",
       "resize": "Reduced to {{width}} × {{height}}"
     },
     "zone": {

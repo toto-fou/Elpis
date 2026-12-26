@@ -75,7 +75,7 @@ export function dateHttp(t: number): string {
   if (us >= 1_000_000) s += 1;
   else if (us < 0) s -= 1;
   if (!(s >= PREMIERE_SECONDE && s <= DERNIERE_SECONDE))
-    throw new RangeError(`date hors de l'an 1 à 9999 : ${t}`);
+    throw new RangeError(`date outside years 1 to 9999: ${t}`);
   const d = new Date(s * 1000);
   const deux = (n: number): string => String(n).padStart(2, "0");
   return (
@@ -106,10 +106,10 @@ export function relEditeur(racine: string, chemin: string): string {
 
 /** Exactly one entry from the agent's stat, otherwise failure; with `libelle` (`_stat_un`), refusal under that label, error entry included. */
 export async function statUn(agent: AgentLecture, rel: string, libelle?: string): Promise<StatEntry> {
-  const entrees = await parAgent(agent, libelle ?? "Lecture", (a) => a.stat([rel]));
+  const entrees = await parAgent(agent, libelle ?? "Read", (a) => a.stat([rel]));
   const e = entrees[0];
   if (entrees.length !== 1 || e === undefined)
-    throw new Error(`stat de l'agent : ${entrees.length} entrée(s) pour une demandée`);
+    throw new Error(`stat of the agent: ${entrees.length} entry(ies) for one asked`);
   if (libelle !== undefined && e.kind === "error")
     throw agentHttp(new AgentError(e.error || "io_error", ""), libelle);
   return e;
@@ -220,7 +220,7 @@ export async function reponseAgent(
           : Buffer.alloc(0);
     } catch (ex) {
       if (!estErreurAgent(ex)) throw ex;
-      if (ex.code !== "changed") throw agentHttp(ex, "Lecture");
+      if (ex.code !== "changed") throw agentHttp(ex, "Read");
       if (essai === 2) break;
       const reread = await statUn(agent, rel);
       if (reread.kind !== "file") throw new HttpError(404, "Not found");
@@ -235,5 +235,5 @@ export async function reponseAgent(
       .headers({ ...entetes, "content-type": typeAvecCharset(mediaType), ...completer(e) })
       .send(flux);
   }
-  throw new HttpError(503, "Fichier en cours de modification — réessayez.", { "retry-after": "1" });
+  throw new HttpError(503, "File being changed: try again.", { "retry-after": "1" });
 }

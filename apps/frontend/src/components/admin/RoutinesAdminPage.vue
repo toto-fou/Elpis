@@ -8,6 +8,7 @@ import { useAdminDomain } from "../../features/admin/domain";
 import { cronToText } from "../../features/routines/schedule";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
+import { categoryLabel } from "../../utils/tool-categories";
 import ConsoleNumberField from "./ConsoleNumberField.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 
@@ -188,7 +189,7 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
           @click="adm.toggleDeniedCategory(c.name)"
         >
           <i class="ph" :class="c.icon || 'ph-package'" aria-hidden="true"></i>
-          {{ c.label || c.name }}
+          {{ categoryLabel(c) }}
         </button>
         <p v-if="!adm.toolCategories.length" class="text-xs text-slate-500">
           {{ t("admin:routines.tools.none") }}

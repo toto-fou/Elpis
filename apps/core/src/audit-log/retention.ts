@@ -85,18 +85,19 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
   const echouer = (erreur: string): ResultatPurge => {
     res.statut = "error";
     res.erreur = erreur;
-    o.journal?.warn(`[audit] purge du journal de sécurité suspendue : ${erreur}`);
+    o.journal?.warn(`[audit] security log purge suspended: ${erreur}`);
     return res;
   };
   try {
     const dossier = o.dossier ?? auditWriteState().dossier;
     const lire = (): ReglagesJournalLus | null => o.reglages ?? reglagesStricts(dossier);
     const r = lire();
-    if (r === null) return echouer("config.json absent ou illisible");
-    if (r.invalide) return echouer("durée de conservation illisible dans security.audit");
+    if (r === null) return echouer("config.json missing or unreadable");
+    if (r.invalide) return echouer("retention period unreadable in security.audit");
     if (r.depuis_temoin)
       o.journal?.warn(
-        "[audit] security.audit absent de config.json : durée de conservation et centralisation reprises du témoin du dossier du journal.",
+        "[audit] security.audit missing from config.json: retention period and centralization taken from " +
+          "the witness in the log folder.",
       );
     else if (!o.reglages) {
       // Réglages lus dans config.json (même écrits à la main) : le témoin les suit, pour le jour où la section disparaîtrait.
@@ -148,7 +149,9 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
           rule: c.regle,
         });
         o.journal?.warn(
-          `[audit] purge du journal de sécurité suspendue : centralisation attendue mais ${c.agent === null ? "aucun agent syslog" : c.regle === null ? "aucune règle Elpis lisant ce dossier" : c.actif === false ? `${c.agent} arrêté` : `état de ${c.agent} inconnu`} ; ${eligibles.length} fichier(s) gardé(s).`,
+          "[audit] security log purge suspended: centralization expected but " +
+            `${c.agent === null ? "no syslog agent" : c.regle === null ? "no Elpis rule reading this folder" : c.actif === false ? `${c.agent} stopped` : `state of ${c.agent} unknown`}; ` +
+            `${eligibles.length} file(s) kept.`,
         );
         return res;
       }
@@ -163,7 +166,7 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
       );
     // Gel posé pendant la passe : relu juste avant d'écrire et de supprimer.
     const relu = lire();
-    if (relu === null || relu.invalide) return echouer("réglages devenus illisibles pendant la passe");
+    if (relu === null || relu.invalide) return echouer("settings became unreadable during the pass");
     if (relu.hold) {
       res.statut = "hold";
       systeme("audit.purge.skipped", { ...resume, reason: "hold", hold_reason: relu.hold_reason });
@@ -178,7 +181,7 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
       ...(centralisation ? { agent: centralisation.agent, rule: centralisation.regle } : {}),
     });
     // Sans trace écrite de la purge, rien n'est supprimé.
-    if (auditWriteState().echecs > echecsAvant) return echouer("audit.purge non écrit");
+    if (auditWriteState().echecs > echecsAvant) return echouer("audit.purge not written");
     const restes: string[] = [];
     for (const n of lot) {
       try {
@@ -191,11 +194,11 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
     }
     res.statut = restes.length ? "error" : "ok";
     if (restes.length) {
-      res.erreur = `${restes.length} fichier(s) non supprimé(s)`;
+      res.erreur = `${restes.length} file(s) not deleted`;
       systeme("audit.purge.failed", { files: restes.slice(0, LISTE_MAX), count: restes.length });
     }
     o.journal?.info(
-      `[audit] purge du journal de sécurité : ${res.supprimes} fichier(s) de plus de ${r.retention_days} jours supprimé(s).`,
+      `[audit] security log purge: ${res.supprimes} file(s) older than ${r.retention_days} days deleted.`,
     );
     return res;
   } catch (e) {

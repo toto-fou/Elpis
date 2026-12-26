@@ -45,7 +45,7 @@ async function main(argv: readonly string[]): Promise<number | null> {
   }
   if (argv.includes("--elpis-tools")) {
     process.stderr.write(
-      "elpis-tools est retiré : rien à servir (sudo ./elpis service install retire son unité).\n",
+      "elpis-tools is retired: nothing to serve (sudo ./elpis service install removes its unit).\n",
     );
     return 0;
   }
@@ -79,7 +79,7 @@ async function main(argv: readonly string[]): Promise<number | null> {
   reloadConfig();
   for (const w of tc.warnings) log.warn(w);
   if (!isBindAllowed(tc.host, Boolean(tc.token))) {
-    log.error(`REFUS : bind ${tc.host}:${tc.port} hors loopback sans jeton de service.`);
+    log.error(`REFUSED: bind ${tc.host}:${tc.port} outside loopback without a service token.`);
     return 2;
   }
   await ouvrirBaseHote(journal);
@@ -92,14 +92,14 @@ async function main(argv: readonly string[]): Promise<number | null> {
       cleRequise: auditKeyRequired(process.env),
     });
   } catch (e) {
-    log.warn({ err: e }, "[audit] configuration impossible : audit sans signature HMAC");
+    log.warn({ err: e }, "[audit] configuration failed: audit runs without HMAC signature");
   }
   startAudit();
   const cycle = new CycleDeVie(journal("cycle"));
   const composition = compose(tc, { journal: log, cycle });
-  cycle.alArret("service MCP", () => composition.close());
-  cycle.alArret("base de l'hôte", fermerBaseHote);
-  cycle.alArret("journal de sécurité", stopAudit);
+  cycle.alArret("MCP service", () => composition.close());
+  cycle.alArret("the host's database", fermerBaseHote);
+  cycle.alArret("security log", stopAudit);
   const app = await creerAppToolhost({
     tc,
     familles: composition.families,
@@ -110,12 +110,10 @@ async function main(argv: readonly string[]): Promise<number | null> {
   await app.listen({ host: tc.host, port: tc.port });
   const served = composition.native?.transports() ?? [];
   const mcp =
-    served.map((t) => (t === "http" ? "/mcp[/<famille>]" : "/sse[/<famille>]")).join(" + ") ||
-    "aucune famille";
+    served.map((t) => (t === "http" ? "/mcp[/<famille>]" : "/sse[/<famille>]")).join(" + ") || "no family";
   log.info(
-    `hôte d'outils : http://${tc.host}:${tc.port}  (MCP ${mcp}, familles ${tc.families.join(", ")}` +
-      `${composition.native ? ` dont natives ${composition.native.familles.map((f) => f.famille).join(", ")}` : ""}, ` +
-      `auth=${tc.token ? "bearer" : "aucune (loopback)"})`,
+    `tool host: http://${tc.host}:${tc.port}  (MCP ${mcp}, families ${tc.families.join(", ")}${composition.native ? ` of which native ${composition.native.familles.map((f) => f.famille).join(", ")}` : ""}, ` +
+      `auth=${tc.token ? "bearer" : "none (loopback)"})`,
   );
   let firstSignal: NodeJS.Signals | null = null;
   const exitCode = (succeeded: boolean): number =>
@@ -124,15 +122,15 @@ async function main(argv: readonly string[]): Promise<number | null> {
     // Pending burst summaries are written at the signal: a forced stop does not lose them.
     viderRafalesAudit();
     if (firstSignal !== null) {
-      log.warn(`${signal} reçu pendant l'arrêt : sortie immédiate`);
+      log.warn(`${signal} received during shutdown: exiting now`);
       process.exit(exitCode(false));
     }
     firstSignal = signal;
-    log.info(`${signal} reçu : arrêt gracieux (jusqu'à ${DELAI_ARRET_MS / 1000} s)`);
+    log.info(`${signal} received: graceful shutdown (up to ${DELAI_ARRET_MS / 1000} s)`);
     cycle.annoncerArret();
     const idleSweep = setInterval(() => app.server.closeIdleConnections(), 500);
     const forceTimer = setTimeout(() => {
-      log.warn("délai d'arrêt dépassé : connexions fermées de force");
+      log.warn("shutdown timeout exceeded: connections closed by force");
       app.server.closeAllConnections();
       setTimeout(() => {
         viderRafalesAudit();
@@ -145,11 +143,11 @@ async function main(argv: readonly string[]): Promise<number | null> {
       .then(() => {
         clearInterval(idleSweep);
         clearTimeout(forceTimer);
-        log.info("arrêt terminé");
+        log.info("shutdown complete");
         process.exit(exitCode(true));
       })
       .catch((e: unknown) => {
-        log.error({ err: e }, "arrêt en échec");
+        log.error({ err: e }, "shutdown failed");
         process.exit(exitCode(false));
       });
   };
@@ -164,6 +162,6 @@ main(process.argv.slice(2))
     if (code !== null) process.exit(code);
   })
   .catch((e: unknown) => {
-    journal("startup").fatal({ err: e }, "démarrage impossible");
+    journal("startup").fatal({ err: e }, "startup failed");
     process.exit(1);
   });

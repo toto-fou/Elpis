@@ -30,7 +30,7 @@ import {
   spillFile,
   spillOptions,
 } from "./budget";
-import { errorTextInEnglish } from "../english";
+import { failureText } from "../agent-errors";
 import { executerDetache } from "./jobs/detache";
 import { MAX_COMMANDE, shellJob } from "./jobs/outil";
 import type { AppuisJobs, PortRappelJobs } from "./jobs/outil";
@@ -313,7 +313,7 @@ export async function executeShell(
                 },
                 ctx,
                 a.jobs,
-              ).catch((e: unknown) => ({ repli: `sandbox_unavailable: ${errorTextInEnglish(e)}` }))
+              ).catch((e: unknown) => ({ repli: `sandbox_unavailable: ${failureText(e)}` }))
             : { repli: "not_available_here: shell_job is not available on this server (no job registry)." };
       if ("repli" in issue) repli = issue.repli;
       else {
@@ -344,7 +344,7 @@ export async function executeShell(
     } catch (e) {
       await wc?.fin();
       if (ctx.signal?.aborted) return { ...enveloppeAnnulee("execute_shell"), cmd: cmdEcho };
-      return errShell(`executor unavailable: ${errorTextInEnglish(e)}`, REDEMARRER, { cmd: cmdEcho });
+      return errShell(`executor unavailable: ${failureText(e)}`, REDEMARRER, { cmd: cmdEcho });
     }
     if (args.background) {
       const lignes = textOf(result["stdout"])
@@ -399,7 +399,7 @@ export async function executeShell(
     if (alerte) result["disk_warning"] = alerte;
     return result;
   } catch (e) {
-    return errShell(errorTextInEnglish(e));
+    return errShell(failureText(e));
   }
 }
 

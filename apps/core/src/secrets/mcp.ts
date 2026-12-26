@@ -63,13 +63,13 @@ export async function lireSecretMcp(
 ): Promise<SecretsServeur> {
   const l = await lireLigne(base, p, id);
   if (!duServeur(l, serveur) || l.state !== "active")
-    throw new SecretMcpIndisponible("missing", `secret ${id} absent du coffre ou d'un autre serveur`);
+    throw new SecretMcpIndisponible("missing", `secret ${id} not in the vault or belongs to another server`);
   const politique = readPolicy(l.policy_json);
   if (
     (contexte.routine === true && !politique.routines) ||
     (contexte.sousAgent === true && !politique.subagents)
   )
-    throw new SecretMcpIndisponible("refused", `secret ${l.name} refusé par sa politique`);
+    throw new SecretMcpIndisponible("refused", `secret ${l.name} refused by its policy`);
   const cle = `${Number(l.id)}:${Number(l.version)}:${l.kid}`;
   const deja = contexte.cache?.get(cle);
   if (deja !== undefined) return deja;
@@ -140,20 +140,18 @@ export function brancherCoffreMcpDuCore(): void {
 export function refusMcpEnHttp(e: unknown): HttpError | null {
   if (e instanceof SecretMcpIndisponible)
     return e.motif === "key_unavailable"
-      ? new HttpError(503, "Clé du coffre indisponible : secrets MCP inaccessibles (voir ./elpis doctor).")
+      ? new HttpError(503, "Vault key unavailable: MCP secrets are inaccessible (see ./elpis doctor).")
       : null;
   if (!(e instanceof ErreurSecret)) return null;
   if (e.code === "secret_key_unavailable")
-    return new HttpError(
-      503,
-      "Clé du coffre indisponible : secret MCP non enregistré (voir ./elpis doctor).",
-    );
+    return new HttpError(503, "Vault key unavailable: MCP secret not saved (see ./elpis doctor).");
   if (e.code === "secret_limit")
-    return new HttpError(409, "Trop de secrets dans le coffre : supprimez-en dans Paramètres › Secrets.");
+    return new HttpError(409, "Too many secrets in the vault: delete some in Settings › Secrets.");
   if (e.code === "secret_value_invalid")
     return new HttpError(
       422,
-      `Secrets du serveur MCP trop longs : ${VALEUR_SECRET_MAX} caractères au plus pour le jeton, les en-têtes et les variables réunis.`,
+      `MCP server secrets too long: ${VALEUR_SECRET_MAX} characters at most for the token, headers and ` +
+        "variables combined.",
     );
-  return new HttpError(e.statut, `Coffre : ${e.message}`);
+  return new HttpError(e.statut, `Vault: ${e.message}`);
 }

@@ -128,13 +128,14 @@ export async function reprendreIdentifiantsAx(
   const retirees = aEffacer.length;
   if (retirees > 0) {
     if (!(await effacer(base, aEffacer, verrou)))
-      journal.warn("[secrets] anciens identifiants AX : WAL occupé, fichier nettoyé à la prochaine passe");
+      journal.warn("[secrets] former AX credentials: WAL busy, file cleaned at the next pass");
     journal.info(
-      `[secrets] anciens identifiants AX repris dans le coffre : ${retirees} ligne(s) retirée(s) de la base de l'hôte, ${gardees} gardée(s)`,
+      `[secrets] former AX credentials moved to the vault: ${retirees} row(s) removed from the host's ` +
+        `database, ${gardees} kept`,
     );
   }
   if (ecartees.length)
-    journal.warn(`[secrets] identifiants AX non importés (retirés) : ${ecartees.slice(0, 20).join(", ")}`);
+    journal.warn(`[secrets] AX credentials not imported (removed): ${ecartees.slice(0, 20).join(", ")}`);
   return { retirees, gardees };
 }
 
@@ -153,9 +154,7 @@ export async function boucleRepriseAx(
     try {
       bilan = await reprendreIdentifiantsAx(b, rappel, journal, verrou);
     } catch (e) {
-      journal.warn(
-        `[secrets] reprise des identifiants AX impossible : ${e instanceof Error ? e.name : String(e)}`,
-      );
+      journal.warn(`[secrets] AX credentials could not be moved: ${e instanceof Error ? e.name : String(e)}`);
       bilan = { retirees: 0, gardees: 1 };
     }
     if (bilan.gardees === 0) return;

@@ -4,8 +4,10 @@ import { fixedText } from "@elpis/common";
 import { config } from "@elpis/config";
 import { castInt, localStrftime, utcStrftime } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
+import type { TextKey } from "@elpis/i18n";
 
 import { journal } from "../journal";
+import { t } from "../language";
 import { storedLabel } from "./figures-schema";
 import { heureLocale, zoneNommee } from "./fuseau";
 import type { Zone } from "./fuseau";
@@ -30,7 +32,7 @@ export function resolveTz(nom: string = config.METRICS_TIMEZONE): Fuseau {
     try {
       return { zone: zoneNommee(cle), decalageFixe: 0, nom: cle, serveur: false };
     } catch {
-      log.warn(`[metrics] fuseau ${JSON.stringify(cle)} inconnu — repli sur le serveur`);
+      log.warn(`[metrics] unknown time zone ${JSON.stringify(cle)} — falling back to the server zone`);
     }
   }
   const ici = heureLocale(Date.now() / 1000);
@@ -163,7 +165,7 @@ export async function aggregateSeries(
   try {
     lignes = await x.all(sql, [...parametresCle, ...(o.params ?? []), lo, hi]);
   } catch (e) {
-    log.debug({ err: e }, `[metrics] aggregate_series a échoué (${o.table})`);
+    log.debug({ err: e }, `[metrics] aggregate_series failed (${o.table})`);
     return sortie;
   }
   for (const l of lignes) {
@@ -198,7 +200,7 @@ export function toChart(
   data: Agregat,
   o: {
     kind?: "line" | "bar";
-    labelsMap?: Readonly<Record<string, string>>;
+    labelsMap?: Readonly<Record<string, TextKey>>;
     stacked?: boolean;
     roundTo?: number | null;
   } = {},
@@ -220,11 +222,8 @@ export function toChart(
     }
     const c = couleur(i);
     const etiquettes = o.labelsMap ?? {};
-    const parDefaut = serie !== "" ? storedLabel(serie, "") : "Total";
-    const label =
-      typeof serie === "string" && Object.hasOwn(etiquettes, serie)
-        ? (etiquettes[serie] as string)
-        : parDefaut;
+    const known = typeof serie === "string" && Object.hasOwn(etiquettes, serie) && etiquettes[serie];
+    const label = known ? t(known) : serie !== "" ? storedLabel(serie, "") : t("server:chart.total");
     const ds: Record<string, unknown> = { label, data: valeurs };
     if (kind === "bar") Object.assign(ds, { backgroundColor: `rgba(${c},0.75)`, borderRadius: 4 });
     else
@@ -242,7 +241,7 @@ export function toChart(
   });
   if (!datasets.length) {
     datasets.push({
-      label: "Total",
+      label: t("server:chart.total"),
       data: plan.keys.map(() => 0),
       borderColor: `rgb(${PALETTE[0]})`,
       backgroundColor: `rgba(${PALETTE[0]},0.12)`,

@@ -23,7 +23,7 @@ export interface BaseDeTest {
 }
 
 export function reglagesPgDeTest(schema: string): ReglagesPostgres {
-  if (!PG_DE_TEST) throw new Error("ELPIS_TEST_PG absent : PostgreSQL de test indisponible");
+  if (!PG_DE_TEST) throw new Error("ELPIS_TEST_PG missing: test PostgreSQL unavailable");
   const u = new URL(PG_DE_TEST);
   return {
     backend: "postgres",

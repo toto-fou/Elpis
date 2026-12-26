@@ -191,7 +191,7 @@ async function surIteration(r: RunEnfant, ev: Dict): Promise<void> {
   try {
     pointDeReprise(r);
   } catch (e) {
-    log.warn(`[task_tool] point de reprise de ${r.childId} non posé (${String(e)})`);
+    log.warn(`[task_tool] resume point of ${r.childId} not set (${String(e)})`);
   }
   const n = eventCount(ev["n"]);
   if (n > 0) r.iters.n = n;

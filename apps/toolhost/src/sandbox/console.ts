@@ -34,10 +34,9 @@ const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /** A line of `docker ps --format` JSON: only the container name is read, the rest is forwarded as it came. */
 const containerLineSchema = z.object({ name: z.string() });
 const DAEMON_HINT =
-  "Le daemon Docker n'est pas joignable. Vérifie :\n" +
-  "  • sudo systemctl status docker\n" +
-  "  • L'utilisateur de l'app a-t-il le droit (groupe docker) ?\n" +
-  "  • Le socket /var/run/docker.sock existe-t-il ?";
+  "The Docker daemon cannot be reached. Check:\n  • sudo systemctl status docker\n  • Is the " +
+  "application's user allowed to use it (docker group)?\n  • Does the socket /var/run/docker.sock " +
+  "exist?";
 const FORMAT_PS =
   '{"id":"{{.ID}}","name":"{{.Names}}","image":"{{.Image}}",' +
   '"state":"{{.State}}","status":"{{.Status}}","created":"{{.CreatedAt}}"}';
@@ -60,8 +59,8 @@ async function healthCheck(request: FastifyRequest, reply: FastifyReply): Promis
   if (r.timedOut)
     return jsonReply(reply, {
       daemon_ok: false,
-      error: "Timeout — le daemon Docker ne répond pas",
-      hint: "Vérifie : sudo systemctl status docker",
+      error: "Timeout: the Docker daemon does not answer",
+      hint: "Check: sudo systemctl status docker",
     });
   if (r.code !== 0)
     return jsonReply(reply, {
@@ -216,7 +215,7 @@ export async function stopIdleContainers(idleKillHours: number, now = Date.now()
     if (now - latest > threshold) {
       await callDocker(["stop", "-t", "5", name], dockerTimeouts.stop);
       stopped.push(name);
-      log.info(`[sandbox-gc] container stoppé (idle ${Math.trunc(now - latest)}s) : ${name}`);
+      log.info(`[sandbox-gc] container stopped (idle ${Math.trunc(now - latest)}s): ${name}`);
     }
   }
   return stopped;

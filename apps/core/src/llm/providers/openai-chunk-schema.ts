@@ -232,7 +232,7 @@ const SSE_ERROR_STATUS: Readonly<Record<string, number>> = {
   unavailable_error: 503,
 };
 
-const UNNAMED_ERROR = "erreur de flux";
+const UNNAMED_ERROR = "stream error";
 
 function statusOfCode(code: unknown): number {
   const n =

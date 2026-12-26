@@ -11,5 +11,5 @@ for (const [nom, schema] of Object.entries(schemasJson())) {
   writeFileSync(new URL(`${nom}.schema.json`, sortie), JSON.stringify(schema, null, 2) + "\n");
 }
 process.stdout.write(
-  `${Object.keys(schemasJson()).length} schémas JSON dans packages/contracts/dist/schemas\n`,
+  `${Object.keys(schemasJson()).length} JSON schemas in packages/contracts/dist/schemas\n`,
 );

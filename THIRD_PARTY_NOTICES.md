@@ -135,7 +135,7 @@ is redistributed in the offline package. better-sqlite3 is shipped beside it in
 `dist/node_modules/`, with its prebuilt binary for the target (it embeds
 SQLite, public domain). The WebAssembly codecs of libwebp 1.6.0 (BSD-3-Clause,
 with its patent grant), built from the signed source release by
-`deploy/codecs/webp/construire.sh` (pinned Emscripten, checksums in
+`deploy/codecs/webp/build.sh` (pinned Emscripten, checksums in
 `deploy/codecs/webp/SHA256SUMS`), are shipped in
 `dist/webp/`; they also embed what Emscripten compiles into them (its system
 libraries, MIT; musl, MIT; compiler-rt, Apache-2.0 WITH LLVM-exception;
@@ -145,7 +145,7 @@ in [`THIRD_PARTY_LICENSES/npm-core.txt`](THIRD_PARTY_LICENSES/npm-core.txt), als
 [`THIRD_PARTY_LICENSES/policy.json`](THIRD_PARTY_LICENSES/policy.json) (MIT, Apache-2.0, ISC, BSD-2-Clause,
 BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 
-<!-- npm-core : table écrite par `npm run licences`, ne pas modifier à la main -->
+<!-- npm-core: table written by `npm run licences`, do not edit by hand -->
 
 | Package | Version | License |
 |---|---|---|
@@ -267,7 +267,7 @@ license texts are in [`THIRD_PARTY_LICENSES/npm-toolhost.txt`](THIRD_PARTY_LICEN
 also shipped as `dist/LICENCES-TIERS.txt`, under the same license policy as
 the core bundle.
 
-<!-- npm-toolhost : table written by `npm run licences`, do not edit by hand -->
+<!-- npm-toolhost: table written by `npm run licences`, do not edit by hand -->
 
 | Package | Version | License |
 |---|---|---|
@@ -307,6 +307,7 @@ the core bundle.
 | fastq | 1.20.3 | ISC |
 | fflate | 0.8.4 | MIT |
 | find-my-way | 9.10.2 | MIT |
+| i18next | 27.2.12 | MIT |
 | inherits | 2.0.4 | ISC |
 | ipaddr.js | 2.5.0 | MIT |
 | is-unsafe | 2.0.4 | MIT |

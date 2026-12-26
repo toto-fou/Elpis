@@ -419,9 +419,9 @@ export class ServeurOutils {
     outils: readonly ToolDefinition[],
     ressources: readonly DefinitionRessource[],
   ): boolean {
-    if (!FAMILY_NAMES.includes(famille)) throw new Error(`famille d'outils inconnue : ${famille}`);
+    if (!FAMILY_NAMES.includes(famille)) throw new Error(`unknown tool family: ${famille}`);
     if (this.familles.has(famille)) return false;
-    for (const o of outils) if (this.outils.has(o.nom)) throw new Error(`outil déjà enregistré : ${o.nom}`);
+    for (const o of outils) if (this.outils.has(o.nom)) throw new Error(`tool already registered: ${o.nom}`);
     for (const o of outils) this.outils.set(o.nom, { ...o, famille });
     this.ressources.push(...ressources);
     this.familles.add(famille);
@@ -436,7 +436,7 @@ export class ServeurOutils {
     for (const n of nouveaux) this.eteints.add(n);
     const inconnus = [...voulus].filter((n) => !this.outils.has(n)).sort();
     if (inconnus.length > 0 && !this.avertiInconnus) {
-      log().warn(`tools.<nom>.enabled=false sur des outils inconnus : ${inconnus.join(", ")}`);
+      log().warn(`tools.<name>.enabled=false on unknown tools: ${inconnus.join(", ")}`);
       this.avertiInconnus = true;
     }
     return nouveaux.sort();

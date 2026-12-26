@@ -46,7 +46,7 @@ export function readSnapshotCounts(raw: unknown): { files: number; bytes: number
   return { files: files.success ? files.data : 0, bytes: bytes.success ? bytes.data : 0 };
 }
 
-/** The events of the creation stream that `creerSnapshot` reads back: the finished snapshot or the failure. */
+/** The events of the creation stream that `snapshotBeforeImport` reads back: the finished snapshot or the failure. */
 export const creationEventSchema = z.union([
   z.object({ event: z.literal("done"), snapshot: z.record(z.string(), z.unknown()) }),
   z.object({ event: z.literal("error"), message: z.string().nullish() }),

@@ -2,6 +2,8 @@
 /** packages/i18n/src/index.ts — entry point of @elpis/i18n: language registry, i18next options and typed keys, formats, pseudo-language, catalogue check. */
 export {
   DEFAULT_INSTANCE_LANGUAGE,
+  englishName,
+  regionalTag,
   findLanguage,
   INSTANCE_LANGUAGE_CODES,
   isLanguageCode,
@@ -13,9 +15,9 @@ export {
   resolveLanguage,
 } from "./languages";
 export type { Language, LanguageConfig, LanguageStatus } from "./languages";
-export { APP_NAMESPACES, I18N_OPTIONS, NAMESPACES } from "./namespaces";
+export { APP_NAMESPACES, CONSOLE_NAMESPACES, I18N_OPTIONS, NAMESPACES, PARAMETERS } from "./namespaces";
 export type { Namespace, TextKey, Translate } from "./namespaces";
-export { formatsFor } from "./format";
+export { formatsFor, formatsIn } from "./format";
 export type { DateInput, Formats } from "./format";
 export { PSEUDO_CLOSE, PSEUDO_OPEN, pseudoCatalogue, pseudoText } from "./pseudo";
 export { baseKey, checkCatalogues } from "./check";

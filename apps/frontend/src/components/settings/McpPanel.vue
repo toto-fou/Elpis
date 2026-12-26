@@ -5,6 +5,7 @@ import { useSlidePanel } from "../../features/common/slide-panel";
 import { useSettingsDomain } from "../../features/settings/domain";
 import { t } from "../../platform/i18n";
 import { reducedMotion } from "../../platform/motion";
+import { categoryLabel } from "../../utils/tool-categories";
 
 const settings = useSettingsDomain();
 const { hooks: hooks } = useSlidePanel(() => settings.showMcpPanel);
@@ -62,7 +63,7 @@ const { hooks: hooks } = useSlidePanel(() => settings.showMcpPanel);
                   >
                     <i class="ph text-sm" :class="cat.icon || 'ph-package'"></i>
                   </div>
-                  <span class="truncate">{{ cat.label || cat.name }}</span>
+                  <span class="truncate">{{ categoryLabel(cat) }}</span>
                 </span>
                 <span v-if="settings.catToolsCount(cat)" class="text-xs text-slate-400 shrink-0">{{
                   settings.catToolsCount(cat)

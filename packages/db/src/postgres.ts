@@ -64,7 +64,7 @@ function convertir(e: unknown): { erreur: unknown; rompue: boolean } {
   if (e instanceof pg.DatabaseError && typeof e.code === "string") {
     if (e.code.startsWith("28") || e.code.startsWith("3D")) {
       return {
-        erreur: new ErreurOperation(`connexion PostgreSQL impossible : ${e.message}`, e.code, { cause: e }),
+        erreur: new ErreurOperation(`PostgreSQL connection impossible: ${e.message}`, e.code, { cause: e }),
         rompue: true,
       };
     }
@@ -75,7 +75,7 @@ function convertir(e: unknown): { erreur: unknown; rompue: boolean } {
     return { erreur: new ErreurProgrammation(e.message, undefined, { cause: e }), rompue: false };
   }
   return {
-    erreur: new ErreurOperation(`connexion PostgreSQL perdue : ${e.message}`, undefined, { cause: e }),
+    erreur: new ErreurOperation(`PostgreSQL connection lost: ${e.message}`, undefined, { cause: e }),
     rompue: true,
   };
 }
@@ -109,7 +109,7 @@ class SessionPg implements Session {
   async executer(sql: string, params: Parametres, mode: Mode): Promise<unknown> {
     const vals = adapterParametres(params, true);
     if (!vals.length && splitStatements(sql).length > 1) {
-      throw new ErreurProgrammation("une seule instruction à la fois (utiliser exec pour un script)");
+      throw new ErreurProgrammation("one statement at a time (use exec for a script)");
     }
     const ajoutId = mode === "id" && !/\breturning\b/iu.test(sql);
     const r = await this.requete(ajoutId ? `${sql.trimEnd().replace(/;$/u, "")} RETURNING id` : sql, vals);
@@ -129,7 +129,7 @@ class SessionPg implements Session {
   async valider(): Promise<void> {
     const r = await this.requete("COMMIT", []);
     if (r.command === "ROLLBACK") {
-      throw new ErreurOperation("transaction avortée par une erreur antérieure : annulée par le serveur");
+      throw new ErreurOperation("transaction aborted by an earlier error: canceled by the server");
     }
   }
 
@@ -154,7 +154,7 @@ export class BasePostgres extends BaseCommune {
     const delai = reglages.timeout ?? 60;
     super(delai * 1000, garde);
     if (reglages.schema && !NOM_SCHEMA.test(reglages.schema)) {
-      throw new ErreurProgrammation(`nom de schéma invalide : ${reglages.schema}`);
+      throw new ErreurProgrammation(`invalid schema name: ${reglages.schema}`);
     }
     this.reglages = reglages;
     this.max = Math.max(1, reglages.poolMax ?? 8);
@@ -218,7 +218,7 @@ export class BasePostgres extends BaseCommune {
         this.pool.totalCount >= this.max
       ) {
         throw new ErreurOperation(
-          `database is locked: pool de connexions épuisé (${this.max} en usage depuis ${this.attentePoolS.toFixed(0)} s)`,
+          `database is locked: connection pool exhausted (${this.max} in use for ${this.attentePoolS.toFixed(0)} s)`,
           undefined,
           { cause: e },
         );

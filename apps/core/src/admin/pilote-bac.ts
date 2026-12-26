@@ -76,7 +76,7 @@ export async function appelerHote(
       warnThrottled("[admin] tool host error reply is not JSON", e);
     }
     const raison = detail ? detail : `HTTP ${r.statusCode}`;
-    throw new ErreurHote(`hôte d'outils ${hote.id} : ${raison}`, r.statusCode, detail ?? "");
+    throw new ErreurHote(`tool host ${hote.id}: ${raison}`, r.statusCode, detail ?? "");
   } finally {
     await client.aclose();
   }
@@ -88,7 +88,7 @@ export async function purgerCompteSurHotes(uid: number, username: string): Promi
   try {
     declares = [...lireHotes().hotes].map(([id, spec]) => [id, hostFromSpec(id, spec)]);
   } catch (e) {
-    return [`manifeste des hôtes illisible : ${e instanceof Error ? e.message : String(e)}`];
+    return [`tool host manifest unreadable: ${e instanceof Error ? e.message : String(e)}`];
   }
   const essais = declares.map(async ([id, hote]): Promise<string | null> => {
     if (hote === null || !hote.token) return null;
@@ -100,7 +100,7 @@ export async function purgerCompteSurHotes(uid: number, username: string): Promi
       return null;
     } catch (e) {
       const raison = e instanceof Error ? e.message : String(e);
-      return raison.startsWith(`hôte d'outils ${id} `) ? raison : `hôte d'outils ${id} : ${raison}`;
+      return raison.startsWith(`tool host ${id}:`) ? raison : `tool host ${id}: ${raison}`;
     }
   });
   return (await Promise.all(essais)).filter((m): m is string => m !== null);
@@ -140,7 +140,7 @@ export function piloteBac(): PortBac {
     },
     async purgerTravail(uid, username, _travail, horodatage) {
       const hote = await hoteDeCetteMachine();
-      if (hote === null) throw new Error("aucun hôte d'outils déclaré");
+      if (hote === null) throw new Error("no tool host declared");
       await appelerHote(hote, uid, username, "POST", "/api/internal/sandbox/purge-work", {
         tolererSuspension: true,
         json: { stamp: horodatage },
@@ -148,7 +148,7 @@ export function piloteBac(): PortBac {
     },
     async detruireConteneur(uid, username) {
       const hote = await hoteDuCompte(uid);
-      if (hote === null) throw new Error("aucun hôte d'outils déclaré");
+      if (hote === null) throw new Error("no tool host declared");
       await appelerHote(hote, uid, username, "POST", "/api/internal/sandboxes/destroy", {
         tolererSuspension: true,
       });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/hierarchie.ts — treemap, sunburst et arbre (port de _chart/compile_echarts.py). */
+import { t } from "../../../language";
 import { entier, flottant, item, sommeTermes } from "../numerics";
 import type { Terme } from "../numerics";
 
@@ -7,7 +8,7 @@ import { num } from "../normalise";
 import { cellText, estDictOuLigne, fold, lg, paires } from "../readers";
 import { byName, dims, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
-import { base, fr, ou0 } from "./commun";
+import { amount, base, ou0 } from "./commun";
 import type { Opt } from "./commun";
 import type { Column } from "../normalise";
 
@@ -232,14 +233,16 @@ export function cTreemap(spec: Spec): [Opt, string] {
   o["tooltip"] = { trigger: "item" };
   return [
     o,
-    `${spec.kind} · ${nodes.length} groups · ${profondeur} level(s) · total ${fr(total.v, spec.opts.unit)}`,
+    `${spec.kind} · ${nodes.length} groups · ${profondeur} level(s) · total ${amount(total.v, spec.opts.unit)}`,
   ];
 }
 
 export function cTree(spec: Spec): [Opt, string] {
   const [nodes, profondeur] = treeFromRows(spec);
   const root: Noeud =
-    nodes.length === 1 ? item(nodes, 0) : { name: spec.opts.title || "Racine", children: nodes };
+    nodes.length === 1
+      ? item(nodes, 0)
+      : { name: spec.opts.title || t("server:chart.root"), children: nodes };
   const count = (n: Noeud): number => 1 + (n.children ?? []).reduce((acc, c) => acc + count(c), 0);
   const n = count(root);
   const o = base(spec);

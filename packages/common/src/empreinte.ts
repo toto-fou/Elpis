@@ -41,19 +41,19 @@ export function verifierEmpreinteBundle(
       sources?: unknown;
     };
   } catch (e) {
-    ecrire(`construction.json illisible : ${message(e)}`);
+    ecrire(`construction.json unreadable: ${message(e)}`);
     return 1;
   }
   const { empreinte: attendue, sources } = construction;
   if (!Array.isArray(sources) || !sources.every((s) => typeof s === "string")) {
-    ecrire("construction.json sans liste de sources : bundle à reconstruire");
+    ecrire("construction.json without a list of sources: bundle to build again");
     return 1;
   }
   const actuelle = empreinteSources(process.env["ELPIS_RACINE"] || racineParDefaut, sources);
   if (actuelle === attendue) {
-    ecrire(`à jour des sources (${actuelle.slice(0, 12)})`);
+    ecrire(`up to date with the sources (${actuelle.slice(0, 12)})`);
     return 0;
   }
-  ecrire(`construit pour d'autres sources (${String(attendue).slice(0, 12)} ≠ ${actuelle.slice(0, 12)})`);
+  ecrire(`built for other sources (${String(attendue).slice(0, 12)} ≠ ${actuelle.slice(0, 12)})`);
   return 1;
 }

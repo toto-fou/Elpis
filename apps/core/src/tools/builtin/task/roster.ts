@@ -3,7 +3,6 @@
 import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { CustomAgentsError } from "../../../erreur-bilingue";
 import { journal } from "../../../journal";
 import {
   TASK_MAX_ITERS_CUSTOM,
@@ -39,6 +38,11 @@ import { modeReflexionLu, MODES_REFLEXION, reglagesAgents } from "./reglages";
 import type { ModeReflexion, ReglagesAgents } from "./reglages";
 
 const log = journal("outils.taches-agents");
+
+/** Refused list of custom agents: the sentence shown by the Agents page and given to the model. */
+export class CustomAgentsError extends Error {
+  override name = "CustomAgentsError";
+}
 
 const DENY_BASE = ["task", "todowrite", "ask_user", "routine_save", "agent_save"];
 
@@ -151,74 +155,50 @@ function storedPrompts(stored: unknown): Set<string> {
 /** Canonical `custom_agents` list for PUT /api/settings (`ValueError` on typed faults); the prompt cap applies to new or edited prompts, not to one identical to a `stored` prompt. */
 export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
   if (raw === null || raw === undefined) return [];
-  if (!Array.isArray(raw))
-    throw new CustomAgentsError("custom_agents doit être une liste.", "custom_agents must be a list.");
+  if (!Array.isArray(raw)) throw new CustomAgentsError("custom_agents must be a list.");
   const entrees = raw as unknown[];
   if (entrees.length > CUSTOM_AGENTS_MAX)
-    throw new CustomAgentsError(
-      `custom_agents : maximum ${CUSTOM_AGENTS_MAX} agents.`,
-      `custom_agents: at most ${CUSTOM_AGENTS_MAX} agents.`,
-    );
+    throw new CustomAgentsError(`custom_agents: at most ${CUSTOM_AGENTS_MAX} agents.`);
   const sortie: Dict[] = [];
   const vus = new Set<string>();
   const dejaStockes = storedPrompts(stored);
   const demandes = new Set(entrees.filter(estDict).map((e) => nomDe(e["name"])));
   entrees.forEach((entry, idx) => {
     const i = idx + 1;
-    if (!estDict(entry))
-      throw new CustomAgentsError(
-        `agent ${i} : entrée invalide (objet attendu).`,
-        `agent ${i}: invalid entry (object expected).`,
-      );
+    if (!estDict(entry)) throw new CustomAgentsError(`agent ${i}: invalid entry (object expected).`);
     const e = entry as Dict;
     let name = nomDe(e["name"]);
     if (!AGENT_NAME_RE.test(name))
       throw new CustomAgentsError(
-        `agent ${i} : nom invalide « ${name} » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique).`,
         `agent ${i}: invalid name "${name}" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric).`,
       );
     if (RESERVED_AGENT_NAMES.has(name)) {
       const renomme = freeAgentName(name, new Set([...vus, ...demandes]));
       log.warn(
-        `[task_tool] agent custom « ${name} » renommé en « ${renomme} » (nom devenu réservé par le casting intégré)`,
+        `[task_tool] custom agent '${name}' renamed '${renomme}' (its name is now reserved by the built-in cast)`,
       );
       name = renomme;
     }
-    if (vus.has(name))
-      throw new CustomAgentsError(
-        `agent ${i} : nom « ${name} » en double.`,
-        `agent ${i}: duplicate name "${name}".`,
-      );
+    if (vus.has(name)) throw new CustomAgentsError(`agent ${i}: duplicate name "${name}".`);
     vus.add(name);
     const surcharge = AGENTS.has(name);
     const prompt = textOf(e["prompt"]).trim();
-    if (!prompt && !surcharge)
-      throw new CustomAgentsError(
-        `agent ${i} (${name}) : prompt système requis.`,
-        `agent ${i} (${name}): system prompt required.`,
-      );
+    if (!prompt && !surcharge) throw new CustomAgentsError(`agent ${i} (${name}): system prompt required.`);
     if (prompt.length > CUSTOM_PROMPT_MAX && !dejaStockes.has(prompt))
       throw new CustomAgentsError(
-        `agent ${i} (${name}) : prompt trop long (${prompt.length} > ${CUSTOM_PROMPT_MAX} caractères).`,
         `agent ${i} (${name}): prompt too long (${prompt.length} > ${CUSTOM_PROMPT_MAX} characters).`,
       );
     const catsBrut = e["tool_categories"] ?? [];
     if (!Array.isArray(catsBrut))
-      throw new CustomAgentsError(
-        `agent ${i} (${name}) : tool_categories doit être une liste.`,
-        `agent ${i} (${name}): tool_categories must be a list.`,
-      );
+      throw new CustomAgentsError(`agent ${i} (${name}): tool_categories must be a list.`);
     if ((catsBrut as unknown[]).length > CUSTOM_CATS_MAX)
-      throw new CustomAgentsError(
-        `agent ${i} (${name}) : maximum ${CUSTOM_CATS_MAX} catégories.`,
-        `agent ${i} (${name}): at most ${CUSTOM_CATS_MAX} categories.`,
-      );
+      throw new CustomAgentsError(`agent ${i} (${name}): at most ${CUSTOM_CATS_MAX} categories.`);
     let cats: string[] = [];
     for (const c of catsBrut as unknown[]) {
       const slug = nomDe(c);
       if (!CAT_SLUG_RE.test(slug)) {
         log.warn(
-          `[task_tool] agent « ${name} » : catégorie invalide ${typeof c === "string" ? `« ${c} »` : `(${typeof c})`} ignorée`,
+          `[task_tool] agent '${name}': invalid category ${typeof c === "string" ? `'${c}'` : `(${typeof c})`} ignored`,
         );
         continue;
       }
@@ -226,26 +206,19 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
     }
     const mcpBrut = e["mcp_server_ids"] ?? [];
     if (!Array.isArray(mcpBrut))
-      throw new CustomAgentsError(
-        `agent ${i} (${name}) : mcp_server_ids doit être une liste.`,
-        `agent ${i} (${name}): mcp_server_ids must be a list.`,
-      );
+      throw new CustomAgentsError(`agent ${i} (${name}): mcp_server_ids must be a list.`);
     if ((mcpBrut as unknown[]).length > CUSTOM_MCP_MAX)
-      throw new CustomAgentsError(
-        `agent ${i} (${name}) : maximum ${CUSTOM_MCP_MAX} serveurs MCP.`,
-        `agent ${i} (${name}): at most ${CUSTOM_MCP_MAX} MCP servers.`,
-      );
+      throw new CustomAgentsError(`agent ${i} (${name}): at most ${CUSTOM_MCP_MAX} MCP servers.`);
     const mcpIds: string[] = [];
     for (const s of mcpBrut as unknown[]) {
       const sid = serverIdOf(s);
       if (sid === undefined)
         throw new CustomAgentsError(
-          `agent ${i} (${name}) : mcp_server_ids : identifiant de serveur MCP illisible (texte ou nombre entier attendu).`,
           `agent ${i} (${name}): mcp_server_ids: unreadable MCP server id (text or a whole number expected).`,
         );
       if (sid === null) {
         log.warn(
-          `[task_tool] agent « ${name} » : id de serveur MCP invalide ${typeof s === "string" ? `« ${s} »` : `(${typeof s})`} ignoré`,
+          `[task_tool] agent '${name}': invalid MCP server id ${typeof s === "string" ? `'${s}'` : `(${typeof s})`} ignored`,
         );
         continue;
       }
@@ -264,24 +237,17 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
     if (e["enabled"] === false) canon["enabled"] = false;
     const ro = e["read_only"];
     if (ro !== undefined && ro !== null && typeof ro !== "boolean")
-      throw new CustomAgentsError(
-        `agent ${i} (${name}) : read_only doit être un booléen.`,
-        `agent ${i} (${name}): read_only must be a boolean.`,
-      );
+      throw new CustomAgentsError(`agent ${i} (${name}): read_only must be a boolean.`);
     if (typeof ro === "boolean") canon["read_only"] = ro;
     const th = e["thinking"];
     if (th !== undefined && th !== null && modeReflexionLu(th) === null)
       throw new CustomAgentsError(
-        `agent ${i} (${name}) : thinking doit valoir ${MODES_REFLEXION.join(", ")}.`,
         `agent ${i} (${name}): thinking must be one of ${MODES_REFLEXION.join(", ")}.`,
       );
     if (th !== undefined && th !== null) canon["thinking"] = th;
     const ub = e["user_browser_session"];
     if (ub !== undefined && ub !== null && typeof ub !== "boolean")
-      throw new CustomAgentsError(
-        `agent ${i} (${name}) : user_browser_session doit être un booléen.`,
-        `agent ${i} (${name}): user_browser_session must be a boolean.`,
-      );
+      throw new CustomAgentsError(`agent ${i} (${name}): user_browser_session must be a boolean.`);
     if (ub === true) canon["user_browser_session"] = true;
     if (
       surcharge &&
@@ -305,7 +271,7 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
 function specsFromCustom(agents: readonly StoredCustomAgent[]): Map<string, AgentSpec> {
   const sortie = new Map<string, AgentSpec>();
   const demandes = new Set(agents.map((e) => nomDe(e.name)));
-  const ignore = (reason: string): void => log.warn(`[task_tool] agent custom ignoré : ${reason}`);
+  const ignore = (reason: string): void => log.warn(`[task_tool] custom agent ignored: ${reason}`);
   for (const entry of agents) {
     let name = nomDe(entry.name);
     if (AGENTS.has(name)) continue;
@@ -314,11 +280,11 @@ function specsFromCustom(agents: readonly StoredCustomAgent[]): Map<string, Agen
       name = freeAgentName(name, new Set([...sortie.keys(), ...demandes]));
     const prompt = entry.prompt.trim();
     if (!AGENT_NAME_RE.test(name) || RESERVED_AGENT_NAMES.has(name) || sortie.has(name)) {
-      ignore(`nom invalide/réservé/dupliqué : '${name}'`);
+      ignore(`invalid, reserved or duplicate name: '${name}'`);
       continue;
     }
     if (!prompt) {
-      ignore(`prompt vide : '${name}'`);
+      ignore(`empty prompt: '${name}'`);
       continue;
     }
     let cats = catsOf(entry.tool_categories);

@@ -56,9 +56,10 @@ interface AdminSecurityDependencies {
 }
 
 const SESSIONS_REVOKED_GRANTS_KEPT =
-  "Sessions révoquées, mais les applications autorisées du compte n'ont pas pu l'être : réessayez.";
+  "Sessions revoked, but the account's authorized apps could not be: try again.";
 const LOCAL_LISTEN_REFUSAL =
-  "Passer en écoute locale depuis le réseau vous couperait l'accès : faites-le depuis le serveur (http://127.0.0.1:8002/admin) ou ./elpis configure --listen local.";
+  "Switching to local listening from the network would cut off your access: do it from the server " +
+  "(http://127.0.0.1:8002/admin) or with ./elpis configure --listen local.";
 /** `ELPIS_COMPTES` set by the systemd units (separate accounts, chosen or fallback single account), `null` outside units or if unknown. */
 function accountMode(): string | null {
   const mode = (process.env["ELPIS_COMPTES"] ?? "").trim();
@@ -93,7 +94,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
     try {
       await deps.revoquer(uid);
     } catch (e) {
-      deps.journal.error({ err: e }, "[security] publication session_revoked échouée");
+      deps.journal.error({ err: e }, "[security] session_revoked publish failed");
     }
   }
 
@@ -153,14 +154,15 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
     const t = now();
     try {
       const u = await ligneUtilisateur(base, target);
-      if (!u) throw new HttpError(404, "Utilisateur introuvable");
+      if (!u) throw new HttpError(404, "User not found");
       await leverMinSession(base, target, t);
       await publishRevocation(target);
       const cut = await revokeAccountAccess(auth, target);
       const tokens = cut.revoked ? cut.tokens : cut.failure.tokens;
       const grants = cut.revoked ? cut.grants : null;
       deps.journal.warn(
-        `[security] per-user session revocation: uid=${target} revoked by uid=${operator} (jetons=${String(tokens)}, oauth=${String(grants)})`,
+        `[security] per-user session revocation: uid=${target} revoked by uid=${operator} (tokens=${String(tokens)}, ` +
+          `oauth=${String(grants)})`,
       );
       auditer(req, "admin.security.sessions.revoke_user", {
         target_user_id: target,
@@ -176,7 +178,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
     } catch (e) {
       if (e instanceof HttpError) throw e;
       deps.journal.error({ err: e }, "revoke-user failed");
-      throw new HttpError(500, "Échec de la révocation");
+      throw new HttpError(500, "Revocation failed");
     }
   }
 
@@ -212,7 +214,8 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
       if (closed.length)
         throw new HttpError(
           409,
-          `Caddy n'écoute pas sur le(s) port(s) ${closed.map((p) => `:${p}`).join(", ")} — installez/démarrez le reverse proxy (deploy/caddy/install_caddy.sh) avant d'activer le HTTPS.`,
+          `Caddy is not listening on port(s) ${closed.map((p) => `:${p}`).join(", ")} — install/start the ` +
+            "reverse proxy (deploy/caddy/install_caddy.sh) before enabling HTTPS.",
         );
     }
     const host = await sousVerrouConfigJson(() => {
@@ -221,7 +224,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
       if (!active && [...auth.providers, ...auth.invalides].some((p) => p.enabled))
         throw new HttpError(
           409,
-          "Désactivez d'abord les fournisseurs SSO OpenID Connect : sans https, les mots de passe circuleraient en clair.",
+          "Disable the OpenID Connect SSO providers first: without https, passwords would travel in clear text.",
         );
       const sec = sectionDict(cfg, "security");
       const https = sectionDict(sec, "https");
@@ -241,10 +244,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
       `[security] HTTPS mode ${active ? "ENABLED" : "DISABLED"} by uid=${operator} (binds ${host}, cookie https_only=${active ? "True" : "False"})`,
     );
     auditer(req, "admin.security.https", { before: previous, after: active });
-    const ok = await redemarrerApp(
-      restart,
-      `Le serveur redémarre pour changer de mode d'accès (${active ? "HTTPS" : "HTTP direct"}). Reconnexion automatique...`,
-    );
+    const ok = await redemarrerApp(restart, active ? "https_on" : "https_off");
     return { ok, enabled: active, urls: urlsHttps(hotePublicDe(req), active, ports), main_restarted: ok };
   }
 
@@ -257,7 +257,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
       const sec = sectionDict(cfg, "security");
       previous = modeEcoute(cfg);
       if (configFileOf(cfg).security.https.enabled !== false)
-        throw new HttpError(409, "HTTPS actif : l'application écoute déjà en local derrière Caddy.");
+        throw new HttpError(409, "HTTPS is on: the application already listens locally behind Caddy.");
       if (listen === "local" && !isLocalClient(req)) throw new HttpError(409, LOCAL_LISTEN_REFUSAL);
       sec["listen"] = listen;
       writeConfigJson(cfg);
@@ -265,10 +265,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
     });
     deps.journal.warn(`[security] listen=${listen} by uid=${operator} (binds ${host})`);
     auditer(req, "admin.security.listen", { before: previous, after: listen });
-    const ok = await redemarrerApp(
-      restart,
-      `Le serveur redémarre pour changer d'écoute (${listen === "lan" ? "réseau local" : "ce serveur seulement"}). Reconnexion automatique...`,
-    );
+    const ok = await redemarrerApp(restart, listen === "lan" ? "listen_lan" : "listen_local");
     return { ok, listen, main_restarted: ok };
   }
 

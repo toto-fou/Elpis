@@ -36,7 +36,7 @@ export async function serveStdio(tc: ToolhostConfig, o: StdioOptions): Promise<n
   const natives = famillesNativesActives(tc, factories, o.journal);
   avertirFamillesIgnorees(tc, natives, o.journal);
   if (natives.length === 0) {
-    o.journal.error("stdio : aucune des familles demandées n'est servie (--families <famille>)");
+    o.journal.error("stdio: none of the requested families is served (--families <family>)");
     return 2;
   }
   tc.transport = "stdio";

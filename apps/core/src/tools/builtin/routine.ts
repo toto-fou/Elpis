@@ -9,7 +9,6 @@ import type { RoutineBody } from "@elpis/contracts";
 
 import { BUILTIN_KEY, canUseEngine } from "../../llm/acces-moteurs";
 import { getToolCategoriesDict } from "../categories";
-import { texteModele } from "../../erreur-bilingue";
 import { NOT_ALLOWED, routinesAllowed } from "../../routines/policy";
 import { createRoutine } from "../../routines/store";
 import { buildRoutineFields } from "../../routines/validation";
@@ -39,9 +38,9 @@ export function definitionOutilRoutine(): Dict {
         '"30 8 * * 1" = every Monday at 08:30; "0 7 * * *" = every day at 07:00.\n\n' +
         "task_prompt is what the routine receives each time it runs. It must be\n" +
         "SELF-CONTAINED: the run has no conversation and cannot ask the user anything.\n\n" +
-        'Example:\n    routine_save(\n        name="Veille hebdo",\n' +
+        'Example:\n    routine_save(\n        name="Weekly watch",\n' +
         '        task_prompt="Search the web for news about X and write a 10-line summary ...",\n' +
-        '        cron_expr="0 8 * * 1",\n        skills=["veille-web"],\n' +
+        '        cron_expr="0 8 * * 1",\n        skills=["web-watch"],\n' +
         '        tool_categories=["browser"],\n        notify_on="all")',
       parameters: {
         type: "object",
@@ -95,7 +94,7 @@ export function categoriesRoutine(): string[] {
 /** Serveur local filtré par catégories, même forme que `construireServeursMcp` du formulaire. */
 function serveursLocaux(cats: string[]): Dict[] {
   if (!cats.length) return [];
-  return [{ type: "stdio", name: "Outils Locaux", command: BUILTIN_SENTINEL, filter_categories: cats }];
+  return [{ type: "stdio", name: "Local tools", command: BUILTIN_SENTINEL, filter_categories: cats }];
 }
 
 /** Catégories demandées, dédupliquées ; une inconnue lève une 400 qui liste les valeurs valides. */
@@ -166,7 +165,7 @@ async function routineSave(base: Base, uid: number, decoded: Dict): Promise<Dict
       note,
     });
   } catch (e) {
-    if (e instanceof HttpError) return err("invalid_argument", texteModele(e), { retryable: true });
+    if (e instanceof HttpError) return err("invalid_argument", e.message, { retryable: true });
     throw e;
   }
 }

@@ -282,7 +282,7 @@ export async function executeToolBatch(
               await relayerJournal(o.onEvent, nom, p.call_id, params);
             } catch (e) {
               if (estErreurAnnulation(e)) throw e;
-              log.debug(`[tool_log emit] échec : ${String(e)}`);
+              log.debug(`[tool_log emit] failure: ${String(e)}`);
             }
           },
         }
@@ -306,7 +306,7 @@ export async function executeToolBatch(
     if (annulationReelle(signalLot)) {
       borne.rendre();
       if (!instantaneDuLot) await instantane();
-      throw new CancelledError("User cancelled");
+      throw new CancelledError("User canceled");
     }
     if (o.avantOutil) {
       try {
@@ -423,14 +423,14 @@ export async function executeToolBatch(
       const taches = items.map(([k, p]) =>
         execOne(k, p, signalLot).catch((e: unknown) => {
           if (premier === undefined) premier = e;
-          arret.abort(new CancelledError("lot interrompu"));
+          arret.abort(new CancelledError("batch interrupted"));
         }),
       );
       await Promise.all(taches);
       if (premier === undefined) return;
       if (annulationReelle() || arretAvantOutil !== null) {
         await instantane();
-        throw enErreur(arretAvantOutil ?? new CancelledError("User cancelled"));
+        throw enErreur(arretAvantOutil ?? new CancelledError("User canceled"));
       }
       throw enErreur(premier);
     } finally {
@@ -447,7 +447,7 @@ export async function executeToolBatch(
       let j = i;
       while (j < n && meme(j)) j++;
       log.info(
-        `[execute_tool_batch] Iter ${o.iteration} : ${j - i} appels ${nomI} en parallèle (au plus ${limite(nomI)} à la fois)`,
+        `[execute_tool_batch] Iter ${o.iteration}: ${j - i} ${nomI} calls in parallel (at most ${limite(nomI)} at a time)`,
       );
       const items: [number, PreparedCall][] = [];
       for (let k = i; k < j; k++) items.push([k, prepared[k]!]);
@@ -465,7 +465,7 @@ export async function executeToolBatch(
     if (j - i === 1) await execOne(i, prepared[i]!);
     else {
       log.info(
-        `[execute_tool_batch] Iter ${o.iteration} : batch parallèle de ${j - i} tools (parallelism=${parallelisme})`,
+        `[execute_tool_batch] Iter ${o.iteration}: parallel batch of ${j - i} tools (parallelism=${parallelisme})`,
       );
       const items: [number, PreparedCall][] = [];
       for (let k = i; k < j; k++) items.push([k, prepared[k]!]);

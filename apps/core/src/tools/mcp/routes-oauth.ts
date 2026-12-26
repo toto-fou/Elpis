@@ -7,6 +7,7 @@ import {
   checkResource,
   compteDuJeton,
   ErreurOAuth,
+  estClientCimd,
   exchangeCode,
   exigerUtilisateur,
   famillesDePortee,
@@ -28,6 +29,7 @@ import {
   lireFraicheurs,
 } from "@elpis/auth";
 import type { ClientOAuth, DependancesAuth, DependancesOAuth, PolitiqueOAuth } from "@elpis/auth";
+import type { TextKey } from "@elpis/i18n";
 import { HttpError, urlsplit, warnThrottled, bestEffort, trimEndChars } from "@elpis/common";
 import {
   decoderUtf8Py,
@@ -60,6 +62,8 @@ import {
   installerCorpsBorne,
 } from "@elpis/http";
 import { reponseJsonPy } from "@elpis/http/legacy";
+import { escapeHtml, htmlSentence } from "../../web/html";
+import { currentLanguage, t } from "../../language";
 import { memoKey } from "../../core-module";
 import type { CoreContext, CoreModule } from "../../core-module";
 
@@ -79,13 +83,13 @@ const CORS = {
   "Access-Control-Allow-Headers": "Authorization, Content-Type, MCP-Protocol-Version",
 };
 const SANS_STOCKAGE = { "Cache-Control": "no-store", Pragma: "no-cache" };
-const LIBELLES_FAMILLES: Readonly<Record<string, string>> = {
-  fs: "Fichiers de votre sandbox (lecture et écriture)",
-  shell: "Terminal de votre sandbox (commandes)",
-  git: "Git dans votre sandbox",
-  desktop: "Contrôle d'écran des machines autorisées",
-  browser: "Navigateur piloté",
-  skill_run: "Scripts de vos skills",
+const FAMILY_TEXTS: Readonly<Record<string, TextKey>> = {
+  fs: "pages:oauth.family.fs",
+  shell: "pages:oauth.family.shell",
+  git: "pages:oauth.family.git",
+  desktop: "pages:oauth.family.desktop",
+  browser: "pages:oauth.family.browser",
+  skill_run: "pages:oauth.family.skill_run",
 };
 const PAS_COCHEES = new Set(["desktop", "browser"]);
 const SURS_REDIRECTION = ":/%#?=@[]!$&'()*+,;";
@@ -173,33 +177,27 @@ function erreurOAuth(rep: FastifyReply, e: ErreurOAuth): FastifyReply {
   return json(rep, e.body(), e.status, e.status === 401 ? { "WWW-Authenticate": "Basic" } : {});
 }
 
-function echapperHtml(s: string): string {
-  return s
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#x27;");
-}
+const strong = (text: string): string => `<strong>${escapeHtml(text)}</strong>`;
 
 function page(rep: FastifyReply, titre: string, corps: string, statut = 200): FastifyReply {
   const doc =
-    '<!doctype html><html lang="fr"><head><meta charset="utf-8">' +
+    `<!doctype html><html lang="${escapeHtml(currentLanguage())}"><head><meta charset="utf-8">` +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    `<title>${echapperHtml(titre)}</title><style>${CSS_PAGE}</style></head>` +
+    `<title>${escapeHtml(titre)}</title><style>${CSS_PAGE}</style></head>` +
     `<body><main class="card">${corps}</main></body></html>`;
   if (!doc.isWellFormed()) throw new Error("'utf-8' codec can't encode character: surrogates not allowed");
   return rep.code(statut).headers(ENTETES_PAGE).type("text/html; charset=utf-8").send(doc);
 }
 
-function pageErreur(rep: FastifyReply, message: string, statut = 400): FastifyReply {
+/** `message`: a catalogue text, or the technical detail of a faulty client. */
+function refusalPage(rep: FastifyReply, message: string, status = 400): FastifyReply {
+  const title = t("pages:oauth.refused");
   return page(
     rep,
-    "Autorisation impossible",
-    "<h1>Autorisation impossible</h1>" +
-      `<p>${echapperHtml(message)}</p>` +
-      '<p class="muted">Fermez cette page et relancez la connexion depuis l\'application.</p>',
-    statut,
+    title,
+    `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>` +
+      `<p class="muted">${escapeHtml(t("pages:oauth.retry"))}</p>`,
+    status,
   );
 }
 
@@ -255,7 +253,7 @@ function analyserFormulaire(octets: Buffer): Map<string, string[]> | null {
 /** `_form` : première valeur de chaque champ ; un formulaire illisible vaut 400. */
 function formulaire(requete: FastifyRequest): Map<string, string> {
   const champs = analyserFormulaire(corpsLu(requete));
-  if (champs === null) throw new HttpError(400, "Formulaire illisible.");
+  if (champs === null) throw new HttpError(400, "Unreadable form.");
   return new Map([...champs].map(([k, v]) => [k, v[0] ?? ""]));
 }
 
@@ -268,7 +266,7 @@ function identifiantsClient(requete: FastifyRequest, form: Map<string, string>):
       brut = decoderUtf8Py(urlsafeB64Decode(auth.slice(6).trim().replace(/[-_]/gu, "")));
     } catch (e) {
       warnThrottled("[mcp] oauth Basic header unreadable", e);
-      throw new ErreurOAuth("invalid_client", "En-tête Basic illisible.", 401);
+      throw new ErreurOAuth("invalid_client", "Unreadable Basic header.", 401);
     }
     const i = brut.indexOf(":");
     return i < 0 ? [desechapper(brut), ""] : [desechapper(brut.slice(0, i)), desechapper(brut.slice(i + 1))];
@@ -332,7 +330,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
 
   function exigerActive(): PolitiqueOAuth {
     const pol = politiqueOauth(dep.oauth.config());
-    if (!pol.enabled) throw new HttpError(404, "Autorisation OAuth désactivée.");
+    if (!pol.enabled) throw new HttpError(404, "OAuth authorization disabled.");
     return pol;
   }
 
@@ -341,7 +339,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
     const url = urlApp(requete);
     let ressource = resourceBase(url);
     if (famille) {
-      if (!pol.families.includes(famille)) throw new HttpError(404, "Famille inconnue.");
+      if (!pol.families.includes(famille)) throw new HttpError(404, "Unknown family.");
       ressource = `${ressource}/${famille}`;
     }
     return json(rep, {
@@ -349,7 +347,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
       authorization_servers: [url],
       scopes_supported: scopesSupported(pol),
       bearer_methods_supported: ["header"],
-      resource_name: "Elpis — outils MCP",
+      resource_name: "Elpis — MCP tools",
     });
   }
 
@@ -361,31 +359,34 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
     pol: PolitiqueOAuth,
   ): Promise<Demande | { refus: FastifyReply }> {
     let client: ClientOAuth;
+    const clientId = q.get("client_id") ?? "";
     try {
-      client = await resolveClient(dep.oauth, q.get("client_id") ?? "");
+      client = await resolveClient(dep.oauth, clientId);
     } catch (e) {
-      if (e instanceof ErreurOAuth) return { refus: pageErreur(rep, e.description || "Client inconnu.") };
-      throw e;
+      if (!(e instanceof ErreurOAuth)) throw e;
+      return {
+        refus: refusalPage(rep, estClientCimd(clientId) ? e.description : t("pages:oauth.unknown_client")),
+      };
     }
     let ruri = q.get("redirect_uri") ?? "";
     const implicite = !ruri;
     if (!ruri && client.redirect_uris.length === 1) ruri = client.redirect_uris[0] ?? "";
     if (!ruri || !redirectionCorrespond(ruri, client.redirect_uris))
-      return { refus: pageErreur(rep, "Adresse de retour non enregistrée pour ce client.") };
+      return { refus: refusalPage(rep, t("pages:oauth.unknown_address")) };
     const state = q.get("state") ?? "";
     const localSeulement =
       (client.kind === "dcr" || client.kind === "cimd") && !veritePy(client.last_used_at);
-    const refus = (code: string, description: string): { refus: FastifyReply } => ({
+    const refus = (code: string, description: string, shown = description): { refus: FastifyReply } => ({
       refus: localSeulement
-        ? pageErreur(rep, description)
+        ? refusalPage(rep, shown)
         : redirectionErreur(requete, rep, ruri, state, code, description),
     });
     if (q.get("response_type") !== "code")
-      return refus("unsupported_response_type", "response_type=code attendu.");
+      return refus("unsupported_response_type", "response_type=code expected.");
     const challenge = q.get("code_challenge") ?? "";
     const n = challenge.length;
     if (!challenge || q.get("code_challenge_method") !== "S256" || n < 43 || n > 128)
-      return refus("invalid_request", "PKCE S256 obligatoire.");
+      return refus("invalid_request", "PKCE S256 is required.");
     let ressource: string;
     let famille: string | null;
     try {
@@ -396,7 +397,8 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
     }
     let familles = famillesDePortee(q.get("scope") ?? null, pol);
     if (famille !== null) familles = familles.filter((f) => f === famille);
-    if (familles.length === 0) return refus("invalid_scope", "Aucune famille d'outils permise.");
+    if (familles.length === 0)
+      return refus("invalid_scope", "No tool family is allowed.", t("pages:oauth.no_family"));
     return { client, ruri, state, challenge, resource: ressource, familles, implicite };
   }
 
@@ -426,33 +428,38 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
     const lignes = d.familles
       .map(
         (f) =>
-          `<label><input type="checkbox" name="fam" value="${echapperHtml(f)}"` +
+          `<label><input type="checkbox" name="fam" value="${escapeHtml(f)}"` +
           `${PAS_COCHEES.has(f) ? "" : " checked"}>` +
-          `<span>${echapperHtml(LIBELLES_FAMILLES[f] ?? f)} <span class="muted">(${echapperHtml(f)})</span></span></label>`,
+          `<span>${escapeHtml(FAMILY_TEXTS[f] ? t(FAMILY_TEXTS[f]) : f)} <span class="muted">(${escapeHtml(f)})</span></span></label>`,
       )
       .join("");
-    let declare = "";
-    if (d.client.kind === "dcr")
-      declare = '<p class="warn">Nom déclaré par l\'application elle-même, non vérifié.</p>';
+    let unverified = "";
+    if (d.client.kind === "dcr") unverified = escapeHtml(t("pages:oauth.name_declared"));
     else if (d.client.kind === "cimd")
-      declare =
-        '<p class="warn">Nom déclaré par un document publié sur ' +
-        `<strong>${echapperHtml(urlsplit(d.client.client_id).netloc)}</strong>, non vérifié.</p>`;
+      unverified = htmlSentence({ site: strong(urlsplit(d.client.client_id).netloc) }, (marks) =>
+        t("pages:oauth.name_published", marks),
+      );
+    const app = strong(d.client.name || d.client.client_id);
+    const request = qui
+      ? htmlSentence({ app, user: strong(qui) }, (marks) => t("pages:oauth.request_as", marks))
+      : htmlSentence({ app }, (marks) => t("pages:oauth.request", marks));
+    const place = [
+      t("settings:modal.title"),
+      t("settings:rail.secrets.label"),
+      t("settings:rail.secrets.sections.jetons.label"),
+    ].join(" › ");
     const corps =
-      "<h1>Autoriser l'accès à vos outils</h1>" +
-      `<p><strong>${echapperHtml(d.client.name || d.client.client_id)}</strong> demande à utiliser ` +
-      `vos outils Elpis${qui ? ` en tant que <strong>${echapperHtml(qui)}</strong>` : ""}.</p>` +
-      declare +
-      `<p class="muted">Retour vers <code>${echapperHtml(hote)}</code></p>` +
+      `<h1>${escapeHtml(t("pages:oauth.heading"))}</h1><p>${request}</p>` +
+      (unverified && `<p class="warn">${unverified}</p>`) +
+      `<p class="muted">${htmlSentence({ host: `<code>${escapeHtml(hote)}</code>` }, (marks) => t("pages:oauth.return_to", marks))}</p>` +
       '<form method="post" action="/oauth/authorize">' +
-      `<input type="hidden" name="req" value="${echapperHtml(jeton)}">` +
-      `<fieldset><legend>Familles d'outils</legend>${lignes}</fieldset>` +
-      '<p class="muted">Les appels s\'exécutent sous votre compte. Vous pourrez retirer cet accès dans ' +
-      "Paramètres › Connexions.</p>" +
-      '<div class="row"><button type="submit" name="decision" value="deny">Refuser</button>' +
-      '<button class="primary" type="submit" name="decision" value="allow">Autoriser</button></div>' +
+      `<input type="hidden" name="req" value="${escapeHtml(jeton)}">` +
+      `<fieldset><legend>${escapeHtml(t("pages:oauth.families"))}</legend>${lignes}</fieldset>` +
+      `<p class="muted">${escapeHtml(t("pages:oauth.your_account", { place }))}</p>` +
+      `<div class="row"><button type="submit" name="decision" value="deny">${escapeHtml(t("pages:oauth.deny"))}</button>` +
+      `<button class="primary" type="submit" name="decision" value="allow">${escapeHtml(t("pages:oauth.allow"))}</button></div>` +
       "</form>";
-    return page(rep, "Autoriser l'accès", corps);
+    return page(rep, t("pages:oauth.title"), corps);
   }
 
   const preflight = (_requete: FastifyRequest, rep: FastifyReply): FastifyReply =>
@@ -545,7 +552,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
               rep,
               {
                 error: "access_denied",
-                error_description: "Enregistrement dynamique désactivé par l'administrateur.",
+                error_description: "Dynamic registration disabled by the administrator.",
               },
               403,
             );
@@ -557,11 +564,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
             meta = pyJsonLoads(texteJsonPy(octets), { mode: "valeurs" });
           } catch (e) {
             if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
-              return json(
-                rep,
-                { error: "invalid_client_metadata", error_description: "JSON invalide." },
-                400,
-              );
+              return json(rep, { error: "invalid_client_metadata", error_description: "Invalid JSON." }, 400);
             throw e;
           }
           try {
@@ -606,7 +609,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
         traiter: async (req, rep) => {
           const pol = exigerActive();
           const champs = analyserFormulaire(corpsLu(req));
-          if (champs === null) return pageErreur(rep, "Formulaire illisible.");
+          if (champs === null) return refusalPage(rep, t("pages:oauth.unreadable_form"));
           const claims = verifyClaims(champs.get("req")?.[0] ?? "", cleConsentement(), {
             aud: CONSENT_AUD,
             now: instant(),
@@ -614,10 +617,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
           });
           const uid = await compteConnecte(req);
           if (!claims || uid === null || intPy(veritePy(claims["uid"]) ? claims["uid"] : 0) !== uid)
-            return pageErreur(
-              rep,
-              "Demande expirée ou session changée : relancez la connexion depuis l'application.",
-            );
+            return refusalPage(rep, t("pages:oauth.expired"));
           const ruri = strPy(claims["ruri"]);
           const state = strPy(veritePy(claims["st"]) ? claims["st"] : "");
           const clientId = strPy(claims["cid"]);
@@ -633,20 +633,13 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
           );
           if ((champs.get("decision") ?? [""])[0] !== "allow") {
             await refuser(demandees);
-            return redirectionErreur(
-              req,
-              rep,
-              ruri,
-              state,
-              "access_denied",
-              "Accès refusé par l'utilisateur.",
-            );
+            return redirectionErreur(req, rep, ruri, state, "access_denied", "Access denied by the user.");
           }
           const choisies = new Set(champs.get("fam") ?? []);
           const familles = demandees.filter((f) => choisies.has(f) && pol.families.includes(f));
           if (familles.length === 0) {
             await refuser([]);
-            return redirectionErreur(req, rep, ruri, state, "access_denied", "Aucune famille autorisée.");
+            return redirectionErreur(req, rep, ruri, state, "access_denied", "No family authorized.");
           }
           const code = await issueCode(dep.oauth, {
             client_id: clientId,
@@ -718,7 +711,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
                   appUrl: urlApp(req),
                 }),
               );
-            throw new ErreurOAuth("unsupported_grant_type", "authorization_code ou refresh_token.");
+            throw new ErreurOAuth("unsupported_grant_type", "authorization_code or refresh_token.");
           } catch (e) {
             if (e instanceof ErreurOAuth) {
               auditerRefus(req, "oauth.token.denied", {
@@ -791,7 +784,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
             [grant_id, uid],
           );
           if (!(await revokeGrant(base, uid, grant_id, instant())))
-            throw new HttpError(404, "Autorisation introuvable.");
+            throw new HttpError(404, "Authorization not found.");
           auditerRequete(req, "oauth.grant.delete", { grant_id, client_id: lot?.client_id ?? null });
           return { ok: true };
         },

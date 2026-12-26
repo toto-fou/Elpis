@@ -29,10 +29,11 @@ export const MIGRATION_PORTEE_GIT: Migration = {
     }
     await x.run("DROP INDEX IF EXISTS idx_gitconn_owner_host_label");
     return {
-      infos: [`${lignes.length - sansPortee} compte(s) git gardent tout leur hôte`],
+      infos: [`${lignes.length - sansPortee} git account(s) keep their whole host`],
       avertissements: sansPortee
         ? [
-            `${sansPortee} compte(s) git en double sur leur hôte : sans portée, à préciser dans Paramètres › Secrets › Comptes Git`,
+            `${sansPortee} git account(s) duplicated on their host: without a scope, to specify in Settings ` +
+              "› Secrets › Git accounts",
           ]
         : [],
     };

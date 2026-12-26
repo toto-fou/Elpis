@@ -21,7 +21,7 @@ function surcharge(nom: string): number {
   try {
     return CTX.toolTimeoutS(nom);
   } catch (e) {
-    log.debug(`tool_timeout_s : ${String(e)}`);
+    log.debug(`tool_timeout_s: ${String(e)}`);
     return 0;
   }
 }
@@ -32,7 +32,7 @@ function politique(nom: string): number {
     const pv = toolPolicy(nom)["timeout_s"];
     return pv ?? 0;
   } catch (e) {
-    log.debug(`tool_timeout_policy : ${String(e)}`);
+    log.debug(`tool_timeout_policy: ${String(e)}`);
     return 0;
   }
 }

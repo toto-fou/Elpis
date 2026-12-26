@@ -36,8 +36,7 @@ export async function mettreAJourConfigJson(
       try {
         disque = JSON.parse(texte);
       } catch (e) {
-        if (e instanceof SyntaxError)
-          throw illisible("config.json est illisible : corrigez-le avant d'enregistrer.");
+        if (e instanceof SyntaxError) throw illisible("config.json cannot be read: fix it before saving.");
         throw e;
       }
       if (!estDict(disque)) disque = {};
@@ -63,4 +62,4 @@ export function lireConfigDisque(stricte = false): Dict | null {
   return estDict(valeur) ? valeur : stricte ? null : {};
 }
 
-export const CONFIG_ILLISIBLE = "config.json est illisible : corrigez-le avant d'enregistrer.";
+export const CONFIG_ILLISIBLE = "config.json cannot be read: fix it before saving.";

@@ -3,7 +3,7 @@
 import { integerFromText } from "@elpis/common";
 
 /** Constructs the translator refuses by name. */
-export type UnsupportedConstruct =
+type UnsupportedConstruct =
   | "verbose-flag"
   | "inline-flag"
   | "inline-flags-position"
@@ -15,27 +15,13 @@ export type UnsupportedConstruct =
   | "named-character"
   | "possessive-quantifier";
 
-/** What a refusal is about, for a caller that words it for a person. */
-type PatternRefusal =
-  | { readonly kind: "construct"; readonly construct: UnsupportedConstruct; readonly token: string }
-  | { readonly kind: "engine" }
-  | { readonly kind: "guard"; readonly guard: "too-long" | "nested-quantifier" }
-  | { readonly kind: "template-escape"; readonly token: string }
-  | { readonly kind: "template-whole-match" }
-  | { readonly kind: "template-end" }
-  | { readonly kind: "template-group"; readonly group: number | string }
-  | { readonly kind: "template-name" };
-
-/** Invalid pattern or template: a message the model can act on, and what it is about. */
+/** Invalid pattern: a message the model and the person can act on. */
 export class PatternError extends Error {
   override readonly name: string = "PatternError";
-  readonly refusal: PatternRefusal;
-
-  constructor(message: string, refusal: PatternRefusal) {
-    super(message);
-    this.refusal = refusal;
-  }
 }
+
+/** Invalid replacement template. */
+export class TemplateError extends PatternError {}
 
 /** A compiled pattern as plain data (posted to the calculation thread, which rebuilds the RegExp). */
 export interface ModelPattern {
@@ -89,7 +75,6 @@ function unsupported(
 ): PatternError {
   return new PatternError(
     `unsupported construct: ${CONSTRUCT_NAMES[construct]} "${token}" at position ${position}. This tool takes a JavaScript regular expression; ${advice}`,
-    { kind: "construct", construct, token },
   );
 }
 
@@ -274,7 +259,7 @@ export function compilePattern(source: string, options: PatternOptions = {}): Mo
     // The empty alternative comes first, so the model's pattern is compiled (to count its groups) but never run here.
     probe = new RegExp(`|(?:${t.out})`, flags).exec("");
   } catch (e) {
-    throw new PatternError(engineMessage(e), { kind: "engine" });
+    throw new PatternError(engineMessage(e));
   }
   return {
     source: t.out,
@@ -305,11 +290,7 @@ export function matcher(p: ModelPattern): (text: string) => boolean {
 const TEMPLATE_ESCAPES: Readonly<Record<string, string>> = { n: "\n", t: "\t", r: "\r", "\\": "\\" };
 
 function groupReference(index: number, at: number, p: Pick<ModelPattern, "groups">): TemplatePiece {
-  if (index > p.groups)
-    throw new PatternError(`invalid group reference ${index} at position ${at}`, {
-      kind: "template-group",
-      group: index,
-    });
+  if (index > p.groups) throw new TemplateError(`invalid group reference ${index} at position ${at}`);
   return { group: index };
 }
 
@@ -319,16 +300,14 @@ function namedReference(
   i: number,
   p: Pick<ModelPattern, "groups" | "names">,
 ): [TemplatePiece, number] {
-  const syntax: PatternRefusal = { kind: "template-name" };
-  if (repl[i + 2] !== "<") throw new PatternError(`missing < at position ${i + 2}`, syntax);
+  if (repl[i + 2] !== "<") throw new TemplateError(`missing < at position ${i + 2}`);
   const end = repl.indexOf(">", i + 3);
-  if (end < 0) throw new PatternError(`missing >, unterminated name at position ${i + 3}`, syntax);
+  if (end < 0) throw new TemplateError(`missing >, unterminated name at position ${i + 3}`);
   const name = repl.slice(i + 3, end);
-  if (name === "") throw new PatternError(`missing group name at position ${i + 3}`, syntax);
+  if (name === "") throw new TemplateError(`missing group name at position ${i + 3}`);
   const index = integerFromText(name, { trim: false, sign: "none", unbounded: true });
   if (index !== undefined) return [groupReference(index, i + 3, p), end + 1];
-  if (!p.names.includes(name))
-    throw new PatternError(`unknown group name '${name}'`, { kind: "template-group", group: name });
+  if (!p.names.includes(name)) throw new TemplateError(`unknown group name '${name}'`);
   return [{ group: name }, end + 1];
 }
 
@@ -349,17 +328,14 @@ export function parseTemplate(repl: string, p: Pick<ModelPattern, "groups" | "na
       continue;
     }
     const e = repl[i + 1];
-    if (e === undefined)
-      throw new PatternError(`bad escape (end of pattern) at position ${i}`, { kind: "template-end" });
+    if (e === undefined) throw new TemplateError(`bad escape (end of pattern) at position ${i}`);
     if (e === "g") {
       const [piece, next] = namedReference(repl, i, p);
       flush();
       pieces.push(piece);
       i = next;
     } else if (e === "0") {
-      throw new PatternError(`\\0 is not supported at position ${i}; use \\g<0> for the whole match`, {
-        kind: "template-whole-match",
-      });
+      throw new TemplateError(`\\0 is not supported at position ${i}; use \\g<0> for the whole match`);
     } else if (/^[1-9]$/u.test(e)) {
       const digits = /^[0-9]{1,2}/u.exec(repl.slice(i + 1)) as RegExpExecArray;
       flush();
@@ -368,11 +344,7 @@ export function parseTemplate(repl: string, p: Pick<ModelPattern, "groups" | "na
     } else if (TEMPLATE_ESCAPES[e] !== undefined) {
       literal += TEMPLATE_ESCAPES[e];
       i += 2;
-    } else
-      throw new PatternError(`bad escape \\${e} at position ${i}`, {
-        kind: "template-escape",
-        token: `\\${e}`,
-      });
+    } else throw new TemplateError(`bad escape \\${e} at position ${i}`);
   }
   flush();
   return pieces;

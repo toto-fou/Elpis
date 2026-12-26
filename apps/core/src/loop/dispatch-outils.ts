@@ -48,6 +48,7 @@ import { currentEngine } from "../llm/moteurs";
 import type { ReportedUsage } from "../llm/usage";
 import { noterObservation, outilsEnTexteDeclares } from "../llm/sonde-moteur";
 import { journal } from "../journal";
+import { t } from "../language";
 import { isJsonReadError } from "./json-errors";
 import type { ContexteParent, OutilIntegre } from "../tools/catalogue";
 import { categorize, isHidden } from "../tools/categories";
@@ -367,7 +368,7 @@ async function borne<T>(
       new Promise<never>((_ok, ko) => {
         if (!signal) return;
         surAbandon = () => {
-          ko(signal.reason ?? new CancelledError("User cancelled"));
+          ko(signal.reason ?? new CancelledError("User canceled"));
           abandon?.abort(signal.reason);
         };
         if (signal.aborted) surAbandon();
@@ -590,18 +591,17 @@ async function handleTruncatedToolCall(
   o: { channel: string; runHistory: Dict[] | null; ctxFull: boolean | null; citationPossible: boolean },
 ): Promise<void> {
   log.warn(
-    `[run_chat_multi_mcp] tool_call ${o.channel} tronqué (finish=length, iter ${iteration}) — appel(s) NON exécuté(s), relance compacte demandée`,
+    `[run_chat_multi_mcp] tool_call ${o.channel} truncated (finish=length, iter ${iteration}) — ` +
+      "call(s) NOT run, compact retry requested",
   );
-  const pourquoi =
+  const reason = t(
     o.ctxFull === true
-      ? "fenêtre de contexte pleine"
+      ? "server:turn.cut_reason.context"
       : o.ctxFull === false
-        ? "plafond de génération atteint"
-        : "limite de longueur de génération";
-  await emit(ctx.c.onEvent, {
-    type: "info",
-    text: `L'appel d'outil a été coupé (${pourquoi}) — nouvelle tentative avec un appel plus compact.`,
-  });
+        ? "server:turn.cut_reason.cap"
+        : "server:turn.cut_reason.length",
+  );
+  await emit(ctx.c.onEvent, { type: "info", text: t("server:turn.call_cut", { reason }) });
   if (iterClean) {
     const garde = { role: "assistant", content: iterClean };
     workingMessages.push(garde);
@@ -650,10 +650,11 @@ export class TruncationGuard {
       await emit(ctx.c.onEvent, {
         type: "notice",
         level: "warn",
-        message: "contexte saturé — arrêt des appels d'outils",
+        message: t("server:turn.context_full"),
       });
       log.warn(
-        `[run_chat_multi_mcp] ${this.streak} tool calls coupés d'affilée (finish=length, ${channel}) → contexte saturé, sortie par le chemin tool-limit`,
+        `[run_chat_multi_mcp] ${this.streak} tool calls cut off in a row (finish=length, ${channel}) → ` +
+          "context full, exit through the tool-limit path",
       );
       return true;
     }
@@ -661,10 +662,11 @@ export class TruncationGuard {
     await emit(ctx.c.onEvent, {
       type: "notice",
       level: "warn",
-      message: "appels d'outils coupés par le plafond de génération — arrêt",
+      message: t("server:turn.generation_cap"),
     });
     log.warn(
-      `[run_chat_multi_mcp] ${this.streak} tool calls coupés d'affilée (finish=length, ${channel}) par le plafond de génération — fenêtre NON pleine, sortie par le chemin tool-limit`,
+      `[run_chat_multi_mcp] ${this.streak} tool calls cut off in a row (finish=length, ${channel}) by ` +
+        "the generation cap — window NOT full, exit through the tool-limit path",
     );
     return true;
   }
@@ -785,7 +787,7 @@ export async function openNativeRound(
   o.toolCalls.forEach((tc, idx) => {
     if (!estDict(tc)) {
       log.warn(
-        `[run_chat_multi_mcp] tool_call non-dict ignoré (iter ${o.iteration}, idx ${idx}) : ${JSON.stringify(tc)}`,
+        `[run_chat_multi_mcp] non-dict tool_call ignored (iter ${o.iteration}, idx ${idx}): ${JSON.stringify(tc)}`,
       );
       return;
     }
@@ -884,7 +886,9 @@ export async function classifyTextReply(
     if (!retenus.length) {
       if (looksLikePureToolCallText(rawText)) {
         log.warn(
-          `[run_chat_multi_mcp] Tool call avec nom(s) inconnu(s) ${stringifyExactInts(legacy.map(([n]) => n))} — JSON supprimé du flux final (itération ${iteration})`,
+          "[run_chat_multi_mcp] Tool call with unknown name(s) " +
+            `${stringifyExactInts(legacy.map(([n]) => n))} — JSON removed from the final stream (iteration ` +
+            `${iteration})`,
         );
         unknownText = rawText;
         unknownNames = [
@@ -931,7 +935,8 @@ export async function relaunchUnparsedCall(
     if (essais < MALFORMED_RETRY_MAX) {
       essais += 1;
       log.warn(
-        `[run_chat_multi_mcp] tool-call non parsable (iter ${o.iteration}) — feedback de correction au modèle (${essais}/${MALFORMED_RETRY_MAX})`,
+        `[run_chat_multi_mcp] unparsable tool call (iter ${o.iteration}) — correction feedback sent to ` +
+          `the model (${essais}/${MALFORMED_RETRY_MAX})`,
       );
       await o.live.flush();
       if (reply.iterClean) {
@@ -943,33 +948,38 @@ export async function relaunchUnparsedCall(
       return [true, essais];
     }
     log.warn(
-      `[run_chat_multi_mcp] tool-call non parsable (iter ${o.iteration}) — cap de relances atteint (${MALFORMED_RETRY_MAX}), on retombe sur la réponse finale`,
+      `[run_chat_multi_mcp] unparsable tool call (iter ${o.iteration}) — retry cap reached (${MALFORMED_RETRY_MAX}), ` +
+        "falling back to the final answer",
     );
   }
   if (!reply.calls && reply.unknownNames.length) {
     if (essais < MALFORMED_RETRY_MAX) {
       essais += 1;
       log.warn(
-        `[run_chat_multi_mcp] appel vers un outil inconnu ${JSON.stringify(reply.unknownNames)} (iter ${o.iteration}) — relance demandée au modèle (${essais}/${MALFORMED_RETRY_MAX})`,
+        `[run_chat_multi_mcp] call to an unknown tool ${JSON.stringify(reply.unknownNames)} (iter ` +
+          `${o.iteration}) — retry requested from the model (${essais}/${MALFORMED_RETRY_MAX})`,
       );
       workingMessages.push(ephemeral("user", nudgeOutilInconnu(reply.unknownNames, reply.unknownText)));
       return [true, essais];
     }
     log.warn(
-      `[run_chat_multi_mcp] appel vers un outil inconnu (iter ${o.iteration}) — cap de relances atteint (${MALFORMED_RETRY_MAX}), réponse finale`,
+      `[run_chat_multi_mcp] call to an unknown tool (iter ${o.iteration}) — retry cap reached (${MALFORMED_RETRY_MAX}), ` +
+        "final answer",
     );
   }
   if (!reply.calls && !(reply.rawText || "").trim() && TOOL_MARKUP_TRACE_RE.test(o.iterThinking || "")) {
     if (essais < MALFORMED_RETRY_MAX) {
       essais += 1;
       log.warn(
-        `[run_chat_multi_mcp] tentative d'appel perdue dans le reasoning (iter ${o.iteration}, aucun tool call reçu) — relance native demandée au modèle (${essais}/${MALFORMED_RETRY_MAX})`,
+        `[run_chat_multi_mcp] call attempt lost in the reasoning (iter ${o.iteration}, no tool call ` +
+          `received) — native retry requested from the model (${essais}/${MALFORMED_RETRY_MAX})`,
       );
       workingMessages.push(ephemeral("user", LOST_TOOL_CALL_NUDGE));
       return [true, essais];
     }
     log.warn(
-      `[run_chat_multi_mcp] tentative d'appel perdue dans le reasoning (iter ${o.iteration}) — cap de relances atteint (${MALFORMED_RETRY_MAX}), réponse finale`,
+      `[run_chat_multi_mcp] call attempt lost in the reasoning (iter ${o.iteration}) — retry cap ` +
+        `reached (${MALFORMED_RETRY_MAX}), final answer`,
     );
   }
   return [false, essais];
@@ -983,7 +993,7 @@ export function openTextRound(
   o: { rawText: string; calls: AppelTexte[]; finish: string; iteration: number; iterThinking?: string },
 ): PreparedCall[] {
   log.warn(
-    `[run_chat_multi_mcp] Fallback legacy tool-call sur itération ${o.iteration} (finish_reason='${o.finish}')`,
+    `[run_chat_multi_mcp] Legacy tool-call fallback on iteration ${o.iteration} (finish_reason='${o.finish}')`,
   );
   const prepared: PreparedCall[] = [];
   const vus = new Set<string>();
@@ -1096,7 +1106,7 @@ function contexteParent(rec: RunRecord): ContexteParent {
 
 /** Relit l'état du compte avant un outil : suspendu = arrêt comme une annulation ; une lecture en échec est journalisée, le contrôle suivant tranchera. */
 async function arretSiCompteSuspendu(userId: number | null | undefined): Promise<void> {
-  if (await compteSuspenduLu(userId, (m) => log.error(m))) throw new CancelledError("compte suspendu");
+  if (await compteSuspenduLu(userId, (m) => log.error(m))) throw new CancelledError("account suspended");
 }
 
 /** An image as the loop shows it to the model: a message of the run, never stored. */
@@ -1126,9 +1136,9 @@ export async function runToolBatch(
   const garde = <T>(p: Promise<T>): Promise<T> => rec.guardCancel(onEvent, p, signal);
   await Promise.resolve();
   if (ctx.cancelled()) {
-    log.info("[run_chat_multi_mcp] Cancellation avant tool_call");
+    log.info("[run_chat_multi_mcp] Cancellation before tool_call");
     await instantane();
-    throw new CancelledError("User cancelled");
+    throw new CancelledError("User canceled");
   }
   for (const p of prepared) {
     const evt: Dict = {
@@ -1238,10 +1248,10 @@ export async function runToolBatch(
           emit(onEvent, {
             type: "notice",
             level: "warn",
-            message: "boucle d'action détectée — relance d'observation suggérée",
+            message: t("server:turn.action_loop"),
           }),
         );
-        log.warn(`[run_chat_multi_mcp] cycle d'action desktop détecté (${sig}) — canal ${channel.name}`);
+        log.warn(`[run_chat_multi_mcp] desktop action cycle detected (${sig}) — channel ${channel.name}`);
       }
     }
     if (port) await garde(port.trackPwSessionOwnership(toolName, finalArgs, resultat, username));
@@ -1288,7 +1298,7 @@ export async function runToolBatch(
           defaut;
         visionsDifferees.push(visionFrame(legende, img));
         log.info(
-          `[vision] Screenshot injectée après pw_page('inspect') (~${Math.floor(img.length / 1024)} KB)`,
+          `[vision] Screenshot injected after pw_page('inspect') (~${Math.floor(img.length / 1024)} KB)`,
         );
       }
     }
@@ -1305,10 +1315,10 @@ export async function runToolBatch(
       await emit(onEvent, {
         type: "notice",
         level: "warn",
-        message: "boucle d'action persistante — arrêt automatique des actions",
+        message: t("server:turn.action_loop_stop"),
       });
       log.warn(
-        `[run_chat_multi_mcp] hard-stop anti-boucle desktop (${channel.name}) après ${o.cycle.detections} cycles`,
+        `[run_chat_multi_mcp] desktop loop-guard hard stop (${channel.name}) after ${o.cycle.detections} cycles`,
       );
     } else workingMessages.push(ephemeral("user", channel.cycleNudge));
   }

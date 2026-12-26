@@ -115,7 +115,7 @@ function fallbackBuiltinSkins(): SkinEntry[] {
     },
     {
       id: "",
-      label: "Ardoise",
+      label: "Slate",
       desc: "",
       darkBase: false,
       sw: ["#0f172a", "#f8fafc", "#2563eb"],
@@ -128,10 +128,10 @@ function fallbackBuiltinSkins(): SkinEntry[] {
 /** The five mascots served when the mascot registry cannot be read. */
 function fallbackMascots(): MascotEntry[] {
   return [
-    { id: "boite_or", label: "Coffre" },
-    { id: "flamme", label: "Flamme" },
-    { id: "flamme_bleue", label: "Flamme bleue", apercu: false },
-    { id: "fantome", label: "Fantôme" },
+    { id: "boite_or", label: "Chest" },
+    { id: "flamme", label: "Flame" },
+    { id: "flamme_bleue", label: "Blue flame", apercu: false },
+    { id: "fantome", label: "Ghost" },
     { id: "elpis", label: "Elpis" },
   ];
 }
@@ -197,16 +197,16 @@ function estControle(c: string): boolean {
 /** Trimmed text without control characters; its length is checked apart (`checkManifestLimits`). */
 function texteNettoye(v: unknown, ou: string, requis = false): string {
   const brut = v ?? "";
-  if (typeof brut !== "string") throw new SkinError(`${ou} : texte attendu.`);
+  if (typeof brut !== "string") throw new SkinError(`${ou}: text expected.`);
   const t = brut.trim();
-  if (requis && !t) throw new SkinError(`${ou} : obligatoire.`);
-  if (Array.from(t).some(estControle)) throw new SkinError(`${ou} : caractère de contrôle interdit.`);
+  if (requis && !t) throw new SkinError(`${ou}: required.`);
+  if (Array.from(t).some(estControle)) throw new SkinError(`${ou}: control character not allowed.`);
   return t;
 }
 
 /** Refuses a manifest text longer than `maxlen` UTF-16 units. */
 function borner(t: string, ou: string, maxlen: number): void {
-  if (t.length > maxlen) throw new SkinError(`${ou} : ${maxlen} caractères au plus.`);
+  if (t.length > maxlen) throw new SkinError(`${ou}: ${maxlen} characters at most.`);
 }
 
 /** `_detect_image` : type d'image d'après les premiers octets. */
@@ -230,7 +230,7 @@ export function detectImage(tete: Uint8Array): string | null {
 export function assetType(nom: string): string {
   const extension = (nom.split(".").at(-1) ?? "").toLowerCase();
   const type = Object.hasOwn(IMAGE_EXT_TYPE, extension) ? IMAGE_EXT_TYPE[extension] : undefined;
-  if (type === undefined) throw new Error(`extension d'image inconnue : ${nom}`);
+  if (type === undefined) throw new Error(`unknown image extension: ${nom}`);
   return type;
 }
 
@@ -251,19 +251,19 @@ const MOTS_INTERDITS = [
 
 /** Trimmed, non-empty token value; its length is checked apart. */
 function valeurRognee(value: unknown, ou: string): string {
-  if (typeof value !== "string") throw new SkinError(`${ou} : valeur texte attendue.`);
+  if (typeof value !== "string") throw new SkinError(`${ou}: text value expected.`);
   const v = value.trim();
-  if (!v) throw new SkinError(`${ou} : valeur vide.`);
+  if (!v) throw new SkinError(`${ou}: empty value.`);
   return v;
 }
 
 /** CSS token value that cannot leave its declaration or load a resource; no length cap. */
 function jetonSansLimite(v: string, ou: string): string {
   if (Array.from(v).some((c) => CARACTERES_INTERDITS.has(c) || estControle(c)))
-    throw new SkinError(`${ou} : caractère interdit (; { } < > \\).`);
+    throw new SkinError(`${ou}: character not allowed (; { } < > \\).`);
   const bas = v.toLowerCase();
   for (const mot of MOTS_INTERDITS)
-    if (bas.includes(mot)) throw new SkinError(`${ou} : « ${mot} » interdit dans une valeur.`);
+    if (bas.includes(mot)) throw new SkinError(`${ou}: "${mot}" not allowed in a value.`);
   return v;
 }
 
@@ -278,7 +278,7 @@ export function checkTokenValue(value: unknown, ou: string): string {
 function checkedToken(name: string, value: unknown, where: string): string {
   if (!TOKEN_RE.test(name))
     throw new SkinError(
-      `${where} : nom de jeton invalide ${JSON.stringify(safeSlice(name, 0, 60))} (--minuscules-chiffres-tirets).`,
+      `${where}: invalid token name ${JSON.stringify(safeSlice(name, 0, 60))} (--lowercase-digits-dashes).`,
     );
   return jetonSansLimite(valeurRognee(value, `${where} ${name}`), `${where} ${name}`);
 }
@@ -286,10 +286,10 @@ function checkedToken(name: string, value: unknown, where: string): string {
 /** Tokens of one mode of a manifest being created or imported: all valid, or `SkinError`. */
 function jetonsVerifies(raw: unknown, where: string): Record<string, string> {
   if (raw === null || raw === undefined) return {};
-  if (!estDict(raw)) throw new SkinError(`${where} : objet {"--jeton": "valeur"} attendu.`);
+  if (!estDict(raw)) throw new SkinError(`${where}: object {"--token": "value"} expected.`);
   const names = Object.keys(raw);
   if (names.length > MAX_TOKENS_PER_MODE)
-    throw new SkinError(`${where} : ${MAX_TOKENS_PER_MODE} jetons au plus.`);
+    throw new SkinError(`${where}: ${MAX_TOKENS_PER_MODE} tokens at most.`);
   const out: Record<string, string> = {};
   for (const name of names) out[name] = checkedToken(name, raw[name], where);
   return out;
@@ -308,17 +308,17 @@ const AT_RULE = /@(-?[a-zA-Z][a-zA-Z-]*)/g;
 const BEHAVIOR_GAP = "[\\p{White_Space}\\x1c-\\x1f]";
 const BEHAVIOR = new RegExp(`behavior${BEHAVIOR_GAP}*:`, "u");
 const INTERDITS_CSS: readonly (readonly [string, string])[] = [
-  ["</", "« </ » interdit"],
-  ["@import", "@import interdit"],
-  ["expression(", "expression() interdit"],
-  ["-moz-binding", "-moz-binding interdit"],
-  ["javascript:", "javascript: interdit"],
-  ["vbscript:", "vbscript: interdit"],
-  ["image-set(", "image-set() interdit"],
-  ["image(", "image() interdit"],
-  ["src(", "src() interdit"],
-  ["element(", "element() interdit"],
-  ["cross-fade(", "cross-fade() interdit"],
+  ["</", '"</" not allowed'],
+  ["@import", "@import not allowed"],
+  ["expression(", "expression() not allowed"],
+  ["-moz-binding", "-moz-binding not allowed"],
+  ["javascript:", "javascript: not allowed"],
+  ["vbscript:", "vbscript: not allowed"],
+  ["image-set(", "image-set() not allowed"],
+  ["image(", "image() not allowed"],
+  ["src(", "src() not allowed"],
+  ["element(", "element() not allowed"],
+  ["cross-fade(", "cross-fade() not allowed"],
 ];
 
 /** Feuille d'un skin validée et rendue telle quelle ; `assetNames` : images disponibles (`null` : non vérifié) ; `fichier` : nom cité dans les refus. */
@@ -328,10 +328,10 @@ export function validateCss(
   fichier = "skin.css",
 ): string {
   if (texte === null || texte === undefined) return "";
-  if (typeof texte !== "string") throw new SkinError(`${fichier} : texte attendu.`);
+  if (typeof texte !== "string") throw new SkinError(`${fichier}: text expected.`);
   if (encodeUtf8Strict(texte).length > MAX_CSS_BYTES)
-    throw new SkinError(`${fichier} : ${Math.floor(MAX_CSS_BYTES / 1024)} Ko au plus.`);
-  if (texte.includes("\0")) throw new SkinError(`${fichier} : octet nul interdit.`);
+    throw new SkinError(`${fichier}: ${Math.floor(MAX_CSS_BYTES / 1024)} KB at most.`);
+  if (texte.includes("\0")) throw new SkinError(`${fichier}: null byte not allowed.`);
   for (const m of texte.matchAll(ECHAPPEMENT)) {
     let c = m[2] ?? "";
     if (m[1]) {
@@ -339,23 +339,23 @@ export function validateCss(
       c = point <= 0x10ffff ? String.fromCodePoint(point) : "";
     }
     if (!c || /^[\p{L}\p{N}]$/u.test(c) || c === "\r" || c === "\n" || c === "\0")
-      throw new SkinError(`${fichier} : échappement « \\ » autorisé seulement pour une ponctuation.`);
+      throw new SkinError(`${fichier}: escape "\\" allowed only for a punctuation character.`);
   }
   const sansCommentaires = texte.replace(COMMENTAIRE, " ");
-  if (sansCommentaires.includes("/*")) throw new SkinError(`${fichier} : commentaire non refermé.`);
+  if (sansCommentaires.includes("/*")) throw new SkinError(`${fichier}: unclosed comment.`);
   for (const source of [texte.toLowerCase(), sansCommentaires.toLowerCase()]) {
     for (const [mot, motif] of INTERDITS_CSS)
-      if (source.includes(mot)) throw new SkinError(`${fichier} : ${motif}.`);
-    if (BEHAVIOR.test(source)) throw new SkinError(`${fichier} : behavior interdit.`);
+      if (source.includes(mot)) throw new SkinError(`${fichier}: ${motif}.`);
+    if (BEHAVIOR.test(source)) throw new SkinError(`${fichier}: behavior not allowed.`);
   }
   for (const m of sansCommentaires.matchAll(AT_RULE)) {
     const regle = m[1] ?? "";
     if (!AT_RULES_OK.has(regle.toLowerCase()))
-      throw new SkinError(`${fichier} : @${regle} interdit (admis : ${AT_RULES_ADMIS}).`);
+      throw new SkinError(`${fichier}: @${regle} not allowed (allowed: ${AT_RULES_ADMIS}).`);
   }
   const urls = [...texte.matchAll(URL_CSS)];
   if (urls.length !== texte.toLowerCase().split("url(").length - 1)
-    throw new SkinError(`${fichier} : url() mal formée.`);
+    throw new SkinError(`${fichier}: malformed url().`);
   for (const m of urls) {
     const arg = (m[2] ?? "").trim();
     if (DATA_IMG.test(arg)) continue;
@@ -363,12 +363,12 @@ export function validateCss(
     const nom = a?.[1];
     if (nom !== undefined && ASSET_RE.test(nom)) {
       if (assetNames !== null && !assetNames.has(nom))
-        throw new SkinError(`${fichier} : image absente du paquet : assets/${nom}.`);
+        throw new SkinError(`${fichier}: image missing from the package: assets/${nom}.`);
       continue;
     }
     throw new SkinError(
-      `${fichier} : url() refusée (${JSON.stringify(safeSlice(arg, 0, 60))}) — seules assets/<image> ` +
-        "et data:image/(png|jpeg|webp|gif) sont admises.",
+      `${fichier}: url() refused (${JSON.stringify(safeSlice(arg, 0, 60))}): only assets/<image> and ` +
+        "data:image/(png|jpeg|webp|gif) are allowed.",
     );
   }
   return texte;
@@ -396,11 +396,11 @@ function idField(data: Dict): string {
   const sid = ownValue(data, "id");
   if (typeof sid !== "string" || !ID_RE.test(sid))
     throw new SkinError(
-      "Identifiant invalide : 2 à 32 caractères, minuscule en tête, puis minuscules, chiffres, - ou _.",
+      "Invalid id: 2 to 32 characters, a lowercase letter first, then lowercase letters, digits, - or _.",
     );
-  if (sid === SELF_ID) throw new SkinError("Identifiant réservé : self.");
-  if (sid === ID_PERSO) throw new SkinError("Identifiant réservé : perso.");
-  if (idsIntegres().has(sid)) throw new SkinError(`Identifiant déjà pris par un skin intégré : ${sid}.`);
+  if (sid === SELF_ID) throw new SkinError("Reserved id: self.");
+  if (sid === ID_PERSO) throw new SkinError("Reserved id: perso.");
+  if (idsIntegres().has(sid)) throw new SkinError(`Id already taken by a built-in skin: ${sid}.`);
   return sid;
 }
 
@@ -412,16 +412,15 @@ function descriptionField(data: Dict): string {
 function versionField(data: Dict): string {
   const version = texteNettoye(ownValue(data, "version"), "Version");
   borner(version, "Version", 20);
-  if (version && !VERSION_RE.test(version))
-    throw new SkinError("Version : chiffres, lettres, . + - seulement.");
+  if (version && !VERSION_RE.test(version)) throw new SkinError("Version: digits, letters, . + - only.");
   return version || "1.0.0";
 }
 
 function licenseField(data: Dict): string {
-  const licence = texteNettoye(ownValue(data, "license"), "Licence");
-  borner(licence, "Licence", 40);
+  const licence = texteNettoye(ownValue(data, "license"), "License");
+  borner(licence, "License", 40);
   if (licence && !LICENSE_RE.test(licence))
-    throw new SkinError("Licence : identifiant SPDX attendu (ex. MIT, CC-BY-4.0).");
+    throw new SkinError("License: SPDX identifier expected (e.g. MIT, CC-BY-4.0).");
   return licence;
 }
 
@@ -437,16 +436,14 @@ function darkBaseField(data: Dict): boolean {
   if (typeof v === "boolean") return v;
   const n = numberOf(v);
   if (n === 0 || n === 1) return n === 1;
-  throw new SkinError("darkBase : booléen attendu.");
+  throw new SkinError("darkBase: boolean expected.");
 }
 
 function swatchField(data: Dict): string[] {
   const sw = Object.hasOwn(data, "swatch") ? data["swatch"] : ownValue(data, "sw");
   if (!Array.isArray(sw) || sw.length !== 3)
-    throw new SkinError("Pastilles : trois couleurs attendues [rail, fond, accent].");
-  return sw.map((c: unknown, i) =>
-    jetonSansLimite(valeurRognee(c, `Pastille ${i + 1}`), `Pastille ${i + 1}`),
-  );
+    throw new SkinError("Swatches: three colors expected [rail, background, accent].");
+  return sw.map((c: unknown, i) => jetonSansLimite(valeurRognee(c, `Swatch ${i + 1}`), `Swatch ${i + 1}`));
 }
 
 /** The `tokens` of a manifest: an object of modes; absent, null, zero or an empty list (how a writer that spells an empty map `[]` says no tokens) is no tokens. */
@@ -454,12 +451,12 @@ function tokensField(data: Dict): Manifest["tokens"] {
   const raw = ownValue(data, "tokens");
   const none = raw === undefined || raw === null || (Array.isArray(raw) && raw.length === 0);
   if (none || numberOf(raw) === 0) return { light: {}, dark: {} };
-  if (!estDict(raw)) throw new SkinError("tokens : objet {light, dark} attendu.");
+  if (!estDict(raw)) throw new SkinError("tokens: object {light, dark} expected.");
   if (Object.keys(raw).some((k) => k !== "light" && k !== "dark"))
-    throw new SkinError("tokens : seules les clés light et dark sont admises.");
+    throw new SkinError("tokens: only the keys light and dark are allowed.");
   return {
-    light: jetonsVerifies(ownValue(raw, "light"), "Jetons clairs"),
-    dark: jetonsVerifies(ownValue(raw, "dark"), "Jetons sombres"),
+    light: jetonsVerifies(ownValue(raw, "light"), "Light tokens"),
+    dark: jetonsVerifies(ownValue(raw, "dark"), "Dark tokens"),
   };
 }
 
@@ -467,15 +464,16 @@ function tokensField(data: Dict): Manifest["tokens"] {
 function cssField(data: Dict, hasCss: boolean): void {
   const css = ownValue(data, "css") ?? null;
   if (!(css === null || css === "" || css === "skin.css"))
-    throw new SkinError("css : seule la valeur « skin.css » est admise.");
-  if (css === "skin.css" && !hasCss) throw new SkinError("skin.json annonce skin.css, absent du paquet.");
+    throw new SkinError('css: only the value "skin.css" is allowed.');
+  if (css === "skin.css" && !hasCss)
+    throw new SkinError("skin.json announces skin.css, missing from the package.");
 }
 
 function brandField(data: Dict): { name: string } | undefined {
   const brand = ownValue(data, "brand") ?? null;
   if (brand === null || brand === "" || (estDict(brand) && Object.keys(brand).length === 0)) return undefined;
-  if (!estDict(brand)) throw new SkinError("brand : objet {name} attendu.");
-  const name = texteNettoye(ownValue(brand, "name"), "Nom de marque");
+  if (!estDict(brand)) throw new SkinError("brand: object {name} expected.");
+  const name = texteNettoye(ownValue(brand, "name"), "Brand name");
   return name ? { name } : undefined;
 }
 
@@ -497,12 +495,12 @@ type Manifest = {
 /** Normalised manifest (known fields only) without the editor's length caps: what a skin being created, imported or edited, and a stored skin, must satisfy. */
 export function normalizeManifest(data: unknown, options: { hasCss?: boolean } = {}): Manifest {
   const hasCss = options.hasCss ?? false;
-  if (!estDict(data)) throw new SkinError("skin.json : objet JSON attendu.");
+  if (!estDict(data)) throw new SkinError("skin.json: JSON object expected.");
   const id = idField(data);
-  const label = texteNettoye(ownValue(data, "label"), "Nom", true);
+  const label = texteNettoye(ownValue(data, "label"), "Name", true);
   const description = descriptionField(data);
   const version = versionField(data);
-  const author = texteNettoye(ownValue(data, "author"), "Auteur");
+  const author = texteNettoye(ownValue(data, "author"), "Author");
   const license = licenseField(data);
   const swatch = swatchField(data);
   const tokens = tokensField(data);
@@ -526,17 +524,17 @@ export function normalizeManifest(data: unknown, options: { hasCss?: boolean } =
 
 /** The editor's and importer's length caps (UTF-16 units) on a normalised manifest: applied when a skin is created, imported or edited, never when a stored one is loaded. */
 function checkManifestLimits(norm: Manifest): void {
-  borner(norm.label, "Nom", MAX_LABEL_SKIN);
+  borner(norm.label, "Name", MAX_LABEL_SKIN);
   borner(norm.description, "Description", MAX_DESC_SKIN);
-  borner(norm.author, "Auteur", 80);
-  if (norm.brand !== undefined) borner(norm.brand.name, "Nom de marque", 40);
+  borner(norm.author, "Author", 80);
+  if (norm.brand !== undefined) borner(norm.brand.name, "Brand name", 40);
   norm.swatch.forEach((c, i) => {
-    borner(c, `Pastille ${i + 1}`, MAX_TOKEN_VALUE);
-    if (c.length > 60) throw new SkinError("Pastilles : 60 caractères au plus.");
+    borner(c, `Swatch ${i + 1}`, MAX_TOKEN_VALUE);
+    if (c.length > 60) throw new SkinError("Swatches: 60 characters at most.");
   });
   for (const [mode, where] of [
-    ["light", "Jetons clairs"],
-    ["dark", "Jetons sombres"],
+    ["light", "Light tokens"],
+    ["dark", "Dark tokens"],
   ] as const)
     for (const [k, v] of Object.entries(norm.tokens[mode])) borner(v, `${where} ${k}`, MAX_TOKEN_VALUE);
 }
@@ -554,7 +552,7 @@ export function builtinSkins(): SkinEntry[] {
     const out = parseBuiltinRegistry(lireJsonEnCache(manifesteIntegres()));
     if (out.some((e) => e.id === "")) return out;
   } catch (e) {
-    log.warn({ err: e }, `[skins] ${manifesteIntegres()} illisible : repli Elpis + Ardoise`);
+    log.warn({ err: e }, `[skins] ${manifesteIntegres()} unreadable: falling back to Elpis + Ardoise`);
   }
   return fallbackBuiltinSkins();
 }
@@ -596,7 +594,7 @@ export function mascotsCatalogue(): MascotEntry[] {
     const out = parseMascotRegistry(lireJsonEnCache(registreMascottes()));
     if (out.length > 0) return out;
   } catch (e) {
-    log.warn({ err: e }, `[skins] ${registreMascottes()} illisible : repli sur les mascottes d'origine`);
+    log.warn({ err: e }, `[skins] ${registreMascottes()} unreadable: falling back to the original mascots`);
   }
   return fallbackMascots();
 }
@@ -638,7 +636,7 @@ function aFeuilleEditeur(d: string): boolean {
     return true;
   } catch (x) {
     if (!(x instanceof SkinError || isUtf8Error(x) || estErreurOs(x))) throw x;
-    log.warn(`[skins] ${EDITEUR_CSS} de ${nomDe(d)} ignorée : ${message(x)}`);
+    log.warn(`[skins] ${EDITEUR_CSS} of ${nomDe(d)} ignored: ${message(x)}`);
     return false;
   }
 }
@@ -670,14 +668,14 @@ function chargerPlugin(d: string): SkinEntry | null {
   const hasCss = statIfPresent(path.posix.join(d, "skin.css"))?.isFile() === true;
   try {
     const brut = readFileSync(path.posix.join(d, "skin.json"));
-    if (brut.length > MAX_JSON_BYTES) throw new SkinError("skin.json trop volumineux.");
+    if (brut.length > MAX_JSON_BYTES) throw new SkinError("skin.json too large.");
     man = normalizeManifest(JSON.parse(decoderUtf8(brut)) as unknown, { hasCss });
     if (man.id !== nomDe(d))
-      throw new SkinError(`l'identifiant ${JSON.stringify(man.id)} ne correspond pas au dossier.`);
+      throw new SkinError(`the id ${JSON.stringify(man.id)} does not match the folder.`);
   } catch (e) {
     if (!(e instanceof SkinError || e instanceof SyntaxError || estErreurValeur(e) || estErreurOs(e)))
       throw e;
-    log.warn(`[skins] skin ignoré ${d} : ${message(e)}`);
+    log.warn(`[skins] skin ignored ${d}: ${message(e)}`);
     return null;
   }
   const entree: SkinEntry = {
@@ -862,7 +860,7 @@ export function assetNames(d: string): string[] {
 /** Définition complète d'un skin importé (formulaire « Modifier » de la console). */
 export function skinDetail(skinId: string): Dict {
   const e = toutesLesSkins().get(skinId);
-  if (e === undefined || e.builtin) throw new SkinNotFoundError("Skin importé inconnu.");
+  if (e === undefined || e.builtin) throw new SkinNotFoundError("Unknown imported skin.");
   const d = path.posix.join(skinsDir(), skinId);
   let css = "";
   if (e.has_css === true) {
@@ -918,7 +916,7 @@ export function renderCss(skinId: string): string | null {
       throw x;
     }
   }
-  const parties = [`/* Skin « ${skinId} » — feuille générée par Elpis. */\n`];
+  const parties = [`/* Skin "${skinId}" — sheet generated by Elpis. */\n`];
   const clair = e.tokens?.light;
   const sombre = e.tokens?.dark;
   if (clair !== undefined && Object.keys(clair).length > 0)
@@ -933,7 +931,7 @@ export function renderCss(skinId: string): string | null {
       parties.push(reecrireCss(texte, skinId));
     } catch (x) {
       if (!(x instanceof SkinError || isUtf8Error(x) || estErreurOs(x))) throw x;
-      log.warn(`[skins] skin.css de ${skinId} ignorée : ${message(x)}`);
+      log.warn(`[skins] skin.css of ${skinId} ignored: ${message(x)}`);
     }
   }
   return parties.join("\n");
@@ -950,7 +948,7 @@ export function renderEditeur(skinId: string): string | null {
     return reecrireCss(texte, skinId);
   } catch (x) {
     if (!(x instanceof SkinError || isUtf8Error(x) || estErreurOs(x))) throw x;
-    log.warn(`[skins] ${EDITEUR_CSS} de ${skinId} ignorée : ${message(x)}`);
+    log.warn(`[skins] ${EDITEUR_CSS} of ${skinId} ignored: ${message(x)}`);
     return null;
   }
 }

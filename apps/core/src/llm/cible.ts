@@ -5,6 +5,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { bestEffort, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 
+import type { TextKey } from "@elpis/i18n";
+
+import { t } from "../language";
 import { parseId } from "./identifiers";
 import { connecteurs } from "./ports";
 import type { ConnecteurSecret, PortConnecteurs } from "./ports";
@@ -97,11 +100,11 @@ export class EngineUnavailable extends Error {
   }
 }
 
-const MESSAGES: Readonly<Record<Exclude<RaisonIndisponible, "forbidden">, string>> = {
-  missing: "Le serveur sélectionné n'existe plus.",
-  disabled: "Le serveur sélectionné est désactivé.",
-  key: "Le serveur sélectionné est illisible (clé).",
-  provider: "Ce fournisseur n'est plus autorisé sur cette instance.",
+const MESSAGES: Readonly<Record<Exclude<RaisonIndisponible, "forbidden">, TextKey>> = {
+  missing: "server:engine_access.missing",
+  disabled: "server:engine_access.disabled",
+  key: "server:engine_access.key",
+  provider: "server:engine_access.provider",
 };
 
 /** The allow-list of provider types rechecked at each resolution for the owner account; an unreadable lookup denies. */
@@ -130,9 +133,9 @@ export async function resolveLlmTarget(
   options: { strict?: boolean; touch?: boolean } = {},
 ): Promise<LlmTarget> {
   const parDefaut = (): LlmTarget => {
-    const t = defaultTarget();
-    if (model) t.model = model;
-    return t;
+    const target = defaultTarget();
+    if (model) target.model = model;
+    return target;
   };
   if (connectorId === null || connectorId === undefined || connectorId === 0 || connectorId === "")
     return parDefaut();
@@ -164,7 +167,7 @@ export async function resolveLlmTarget(
     raison = "key";
   }
   if (ligne === null || !actif(ligne) || port === null || cid === null) {
-    if (options.strict) throw new EngineUnavailable(raison, MESSAGES[raison]);
+    if (options.strict) throw new EngineUnavailable(raison, t(MESSAGES[raison]));
     return parDefaut();
   }
   const choisi = (model || ligne.default_model || "").trim();

@@ -25,7 +25,7 @@ const BOITE_MAX = 20;
 
 /** Attend `fin` au plus `ms` : vrai si elle est venue, faux au délai ; l'arrêt du tour (signal) lève. */
 async function attendreBorne(fin: Promise<void>, ms: number, signal?: AbortSignal): Promise<boolean> {
-  if (signal?.aborted) throw new CancelledError("task_wait cancelled");
+  if (signal?.aborted) throw new CancelledError("task_wait canceled");
   let minuterie: ReturnType<typeof setTimeout> | undefined;
   let surArret: (() => void) | undefined;
   try {
@@ -35,7 +35,7 @@ async function attendreBorne(fin: Promise<void>, ms: number, signal?: AbortSigna
         minuterie = setTimeout(() => ok(false), ms);
       }),
       new Promise<boolean>((_, ko) => {
-        surArret = () => ko(new CancelledError("task_wait cancelled"));
+        surArret = () => ko(new CancelledError("task_wait canceled"));
         signal?.addEventListener("abort", surArret, { once: true });
       }),
     ]);

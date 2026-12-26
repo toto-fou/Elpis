@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-base.ts — console : base de données (état, cible enregistrée, test, simulation, bascule vers PostgreSQL ou retour à SQLite, tâche en cours). */
+/** packages/contracts/src/rest/admin-base.ts — console: database (state, saved target, test, simulation, switch to PostgreSQL or back to SQLite, job under way). */
 import { z } from "zod";
 
 import { dictionnaire, entier } from "./commun";
@@ -11,13 +11,20 @@ export const schemaCibleEnregistree = z.object({
   name: z.string(),
   user: z.string(),
   tls: z.string(),
-  /** Vrai si une cible attend sa bascule ; le mot de passe n'est jamais rendu. */
+  /** True when a target waits for its switch; the password is never returned. */
   pending: z.boolean(),
   password_present: z.boolean(),
 });
-export const schemaEtatTacheBase = z.looseObject({ state: z.string() });
+/** The step of a switch, which the interface names; `subject`: the number of answers waited for, or the table being copied. */
+export const schemaDatabaseStep = z.enum(["preparing", "waiting", "transfer", "copy", "reloading"]);
+export type DatabaseStep = z.infer<typeof schemaDatabaseStep>;
+export const schemaEtatTacheBase = z.looseObject({
+  state: z.string(),
+  step: schemaDatabaseStep.optional().catch(undefined),
+  subject: z.string().nullable().optional().catch(undefined),
+});
 export const schemaReponseBase = z.object({
-  /** Infos de la base active, ou `{error}` si elle ne répond pas. */
+  /** The active database, or `{error}` when it does not answer. */
   active: z.looseObject({
     backend: z.string().optional(),
     location: z.string().optional(),
@@ -51,6 +58,6 @@ export const schemaReponseEnregistrementBase = z.object({
   ok: z.literal(true),
   saved: schemaCibleEnregistree,
 });
-/** Test ou simulation : succès détaillé du moteur de transfert, ou `{ok: false, error}`. */
+/** Test or simulation: detailed success of the transfer engine, or `{ok: false, error}`. */
 export const schemaReponseEssaiBase = z.looseObject({ ok: z.boolean(), error: z.string().optional() });
 export const schemaReponseTacheBase = schemaEtatTacheBase;

@@ -7,6 +7,7 @@ import ActionsMenu from "./ActionsMenu.vue";
 import { useEditorDomain } from "../../features/editor/domain";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
+import { snapshotName } from "../../utils/snapshot-name";
 import TransitionMenu from "../common/TransitionMenu.vue";
 
 const ed = useEditorDomain();
@@ -401,7 +402,9 @@ const KEYS = { terminal: "Ctrl+`", save: "Ctrl+S", saveAll: "Ctrl+Alt+S", shortc
           >
             <div class="flex items-start justify-between gap-2">
               <div class="flex-1 min-w-0">
-                <div class="text-xs text-slate-200 font-semibold truncate" :title="s.name">{{ s.name }}</div>
+                <div class="text-xs text-slate-200 font-semibold truncate" :title="snapshotName(s)">
+                  {{ snapshotName(s) }}
+                </div>
                 <div class="flex items-center gap-2 text-[9px] text-slate-500 font-mono mt-0.5">
                   <span><i class="ph ph-file"></i> {{ s.file_count }}</span>
                   <span
@@ -420,7 +423,7 @@ const KEYS = { terminal: "Ctrl+`", save: "Ctrl+S", saveAll: "Ctrl+Alt+S", shortc
                   :disabled="ed.snapshotBusy !== 'idle'"
                   class="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 rounded disabled:opacity-30 disabled:cursor-not-allowed"
                   :title="t('editor:banners.restore')"
-                  @click="ed.restoreSnapshot(s.id, s.name)"
+                  @click="ed.restoreSnapshot(s.id, snapshotName(s))"
                 >
                   <i class="ph ph-clock-counter-clockwise text-xs"></i>
                 </button>

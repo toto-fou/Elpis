@@ -245,7 +245,7 @@ export function createImages(api: ChatImagesApi, refs: ImagesRefs, ctx: ImagesCo
     };
     showToast(t("images:toasts.deleted"), "info", {
       duration: 5000,
-      actionLabel: t("common:actions.cancel"),
+      actionLabel: t("common:actions.undo"),
       onAction,
       onExpire,
     });

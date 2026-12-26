@@ -15,7 +15,7 @@ export interface ErreurPy {
   ctx?: Record<string, unknown>;
 }
 
-const ECHEC: unique symbol = Symbol("échec");
+const ECHEC: unique symbol = Symbol("failed");
 type Echec = typeof ECHEC;
 
 /** Erreurs de la validation en cours ; `horsBornes` : un entier valide pour Pydantic mais hors de la plage sûre de JS. */
@@ -452,13 +452,13 @@ function reprLitteral(v: Litteral): string {
 
 /** `Literal[...]` : recherche booléen strict, entier exact, chaîne exacte, None, puis égalité Python (`True == 1`). */
 function litteral<const V extends readonly Litteral[]>(...valeurs: V): SchemaPy<V[number]> {
-  if (valeurs.length === 0) throw new Error("littéral vide");
+  if (valeurs.length === 0) throw new Error("empty literal");
   const avecBooleens = valeurs.some((v) => typeof v === "boolean");
   if (avecBooleens && valeurs.some((v) => typeof v === "number"))
-    throw new Error("littéral mêlant booléens et nombres : 1 et 1.0 sont indiscernables en JS");
+    throw new Error("literal mixing booleans and numbers: 1 and 1.0 cannot be told apart in JS");
   for (const v of valeurs) {
     if (typeof v === "number" && !Number.isSafeInteger(v))
-      throw new Error(`littéral numérique non entier : ${v}`);
+      throw new Error(`numeric literal that is not an integer: ${v}`);
   }
   const avecTextes = valeurs.some((v) => typeof v === "string");
   const reprs = valeurs.map(reprLitteral);
@@ -721,5 +721,5 @@ export function valider<T>(schema: SchemaPy<T>, donnees: unknown, emplacement: E
 
 /** Le 400 que le filet `OverflowError` de server/app.py rend pour un entier que SQLite refuse. */
 export function horsBornes(): HttpError {
-  return new HttpError(400, "Paramètre hors bornes.");
+  return new HttpError(400, "Parameter out of bounds.");
 }

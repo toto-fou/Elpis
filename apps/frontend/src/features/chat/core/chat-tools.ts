@@ -8,6 +8,7 @@ import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
+import { categoryLabel } from "../../../utils/tool-categories";
 
 import type { McpCategory, ManifestServer } from "./state.ts";
 import type { ChatCore } from "./links.ts";
@@ -89,7 +90,7 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     return [
       ...e.mcpUserCategories.value.map((cat) => ({
         key: cat.name,
-        label: cat.label || cat.name,
+        label: categoryLabel(cat),
         group: "settings:mcp.panel.internal" as const,
         tools: cat.tools?.length,
         on: !!e.localTools.value[cat.name],
@@ -153,7 +154,7 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
   }
 
   function openToolInfo(tool: Dict | null | undefined, cat: McpCategory | null | undefined): void {
-    e.toolInfo.value = Object.assign({}, tool || {}, { cat: (cat && (cat.label || cat.name)) || "" });
+    e.toolInfo.value = Object.assign({}, tool || {}, { cat: cat ? categoryLabel(cat) : "" });
   }
 
   function closeToolInfo(): void {

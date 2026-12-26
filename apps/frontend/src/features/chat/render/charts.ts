@@ -324,12 +324,12 @@ function rethemeAll(): void {
   document.querySelectorAll<HTMLElement>(".chart-render").forEach(themeCard);
 }
 
-/** Switches bars / line / area with a transition, on a copy of the option. */
+/** Switches bars / line / area with a transition, on a copy of the option; a trend (`silent`) keeps its dashed line. */
 export function morph(host: Host, type: string): void {
   if (!host.__raw) return;
   const raw = JSON.parse(JSON.stringify(host.__raw)) as RawOption;
   for (const s of raw.series || []) {
-    if (!["bar", "line"].includes(s.type as string) || /^Tendance/.test((s.name as string) || "")) continue;
+    if (!["bar", "line"].includes(s.type as string) || s.silent === true) continue;
     s.type = type === "area" ? "line" : type;
     if (type === "area") s.areaStyle = s.areaStyle || { opacity: 0.16 };
     else delete s.areaStyle;

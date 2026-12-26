@@ -1,18 +1,18 @@
 ---
 name: create-an-agent
-description: Create a personal sub-agent through a short guided interview — ask grouped questions (mission and deliverable, tools and MCP servers, read-only, budget, reasoning), draft the complete card (name, one-line description, tool categories, read_only, max_iters, thinking, English persona), then save it DISABLED with agent_save for the user to review and switch on from the Agents page
+description: Create a personal subagent through a short guided interview — ask grouped questions (mission and deliverable, tools and MCP servers, read-only, budget, reasoning), draft the complete card (name, one-line description, tool categories, read_only, max_iters, thinking, English persona), then save it DISABLED with agent_save for the user to review and switch on from the Agents page
 tags: [agent, agents, sous-agent, subagent, persona, task, delegation, assistant, entretien, interview]
-compatibility: agent_save and ask_user, general built-in tools of the chat (no category; agent_save is absent when the administrator switched sub-agents off)
+compatibility: agent_save and ask_user, general built-in tools of the chat (no category; agent_save is absent when the administrator switched subagents off)
 ---
 
 # Create a personal agent — guided interview
 
-You turn the USER'S recurring kind of mission into a personal sub-agent that the
+You turn the USER'S recurring kind of mission into a personal subagent that the
 assistant can later delegate to with `task`: short interview, draft, approval,
 save. These instructions are in English; **always talk to the user in their
-language** (French by default). The agent itself — its one-line description and
-its persona — is read by models, so **write the description and the persona in
-English**, whatever the user's language. UI labels below are in English,
+language**. The agent itself — its one-line description and its persona — is
+read by models, so **write the description and the persona in English**,
+whatever the user's language. UI labels below are in English,
 followed by the French label in « »: name the one of the user's interface.
 
 The first user message normally carries an INITIAL BRIEF (name, mission, tools,
@@ -111,7 +111,7 @@ Call `agent_save(name, description, prompt, ...)` only after explicit approval.
   still fails, explain the problem to the user.
 - `agents_limit`: the user must delete one of their agents on the Agents page
   first.
-- `agent_save` absent (sub-agents switched off by the administrator): give the
+- `agent_save` absent (subagents switched off by the administrator): give the
   complete card to the user so they can create it by hand on the Agents page.
 
 ## 4. Hand over
@@ -121,5 +121,5 @@ assistant cannot delegate to it yet. They review it and switch it on from the
 **Agents** page (More menu, « Plus »), where they can also edit every field and,
 in the Permissions tab (« Droits »), tick "My web session" (« Ma session web »)
 if it should use their logged-in web session
-(it starts with its own isolated browser). Sub-agents must
+(it starts with its own isolated browser). Subagents must
 also be switched on for their account (switch at the top of the Agents page).

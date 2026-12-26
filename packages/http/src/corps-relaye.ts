@@ -13,7 +13,7 @@ export function corpsRelaye(source: IncomingMessage): Readable {
     if (!source.readableEnded && !source.destroyed) source.resume();
   });
   source.once("close", () => {
-    if (!source.readableEnded) flux.destroy(new Error("corps de la requête interrompu par le client"));
+    if (!source.readableEnded) flux.destroy(new Error("request body interrupted by the client"));
   });
   source.pipe(flux);
   return flux;

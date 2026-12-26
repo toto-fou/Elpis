@@ -157,9 +157,9 @@ export class ContextConfig {
     const noms = gated === UNREADABLE ? [] : Object.keys(gated);
     if (!this.gatingEnabled() || noms.length === 0) return;
     log.warn(
-      `tool_gating.gated liste ${noms.length} catégorie(s) (${[...noms].sort().join(", ")}) ` +
-        "mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — " +
-        "utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
+      `tool_gating.gated lists ${noms.length} category(ies) (${[...noms].sort().join(", ")}) but ` +
+        "gating by keywords is NOT wired: no category will be hidden. Setting without effect: use the " +
+        "switches of the Tools panel, or tools.<name>.enabled=false to remove a tool.",
     );
     this.signalerCategoriesInconnues(noms);
   }
@@ -172,8 +172,8 @@ export class ContextConfig {
       const inconnues = [...new Set(noms)].filter((n) => !connues.has(n)).sort();
       if (inconnues.length > 0)
         log.warn(
-          `tool_gating.gated : catégorie(s) inconnue(s) du registre : ${inconnues.join(", ")} ` +
-            `(connues : ${[...connues].sort().join(", ")})`,
+          `tool_gating.gated: category(ies) unknown to the registry: ${inconnues.join(", ")} (known: ` +
+            `${[...connues].sort().join(", ")})`,
         );
     });
   }

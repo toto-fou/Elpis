@@ -512,7 +512,29 @@
     "import_apply": "Importer et appliquer",
     "ratio_ok": "{{value}}:1 ✓",
     "ratio_fail": "{{value}}:1 ✗",
-    "threshold_value": "{{value}}:1"
+    "threshold_value": "{{value}}:1",
+    "mockup": {
+      "chat": "Conversation",
+      "recent": "Récents",
+      "meeting": "Notes de réunion",
+      "plan": "Plan du projet",
+      "account": "Compte local",
+      "title": "Nouvelle idée",
+      "question": "Peux-tu résumer l'avancement et me donner un exemple ?",
+      "summary": "Résumé",
+      "done": "Trois tâches sont terminées.",
+      "details": "Voir le détail",
+      "updated": "Mis à jour il y a 2 min.",
+      "task": "Tâche",
+      "state": "État",
+      "mockup": "Maquette",
+      "finished": "Terminée",
+      "tests": "Tests",
+      "ongoing": "En cours",
+      "write": "Écrire un message…",
+      "attach": "Joindre",
+      "send": "Envoyer"
+    }
   },
   "secrets": {
     "intro": "Identifiants et jetons que l'assistant utilise sur vos sites : ils sont chiffrés dans le coffre et l'assistant n'en voit jamais la valeur.",
@@ -948,7 +970,8 @@
     "space_used_label": "Espace utilisé : {{used}} sur {{total}}",
     "snapshots": "Snapshots",
     "no_snapshot": "Aucun snapshot. Créez-en un depuis l'éditeur.",
-    "snapshot": "Snapshot",
+    "snapshot_of": "Snapshot {{date}}",
+    "snapshot_before_import": "Avant import du {{date}}",
     "delete_snapshot": "Supprimer le snapshot {{name}}",
     "see_others_one": "Voir l'autre snapshot",
     "see_others_many": "Voir les {{count}} autres",
@@ -999,7 +1022,6 @@
     },
     "snapshot_delete": {
       "title": "Supprimer « {{name}} » ?",
-      "this_snapshot": "ce snapshot",
       "message": "Ce snapshot ne pourra plus être restauré.",
       "done": "Snapshot supprimé."
     },
@@ -1028,6 +1050,10 @@
       "sites_many": "{{count}} sites",
       "sites_other": "{{count}} sites",
       "no_destination": "Aucune destination"
+    },
+    "isolated": {
+      "name": "Isolé total",
+      "description": "Aucun accès réseau. Sécurité maximale."
     }
   },
   "features": {

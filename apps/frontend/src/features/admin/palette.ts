@@ -6,6 +6,7 @@ import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { reducedMotion } from "../../platform/motion";
+import { skinLabel } from "../../utils/look-names";
 import { fuzzyMatch } from "../../utils/pure-utils";
 import { ADMIN_FIELDS, fieldControl, fieldHint, fieldLabel } from "./field-index";
 import type { SurfaceNavigation } from "./navigation";
@@ -175,7 +176,7 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
       );
       for (const sk of theme.skins || []) {
         add(
-          t("admin:palette.actions.skin", { name: sk.label }),
+          t("admin:palette.actions.skin", { name: skinLabel(sk) }),
           "ph-palette",
           () => theme.setAppSkin(sk.id),
           t("admin:palette.actions.skin_keywords"),

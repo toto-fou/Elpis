@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/contracts/src/rest/llm.ts — the account's LLM connectors, model catalogue and life cycle, health (`/api/llm/*`); SSE streams and wildcard routes are outside the registry. */
+import type { TextKey } from "@elpis/i18n";
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
@@ -95,7 +96,14 @@ export const schemaRapportMoteur = z.object({
   concurrence: z.object({ max: entier.nullable() }),
   chargement: z.boolean(),
   cle_api: z.boolean(),
-  adresses: z.array(z.object({ role: z.string(), chemin: z.string(), statut: entier, ok: z.boolean() })),
+  adresses: z.array(
+    z.object({
+      role: z.enum(["health", "models", "version", "metrics", "tokenization"]),
+      chemin: z.string(),
+      statut: entier,
+      ok: z.boolean(),
+    }),
+  ),
   charge: z
     .object({
       kv: z.object({ used: entier, total: entier, pct: z.number() }).nullable(),
@@ -113,6 +121,15 @@ export const schemaRapportMoteur = z.object({
   sonde_a: z.number(),
 });
 export type RapportMoteur = z.infer<typeof schemaRapportMoteur>;
+
+/** Name of each address read on a model server, in the console and in the core's advice. */
+export const ADDRESS_ROLES: Readonly<Record<RapportMoteur["adresses"][number]["role"], TextKey>> = {
+  health: "admin:engines.capabilities.address.health",
+  models: "admin:engines.capabilities.address.models",
+  version: "admin:engines.capabilities.address.version",
+  metrics: "admin:engines.capabilities.address.metrics",
+  tokenization: "admin:engines.capabilities.address.tokenization",
+};
 
 export const schemaReponseTestConnecteurLlm = z.object({
   ok: z.boolean(),

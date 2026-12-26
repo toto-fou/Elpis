@@ -733,8 +733,8 @@ export function ensureUserAnchor(messages: unknown[]): unknown[] {
     const first = roleOf(insertAt < messages.length ? messages[insertAt] : null);
     if (first !== "assistant" && first !== "tool") return messages;
     log.info(
-      `[sanitize] la conversation commence par un ${first} après les system — ancre user posée en ` +
-        `position ${insertAt} (gabarits à alternance stricte)`,
+      `[sanitize] the conversation starts with a ${first} after the system messages: user anchor ` +
+        `placed at position ${insertAt} (templates with strict alternation)`,
     );
     const out = [...messages];
     out.splice(insertAt, 0, { role: "user", content: LEADING_ANCHOR_TEXT, _ephemeral: true });
@@ -742,8 +742,8 @@ export function ensureUserAnchor(messages: unknown[]): unknown[] {
   }
   if (!messages.some((m) => roleOf(m) === "assistant" || roleOf(m) === "tool")) return messages;
   log.warn(
-    `[sanitize] historique sans aucun message user (${messages.length} messages) — ancre de tâche posée en ` +
-      `position ${insertAt} ; sans elle le rendu du gabarit échoue en 500.`,
+    `[sanitize] history without any user message (${messages.length} messages): task anchor placed ` +
+      `at position ${insertAt}; without it the template fails with a 500.`,
   );
   const out = [...messages];
   out.splice(insertAt, 0, {
@@ -926,8 +926,8 @@ export async function enforceContextBudget(
   }
   if (!dropped.size) {
     log.warn(
-      `[run_chat_multi_mcp] contexte au-dessus du budget (~${perMsg.reduce((a, b) => a + b, 0)} > ${budget}) mais ` +
-        "rien de retirable (system + ancre de tâche + tour courant protégés)",
+      `[run_chat_multi_mcp] context above the budget (~${perMsg.reduce((a, b) => a + b, 0)} > ${budget}) ` +
+        "but nothing can be removed (system + task anchor + current turn protected)",
     );
     note({
       over_budget: true,
@@ -940,16 +940,16 @@ export async function enforceContextBudget(
   }
   if (total > budget) {
     log.warn(
-      `[run_chat_multi_mcp] contexte toujours au-dessus du budget après élagage complet (~${total} > ${budget}) — ` +
-        "queue protégée trop lourde",
+      `[run_chat_multi_mcp] context still above the budget after a complete pruning (~${total} > ` +
+        `${budget}): protected tail too heavy`,
     );
     note({ over_budget: true, over_reason: "tail_too_heavy", estimated: total, budget, ctx_size: ctxSize });
   }
   const kept = messages.filter((_m, j) => !dropped.has(j));
   note({ dropped: dropped.size });
   log.info(
-    `[run_chat_multi_mcp] fit contexte : ${dropped.size} ancien(s) message(s) retiré(s) de l'envoi pour tenir dans ` +
-      `~${budget} tokens (n_ctx=${ctxSize}, réserve=${reserve}, tools=${fixed})`,
+    `[run_chat_multi_mcp] context fit: ${dropped.size} old message(s) left out of the request to fit ` +
+      `in ~${budget} tokens (n_ctx=${ctxSize}, reserve=${reserve}, tools=${fixed})`,
   );
   return sanitizeMessageHistory(kept);
 }

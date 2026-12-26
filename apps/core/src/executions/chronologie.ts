@@ -230,7 +230,7 @@ export function masquer(texte: string): string {
   t = t.replace(SECRETS[1], (_m, g1: string, g2: string) => `${g1}${g2}***`);
   t = t.replace(SECRETS[2], "***");
   t = t.replace(SECRETS[3], (_m, g1: string) => `${g1}***@`);
-  t = t.replace(SECRETS[4], "-----PRIVATE KEY (masquée)-----");
+  t = t.replace(SECRETS[4], "-----PRIVATE KEY (masked)-----");
   return t;
 }
 

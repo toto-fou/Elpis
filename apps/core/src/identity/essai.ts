@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/identity/essai.ts — bouton « Vérifier » d'une source : réglages, prérequis, résolution, adresse, TLS, découverte et horloge OIDC, rendus en étapes à liste blanche. */
+/** apps/core/src/identity/essai.ts — "Check" button of a source: settings, prerequisites, name resolution, address, TLS, OIDC discovery and clock, given as steps of allowed fields. */
 import { networkInterfaces } from "node:os";
 
 import { adresseIpOuNul, bestEffort, estDict, HttpError } from "@elpis/common";
 import type { JugeHote, VerdictHote } from "@elpis/http";
 import type { ServerMetadata } from "openid-client";
+
+import { t } from "../language";
 
 import { defautsFournisseur, fusionner, hotePortHttps, validerFournisseur } from "./reglages";
 import type { Fournisseur } from "./reglages";
@@ -26,12 +28,11 @@ const DELAI_GLOBAL_MS = 20_000;
 const JOURS_ALERTE = 30;
 const ADRESSES_MAX = 5;
 
-const PHRASE_SANS_SAN =
-  "Le certificat du serveur ne porte pas de nom alternatif (subjectAltName) : faites-le réémettre avec le nom du serveur.";
-
-/** Phrase de l'étape en échec : celle du code, ou celle du certificat sans nom alternatif. */
+/** Sentence of a failed step: that of the code, or that of a certificate without alternative name. */
 function phrase(e: unknown): string {
-  return lacksAlternativeName(e) ? PHRASE_SANS_SAN : PHRASES[classifyError(e)];
+  return t(
+    lacksAlternativeName(e) ? "server:sign_in_check.outbound.no_alternative_name" : PHRASES[classifyError(e)],
+  );
 }
 
 export interface ResultatEssai {
@@ -102,8 +103,7 @@ function dateIso(secondes: number): string {
 
 function motifRefus(motif: string): string {
   const ip = /\(([0-9a-fA-F:.]{2,45})\)/u.exec(motif)?.[1];
-  const suite = ip === undefined ? "" : ` (${ip})`;
-  return `Adresse refusée : boucle locale, lien local, adresse non spécifiée ou multidiffusion${suite}.`;
+  return t("server:sign_in_check.address_refused", { ip: ip === undefined ? "" : ` (${ip})` });
 }
 
 /** Résolution, adresse et TLS d'une adresse ; une étape en échec saute les suivantes. */
@@ -121,24 +121,23 @@ async function etapesAdresse(
   try {
     v = await juge(hote, port);
   } catch {
-    etapes.push(etape("resolve", "Résolution", "fail", PHRASES.resolution, cible));
+    etapes.push(etape("resolve", "fail", t(PHRASES.resolution), cible));
     return;
   }
   if (v.motif?.startsWith("unresolvable_host")) {
-    etapes.push(etape("resolve", "Résolution", "fail", PHRASES.resolution, cible));
+    etapes.push(etape("resolve", "fail", t(PHRASES.resolution), cible));
     return;
   }
   etapes.push(
     etape(
       "resolve",
-      "Résolution",
       "ok",
-      litterale ? "Adresse IP donnée telle quelle." : "Nom résolu.",
+      t(litterale ? "server:sign_in_check.literal_address" : "server:sign_in_check.name_resolved"),
       cible,
     ),
   );
   if (v.motif !== null) {
-    etapes.push(etape("address", "Adresse", "fail", motifRefus(v.motif), cible));
+    etapes.push(etape("address", "fail", motifRefus(v.motif), cible));
     return;
   }
   const liste = v.adresses.slice(0, ADRESSES_MAX).join(", ");
@@ -146,9 +145,9 @@ async function etapesAdresse(
   etapes.push(
     etape(
       "address",
-      "Adresse",
       machine ? "warn" : "ok",
-      `Adresse autorisée : ${liste}.${machine ? " Cette adresse est celle de cette machine." : ""}`,
+      t("server:sign_in_check.address_allowed", { addresses: liste }) +
+        (machine ? t("server:sign_in_check.address_of_this_machine") : ""),
       cible,
     ),
   );
@@ -156,10 +155,18 @@ async function etapesAdresse(
     const { socket, certificat: c } = await openTlsConnection(hote, port, { ...sortant, juger: juge });
     socket.destroy();
     const jours = Math.floor((c.valide_au - maintenant() / 1000) / 86_400);
-    const decrit = `${c.version_tls}, sujet ${c.sujet || "?"}, émis par ${c.emetteur || "?"}, valable du ${dateIso(c.valide_du)} au ${dateIso(c.valide_au)} (${jours} jours restants), adresse ${c.adresse}.`;
-    etapes.push(etape("tls", "Certificat", jours < JOURS_ALERTE ? "warn" : "ok", decrit, cible));
+    const decrit = t("server:sign_in_check.certificate", {
+      version: c.version_tls,
+      subject: c.sujet || "?",
+      issuer: c.emetteur || "?",
+      from: dateIso(c.valide_du),
+      to: dateIso(c.valide_au),
+      count: jours,
+      address: c.adresse,
+    });
+    etapes.push(etape("tls", jours < JOURS_ALERTE ? "warn" : "ok", decrit, cible));
   } catch (e) {
-    etapes.push(etape("tls", "Certificat", "fail", phrase(e), cible));
+    etapes.push(etape("tls", "fail", phrase(e), cible));
   }
 }
 
@@ -183,7 +190,7 @@ async function etapesDecouverte(
       });
       lu = { statut: rep.status, texte: await rep.text(), date: rep.headers.get("date") };
     } catch (e) {
-      etapes.push(etape("discovery", "Découverte", "fail", phrase(e), cible));
+      etapes.push(etape("discovery", "fail", phrase(e), cible));
       return;
     }
     const d = decouverte(f, lu.statut, lu.texte, cible);
@@ -207,49 +214,47 @@ function decouverte(
   cible: string,
 ): { etape: EtapeEssai; metadonnees: ServerMetadata | null } {
   const echec = (detail: string): { etape: EtapeEssai; metadonnees: null } => ({
-    etape: etape("discovery", "Découverte", "fail", detail, cible),
+    etape: etape("discovery", "fail", detail, cible),
     metadonnees: null,
   });
-  if (statut !== 200) return echec(`Le serveur a répondu avec le statut ${statut} au lieu de 200.`);
+  if (statut !== 200) return echec(t("server:sign_in_check.status", { status: statut }));
   let doc: unknown;
   try {
     doc = JSON.parse(texte);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
-    return echec("La réponse n'est pas un document JSON.");
+    return echec(t("server:sign_in_check.not_json"));
   }
   const v = lireMetadonnees(doc, f.issuer);
   if (!v.ok) return echec(v.raison);
   return {
-    etape: etape("discovery", "Découverte", "ok", "Document de découverte valide (statut 200).", cible),
+    etape: etape("discovery", "ok", t("server:sign_in_check.discovery_valid"), cible),
     metadonnees: v.metadonnees,
   };
 }
 
 function horloge(f: Fournisseur, date: string | null, maintenant: () => number, cible: string): EtapeEssai {
-  const t = date === null ? NaN : Date.parse(date);
-  if (!Number.isFinite(t))
-    return etape("clock", "Horloge", "warn", "Le serveur n'indique pas son heure : écart non mesuré.", cible);
-  const ecart = Math.round((t - maintenant()) / 1000);
+  const remote = date === null ? NaN : Date.parse(date);
+  if (!Number.isFinite(remote)) return etape("clock", "warn", t("server:sign_in_check.no_time"), cible);
+  const ecart = Math.round((remote - maintenant()) / 1000);
   const abs = Math.abs(ecart);
-  const detail = `Écart de ${ecart} s avec le serveur d'identité (tolérance ${f.clock_skew_sec} s).`;
-  if (abs > f.clock_skew_sec) return etape("clock", "Horloge", "fail", detail, cible);
-  return etape("clock", "Horloge", abs > f.clock_skew_sec / 2 ? "warn" : "ok", detail, cible);
+  const detail = t("server:sign_in_check.clock_skew", { skew: ecart, tolerance: f.clock_skew_sec });
+  if (abs > f.clock_skew_sec) return etape("clock", "fail", detail, cible);
+  return etape("clock", abs > f.clock_skew_sec / 2 ? "warn" : "ok", detail, cible);
 }
 
 function prerequis(c: ContexteEssai): EtapeEssai {
   const manque: string[] = [];
-  if (c.publicUrl === "") manque.push("adresse publique en https absente");
-  if (!c.cookieSecure) manque.push("connexion sécurisée (https) non en vigueur sur ce serveur");
-  if (c.adminsLocaux < 1) manque.push("aucun administrateur actif avec un mot de passe local");
+  if (c.publicUrl === "") manque.push(t("server:sign_in_check.no_public_address"));
+  if (!c.cookieSecure) manque.push(t("server:sign_in_check.no_https"));
+  if (c.adminsLocaux < 1) manque.push(t("server:sign_in_check.no_local_admin"));
   return manque.length === 0
-    ? etape(
+    ? etape("prerequisites", "ok", t("server:sign_in_check.prerequisites_met"))
+    : etape(
         "prerequisites",
-        "Prérequis",
-        "ok",
-        "Adresse publique, connexion sécurisée et administrateur local en place.",
-      )
-    : etape("prerequisites", "Prérequis", "fail", `À corriger : ${manque.join(" ; ")}.`);
+        "fail",
+        t("server:sign_in_check.to_fix", { list: manque.join(t("server:sign_in_check.separator")) }),
+      );
 }
 
 const CLES_D_ETAT = ["has_secret", "tested", "active", "identities", "secret_entered"];
@@ -272,10 +277,14 @@ async function corps(
   let f: Fournisseur;
   try {
     f = validerFournisseur(reglagesDuFormulaire(reglages));
-    etapes.push(etape("settings", "Réglages", "ok", "Réglages valides."));
+    etapes.push(etape("settings", "ok", t("server:sign_in_check.settings_valid")));
   } catch (e) {
     etapes.push(
-      etape("settings", "Réglages", "fail", e instanceof HttpError ? e.message : "Réglages invalides."),
+      etape(
+        "settings",
+        "fail",
+        e instanceof HttpError ? e.message : t("server:sign_in_check.settings_invalid"),
+      ),
     );
     etapes.push(prerequis(contexte));
     return;
@@ -322,10 +331,9 @@ export function lancerTest(
     const steps = [...etapes];
     if (fin === "delai")
       steps.push(
-        etape("timeout", "Délai global", "fail", `Le test a dépassé ${Math.round(global / 1000)} secondes.`),
+        etape("timeout", "fail", t("server:sign_in_check.timed_out", { count: Math.round(global / 1000) })),
       );
-    if (fin === "erreur")
-      steps.push(etape("internal", "Test", "fail", "Le test a échoué : demandez à votre administrateur."));
+    if (fin === "erreur") steps.push(etape("internal", "fail", t("server:sign_in_check.internal")));
     const ok = steps.every((e) => e.level !== "fail");
     return { ok, steps };
   });

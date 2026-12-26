@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-view.ts — console: overview, settings awaiting a restart, recent logs and terminals. */
 import { ligneUtilisateur } from "@elpis/auth";
-import { bestEffort, HttpError, warnThrottled } from "@elpis/common";
+import { HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -12,6 +12,7 @@ import type { Faits, Sondes } from "./vue";
 import { sharedLogPath } from "../events/shared-log";
 import type { EntreeHistorique } from "../events/systeme";
 import type { Journal } from "../journal";
+import { currentLanguage } from "../language";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import { intParam, numberParam, parseParams, textParam } from "@elpis/http";
@@ -52,42 +53,40 @@ function csvValues(v: string | undefined): string[] | null {
 
 export function createAdminOverviewFamily(deps: AdminOverviewDependencies): Famille {
   const now = deps.maintenant ?? (() => Date.now() / 1000);
-  const cache: { at: number; data: Dict | null } = { at: 0, data: null };
-  let inFlight: Promise<void> | null = null;
+  /** Last overview of each language, its lines being texts; `at`: when it ended, null while it runs. */
+  const rounds = new Map<string, { at: number | null; data: Promise<Dict> }>();
 
   async function role(request: FastifyRequest): Promise<number> {
     const me = await ligneUtilisateur(deps.base, requestAccountId(request));
     return Number(me?.is_admin ?? 0);
   }
 
-  const isFresh = (): boolean => cache.data !== null && now() - cache.at < CACHE_TTL;
-
-  /** Shared round under lock: a single collection at a time, redone if stale or forced. */
-  async function refreshOverview(force: boolean): Promise<void> {
-    if (isFresh() && !force) return;
-    for (let pending = inFlight; pending; pending = inFlight)
-      await bestEffort(
-        "[admin] overview refresh already running",
-        () => pending,
-        () => true,
-      );
-    if (isFresh() && !force) return;
-    inFlight = (async () => {
-      cache.data = await collecter(deps.sondes, deps.faits, deps.journal, now);
-      cache.at = now();
-    })();
-    try {
-      await inFlight;
-    } finally {
-      inFlight = null;
-    }
+  /** The round of this language, shared from its start: collected again when forced, stale or failed, never beside the one in progress. */
+  function freshOverview(force: boolean): Promise<Dict> {
+    const lang = currentLanguage();
+    const last = rounds.get(lang);
+    if (last && !force && (last.at === null || now() - last.at < CACHE_TTL)) return last.data;
+    const collect = (): Promise<Dict> => collecter(deps.sondes, deps.faits, deps.journal, now);
+    const round = {
+      at: null as number | null,
+      data: last?.at === null ? last.data.then(collect, collect) : collect(),
+    };
+    rounds.set(lang, round);
+    round.data.then(
+      () => {
+        round.at = now();
+      },
+      () => {
+        if (rounds.get(lang) === round) rounds.delete(lang);
+      },
+    );
+    return round.data;
   }
 
   async function overview(req: FastifyRequest): Promise<Dict> {
     const r = await role(req);
     const { refresh } = parseParams(req, { query: { refresh: intParam().default(0) } }).query;
-    await refreshOverview(Boolean(refresh) && r === 1);
-    const data: Dict = { ...(cache.data as Dict) };
+    const data: Dict = { ...(await freshOverview(Boolean(refresh) && r === 1)) };
     data["role"] = r === 1 ? "admin" : "moderator";
     if (r !== 1) data["alerts"] = alertesPourModerateur(data["alerts"] as Dict[]);
     return data;

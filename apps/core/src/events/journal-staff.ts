@@ -194,7 +194,7 @@ export class SuiviJournalStaff {
     this.enCours = tache;
     if (this.options.suivre) this.options.suivre(tache);
     else
-      void tache.catch((e: unknown) => this.options.journal?.warn({ err: e }, "[staff_logs] suivi arrêté"));
+      void tache.catch((e: unknown) => this.options.journal?.warn({ err: e }, "[staff_logs] tail stopped"));
   }
 
   private async boucle(): Promise<void> {
@@ -206,7 +206,7 @@ export class SuiviJournalStaff {
       await new Promise((suite) => setTimeout(suite, pause));
       if (!(await suivi.hasNew())) continue;
       const enregistrements = await suivi.readNew().catch((e: unknown) => {
-        this.options.journal?.debug({ err: e }, "[staff_logs] lecture impossible");
+        this.options.journal?.debug({ err: e }, "[staff_logs] read failed");
         return [];
       });
       for (const rec of enregistrements) {

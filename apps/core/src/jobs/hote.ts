@@ -35,7 +35,7 @@ export function hoteJobsParDefaut(base: Base): PortHoteJobs {
     tolererSuspension = false,
   ): Promise<unknown> => {
     const hote = await sandboxHostFor(uid, false);
-    if (hote === null) throw new HoteIndisponible("aucun hôte d'outils déclaré");
+    if (hote === null) throw new HoteIndisponible("no tool host declared");
     const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
     return appelerHote(hote, uid, nom, "POST", chemin, { json, delaiS: DELAI_ARRET_S, tolererSuspension });
   };

@@ -59,15 +59,15 @@ interface DependancesMemoire {
 const MAX_ENTREES = 500;
 const MAX_PROJECT_NOTES = 2000;
 const MAX_CARACTERES = 200_000;
-const OCCUPE_EFFACEMENT = "écriture mémoire en cours, réessaie";
-const OCCUPE_ECRITURE = "écriture mémoire en cours, réessayez";
-const OP_INCONNUE = "écriture inconnue (journal effacé ou trop ancien)";
+const OCCUPE_EFFACEMENT = "memory write in progress, try again";
+const OCCUPE_ECRITURE = "memory write in progress, try again";
+const OP_INCONNUE = "unknown write (journal cleared or too old)";
 /** A memory file that could not be removed: the cause to the server log, a plain text in the reply. */
 function resetFailure(name: string, e: unknown): string {
   journal("memory").warn(
     `[memory] reset: ${name} not removed (${e instanceof Error ? e.message : String(e)})`,
   );
-  return "suppression impossible";
+  return "removal failed";
 }
 
 /** `_limits` : `(memory, user)` relues sur disque comme l'outil `memory` (config illisible : limites courantes). */
@@ -310,7 +310,7 @@ async function vueOp(dossier: string, rec: JournalRecord): Promise<Dict> {
 /** `_valid_op` : 4 à 16 chiffres hexadécimaux, sinon 404. */
 function opValide(brut: string): string {
   const op = brut.trim().toLowerCase();
-  if (!/^[0-9a-f]{4,16}$/u.test(op)) throw new HttpError(404, "écriture inconnue");
+  if (!/^[0-9a-f]{4,16}$/u.test(op)) throw new HttpError(404, "unknown write");
   return op;
 }
 
@@ -401,15 +401,15 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         traiter: async (req) => {
           const uid = requestAccountId(req);
           const kind = pathKind(req);
-          if (kind !== "user" && kind !== "memory") throw new HttpError(404, "magasin inconnu");
+          if (kind !== "user" && kind !== "memory") throw new HttpError(404, "unknown store");
           const username = await nomDuCompte(base, uid);
           const { entries: brut, before } = parseBody(req, schemaCorpsEcritureMemoire);
           const scope = kind === "user" ? "user" : await scopeOf(base, uid, req);
           const max = scope === "user" ? MAX_ENTREES : MAX_PROJECT_NOTES;
-          if (brut.length > max) throw new HttpError(400, `trop d'entrées (max ${max})`);
+          if (brut.length > max) throw new HttpError(400, `too many entries (max ${max})`);
           const entries = brut.map((e) => trimKeyText(e)).filter((e) => e !== "");
           if (entries.reduce((n, e) => n + e.length, 0) > MAX_CARACTERES)
-            throw new HttpError(400, "contenu démesuré");
+            throw new HttpError(400, "content too large");
           const dossier = scopeFolder(await dossierMemoire(username), scope);
           const chemin = join(dossier, kind === "user" ? "USER.md" : "MEMORY.md");
           if (entries.length === 0 && !before?.length) {
@@ -459,7 +459,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             ...ligneResultat(res),
           });
           if (res.error_code === "changed") throw new HttpError(409, "memory_changed");
-          if (!res.ok) throw new HttpError(400, res.error || "écriture refusée");
+          if (!res.ok) throw new HttpError(400, res.error || "write refused");
           await appendOrReport("[memory] journal append", async () =>
             memoryJournal.append(dossier, {
               action: "rewrite",
@@ -542,24 +542,23 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           const op = opValide(pathOp(req));
           const username = await nomDuCompte(base, uid);
           const { folder: dossier, rec } = await findWrite(await dossierMemoire(username), op);
-          if (rec.source === "undo") throw new HttpError(409, "une annulation ne s'annule pas");
-          if (await memoryJournal.isUndone(dossier, op)) throw new HttpError(409, "écriture déjà annulée");
+          if (rec.source === "undo") throw new HttpError(409, "an undo cannot be undone");
+          if (await memoryJournal.isUndone(dossier, op)) throw new HttpError(409, "write already undone");
           const kind = rec.store === "user" || rec.store === "memory" ? rec.store : "memory";
           let res: StoreOpResult;
           try {
             const store = editableStore(dossier, kind);
             const current = await store.entries();
             const before = memoryJournal.reverted(rec, current);
-            if (before === null) throw new HttpError(409, "la mémoire a changé depuis cette écriture");
+            if (before === null) throw new HttpError(409, "memory changed since this write");
             res = await store.restore(current, before);
           } catch (e) {
             if (e instanceof StoreBusyError) throw new HttpError(409, OCCUPE_ECRITURE);
             throw e;
           }
           if (!res.ok) {
-            if (res.error_code === "changed")
-              throw new HttpError(409, "la mémoire a changé depuis cette écriture");
-            throw new HttpError(409, res.error || "annulation refusée");
+            if (res.error_code === "changed") throw new HttpError(409, "memory changed since this write");
+            throw new HttpError(409, res.error || "undo refused");
           }
           await appendOrReport("[memory] journal append", async () =>
             memoryJournal.append(dossier, {

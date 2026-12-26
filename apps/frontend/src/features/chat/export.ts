@@ -5,6 +5,7 @@ import * as marked from "marked";
 import { formatDate } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import { escapeHtml, fmtElapsed } from "../../utils/pure-utils.ts";
+import { answerText } from "./interrupted.ts";
 import { purifier } from "./render/instance.ts";
 
 export type ExportFormat = "json" | "md" | "txt" | "pdf";
@@ -106,8 +107,12 @@ function exportPdf(c: ExportedConversation): void {
   else w.addEventListener("load", printNow, { once: true });
 }
 
-export function exportChat(format: ExportFormat, c: ExportedConversation): void {
-  if (!c.messages.length) return;
+export function exportChat(format: ExportFormat, chat: ExportedConversation): void {
+  if (!chat.messages.length) return;
+  const c = {
+    ...chat,
+    messages: chat.messages.map((m) => (m.content ? { ...m, content: answerText(m.content) } : m)),
+  };
   const roleName = (m: ExportedMessage): string => (m.role === "user" ? c.utilisateur : c.assistant);
   if (format === "json") {
     const data = {

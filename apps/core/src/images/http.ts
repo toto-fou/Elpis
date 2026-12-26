@@ -52,7 +52,7 @@ export function tls(verify: boolean, caPem = ""): ContexteTls | false {
   try {
     autorites = ca ? [...magasinSysteme(), ...certificatsPem(ca)] : magasinSysteme();
   } catch (e) {
-    throw new ImageError("Autorité de certification illisible. " + HINT_ADMIN, {
+    throw new ImageError(`Certificate authority unreadable. ${HINT_ADMIN}`, {
       code: "unavailable",
       detail: e instanceof Error ? `SSLError(${JSON.stringify(e.message)})` : String(e),
       cause: e,
@@ -202,7 +202,7 @@ export async function fetch(
   for (const [k, v] of Object.entries(options.headers ?? {})) entetes[k.toLowerCase()] = v;
   let entetesRecues = false;
   try {
-    if (signal?.aborted) throw new CancelledError("requête annulée", { cause: signal.reason });
+    if (signal?.aborted) throw new CancelledError("request canceled", { cause: signal.reason });
     const r = await request(url, {
       method: method as Dispatcher.HttpMethod,
       headers: entetes,
@@ -218,9 +218,9 @@ export async function fetch(
     const declared = integerFromText(declare ?? "", { trim: false, sign: "none", unbounded: true });
     if (declared !== undefined && declared > limit) {
       r.body.destroy();
-      throw new ImageError("Réponse du moteur trop volumineuse.", {
+      throw new ImageError("Engine reply too large.", {
         code: "too_large",
-        detail: `${url}: ${declare} octets annoncés`,
+        detail: `${url}: ${declare} bytes announced`,
       });
     }
     const morceaux: Buffer[] = [];
@@ -231,25 +231,25 @@ export async function fetch(
       morceaux.push(morceau);
       if (total > limit) {
         r.body.destroy();
-        throw new ImageError("Réponse du moteur trop volumineuse.", {
+        throw new ImageError("Engine reply too large.", {
           code: "too_large",
-          detail: `${url}: plus de ${limit} octets`,
+          detail: `${url}: more than ${limit} bytes`,
         });
       }
     }
     return new Reply(r.statusCode, Buffer.concat(morceaux));
   } catch (e) {
     if (e instanceof ImageError) throw e;
-    if (signal?.aborted) throw new CancelledError("requête annulée", { cause: signal.reason });
+    if (signal?.aborted) throw new CancelledError("request canceled", { cause: signal.reason });
     const t = traduireErreur(e, entetesRecues);
     if (t instanceof CancelledError) throw t;
     if (t instanceof TimeoutException)
-      throw new ImageError("Le moteur d'images ne répond pas à temps.", {
+      throw new ImageError("The image engine did not answer in time.", {
         code: "timeout",
         detail: `${url}: ${reprErreur(t)}`,
         cause: e,
       });
-    throw new ImageError("Moteur d'images injoignable. " + HINT_ADMIN, {
+    throw new ImageError(`Image engine unreachable. ${HINT_ADMIN}`, {
       code: "unavailable",
       detail: `${url}: ${reprErreur(t instanceof HTTPError ? t : e)}`,
       cause: e,
@@ -290,24 +290,24 @@ export function raiseForStatus(reply: Reply, what: string): void {
   if (code < 400) return;
   const detail = `${what}: HTTP ${code}: ${errorExcerpt(reply)}`;
   if (code === 401 || code === 403)
-    throw new ImageError("Clé API refusée par le moteur d'images. " + HINT_ADMIN, {
+    throw new ImageError(`API key refused by the image engine. ${HINT_ADMIN}`, {
       code: "unavailable",
       detail,
       status: code,
     });
   if (code === 429)
-    throw new ImageError("Moteur d'images saturé : réessayez dans un instant.", {
+    throw new ImageError("Image engine busy: try again in a moment.", {
       code: "busy",
       detail,
       status: code,
     });
   if (code >= 500)
-    throw new ImageError(`Moteur d'images en erreur (HTTP ${code}).`, {
+    throw new ImageError(`Image engine error (HTTP ${code}).`, {
       code: "engine",
       detail,
       status: code,
     });
-  throw new ImageError(`Le moteur a refusé la demande (HTTP ${code}).`, {
+  throw new ImageError(`The engine refused the request (HTTP ${code}).`, {
     code: "refused",
     detail,
     status: code,
@@ -318,7 +318,7 @@ export function jsonBody(reply: Reply, what: string): unknown {
   try {
     return reply.json();
   } catch (e) {
-    throw new ImageError("Réponse illisible du moteur d'images.", {
+    throw new ImageError("Unreadable reply from the image engine.", {
       code: "engine",
       detail: `${what}: ${reprErreur(e)}`,
       cause: e,

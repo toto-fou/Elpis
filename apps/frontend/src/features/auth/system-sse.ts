@@ -1,14 +1,24 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/auth/system-sse.ts — `/api/system-events` SSE stream (`setupChatSystemSSE`): decoded by the C1 schemas, held by a single tab of the account (`leader.ts`), resources tied to the session. */
 import { decoderEvenementSysteme } from "@elpis/contracts";
-import type { EtatModeles, EvenementSysteme, NotificationDirecte } from "@elpis/contracts";
+import type { EtatModeles, EvenementSysteme, NotificationDirecte, RestartReason } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { createLeader, channelName } from "./leader";
 import type { TabChannel, Leader } from "./leader";
 import type { SessionManager, SessionOwner } from "./session";
+
+/** What the banner says when the server announces its restart. */
+const RESTART_TEXTS: Readonly<Record<RestartReason, TextKey>> = {
+  https_on: "shell:chrome.restart.https_on",
+  https_off: "shell:chrome.restart.https_off",
+  listen_lan: "shell:chrome.restart.listen_lan",
+  listen_local: "shell:chrome.restart.listen_local",
+  database: "shell:chrome.restart.database",
+};
 
 /** What the module reads of an `EventSource` (injectable in tests). */
 export interface EventSourceLike {
@@ -302,7 +312,8 @@ export function setupChatSystemSSE(refs: SseRefs, ctx: CtxSse, callbacks: SseCal
         return;
       case "restart":
       case "app_restarting":
-        ctx.systemAlert.value = ev.message || t("shell:chrome.server_restarting");
+        ctx.systemAlert.value =
+          ev.type === "restart" ? t(RESTART_TEXTS[ev.reason]) : t("shell:chrome.server_restarting");
         if (ev.type === "app_restarting" && ev.force_logout) {
           disconnectSystemEvents();
           ctx.handleSessionExpired?.();

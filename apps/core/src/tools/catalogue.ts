@@ -9,6 +9,7 @@ import type { Dict } from "@elpis/common";
 
 import { CTX } from "../context/config-contexte";
 import { journal } from "../journal";
+import { t } from "../language";
 import { categorize, getHiddenCategories, manifestSource } from "./categories";
 import { friendlyMcpError, maskAddress, mcpToolToOpenai, poolMcp, resolveMcpClient } from "./mcp/clients";
 import { withoutUnavailableCharts } from "./office-without-charts";
@@ -85,6 +86,10 @@ function serveurIntegre(cfg: McpConfig): boolean {
 function serverName(cfg: McpConfig, fallback: string): string {
   return cfg.name ?? fallback;
 }
+
+/** Its name in a message to the person: the built-in server goes by that of the interface. */
+const shownName = (cfg: McpConfig): string =>
+  cfg.command === BUILTIN_SENTINEL ? t("routines:form.tools.local") : serverName(cfg, "?");
 
 /** Categories a server may offer (`filter_categories`): null without a filter; a filter that is no list of names is unreadable. */
 function allowedCategories(cfg: McpConfig): { declared: number; names: string[] } | null {
@@ -256,9 +261,9 @@ export async function collectMcpTools(
   for (const [i, cfg] of cfgs.entries()) {
     const issue = connexions[i];
     try {
-      if (issue === undefined) throw new Error("connexion MCP absente");
+      if (issue === undefined) throw new Error("MCP connection missing");
       if (issue.status === "rejected")
-        throw estAbandon(issue.reason) ? new Error("connexion MCP annulée") : issue.reason;
+        throw estAbandon(issue.reason) ? new Error("MCP connection canceled") : issue.reason;
       const permises = allowedCategories(cfg);
       let outils = readToolDescriptors(issue.value[1], serverName(cfg, "?"));
       const registreOk = manifestSource() !== "empty";
@@ -286,8 +291,8 @@ export async function collectMcpTools(
         const deja = toolCfgMap.get(nom);
         if (deja !== undefined) {
           log.warn(
-            `outil '${nom}' déjà fourni par le serveur '${serverName(deja, "?")}' — ` +
-              `doublon du serveur '${serverName(cfg, "?")}' ignoré`,
+            `tool '${nom}' already given by the server '${serverName(deja, "?")}': ` +
+              `duplicate of the server '${serverName(cfg, "?")}' ignored`,
           );
           continue;
         }
@@ -303,9 +308,10 @@ export async function collectMcpTools(
       const cause = friendlyMcpError(e);
       await emettre(surEvenement, {
         type: "warning",
-        text:
-          `Serveur d'outils « ${nomSrv} » injoignable — ses outils sont absents de ce tour. ` +
-          (sharedId(cfg["id"]) === null ? cause : maskAddress(cause, cfg["url"])),
+        text: t("server:turn.tools_unreachable", {
+          name: shownName(cfg),
+          cause: sharedId(cfg["id"]) === null ? cause : maskAddress(cause, cfg["url"]),
+        }),
       });
     }
   }
@@ -314,14 +320,11 @@ export async function collectMcpTools(
   if (cfgs.length > 0 && toolCfgMap.size === 0 && integres.length === 0) {
     if (connectes.length > 0) {
       log.info(
-        `connexion OK (${connectes.join(", ")}) mais AUCUN outil ne passe les filtres` +
-          `${options.readOnly ? " (mode lecture seule)" : ""} — le tour se fera sans outils.`,
+        `connected (${connectes.join(", ")}) but NO tool passes the filters` +
+          `${options.readOnly ? " (read-only mode)" : ""}: the turn goes on without tools.`,
       );
     } else {
-      const noms = cfgs.map((c) => serverName(c, "?"));
-      throw new Error(
-        `Impossible de se connecter aux serveurs MCP : ${noms.join(", ")}. Vérifiez la configuration dans Paramètres → MCP.`,
-      );
+      throw new Error(t("server:turn.mcp_unreachable", { names: cfgs.map(shownName).join(", ") }));
     }
   }
 
@@ -336,8 +339,8 @@ export async function collectMcpTools(
     const homonyme = toolCfgMap.get(nom);
     if (homonyme !== undefined) {
       log.warn(
-        `builtin '${nom}' homonyme d'un outil du serveur '${serverName(homonyme, "?")}' — ` +
-          "le builtin prévaut, le schéma MCP est retiré",
+        `builtin '${nom}' has the name of a tool of server '${serverName(homonyme, "?")}': the builtin ` +
+          "prevails, the MCP schema is removed",
       );
       toolCfgMap.delete(nom);
       toolsPayload = toolsPayload.filter((d) => {
@@ -349,7 +352,7 @@ export async function collectMcpTools(
     builtinHandlers.set(nom, info.handler);
   }
   if (masquesParPorte > 0)
-    log.info(`tool_gating: ${masquesParPorte} outil(s) masqué(s) (hors profil actif ce tour)`);
+    log.info(`tool_gating: ${masquesParPorte} tool(s) hidden (outside the active profile this turn)`);
   toolsPayload = withoutUnavailableCharts(toolsPayload);
   return { toolCfgMap, toolsPayload, builtinHandlers, connectedServerNames: connectes };
 }

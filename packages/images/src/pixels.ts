@@ -473,7 +473,7 @@ function chargerWebp(): Promise<{ dec: object; enc: object; version: number }> {
     const [dec, enc] = await Promise.all([compiler("dec/webp_dec.wasm"), compiler("enc/webp_enc.wasm")]);
     const version = (await instanceWebp(dec)).WebPGetDecoderVersion();
     if (version < LIBWEBP_MIN || (await instanceWebp(enc)).WebPGetEncoderVersion() < LIBWEBP_MIN)
-      throw new Error("libwebp antérieure à 1.3.2 (CVE-2023-4863) : codecs refusés");
+      throw new Error("libwebp older than 1.3.2 (CVE-2023-4863): codecs refused");
     return { dec, enc, version };
   })();
   return webp;
@@ -494,7 +494,7 @@ export async function versionLibwebp(): Promise<number> {
 /** Octets copiés dans la mémoire du module, libérés après `f` quoi qu'il arrive ; adresses non signées (mémoire de 4 Gio). */
 function avecTampon<T>(codec: CodecWebp, octets: Uint8Array, f: (p: number) => T): T {
   const p = codec.malloc(Math.max(1, octets.length)) >>> 0;
-  if (p === 0) throw new Error("mémoire de libwebp épuisée");
+  if (p === 0) throw new Error("libwebp memory exhausted");
   try {
     new Uint8Array(codec.memory.buffer, p, octets.length).set(octets);
     return f(p);

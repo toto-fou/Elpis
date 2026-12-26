@@ -96,8 +96,7 @@ export async function enregistrerChoixBac(
     const profil = appliedNetworkProfile(JSON.parse(STRICT_UTF8.decode(corps)) as unknown);
     if (profil === null) return;
     const profils = new Set(chargerConfigBac().network_profiles.map((p) => p.id));
-    const refus = (): void =>
-      j.warn(`profil ${JSON.stringify(profil)} de l'hôte non enregistré (uid=${uid})`);
+    const refus = (): void => j.warn(`host network profile ${JSON.stringify(profil)} not saved (uid=${uid})`);
     if (!profils.has(profil)) return refus();
     await base().ecriture(async (x) => {
       const ligne = await x.get<{ settings_json: unknown }>("SELECT settings_json FROM users WHERE id=?", [
@@ -112,6 +111,6 @@ export async function enregistrerChoixBac(
       await x.run("UPDATE users SET settings_json=? WHERE id=?", [reglagesEnJson(reglages), uid]);
     });
   } catch (e) {
-    j.warn(`choix du bac à sable non enregistré (uid=${uid}) : ${reprErreur(e)}`);
+    j.warn(`sandbox choice not saved (uid=${uid}): ${reprErreur(e)}`);
   }
 }

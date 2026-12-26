@@ -6,6 +6,7 @@ import { computed, useTemplateRef } from "vue";
 import { useStudioDomain } from "../../features/studio/domain";
 import { provideImageEditorHost } from "../../features/studio/editor/domain";
 import { t } from "../../platform/i18n";
+import { chatTitle } from "../../utils/chat-title";
 import StudioEditor from "./editor/StudioEditor.vue";
 import StudioGallery from "./StudioGallery.vue";
 import StudioImports from "./StudioImports.vue";
@@ -17,7 +18,7 @@ const picker = useTemplateRef<HTMLInputElement>("picker");
 
 const chatFilterTitle = computed(() =>
   d.currentChatId
-    ? t("studio:page.filter_chat_title", { title: d.currentChatTitle || t("studio:page.untitled_chat") })
+    ? t("studio:page.filter_chat_title", { title: chatTitle(d.currentChatTitle) })
     : t("studio:page.filter_chat_none"),
 );
 

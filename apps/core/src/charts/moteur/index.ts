@@ -10,7 +10,7 @@ import type { Opt } from "./compile-echarts";
 import { buildSpec, SpecError } from "./spec";
 
 export { PARAM_DEFAULTS, PER_TYPE, toolDescription } from "./parametres";
-export { compileOption, echapperHtml } from "./compile-echarts";
+export { compileOption } from "./compile-echarts";
 export type { Opt } from "./compile-echarts";
 export { buildSpec } from "./spec";
 export { chartResource, saveChartConfig, safeUsername } from "./cache";

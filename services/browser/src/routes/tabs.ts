@@ -147,8 +147,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
       try {
         const { tab_index } = req.body;
         const s = req.session!;
-        if (s.tabs.length === 1)
-          return res.status(400).json({ error: "Impossible de fermer le dernier onglet." });
+        if (s.tabs.length === 1) return res.status(400).json({ error: "The last tab cannot be closed." });
         if (!Number.isInteger(tab_index) || tab_index < 0 || tab_index >= s.tabs.length) {
           return res.status(400).json({
             error: `Tab ${tab_index} does not exist (${s.tabs.length} tab(s), index 0 to ${s.tabs.length - 1}).`,

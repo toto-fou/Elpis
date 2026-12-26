@@ -252,7 +252,7 @@ export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dic
     res = await writeLock.avec(() => enregistrer(magasin, args));
   } catch (e) {
     if (e instanceof SkillSaveError)
-      return enveloppe("skill_save_rejected", e.en, {
+      return enveloppe("skill_save_rejected", e.message, {
         fix: "Check the name, the description (one sentence), the body and the file paths.",
       });
     return enveloppe("skill_save_failed", `write failed: ${texteExc(e, magasin)}`);

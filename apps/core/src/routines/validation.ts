@@ -9,7 +9,6 @@ import { clientBuiltinRef } from "@elpis/mcp";
 import { exigerMoteurOuvert } from "../llm/acces-moteurs";
 import { EngineUnavailable, resolveLlmTarget } from "../llm/cible";
 import { connectorKey } from "../llm/moteurs";
-import { HttpErrorEn } from "../erreur-bilingue";
 import { journal } from "../journal";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";
 import { validateCron } from "./cron";
@@ -27,12 +26,7 @@ const DECIMAL = /^-?[0-9]+$/;
 /** A text field: absent or `null` is `""`; longer than `max` UTF-16 units (when given) is a 400. */
 export function boundedText(name: string, value: string | null | undefined, max = 0): string {
   const v = value ?? "";
-  if (max && v.length > max)
-    throw new HttpErrorEn(
-      400,
-      `${name} trop long (max ${max} caractères)`,
-      `${name} too long (max ${max} characters)`,
-    );
+  if (max && v.length > max) throw new HttpError(400, `${name} too long (max ${max} characters)`);
   return v;
 }
 
@@ -56,7 +50,7 @@ async function knownSkills(uid: number): Promise<Set<string> | null> {
   try {
     specs = await discoverSkills(await userSkillsDir(uid), { includeLearned: false });
   } catch (e) {
-    log.warn(`[routines.skills] compétences illisibles (${String(e)})`);
+    log.warn(`[routines.skills] skills unreadable (${String(e)})`);
     return null;
   }
   const ids = new Set<string>();
@@ -76,31 +70,15 @@ export async function validateSkills(
   const out: string[] = [];
   for (const s0 of skills) {
     const s = s0.trim();
-    if (!s)
-      throw new HttpErrorEn(
-        400,
-        "skills : identifiants (strings) non vides attendus",
-        "skills: non-empty string identifiers expected",
-      );
-    if (s.length > 200)
-      throw new HttpErrorEn(400, "skills : identifiant trop long", "skills: identifier too long");
+    if (!s) throw new HttpError(400, "skills: non-empty string identifiers expected");
+    if (s.length > 200) throw new HttpError(400, "skills: identifier too long");
     if (!out.includes(s)) out.push(s);
   }
-  if (out.length > SKILLS_MAX)
-    throw new HttpErrorEn(
-      400,
-      `skills : maximum ${SKILLS_MAX} skills par routine`,
-      `skills: at most ${SKILLS_MAX} skills per routine`,
-    );
+  if (out.length > SKILLS_MAX) throw new HttpError(400, `skills: at most ${SKILLS_MAX} skills per routine`);
   const known = await knownSkills(uid);
   if (known !== null) {
     const missing = out.filter((s) => !known.has(s));
-    if (missing.length)
-      throw new HttpErrorEn(
-        400,
-        "Skill introuvable : " + missing.join(", "),
-        "Skill not found: " + missing.join(", "),
-      );
+    if (missing.length) throw new HttpError(400, "Skill not found: " + missing.join(", "));
   }
   return out;
 }
@@ -151,7 +129,7 @@ function keepCount(k: "runs_keep" | "notify_keep", v: number | string | null): n
   if (typeof v === "number") return v;
   const text = v.trim();
   if (text === "") return 0;
-  if (!DECIMAL.test(text)) throw new HttpErrorEn(400, `${k} : entier attendu`, `${k}: integer expected`);
+  if (!DECIMAL.test(text)) throw new HttpError(400, `${k}: integer expected`);
   return Number(text);
 }
 
@@ -162,22 +140,12 @@ export function validateHistory(data: HistoryFields): Record<string, number | st
     const v = data[k];
     if (v === undefined) continue;
     const n = keepCount(k, v);
-    if (n < 0 || n > KEEP_MAX)
-      throw new HttpErrorEn(
-        400,
-        `${k} : entre 0 (tous) et ${KEEP_MAX}`,
-        `${k}: between 0 (all) and ${KEEP_MAX}`,
-      );
+    if (n < 0 || n > KEEP_MAX) throw new HttpError(400, `${k}: between 0 (all) and ${KEEP_MAX}`);
     out[k] = n;
   }
   if (data.notify_on !== undefined) {
     const on = (data.notify_on ?? "all").trim().toLowerCase();
-    if (!NOTIFY_ON_VALUES.includes(on))
-      throw new HttpErrorEn(
-        400,
-        "notify_on invalide (all | error | none)",
-        "notify_on invalid (all | error | none)",
-      );
+    if (!NOTIFY_ON_VALUES.includes(on)) throw new HttpError(400, "Invalid notify_on (all | error | none)");
     out["notify_on"] = on;
   }
   return out;
@@ -193,23 +161,14 @@ export async function validateTriggerAfter(
   const raw = data.trigger_after_id;
   let afterId: number | null = null;
   if (!isNoId(raw)) {
-    afterId = idOf(raw, "trigger_after_id invalide");
+    afterId = idOf(raw, "Invalid trigger_after_id");
     if (routineId !== null && routineId === afterId)
-      throw new HttpErrorEn(
-        400,
-        "Une routine ne peut pas s'enchaîner après elle-même",
-        "A routine cannot be chained after itself",
-      );
-    if (!(await getRoutine(base, afterId, uid)))
-      throw new HttpErrorEn(404, "Routine amont introuvable", "Upstream routine not found");
+      throw new HttpError(400, "A routine cannot be chained after itself");
+    if (!(await getRoutine(base, afterId, uid))) throw new HttpError(404, "Upstream routine not found");
   }
   const on = data.trigger_after_on ? data.trigger_after_on.trim().toLowerCase() : "ok";
   if (!["ok", "error", "always"].includes(on))
-    throw new HttpErrorEn(
-      400,
-      "trigger_after_on invalide (ok | error | always)",
-      "trigger_after_on invalid (ok | error | always)",
-    );
+    throw new HttpError(400, "Invalid trigger_after_on (ok | error | always)");
   return [afterId, on];
 }
 
@@ -221,7 +180,7 @@ export async function validateConnector(
 ): Promise<number | null> {
   const raw = data.connector_id;
   if (isNoId(raw)) return null;
-  const cid = idOf(raw, "connector_id invalide");
+  const cid = idOf(raw, "Invalid connector_id");
   try {
     await resolveLlmTarget(uid, cid, null, { strict: true, touch: false });
   } catch (e) {
@@ -229,7 +188,7 @@ export async function validateConnector(
     throw e;
   }
   if (!(await exigerMoteurOuvert(base, uid, connectorKey(cid))))
-    throw new HttpErrorEn(403, "Ce serveur ne vous est pas ouvert.", "This server is not open to you.");
+    throw new HttpError(403, "This server is not open to you.");
   return cid;
 }
 
@@ -241,7 +200,7 @@ export function bodyMcp(data: Pick<RoutineUpdateBody, "mcp_servers" | "active_mc
 /** Fields of a creation, validated in a fixed order. */
 export async function buildRoutineFields(base: Base, data: RoutineBody, uid: number): Promise<RoutineFields> {
   const name = data.name.trim();
-  if (!name) throw new HttpErrorEn(400, "Nom requis", "Name required");
+  if (!name) throw new HttpError(400, "Name required");
   const rawCron = ((data.cron_expr ?? "") || (data.cron ?? "")).trim();
   const cronExpr = rawCron ? validateCron(rawCron) : "";
   const mcp = mcpReferences(bodyMcp(data));

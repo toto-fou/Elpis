@@ -177,7 +177,7 @@ function decoderCurseur(c: string, f: FiltresJournal): { jour: string; offset: n
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
   }
-  throw new HttpError(400, "Curseur invalide.");
+  throw new HttpError(400, "Invalid cursor.");
 }
 
 /** Fichiers de la période, du plus récent au plus ancien. */
@@ -186,7 +186,7 @@ export async function fichiersDeLaPeriode(dossier: string, du: string, au: strin
     await readdir(dossier).catch((e: unknown) => {
       if (isErrno(e, "ENOENT")) return [] as string[];
       warnThrottled("[audit] audit folder unreadable", e);
-      throw new HttpError(503, "Journal de sécurité momentanément illisible.");
+      throw new HttpError(503, "Security log temporarily unreadable.");
     })
   )
     .filter((n) => {
@@ -353,7 +353,7 @@ export async function chercherJournal(o: OptionsRecherche): Promise<PageJournal>
           depart.offset > taille ||
           (!depart.saut && depart.offset > 0 && (await octetAvant(fh, depart.offset)) !== 0x0a)
         )
-          throw new HttpError(400, "Curseur invalide.");
+          throw new HttpError(400, "Invalid cursor.");
         pos = depart.offset;
         sauter = depart.saut;
       }

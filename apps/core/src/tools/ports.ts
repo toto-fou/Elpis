@@ -15,7 +15,7 @@ export function installerManifesteMcp(impl: PortManifesteMcp | null): void {
 }
 
 export function manifesteMcp(): PortManifesteMcp {
-  if (portManifeste === null) throw new ErreurPortAbsent("manifeste MCP non installé");
+  if (portManifeste === null) throw new ErreurPortAbsent("MCP manifest not installed");
   return portManifeste;
 }
 

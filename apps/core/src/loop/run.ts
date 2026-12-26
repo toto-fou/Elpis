@@ -149,7 +149,7 @@ export function capRunToolHistory(hist: Dict[], maxBytes = RUN_TOOL_HISTORY_MAX_
     total -= weight;
   }
   if (total > maxBytes)
-    log.warn(`[run_chat_multi_mcp] tool_history encore à ${total} o après élagage (budget ${maxBytes} o)`);
+    log.warn(`[run_chat_multi_mcp] tool_history still at ${total} B after pruning (budget ${maxBytes} B)`);
   return out;
 }
 
@@ -323,7 +323,7 @@ export class RunRecord {
       const n = toolPromptTokens(msgs, model || null, { defsTokens: this.toolDefsTokens });
       this.cumulToolIn += Math.min(n, p);
     } catch (e) {
-      log.debug(`tool_input_tokens : ${String(e)}`);
+      log.debug(`tool_input_tokens: ${String(e)}`);
     }
   }
 
@@ -372,7 +372,7 @@ export class RunRecord {
         reflexion: this.cumulReasoning ?? 0,
       });
     } catch (e) {
-      log.debug(`usage du run non publié : ${String(e)}`);
+      log.debug(`run usage not published: ${String(e)}`);
     }
   }
 
@@ -423,7 +423,8 @@ export class RunRecord {
     });
     if (reels)
       log.warn(
-        `[run_chat_multi_mcp] annulation en plein lot : ${reels} outil(s) déjà exécuté(s) matérialisé(s) dans la tool_history du partiel (sinon « Continuer » les rejouait).`,
+        `[run_chat_multi_mcp] canceled mid-batch: ${reels} tool(s) already run materialized in the ` +
+          'partial\'s tool_history (otherwise "Continue" would replay them).',
       );
   }
 
@@ -436,7 +437,7 @@ export class RunRecord {
       if (this.pruneKeysNew.length && onEvent)
         await onEvent({ type: "prune_state", keys: [...this.pruneKeysNew] });
     } catch (e) {
-      log.debug(`emit_partial_tool_history_snapshot : ${String(e)}`);
+      log.debug(`emit_partial_tool_history_snapshot: ${String(e)}`);
     }
   }
 

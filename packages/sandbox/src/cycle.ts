@@ -58,7 +58,7 @@ export async function verrouDeCycle(uid: number, signal?: AbortSignal): Promise<
   } catch (e) {
     if (e instanceof VerrouOccupe) {
       journalDe("sandbox").warn(
-        `[sandbox] verrou de cycle de vie inter-process non obtenu (user_id=${uid}) — on continue`,
+        `[sandbox] inter-process lifecycle lock not obtained (user_id=${uid}): going on`,
       );
       return null;
     }

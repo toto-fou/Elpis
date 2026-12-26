@@ -15,7 +15,8 @@ import { z } from "zod";
 import type { HttpClient } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
-import { isObject } from "../../utils/json-read";
+import { asObject, isObject } from "../../utils/json-read";
+import { translateMockup } from "./skin-mockup";
 
 /** The account's skins changed: the root reloads the list; `apply` carries the id `perso:<id>` to activate. */
 export const PERSONAL_SKINS_EVENT = "elpis:skins-perso";
@@ -30,7 +31,7 @@ export function configurePersonalSkins(http: HttpClient): void {
 }
 
 function http(): HttpClient {
-  if (!client) throw new Error("skins-perso: configurerSkinsPerso() was not called");
+  if (!client) throw new Error("personal skins: configurePersonalSkins() was not called");
   return client;
 }
 
@@ -135,10 +136,8 @@ export async function importSkin(
   }
   if (r.type === "invalid") return { type: "echec", message: t("settings:skins.errors.unexpected") };
   const detail = rawDetail(r);
-  if (r.type === "conflict" && typeof detail === "string")
-    return /existe d[ée]j[aà]|already exists/i.test(detail)
-      ? { type: "existe" }
-      : { type: "refus", message: detail };
+  if (r.type === "conflict" && asObject(detail)["code"] === "skin_exists") return { type: "existe" };
+  if (r.type === "conflict" && typeof detail === "string") return { type: "refus", message: detail };
   if (r.type === "forbidden") return { type: "refus", message: t("settings:skins.errors.disabled") };
   const report = schemaRapportPerso.safeParse(detail);
   if (report.success) return { type: "refus", message: report.data.erreurs.join(" ") };
@@ -194,7 +193,7 @@ export async function deletePersonalSkin(id: string): Promise<boolean> {
 const MAX_LABEL_FIX = 40;
 const MAX_LINE_FIX = 160;
 const shorten = (s: string, n: number): string => (s.length > n ? s.slice(0, n - 1) + "…" : s);
-const OUT_OF_LIST = /inconnue\.$|hors de la liste|unknown\.$|not in the allowed list/;
+const OUT_OF_LIST = /^Unknown key |not in the allowed list/;
 
 /** Text added to the draft (never sent): failed errors and contrasts, label truncated, unknown keys counted without being copied. */
 export function correctionMessage(body: CorpsPerso, report: RapportPerso): string {
@@ -311,10 +310,10 @@ export async function readPreviewArtifact(): Promise<string | null> {
   return content;
 }
 
-/** Mockup filled with the stylesheet validated by the server, in light or dark. */
+/** Mockup in the interface's language, filled with the stylesheet validated by the server, in light or dark. */
 export function composePreview(mockup: string, css: string, dark: boolean): string {
   const safe = css.replace(/<\//g, "<\\/");
-  return mockup
+  return translateMockup(mockup)
     .replace(TOKENS_SLOT, () => '<style id="elpis-jetons">' + safe + "</style>")
     .replace(PREVIEW_BODY, () => (dark ? '<body class="elpis-skin-perso elpis-app-dark">' : PREVIEW_BODY));
 }

@@ -109,13 +109,13 @@ async function autorises(base: Base, uid: number): Promise<string[]> {
 async function moteurPour(dep: DependancesLlm, uid: number, key: string): Promise<EngineRef> {
   const k = (key || BUILTIN_KEY).trim();
   const eng = await resolveEngineForUser(uid, k);
-  if (eng === null) throw new HttpError(404, "Serveur introuvable");
-  if (!(await exigerMoteurOuvert(dep.base, uid, eng.key))) throw new HttpError(403, "Serveur non autorisé");
+  if (eng === null) throw new HttpError(404, "Server not found");
+  if (!(await exigerMoteurOuvert(dep.base, uid, eng.key))) throw new HttpError(403, "Server not allowed");
   return eng;
 }
 
 async function exigerGestion(dep: DependancesLlm, uid: number): Promise<void> {
-  if (!(await canManageModels(dep.base, uid))) throw new HttpError(403, "Gestion des modèles non autorisée");
+  if (!(await canManageModels(dep.base, uid))) throw new HttpError(403, "Model management not allowed");
 }
 
 async function nomDe(dep: DependancesLlm, uid: number): Promise<string> {
@@ -165,7 +165,7 @@ async function creerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promis
   const ouverts = await autorises(dep.base, uid);
   const champs = champsDeCreation(data, false, () => ouverts);
   const apiKey = data.api_key.trim();
-  if (!apiKey) throw new HttpError(400, "Clé API requise pour un connecteur cloud");
+  if (!apiKey) throw new HttpError(400, "API key required for a cloud connector");
   let cid: number;
   try {
     cid = await createConnector(
@@ -184,7 +184,7 @@ async function creerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promis
       acteurDe(req),
     );
   } catch (e) {
-    throw refusStockage("Stockage du connecteur impossible", e);
+    throw refusStockage("Cannot store the connector", e);
   }
   auditer(req, "llm.connector.create", {
     connector_id: cid,
@@ -211,9 +211,9 @@ async function modifierConnecteur(dep: DependancesLlm, req: FastifyRequest): Pro
   try {
     ok = await updateUserConnector(dep.base, uid, cid, champs, acteurDe(req));
   } catch (e) {
-    throw refusStockage("Mise à jour impossible", e);
+    throw refusStockage("Update failed", e);
   }
-  if (!ok) throw new HttpError(404, "Connecteur introuvable ou rien à modifier");
+  if (!ok) throw new HttpError(404, "Connector not found or nothing to change");
   auditer(req, "llm.connector.update", { connector_id: cid });
   oublierFenetres();
   return { ok: true };
@@ -223,7 +223,7 @@ async function supprimerConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
   const uid = requestAccountId(req);
   const { cid } = parseParams(req, { path: CONNECTOR_PATH }).path;
   if (!(await deleteUserConnector(dep.base, uid, cid, acteurDe(req))))
-    throw new HttpError(404, "Connecteur introuvable");
+    throw new HttpError(404, "Connector not found");
   auditer(req, "llm.connector.delete", { connector_id: cid });
   oublierFenetres();
   return { ok: true };
@@ -237,7 +237,7 @@ async function testerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promi
   });
   const cid = path.cid;
   const ligne = await getUserSecret(dep.base, uid, cid);
-  if (!ligne) throw new HttpError(404, "Connecteur introuvable");
+  if (!ligne) throw new HttpError(404, "Connector not found");
   const res = await testConnector(ligne, { sonde: query.sonde });
   auditer(
     req,
@@ -253,9 +253,9 @@ async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
   const { path, query } = parseParams(req, { path: CONNECTOR_PATH, query: FRESH_QUERY });
   const cid = path.cid;
   const ligne = await getSecretForUser(dep.base, uid, cid);
-  if (!ligne || ligne["enabled"] !== true) throw new HttpError(404, "Connecteur introuvable");
+  if (!ligne || ligne["enabled"] !== true) throw new HttpError(404, "Connector not found");
   if (!(await exigerMoteurOuvert(dep.base, uid, connectorKey(cid))))
-    throw new HttpError(403, "Serveur non autorisé");
+    throw new HttpError(403, "Server not allowed");
   const type = viewText(ligne, "provider_type");
   const profil = profilDe(type || "generic");
   const out: Dict = {
@@ -375,11 +375,11 @@ async function listerModeles(dep: DependancesLlm, req: FastifyRequest, rep: Fast
     await Promise.race([
       refreshModelCache(),
       new Promise((_ok, ko) => {
-        delai = setTimeout(() => ko(new Error("délai dépassé")), reglagesLlm.catalogueInitialMs);
+        delai = setTimeout(() => ko(new Error("timed out")), reglagesLlm.catalogueInitialMs);
       }),
     ]);
   } catch (e) {
-    dep.journal.debug(`[models] refresh timeout au premier appel : ${String(e)}`);
+    dep.journal.debug(`[models] refresh timed out on the first call: ${String(e)}`);
     if (Object.keys(modelCache).length === 0) return CATALOGUE_INJOIGNABLE;
   } finally {
     clearTimeout(delai);
@@ -498,7 +498,7 @@ async function proprietes(
   void rep.headers(SANS_CACHE);
   if (eng.profil.capacites.contexte === "modeles") return proprietesAnnoncees(eng, modelId);
   if (!eng.isBuiltin) {
-    if (!eng.profil.capacites.props) throw new HttpError(404, "Propriétés indisponibles pour ce serveur");
+    if (!eng.profil.capacites.props) throw new HttpError(404, "Properties unavailable for this server");
     const props = await llamaGet(`/props?model=${encodeURIComponent(modelId)}&autoload=false`, 5.0, {
       engine: eng,
     });
@@ -506,7 +506,7 @@ async function proprietes(
     return props;
   }
   if (!estModeleLocal(modelId))
-    throw new HttpError(404, "Modèle non local (connecteur) — /props indisponible");
+    throw new HttpError(404, "Model is not local (connector) — /props unavailable");
   const base = llamaBaseUrl();
   const client = getAdminClient();
   let resultat: Dict | null = null;
@@ -516,7 +516,7 @@ async function proprietes(
   try {
     const r = await client.get(`${base}/props`, { timeout: 5.0, params });
     if (r.statusCode === 200) resultat = propertiesOf(r.json());
-    else if (sansCharger && r.statusCode === 400) throw new HttpError(409, "Modèle non chargé");
+    else if (sansCharger && r.statusCode === 400) throw new HttpError(409, "Model not loaded");
   } catch (e) {
     if (e instanceof HttpError) throw e;
   }
@@ -553,7 +553,7 @@ async function parametresEffectifs(
 ): Promise<unknown> {
   const uid = requestAccountId(req);
   const task = query.task;
-  if (!TACHES.includes(task)) throw new HttpError(400, `task invalide : ${task}`);
+  if (!TACHES.includes(task)) throw new HttpError(400, `invalid task: ${task}`);
   const eng = await moteurPour(dep, uid, query.engine);
   void rep.headers(SANS_CACHE);
   const degrade = query.degraded;
@@ -561,7 +561,7 @@ async function parametresEffectifs(
     try {
       return await useEngine(moteur, () => describeEffectiveParams(modelId, task));
     } catch (e) {
-      throw new HttpError(500, `Erreur résolution params : ${e instanceof Error ? e.message : String(e)}`);
+      throw new HttpError(500, `Parameter resolution error: ${e instanceof Error ? e.message : String(e)}`);
     }
   };
   const moteur = eng.isBuiltin ? null : eng;
@@ -606,23 +606,23 @@ async function chargerModele(dep: DependancesLlm, req: FastifyRequest): Promise<
   const { query } = parseParams(req, { query: ENGINE_QUERY });
   const data = parseBody(req, schemaCorpsChargementModele);
   const modelPath = data.model_path.trim();
-  if (!modelPath) throw new HttpError(400, "model_path requis");
+  if (!modelPath) throw new HttpError(400, "model_path required");
   const eng = await moteurPour(dep, uid, data.engine || query.engine);
   await exigerGestion(dep, uid);
   if (!eng.profil.capacites.chargement) return sansChargement(eng);
   if (!eng.isBuiltin) return chargerSurConnecteur(dep, eng, modelPath, nom);
-  diffuserLog(`[LLM] Chargement modèle: ${modelPath} (par ${nom})`, "INFO");
+  diffuserLog(`[LLM] Loading model: ${modelPath} (by ${nom})`, "INFO");
   const libre = await waitForSlotsIdle(300.0, 2.0);
   if (!libre)
-    diffuserLog(`[LLM] Timeout attente slots avant chargement de ${modelPath} — chargement forcé`, "WARNING");
+    diffuserLog(`[LLM] Timed out waiting for slots before loading ${modelPath} — load forced`, "WARNING");
   const resultat = await loadLlmModel(modelPath);
   if (resultat["ok"] === true) {
     CURRENT_LOADED_MODELS.add(modelPath);
     setLoadedModelCache(modelPath);
     await refreshModelsEverywhere();
     dep.logMetric?.("model_load", 1, { model: modelPath, user: nom });
-    diffuserLog(`[LLM] Modèle chargé: ${modelPath}`, "INFO");
-  } else diffuserLog(`[LLM] Échec: ${errorText(resultat["error"])}`, "ERROR");
+    diffuserLog(`[LLM] Model loaded: ${modelPath}`, "INFO");
+  } else diffuserLog(`[LLM] Failure: ${errorText(resultat["error"])}`, "ERROR");
   return resultat;
 }
 
@@ -639,7 +639,7 @@ async function chargerSurConnecteur(
   });
   invalidateStatuses(eng);
   dep.journal.info(
-    `[LLM] chargement ${modelPath} sur ${eng.key} (par ${nom}) → ${resultat["ok"] === true ? "ok" : errorText(resultat["error"])}`,
+    `[LLM] load ${modelPath} on ${eng.key} (by ${nom}) → ${resultat["ok"] === true ? "ok" : errorText(resultat["error"])}`,
   );
   if (resultat["ok"] === true)
     dep.logMetric?.("model_load", 1, { model: modelPath, user: nom, engine: eng.key });
@@ -652,21 +652,21 @@ async function dechargerModele(dep: DependancesLlm, req: FastifyRequest): Promis
   const { query } = parseParams(req, { query: ENGINE_QUERY });
   const data = parseBody(req, schemaCorpsDechargementModele);
   const modelId = data.model_id.trim();
-  if (!modelId) throw new HttpError(400, "model_id requis");
+  if (!modelId) throw new HttpError(400, "model_id required");
   const eng = await moteurPour(dep, uid, data.engine || query.engine);
   await exigerGestion(dep, uid);
   if (!eng.profil.capacites.chargement) return sansChargement(eng);
   if (!eng.isBuiltin) return dechargerSurConnecteur(dep, eng, modelId, nom);
-  diffuserLog(`[LLM] Attente fin des requêtes avant déchargement de ${modelId} (par ${nom})…`, "INFO");
+  diffuserLog(`[LLM] Waiting for requests to finish before unloading ${modelId} (by ${nom})…`, "INFO");
   if (!(await waitForSlotsIdle(300.0, 2.0)))
-    diffuserLog(`[LLM] Timeout attente slots pour ${modelId} — déchargement forcé`, "WARNING");
+    diffuserLog(`[LLM] Timed out waiting for slots for ${modelId} — unload forced`, "WARNING");
   const resultat = await unloadLlmModel(modelId);
   if (resultat["ok"] === true) {
     CURRENT_LOADED_MODELS.delete(modelId);
     setLoadedModelCache(null);
     await refreshModelsEverywhere();
     dep.logMetric?.("model_unload", 1, { model: modelId, user: nom });
-    diffuserLog(`[LLM] Modèle déchargé: ${modelId}`, "WARNING");
+    diffuserLog(`[LLM] Model unloaded: ${modelId}`, "WARNING");
   }
   return resultat;
 }
@@ -674,10 +674,10 @@ async function dechargerModele(dep: DependancesLlm, req: FastifyRequest): Promis
 /** Chargement demandé à un moteur qui n'en a pas (vLLM, SGLang : modèle choisi au lancement du serveur). */
 function sansChargement(eng: EngineRef): Dict {
   if (!eng.profil.capacites.modelesServisCharges)
-    return { ok: false, error: "Serveur sans gestion de modèles." };
+    return { ok: false, error: "Server without model management." };
   return {
     ok: false,
-    error: `${eng.profil.libelle} ne charge ni ne décharge de modèle : le modèle est choisi au lancement du serveur.`,
+    error: `${eng.profil.libelle} does not load or unload models: the model is chosen when the server starts.`,
   };
 }
 
@@ -693,7 +693,7 @@ async function dechargerSurConnecteur(
   });
   invalidateStatuses(eng);
   dep.journal.info(
-    `[LLM] déchargement ${modelId} sur ${eng.key} (par ${nom}) → ${resultat["ok"] === true ? "ok" : errorText(resultat["error"])}`,
+    `[LLM] unload ${modelId} on ${eng.key} (by ${nom}) → ${resultat["ok"] === true ? "ok" : errorText(resultat["error"])}`,
   );
   if (resultat["ok"] === true)
     dep.logMetric?.("model_unload", 1, { model: modelId, user: nom, engine: eng.key });
@@ -715,7 +715,7 @@ async function progressionChargement(
   const uid = requestAccountId(req);
   const { query } = parseParams(req, { query: { ...ENGINE_QUERY, model_id: textParam().default("") } });
   const modelId = query.model_id.trim();
-  if (!modelId) throw new HttpError(400, "model_id requis");
+  if (!modelId) throw new HttpError(400, "model_id required");
   const eng = await moteurPour(dep, uid, query.engine);
   const caps = eng.isBuiltin ? await engineCaps() : await engineCaps("", { engine: eng });
   const sortie = ouvrirFlux(rep, ENTETES_PROGRESSION, dep.arret);
@@ -783,7 +783,7 @@ async function infill(dep: DependancesLlm, req: FastifyRequest): Promise<unknown
   const prefixe = data.input_prefix ?? "";
   const suffixe = data.input_suffix ?? "";
   const modele = (data.model ?? "").trim() || null;
-  if (!prefixe && !suffixe) throw new HttpError(400, "input_prefix ou input_suffix requis");
+  if (!prefixe && !suffixe) throw new HttpError(400, "input_prefix or input_suffix required");
   return llmInfill(prefixe, suffixe, modele);
 }
 

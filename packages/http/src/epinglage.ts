@@ -13,14 +13,14 @@ export interface VerdictHote {
 export type JugeHote = (hote: string, port: number) => Promise<VerdictHote>;
 
 export const CODE_REFUS = "ELPIS_DESTINATION_REFUSEE";
-export const MESSAGE_REFUS = "destination refusée";
+export const MESSAGE_REFUS = "destination refused";
 
 /** Connexion refusée par le juge, avant tout octet envoyé. */
 export class ConnexionRefusee extends Error {
   readonly code = CODE_REFUS;
 
   constructor(motif: string) {
-    super(`${MESSAGE_REFUS} : ${motif}`);
+    super(`${MESSAGE_REFUS}: ${motif}`);
     this.name = "ConnexionRefusee";
   }
 }
@@ -49,7 +49,7 @@ function connecteurEpingle(
       (v) => {
         if (v.motif !== null) rappel(new ConnexionRefusee(v.motif), null);
         else if (v.adresses.length === 0)
-          rappel(new ConnexionRefusee(`aucune adresse validée (${hote})`), null);
+          rappel(new ConnexionRefusee(`no validated address (${hote})`), null);
         else buildConnector({ ...connexion, lookup: rechercheEpinglee(v.adresses) })(opts, rappel);
       },
       (e: unknown) => rappel(e instanceof Error ? e : new Error(String(e)), null),

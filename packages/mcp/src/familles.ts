@@ -52,10 +52,10 @@ export function parseFamilies(raw: string | null | undefined, warn?: Avertir): s
   const incluses = toks.filter((t) => !t.startsWith("-") && t !== "all");
   const triees = [...exclues].sort();
   for (const u of [...incluses, ...triees].filter((t) => !FAMILY_NAMES.includes(t)))
-    warn?.(`famille d'outils inconnue ignorée : ${JSON.stringify(u)}`);
+    warn?.(`unknown tool family ignored: ${JSON.stringify(u)}`);
   const connues = FAMILY_NAMES.filter((n) => incluses.includes(n));
   if (incluses.length > 0 && connues.length === 0 && !toks.includes("all"))
-    warn?.(`aucune famille connue dans ${JSON.stringify(raw ?? "")} → toutes les familles`);
+    warn?.(`no known family in ${JSON.stringify(raw ?? "")} → all the families`);
   const base = toks.includes("all") || connues.length === 0 ? [...FAMILY_NAMES] : connues;
   return base.filter((n) => !exclues.has(n));
 }

@@ -348,7 +348,7 @@ export class PoolMcp {
     resolveClient: ResoudreClient | null | undefined,
     options: { signal?: AbortSignal | undefined } = {},
   ): Promise<[ClientMcp, OutilMcp[]]> {
-    if (this.ferme) throw new Error("MCPConnectionPool est fermé.");
+    if (this.ferme) throw new Error("MCPConnectionPool is closed.");
     const key = makeKey(cfg);
     const signal = options.signal;
     this.demarrerNettoyage();
@@ -365,11 +365,11 @@ export class PoolMcp {
             entree.tools = await entree.client.listerOutils(borne.signal);
             entree.toolsFetchedAt = maintenant();
             if (partielle && entree.persistent) this.ingerer(entree.tools, key);
-            log().info(`Outils rafraîchis pour '${nomCfg(cfg, "?")}' (${entree.tools.length} outils)`);
+            log().info(`Tools refreshed for '${nomCfg(cfg, "?")}' (${entree.tools.length} tools)`);
             return [entree.client, entree.tools];
           } catch (e) {
             if (signal?.aborted) throw raisonAnnulation(signal);
-            log().warn(`Échec rafraîchissement outils '${nomCfg(cfg, "?")}': ${messageErreur(e)}`);
+            log().warn(`Tool refresh failed '${nomCfg(cfg, "?")}': ${messageErreur(e)}`);
             entree.healthy = false;
           } finally {
             borne.liberer();
@@ -409,7 +409,7 @@ export class PoolMcp {
         (s) => this.getOrConnect(cfg, options.resolveClient, { signal: s }),
         signal,
         queueTimeoutS,
-        `(re)connexion à '${nom}' trop longue (> ${fixedText(queueTimeoutS ?? 0, 0)}s) — l'appel n'a pas été exécuté`,
+        `(re)connection to '${nom}' too long (> ${fixedText(queueTimeoutS ?? 0, 0)}s): the call was not executed`,
       );
       entree = this.pool.get(key);
       if (entree === undefined) throw new Error(`MCP '${nom}' unavailable after reconnection.`);
@@ -445,31 +445,32 @@ export class PoolMcp {
     if (!transport) {
       if (this.pool.get(key) === entree) entree.healthy = true;
       log().info(
-        `call_tool '${toolName}' sur '${nom}' a échoué côté SERVEUR (${nomErreur(erreurAppel)}: ${messageErreur(erreurAppel)}) ` +
-          "— remonté comme erreur d'outil, connexion conservée.",
+        `call_tool '${toolName}' on '${nom}' failed on the SERVER side (${nomErreur(erreurAppel)}: ` +
+          `${messageErreur(erreurAppel)}): reported as a tool error, connection kept.`,
       );
       throw erreurAppel;
     }
     log().warn(
-      `Erreur call_tool '${toolName}' sur '${nom}': ${messageErreur(erreurAppel)}. Tentative de reconnexion…`,
+      `call_tool error '${toolName}' on '${nom}': ${messageErreur(erreurAppel)}. Trying to reconnect…`,
     );
     const actuelle = this.pool.get(key);
     if (actuelle !== undefined && actuelle !== entree && actuelle.healthy) {
       log().info(
-        `'${nom}' a déjà été reconnecté par un autre appel — on se rattache à l'entrée saine au lieu de la remplacer.`,
+        `'${nom}' was already reconnected by another call: attached to the healthy entry instead of replacing it.`,
       );
     } else {
       await this.borneFile(
         (s) => this.reconnecter(key, cfg, options.resolveClient, s, entree),
         signal,
         queueTimeoutS,
-        `(re)connexion à '${nom}' trop longue (> ${fixedText(queueTimeoutS ?? 0, 0)}s) — l'outil n'a pas été rejoué`,
+        `(re)connection to '${nom}' too long (> ${fixedText(queueTimeoutS ?? 0, 0)}s): the tool was not run again`,
         erreurAppel,
       );
     }
     if (!evincee && !this.options.rejouable(toolName)) {
       log().warn(
-        `'${toolName}' NON rejoué après reconnexion (outil mutant : l'effet a peut-être déjà été appliqué avant la coupure).`,
+        `'${toolName}' NOT run again after the reconnection (mutating tool: its effect may have been ` +
+          "applied before the cut).",
       );
       throw erreurAppel;
     }
@@ -587,7 +588,7 @@ export class PoolMcp {
     } catch (e) {
       if (borne.signal.aborted && borne.signal.reason === borne.delai && !signal?.aborted)
         throw new McpFileSaturee(
-          `file d'attente d'outils saturée (> ${fixedText(queueTimeoutS ?? 0, 0)}s) — l'appel n'a pas été exécuté`,
+          `tool queue saturated (> ${fixedText(queueTimeoutS ?? 0, 0)}s): the call was not executed`,
         );
       throw e;
     } finally {
@@ -635,9 +636,9 @@ export class PoolMcp {
     signal: AbortSignal | undefined,
   ): Promise<[ClientMcp, OutilMcp[]]> {
     if (this.pool.has(key)) await this.fermerEntreeSansVerrou(key, signal);
-    if (!resolveClient) throw new Error("resolve_client_fn requis pour créer une connexion MCP.");
+    if (!resolveClient) throw new Error("resolve_client_fn required to create an MCP connection.");
     const client = resolveClient(cfg);
-    if (client === null) throw new Error(`Config MCP invalide: ${nomCfg(cfg, "?")}`);
+    if (client === null) throw new Error(`Invalid MCP config: ${nomCfg(cfg, "?")}`);
     const t0 = maintenant();
     let outils: OutilMcp[];
     try {
@@ -657,11 +658,11 @@ export class PoolMcp {
       try {
         await client.fermer();
       } catch (e2) {
-        log().debug(`Erreur fermeture connexion avortée: ${messageErreur(e2)}`);
+        log().debug(`Error closing an aborted connection: ${messageErreur(e2)}`);
       }
       if (signal?.aborted) throw raisonAnnulation(signal);
       const raison = e instanceof DelaiDepasse ? "" : messageErreur(e);
-      throw new Error(`Échec connexion MCP '${nomCfg(cfg, "?")}': ${raison}`, { cause: e });
+      throw new Error(`MCP connection to '${nomCfg(cfg, "?")}' failed: ${raison}`, { cause: e });
     }
     const t = maintenant();
     const integree = estConfigIntegree(cfg);
@@ -683,7 +684,7 @@ export class PoolMcp {
       persistent: integree,
     });
     if (integree) this.ingerer(outils, key);
-    log().info(`Connecté ${libelle} en ${Math.round((t - t0) * 1000)}ms (${outils.length} outils).`);
+    log().info(`Connected ${libelle} in ${Math.round((t - t0) * 1000)}ms (${outils.length} tools).`);
     return [client, outils];
   }
 
@@ -700,11 +701,12 @@ export class PoolMcp {
         const actuelle = this.pool.get(key);
         if (actuelle !== undefined && actuelle !== tombee && actuelle.healthy) {
           log().info(
-            `'${nomCfg(cfg, "?")}' a déjà été reconnecté par un autre appel — on se rattache à l'entrée saine au lieu de la remplacer.`,
+            `'${nomCfg(cfg, "?")}' was already reconnected by another call: attached to the healthy entry ` +
+              "instead of replacing it.",
           );
           return [actuelle.client, actuelle.tools];
         }
-        log().info(`Reconnexion '${nomCfg(cfg, "?")}'…`);
+        log().info(`Reconnecting '${nomCfg(cfg, "?")}'…`);
         return this.connecterNeuf(key, cfg, resolveClient, signal);
       },
       { signal },
@@ -723,7 +725,7 @@ export class PoolMcp {
     this.arreterNettoyage();
     const cles = [...this.pool.keys()];
     for (const key of cles) await this.verrouCle(key).avec(() => this.fermerEntreeSansVerrou(key, undefined));
-    log().info(`Pool fermé (${cles.length} connexion(s) libérée(s)).`);
+    log().info(`Pool closed (${cles.length} connection(s) released).`);
   }
 
   /** Ferme les connexions sans fermer le pool ; les entrées persistantes (services intégrés) sont épargnées par défaut. */
@@ -734,9 +736,7 @@ export class PoolMcp {
     const gardees = this.pool.size - cles.length;
     for (const key of cles) await this.verrouCle(key).avec(() => this.fermerEntreeSansVerrou(key, undefined));
     this.ferme = false;
-    log().info(
-      `Pool reset (${cles.length} connexion(s) libérée(s), ${gardees} persistante(s) conservée(s)).`,
-    );
+    log().info(`Pool reset (${cles.length} connection(s) released, ${gardees} persistent one(s) kept).`);
   }
 
   /** Retire l'entrée puis draine et ferme dans une tâche détachée : l'annulation de l'appelant n'empêche pas la fermeture. */
@@ -749,7 +749,7 @@ export class PoolMcp {
     void fermeture
       .finally(() => this.fermetures.delete(fermeture))
       .catch((e: unknown) => {
-        log().debug(`Erreur fermeture détachée: ${messageErreur(e)}`);
+        log().debug(`Detached closing error: ${messageErreur(e)}`);
       });
     await course(fermeture, signal);
   }
@@ -758,19 +758,19 @@ export class PoolMcp {
     const pris = await this.exclusivite(entree, this.drainageS);
     if (pris === null) {
       log().warn(
-        `Fermeture forcée de ${entree.libelle} après timeout — un call_tool était bloqué. Le subprocess sera tué.`,
+        `Forced closing of ${entree.libelle} after a timeout: a call_tool was stuck. The subprocess will be killed.`,
       );
       try {
         await entree.client.fermer();
       } catch (e) {
-        log().debug(`Erreur fermeture forcée ${entree.libelle}: ${messageErreur(e)}`);
+        log().debug(`Forced closing error ${entree.libelle}: ${messageErreur(e)}`);
       }
       return;
     }
     try {
       await entree.client.fermer();
     } catch (e) {
-      log().debug(`Erreur fermeture ${entree.libelle}: ${messageErreur(e)}`);
+      log().debug(`Closing error ${entree.libelle}: ${messageErreur(e)}`);
     } finally {
       this.rendreExclusivite(entree, pris);
     }
@@ -786,7 +786,7 @@ export class PoolMcp {
     const arret = new AbortController();
     this.arretNettoyage = arret;
     void this.boucleNettoyage(arret.signal).catch((e: unknown) => {
-      if (!arret.signal.aborted) log().error(`Erreur cleanup: ${messageErreur(e)}`);
+      if (!arret.signal.aborted) log().error(`Clean-up error: ${messageErreur(e)}`);
     });
   }
 
@@ -802,7 +802,7 @@ export class PoolMcp {
       try {
         await this.passeNettoyage();
       } catch (e) {
-        log().error(`Erreur cleanup: ${messageErreur(e)}`);
+        log().error(`Clean-up error: ${messageErreur(e)}`);
       }
     }
   }
@@ -815,7 +815,7 @@ export class PoolMcp {
     );
     for (const [key, entree] of candidates) {
       if (occupee(entree)) {
-        log().debug(`Skip cleanup de ${entree.libelle} : connexion en usage`);
+        log().debug(`Clean-up of ${entree.libelle} skipped: connection in use`);
         continue;
       }
       let pris: number | null = null;
@@ -828,11 +828,11 @@ export class PoolMcp {
           return exclusif;
         });
         if (pris === null) continue;
-        log().info(`Fermeture connexion inactive: ${entree.libelle}`);
+        log().info(`Inactive connection closed: ${entree.libelle}`);
         try {
           await entree.client.fermer();
         } catch (e) {
-          log().debug(`Erreur fermeture ${entree.libelle}: ${messageErreur(e)}`);
+          log().debug(`Closing error ${entree.libelle}: ${messageErreur(e)}`);
         }
       } finally {
         this.rendreExclusivite(entree, pris);

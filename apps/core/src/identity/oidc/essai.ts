@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/identity/oidc/essai.ts — étapes OIDC du bouton « Vérifier » après la découverte : points d'accès, algorithmes annoncés, clés de signature, authentification du client, secret, avertissements. */
+/** apps/core/src/identity/oidc/essai.ts — OIDC steps of the "Check" button after the discovery: endpoints, announced algorithms, signing keys, client authentication, secret, warnings. */
 import type { ServerMetadata } from "openid-client";
+
+import { t } from "../../language";
 
 import { etape, PHRASES_SORTANT } from "../etapes";
 import type { EtapeEssai } from "../etapes";
@@ -56,7 +58,7 @@ function cleDeSignature(k: unknown): Record<string, unknown> | null {
 /** Nom court venu du fournisseur, affiché seulement s'il a la forme d'un nom d'algorithme ou de type de clé. */
 const nomSur = (v: unknown): string | null => (typeof v === "string" && NOM_ALGO.test(v) ? v : null);
 
-/** Liste lisible et bornée : « 2 RS256, 1 RSA sans algorithme ». */
+/** Readable bounded list: "2 RS256, 1 RSA without algorithm". */
 function compter(noms: readonly string[]): string {
   const n = new Map<string, number>();
   for (const x of noms) n.set(x, (n.get(x) ?? 0) + 1);
@@ -73,10 +75,15 @@ function resumeCles(m: ServerMetadata, cles: readonly Record<string, unknown>[])
   const publiees = cles.map((k) => {
     const alg = nomSur(k["alg"]);
     if (alg !== null) return alg;
-    return `${nomSur(k["kty"]) ?? "clé"} sans algorithme`;
+    return t("server:sign_in_check.key_without_algorithm", {
+      type: nomSur(k["kty"]) ?? t("server:sign_in_check.key"),
+    });
   });
   const a = annonces.length > LISTE_MAX ? `${annonces.slice(0, LISTE_MAX).join(", ")}…` : annonces.join(", ");
-  return `Annoncés par le fournisseur : ${a || "aucun"}. Clés publiées : ${compter(publiees) || "aucune"}.`;
+  return t("server:sign_in_check.keys_summary", {
+    announced: a || t("server:sign_in_check.no_algorithm"),
+    published: compter(publiees) || t("server:sign_in_check.no_key"),
+  });
 }
 
 /** Étape des clés : l'algorithme réglé doit être annoncé ou porté par une clé, et une clé doit pouvoir le vérifier ; une clé sans algorithme déclaré ne vaut que si le fournisseur signe ainsi pour ce client. */
@@ -92,27 +99,23 @@ function jugerCles(f: Fournisseur, m: ServerMetadata, jeu: unknown, cible: strin
   const portees = utiles.filter((k) => k["alg"] === alg).length;
   const sansAlg = utiles.length - portees;
   const annonce = m.id_token_signing_alg_values_supported?.includes(alg) === true;
-  const echec = (detail: string): EtapeEssai => etape("jwks", "Clés de signature", "fail", detail, cible);
+  const echec = (detail: string): EtapeEssai => etape("jwks", "fail", detail, cible);
   if (portees === 0 && !annonce)
-    return echec(
-      `L'algorithme réglé (${alg}) n'est ni annoncé par le fournisseur ni porté par une de ses clés. ${resume} Choisissez dans « Signature du jeton (id_token_signed_response_alg) », section 6, celui du client chez le fournisseur.`,
-    );
-  if (utiles.length === 0)
-    return echec(`Aucune clé de signature utilisable en ${alg} (type, taille ou usage). ${resume}`);
+    return echec(t("server:sign_in_check.algorithm_unknown", { alg, summary: resume }));
+  if (utiles.length === 0) return echec(t("server:sign_in_check.no_usable_key", { alg, summary: resume }));
   if (portees > 0)
     return etape(
       "jwks",
-      "Clés de signature",
       "ok",
-      `${portees} clé(s) de signature ${alg} lisible(s). ${resume}`,
+      t("server:sign_in_check.keys_readable", { count: portees, alg, summary: resume }),
       cible,
     );
   const famille = FAMILLE[alg.slice(0, 2)] ?? "";
   return etape(
     "jwks",
-    "Clés de signature",
     alg === "RS256" ? "ok" : "warn",
-    `Aucune clé ne déclare son algorithme : ${sansAlg} clé(s) ${famille} utilisable(s) en ${alg} si le fournisseur signe ainsi pour ce client. ${resume}${alg === "RS256" ? "" : " Vérifiez-le avec « Tester »."}`,
+    t("server:sign_in_check.keys_undeclared", { count: sansAlg, family: famille, alg, summary: resume }) +
+      (alg === "RS256" ? "" : t("server:sign_in_check.check_with_trial")),
     cible,
   );
 }
@@ -123,20 +126,20 @@ async function etapeCles(
   c: ContexteEtapesOidc,
   cible: string,
 ): Promise<EtapeEssai> {
-  const echec = (detail: string): EtapeEssai => etape("jwks", "Clés de signature", "fail", detail, cible);
+  const echec = (detail: string): EtapeEssai => etape("jwks", "fail", detail, cible);
   try {
     const rep = await c.fetch(m.jwks_uri ?? "", { headers: { accept: "application/json" } });
-    if (rep.status !== 200) return echec(`Le serveur a répondu avec le statut ${rep.status} au lieu de 200.`);
+    if (rep.status !== 200) return echec(t("server:sign_in_check.status", { status: rep.status }));
     let jeu: unknown;
     try {
       jeu = JSON.parse(await rep.text());
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
-      return echec("Le jeu de clés n'est pas un document JSON.");
+      return echec(t("server:sign_in_check.keys_not_json"));
     }
     return jugerCles(f, m, jeu, cible);
   } catch (e) {
-    return echec(PHRASES_SORTANT[classifyError(e)]);
+    return echec(t(PHRASES_SORTANT[classifyError(e)]));
   }
 }
 
@@ -145,24 +148,16 @@ function etapeAlgorithmes(f: Fournisseur, m: ServerMetadata, cible: string): Eta
   if (annonces === undefined || !annonces.includes(f.id_token_alg))
     return etape(
       "algorithms",
-      "Algorithmes",
       "fail",
-      `L'algorithme de signature réglé (${f.id_token_alg}) n'est pas annoncé par le fournisseur.`,
+      t("server:sign_in_check.algorithm_not_announced", { alg: f.id_token_alg }),
       cible,
     );
   if (annonces.some((a) => ALGOS_REFUSES.test(a)))
-    return etape(
-      "algorithms",
-      "Algorithmes",
-      "warn",
-      "Le fournisseur annonce aussi des signatures symétriques ou nulles : Elpis ne les accepte jamais, seul l'algorithme réglé l'est.",
-      cible,
-    );
+    return etape("algorithms", "warn", t("server:sign_in_check.weak_algorithms"), cible);
   return etape(
     "algorithms",
-    "Algorithmes",
     "ok",
-    `Signature ${f.id_token_alg} annoncée par le fournisseur.`,
+    t("server:sign_in_check.algorithm_announced", { alg: f.id_token_alg }),
     cible,
   );
 }
@@ -170,24 +165,12 @@ function etapeAlgorithmes(f: Fournisseur, m: ServerMetadata, cible: string): Eta
 function etapePkce(m: ServerMetadata, cible: string): EtapeEssai | null {
   return m.code_challenge_methods_supported?.includes("S256") === true
     ? null
-    : etape(
-        "pkce",
-        "PKCE",
-        "warn",
-        "Le fournisseur n'annonce pas PKCE S256 : vérifiez qu'il l'exige.",
-        cible,
-      );
+    : etape("pkce", "warn", t("server:sign_in_check.no_pkce"), cible);
 }
 
 function etapeUserinfo(m: ServerMetadata, cible: string): EtapeEssai | null {
   return m[USERINFO_HORS_ORIGINE] === true
-    ? etape(
-        "userinfo",
-        "Point d'information",
-        "warn",
-        "Le point d'information du fournisseur est sur une autre origine : il n'est pas utilisé. L'identifiant et les groupes doivent figurer dans le jeton d'identité.",
-        cible,
-      )
+    ? etape("userinfo", "warn", t("server:sign_in_check.userinfo_other_origin"), cible)
     : null;
 }
 
@@ -197,18 +180,16 @@ function etapeAuthentification(f: Fournisseur, m: ServerMetadata, cible: string)
   if (annonces === undefined)
     return etape(
       "client_auth",
-      "Authentification",
       f.client_auth === "basic" ? "ok" : "warn",
-      "Le fournisseur n'annonce pas ses méthodes d'authentification du client ; client_secret_basic est la valeur par défaut du protocole.",
+      t("server:sign_in_check.auth_methods_unknown"),
       cible,
     );
   return annonces.includes(methode)
-    ? etape("client_auth", "Authentification", "ok", `Méthode ${methode} annoncée par le fournisseur.`, cible)
+    ? etape("client_auth", "ok", t("server:sign_in_check.auth_method_announced", { method: methode }), cible)
     : etape(
         "client_auth",
-        "Authentification",
         "fail",
-        `La méthode ${methode} n'est pas annoncée par le fournisseur.`,
+        t("server:sign_in_check.auth_method_not_announced", { method: methode }),
         cible,
       );
 }
@@ -218,20 +199,12 @@ function etapeSecret(enregistre: boolean, saisi: boolean): EtapeEssai {
   if (enregistre)
     return etape(
       "secret",
-      "Secret",
       "ok",
-      saisi
-        ? "Secret client enregistré ; celui saisi le remplacera à l'enregistrement et sera vérifié par « Tester »."
-        : "Secret client enregistré.",
+      t(saisi ? "server:sign_in_check.secret_to_replace" : "server:sign_in_check.secret_saved"),
     );
   return saisi
-    ? etape(
-        "secret",
-        "Secret",
-        "warn",
-        "Secret client saisi, pas encore enregistré : enregistrez la source (étape Client), puis « Tester » le vérifiera.",
-      )
-    : etape("secret", "Secret", "fail", "Aucun secret client n'est enregistré pour ce fournisseur.");
+    ? etape("secret", "warn", t("server:sign_in_check.secret_not_saved"))
+    : etape("secret", "fail", t("server:sign_in_check.no_secret"));
 }
 
 /** Étapes OIDC après une découverte valide ; les clés se lisent par le `fetch` borné du test. */
@@ -245,11 +218,12 @@ export async function etapesOidc(
   etapes.push(
     etape(
       "endpoints",
-      "Points d'accès",
       "ok",
-      m.userinfo_endpoint === undefined
-        ? "Jetons et clés sur la même origine que l'émetteur ; autorisation en https."
-        : "Jetons, clés et informations sur la même origine que l'émetteur ; autorisation en https.",
+      t(
+        m.userinfo_endpoint === undefined
+          ? "server:sign_in_check.endpoints"
+          : "server:sign_in_check.endpoints_userinfo",
+      ),
       cible,
     ),
   );
@@ -263,30 +237,9 @@ export async function etapesOidc(
   etapes.push(etapeSecret((await c.secretEnregistre(f)) !== null, c.secretSaisi === true));
   if (f.subject_claim !== "sub")
     etapes.push(
-      etape(
-        "subject",
-        "Sujet",
-        "warn",
-        `Le sujet est lu dans « ${f.subject_claim} » et non dans « sub » : vérifiez qu'il est propre à la personne et ne change jamais.`,
-      ),
+      etape("subject", "warn", t("server:sign_in_check.subject_claim", { claim: f.subject_claim })),
     );
-  if (f.required_acr.length > 1)
-    etapes.push(
-      etape(
-        "acr",
-        "Niveaux exigés",
-        "warn",
-        "Tous les niveaux exigés sont envoyés ensemble au fournisseur, qui en retient un selon ses propres règles (le plus bas, ou le premier de la liste) pour tout le monde : vérifiez avec « Tester ».",
-      ),
-    );
+  if (f.required_acr.length > 1) etapes.push(etape("acr", "warn", t("server:sign_in_check.several_levels")));
   if (m.pushed_authorization_request_endpoint !== undefined)
-    etapes.push(
-      etape(
-        "par",
-        "Requête poussée",
-        "warn",
-        "Le fournisseur annonce les requêtes d'autorisation poussées (PAR) : elles seront utilisées.",
-        cible,
-      ),
-    );
+    etapes.push(etape("par", "warn", t("server:sign_in_check.par"), cible));
 }

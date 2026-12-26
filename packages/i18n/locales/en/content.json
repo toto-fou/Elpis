@@ -1,1 +1,63 @@
-{}
+{
+  "tool_categories": {
+    "fs": "Files",
+    "shell": "Terminal",
+    "git": "Git",
+    "chart": "Charts",
+    "office": "Office documents",
+    "memory": "Memory",
+    "browser": "Browser",
+    "desktop": "Screen control",
+    "task": "Tasks",
+    "skill": "Skills"
+  },
+  "skins": {
+    "slate": {
+      "label": "Slate",
+      "desc": "Light and dark slate blue: the classic look of the application."
+    },
+    "elpis": {
+      "desc": "Serif titles, warm light, editorial feel. Calm and bright."
+    },
+    "llamacpp": {
+      "desc": "Bare monochrome, centered column, in the style of the llama.cpp WebUI."
+    },
+    "emerald": {
+      "label": "Emerald",
+      "desc": "Dark gray and black theme with an emerald accent and green bubbles."
+    },
+    "penguins": {
+      "label": "Penguins",
+      "desc": "Zany: Comic Sans, loud colors, tilted bubbles. Deliberate chaos, still usable."
+    },
+    "alize": {
+      "desc": "A sheet of paper on a sea-air background: no rules, plenty of space."
+    },
+    "kiki": {
+      "desc": "Cream, black suit and orange bow; the trio plays with the word KIKI on the home page."
+    },
+    "night_light": {
+      "label": "Night light",
+      "desc": "Evening work: plum night, ivory text, a single amber light coming from the message box."
+    },
+    "terminal": {
+      "desc": "The assistant as a shell: fixed-width text, midnight blue and cyan, chosen line in reverse video."
+    }
+  },
+  "palettes": {
+    "gold": {
+      "label": "Gold",
+      "desc": "Light beige and gold."
+    },
+    "clay": {
+      "label": "Clay",
+      "desc": "Warm cream paper and clay."
+    }
+  },
+  "mascots": {
+    "chest": "Chest",
+    "flame": "Flame",
+    "blue_flame": "Blue flame",
+    "ghost": "Ghost"
+  }
+}

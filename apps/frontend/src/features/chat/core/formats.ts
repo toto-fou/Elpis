@@ -163,7 +163,7 @@ export function metricsTooltip(m: Dict | null | undefined): string {
     if (b.cache) d.push(t("chat:core.metrics.part_cache", { value: nb(b.cache), pct: b.cache_pct }));
     d.push(t("chat:core.metrics.part_useful", { value: nb(b.input_new) }));
     if (b.tools) d.push(t("chat:core.metrics.part_tools", { value: nb(b.tools) }));
-    if (m["read_tps"]) d.push(t("chat:core.metrics.part_rate", { rate: String(m["read_tps"]) }));
+    if (m["read_tps"]) d.push(t("chat:core.metrics.part_rate", { rate: Number(m["read_tps"]) }));
     lines.push(t("chat:core.metrics.line_input", { value: nb(b.input), parts: d.join(" · ") }));
   }
   if (b.output) {
@@ -173,7 +173,7 @@ export function metricsTooltip(m: Dict | null | undefined): string {
       const rep = m["response_tokens"];
       d.push(t("chat:core.metrics.part_answer", { value: nb(typeof rep === "number" ? rep : b.response) }));
     }
-    if (m["write_tps"]) d.push(t("chat:core.metrics.part_rate", { rate: String(m["write_tps"]) }));
+    if (m["write_tps"]) d.push(t("chat:core.metrics.part_rate", { rate: Number(m["write_tps"]) }));
     lines.push(
       d.length
         ? t("chat:core.metrics.line_output_parts", { value: nb(b.output), parts: d.join(" · ") })
@@ -194,7 +194,7 @@ export function metricsTooltip(m: Dict | null | undefined): string {
   const kv = m["kv_cache"] as { used?: unknown; total?: unknown; pct?: unknown } | null | undefined;
   if (kv && count(kv.total) > 0)
     lines.push(
-      t("chat:core.metrics.line_context", { used: nb(kv.used), total: nb(kv.total), pct: String(kv.pct) }),
+      t("chat:core.metrics.line_context", { used: nb(kv.used), total: nb(kv.total), pct: Number(kv.pct) }),
     );
   else if (typeof last === "number" && last > 0)
     lines.push(t("chat:core.metrics.line_context_last", { value: nb(last) }));
@@ -309,12 +309,7 @@ export function statusPhase(msg: ChatMessageData | null | undefined): PhaseChat 
   const s = (msg._statusLine || "").trim();
   if (!s) return null;
   if (msg._statusKind === "think") return thinkPhase(msg);
-  const a = (...xs: string[]): boolean => xs.some((x) => s.includes(x));
-  if (a("Connexion", "Connecté", "MCP", "prêt"))
-    return { kind: "connect", label: t("chat:core.status.connecting") };
-  if (a("attente")) return { kind: "wait", label: t("chat:core.status.waiting") };
-  if (a("Génération", "Generation", "Réflexion", "eflexion")) return thinkPhase(msg);
-  return { kind: "run", label: s };
+  return { kind: msg._statusKind === "connect" ? "connect" : "run", label: s };
 }
 
 /** Phosphor class of a tool name (substring match, gear by default). */

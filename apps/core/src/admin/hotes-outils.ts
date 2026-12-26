@@ -132,7 +132,7 @@ function defaultHost(): string {
 /** `export_work`: tar.gz archive of the account's `/work` on this host (relay, 600 s); HTTP error in the common format. */
 async function exporterTravail(uid: number, hostId: string): Promise<Buffer> {
   const hote = hoteDe(hostId);
-  if (hote === null) throw new Error(`hôte inconnu : ${hostId}`);
+  if (hote === null) throw new Error(`unknown host: ${hostId}`);
   const client = new ClientHttp({ delais: delais(DELAI_MIGRATION_S) });
   try {
     const r = await client.get(`${hote.url}/api/sandbox/export`, {
@@ -148,7 +148,7 @@ async function exporterTravail(uid: number, hostId: string): Promise<Buffer> {
 /** `import_work`: multipart upload of the archive (`archive`, work.tar.gz), 600 s timeout; returns the response's `files`. */
 async function importerTravail(uid: number, hostId: string, archive: Buffer): Promise<number> {
   const hote = hoteDe(hostId);
-  if (hote === null) throw new Error(`hôte inconnu : ${hostId}`);
+  if (hote === null) throw new Error(`unknown host: ${hostId}`);
   const url = `${hote.url}/api/sandbox/import`;
   const relais = await entetesRelais(hote, uid, undefined, { tolererSuspension: true });
   const limite = randomBytes(16).toString("hex");

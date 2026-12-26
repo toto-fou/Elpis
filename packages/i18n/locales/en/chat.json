@@ -436,7 +436,7 @@
       },
       "agents": {
         "desc": "Turn on or off",
-        "keywords": "agent sub-agents delegate",
+        "keywords": "agent subagents delegate",
         "state_on": "on",
         "state_off": "off",
         "on": "Turn on subagents",
@@ -626,7 +626,7 @@
     "run_events": {
       "chat": "Chat turn",
       "routine": "Routine",
-      "subagent": "Sub-agent",
+      "subagent": "Subagent",
       "compaction": "Compaction",
       "image": "Images",
       "run": "Run",
@@ -699,7 +699,6 @@
     "restore_unconfirmed": "Restore not confirmed: check the list or ask your administrator.",
     "archived_named": "“{{title}}” archived",
     "archived": "Chat archived",
-    "undo": "Undo",
     "archive_failed": "Could not archive",
     "archive_unconfirmed": "Archive not confirmed: check the list or ask your administrator.",
     "rename_failed": "Could not rename",
@@ -774,7 +773,6 @@
       "write_failed": "The write failed.",
       "notes_one": "{{count}} note",
       "notes_other": "{{count}} notes",
-      "undo": "Undo",
       "manage": "Manage memory"
     },
     "body": {
@@ -956,7 +954,8 @@
       "created": "Tasks created",
       "count_one": "{{count}} task",
       "count_other": "{{count}} tasks"
-    }
+    },
+    "interrupted_marker": "answer interrupted"
   },
   "tools": {
     "card": {
@@ -1223,7 +1222,7 @@
         "tools_placeholder": "Files, Git, Jira MCP server…",
         "constraints": "Constraints",
         "constraints_placeholder": "Read-only; never touch the deploy/ folder.",
-        "disabled": "Sub-agents are turned off by the administrator: the assistant will write the agent but cannot save it",
+        "disabled": "Subagents are turned off by the administrator: the assistant will write the agent but cannot save it",
         "skill_description": "Guided interview to create a personal agent",
         "lead": "I want to create a new personal agent. Here is the initial framing:",
         "instruction": "Run the interview for the rest with ask_user (two rounds at most), show the full sheet, then save the agent (turned off) after my approval."
@@ -1257,7 +1256,8 @@
       "gain_too_small": "Too little to compact — postponed",
       "persist_failed": "Save failed — try again",
       "llm_error": "Compaction model error",
-      "exception": "Internal error — canceled"
+      "exception": "Internal error — canceled",
+      "interrupted": "Interrupted"
     },
     "metrics": {
       "cache_title": "Input: {{input}} tokens, of which {{cache}} read from the cache and {{useful}} useful (computed)",
@@ -1286,7 +1286,6 @@
       "prefill_cache": "Prefill… {{pct}}% · cache {{cache}}%",
       "thinking": "Thinking…",
       "connecting": "Connecting to tools…",
-      "waiting": "Waiting…",
       "generating": "Generating…",
       "tool_call": "Tool call…",
       "tool_call_named": "Tool call · {{name}}…",
@@ -1419,7 +1418,9 @@
     "zoom_reset": "Reset",
     "zoom_reset_label": "Reset the zoom",
     "zoomed_diagram": "Enlarged diagram",
-    "export_title": "Chat export"
+    "export_title": "Chat export",
+    "external_image_from": "external image ({{host}})",
+    "external_image_link": "external image (link)"
   },
   "charts": {
     "not_rendered": "Chart not rendered",

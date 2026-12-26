@@ -76,9 +76,9 @@ function entierEcrit(
   const v = brut[cle];
   if (v === undefined) return courant;
   if (typeof v !== "number" || !Number.isInteger(v))
-    throw new HttpError(400, `agents.${cle} doit être un entier`);
+    throw new HttpError(400, `agents.${cle} must be an integer`);
   if (v < bornes[0] || v > bornes[1])
-    throw new HttpError(400, `agents.${cle} doit être entre ${bornes[0]} et ${bornes[1]}`);
+    throw new HttpError(400, `agents.${cle} must be between ${bornes[0]} and ${bornes[1]}`);
   return v;
 }
 
@@ -117,13 +117,12 @@ export function reglagesAgentsDepuis(s: ConfigFile["agents"]): ReglagesAgents {
 /** Réglage par type à écrire, validé (400 sur un type ou une valeur invalide). */
 function parTypeEcrit(brut: unknown, courant: ParType, quoi: string): Record<string, boolean> {
   if (brut === undefined || brut === null) return { ...courant };
-  if (!estDict(brut)) throw new HttpError(400, `agents.read_only.${quoi} doit être un objet`);
+  if (!estDict(brut)) throw new HttpError(400, `agents.read_only.${quoi} must be an object`);
   const out = { ...courant };
   for (const [t, v] of Object.entries(brut)) {
     if (!TYPES_AGENTS_REGLABLES.includes(t))
-      throw new HttpError(400, `agents.read_only.${quoi} : type inconnu « ${t} »`);
-    if (typeof v !== "boolean")
-      throw new HttpError(400, `agents.read_only.${quoi}.${t} doit être un booléen`);
+      throw new HttpError(400, `agents.read_only.${quoi}: unknown type '${t}'`);
+    if (typeof v !== "boolean") throw new HttpError(400, `agents.read_only.${quoi}.${t} must be a boolean`);
     out[t] = v;
   }
   return out;
@@ -132,14 +131,14 @@ function parTypeEcrit(brut: unknown, courant: ParType, quoi: string): Record<str
 /** Mode de réflexion par type à écrire, validé (400 sur un type ou un mode invalide). */
 function parModeEcrit(brut: unknown, courant: ParMode): Record<string, ModeReflexion> {
   if (brut === undefined || brut === null) return { ...courant };
-  if (!estDict(brut)) throw new HttpError(400, "agents.thinking.defaults doit être un objet");
+  if (!estDict(brut)) throw new HttpError(400, "agents.thinking.defaults must be an object");
   const out = { ...courant };
   for (const [t, v] of Object.entries(brut)) {
     if (!TYPES_AGENTS_REGLABLES.includes(t))
-      throw new HttpError(400, `agents.thinking.defaults : type inconnu « ${t} »`);
+      throw new HttpError(400, `agents.thinking.defaults: unknown type '${t}'`);
     const mode = modeReflexionLu(v);
     if (mode === null)
-      throw new HttpError(400, `agents.thinking.defaults.${t} doit valoir ${MODES_REFLEXION.join(", ")}`);
+      throw new HttpError(400, `agents.thinking.defaults.${t} must be ${MODES_REFLEXION.join(", ")}`);
     out[t] = mode;
   }
   return out;
@@ -147,20 +146,20 @@ function parModeEcrit(brut: unknown, courant: ParMode): Record<string, ModeRefle
 
 /** Section validée pour config.json : clé absente gardée, type ou mode inconnu, non-booléen ou borne dépassée : 400. */
 export function assainirReglagesAgents(brut: unknown, courant: ReglagesAgents): ReglagesAgents {
-  if (!estDict(brut)) throw new HttpError(400, "Body invalide : besoin de {agents: {...}}");
+  if (!estDict(brut)) throw new HttpError(400, "Invalid body: expected {agents: {...}}");
   const ro = brut["read_only"];
   if (ro !== undefined && ro !== null && !estDict(ro))
-    throw new HttpError(400, "agents.read_only doit être un objet");
+    throw new HttpError(400, "agents.read_only must be an object");
   const roD: Dict = estDict(ro) ? ro : {};
   let taches = courant.max_tasks_per_turn;
   if (brut["max_tasks_per_turn"] !== undefined) {
     const v = brut["max_tasks_per_turn"];
     if (typeof v !== "number" || !Number.isInteger(v))
-      throw new HttpError(400, "agents.max_tasks_per_turn doit être un entier");
+      throw new HttpError(400, "agents.max_tasks_per_turn must be an integer");
     if (v < BORNES_TACHES_PAR_TOUR[0] || v > BORNES_TACHES_PAR_TOUR[1])
       throw new HttpError(
         400,
-        `agents.max_tasks_per_turn doit être entre ${BORNES_TACHES_PAR_TOUR[0]} et ${BORNES_TACHES_PAR_TOUR[1]}`,
+        `agents.max_tasks_per_turn must be between ${BORNES_TACHES_PAR_TOUR[0]} and ${BORNES_TACHES_PAR_TOUR[1]}`,
       );
     taches = v;
   }
@@ -168,33 +167,34 @@ export function assainirReglagesAgents(brut: unknown, courant: ReglagesAgents): 
   if (brut["max_child_tokens_per_turn"] !== undefined) {
     const v = brut["max_child_tokens_per_turn"];
     if (typeof v !== "number" || !Number.isInteger(v))
-      throw new HttpError(400, "agents.max_child_tokens_per_turn doit être un entier");
+      throw new HttpError(400, "agents.max_child_tokens_per_turn must be an integer");
     if (!jetonsValides(v))
       throw new HttpError(
         400,
-        `agents.max_child_tokens_per_turn doit valoir 0 (sans plafond) ou être entre ${BORNES_JETONS_ENFANTS[0]} et ${BORNES_JETONS_ENFANTS[1]}`,
+        `agents.max_child_tokens_per_turn must be 0 (no cap) or between ${BORNES_JETONS_ENFANTS[0]} and ` +
+          `${BORNES_JETONS_ENFANTS[1]}`,
       );
     jetons = v;
   }
   const th = brut["thinking"];
   if (th !== undefined && th !== null && !estDict(th))
-    throw new HttpError(400, "agents.thinking doit être un objet");
+    throw new HttpError(400, "agents.thinking must be an object");
   const thD: Dict = estDict(th) ? th : {};
   let budget = courant.thinking_budget_tokens;
   if (brut["thinking_budget_tokens"] !== undefined) {
     const v = brut["thinking_budget_tokens"];
     if (typeof v !== "number" || !Number.isInteger(v))
-      throw new HttpError(400, "agents.thinking_budget_tokens doit être un entier");
+      throw new HttpError(400, "agents.thinking_budget_tokens must be an integer");
     if (v < BORNES_BUDGET_REFLEXION[0] || v > BORNES_BUDGET_REFLEXION[1])
       throw new HttpError(
         400,
-        `agents.thinking_budget_tokens doit être entre ${BORNES_BUDGET_REFLEXION[0]} et ${BORNES_BUDGET_REFLEXION[1]}`,
+        `agents.thinking_budget_tokens must be between ${BORNES_BUDGET_REFLEXION[0]} and ${BORNES_BUDGET_REFLEXION[1]}`,
       );
     budget = v;
   }
   const ub = brut["user_browser_session_allowed"];
   if (ub !== undefined && typeof ub !== "boolean")
-    throw new HttpError(400, "agents.user_browser_session_allowed doit être un booléen");
+    throw new HttpError(400, "agents.user_browser_session_allowed must be a boolean");
   return {
     read_only: {
       defaults: parTypeEcrit(roD["defaults"], courant.read_only.defaults, "defaults"),

@@ -750,6 +750,7 @@
     "items_not_deleted_other": "{{count}} éléments non supprimés",
     "items_deleted": "{{count}} éléments supprimés",
     "copy_created": "Copie créée : {{name}}",
+    "copy_name": "{{name}} copie",
     "copy_failed": "Copie impossible.",
     "search_failed": "Recherche impossible.",
     "preview_failed": "Aperçu impossible.",
@@ -780,7 +781,6 @@
     "snapshot_deleted": "Snapshot supprimée",
     "snapshot_restore_title": "Restaurer cette snapshot ?",
     "snapshot_restore_text": "Tous les fichiers actuels de votre sandbox seront remplacés par ceux de \"{{name}}\". Les onglets ouverts seront fermés.",
-    "this_snapshot": "cette snapshot",
     "save_or_close_first": "Enregistrez ou fermez d'abord les onglets modifiés : {{names}}",
     "snapshot_restore_failed": "Restauration impossible.",
     "restored_check_named_one": "Sandbox restaurée, {{count}} entrée à vérifier : {{names}}",
@@ -845,7 +845,13 @@
     "action_cancelled": "action IA annulée",
     "proposal_ready": "Proposition prête : Accepter ou Rejeter",
     "applied": "Modification appliquée",
-    "action_failed": "Action IA impossible."
+    "action_failed": "Action IA impossible.",
+    "heading": {
+      "explanation": "EXPLICATION :",
+      "bugs": "ANALYSE DE BUGS :",
+      "documentation": "Documentation :",
+      "tests": "Tests unitaires :"
+    }
   },
   "units": {
     "gb": "{{value}} Go",

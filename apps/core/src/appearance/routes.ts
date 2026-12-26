@@ -72,7 +72,7 @@ function servirCss(req: FastifyRequest, rep: FastifyReply, css: string): Fastify
 
 /** Refus 403 quand l'administrateur a coupé les habillages personnels. */
 function exigerPerso(): void {
-  if (!persoActif()) throw new HttpError(403, "Les habillages personnels sont désactivés.");
+  if (!persoActif()) throw new HttpError(403, "Personal skins are turned off.");
 }
 
 /** Habillage du compte tel que l'interface le liste : même forme qu'un skin de `/api/skins`, plus `perso`. */
@@ -141,7 +141,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
   const peutLire = async (req: FastifyRequest, skinId: string): Promise<void> => {
     const uid = requestAccountId(req);
     if (isEnabled(skinId)) return;
-    if (dep.mode !== "admin" || !(await estAdmin(uid))) throw new HttpError(404, "Skin inconnu");
+    if (dep.mode !== "admin" || !(await estAdmin(uid))) throw new HttpError(404, "Unknown skin");
   };
   return {
     nom: "apparence",
@@ -161,18 +161,18 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
       }),
       route("/api/skins/:skin_id/skin.css", async (req, rep) => {
         const skinId = pathSkinId(req);
-        if (skinId && !ID_RE.test(skinId)) throw new HttpError(404, "Skin inconnu");
+        if (skinId && !ID_RE.test(skinId)) throw new HttpError(404, "Unknown skin");
         await peutLire(req, skinId);
         const css = renderCss(skinId);
-        if (css === null) throw new HttpError(404, "Skin inconnu");
+        if (css === null) throw new HttpError(404, "Unknown skin");
         return servirCss(req, rep, css);
       }),
       route("/api/skins/:skin_id/editeur.css", async (req, rep) => {
         const skinId = pathSkinId(req);
-        if (!ID_RE.test(skinId)) throw new HttpError(404, "Skin inconnu");
+        if (!ID_RE.test(skinId)) throw new HttpError(404, "Unknown skin");
         await peutLire(req, skinId);
         const css = renderEditeur(skinId);
-        if (css === null) throw new HttpError(404, "Skin inconnu");
+        if (css === null) throw new HttpError(404, "Unknown skin");
         return servirCss(req, rep, css);
       }),
       routeCompte("/api/skins/perso", (req, rep) => {
@@ -204,13 +204,13 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
           try {
             remplace = await enregistrerPerso(uid, manifeste, ecraser);
           } catch (e) {
-            if (e instanceof SkinExistsError) throw new HttpError(409, e.message);
+            if (e instanceof SkinExistsError)
+              throw new HttpError(409, { code: "skin_exists", message: e.message });
             throw e;
           }
-          if (remplace === null)
-            throw new HttpError(409, `Plafond atteint : ${persoMax()} habillages par compte.`);
+          if (remplace === null) throw new HttpError(409, `Cap reached: ${persoMax()} skins per account.`);
           const cree = listerPerso(uid).find((p) => p.id === id);
-          if (cree === undefined) throw new HttpError(500, "Habillage illisible après écriture.");
+          if (cree === undefined) throw new HttpError(500, "Skin unreadable after writing.");
           return { ok: true, remplace, skin: entreePerso(cree), rapport };
         },
         "POST",
@@ -220,7 +220,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
         async (req) => {
           const uid = requestAccountId(req);
           exigerPerso();
-          if (!(await supprimerPerso(uid, pathSkinId(req)))) throw new HttpError(404, "Habillage inconnu");
+          if (!(await supprimerPerso(uid, pathSkinId(req)))) throw new HttpError(404, "Unknown skin");
           return { ok: true };
         },
         "DELETE",
@@ -229,19 +229,19 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
         const uid = requestAccountId(req);
         exigerPerso();
         const f = feuillePerso(uid, pathSkinId(req));
-        if (f === null) throw new HttpError(404, "Habillage inconnu");
+        if (f === null) throw new HttpError(404, "Unknown skin");
         return servirCss(req, rep, f.css);
       }),
       route("/api/skins/:skin_id/assets/:name", async (req, rep) => {
         const { skin_id: skinId, name } = parseParams(req, {
           path: { skin_id: textParam(), name: textParam() },
         }).path;
-        if (assetPath(skinId, name) === null) throw new HttpError(404, "Image inconnue");
+        if (assetPath(skinId, name) === null) throw new HttpError(404, "Unknown image");
         await peutLire(req, skinId);
         const octets = lireImage(skinId, name);
-        if (octets === null) throw new HttpError(404, "Image inconnue");
+        if (octets === null) throw new HttpError(404, "Unknown image");
         const type = detectImage(octets.subarray(0, 16));
-        if (type === null || type !== assetType(name)) throw new HttpError(404, "Image inconnue");
+        if (type === null || type !== assetType(name)) throw new HttpError(404, "Unknown image");
         return servir(req, rep, octets, IMAGE_MIME[type] ?? "application/octet-stream", {
           etag: etag(octets),
           "cache-control": "private, max-age=300",

@@ -48,12 +48,10 @@ export async function measureThinkingTokens(
       const n = await countTokensExact(texte, options.modelId || null);
       if (typeof n === "number" && n >= 0) return [borne(n), false];
     } catch {
-      log.debug("/tokenize indisponible — repli estimé");
+      log.debug("/tokenize unavailable, falling back to an estimate");
     }
   } else if (local) {
-    log.debug(
-      `raisonnement de ${longueur} chars > ${TOKENIZE_MAX_CHARS} — estimation directe (pas de /tokenize)`,
-    );
+    log.debug(`reasoning of ${longueur} chars > ${TOKENIZE_MAX_CHARS}: direct estimate (no /tokenize)`);
   }
   return [borne(estimateThinkingTokens(texte, options.modelId ?? null)), true];
 }

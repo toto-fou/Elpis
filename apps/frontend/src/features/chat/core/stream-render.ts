@@ -523,7 +523,7 @@ export function createStreamRender(c: ChatCore) {
       await run(tab);
     } catch (err) {
       failure = true;
-      log.error("[flux] battement", err);
+      log.error("[stream] heartbeat", err);
     } finally {
       inProgress = false;
       if (!failure && needed()) schedule();

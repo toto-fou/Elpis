@@ -457,7 +457,7 @@ export function traduire(e: unknown, entetesRecues: boolean): unknown {
 
 /** `HTTPAdapter.send` : une requête sur le fil, corps lu en entier ; adresse illisible → `InvalidURL`. */
 async function envoyerUndici(agent: Agent, ms: number, q: RequeteHttp): Promise<ReponseHttp> {
-  if (q.signal?.aborted) throw new CancelledError("requête annulée", { cause: q.signal.reason });
+  if (q.signal?.aborted) throw new CancelledError("request canceled", { cause: q.signal.reason });
   try {
     new URL(q.url);
   } catch (e) {
@@ -485,7 +485,7 @@ async function envoyerUndici(agent: Agent, ms: number, q: RequeteHttp): Promise<
       location: un(rep.headers["location"]),
     };
   } catch (e) {
-    if (q.signal?.aborted) throw new CancelledError("requête annulée", { cause: q.signal.reason });
+    if (q.signal?.aborted) throw new CancelledError("request canceled", { cause: q.signal.reason });
     throw traduire(e, entetesRecues);
   }
 }

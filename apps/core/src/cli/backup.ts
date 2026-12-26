@@ -13,8 +13,9 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { statIfPresent, tailleLisible } from "@elpis/common";
+import { readableSize, statIfPresent } from "@elpis/common";
 import { config } from "@elpis/config";
+import type { BackupStep } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 
 import { remplacerBase } from "../base";
@@ -43,10 +44,9 @@ export const BACKUP_HELP: CommandText = {
   prog: "./elpis backup",
   usage: USAGE,
   help:
-    `usage: ${USAGE}\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n` +
-    "  {full,db,sandboxes}\n\noptions:\n" +
-    "  -h, --help            show this help message and exit\n" +
-    "  --dest DEST           dossier de destination (défaut : backups/ du dossier de données)\n",
+    `usage: ${USAGE}\n\nBackup of the instance (zip archive).\n\npositional arguments:\n  ` +
+    "{full,db,sandboxes}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest " +
+    "DEST           destination folder (default: backups/ in the data folder)\n",
 };
 
 /** `./elpis backup [--dest DEST] [scope]`: scope and destination, or the help / usage error to print. */
@@ -78,6 +78,18 @@ function copyTo(file: string, fd: number): void {
   }
 }
 
+const STEP_LABELS: Readonly<Record<BackupStep, string>> = {
+  database: "database",
+  user_db: "user_db",
+  images: "generated images",
+  sandboxes: "sandboxes",
+  work: "/work",
+  skins: "skins",
+  skills: "skills",
+  security_log: "security log",
+  end: "end of the archive",
+};
+
 /** Progress on stderr: on a terminal one line rewritten every second, otherwise (logs of `./elpis upgrade`) one line every 30 s. */
 function progressPrinter(
   s: Sorties,
@@ -93,8 +105,8 @@ function progressPrinter(
       const t = now();
       if (t - last < interval) return;
       last = t;
-      const files = p.files.toLocaleString("fr-FR");
-      const line = `Sauvegarde : ${p.step} — ${files} fichier(s), ${tailleLisible(p.bytes)} lus (${Math.round((t - start) / 1000)} s)`;
+      const part = p.account === null ? STEP_LABELS[p.step] : `${STEP_LABELS[p.step]} of ${p.account}`;
+      const line = `Backup: ${part}, files ${p.files}, ${readableSize(p.bytes)} read (${Math.round((t - start) / 1000)} s)`;
       s.erreur(terminal ? `\r\x1b[K${line}` : `${line}\n`);
       printed = true;
     },
@@ -113,7 +125,7 @@ interface BackupDeps {
   readonly base?: Base;
   /** Accounts' /work; default: the tool host of each account's sandbox. */
   readonly workPort?: WorkPort;
-  /** Details of the security journal line (`cli.backup`). */
+  /** Details of the security log line (`cli.backup`). */
   readonly recordAudit?: RetainAudit;
   /** Archive built in the temporary folder, then written to this descriptor (standard output: 1); default: 1 if `ELPIS_SAUVEGARDE_SUR_SORTIE=1`. */
   readonly outputFd?: number;
@@ -171,11 +183,11 @@ export async function runBackup(argv: readonly string[], deps: BackupDeps = {}):
     if (outputFd !== null) copyTo(target, outputFd);
     else s.sortie(`${target}\n`);
     if ((scope === "full" || scope === "db") && !names.some((n) => n.startsWith("db/"))) {
-      s.erreur("sauvegarde incomplète : la base n'y est pas\n");
+      s.erreur("incomplete backup: the database is not in it\n");
       return 1;
     }
     if (backupIncomplete(name)) {
-      s.erreur("sauvegarde incomplète : des données n'ont pas pu être lues (liste ci-dessus)\n");
+      s.erreur("incomplete backup: some data could not be read (listed above)\n");
       return 3;
     }
     return 0;

@@ -201,22 +201,20 @@ export function readItem<S extends z.ZodType>(
       (i) => i.code !== "unrecognized_keys" && toleranceOf(i.path, tolerated) === null,
     );
     if (refusing.length > 0)
-      return { ok: false, reasons: refusing.map((i) => `${showPath([...where, ...i.path])} : ${i.message}`) };
+      return { ok: false, reasons: refusing.map((i) => `${showPath([...where, ...i.path])}: ${i.message}`) };
     const issue = parsed.error.issues[0];
-    if (issue === undefined) return { ok: false, reasons: [`${showPath(where)} : unreadable`] };
+    if (issue === undefined) return { ok: false, reasons: [`${showPath(where)}: unreadable`] };
     if (issue.code === "unrecognized_keys") {
       for (const key of issue.keys) removeAt(copy, [...issue.path, key]);
-      warnings.push(
-        `${showPath([...where, ...issue.path])} : unknown key ignored (${issue.keys.join(", ")})`,
-      );
+      warnings.push(`${showPath([...where, ...issue.path])}: unknown key ignored (${issue.keys.join(", ")})`);
     } else {
       const t = toleranceOf(issue.path, tolerated);
       const cut = issue.path.slice(0, t?.cutAtPrefix ? t.prefix.length : issue.path.length);
       removeAt(copy, cut);
-      warnings.push(`${showPath([...where, ...cut])} : ignored (${issue.message})`);
+      warnings.push(`${showPath([...where, ...cut])}: ignored (${issue.message})`);
     }
   }
-  return { ok: false, reasons: [`${showPath(where)} : too many problems`] };
+  return { ok: false, reasons: [`${showPath(where)}: too many problems`] };
 }
 
 // ── Spellings a hand-written file may use, read before the schema sees the item ──
@@ -254,7 +252,7 @@ function lowered(o: Record<string, unknown>, key: string, where: string, notes: 
   const next = v.trim().toLowerCase();
   if (next !== v) {
     o[key] = next;
-    notes.push(`${where}/${key} : read in lower case`);
+    notes.push(`${where}/${key}: read in lower case`);
   }
 }
 
@@ -273,11 +271,11 @@ function pairsAsTable(o: Record<string, unknown>, key: string, where: string, no
     if (valid) pairs.push([item["name"] as string, value]);
     else
       notes.push(
-        `${where}/${key}/${i} : pair ignored (expected a text name and a text, number or empty value)`,
+        `${where}/${key}/${i}: pair ignored (expected a text name and a text, number or empty value)`,
       );
   });
   o[key] = Object.fromEntries(pairs);
-  if (v.length > 0) notes.push(`${where}/${key} : pair list read as a table`);
+  if (v.length > 0) notes.push(`${where}/${key}: pair list read as a table`);
 }
 
 /** A table without the key `__proto__` (it cannot be kept), noting the loss. */
@@ -287,7 +285,7 @@ function withoutProtoKey(o: Record<string, unknown>, key: string, where: string,
     const { ["__proto__"]: _dropped, ...rest } = v;
     void _dropped;
     o[key] = Object.fromEntries(Object.entries(rest));
-    notes.push(`${where}/${key} : entry named __proto__ ignored`);
+    notes.push(`${where}/${key}: entry named __proto__ ignored`);
   }
 }
 
@@ -298,13 +296,13 @@ function serveSpellings(serve: unknown, where: string, notes: string[]): unknown
     typeof t === "string" ? (SERVE_ALIASES[t.trim().toLowerCase()] ?? t.trim().toLowerCase()) : t;
   if (typeof out["transport"] === "string") {
     const next = fix(out["transport"]);
-    if (next !== out["transport"]) notes.push(`${where}/transport : read as ${String(next)}`);
+    if (next !== out["transport"]) notes.push(`${where}/transport: read as ${String(next)}`);
     out["transport"] = next;
   }
   if (Array.isArray(out["transports"])) {
     const next = out["transports"].map(fix);
     if (JSON.stringify(next) !== JSON.stringify(out["transports"]))
-      notes.push(`${where}/transports : spelling normalised`);
+      notes.push(`${where}/transports: spelling normalized`);
     out["transports"] = next;
   }
   return out;
@@ -358,7 +356,7 @@ export function preparePlacement(raw: unknown): Prepared {
   const out = { ...base };
   if (typeof out["host"] === "number" && Number.isSafeInteger(out["host"])) {
     out["host"] = String(out["host"]);
-    notes.push("placement/host : whole number read as its digits");
+    notes.push("placement/host: whole number read as its digits");
   }
   return { value: out, notes };
 }

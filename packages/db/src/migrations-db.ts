@@ -6,6 +6,7 @@ import { MIGRATION_CONNEXION_ENTREPRISE } from "./connexion-entreprise";
 import type { Migration } from "./migration";
 import { MIGRATION_PORTEE_GIT } from "./portee-git";
 import { MIGRATION_RETRAIT_REMOTE_CODE } from "./retrait-remote-code";
+import { MIGRATION_UNTITLED_CHATS } from "./untitled-chats";
 
 export const MIGRATIONS_DB: readonly Migration[] = [
   MIGRATION_COFFRE_GIT,
@@ -13,4 +14,5 @@ export const MIGRATIONS_DB: readonly Migration[] = [
   MIGRATION_PORTEE_GIT,
   MIGRATION_RETRAIT_REMOTE_CODE,
   MIGRATION_CONNEXION_ENTREPRISE,
+  MIGRATION_UNTITLED_CHATS,
 ];

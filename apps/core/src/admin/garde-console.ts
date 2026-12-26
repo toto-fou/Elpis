@@ -9,7 +9,7 @@ const ENTETE_CONSOLE = "x-elpis-console";
 
 /** Refuse (403), avant tout travail et toute trace, une lecture venue d'un autre site ou sans l'en-tête que seule la console pose (une navigation de premier niveau ne peut pas le porter). */
 export function exigerLectureConsole(req: FastifyRequest): void {
-  if (estInterSite(req.headers)) throw new HttpError(403, "Lecture refusée : requête venue d'un autre site.");
+  if (estInterSite(req.headers)) throw new HttpError(403, "Read refused: request from another site.");
   if (req.headers[ENTETE_CONSOLE] !== "1")
-    throw new HttpError(403, "Lecture refusée : requête sans l'en-tête de la console.");
+    throw new HttpError(403, "Read refused: request without the console header.");
 }

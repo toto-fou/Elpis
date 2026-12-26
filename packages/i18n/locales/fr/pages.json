@@ -4,5 +4,48 @@
     "text": "L'application d'administration s'exécute désormais dans un processus séparé pour réduire la surface d'attaque côté usager.",
     "configure": "Configurez la variable d'environnement {{variable}} (ex : {{example}}) pour activer la redirection automatique.",
     "example": "http://votre-host:8002/admin"
+  },
+  "sign_in": {
+    "title": "Connexion",
+    "continue": "Continuer",
+    "trial_done": "L'essai est terminé : vous pouvez fermer cet onglet."
+  },
+  "oauth": {
+    "title": "Autoriser l'accès",
+    "heading": "Autoriser l'accès à vos outils",
+    "request": "{{app}} demande à utiliser vos outils Elpis.",
+    "request_as": "{{app}} demande à utiliser vos outils Elpis en tant que {{user}}.",
+    "name_declared": "Nom déclaré par l'application elle-même, non vérifié.",
+    "name_published": "Nom déclaré par un document publié sur {{site}}, non vérifié.",
+    "return_to": "Retour vers {{host}}",
+    "families": "Familles d'outils",
+    "family": {
+      "fs": "Fichiers de votre sandbox (lecture et écriture)",
+      "shell": "Terminal de votre sandbox (commandes)",
+      "git": "Git dans votre sandbox",
+      "desktop": "Contrôle d'écran des machines autorisées",
+      "browser": "Navigateur piloté",
+      "skill_run": "Scripts de vos skills"
+    },
+    "your_account": "Les appels s'exécutent sous votre compte. Vous pourrez retirer cet accès dans {{place}}.",
+    "deny": "Refuser",
+    "allow": "Autoriser",
+    "refused": "Autorisation impossible",
+    "retry": "Fermez cette page et relancez la connexion depuis l'application.",
+    "expired": "La demande a expiré ou votre session a changé.",
+    "unknown_client": "Client inconnu.",
+    "unknown_address": "Adresse de retour non enregistrée pour ce client.",
+    "unreadable_form": "Formulaire illisible.",
+    "no_family": "Aucune famille d'outils permise."
+  },
+  "preview": {
+    "unreachable": {
+      "title": "Sandbox injoignable",
+      "text": "Le conteneur n'est pas démarré, ou son profil réseau ne lui donne aucune adresse. Choisissez un profil réseau connecté dans Paramètres › Sandbox, puis relancez le serveur."
+    },
+    "no_server": {
+      "title": "Aucun serveur sur le port {{port}}",
+      "text": "Rien ne répond à cette adresse dans la sandbox. Démarrez un serveur sur ce port (par exemple python3 -m http.server), ou vérifiez le numéro."
+    }
   }
 }

@@ -7,6 +7,7 @@ import { parametreChemin } from "@elpis/http";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
+import { t } from "../language";
 import { auditer } from "./aides";
 import { fournisseurParId, secretFournisseur, connexionSecurisee } from "../identity/fournisseurs";
 import { compterAdminsLocaux } from "../identity/etat";
@@ -16,7 +17,7 @@ import type { FabriqueConfigurations } from "../identity/oidc/configuration";
 import { preparerDepart } from "../identity/oidc/depart";
 import { dernierEssai } from "../identity/oidc/essai-blanc";
 import { secretLiaisonOuNeuf } from "../identity/oidc/flux";
-import { enteteLiaison, HOTE_NON_CANONIQUE, hoteNonCanonique } from "../identity/oidc/page";
+import { enteteLiaison, hoteNonCanonique } from "../identity/oidc/page";
 import { RefusOidc } from "../identity/oidc/refus";
 import { lireReglagesAuth } from "../identity/reglages";
 import type { Fournisseur } from "../identity/reglages";
@@ -59,22 +60,25 @@ function creerFamilleAdminIdentiteOidc(dep: DependancesAdminIdentiteOidc): Famil
 
   function enregistre(id: string): Fournisseur {
     const f = fournisseurParId(id);
-    if (f === undefined) throw new HttpError(404, "Fournisseur introuvable.");
+    if (f === undefined) throw new HttpError(404, "Provider not found.");
     return f;
   }
 
   /** Lance l'essai : les étapes du bouton « Tester » d'abord, puis, si toutes passent, le flux d'autorisation lié à cet administrateur. */
   async function lancer(req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
     const f = enregistre(parametreChemin(req));
-    if (f.enabled) throw new HttpError(409, "Désactivez le fournisseur avant de l'essayer.");
+    if (f.enabled) throw new HttpError(409, "Disable the provider before trying it.");
     const admin = req.utilisateur?.id;
     if (admin === undefined) throw new HttpError(401, "not logged in");
     const publicUrl = lireReglagesAuth().public_url;
-    if (publicUrl === "") throw new HttpError(409, "L'adresse publique en https est requise.");
+    if (publicUrl === "") throw new HttpError(409, "The public https address is required.");
     if (hoteNonCanonique(req, publicUrl))
-      return rep.code(409).headers(SANS_CACHE).send({ detail: HOTE_NON_CANONIQUE, canonical: publicUrl });
+      return rep
+        .code(409)
+        .headers(SANS_CACHE)
+        .send({ detail: t("server:sign_in.public_address"), canonical: publicUrl });
     if (essaisEnCours >= ESSAIS_MAX)
-      throw new HttpError(429, "Deux essais sont déjà en cours, réessayez dans un instant.", {
+      throw new HttpError(429, "Two trials are already running, try again in a moment.", {
         "Retry-After": "5",
       });
     essaisEnCours += 1;
@@ -115,12 +119,12 @@ function creerFamilleAdminIdentiteOidc(dep: DependancesAdminIdentiteOidc): Famil
           },
         );
         if (d === "plafond")
-          throw new HttpError(429, "Trop de flux en cours : réessayez dans quelques minutes.");
+          throw new HttpError(429, "Too many flows in progress: try again in a few minutes.");
         url = d.url;
       } catch (e) {
         if (!(e instanceof RefusOidc)) throw e;
-        dep.journal.warn(`essai SSO ${f.id} : départ impossible (${e.cause_})`);
-        throw new HttpError(503, "Le fournisseur est indisponible : vérifiez ses réglages.");
+        dep.journal.warn(`SSO trial ${f.id}: start failed (${e.cause_})`);
+        throw new HttpError(503, "The provider is unavailable: check its settings.");
       }
     }
     auditer(req, "admin.auth.provider.trial", {
@@ -153,7 +157,7 @@ export const module: CoreModule = {
   wire: {
     scheduler: (ctx) =>
       ctx.cycle.auDemarrage(
-        "découvertes des fournisseurs SSO",
+        "SSO provider discovery",
         () =>
           maintenirDecouvertesChaudes(
             {

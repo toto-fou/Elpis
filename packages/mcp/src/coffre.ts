@@ -79,7 +79,7 @@ export function brancherCoffreMcp(c: CoffreMcp | null): void {
 /** Coffre branché ; absent, toute lecture ou écriture est refusée comme si sa clé manquait. */
 export function coffreMcp(): CoffreMcp {
   if (coffre === null)
-    throw new SecretMcpIndisponible("key_unavailable", "coffre des secrets MCP non branché");
+    throw new SecretMcpIndisponible("key_unavailable", "vault of the MCP secrets not wired");
   return coffre;
 }
 

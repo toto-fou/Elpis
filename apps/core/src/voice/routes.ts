@@ -18,7 +18,7 @@ import { AudioInvalide, DUREE_MINIMALE_MS, dureeMs, valideWavDictee } from "./au
 import type { EnTeteWav } from "./audio";
 import { synthesize, transcribe } from "./client";
 import type { Transcription } from "./client";
-import { configVoix, drapeauxVoix } from "./config";
+import { configVoix, drapeauxVoix, spokenLanguage } from "./config";
 import type { SttConfig, TtsConfig } from "./config";
 import { VoiceError } from "./erreurs";
 import { estBruit } from "./filtre";
@@ -162,7 +162,7 @@ async function sousPlafond<T>(
     await jauge.prendre(capacite, Math.min(attenteSec, REGLAGES_VOIX.attenteCreneauMaxSec));
   } catch (e) {
     if (!(e instanceof AttenteDepassee)) throw e;
-    log.info(`[voice] ${nom} : aucun créneau libre (plafond ${capacite})`);
+    log.info(`[voice] ${nom}: no free slot (cap ${capacite})`);
     throw new HttpError(503, message);
   }
   try {
@@ -183,7 +183,7 @@ export function controleDebit(route: "transcribe" | "speak", uid: number): void 
   }
   while (file.length && maintenant - (file[0] ?? 0) > REGLAGES_VOIX.fenetreSec) file.shift();
   if (file.length >= REGLAGES_VOIX.debitMax[route])
-    throw new HttpError(429, "Trop de requêtes vocales en une minute : patientez un instant.");
+    throw new HttpError(429, "Too many voice requests in one minute: wait a moment.");
   file.push(maintenant);
   if (debits.size > 1024)
     for (const [c, f] of [...debits])
@@ -221,7 +221,7 @@ async function reglages(base: Executeur, uid: number): Promise<StoredSettings> {
   try {
     return await readUserSettings(base, uid);
   } catch {
-    log.warn(`[voice] réglages illisibles pour uid=${uid}`);
+    log.warn(`[voice] settings unreadable for uid=${uid}`);
     return parseStoredSettings({}).settings;
   }
 }
@@ -245,7 +245,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       tts,
       dictation: stt && r.voice_input_enabled,
       reply: tts && r.voice_reply_enabled,
-      language: cfg.stt.language,
+      language: spokenLanguage(cfg.stt),
       sample_rate: 16000,
       max_utterance_sec: cfg.stt.max_utterance_sec,
       max_upload_mb: cfg.stt.max_upload_mb,
@@ -260,14 +260,14 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     const { file } = parseInput("body", transcribeForm, { file: form.get("file") });
     const cfg = configVoix();
     const [sttActif] = drapeauxVoix(cfg);
-    if (!sttActif) throw new HttpError(403, "La dictée est désactivée sur cette instance.");
+    if (!sttActif) throw new HttpError(403, "Dictation is disabled on this instance.");
     if (!(await reglages(dep.base, uid)).voice_input_enabled)
-      throw new HttpError(403, "La dictée est désactivée dans vos paramètres.");
+      throw new HttpError(403, "Dictation is disabled in your settings.");
     controleDebit("transcribe", uid);
     const stt = cfg.stt;
     const max = stt.max_upload_mb * 1024 * 1024;
     if (file.taille > max)
-      throw new HttpError(413, `Fichier trop volumineux (plafond : ${Math.floor(max / (1024 * 1024))} Mo).`);
+      throw new HttpError(413, `File too large (cap: ${Math.floor(max / (1024 * 1024))} MB).`);
     const wav = new Uint8Array(await readFile(file.chemin));
     let entete: EnTeteWav;
     try {
@@ -277,14 +277,14 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       throw e;
     }
     const duree = dureeMs(entete);
-    if (duree < DUREE_MINIMALE_MS) return { text: "", rejected: "trop court" };
+    if (duree < DUREE_MINIMALE_MS) return { text: "", rejected: "too_short" };
     let resultat: Transcription;
     try {
       resultat = await sousPlafond(
         "stt",
         stt.max_concurrent,
         stt.timeout_sec,
-        "Moteur de dictée occupé : réessayez dans un instant.",
+        "Dictation engine busy: try again in a moment.",
         () => moteur.transcribe(wav, stt, duree),
       );
     } catch (e) {
@@ -293,16 +293,15 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     }
     const texte = (resultat.text || "").trim();
     const logprob = resultat.avg_logprob;
-    const rejet = (raison: string): Dict => {
+    const rejet = (raison: "noise" | "low_confidence"): Dict => {
       const words = texte.split(/\p{White_Space}+/u).filter((word) => word !== "").length;
       log.info(
-        `[voice] énoncé écarté (${raison}) — ${fixedText(duree, 0)} ms, ${words} mot(s), ` +
-          `logprob=${logprob === null ? "n/a" : fixedText(logprob, 2)}`,
+        `[voice] utterance dropped (${raison}): ${fixedText(duree, 0)} ms, ${words} word(s), logprob=${logprob === null ? "n/a" : fixedText(logprob, 2)}`,
       );
       return { text: "", rejected: raison, duration_ms: Number(fixedText(duree, 0)) };
     };
-    if (!texte || estBruit(texte, logprob, resultat.no_speech_prob)) return rejet("bruit");
-    if (logprob !== null && logprob < stt.logprob_min) return rejet("confiance insuffisante");
+    if (!texte || estBruit(texte, logprob, resultat.no_speech_prob)) return rejet("noise");
+    if (logprob !== null && logprob < stt.logprob_min) return rejet("low_confidence");
     return { text: texte, duration_ms: Number(fixedText(duree, 0)) };
   };
 
@@ -310,14 +309,14 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     const uid = requestAccountId(req);
     const cfg = configVoix();
     const [, ttsActif] = drapeauxVoix(cfg);
-    if (!ttsActif) throw new HttpError(403, "La synthèse vocale est désactivée sur cette instance.");
+    if (!ttsActif) throw new HttpError(403, "Speech synthesis is disabled on this instance.");
     const corps = parseBody(req, speakBodySchema);
     if (corps.auto === true && !(await reglages(dep.base, uid)).voice_reply_enabled)
-      throw new HttpError(403, "La réponse vocale est désactivée dans vos paramètres.");
+      throw new HttpError(403, "Voice reply is disabled in your settings.");
     controleDebit("speak", uid);
     const tts = cfg.tts;
     const texte = pourLaVoix(corps.text ?? "", tts.max_chars);
-    if (!estPrononcable(texte)) throw new HttpError(400, "Rien à lire dans ce texte.");
+    if (!estPrononcable(texte)) throw new HttpError(400, "Nothing to read in this text.");
     const cle = cleCache(texte, tts);
     let audio: Uint8Array;
     let mime: string;
@@ -329,7 +328,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
           "tts",
           tts.max_concurrent,
           tts.timeout_sec,
-          "Moteur de synthèse occupé : réessayez dans un instant.",
+          "Synthesis engine busy: try again in a moment.",
           () => moteur.synthesize(texte, tts),
         );
       } catch (e) {

@@ -113,7 +113,7 @@ function bornerLigne(t: string, max = LIGNE_MAX): string {
   let fin = Math.max(0, max - 32);
   while (fin > 0 && ((octets[fin] ?? 0) & 0xc0) === 0x80) fin--;
   const tete = octets.subarray(0, fin).toString("utf8");
-  return `${tete}…[tronqué ${t.length - tete.length}]`;
+  return `${tete}…[truncated ${t.length - tete.length}]`;
 }
 
 export class Journal {
@@ -164,7 +164,7 @@ export class Journal {
     if (erreur instanceof Error) {
       const pile = texte(erreur).split(/\r\n|\r|\n/u);
       for (const l of pile.slice(0, PILE_MAX)) corps += "\n    " + bornerLigne(uneLigne(l), LIGNE_MAX - 4);
-      if (pile.length > PILE_MAX) corps += `\n    …[${pile.length - PILE_MAX} lignes]`;
+      if (pile.length > PILE_MAX) corps += `\n    …[${pile.length - PILE_MAX} lines]`;
     }
     const date = new Date();
     this.sortie(`${date.toISOString()} ${LIBELLES[niveau]} ${corps}`);

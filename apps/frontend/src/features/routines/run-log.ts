@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/routines/run-log.ts — run log display: labels, classes, durations, response text and preview. */
-import { formatDateTime } from "../../platform/format";
+import type { RoutineRunReason } from "@elpis/contracts";
+
+import { formatDateTime, formatDecimals } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 
@@ -22,6 +24,26 @@ const STATUS_LABELS: Readonly<Record<string, TextKey>> = {
   skipped: "routines:status.skipped",
   orphaned: "routines:status.orphaned",
   cancelled: "routines:status.cancelled",
+};
+
+const REASONS: Readonly<Record<RoutineRunReason, TextKey>> = {
+  account_not_found: "routines:reason.account_not_found",
+  account_recheck: "routines:reason.account_recheck",
+  account_suspended: "routines:reason.account_suspended",
+  already_active: "routines:reason.already_active",
+  chain_depth: "routines:reason.chain_depth",
+  deleted: "routines:reason.deleted",
+  disabled: "routines:reason.disabled",
+  engine_not_allowed: "routines:reason.engine_not_allowed",
+  engine_unavailable: "routines:reason.engine_unavailable",
+  engine_unreachable: "routines:reason.engine_unreachable",
+  interrupted: "routines:reason.interrupted",
+  no_slot: "routines:reason.no_slot",
+  not_allowed: "routines:reason.not_allowed",
+  process_stopped: "routines:reason.process_stopped",
+  settings_unreadable: "routines:reason.settings_unreadable",
+  slot_timeout: "routines:reason.slot_timeout",
+  stopped_by_server: "routines:reason.stopped_by_server",
 };
 
 const STATUS_CLASSES: Readonly<Record<string, string>> = {
@@ -59,7 +81,7 @@ export function formatDuration(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) return "—";
   if (ms < 1000) return t("routines:duration.ms", { value: ms });
   const s = ms / 1000;
-  if (s < 90) return t("routines:duration.seconds", { value: s.toFixed(1) });
+  if (s < 90) return t("routines:duration.seconds", { value: formatDecimals(s, 1) });
   const m = s / 60;
   if (m < 90) return t("routines:duration.minutes", { value: Math.round(m) });
   const h = Math.floor(m / 60);
@@ -90,10 +112,18 @@ export function runIsMarkdown(run: DisplayableRun | null | undefined): boolean {
   return !!run && run.status !== "error" && run.status !== "orphaned" && run.status !== "skipped";
 }
 
+/** Error of a run as shown: a reason of the server in the interface's language, then its detail; any other text as it is. */
+export function runReason(error: string | null | undefined): string {
+  const text = error || "";
+  const [code = "", ...detail] = text.split("\n");
+  return Object.hasOwn(REASONS, code) ? [t(REASONS[code as RoutineRunReason]), ...detail].join("\n") : text;
+}
+
 /** Final response, or error / reason for giving up depending on the status. */
 export function runDetailText(run: DisplayableRun | null | undefined): string {
   if (!run) return "";
-  if (run.status === "error" || run.status === "orphaned" || run.status === "skipped") return run.error || "";
+  if (run.status === "error" || run.status === "orphaned" || run.status === "skipped")
+    return runReason(run.error);
   return stripThinking(run.summary || "");
 }
 

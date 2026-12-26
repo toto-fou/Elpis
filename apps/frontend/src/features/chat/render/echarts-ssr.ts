@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/render/echarts-ssr.ts — entry of the CommonJS bundle `apps/frontend/dist/echarts-ssr.cjs`: SVG render of a chart without DOM, for the docx/pptx tools. */
-import { DEFAULT_INSTANCE_LANGUAGE, formatsFor } from "@elpis/i18n";
+import { formatsIn } from "@elpis/i18n";
 import * as echarts from "echarts";
-import langFR from "echarts/i18n/langFR-obj.js";
+import DE from "echarts/i18n/langDE-obj.js";
+import ES from "echarts/i18n/langES-obj.js";
+import FR from "echarts/i18n/langFR-obj.js";
+import IT from "echarts/i18n/langIT-obj.js";
 
-import en from "../../../../../../packages/i18n/locales/en/chat.json";
-import fr from "../../../../../../packages/i18n/locales/fr/chat.json";
 import { HEIGHT, TOKENS, prepare, themeObject } from "./chart-option";
 import type { ChartFormats, RawOption, Tokens } from "./chart-option";
 
@@ -15,6 +16,8 @@ export interface RenderTask {
   height?: number;
   /** Colours of the file the chart goes into: it is then drawn bare, without title nor background. */
   tokens?: Tokens;
+  /** Language of that file ("de-DE"); English without one. */
+  language?: string;
 }
 
 export type RenderResult = { svg: string } | { error: string };
@@ -22,23 +25,25 @@ export type RenderResult = { svg: string } | { error: string };
 // Unquoted font: the server SVG does not escape them in the style attribute (XML then refused by its readers).
 const FONT = "Segoe UI, Liberation Sans, DejaVu Sans, Arial, sans-serif";
 
-/** The server draws in the instance's default language (the bundle carries no interface session). */
-const PERCENT: Readonly<Record<string, string>> = { en: en.charts.percent, fr: fr.charts.percent };
-const FORMATS: ChartFormats = {
-  ...formatsFor(DEFAULT_INSTANCE_LANGUAGE),
-  percent: (value) =>
-    (PERCENT[DEFAULT_INSTANCE_LANGUAGE] ?? PERCENT["en"] ?? "{{value}}").replace("{{value}}", value),
-};
-
 (globalThis as { echarts?: unknown }).echarts = echarts;
-echarts.registerLocale("FR", langFR);
+// Month names of a time axis, in the languages the Office engine tells apart; English for the others.
+for (const [code, names] of Object.entries({ DE, ES, FR, IT })) echarts.registerLocale(code, names);
+
+/** Numbers, dates and percentages as a language writes them. */
+function chartFormats(language: string): ChartFormats {
+  const share = new Intl.NumberFormat(language, { style: "percent" }).formatToParts(0);
+  return {
+    ...formatsIn(language),
+    percent: (value) => share.map((part) => (part.type === "integer" ? value : part.value)).join(""),
+  };
+}
 
 type Bag = Record<string, unknown>;
 const bag = (v: unknown): Bag => (v !== null && typeof v === "object" ? (v as Bag) : {});
 const list = (v: unknown): Bag[] => (Array.isArray(v) ? v : v ? [v] : []).map(bag);
 
 /** A chart for a document: without what only serves on a screen, and with what a pointer would show there. */
-function forPaper(o: Bag, tokens: Tokens, room: number): void {
+function forPaper(o: Bag, tokens: Tokens, room: number, formats: ChartFormats): void {
   delete o["title"];
   for (const s of list(o["series"])) {
     const label = bag(s["label"]);
@@ -77,7 +82,7 @@ function forPaper(o: Bag, tokens: Tokens, room: number): void {
   for (const scale of list(o["visualMap"])) {
     const ends = [scale["max"], scale["min"]].filter((v) => typeof v === "number");
     if (ends.length === 2)
-      Object.assign(scale, { calculable: false, text: ends.map((v) => FORMATS.number(v)) });
+      Object.assign(scale, { calculable: false, text: ends.map((v) => formats.number(v)) });
   }
   for (const axis of list(o["xAxis"])) {
     const names = Array.isArray(axis["data"]) ? axis["data"] : [];
@@ -85,7 +90,7 @@ function forPaper(o: Bag, tokens: Tokens, room: number): void {
       axis["axisLabel"] = {
         ...bag(axis["axisLabel"]),
         formatter: (day: string) =>
-          FORMATS.date(new Date(`${day}T12:00`), { day: "numeric", month: "short" }),
+          formats.date(new Date(`${day}T12:00`), { day: "numeric", month: "short" }),
       };
   }
 }
@@ -97,20 +102,21 @@ export function renderOne(job: RenderTask): RenderResult {
   const tokens = job.tokens ?? TOKENS.light;
   const theme = themeObject(tokens);
   theme["textStyle"] = Object.assign({}, theme["textStyle"], { fontFamily: FONT });
-  const locale = DEFAULT_INSTANCE_LANGUAGE.toUpperCase();
+  const language = job.language ?? "en";
+  const formats = chartFormats(language);
   const chart = echarts.init(null, theme, {
-    locale,
+    locale: language.slice(0, 2).toUpperCase(),
     renderer: "svg",
     ssr: true,
     width,
     height,
   });
   try {
-    const o = prepare(raw, {}, tokens, FORMATS);
+    const o = prepare(raw, {}, tokens, formats);
     o["animation"] = false;
     delete o["dataZoom"];
     delete o["toolbox"];
-    if (job.tokens) forPaper(o, tokens, Math.min(width, height));
+    if (job.tokens) forPaper(o, tokens, Math.min(width, height), formats);
     o["backgroundColor"] = job.tokens ? "transparent" : tokens.surface;
     chart.setOption(o);
     return { svg: chart.renderToSVGString() };

@@ -43,7 +43,7 @@ export function crochetBorne(
       delete requete.headers["content-length"];
       return fluxDe(Buffer.alloc(0), annonce ?? 0);
     }
-    const trop = (): HttpError => new HttpError(413, borne.message ?? "Corps trop volumineux.");
+    const trop = (): HttpError => new HttpError(413, borne.message ?? "Body too large.");
     if (annonce !== null && annonce > borne.limite) throw trop();
     const morceaux: Buffer[] = [];
     let total = 0;

@@ -117,7 +117,7 @@ export function createSaving(b: BaseAdmin) {
     try {
       return BLOCKS[id].snapshot();
     } catch (err) {
-      log.warn("[admin-enregistrement] snapshot failed for " + id, err);
+      log.warn(`[admin-save] snapshot failed for ${id}`, err);
       return null;
     }
   }
@@ -180,7 +180,7 @@ export function createSaving(b: BaseAdmin) {
         if (main || aria) return main || aria;
       }
     } catch (err) {
-      log.debug("[admin-enregistrement] label lookup failed", err);
+      log.debug("[admin-save] label lookup failed", err);
     }
     const last = String(c.path).split(".").pop() || c.path;
     return last.charAt(0).toUpperCase() + last.slice(1).replace(/_/g, " ");
@@ -232,7 +232,7 @@ export function createSaving(b: BaseAdmin) {
         try {
           ok = id === "prompt" ? !!(await links.savePrompt()) : await BLOCKS[id].save();
         } catch (err) {
-          log.warn("[admin-enregistrement] save failed for " + id, err);
+          log.warn(`[admin-save] save failed for ${id}`, err);
           ok = false;
         }
         if (ok && id !== "prompt") markAdminStoreClean(id);
@@ -263,7 +263,7 @@ export function createSaving(b: BaseAdmin) {
         try {
           await links.reloadPrompt();
         } catch (err) {
-          log.warn("[admin-enregistrement] prompt reload failed", err);
+          log.warn("[admin-save] prompt reload failed", err);
           failures += 1;
         }
         continue;
@@ -271,7 +271,7 @@ export function createSaving(b: BaseAdmin) {
       try {
         await BLOCKS[id].reload();
       } catch (err) {
-        log.warn("[admin-enregistrement] reload failed for " + id, err);
+        log.warn(`[admin-save] reload failed for ${id}`, err);
         failures += 1;
       }
       markAdminStoreClean(id);

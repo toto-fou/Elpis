@@ -109,7 +109,7 @@ export function createPersistence(vue: VueApi, settings: Ref<AppSettings>, ctx: 
     }
     ctx.showToast(message, "success", {
       duration: 6000,
-      actionLabel: t("common:actions.cancel"),
+      actionLabel: t("common:actions.undo"),
       onAction: () => cancelTo(keys, before),
     });
   }
@@ -128,7 +128,7 @@ export function createPersistence(vue: VueApi, settings: Ref<AppSettings>, ctx: 
     ctx.showToast(t("common:states.saved"), "success", {
       key: BURST_TOAST_KEY,
       duration: 6000,
-      actionLabel: cancellable ? t("common:actions.cancel") : undefined,
+      actionLabel: cancellable ? t("common:actions.undo") : undefined,
       onAction: cancellable
         ? () => {
             burst = null;

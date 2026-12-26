@@ -102,7 +102,7 @@ const reglagesEcrivables = {
   jobs_wake: z.boolean(),
   /** « Captures d'étape du navigateur » : une capture après chaque action du navigateur, montrée dans le fil ; absent = faux (aucune). */
   web_step_screenshots: z.boolean(),
-  /** Déroulé d'un tour dans le fil : classique (défaut), travail en bloc, chronologie, journal. */
+  /** Layout of a turn in the thread: timeline (default), work in a block, terminal log, classic. */
   chat_workflow: z.enum(["classic", "work_block", "timeline", "terminal"]),
   /** Contexte dans la rangée du composeur : jetons utilisés / fenêtre (défaut), bloc qui se remplit, pourcentage, anneau. */
   context_display: z.enum(["tokens", "fill", "percent", "ring"]),

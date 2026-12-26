@@ -60,7 +60,7 @@ const label = computed(() =>
             <button
               type="button"
               class="elpis-rail-row elpis-rail-notif"
-              :title="n.title"
+              :title="b.notifTitle(n)"
               :data-unread="b.isNotifNew(n) || null"
               @click="b.openNotifItem(n)"
             >
@@ -70,8 +70,8 @@ const label = computed(() =>
                   t("chat:page.notifications.unread_prefix")
                 }}</span>
                 <small>{{ b.notifTimeAgo(n.created_at, b.notifNowTick) }}</small>
-                <span class="elpis-rail-notif-title">{{ n.title }}</span>
-                <span v-if="n.body" :title="n.body">{{ n.body }}</span>
+                <span class="elpis-rail-notif-title">{{ b.notifTitle(n) }}</span>
+                <span v-if="b.notifBody(n)" :title="b.notifBody(n)">{{ b.notifBody(n) }}</span>
               </span>
             </button>
             <button

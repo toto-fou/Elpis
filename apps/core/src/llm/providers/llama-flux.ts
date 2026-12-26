@@ -57,7 +57,7 @@ export async function lookupStreams(
     if (r.statusCode !== 200) return new Map();
     return readLiveStreams(r.json());
   } catch (e) {
-    log.debug(`lookup indisponible : ${String(e).slice(0, 120)}`);
+    log.debug(`lookup unavailable: ${String(e).slice(0, 120)}`);
     return new Map();
   }
 }
@@ -103,7 +103,7 @@ export async function cancelStream(
     if (!ok) log.warn(`DELETE conv=${convId.slice(0, 8)} → HTTP ${r.statusCode}`);
     return ok;
   } catch (e) {
-    log.debug(`DELETE indisponible : ${String(e).slice(0, 120)}`);
+    log.debug(`DELETE unavailable: ${String(e).slice(0, 120)}`);
     return false;
   }
 }
@@ -146,10 +146,10 @@ export async function endReasoning(
       headers: options.headers ?? null,
     });
     const ok = r.statusCode === 200 && isAcknowledged(r.json());
-    if (!ok) log.info(`reasoning_end refusé (HTTP ${r.statusCode}) : ${r.text.slice(0, 160)}`);
+    if (!ok) log.info(`reasoning_end refused (HTTP ${r.statusCode}): ${r.text.slice(0, 160)}`);
     return ok;
   } catch (e) {
-    log.debug(`reasoning_end indisponible : ${String(e).slice(0, 120)}`);
+    log.debug(`reasoning_end unavailable: ${String(e).slice(0, 120)}`);
     return false;
   }
 }

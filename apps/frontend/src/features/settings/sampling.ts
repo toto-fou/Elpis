@@ -420,7 +420,7 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
     resetSamplingOverride();
     ctx.showToast?.(t("settings:generation.restored"), "success", {
       duration: 6000,
-      actionLabel: t("common:actions.cancel"),
+      actionLabel: t("common:actions.undo"),
       onAction: () => {
         samplingOverride.value = { ...before };
       },

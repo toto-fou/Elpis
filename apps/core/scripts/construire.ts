@@ -32,14 +32,14 @@ const FICHIERS_CONSTRUCTION = [
   "tsconfig.base.json",
   "apps/core/scripts/construire.ts",
   "deploy/codecs/webp/SHA256SUMS",
-  "deploy/codecs/webp/construire.sh",
+  "deploy/codecs/webp/build.sh",
 ];
 const OPTIONNELS = ["pg-native", "bufferutil", "utf-8-validate"];
-/** Codecs WebAssembly de libwebp construits par deploy/codecs/webp/construire.sh, livrés dans dist/webp pour le thread des images. */
+/** Codecs WebAssembly de libwebp construits par deploy/codecs/webp/build.sh, livrés dans dist/webp pour le thread des images. */
 const WEBP = {
   sources: path.join(RACINE, "packages", "images", "src", "webp"),
   empreintes: "deploy/codecs/webp/SHA256SUMS",
-  script: path.join(RACINE, "deploy", "codecs", "webp", "construire.sh"),
+  script: path.join(RACINE, "deploy", "codecs", "webp", "build.sh"),
 } as const;
 /** Ce que les .wasm de libwebp contiennent : textes à côté des .wasm, ou `depot` (apps/core/scripts/licences/). */
 const LICENCES_WEBP: readonly { fichier: string; licence: string; objet: string; depot?: boolean }[] = [
@@ -82,7 +82,7 @@ const LICENCES_INTERNES: Readonly<
 const NOMS_LICENCE = /^(licen[cs]e|copying)([-._].*)?$/i;
 const NOTICES = path.join(RACINE, "THIRD_PARTY_NOTICES.md");
 const LICENCES_DEPOT = path.join(RACINE, "THIRD_PARTY_LICENSES", "npm-core.txt");
-const DEBUT_TABLE = "<!-- npm-core : table écrite par `npm run licences`, ne pas modifier à la main -->";
+const DEBUT_TABLE = "<!-- npm-core: table written by `npm run licences`, do not edit by hand -->";
 const FIN_TABLE = "<!-- /npm-core -->";
 
 export interface PaquetLivre {
@@ -111,12 +111,12 @@ export function licenceConforme(expression: string, autorisees: readonly string[
     if (j === "(") {
       pos += 1;
       const v = ou();
-      if (jetons[pos] !== ")") throw new SpdxInvalide("parenthèse non fermée");
+      if (jetons[pos] !== ")") throw new SpdxInvalide("unclosed parenthesis");
       pos += 1;
       return v;
     }
     if (j === undefined || [")", "AND", "OR", "WITH"].includes(j))
-      throw new SpdxInvalide("expression SPDX invalide");
+      throw new SpdxInvalide("invalid SPDX expression");
     pos += 1;
     if (jetons[pos] === "WITH") pos += 2;
     return autorisees.includes(j);
@@ -182,7 +182,7 @@ function texteInterne(fichier: string): string {
   const texte = lireTexte(fichier);
   if (!fichier.endsWith(".js")) return texte;
   const bloc = (texte.match(/\/\*[\s\S]*?\*\//g) ?? []).find((b) => /copyright/i.test(b));
-  if (bloc === undefined) throw new Error(`${fichier} : en-tête de licence introuvable`);
+  if (bloc === undefined) throw new Error(`${fichier}: license header not found`);
   return bloc
     .replace(/^\/\*+\s*\n?/, "")
     .replace(/\s*\*+\/$/, "")
@@ -318,7 +318,8 @@ export function verifierLicences(paquets: readonly PaquetLivre[], autorisees: re
   const refuses = paquets.filter((p) => !p.licence || !licenceConforme(p.licence, autorisees));
   if (refuses.length) {
     throw new Error(
-      `licence hors politique pour un paquet livré : ${refuses.map((p) => `${p.nom}@${p.version} (${p.licence || "?"})`).join(", ")}`,
+      "license outside the policy for a shipped package: " +
+        `${refuses.map((p) => `${p.nom}@${p.version} (${p.licence || "?"})`).join(", ")}`,
     );
   }
 }
@@ -362,7 +363,7 @@ export function copierNatif(nom: string, sortie: string, cibles: readonly string
   cpSync(path.join(source, "lib"), path.join(dest, "lib"), { recursive: true });
   for (const cible of cibles) {
     const binaire = path.join(source, "prebuilds", `${cible}.node`);
-    if (!existsSync(binaire)) throw new Error(`${nom} : pas de binaire précompilé pour ${cible}`);
+    if (!existsSync(binaire)) throw new Error(`${nom}: no prebuilt binary for ${cible}`);
     cpSync(binaire, path.join(dest, "prebuilds", `${cible}.node`));
   }
 }
@@ -384,18 +385,17 @@ export function copierCodecsWebp(sortie: string): void {
     const octets = readFileSync(path.join(WEBP.sources, fichier));
     if (createHash("sha256").update(octets).digest("hex") !== attendue)
       throw new Error(
-        `codec WebP ${fichier} différent de ${WEBP.empreintes} : relancer deploy/codecs/webp/construire.sh`,
+        `WebP codec ${fichier} differs from ${WEBP.empreintes}: run deploy/codecs/webp/build.sh again`,
       );
     mkdirSync(path.dirname(path.join(sortie, "webp", fichier)), { recursive: true });
     writeFileSync(path.join(sortie, "webp", fichier), octets);
   }
 }
 
-/** libwebp livrée en WebAssembly, avec ce qu'Emscripten y compile ; version lue dans construire.sh. */
+/** libwebp livrée en WebAssembly, avec ce qu'Emscripten y compile ; version lue dans build.sh. */
 export function codecWebp(): PaquetLivre {
   const version = /^LIBWEBP_VERSION="([^"]+)"/m.exec(readFileSync(WEBP.script, "utf-8"))?.[1];
-  if (version === undefined)
-    throw new Error("version de libwebp absente de deploy/codecs/webp/construire.sh");
+  if (version === undefined) throw new Error("libwebp version missing from deploy/codecs/webp/build.sh");
   const licences = [...new Set(LICENCES_WEBP.map((l) => l.licence).filter(Boolean))];
   const textes = LICENCES_WEBP.map((i) => {
     const texte = i.depot
@@ -414,7 +414,7 @@ export async function construire(
 ): Promise<Construction> {
   const inconnues = cibles.filter((c) => !CIBLES.includes(c));
   if (inconnues.length || !cibles.length)
-    throw new Error(`cibles : ${CIBLES.join(", ")} (reçu : ${cibles.join(", ")})`);
+    throw new Error(`targets: ${CIBLES.join(", ")} (received: ${cibles.join(", ")})`);
   const provisoire = `${sortie}.construction-${process.pid}`;
   rmSync(provisoire, { recursive: true, force: true });
   try {
@@ -490,8 +490,8 @@ export function ecartLicencesDepot(
     )
     .map((p) => `${p.nom}@${p.version}`);
   return (
-    "THIRD_PARTY_LICENSES/npm-core.txt ou la table de THIRD_PARTY_NOTICES.md ne suivent plus les paquets livrés " +
-    `(lancer npm run licences)${absents.length ? ` : ${absents.join(", ")}` : ""}`
+    "THIRD_PARTY_LICENSES/npm-core.txt or the table of THIRD_PARTY_NOTICES.md no longer match the " +
+    `shipped packages (run npm run licences)${absents.length ? `: ${absents.join(", ")}` : ""}`
   );
 }
 
@@ -500,7 +500,7 @@ export function ecrireLicencesDuDepot(paquets: readonly PaquetLivre[]): void {
   writeFileSync(LICENCES_DEPOT, texteLicences(paquets));
   const notices = readFileSync(NOTICES, "utf-8");
   const actuelle = tableDansNotices(notices);
-  if (!actuelle) throw new Error(`marques ${DEBUT_TABLE} … ${FIN_TABLE} absentes de THIRD_PARTY_NOTICES.md`);
+  if (!actuelle) throw new Error(`markers ${DEBUT_TABLE} … ${FIN_TABLE} missing from THIRD_PARTY_NOTICES.md`);
   writeFileSync(
     NOTICES,
     notices.replace(actuelle, () => tableLicences(paquets)),
@@ -517,7 +517,7 @@ function options(argv: readonly string[]): { sortie: string; cibles: string[]; l
     else if (a === "--sortie" && argv[i + 1]) sortie = path.resolve(argv[(i += 1)] ?? "");
     else if (a === "--cible" && argv[i + 1]) cibles.push(argv[(i += 1)] ?? "");
     else
-      throw new Error(`usage : construire.ts [--sortie DOSSIER] [--cible ${CIBLES.join("|")}]… [--licences]`);
+      throw new Error(`usage: construire.ts [--sortie FOLDER] [--cible ${CIBLES.join("|")}]… [--licences]`);
   }
   return { sortie, cibles: cibles.length ? cibles : [...CIBLES], licences };
 }
@@ -527,7 +527,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
   const fait = await construire(o.sortie, o.cibles, { ecrireLicences: o.licences });
   if (o.licences) ecrireLicencesDuDepot(fait.paquets);
   process.stdout.write(
-    `core construit dans ${path.relative(RACINE, fait.sortie) || fait.sortie} : ${fait.paquets.length} paquets npm livrés, ` +
-      `cibles ${o.cibles.join(", ")}, empreinte ${fait.empreinte.slice(0, 12)}${o.licences ? " ; licences du dépôt réécrites" : ""}\n`,
+    `core built in ${path.relative(RACINE, fait.sortie) || fait.sortie}: ${fait.paquets.length} npm ` +
+      `packages shipped, targets ${o.cibles.join(", ")}, fingerprint ${fait.empreinte.slice(0, 12)}${o.licences ? "; licenses of the repository rewritten" : ""}\n`,
   );
 }

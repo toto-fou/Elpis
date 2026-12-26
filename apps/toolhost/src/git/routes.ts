@@ -819,7 +819,7 @@ export function gitRoutes(ctx: FilesContext): DefinitionRoute[] {
       const orCancel = async (what: string, args: readonly string[]): Promise<GitResult> => {
         const r = await git(d, args);
         if (r.returncode === 0) return r;
-        throw new HttpError(500, `${what}; restore cancelled: ${failureText(r)}`);
+        throw new HttpError(500, `${what}; restore canceled: ${failureText(r)}`);
       };
       const unread = "Could not check the state of the working tree";
       const st = await orCancel(unread, ["status", "--porcelain=v1", "-uall"]);

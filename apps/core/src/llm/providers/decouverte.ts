@@ -5,6 +5,7 @@ import type { Dict } from "@elpis/common";
 import { journal } from "../../journal";
 import { LlmTarget } from "../cible";
 import { parseModelList } from "../engine-replies-schema";
+import { t } from "../../language";
 import { motifCle } from "../cle-coffre";
 import { parseId } from "../identifiers";
 import { getLlmClient } from "../client-http";
@@ -106,7 +107,7 @@ export async function fetchModels(row: Dict, options: { timeout?: number } = {})
     return { ok: false, status: r.statusCode, models: [], error: `HTTP ${r.statusCode}` };
   } catch (e) {
     const message = [...(e instanceof Error ? e.message : String(e))].slice(0, 160).join("");
-    log.debug(`fetch_models échec: ${message}`);
+    log.debug(`fetch_models failed: ${message}`);
     if (manuel.length > 0) return { ok: true, status: 0, fallback: "manual", ...decorate(row, manuel) };
     if (anthropic)
       return { ok: false, status: 0, models: [...ANTHROPIC_CATALOG], fallback: "catalog", error: message };
@@ -114,14 +115,20 @@ export async function fetchModels(row: Dict, options: { timeout?: number } = {})
   }
 }
 
-/** Test de connexion (lister les modèles ; `sonde` : rapport du profil hors générique) : `{ok, status, models_count, error?, hint?, sonde?}`, jamais la clé ; clé du coffre inutilisable : échec sans appel. */
+/** Connection test (lists the models; `sonde`: report of the profile, except generic): `{ok, status, models_count, error?, hint?, sonde?}`, never the key; an unusable vault key fails without a call. */
 export async function testConnector(
   row: Dict,
   options: { timeout?: number; sonde?: boolean } = {},
 ): Promise<Dict> {
   const erreurCle = texte(row, "key_error");
   if (erreurCle)
-    return { ok: false, status: 0, models_count: 0, error: "clé inutilisable", hint: motifCle(erreurCle) };
+    return {
+      ok: false,
+      status: 0,
+      models_count: 0,
+      error: t("server:connector_test.key_unusable"),
+      hint: motifCle(erreurCle),
+    };
   const res = await fetchModels(row, options);
   const statut = res["status"];
   const sortie: Dict = {
@@ -131,12 +138,11 @@ export async function testConnector(
   };
   if (res["fallback"]) sortie["fallback"] = res["fallback"];
   if (!sortie["ok"]) {
-    sortie["error"] = res["error"] || "échec";
-    if (statut === 401 || statut === 403)
-      sortie["hint"] = "401/403 : clé API refusée. Vérifie la clé du fournisseur.";
+    sortie["error"] = res["error"] || t("server:connector_test.failed");
+    if (statut === 401 || statut === 403) sortie["hint"] = t("server:connector_test.key_refused");
     else if (statut === 0 || statut === null || statut === undefined)
-      sortie["hint"] = "Aucune réponse : base_url injoignable depuis l'app (réseau / port).";
-    else if (statut === 404) sortie["hint"] = "404 : base_url probablement faux (chemin /v1 attendu).";
+      sortie["hint"] = t("server:connector_test.no_answer");
+    else if (statut === 404) sortie["hint"] = t("server:connector_test.not_found");
   }
   const cible = rowToTarget(row);
   if (options.sonde && cible.wire !== "anthropic" && cible.profil.type !== "generic")

@@ -25,9 +25,9 @@ import { ConnexionWs, fermee, fermerBorne } from "./ws";
 import type { PreparationWs } from "./ws";
 import { cheminDecode, decouperCible } from "@elpis/http";
 
-export const AUCUN_HOTE = "aucun hôte d'outils déclaré : mcp.json › sandboxHosts";
-const SANS_JETON = "hôte d'outils sans jeton de service";
-const APERCU_EXPIRE = "Aperçu expiré : rechargez-le";
+export const AUCUN_HOTE = "No tool host declared: mcp.json › sandboxHosts";
+const SANS_JETON = "Tool host without a service token.";
+const APERCU_EXPIRE = "Preview expired: reload it";
 const METHODES_SANS_WS: HTTPMethods[] = ["HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 export const SESSION_RECHECK_MS = 60_000;
 

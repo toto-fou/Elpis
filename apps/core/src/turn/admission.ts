@@ -34,7 +34,8 @@ function releaseUnclaimedGenLock(cle: string, entree: Reservation): void {
   pendingGenLocks.delete(cle);
   verrousChat.release(entree.jeton);
   log.warn(
-    `[chat_stream] verrou de présence réservé jamais réclamé (client parti avant le flux) — relâché par le filet : ${JSON.stringify(cle.split("\x00"))}`,
+    "[chat_stream] reserved presence lock never claimed (client left before the stream) — released " +
+      `by the safety net: ${JSON.stringify(cle.split("\x00"))}`,
   );
 }
 
@@ -46,7 +47,8 @@ export function sweepPendingGenLocks(): void {
     pendingGenLocks.delete(cle);
     verrousChat.release(e.jeton);
     log.warn(
-      `[chat_stream] verrou de présence réservé jamais réclamé (client déconnecté avant le flux) — relâché : ${JSON.stringify(cle.split("\x00"))}`,
+      "[chat_stream] reserved presence lock never claimed (client disconnected before the stream) — " +
+        `released: ${JSON.stringify(cle.split("\x00"))}`,
     );
   }
 }

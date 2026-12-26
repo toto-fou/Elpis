@@ -72,17 +72,17 @@ export function installerPortCompresseur(impl: PortCompresseur | null): void {
 }
 
 export function portProfilReseau(): PortProfilReseau {
-  if (profil === null) throw new ErreurPortAbsent("profil réseau du compte non installé");
+  if (profil === null) throw new ErreurPortAbsent("account network profile not installed");
   return profil;
 }
 
 export function portMemoireAx(): PortMemoireAx {
-  if (ax === null) throw new ErreurPortAbsent("mémoire AX non installée");
+  if (ax === null) throw new ErreurPortAbsent("AX memory not installed");
   return ax;
 }
 
 export function portPromptsCapacites(): PortPromptsCapacites {
-  if (prompts === null) throw new ErreurPortAbsent("prompts de capacité non installés");
+  if (prompts === null) throw new ErreurPortAbsent("capability prompts not installed");
   return prompts;
 }
 
@@ -100,6 +100,6 @@ export function ligneJobsActifs(): LigneJobsActifs | null {
 }
 
 export function portCompresseur(): PortCompresseur {
-  if (compresseur === null) throw new ErreurPortAbsent("comptes, index de session et usage non installés");
+  if (compresseur === null) throw new ErreurPortAbsent("accounts, session index and usage not installed");
   return compresseur;
 }

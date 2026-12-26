@@ -4,7 +4,8 @@ import type { Ref } from "vue";
 import type * as M from "monaco-editor";
 import { z } from "zod";
 
-import { t } from "../../platform/i18n";
+import { englishName } from "@elpis/i18n";
+import { activeLanguage, t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import type { HttpClient } from "../../platform/http/client";
@@ -383,6 +384,8 @@ export function setupEditorFimAi(refs: AiRefs, ctx: AiContext, r: AiCallbacks) {
     const selEnd = { lineNumber: sel.endLineNumber, column: sel.endColumn };
     const lineStart = { lineNumber: sel.startLineNumber, column: 1 };
 
+    // The model writes in the interface's language; its instructions stay in English.
+    const language = englishName(activeLanguage.value);
     let prefix: string;
     let suffix: string;
     let apply: (result: string) => { range: M.IRange; text: string };
@@ -392,12 +395,15 @@ export function setupEditorFimAi(refs: AiRefs, ctx: AiContext, r: AiCallbacks) {
       case "optimize": {
         const what: readonly [string, string] = (
           {
-            comment: ["to comment", "Commented version (explanatory comments added, written in French):"],
+            comment: [
+              "to comment",
+              `Commented version (explanatory comments added, written in ${language}):`,
+            ],
             refactor: [
               "to refactor",
-              "Refactored version (cleaner, readable, maintainable; comments in French):",
+              `Refactored version (cleaner, readable, maintainable; comments in ${language}):`,
             ],
-            optimize: ["to optimize", "Optimized version (better performance; comments in French):"],
+            optimize: ["to optimize", `Optimized version (better performance; comments in ${language}):`],
           } as const
         )[action];
         prefix =
@@ -415,22 +421,25 @@ export function setupEditorFimAi(refs: AiRefs, ctx: AiContext, r: AiCallbacks) {
       }
       case "explain":
         prefix =
-          before + "\n" + wrap("EXPLANATION of the code below (written in French):") + "\n" + linePrefix;
+          before + "\n" + wrap(`EXPLANATION of the code below (written in ${language}):`) + "\n" + linePrefix;
         suffix = "\n" + code + after;
-        apply = (x) => ({ range: rangeAt(lineStart), text: blockComment("EXPLICATION :", x) });
+        apply = (x) => ({
+          range: rangeAt(lineStart),
+          text: blockComment(t("editor:ai.heading.explanation"), x),
+        });
         break;
       case "bugs":
         prefix =
           before +
           code +
           "\n" +
-          wrap("BUG ANALYSIS of the code above (written in French):") +
+          wrap(`BUG ANALYSIS of the code above (written in ${language}):`) +
           "\n" +
           linePrefix;
         suffix = "\n" + after;
         apply = (x) => ({
           range: rangeAt(selEnd),
-          text: "\n" + blockComment("ANALYSE DE BUGS :", x).replace(/\n$/, ""),
+          text: "\n" + blockComment(t("editor:ai.heading.bugs"), x).replace(/\n$/, ""),
         });
         break;
       case "docstring":
@@ -474,18 +483,25 @@ export function setupEditorFimAi(refs: AiRefs, ctx: AiContext, r: AiCallbacks) {
           });
         } else {
           prefix =
-            before + "\n" + wrap("Documentation of the code below (written in French):") + "\n" + linePrefix;
+            before +
+            "\n" +
+            wrap(`Documentation of the code below (written in ${language}):`) +
+            "\n" +
+            linePrefix;
           suffix = "\n" + code + after;
-          apply = (x) => ({ range: rangeAt(lineStart), text: blockComment("Documentation :", x) });
+          apply = (x) => ({
+            range: rangeAt(lineStart),
+            text: blockComment(t("editor:ai.heading.documentation"), x),
+          });
         }
         break;
       case "tests":
         prefix =
-          before + code + "\n\n\n" + wrap("Unit tests for the code above (comments in French):") + "\n";
+          before + code + "\n\n\n" + wrap(`Unit tests for the code above (comments in ${language}):`) + "\n";
         suffix = after;
         apply = (x) => ({
           range: rangeAt(selEnd),
-          text: "\n\n\n" + wrap("Tests unitaires :") + "\n" + String(x).replace(/\s+$/, "") + "\n",
+          text: "\n\n\n" + wrap(t("editor:ai.heading.tests")) + "\n" + String(x).replace(/\s+$/, "") + "\n",
         });
         break;
       default:

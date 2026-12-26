@@ -71,13 +71,13 @@ class FluxPrefixe {
 /** `_safe_open` : partie XML refusée si son en-tête déclare des entités. */
 async function ouvrirSur(zf: ArchiveOffice, nom: string): Promise<FluxPrefixe> {
   const info = zf.info(nom);
-  if (info === undefined) throw new ErreurXlsx(`partie absente : ${nom}`);
+  if (info === undefined) throw new ErreurXlsx(`part missing: ${nom}`);
   const f = zf.ouvrirMembre(info);
   const tete = await f.lire(1024);
   const texte = tete.toString("latin1");
   if (texte.includes("<!DOCTYPE") || texte.includes("<!ENTITY")) {
     await f.fermer();
-    throw new ErreurXlsx("entités XML refusées");
+    throw new ErreurXlsx("XML entities refused");
   }
   return new FluxPrefixe(tete, f);
 }
@@ -340,7 +340,7 @@ export async function sharedStrings(zf: ArchiveOffice): Promise<string[]> {
       out.push(txt);
       total += longueurPoints(txt);
       if (out.length >= SST_MAX_ITEMS || total >= SST_MAX_CHARS) {
-        log.warn(`[office] chaînes partagées tronquées (${out.length} entrées)`);
+        log.warn(`[office] shared strings truncated (${out.length} entries)`);
         break;
       }
     }
@@ -652,7 +652,7 @@ export async function* iterRows(
     }
   } catch (e) {
     if (!(e instanceof ErreurXml)) throw e;
-    log.warn(`[office] feuille ${sheet.member} illisible (XML)`);
+    log.warn(`[office] sheet ${sheet.member} unreadable (XML)`);
   } finally {
     await f.fermer();
   }

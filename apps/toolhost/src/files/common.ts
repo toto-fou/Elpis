@@ -32,7 +32,7 @@ export const REGISTRY_SANDBOX: FilesSandbox = {
   racine: BAC_DU_COMPTE.racine,
   async agent(uid) {
     const a = (await bacDuCompte(uid)).agent;
-    if (!(a instanceof AgentClient)) throw new AgentError("agent_unavailable", "client de fichiers absent");
+    if (!(a instanceof AgentClient)) throw new AgentError("agent_unavailable", "file client missing");
     return a;
   },
   async arreter(uid) {

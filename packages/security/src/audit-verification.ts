@@ -76,6 +76,8 @@ interface MotifNonVerifie {
   hote: string | null;
   service: string | null;
   dernierTs: number | null;
+  /** First day of the log (`purge_sans_borne` only). */
+  jour?: string | null;
   texte: string;
 }
 
@@ -156,7 +158,7 @@ const estObjet = (v: unknown): v is Record<string, unknown> =>
 function duree(s: number): string {
   if (s < 3600) return `${Math.floor(s / 60)} min`;
   if (s < 2 * 86_400) return `${Math.floor(s / 3600)} h`;
-  return `${Math.floor(s / 86_400)} j`;
+  return `${Math.floor(s / 86_400)} d`;
 }
 
 interface Brute {
@@ -517,7 +519,10 @@ export async function verifierJournalAudit(o: {
       hote: null,
       service: null,
       dernierTs: null,
-      texte: `début du journal (${premierJour}) non vérifiable : la dernière purge, d'un format antérieur, ne dit pas quel fichier elle a gardé (kept_from)`,
+      jour: premierJour,
+      texte:
+        `start of the log (${premierJour}) cannot be checked: the last purge, of an earlier format, does ` +
+        "not say which file it kept (kept_from)",
     });
 
   const lieu = (code: number): LigneEnCause => ({
@@ -611,7 +616,7 @@ export async function verifierJournalAudit(o: {
           hote,
           service: null,
           dernierTs: ts,
-          texte: `dernière ligne de ${hote || "?"} il y a ${duree(maintenant - ts)}`,
+          texte: `last line of ${hote || "?"} was ${duree(maintenant - ts)} ago`,
         });
     for (const f of r.finsIncertaines)
       if (
@@ -623,7 +628,7 @@ export async function verifierJournalAudit(o: {
           hote: f.hote,
           service: f.service,
           dernierTs: f.dernierTs,
-          texte: `${f.hote}/${f.service} silencieux depuis ${duree(maintenant - f.dernierTs)}, sans ligne de fin`,
+          texte: `${f.hote}/${f.service} silent for ${duree(maintenant - f.dernierTs)}, without an end line`,
         });
   }
   r.ecrivains = [...ecrivains.values()].map((e) => ({

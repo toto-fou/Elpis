@@ -6,6 +6,7 @@ import { computed } from "vue";
 import AssistantButton from "../common/AssistantButton.vue";
 import { useRoutinesDomain } from "../../features/routines/domain";
 import { t } from "../../platform/i18n";
+import { categoryLabel } from "../../utils/tool-categories";
 
 defineProps<{ waitsAt?: string | undefined }>();
 
@@ -437,7 +438,7 @@ async function toSkillAssistant(): Promise<void> {
                   @change="rt.toggleRoutineLocalCat(cat.name)"
                 />
                 <i class="ph text-base text-slate-400 shrink-0" :class="cat.icon || 'ph-package'"></i>
-                <span class="text-xs text-slate-700 truncate flex-1">{{ cat.label || cat.name }}</span>
+                <span class="text-xs text-slate-700 truncate flex-1">{{ categoryLabel(cat) }}</span>
                 <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
               </label>
             </div>

@@ -386,7 +386,7 @@ export function createVoice(refs: VoiceRefs, ctx: VoiceContext) {
         // The server answers 200 with an empty text for an unusable utterance: it is reported only for a sentence of one second or more.
         const ms = Number(j.duration_ms) || 0;
         const reason = j.rejected;
-        if (mySession === session && reason && reason !== "trop court" && ms >= 1000) {
+        if (mySession === session && reason && reason !== "too_short" && ms >= 1000) {
           showToast(t("chat:voice.not_recognized"));
         }
         return;

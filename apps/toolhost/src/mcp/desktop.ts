@@ -10,7 +10,6 @@ import {
   outilDesktopExpose,
   outilsDesktopExposes,
   PRIMITIVES_AGENT,
-  resultatBureauEnAnglais,
 } from "@elpis/bureau";
 import type { AncreEpinglee, PortAncres } from "@elpis/bureau";
 import { py } from "@elpis/http/legacy";
@@ -44,7 +43,7 @@ function schemaPy(annotation: string): SchemaPy<unknown> {
   if (annotation === "str") return py.str();
   if (annotation === "int") return py.int();
   if (annotation === "bool") return py.bool();
-  throw new Error(`annotation Python non prise en charge : ${annotation}`);
+  throw new Error(`Python annotation not supported: ${annotation}`);
 }
 
 /** Signature validée comme FastMCP : paramètres, types et défauts de la fonction Python du golden. */
@@ -113,10 +112,9 @@ function traiterDesktop(nom: string) {
     const outil = outilDesktopExpose(nom);
     if (outil === null) throw new Error(`desktop tool not exposed: ${nom}`);
     const username = getUsername(ctx);
-    const res = outil.battement
+    return outil.battement
       ? await new Heartbeat(ctx).avec(() => outil.gerer(username, args))
       : await outil.gerer(username, args);
-    return resultatBureauEnAnglais(res);
   };
 }
 
@@ -125,7 +123,7 @@ export const familleDesktop: FabriqueNative = ({ rappel }) => {
   brancherBureau(rappel);
   const outils = outilsDesktopExposes().map((o) => {
     const golden = GOLDENS.find((g) => g.fonctions[o.nom] !== undefined);
-    if (golden === undefined) throw new Error(`outil desktop absent des goldens : ${o.nom}`);
+    if (golden === undefined) throw new Error(`desktop tool missing from the goldens: ${o.nom}`);
     return outilDuGolden(golden, o.nom, {
       signature: signatureDu(golden.fonctions[o.nom]?.parametres ?? []),
       traiter: traiterDesktop(o.nom),

@@ -257,7 +257,7 @@ const OUTILS_DESKTOP: readonly OutilDesktop[] = [
 /** `CATEGORY` de desktop_tools : famille, libellé, icône et couleur du panneau d'outils (`meta.category`). */
 export const CATEGORIE_DESKTOP = {
   name: "desktop",
-  label: "Contrôle d'écran",
+  label: "Screen control",
   icon: "ph-desktop",
   color: "teal",
 };

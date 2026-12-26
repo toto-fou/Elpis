@@ -26,9 +26,9 @@ async function main(): Promise<void> {
   const composition = await composeCore(mode, base(), log, undefined, { cycle });
   // Security log: start and end of this process's writing (a writer without an end stopped abruptly).
   startAudit();
-  cycle.alArret("journal de sécurité", stopAudit);
-  cycle.alArret("base", () => base().fermer());
-  cycle.alArret("journal commun", () => processWriter()?.close());
+  cycle.alArret("security log", stopAudit);
+  cycle.alArret("database", () => base().fermer());
+  cycle.alArret("shared log", () => processWriter()?.close());
   const app = await creerApp({
     mode,
     arretEnCours: () => cycle.arretEnCours,
@@ -42,7 +42,7 @@ async function main(): Promise<void> {
     hoteParDefaut(config.CONFIG_JSON_PATH, log),
   );
   await app.listen({ host, port });
-  log.info(`process ${mode} à l'écoute sur ${host}:${port} (${app.elpis.routes.length} routes)`);
+  log.info(`process ${mode} listening on ${host}:${port} (${app.elpis.routes.length} routes)`);
 
   let stopRequested = false;
   let restart = false;
@@ -51,16 +51,16 @@ async function main(): Promise<void> {
     // Pending burst summaries are written as soon as the signal arrives: a forced stop does not lose them.
     viderRafalesAudit();
     if (stopRequested) {
-      log.warn(`${signal} reçu pendant l'arrêt : sortie immédiate`);
+      log.warn(`${signal} received during shutdown: exiting now`);
       process.exit(codeDeSortie(restart && signal === "SIGHUP", false));
     }
     stopRequested = true;
     restart = signal === "SIGHUP";
-    log.info(`${signal} reçu : arrêt gracieux (jusqu'à ${DELAI_ARRET_MS / 1000} s)`);
+    log.info(`${signal} received: graceful shutdown (up to ${DELAI_ARRET_MS / 1000} s)`);
     cycle.annoncerArret();
     const sweep = setInterval(() => app.server.closeIdleConnections(), 1_000);
     const force = setTimeout(() => {
-      log.warn("délai d'arrêt dépassé : connexions fermées de force");
+      log.warn("shutdown timeout exceeded: connections closed by force");
       app.server.closeAllConnections();
       setTimeout(() => {
         viderRafalesAudit();
@@ -73,11 +73,11 @@ async function main(): Promise<void> {
       .then(() => {
         clearInterval(sweep);
         clearTimeout(force);
-        log.info("arrêt terminé");
+        log.info("shutdown complete");
         process.exit(codeDeSortie(restart, true));
       })
       .catch((e: unknown) => {
-        log.error({ err: e }, "arrêt en échec");
+        log.error({ err: e }, "shutdown failed");
         process.exit(codeDeSortie(restart, false));
       });
   };
@@ -88,6 +88,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((e: unknown) => {
-  journal("startup").fatal({ err: e }, "démarrage impossible");
+  journal("startup").fatal({ err: e }, "startup failed");
   process.exit(1);
 });

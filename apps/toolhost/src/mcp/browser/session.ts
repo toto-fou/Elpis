@@ -2,6 +2,8 @@
 /** apps/toolhost/src/mcp/browser/session.ts — `pw_session`: open (address guard; when an attached secret covers the origin, an ordinary session opened for it with the TLS of its policy and an applied `http-auth`, bound to that secret and resumed for it afterwards; ownership set by the tool), stop, state, list, cleanup; no credential is accepted nor kept. */
 import { estDict, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { configFile } from "@elpis/config";
+import { regionalTag } from "@elpis/i18n";
 import { randomBytes } from "node:crypto";
 
 import { errPw, exactOrigin, parseStartReply, pwOwner, recordPwSessionOwner } from "@elpis/browser";
@@ -230,7 +232,8 @@ async function startSession(
     const f = viewportSize(a.viewport);
     if (f !== null) body["viewport"] = f;
   }
-  for (const k of ["locale", "timezone", "color_scheme"] as const) if (a[k]) body[k] = a[k];
+  body["locale"] = a.locale || regionalTag(configFile().i18n.default_language);
+  for (const k of ["timezone", "color_scheme"] as const) if (a[k]) body[k] = a[k];
   if (scope === "isolee") body["group"] = pwOwner(username);
   if (a.touch !== null) body["touch"] = a.touch;
   for (const k of ["isolated", "trace", "record_video"] as const)

@@ -1,10 +1,10 @@
 {
-  "_doc": "Skins INTÉGRÉS (registre unique, lu par apps/core/src/appearance/skins.ts et servi par GET /api/skins). Ajouter un skin intégré = une entrée ici + apps/frontend/css/skins/<id>/skin.css + un <link data-habillage> dans le modèle elpis-habillages de index.html et admin.html. Son éditeur : apps/frontend/css/skins/<id>/editeur.css, facultatif ; sans lui, éditeur classique. Les skins importés vivent dans SKINS_DIR (user_skins/). `palettes` : jeux de couleurs d'une même structure, sous la classe elpis-palette-<id> (id vide : les jetons de base). `alias` : ancien skin fusionné → skin et palette qui le remplacent.",
+  "_doc": "BUILT-IN skins (single registry, read by apps/core/src/appearance/skins.ts and served by GET /api/skins). To add one: an entry here, apps/frontend/css/skins/<id>/skin.css, a <link data-habillage> in the elpis-habillages template of index.html and admin.html, and its texts in apps/frontend/src/utils/look-names.ts. Its editor sheet, apps/frontend/css/skins/<id>/editeur.css, is optional: without it, the classic editor. Imported skins live in SKINS_DIR (user_skins/). `label` and `desc`: English, translated by the interface. `palettes`: colour sets of one structure, under the class elpis-palette-<id> (empty id: the base tokens). `alias`: a former skin merged into another → the skin and palette that replace it.",
   "skins": [
     {
       "id": "elpis",
       "label": "Elpis",
-      "desc": "Titres serif, lumière chaude, ambiance éditoriale. Calme et lumineux.",
+      "desc": "Serif titles, warm light, editorial feel. Calm and bright.",
       "sw": [
         "#efe7da",
         "#f7f1e7",
@@ -13,8 +13,8 @@
       "palettes": [
         {
           "id": "",
-          "label": "Or",
-          "desc": "Beige léger et or.",
+          "label": "Gold",
+          "desc": "Light beige and gold.",
           "sw": [
             "#efe7da",
             "#f7f1e7",
@@ -23,8 +23,8 @@
         },
         {
           "id": "argile",
-          "label": "Argile",
-          "desc": "Papier crème chaud et argile.",
+          "label": "Clay",
+          "desc": "Warm cream paper and clay.",
           "sw": [
             "#f0e6dd",
             "#f7f0ea",
@@ -37,8 +37,8 @@
     },
     {
       "id": "",
-      "label": "Ardoise",
-      "desc": "Thème clair/sombre bleu ardoise — l'apparence classique de l'application.",
+      "label": "Slate",
+      "desc": "Light and dark slate blue: the classic look of the application.",
       "sw": [
         "#0f172a",
         "#f8fafc",
@@ -50,7 +50,7 @@
     {
       "id": "llamacpp",
       "label": "llama.cpp",
-      "desc": "Monochrome épuré, colonne centrée, à la manière du WebUI llama.cpp.",
+      "desc": "Bare monochrome, centred column, in the style of the llama.cpp WebUI.",
       "sw": [
         "#fafafa",
         "#ffffff",
@@ -61,8 +61,8 @@
     },
     {
       "id": "emeraude",
-      "label": "Émeraude",
-      "desc": "Thème sombre gris/noir avec accent vert émeraude et bulles vertes.",
+      "label": "Emerald",
+      "desc": "Dark grey and black theme with an emerald accent and green bubbles.",
       "darkBase": true,
       "sw": [
         "#202123",
@@ -74,8 +74,8 @@
     },
     {
       "id": "pingouins",
-      "label": "Pingouins",
-      "desc": "Loufoque : Comic Sans, couleurs criardes, bulles penchées. Chaos assumé mais utilisable.",
+      "label": "Penguins",
+      "desc": "Zany: Comic Sans, loud colours, tilted bubbles. Deliberate chaos, still usable.",
       "sw": [
         "#2b0a3d",
         "#fff7fc",
@@ -87,7 +87,7 @@
     {
       "id": "alize",
       "label": "Alizé",
-      "desc": "Une feuille posée sur un fond d'air marin : sans filets, très aéré.",
+      "desc": "A sheet of paper on a sea-air background: no rules, plenty of space.",
       "sw": [
         "#eaf1f0",
         "#ffffff",
@@ -99,7 +99,7 @@
     {
       "id": "kiki",
       "label": "Kiki",
-      "desc": "Crème, costume noir et nœud orange ; le trio anime le mot KIKI à l'accueil.",
+      "desc": "Cream, black suit and orange bow; the trio plays with the word KIKI on the home page.",
       "sw": [
         "#171311",
         "#f4efe6",
@@ -114,8 +114,8 @@
     },
     {
       "id": "veilleuse",
-      "label": "Veilleuse",
-      "desc": "Le travail du soir : nuit prune, texte ivoire, une seule lumière ambre qui part du composeur.",
+      "label": "Night light",
+      "desc": "Evening work: plum night, ivory text, a single amber light coming from the message box.",
       "sw": [
         "#1a1420",
         "#221b29",
@@ -127,7 +127,7 @@
     {
       "id": "terminal",
       "label": "Terminal",
-      "desc": "L'assistant comme un shell : tout en chasse fixe, bleu nuit et cyan, ligne choisie en vidéo inverse.",
+      "desc": "The assistant as a shell: fixed-width text, midnight blue and cyan, chosen line in reverse video.",
       "sw": [
         "#0f1825",
         "#131e2d",

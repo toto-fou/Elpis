@@ -72,7 +72,7 @@ export function yamlView(text: string): StructuredView {
       again.warnings.length === 0 &&
       isDeepStrictEqual(yamlValue(again), value);
     if (!same)
-      return rawView("Raw text shown. The normalised YAML would not read back as the same value.", true);
+      return rawView("Raw text shown. The normalized YAML would not read back as the same value.", true);
     return { kind: "pretty", content: dumped };
   } catch (e) {
     if (e instanceof Error)

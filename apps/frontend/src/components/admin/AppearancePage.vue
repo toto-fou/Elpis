@@ -4,6 +4,7 @@
 import { useAdminDomain } from "../../features/admin/domain";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 import { t } from "../../platform/i18n";
+import { skinDescription, skinLabel } from "../../utils/look-names";
 
 const adm = useAdminDomain();
 /** The product name cut in the three spans of the skin preview. */
@@ -86,13 +87,13 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
         <tbody>
           <tr v-for="sk in adm.skinAdm.list" :key="'skn-' + (sk.id || 'ardoise')">
             <td>
-              <div class="flex items-center gap-2.5 min-w-0" :title="sk.desc">
+              <div class="flex items-center gap-2.5 min-w-0" :title="skinDescription(sk)">
                 <span
                   class="adm-swatch"
                   aria-hidden="true"
                   :style="{ '--sw-rail': sk.sw[0], '--sw-bg': sk.sw[1], '--sw-acc': sk.sw[2] }"
                 ></span>
-                <span class="font-medium truncate">{{ sk.label }}</span>
+                <span class="font-medium truncate">{{ skinLabel(sk) }}</span>
                 <span
                   v-if="sk.brand"
                   class="adm-tag adm-tag--soft"
@@ -123,7 +124,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
                 :title="
                   sk.locked
                     ? sk.id === ''
-                      ? t('admin:appearance.skins.always_available')
+                      ? t('admin:appearance.skins.always_available', { name: skinLabel(sk) })
                       : t('admin:appearance.skins.default_stays_active')
                     : sk.enabled
                       ? t('admin:appearance.skins.offered')
@@ -135,7 +136,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
                   class="sr-only peer"
                   :checked="sk.enabled"
                   :disabled="sk.locked || adm.skinAdmBusy === sk.id"
-                  :aria-label="t('admin:appearance.skins.enable_aria', { name: sk.label })"
+                  :aria-label="t('admin:appearance.skins.enable_aria', { name: skinLabel(sk) })"
                   @change="adm.skinToggle(sk)"
                 />
                 <span
@@ -151,7 +152,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
                 v-else
                 type="button"
                 class="adm-btn adm-btn--quiet adm-btn--sm"
-                :title="t('admin:appearance.skins.set_default_title', { name: sk.label })"
+                :title="t('admin:appearance.skins.set_default_title', { name: skinLabel(sk) })"
                 :disabled="adm.skinAdmBusy === sk.id"
                 @click="adm.skinSetDefault(sk)"
               >
@@ -164,7 +165,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
                 type="button"
                 class="adm-btn adm-btn--icon"
                 :title="t('common:actions.edit')"
-                :aria-label="t('admin:appearance.skins.edit_aria', { name: sk.label })"
+                :aria-label="t('admin:appearance.skins.edit_aria', { name: skinLabel(sk) })"
                 :disabled="!!adm.skinEd"
                 @click="adm.skinEdit(sk)"
               >
@@ -175,7 +176,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
                 type="button"
                 class="adm-btn adm-btn--icon"
                 :title="t('admin:appearance.skins.export_title')"
-                :aria-label="t('admin:appearance.skins.export_aria', { name: sk.label })"
+                :aria-label="t('admin:appearance.skins.export_aria', { name: skinLabel(sk) })"
                 @click="adm.skinExport(sk)"
               >
                 <i class="ph ph-download-simple" aria-hidden="true"></i>
@@ -185,7 +186,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
                 type="button"
                 class="adm-btn adm-btn--icon adm-btn--icon-danger"
                 :title="t('common:actions.delete')"
-                :aria-label="t('admin:appearance.skins.delete_aria', { name: sk.label })"
+                :aria-label="t('admin:appearance.skins.delete_aria', { name: skinLabel(sk) })"
                 :disabled="sk.is_default || adm.skinAdmBusy === sk.id"
                 @click="adm.skinDelete(sk)"
               >
@@ -319,7 +320,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
                 @change="adm.skinEdBase(($event.target as HTMLInputElement).value)"
               >
                 <option v-for="b in adm.skinBases" :key="'skb-' + (b.id || 'ardoise')" :value="b.id">
-                  {{ b.label }}
+                  {{ skinLabel(b) }}
                 </option>
               </select>
             </template>
@@ -382,18 +383,18 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
               >
                 <button
                   v-for="m in [
-                    { v: 'light', l: 'Clair' },
-                    { v: 'dark', l: 'Sombre' },
+                    { value: 'light', label: t('admin:shell.mode.light') },
+                    { value: 'dark', label: t('admin:shell.mode.dark') },
                   ]"
-                  :key="'skm-' + m.v"
+                  :key="'skm-' + m.value"
                   type="button"
                   role="radio"
-                  :aria-checked="adm.skinEd.view === m.v ? 'true' : 'false'"
+                  :aria-checked="adm.skinEd.view === m.value ? 'true' : 'false'"
                   class="adm-seg__btn"
-                  :class="adm.skinEd.view === m.v ? 'is-active' : ''"
-                  @click="adm.skinEd.view = m.v"
+                  :class="adm.skinEd.view === m.value ? 'is-active' : ''"
+                  @click="adm.skinEd.view = m.value"
                 >
-                  {{ m.l }}
+                  {{ m.label }}
                 </button>
               </div>
               <span

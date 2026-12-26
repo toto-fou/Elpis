@@ -234,7 +234,7 @@ export class BrowserClient {
   readonly vision: boolean;
 
   constructor(o: BrowserClientOptions) {
-    if (!o.owner) throw new Error("client du service navigateur sans propriétaire");
+    if (!o.owner) throw new Error("browser service client without an owner");
     this.owner = o.owner;
     this.service = o.service;
     this.delaiS = o.delaiS ?? envInt(process.env, "PLAYWRIGHT_TIMEOUT") ?? 10;

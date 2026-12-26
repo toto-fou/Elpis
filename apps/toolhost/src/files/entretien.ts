@@ -18,16 +18,16 @@ interface Balayage {
 
 /** Balayages du dossier des bacs, que cet hôte est seul à écrire. */
 export const BALAYAGES: readonly Balayage[] = [
-  { quoi: "tmp d'upload abandonnés", balayer: () => balayerPartsOrphelines() },
+  { quoi: "abandoned upload tmp files", balayer: () => balayerPartsOrphelines() },
   {
-    quoi: "verrous d'écriture périmés",
+    quoi: "outdated write locks",
     balayer: () => {
       const base = locksBase();
       return balayerVerrousPerimes(base === null ? [] : [base]);
     },
   },
   {
-    quoi: "entrées du cache d'aperçus Office",
+    quoi: "entries of the Office preview cache",
     balayer: () => pruneCache(),
   },
 ];
@@ -42,11 +42,9 @@ export async function boucleBalayage(
     for (const b of balayages) {
       try {
         const n = await b.balayer();
-        if (n) journal.info(`[toolhost] ${n} ${b.quoi} supprimés`);
+        if (n) journal.info(`[toolhost] ${n} ${b.quoi} deleted`);
       } catch (e) {
-        journal.debug(
-          `[toolhost] balayage des ${b.quoi} échoué : ${e instanceof Error ? e.message : String(e)}`,
-        );
+        journal.debug(`[toolhost] sweep of ${b.quoi} failed: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     try {
@@ -67,10 +65,10 @@ export async function arreterPerimesAuDemarrage(
   try {
     const noms = await arreter();
     if (noms.length)
-      journal.info(`[toolhost] ${noms.length} bac(s) à relancer arrêté(s) : ${noms.join(", ")}`);
+      journal.info(`[toolhost] ${noms.length} sandbox(es) to restart stopped: ${noms.join(", ")}`);
   } catch (e) {
     journal.warn(
-      `[toolhost] arrêt des bacs à relancer échoué : ${e instanceof Error ? e.message : String(e)}`,
+      `[toolhost] stop of the sandboxes to restart failed: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
 }

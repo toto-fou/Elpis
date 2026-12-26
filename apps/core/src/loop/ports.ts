@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { bestEffortDetached, dormirMs } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
+import { t } from "../language";
 import { ErreurPortAbsent } from "../llm/ports";
 import { LLMFailure } from "../llm/reprises";
 import type { OutilIntegre } from "../tools/catalogue";
@@ -21,7 +22,7 @@ export function installerContexteUsage(impl: PortContexteUsage | null): void {
 }
 
 export function contexteUsage(): PortContexteUsage {
-  if (portContexteUsage === null) throw new ErreurPortAbsent("contexte d'usage non installé");
+  if (portContexteUsage === null) throw new ErreurPortAbsent("usage context not installed");
   return portContexteUsage;
 }
 
@@ -38,7 +39,7 @@ export function installerControleRaisonnement(impl: PortControleRaisonnement | n
 }
 
 export function controleRaisonnement(): PortControleRaisonnement {
-  if (portControleRaisonnement === null) throw new ErreurPortAbsent("contrôle du raisonnement non installé");
+  if (portControleRaisonnement === null) throw new ErreurPortAbsent("reasoning control not installed");
   return portControleRaisonnement;
 }
 
@@ -293,10 +294,9 @@ export class EtatCompteIllisible extends LLMFailure {
   constructor(cause: unknown) {
     super(cause);
     Object.assign(this, {
-      message:
-        "Impossible de vérifier l'état de votre compte. Réessayez ; si le problème persiste, demandez à votre administrateur.",
+      message: t("server:turn.error.account"),
       kind: "account_state",
-      detail: "Le détail figure dans le journal du serveur.",
+      detail: t("server:turn.error.in_log"),
     });
   }
 }
@@ -312,7 +312,8 @@ export async function compteSuspenduLu(
   } catch (e) {
     const code = e instanceof Error && "code" in e && typeof e.code === "string" ? ` ${e.code}` : "";
     avertir(
-      `[run_chat_multi_mcp] état du compte illisible (user=${userId}, ${e instanceof Error ? e.name : "non-error"}${code}) : tour refusé`,
+      `[run_chat_multi_mcp] account state unreadable (user=${userId}, ` +
+        `${e instanceof Error ? e.name : "non-error"}${code}): turn refused`,
     );
     throw new EtatCompteIllisible(e);
   }

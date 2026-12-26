@@ -26,12 +26,12 @@ export interface OptionsAppToolhost {
 /** Défense en profondeur : la porte a déjà posé l'identité de l'enveloppe. */
 function gardeEnveloppe(requete: FastifyRequest): void {
   if (requete.identite === null)
-    throw new HttpError(401, "enveloppe d'identité absente ou invalide", { "WWW-Authenticate": "Bearer" });
+    throw new HttpError(401, "identity envelope missing or invalid", { "WWW-Authenticate": "Bearer" });
 }
 
 /** Défense en profondeur : Origin et famille déjà contrôlés par la porte. */
 function gardeMcp(requete: FastifyRequest): void {
-  if (!originAllowed(premierEntete(requete, "origin"))) throw new HttpError(403, "origine non autorisée");
+  if (!originAllowed(premierEntete(requete, "origin"))) throw new HttpError(403, "origin not allowed");
   if (familleDuChemin(cheminDecode(requete)) === null) throw new HttpError(404);
 }
 

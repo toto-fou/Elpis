@@ -4,7 +4,7 @@
 import { computed } from "vue";
 
 import { useAdminDomain } from "../../features/admin/domain";
-import { formatDateTime } from "../../platform/format";
+import { formatDateTime, formatDecimals } from "../../platform/format";
 import { t } from "../../platform/i18n";
 
 const adm = useAdminDomain();
@@ -158,7 +158,7 @@ const accounts = computed(() => {
                 >{{ t("admin:fields.unit_s") }}
                 <template v-if="adm.configForm.security.session.max_age_sec >= 60">{{
                   t("admin:security.sessions.approx_hours", {
-                    value: (adm.configForm.security.session.max_age_sec / 3600).toFixed(1),
+                    value: formatDecimals(adm.configForm.security.session.max_age_sec / 3600, 1),
                   })
                 }}</template>
               </span>
@@ -186,7 +186,7 @@ const accounts = computed(() => {
                 >{{ t("admin:fields.unit_s") }}
                 <template v-if="adm.configForm.security.session.idle_timeout_sec >= 60">{{
                   t("admin:security.sessions.approx_minutes", {
-                    value: (adm.configForm.security.session.idle_timeout_sec / 60).toFixed(0),
+                    value: formatDecimals(adm.configForm.security.session.idle_timeout_sec / 60, 0),
                   })
                 }}</template>
               </span>

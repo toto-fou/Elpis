@@ -36,7 +36,7 @@ export function brancherMoteurMetriques(o: {
   installerCompteurProcessus("planificateurVivant", () => processScheduler()?.schedulerAlive() ?? false);
   const moniteur = o.mode === "admin" ? new MoniteurFond({ journal: o.journal }) : null;
   const echantillonneur = new Echantillonneur(o.base, undefined, (tache) =>
-    cycle.suivre("échantillon du process", tache),
+    cycle.suivre("process sample", tache),
   );
   const arreter = (): void => {
     moniteur?.arreter();
@@ -44,16 +44,16 @@ export function brancherMoteurMetriques(o: {
   };
   if (moniteur !== null)
     cycle.auDemarrage(
-      "moniteur système",
+      "system monitor",
       () => {
         if (!cycle.arretEnCours) moniteur.demarrer();
       },
       { modes: ["admin"] },
     );
-  cycle.auDemarrage("échantillonneur du process", () => {
+  cycle.auDemarrage("process sampler", () => {
     if (!cycle.arretEnCours) echantillonneur.demarrer();
   });
   cycle.signalArret.addEventListener("abort", arreter, { once: true });
-  cycle.alArret("moteur des métriques", arreter);
+  cycle.alArret("metrics engine", arreter);
   return { moniteur, echantillonneur, contexte: contexteMetriques(o.base, moniteur) };
 }

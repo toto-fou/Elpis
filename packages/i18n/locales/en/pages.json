@@ -4,5 +4,48 @@
     "text": "The admin application now runs in a separate process to reduce the attack surface on the user side.",
     "configure": "Set the {{variable}} environment variable (for example {{example}}) to enable automatic redirection.",
     "example": "http://your-host:8002/admin"
+  },
+  "sign_in": {
+    "title": "Sign-in",
+    "continue": "Continue",
+    "trial_done": "The test is over: you can close this tab."
+  },
+  "oauth": {
+    "title": "Allow access",
+    "heading": "Allow access to your tools",
+    "request": "{{app}} asks to use your Elpis tools.",
+    "request_as": "{{app}} asks to use your Elpis tools as {{user}}.",
+    "name_declared": "Name given by the application itself, not verified.",
+    "name_published": "Name given by a document published on {{site}}, not verified.",
+    "return_to": "Returns to {{host}}",
+    "families": "Tool families",
+    "family": {
+      "fs": "Files of your sandbox (read and write)",
+      "shell": "Terminal of your sandbox (commands)",
+      "git": "Git in your sandbox",
+      "desktop": "Screen control of the allowed machines",
+      "browser": "Browser driven by the agent",
+      "skill_run": "Scripts of your skills"
+    },
+    "your_account": "Calls run under your account. You can remove this access later in {{place}}.",
+    "deny": "Deny",
+    "allow": "Allow",
+    "refused": "Access cannot be allowed",
+    "retry": "Close this page and start the connection again from the application.",
+    "expired": "The request expired or your session changed.",
+    "unknown_client": "Unknown client.",
+    "unknown_address": "This client did not register this return address.",
+    "unreadable_form": "The form could not be read.",
+    "no_family": "No tool family is allowed."
+  },
+  "preview": {
+    "unreachable": {
+      "title": "Sandbox unreachable",
+      "text": "The container is not started, or its network profile gives it no address. Choose a connected network profile in Settings › Sandbox, then start the server again."
+    },
+    "no_server": {
+      "title": "No server on port {{port}}",
+      "text": "Nothing answers at this address in the sandbox. Start a server on this port (for example python3 -m http.server), or check the number."
+    }
   }
 }

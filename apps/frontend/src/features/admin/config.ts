@@ -6,6 +6,7 @@ import { shallowRef } from "vue";
 import type { Ref } from "vue";
 
 import { isObject, asObjectArray, asObject, asString } from "../../utils/json-read";
+import { SHIPPED_MASCOTS } from "../../utils/look-names";
 import { objectSchema, reportFailure } from "./failure";
 import type { BaseAdmin } from "./state";
 import { diffLeaves, readPath, writePath } from "./state";
@@ -119,7 +120,7 @@ function completeConfig(raw: Tree): ConfigAdmin {
 
   if (!c["login_page"]) {
     c["login_page"] = {
-      title: t("admin:general.login.heading_placeholder"),
+      title: "",
       subtitle: "",
       icon_type: "phosphor",
       icon: "ph-robot",
@@ -236,7 +237,7 @@ function completeConfig(raw: Tree): ConfigAdmin {
       endpoint_url: "",
       format: "whisper.cpp",
       model: "",
-      language: "fr",
+      language: "",
       prompt: "",
       token: "",
       logprob_min: -1.0,
@@ -598,17 +599,16 @@ export function createConfig(b: BaseAdmin) {
   }
 
   // ── Home screen mascots ───────────────────────────────────────
-  const ADMIN_MASCOTS: Ref<AdminMascot[]> = ref([
-    { id: "boite_or", label: t("admin:general.mascots.vault") },
-    { id: "flamme", label: t("admin:general.mascots.flame") },
-    { id: "flamme_bleue", label: t("admin:general.mascots.blue_flame"), preview: false },
-    { id: "fantome", label: t("admin:general.mascots.ghost") },
-    { id: "elpis", label: t("admin:general.mascots.elpis") },
-  ]);
+  const ADMIN_MASCOTS: Ref<AdminMascot[]> = ref([...SHIPPED_MASCOTS]);
   void (async () => {
     const r = await http.request(BASE_MASCOT + "mascottes.json", {}, { schema: objectSchema });
     const l = r.type === "ok" ? asObjectArray(r.value["mascottes"]).filter((m) => m["id"]) : [];
-    if (l.length) ADMIN_MASCOTS.value = l as unknown as AdminMascot[];
+    if (l.length)
+      ADMIN_MASCOTS.value = l.map((m) => ({
+        id: asString(m["id"]),
+        label: asString(m["label"]),
+        preview: m["apercu"] !== false,
+      }));
   })();
 
   const activeMascot = (id: string): boolean =>

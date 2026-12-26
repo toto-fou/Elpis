@@ -65,7 +65,7 @@ export const MIGRATION_COFFRE_GIT: Migration = {
     if (!git.length && !webhooks.length) return;
     if (ctx.coffre === null)
       throw new MigrationDifferee(
-        "jetons git ou secrets de webhook à chiffrer : laissée à main, qui a le coffre",
+        "git tokens or webhook secrets to encrypt: left to main, which has the vault",
       );
     const pris = new Map<number, Set<string>>();
     const refuses: number[] = [];
@@ -107,11 +107,12 @@ export const MIGRATION_COFFRE_GIT: Migration = {
     }
     return {
       infos: [
-        `${git.length - refuses.length} jeton(s) git rangé(s) dans le coffre, ${webhooks.length} secret(s) de webhook chiffré(s)`,
+        `${git.length - refuses.length} git token(s) moved to the vault, ${webhooks.length} webhook secret(s) encrypted`,
       ],
       avertissements: refuses.length
         ? [
-            `compte(s) git ${refuses.join(", ")} : jeton refusé par le coffre (hôte ou valeur invalide), gardé en place, à ressaisir`,
+            `git account(s) ${refuses.join(", ")}: token refused by the vault (invalid host or value), kept ` +
+              "in place, to enter again",
           ]
         : [],
     };

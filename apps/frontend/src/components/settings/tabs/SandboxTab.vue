@@ -9,6 +9,8 @@ import { useSettingsDomain } from "../../../features/settings/domain";
 import { accessSummary } from "../../../features/settings/network-access";
 import { formatDateTime } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
+import { profileName } from "../../../utils/network-profile";
+import { snapshotName } from "../../../utils/snapshot-name";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 
 const settings = useSettingsDomain();
@@ -171,7 +173,7 @@ async function emptyFolder(): Promise<void> {
               @click="settings.toggleNetMenu()"
             >
               <span class="flex-1 text-left truncate">{{
-                settings.activeNetProfile ? settings.activeNetProfile.name : "—"
+                settings.activeNetProfile ? profileName(settings.activeNetProfile) : "—"
               }}</span>
               <span class="text-xs text-slate-500 shrink-0">{{
                 settings.netProfileMode(settings.activeNetProfile)
@@ -220,7 +222,7 @@ async function emptyFolder(): Promise<void> {
                           ? 'text-blue-700 font-medium'
                           : 'text-slate-700'
                       "
-                      >{{ prof.name }}</span
+                      >{{ profileName(prof) }}</span
                     >
                     <span class="ml-auto text-xs text-slate-500 shrink-0">{{
                       settings.netProfileMode(prof)
@@ -233,7 +235,9 @@ async function emptyFolder(): Promise<void> {
               </div>
             </TransitionMenu>
           </div>
-          <span v-else class="text-sm text-slate-700 shrink-0">{{ settings.activeNetProfile.name }}</span>
+          <span v-else class="text-sm text-slate-700 shrink-0">{{
+            profileName(settings.activeNetProfile)
+          }}</span>
         </div>
 
         <div v-if="access" class="set-row--sub !border-t-0 pt-0 text-sm text-slate-700">
@@ -342,9 +346,7 @@ async function emptyFolder(): Promise<void> {
             <ul v-else class="mt-1 divide-y divide-slate-100">
               <li v-for="snap in shownSnapshots" :key="snap.id" class="flex items-center gap-2.5 py-0.5">
                 <i class="ph ph-camera text-slate-400 shrink-0" aria-hidden="true"></i>
-                <span class="flex-1 min-w-0 text-sm text-slate-700 truncate">{{
-                  snap.name || t("settings:sandbox.snapshot")
-                }}</span>
+                <span class="flex-1 min-w-0 text-sm text-slate-700 truncate">{{ snapshotName(snap) }}</span>
                 <span class="shrink-0 text-xs text-slate-500 tabular-nums"
                   >{{ snapshotDate(snap.ts) }} · {{ formatBytes(snap.archive_bytes) }}</span
                 >
@@ -352,9 +354,7 @@ async function emptyFolder(): Promise<void> {
                   type="button"
                   class="shrink-0 w-6 h-6 rounded-lg text-slate-400 hover:text-red-600 hover:bg-white flex items-center justify-center transition-colors"
                   :title="t('common:actions.delete')"
-                  :aria-label="
-                    t('settings:sandbox.delete_snapshot', { name: snap.name || snapshotDate(snap.ts) })
-                  "
+                  :aria-label="t('settings:sandbox.delete_snapshot', { name: snapshotName(snap) })"
                   @click="settings.deleteSandboxSnapshot(snap)"
                 >
                   <i class="ph ph-trash" aria-hidden="true"></i>

@@ -32,7 +32,7 @@ const LITERAL_TABLES: readonly [string, string][] = [
   ["KV_TONES", "src/features/chat/models/models.ts"],
   ["MCP_CAT_STYLES", "src/features/chat/core/formats.ts"],
   ["STATUS_DOTS", "src/features/settings/sandbox.ts"],
-  ["HEADER_ICON", "src/features/chat/composer/slash.ts"],
+  ["EXPORT_ICONS", "src/features/chat/composer/slash-commands.ts"],
 ];
 // Light shades only: beyond, the colour is already dark.
 const LIGHT_SHADE_MAX = 300;

@@ -38,7 +38,7 @@ export default {
                 await input.pressSequentially('/template', { delay: 20 });
                 await pause(300);
                 await input.press('Enter');
-                const row = page.locator('[data-slash-level="values"] li[data-slash-row]', { hasText: 'Résumé de document' });
+                const row = page.locator('[data-slash-level="template"] li[data-slash-row]', { hasText: 'Résumé de document' });
                 await row.waitFor();
                 await pause(300);
                 await row.click();

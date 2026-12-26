@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/page/paste-image.test.ts — Ctrl+V dans la saisie du chat : une capture d'écran devient une pièce jointe, un collage qui porte du texte reste natif. */
+/** apps/frontend/test/chat/page/paste-image.test.ts — Ctrl+V in the chat text area: a screenshot becomes an attachment, a paste that carries text stays native. */
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -10,26 +10,26 @@ import { appelsDe, demonter, etat, monter } from "./montage";
 
 afterEach(demonter);
 
-const cle = (k: InjectionKey<unknown>): InjectionKey<object> => k as InjectionKey<object>;
-const capture = { name: "image.png", type: "image/png", size: 10 } as unknown as File;
-const presse = (types: string[], files: File[] = []) => ({ types, files }) as unknown as DataTransfer;
+const key = (k: InjectionKey<unknown>): InjectionKey<object> => k as InjectionKey<object>;
+const screenshot = { name: "image.png", type: "image/png", size: 10 } as unknown as File;
+const clipboard = (types: string[], files: File[] = []) => ({ types, files }) as unknown as DataTransfer;
 
-function coller(ta: HTMLTextAreaElement, donnees: DataTransfer): Event {
+function paste(ta: HTMLTextAreaElement, data: DataTransfer): Event {
   const ev = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(ev, "clipboardData", { value: donnees });
+  Object.defineProperty(ev, "clipboardData", { value: data });
   ta.dispatchEvent(ev);
   return ev;
 }
 
-describe("coller une image dans le chat", () => {
-  it("pastedFiles : fichiers d'une capture seulement, rien quand le collage porte du texte", () => {
-    expect(pastedFiles(presse(["Files"], [capture]))).toEqual([capture]);
-    expect(pastedFiles(presse(["text/plain", "text/html", "Files"], [capture]))).toEqual([]);
-    expect(pastedFiles(presse(["text/plain"]))).toEqual([]);
+describe("image pasted in the chat", () => {
+  it("pastedFiles keeps the files of a screenshot, none when the paste carries text", () => {
+    expect(pastedFiles(clipboard(["Files"], [screenshot]))).toEqual([screenshot]);
+    expect(pastedFiles(clipboard(["text/plain", "text/html", "Files"], [screenshot]))).toEqual([]);
+    expect(pastedFiles(clipboard(["text/plain"]))).toEqual([]);
     expect(pastedFiles(null)).toEqual([]);
   });
 
-  it("la saisie joint la capture collée et laisse le texte se coller", () => {
+  it("attaches the pasted screenshot and lets text be pasted", () => {
     const p = etat({
       inputMessage: "",
       messages: [],
@@ -40,19 +40,19 @@ describe("coller une image dans le chat", () => {
       mentionFiles: [],
       mentionIndex: 0,
     });
-    const comp = etat({ askUserPanel: null, showSlash: false, slashIdx: 0 });
-    const hote = monter(ComposerInput, [
-      [cle(PAGE_DOMAIN_KEY), p],
-      [cle(COMPOSER_DOMAIN_KEY), comp],
+    const comp = etat({ askUserPanel: null, slashView: null });
+    const host = monter(ComposerInput, [
+      [key(PAGE_DOMAIN_KEY), p],
+      [key(COMPOSER_DOMAIN_KEY), comp],
     ]);
-    const ta = hote.querySelector("textarea") as HTMLTextAreaElement;
+    const ta = host.querySelector("textarea") as HTMLTextAreaElement;
 
-    const image = coller(ta, presse(["Files"], [capture]));
+    const image = paste(ta, clipboard(["Files"], [screenshot]));
     expect(image.defaultPrevented).toBe(true);
-    expect(appelsDe("handleFileUpload")).toEqual([[{ target: { files: [capture] } }]]);
+    expect(appelsDe("handleFileUpload")).toEqual([[{ target: { files: [screenshot] } }]]);
 
-    const texte = coller(ta, presse(["text/plain", "Files"], [capture]));
-    expect(texte.defaultPrevented).toBe(false);
+    const text = paste(ta, clipboard(["text/plain", "Files"], [screenshot]));
+    expect(text.defaultPrevented).toBe(false);
     expect(appelsDe("handleFileUpload")).toHaveLength(1);
   });
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/page/accessibility.test.ts — composeur au clavier et au lecteur d'écran : saisie en combobox, menus « / » et « @ » en listbox, boutons icônes nommés, garde de focus de « Détails ». */
-import { nextTick, ref } from "vue";
+/** apps/frontend/test/chat/page/accessibility.test.ts — composer with a keyboard and a screen reader: text area as a combobox, "/" and "@" menus as listboxes, named icon buttons, focus trap of "Details". */
+import { nextTick, reactive, ref } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -11,70 +11,79 @@ import ComposerPins from "../../../src/components/chat/page/ComposerPins.vue";
 import SlashMenu from "../../../src/components/chat/page/SlashMenu.vue";
 import MentionMenu from "../../../src/components/chat/composer/MentionMenu.vue";
 import InputArea from "../../../src/components/chat/composer/InputArea.vue";
-import { COMPOSER_DOMAIN_KEY, CHAT_DOMAIN_KEY } from "../../../src/features/chat/page/domains";
+import {
+  COMPOSER_DOMAIN_KEY,
+  CHAT_DOMAIN_KEY,
+  PAGE_DOMAIN_KEY,
+} from "../../../src/features/chat/page/domains";
 import { demonter, etat, monter } from "./montage";
 
 afterEach(demonter);
 
-const cle = (k: InjectionKey<unknown>): InjectionKey<object> => k as InjectionKey<object>;
+const key = (k: InjectionKey<unknown>): InjectionKey<object> => k as InjectionKey<object>;
 
-describe("saisie et menus du composeur", () => {
-  it("pendant le questionnaire, la saisie est décrite par la question", () => {
-    const hote = monter(InputArea, [], {
+describe("text area and menus of the composer", () => {
+  it("describes the text area by the question while the questionnaire is open", () => {
+    const host = monter(InputArea, [], {
       props: { text: "", placeholder: "Message", describedBy: "elpis-ask-question" },
     });
-    expect(hote.querySelector("textarea")!.getAttribute("aria-describedby")).toBe("elpis-ask-question");
+    expect(host.querySelector("textarea")!.getAttribute("aria-describedby")).toBe("elpis-ask-question");
     demonter();
-    const sans = monter(InputArea, [], { props: { text: "", placeholder: "Message" } });
-    expect(sans.querySelector("textarea")!.hasAttribute("aria-describedby")).toBe(false);
+    const without = monter(InputArea, [], { props: { text: "", placeholder: "Message" } });
+    expect(without.querySelector("textarea")!.hasAttribute("aria-describedby")).toBe(false);
   });
 
-  it("la saisie est une combobox reliée à la liste ouverte et à son option active", async () => {
-    const hote = monter(InputArea, [], {
+  it("makes the text area a combobox tied to the open list and its active option", async () => {
+    const host = monter(InputArea, [], {
       props: { text: "/", placeholder: "Message", listId: "slash-list", optionActive: "slash-opt-2" },
     });
-    const zone = hote.querySelector("textarea") as HTMLTextAreaElement;
-    expect(zone.getAttribute("role")).toBe("combobox");
-    expect(zone.getAttribute("aria-expanded")).toBe("true");
-    expect(zone.getAttribute("aria-controls")).toBe("slash-list");
-    expect(zone.getAttribute("aria-activedescendant")).toBe("slash-opt-2");
-    expect(zone.getAttribute("aria-label")).toBe("Message");
+    const area = host.querySelector("textarea") as HTMLTextAreaElement;
+    expect(area.getAttribute("role")).toBe("combobox");
+    expect(area.getAttribute("aria-expanded")).toBe("true");
+    expect(area.getAttribute("aria-controls")).toBe("slash-list");
+    expect(area.getAttribute("aria-activedescendant")).toBe("slash-opt-2");
+    expect(area.getAttribute("aria-label")).toBe("Message");
     demonter();
-    const ferme = monter(InputArea, [], { props: { text: "", placeholder: "Message", optionActive: "x" } });
-    const z2 = ferme.querySelector("textarea") as HTMLTextAreaElement;
-    expect(z2.getAttribute("aria-expanded")).toBe("false");
-    expect(z2.hasAttribute("aria-activedescendant")).toBe(false);
+    const closed = monter(InputArea, [], { props: { text: "", placeholder: "Message", optionActive: "x" } });
+    const area2 = closed.querySelector("textarea") as HTMLTextAreaElement;
+    expect(area2.getAttribute("aria-expanded")).toBe("false");
+    expect(area2.hasAttribute("aria-activedescendant")).toBe(false);
     await nextTick();
   });
 
-  it("menu « / » : listbox nommée, options identifiées, la ligne active est sélectionnée", async () => {
-    const comp = etat({
-      showSlash: true,
-      slashLevel: "commands",
-      slashList: [
-        { name: "plan", label: "Mode plan", desc: "Préparer un plan" },
-        { name: "compact", label: "Compacter", desc: "Résumer" },
+  it("names the listbox of the / menu, its options, the selected one and its boxes; a waiting list is a status", async () => {
+    const view = reactive({
+      command: null,
+      filter: "",
+      rows: [
+        { key: "a", title: "intranet", checked: true },
+        { key: "b", title: "proxy", checked: false, refusal: "Hors génération" },
       ],
-      slashIdx: 1,
-      slashRaw: { name: "" },
-      slashHeaderIcon: "ph-terminal",
-      slashHeaderLabel: "Commandes",
-      slashHeaderCmd: "/",
-      slashRowKey: (item: { name: string }) => item.name,
-      slashRowTitle: () => "",
-      slashCmdOk: () => true,
+      index: 1,
+      asking: false,
+      keys: "",
+      message: "",
     });
-    const hote = monter(SlashMenu, [[cle(COMPOSER_DOMAIN_KEY), comp]]);
-    const liste = hote.querySelector("#slash-list") as HTMLElement;
-    expect(liste.getAttribute("role")).toBe("listbox");
-    expect(liste.getAttribute("aria-label")).toBe("Commandes, 2 suggestions");
-    const options = [...hote.querySelectorAll('[role="option"]')];
+    const host = monter(SlashMenu, [
+      [key(COMPOSER_DOMAIN_KEY), etat({ slashView: view })],
+      [key(PAGE_DOMAIN_KEY), etat({ composeColRef: null })],
+    ]);
+    const list = host.querySelector("#slash-list") as HTMLElement;
+    expect(list.getAttribute("role")).toBe("listbox");
+    expect(list.getAttribute("aria-label")).toBe("Commandes, 2 suggestions");
+    const options = [...host.querySelectorAll('[role="option"]')];
     expect(options.map((o) => o.id)).toEqual(["slash-opt-0", "slash-opt-1"]);
     expect(options.map((o) => o.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+    expect(options.map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(options.map((o) => o.getAttribute("aria-disabled"))).toEqual([null, "true"]);
+    Object.assign(view, { rows: [], message: "Chargement…" });
+    await nextTick();
+    expect(host.querySelector("#slash-list")).toBeNull();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe("Chargement…");
   });
 
-  it("menu « @ » : listbox de fichiers, titres de groupe hors des options", () => {
-    const hote = monter(MentionMenu, [], {
+  it("keeps the group titles of the @ menu out of its options", () => {
+    const host = monter(MentionMenu, [], {
       props: {
         open: true,
         query: "",
@@ -88,30 +97,30 @@ describe("saisie et menus du composeur", () => {
         hasMore: false,
       },
     });
-    const liste = hote.querySelector("#mention-list") as HTMLElement;
-    expect(liste.getAttribute("role")).toBe("listbox");
-    expect([...liste.querySelectorAll('[role="option"]')].map((o) => o.id)).toEqual([
+    const list = host.querySelector("#mention-list") as HTMLElement;
+    expect(list.getAttribute("role")).toBe("listbox");
+    expect([...list.querySelectorAll('[role="option"]')].map((o) => o.id)).toEqual([
       "mention-opt-0",
       "mention-opt-1",
     ]);
-    expect(liste.querySelectorAll('[role="presentation"]').length).toBe(2);
+    expect(list.querySelectorAll('[role="presentation"]').length).toBe(2);
   });
 });
 
-describe("boutons icônes", () => {
-  it("« Aller en bas » et le retrait d'un skill épinglé ont un nom", () => {
+describe("icon buttons", () => {
+  it('names "go to the bottom" and the removal of a pinned skill', () => {
     const conv = etat({ messages: [1, 2, 3], chatAwayFromBottom: true, scrollBtnBottom: 120 });
-    const hote = monter(ScrollDownButton, [[cle(CHAT_DOMAIN_KEY), conv]]);
-    expect(hote.querySelector("button")?.getAttribute("aria-label")).toBe("Aller en bas");
+    const host = monter(ScrollDownButton, [[key(CHAT_DOMAIN_KEY), conv]]);
+    expect(host.querySelector("button")?.getAttribute("aria-label")).toBe("Aller en bas");
     demonter();
-    const comp = etat({ ragActives: [], pinnedSkills: [{ name: "revue-code" }] });
-    const h2 = monter(ComposerPins, [[cle(COMPOSER_DOMAIN_KEY), comp]]);
-    expect(h2.querySelector("button")?.getAttribute("aria-label")).toBe("Retirer le skill revue-code");
+    const comp = etat({ ragActives: [], pinnedSkills: [{ name: "code-review" }] });
+    const h2 = monter(ComposerPins, [[key(COMPOSER_DOMAIN_KEY), comp]]);
+    expect(h2.querySelector("button")?.getAttribute("aria-label")).toBe("Retirer le skill code-review");
   });
 });
 
-describe("garde de focus des grandes fenêtres", () => {
-  it("« Détails de l'exécution » ouvert compte comme une grande fenêtre (Tab piégé)", () => {
+describe("focus trap of the large windows", () => {
+  it("counts the open run details as a large window (Tab trapped)", () => {
     const runDetails = ref<unknown>(null);
     const chat = {
       runDetails,
@@ -137,7 +146,7 @@ describe("garde de focus des grandes fenêtres", () => {
     expect(largeModalOpen.value).toBe(true);
   });
 
-  it("une fenêtre qui s'estompe en sortant ne prend plus le piège Tab", () => {
+  it("leaves the trap to the next window while one fades out", () => {
     document.body.innerHTML = `
       <div data-apercu-skin class="modal-leave-active"><button id="a1"></button></div>
       <div data-a11y-modal><button id="p1"></button><button id="p2"></button></div>`;

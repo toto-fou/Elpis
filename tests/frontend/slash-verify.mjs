@@ -1,311 +1,297 @@
 // SPDX-License-Identifier: MIT
-// Vérif du menu « / » du composeur, route-mock, sans backend :
+// tests/frontend/slash-verify.mjs — composer "/" menu in a browser, at the keyboard and at the mouse, against slash-server.mjs:
 //   PERF_PORT=8944 node tests/frontend/slash-server.mjs &
 //   PERF_PORT=8944 node tests/frontend/slash-verify.mjs
-//
-// A — ouverture, filtrage (préfixe avant sous-chaîne), retour au niveau
-//     commandes après effacement (l'ancien mode « collait »), fallback skills.
-// B — arguments : l'espace ne ferme plus le menu, il ouvre les valeurs.
-// C — clavier : ↑↓, Tab = Entrée, Échap non destructif et réarmement,
-//     et Échap qui ne ferme QUE le menu (pas l'overlay suivant de la pile).
-// D — exécution : un PUT et zéro appel au modèle. C'est le test central.
-// E — une commande INCONNUE part bien au modèle.
-// P — prompts : deux niveaux, insertion SANS envoi, prompt partagé visible.
-// S — non-régression skills : chip épinglée, fragment retiré.
-// N — chat VIERGE : /plan s'ARME sans aucun appel serveur, le POST /new du
-//     premier message scelle le mode (atomique), le chip est actionnable.
 import fs from 'fs';
 import { launch, gotoApp, BASE_URL } from '../perf/lib/harness.mjs';
 
 const SHOTS = process.env.SHOTS_DIR || '/tmp/slash-shots';
 fs.mkdirSync(SHOTS, { recursive: true });
-const checks = [];
-const ok = (name, cond) => { checks.push([cond ? 'PASS' : 'FAIL', name]); console.log((cond ? '  ✓ ' : '  ✗ ') + name); };
-
 const { browser, page, errors } = await launch({ reducedMotion: 'reduce' });
-const puts  = async () => (await (await fetch(BASE_URL + '/__puts')).json()).items;
-const calls = async () => (await (await fetch(BASE_URL + '/__calls')).json()).items;
-const news  = async () => (await (await fetch(BASE_URL + '/__news')).json()).items;
+page.setDefaultTimeout(8000);
 
-const menu  = () => page.locator('#slash-list');
-const rows  = () => page.locator('#slash-list li[data-slash-row]');
-const level = () => page.locator('[data-slash-level]').getAttribute('data-slash-level');
-const ta    = () => page.locator('textarea').first();
-
-// Frappe au CLAVIER (jamais fill) : le menu se pilote sur l'événement input,
-// un remplissage direct court-circuiterait tout ce qu'on veut prouver.
-async function type(txt) { await ta().type(txt, { delay: 12 }); await page.waitForTimeout(220); }
-async function clear() {
-    await ta().click();
-    await page.keyboard.press('Control+a');
-    await page.keyboard.press('Backspace');
-    await page.waitForTimeout(220);
+let failed = 0;
+let count = 0;
+function ok(name, condition, seen) {
+    count++;
+    if (!condition) failed++;
+    console.log(`  ${condition ? '✓' : '✗'} ${name}${condition || seen === undefined ? '' : `  — ${JSON.stringify(seen)}`}`);
 }
-const rowTexts = async () => (await rows().allTextContents()).map(t => t.replace(/\s+/g, ' ').trim());
+const is = (name, seen, expected) => ok(name, JSON.stringify(seen) === JSON.stringify(expected), seen);
+
+const box = page.locator('.elpis-compose-col textarea');
+const menu = page.locator('[data-slash-level]');
+const rows = page.locator('#slash-list li[data-slash-row]');
+const level = () => menu.getAttribute('data-slash-level');
+const text = () => box.inputValue();
+const labels = async () => (await rows.allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+const active = async () => (await page.locator('#slash-list li[aria-selected="true"]').innerText()).replace(/\s+/g, ' ').trim();
+const read = (key) => page.evaluate((k) => JSON.parse(JSON.stringify(window.__racine()[k])), key);
+const reset = () => fetch(BASE_URL + '/__reset');
+/** Requests kept by the server whose address ends with `end`. */
+const sent = async (end) => (await (await fetch(BASE_URL + '/__log')).json()).items.filter((x) => x.url.endsWith(end));
+
+/** Types a sequence at the keyboard: words as they are, `<Key>` for a named key. */
+async function type(sequence) {
+    for (const part of sequence.match(/<[^>]+>|[^<]+/g)) {
+        if (part[0] === '<') await page.keyboard.press(part.slice(1, -1));
+        else await page.keyboard.type(part, { delay: 10 });
+        await page.waitForTimeout(80);
+    }
+    await page.waitForTimeout(150);
+}
+async function clear() {
+    await box.fill('');
+    await box.click();
+    await page.waitForTimeout(60);
+}
+
+/** Opens the page anew, on the chat of the tests. */
+async function open() {
+    await gotoApp(page, '/');
+    await page.locator('aside').getByText('Conversation de test').first().click();
+    await page.waitForFunction(() => window.__racine().messages.length > 0);
+    await box.click();
+}
 
 try {
-    page.setDefaultTimeout(10000);
-    await fetch(BASE_URL + '/__cfg');
-    await gotoApp(page, '/');
-    // Charger le chat : les commandes gardées par le contexte en dépendent.
-    await page.locator('aside').getByText('Conversation de test').first().click();
-    await page.waitForTimeout(500);
+    await reset();
+    await open();
 
-    // ════ A — ouverture, filtrage, niveaux ══════════════════════════════
-    await ta().click();
+    console.log('A — search');
     await type('/');
-    ok('A1 menu ouvert à la frappe du /', await menu().isVisible());
-    ok('A1 niveau = commandes', (await level()) === 'commands');
-    const toutes = await rowTexts();
-    ok('A1 les commandes du lot sont listées',
-       ['/plan', '/prompt', '/skills', '/settings', '/memory', '/usage', '/help', '/compact']
-           .every(n => toutes.some(t => t.startsWith(n + ' ') || t.startsWith(n + ' ⟨'))));
-
+    is('the slash opens the commands', await level(), 'commands');
+    ok('every command is listed', (await rows.count()) >= 16, await rows.count());
     await type('p');
-    const p1 = await rowTexts();
-    ok('A2 /plan et /prompt filtrés', p1.length >= 2 && p1.every(t => t.includes('p')));
-    ok('A2 préfixe AVANT sous-chaîne',
-       p1[0].startsWith('/plan') || p1[0].startsWith('/prompt'));
-
+    ok('names that start like it come first', /^\/(plan|prompt)/.test((await labels())[0]), await labels());
+    await menu.evaluate((el) => (el.isFirst = true));
+    await type('l');
+    ok('the menu stays in place from one letter to the next', await menu.evaluate((el) => !!el.isFirst));
     await clear();
     await type('/crea');
-    ok('A3 aucune commande → bascule sur les skills', (await level()) === 'skills');
-    ok('A3 le skill « creation-de-skill » est proposé',
-       (await rowTexts()).some(t => t.includes('creation-de-skill')));
-
-    // LE défaut de l'ancien menu : une fois passé en skills, il y restait.
-    await page.keyboard.press('Backspace');
-    await page.keyboard.press('Backspace');
-    await page.keyboard.press('Backspace');
-    await page.waitForTimeout(250);
-    ok('A4 retour arrière → de nouveau les commandes', (await level()) === 'commands');
-    await page.screenshot({ path: `${SHOTS}/commandes.png` }).catch(() => {});
-
-    // ════ B — arguments ═════════════════════════════════════════════════
-    // (/settings porte le niveau « values » depuis que /plan est une bascule
-    // directe sans sous-menu — retour utilisateur 2026-08-16.)
+    ok('a skill is found without its command', (await active()).startsWith('creation-de-skill'), await labels());
+    await type('<Backspace><Backspace><Backspace><Backspace>');
+    ok('erased: all the commands again', (await rows.count()) >= 16);
+    const list = page.locator('#slash-list');
+    await list.evaluate((l) => { l.scrollTop = 100; window.__racine().planMode = true; });
+    await page.waitForTimeout(100);
+    ok('a change elsewhere leaves a scrolled list in place', await list.evaluate((l) => l.scrollTop > 0));
+    await page.evaluate(() => (window.__racine().planMode = false));
+    await page.screenshot({ path: `${SHOTS}/commands.png` });
     await clear();
-    await type('/settings ');
-    ok('B1 l\'espace n\'a pas fermé le menu', await menu().isVisible());
-    ok('B1 niveau = valeurs', (await level()) === 'values');
-    ok('B1 les onglets sont proposés',
-       (await rowTexts()).some(t => t.includes('memory')) &&
-       (await rowTexts()).some(t => t.includes('usage')));
+    await type('/etc/nginx');
+    is('a path is no command', await menu.count(), 0);
 
-    await type('usa');
-    ok('B2 les valeurs se filtrent',
-       (await rowTexts()).every(t => t.includes('usage')));
-
-    // Régression : /plan n'a PLUS de sous-menu on/off.
+    console.log('B — keyboard');
     await clear();
-    await type('/plan ');
-    const visPlan = await menu().isVisible().catch(() => false);
-    const lvlPlan = visPlan ? await level() : null;
-    ok('B3 /plan n\'ouvre plus de valeurs on/off', lvlPlan !== 'values');
-
-    // ════ C — clavier ═══════════════════════════════════════════════════
+    await type('/<ArrowDown>');
+    ok('the arrow moves to the second row', (await active()).startsWith('/prompt'), await active());
+    await type('<ArrowUp><ArrowUp>');
+    ok('and goes round, the last row in sight', (await active()).startsWith('/help')
+        && (await page.locator('#slash-list li[aria-selected="true"]').evaluate((row) => {
+            const r = row.getBoundingClientRect(), l = row.parentElement.getBoundingClientRect();
+            return r.top >= l.top - 1 && r.bottom <= l.bottom + 1;
+        })), await active());
     await clear();
-    await type('/');
-    const avant = await rows().nth(0).getAttribute('class');
-    await page.keyboard.press('ArrowDown');
-    await page.waitForTimeout(150);
-    const apres = await rows().nth(0).getAttribute('class');
-    ok('C1 ↑↓ déplacent la surbrillance', avant !== apres);
-
-    await clear();
-    await type('/mem');
-    await page.keyboard.press('Tab');            // Tab vaut Entrée
-    await page.waitForTimeout(600);
-    ok('C2 Tab valide comme Entrée',
-       await page.locator('div[aria-label="Paramètres"]').isVisible().catch(() => false));
-    await page.keyboard.press('Escape');
+    await type('/mem<Tab>');
+    is('Tab completes without running', [await text(), await read('showSettingsModal')], ['/memory', false]);
+    await type('<Enter>');
+    is('Enter runs: Settings open on the memory', [await read('showSettingsModal'), await read('settingsTab')], [true, 'memory']);
+    await page.evaluate(() => window.__racine().closeSettings(true));
     await page.waitForTimeout(400);
-    const dlg = page.locator('div[role="dialog"][aria-modal="true"]:has-text("Abandonner")');
-    if (await dlg.isVisible().catch(() => false)) {
-        await dlg.locator('button:has-text("Abandonner")').first().click();
-        await page.waitForTimeout(300);
-    }
-
     await clear();
-    await type('/pl');
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(250);
-    ok('C3 Échap ferme le menu', !(await menu().isVisible().catch(() => false)));
-    ok('C3 Échap ne vide PAS la saisie', (await ta().inputValue()) === '/pl');
-    await type('a');
-    ok('C3 la frappe suivante réarme le menu', await menu().isVisible());
-
-    // Échap avec DEUX overlays : le menu « / » se ferme, le menu « + » reste.
+    await type('/settings us');
+    ok('a page of Settings is found under its command', (await level()) === 'settings' && /Utilisation/.test(await active()), await labels());
     await clear();
-    // On empile deux overlays fermables par Échap. Le menu « + » ne convient
-    // pas : il se referme au clic dans la zone de saisie. Le panneau MCP,
-    // lui, coexiste avec le composeur — c'est le cas réel où un Échap qui
-    // n'est pas consommé par le menu « / » emporte l'overlay du dessous.
-    // Le panneau reste monté et se réduit à w-0 : son état se lit sur
-    // l'aria-pressed du bouton du rail, pas sur une visibilité de boîte.
-    const panneau = page.locator('button[title^="MCP"]:visible').first();
-    await panneau.click();
-    await page.waitForTimeout(350);
-    const panneauOuvert = async () => (await panneau.getAttribute('aria-pressed')) === 'true';
-    ok('C4 panneau MCP ouvert (préalable)', await panneauOuvert());
-    await ta().click();
-    await type('/pl');
-    ok('C4 les deux overlays sont ouverts', (await menu().isVisible()) && (await panneauOuvert()));
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    ok('C4 Échap ferme le menu « / »…', !(await menu().isVisible().catch(() => false)));
-    ok('C4 …et laisse le panneau MCP ouvert', await panneauOuvert());
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(250);
-
-    // ════ D — exécution (le test central) ═══════════════════════════════
-    // « /plan » nu = bascule DIRECTE (plus de sous-menu on/off).
+    await type('/pl<Escape>an');
+    is('closed by Escape, it stays closed while the word goes on', [await menu.count(), await text()], [0, '/plan']);
     await clear();
-    await type('/plan');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(700);
-    const p = await puts();
-    const planPuts = p.filter(x => x.url.endsWith('/plan-mode'));
-    ok('D1 un PUT /plan-mode envoyé', planPuts.length === 1);
-    ok('D1 corps = booléen true', planPuts[0] && planPuts[0].body.plan_mode === true);
-    ok('D1 la saisie est consommée', (await ta().inputValue()) === '');
-    // Cibler la PASTILLE, pas le texte : la toast de confirmation dit elle
-    // aussi « Mode plan », un match textuel passerait au vert sans témoin.
-    ok('D1 témoin « Mode plan » affiché',
-       (await page.locator('[data-plan-badge]').count()) === 1);
-    ok('D1 chip affiché dans la barre de prompt',
-       (await page.locator('[data-plan-chip]').count()) === 1);
-    ok('D2 ZÉRO appel au modèle', (await calls()).filter(c => c.url.includes('stream3')).length === 0);
-
-    // « on » TAPÉ reste honoré : mode déjà actif → no-op, aucun PUT.
+    await type('ouvre /var/log');
+    is('a path in a sentence stays text', [await menu.count(), await text()], [0, 'ouvre /var/log']);
     await clear();
-    await type('/plan on');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(600);
-    ok('D3 « /plan on » déjà actif → aucun nouveau PUT',
-       (await puts()).filter(x => x.url.endsWith('/plan-mode')).length === 1);
+    await type('relis avec /redac');
+    is('a name is found in a sentence', await labels(), ['redaction Rédiger une note Skills']);
+    const mcp = page.locator('button[title^="MCP"]:visible').first();
+    await clear();
+    await mcp.click();
+    await box.click();
+    await type('/pl<Escape>');
+    is('Escape closes the menu only, not the panel under it', [await menu.count(), await mcp.getAttribute('aria-pressed')], [0, 'true']);
+    await mcp.click();
 
-    // Le chip est ACTIONNABLE : un clic = couper le mode.
+    console.log('C — plan mode');
+    await clear();
+    await type('/plan<Enter>');
+    is('one request, no message', [(await sent('/plan-mode')).map((x) => x.body.plan_mode), (await sent('stream3')).length], [[true], 0]);
+    is('the text is consumed, the mode shown', [await text(), await page.locator('[data-plan-chip]').count()], ['', 1]);
+    await type('/plan on<Enter>');
+    is('typed "on" while on changes nothing', (await sent('/plan-mode')).length, 1);
     await page.locator('[data-plan-chip]').click();
-    await page.waitForTimeout(600);
-    ok('D4 clic sur le chip → PUT off',
-       (await puts()).filter(x => x.url.endsWith('/plan-mode')).length === 2);
-    ok('D4 corps = booléen false',
-       (await puts()).filter(x => x.url.endsWith('/plan-mode')).slice(-1)[0].body.plan_mode === false);
-    ok('D4 témoin et chip disparaissent',
-       (await page.locator('[data-plan-badge]').count()) === 0
-       && (await page.locator('[data-plan-chip]').count()) === 0);
-
-    // « /plan off » mode déjà coupé : no-op — une bascule aveugle l'aurait
-    // ACTIVÉ (inversion), c'est exactement ce que le parsing toléré évite.
-    await clear();
-    await type('/plan off');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(600);
-    ok('D4b « /plan off » déjà coupé → aucun PUT (pas d\'inversion)',
-       (await puts()).filter(x => x.url.endsWith('/plan-mode')).length === 2);
-
-    // ── /compact : commande PRÉEXISTANTE, son dispatch a changé ──────────
-    await clear();
-    await type('/compact');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(900);
-    ok('D5 /compact appelle bien la compaction',
-       (await calls()).filter(c => c.url.includes('/compress')).length === 1);
-    ok('D5 /compact ne part pas au modèle',
-       (await calls()).filter(c => c.url.includes('stream3')).length === 0);
-
-    // ════ E — commande inconnue ═════════════════════════════════════════
-    await clear();
-    await type('/zzz bonjour');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(900);
-    ok('E une commande inconnue part au modèle',
-       (await calls()).filter(c => c.url.includes('stream3')).length === 1);
-
-    // ════ P — prompts ═══════════════════════════════════════════════════
-    await clear();
-    await type('/prompt');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(600);
-    ok('P1 niveau = prompts', (await level()) === 'prompts');
-    const pr = await rowTexts();
-    ok('P1 prompts personnels listés', pr.some(t => t.includes('Résumé de réunion')));
-    ok('P2 prompt REÇU en partage listé aussi',
-       pr.some(t => t.includes('Checklist de mise en production')));
-
-    const nAvant = (await calls()).filter(c => c.url.includes('stream3')).length;
-    await page.locator('#slash-list li[data-slash-row]').filter({ hasText: 'Résumé de réunion' })
-        .first().click();
-    await page.waitForTimeout(500);
-    const saisie = await ta().inputValue();
-    ok('P3 le prompt est INSÉRÉ dans le composeur', saisie.includes('résumé structuré'));
-    ok('P3 rien n\'a été envoyé',
-       (await calls()).filter(c => c.url.includes('stream3')).length === nAvant);
-    ok('P3 le fragment « / » a disparu de la saisie', !saisie.startsWith('/prompt'));
-    await page.screenshot({ path: `${SHOTS}/prompts.png` }).catch(() => {});
-
-    // ════ S — non-régression skills ═════════════════════════════════════
-    await clear();
-    await type('/skills');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(500);
-    ok('S1 niveau = skills', (await level()) === 'skills');
-    await type('redaction');
     await page.waitForTimeout(300);
-    await page.keyboard.press('Enter');
+    is('the chip switches it off', [(await sent('/plan-mode')).at(-1).body.plan_mode, await page.locator('[data-plan-chip]').count()], [false, 0]);
+    await clear();
+    await type('/plan off<Enter>');
+    is('typed "off" while off changes nothing', (await sent('/plan-mode')).length, 2);
+    const last = async () => [(await sent('/plan-mode')).at(-1).body.plan_mode, (await sent('stream3')).at(-1)?.body.messages.at(-1).content];
+    await type('/plan Prépare la migration<Enter>');
     await page.waitForTimeout(500);
-    ok('S2 le skill est épinglé en chip',
-       (await page.locator('#app').getByText('redaction').count()) > 0);
-    ok('S2 le fragment est retiré de la saisie', (await ta().inputValue()).trim() === '');
+    is('a text after it leaves in plan mode', await last(), [true, 'Prépare la migration']);
+    await type('/plan Prépare la suite<Escape><Enter>');
+    await page.waitForTimeout(500);
+    is('also once the menu is closed', [...(await last()), (await sent('/plan-mode')).length], [true, 'Prépare la suite', 4]);
 
-    // ════ N — chat VIERGE : armement puis scellement à la création ══════
-    // Le cas qui motivait le mode : préparer un plan AVANT le premier
-    // message. Par le VRAI bouton « Nouveau chat » (un simple reload
-    // restaurerait le chat précédent via le snapshot de session), puis
-    // compteurs remis à zéro.
-    await page.locator('button[title^="Nouveau chat"]:visible').first().click();
+    console.log('D — messages');
+    await reset();
+    await clear();
+    await type('/compact<Enter>');
+    is('a command never leaves as a message', [(await sent('/compress')).length, (await sent('stream3')).length], [1, 0]);
+    await page.waitForTimeout(600);
+    await type('cherche dans /c<Enter>');
+    is('in a sentence, Enter first writes the name of the command', [await text(), (await sent('/compress')).length, (await sent('stream3')).length], ['cherche dans /compact', 1, 0]);
+    await clear();
+    const plans = (await sent('/plan-mode')).length;
+    await type('/move<Enter>');
+    is('so does it after a typing mistake', [await text(), (await sent('/plan-mode')).length], ['/plan', plans]);
+    await clear();
+    await type('/zzz');
+    ok('a word that is no command is offered as a message', /Envoyer comme message/.test(await active()), await labels());
+    await type('<Enter>');
+    await page.waitForTimeout(500);
+    is('and leaves as typed', (await sent('stream3')).map((x) => x.body.messages.at(-1).content), ['/zzz']);
+    await box.fill('/usage');
+    await page.locator('[data-send]').first().click();
     await page.waitForTimeout(400);
-    await fetch(BASE_URL + '/__cfg');
-    await ta().click();
-    await type('/plan');
-    await page.keyboard.press('Enter');
+    is('the Send button runs a command alone', [await read('settingsTab'), (await sent('stream3')).length], ['usage', 1]);
+    await page.evaluate(() => window.__racine().closeSettings(true));
+    await page.waitForTimeout(400);
+
+    console.log('E — skills and prompts');
+    await clear();
+    await type('/redac<Enter>');
+    is('a skill is pinned and its command removed', [(await read('pinnedSkills')).map((s) => s.name), await text()], [['redaction'], '']);
+    await type('Voici : /prompt <Enter>');
+    ok('the first prompt takes the place of the command', /^Voici : Fais un résumé structuré/.test(await text()), await text());
+    is('nothing left', (await sent('stream3')).length, 1);
+    await clear();
+    await type('/prompt check');
+    ok('a received prompt says so', /Checklist de mise en production.*partagé/.test(await active()), await labels());
+
+    await clear();
+    const pinned = (await read('pinnedSkills')).length;
+    await type('/skills <Space><ArrowDown><Space>');
+    is('Space ticks as well', [(await read('pinnedSkills')).length, await text()], [pinned + 2, '/skills ']);
+    await type('Crée un document');
+    is('and stays a space in the message that follows', [(await read('pinnedSkills')).length, await text()], [pinned + 2, 'Crée un document']);
+
+    console.log('F — secrets');
+    await clear();
+    await type('/se<Enter>j<Space>');
+    is('Space ticks, the list stays', await level(), 'secret');
+    await type('g<Enter>');
+    await page.waitForTimeout(300);
+    is('Enter takes the one that is searched, and closes', [(await sent('/secrets')).map((x) => x.body.ids), await menu.count(), await text()], [[[2], [2, 1]], 0, '']);
+    await type('/se<Enter>');
+    is('both boxes ticked', await page.locator('#slash-list li[aria-checked="true"]').count(), 2);
+    await type('<Enter>');
+    is('Enter clears none of them', [(await sent('/secrets')).length, await menu.count()], [2, 0]);
+    await type('/se<Enter>');
+    await page.screenshot({ path: `${SHOTS}/secrets.png` });
+    await type('<Escape>');
+    is('Escape leaves an empty message', [await menu.count(), await text()], [0, '']);
+
+    console.log('G — background tasks');
+    await type('/jo<Enter>');
+    ok('the tasks of the chat, then the others', /pytest/.test((await labels())[0]) && /serveur/.test((await labels()).at(-1)), await labels());
+    await type('<Enter>');
+    ok('the first Enter asks on the row', /Arrêter « pytest » \?/.test(await active()) && !(await sent('/stop')).length, await active());
+    await type('<Escape>');
+    is('Escape cancels the question only', [await level(), /\?/.test(await active())], ['jobs', false]);
+    await type('<Enter><Enter>');
+    await page.waitForTimeout(300);
+    is('the second one stops', (await sent('/stop')).map((x) => x.body), [{ ids: ['j-00000001'] }]);
+
+    await reset();
+    await type('/jobs stop all');
+    await page.locator('[data-send]').dblclick();
+    await page.waitForTimeout(300);
+    is('a double click on Send asks, and does not answer', [(await sent('/stop')).length, /\?/.test(await active())], [0, true]);
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.waitForTimeout(300);
+    const [ask, line] = await page.locator('.elpis-slash-ask').evaluate((x) => [x, x.parentElement].map((e) => [e.scrollWidth, e.clientWidth, e.scrollHeight, e.clientHeight]));
+    ok('the question is read in full on a phone', ask[0] <= ask[1] && ask[2] <= line[3], [ask, line]);
+    await page.screenshot({ path: `${SHOTS}/question.png` });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await type('<Escape><Escape>');
+
+    console.log('H — mouse');
+    await clear();
+    await page.locator('[data-catalogue-plus]').click();
+    await page.locator('[data-catalogue-commandes]').click();
+    await page.waitForTimeout(250);
+    is('"+" leads to all the commands', [await text(), await level()], ['/', 'commands']);
+    await page.locator('[data-slash-row]', { hasText: '/secret' }).click();
+    is('a click opens a list', await level(), 'secret');
+    await page.mouse.click(720, 200);
+    await page.waitForTimeout(200);
+    is('a click elsewhere closes it and removes the command', [await menu.count(), await text()], [0, '']);
+    await box.click();
+    await type('/skills re');
+    await page.mouse.click(720, 200);
+    await page.waitForTimeout(200);
+    is('but keeps a search', [await menu.count(), await text()], [0, '/skills re']);
+
+    console.log('I — long list');
+    await page.route('**/api/skills', (r) => r.fulfill({ json: { skills: Array.from({ length: 300 }, (_, i) => ({ name: `skill-${i}`, description: 'x', domain: 'd' })) } }));
+    await page.evaluate(() => window.__racine().preloadCatalogue(true));
+    await page.waitForFunction(() => window.__racine().catalogueSkills.length === 300);
+    await clear();
+    await type('/skills ');
+    is('only the first rows are drawn', await rows.count(), 40);
+    await page.locator('#slash-list').evaluate((l) => (l.scrollTop = l.scrollHeight));
+    await page.waitForTimeout(150);
+    ok('more of them on scroll', (await rows.count()) > 40, await rows.count());
+    await type('<ArrowUp>');
+    ok('the arrow reaches the last one', (await active()).startsWith('skill-299'), await active());
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.waitForTimeout(300);
+    ok('nothing overflows on a narrow screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: `${SHOTS}/narrow.png` });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    console.log('J — new chat');
+    await clear();
+    await type('/new<Enter>');
+    await page.waitForTimeout(300);
+    is('/new opens an empty chat', [await read('currentChatId'), (await read('messages')).length], [null, 0]);
+    await reset();
+    await type('/plan<Enter>');
+    is('plan mode is armed without a request', [(await sent('')).length, await page.locator('[data-plan-chip]').count()], [0, 1]);
+    await type('bonjour<Enter>');
     await page.waitForTimeout(700);
-    ok('N1 chat vierge : /plan armé SANS aucun appel serveur',
-       (await puts()).length === 0 && (await news()).length === 0);
-    ok('N1 chip « Mode plan » affiché dans la barre de prompt',
-       (await page.locator('[data-plan-chip]').count()) === 1);
-    ok('N1 toast « armé » (le libellé dit que rien n\'est encore créé)',
-       await page.getByText('Mode plan armé').first().isVisible().catch(() => false));
+    is('the new chat is created with it', [(await sent('/new')).map((x) => x.body.plan_mode), (await sent('stream3')).length, (await sent('/plan-mode')).length], [[true], 1, 0]);
+    is('and switched off with the plan', await page.locator('[data-plan-chip]').count(), 0);
 
-    await type('bonjour');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(900);
-    const creations = await news();
-    ok('N2 le POST /new scelle le mode (plan_mode: true dans le corps)',
-       creations.length === 1 && creations[0].plan_mode === true);
-    ok('N2 le message, lui, part bien au modèle',
-       (await calls()).filter(c => c.url.includes('stream3')).length === 1);
-
-    // ONE-SHOT : le plan est rendu → le SERVEUR a coupé le mode
-    // (``plan_mode_done`` dans le 'final') ; le front ne fait que refléter.
-    ok('N3 sortie AUTO : chip et témoin ont disparu SEULS',
-       (await page.locator('[data-plan-chip]').count()) === 0
-       && (await page.locator('[data-plan-badge]').count()) === 0);
-    ok('N3 toast « Plan rendu »',
-       await page.getByText('Plan rendu').first().isVisible().catch(() => false));
-    ok('N3 AUCUN PUT /plan-mode de tout le scénario : scellement à la '
-       + 'création, sortie décidée côté serveur',
-       (await puts()).filter(x => x.url.endsWith('/plan-mode')).length === 0);
-    await page.screenshot({ path: `${SHOTS}/plan-vierge.png` }).catch(() => {});
+    console.log('K — effort of a model that the message loads');
+    await fetch(BASE_URL + '/__unload');
+    await open();
+    await type('/effort ');
+    is('not loaded: the list says so', [await rows.count(), /une fois le modèle chargé/.test(await menu.innerText())], [0, true]);
+    await clear();
+    await type('bonjour<Enter>');
+    await type('/effort ');
+    is('still empty during the load', await rows.count(), 0);
+    await rows.first().waitFor();
+    is('it fills by itself, during the reply', [await read('isStreaming'), await labels()], [true, ['Auto', 'low', 'high']]);
+    await page.screenshot({ path: `${SHOTS}/effort.png` });
+    await type('high<Enter>');
+    is('and sets the effort', [await read('isStreaming'), (await read('samplingOverride')).reasoning_effort, await text()], [true, 'high', '']);
 } catch (e) {
-    ok('exception inattendue : ' + (e && e.message), false);
+    ok('unexpected: ' + e.message, false);
+    await page.screenshot({ path: `${SHOTS}/broken.png` }).catch(() => {});
 } finally {
-    const jsErrors = errors.filter(er => !/ResizeObserver|favicon/.test(er));
-    ok('aucune erreur page JS', jsErrors.length === 0);
-    if (jsErrors.length) console.log('   pageerror:', jsErrors.slice(0, 3));
+    const js = errors.filter((x) => !/ResizeObserver|favicon/.test(x));
+    is('no error in the page', js, []);
     await browser.close();
-    const failed = checks.filter(c => c[0] === 'FAIL');
-    console.log(`\n${checks.length - failed.length}/${checks.length} OK`);
-    process.exit(failed.length ? 1 : 0);
 }
+console.log(`\n${count - failed}/${count} OK`);
+process.exit(failed ? 1 : 0);

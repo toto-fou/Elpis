@@ -24,11 +24,12 @@ const TOLERATED_COLLISIONS = new Set(["resetOnLogout"]);
 
 const KEY = /(?:^|[\s,{])([\p{L}_$][\p{L}\p{N}_$]*)\s*(?:,|:|\})/gu;
 
-/** Keys of the file's last `return { … };`: the composable's public surface. */
+/** Keys of the file's `const surface = { … };`, or of its last `return { … };`: the composable's public surface. */
 function exported(path: string): Set<string> {
   const src = readFileSync(path, "utf8");
   const indent = src.includes("\n    return {") ? "    " : "  ";
-  const i = src.lastIndexOf(`\n${indent}return {`);
+  const surface = src.indexOf("\n  const surface = {");
+  const i = surface < 0 ? src.lastIndexOf(`\n${indent}return {`) : surface;
   if (i < 0) return new Set();
   const j = src.indexOf(`\n${indent}};`, i);
   if (j < 0) return new Set();

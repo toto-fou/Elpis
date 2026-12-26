@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/composer/composer.test.ts — composeur : @mention (ouverte avant la réponse de l'arbre, arbre relu derrière, filtre, récents, insertion en pièce jointe, plafond), cascade clavier ; composants MentionMenu, AttachmentChips, InputArea. */
-import { computed, createApp, h, nextTick, reactive, ref, shallowRef } from "vue";
+/** apps/frontend/test/chat/composer/composer.test.ts — composer: @mention (open before the tree answers, tree reread behind, filter, recents, attachment, limit), keyboard cascade, catalogue shared by the "/" and "+" menus; MentionMenu, AttachmentChips, InputArea. */
+import { createApp, h, nextTick, reactive, ref, shallowRef } from "vue";
 import type { App, VNode } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -8,17 +8,19 @@ import MentionMenu from "../../../src/components/chat/composer/MentionMenu.vue";
 import AttachmentChips from "../../../src/components/chat/composer/AttachmentChips.vue";
 import InputArea from "../../../src/components/chat/composer/InputArea.vue";
 import { createComposer } from "../../../src/features/chat/composer/composer";
-import type { MentionFile, Attachment } from "../../../src/features/chat/composer/composer";
+import type { Attachment, MentionFile } from "../../../src/features/chat/composer/composer";
+import type { SessionManager } from "../../../src/features/auth/session";
 import { clientSurFetch, COMPTE_B, json, sessionDeTest } from "../../aides";
+import { mountSlash } from "./slash-fixture";
 
 let app: App | null = null;
 
-function monter(rendu: () => VNode | VNode[]): HTMLElement {
-  const hote = document.createElement("div");
-  document.body.appendChild(hote);
-  app = createApp({ render: rendu });
-  app.mount(hote);
-  return hote;
+function mount(render: () => VNode | VNode[]): HTMLElement {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  app = createApp({ render });
+  app.mount(host);
+  return host;
 }
 
 afterEach(() => {
@@ -28,205 +30,207 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const ARBRE = {
+const TREE = {
   items: [
     { type: "dir", path: "src", children: [{ type: "file", path: "src/main.py", name: "main.py" }] },
     { type: "file", path: "README.md", name: "README.md" },
   ],
 };
+const README: MentionFile = { path: "README.md", name: "README.md" };
 
 const CATALOGUE: Record<string, object> = {
-  "/api/skills": { skills: [{ name: "revue", domain: "code" }] },
-  "/api/prompts": { items: [{ id: 1, title: "Résumé", content: "Résume." }] },
-  "/api/prompts/shared": { items: [{ id: 7, title: "Reçu", content: "Lu.", from_username: "bob" }] },
+  "/api/skills": { skills: [{ name: "review", domain: "code" }] },
+  "/api/prompts": { items: [{ id: 1, title: "Summary", content: "Sum up." }] },
+  "/api/prompts/shared": { items: [{ id: 7, title: "Received", content: "Read.", from_username: "bob" }] },
   "/api/prompt-templates": { items: [{ name: "bug", content: "{{x}}" }] },
 };
 
-function monterComposeur(
-  lireArbre: () => Promise<object> = () => Promise.resolve(ARBRE),
-  arbreSansReponse = false,
-) {
+type Answer = (url: string) => Response | null | Promise<Response | null>;
+
+/** Composer on a real text area, over a server that gives `answer`. */
+function mountComposer(answer: Answer, session: SessionManager = sessionDeTest()) {
   const ta = document.createElement("textarea");
   document.body.appendChild(ta);
-  const inputRef = ref<HTMLTextAreaElement | null>(ta);
   const inputMessage = ref("");
   const attachedFiles = ref<Attachment[]>([]);
   const isStreaming = ref(false);
   const toasts: string[] = [];
   const urls: string[] = [];
-  let envois = 0;
+  const sendMessage = vi.fn();
   const c = createComposer(
-    { ref, nextTick, computed, reactive },
-    { inputRef, inputMessage, attachedFiles, isStreaming },
+    { ref, nextTick, reactive },
+    { inputRef: ref<HTMLTextAreaElement | null>(ta), inputMessage, attachedFiles, isStreaming },
     {
       http: clientSurFetch(async (url: string) => {
         urls.push(url);
-        if (arbreSansReponse && url.startsWith("/api/sandbox/tree")) return null;
-        const json = CATALOGUE[url];
-        if (json) return new Response(JSON.stringify(json));
-        const corps = url.startsWith("/api/sandbox/tree") ? JSON.stringify(await lireArbre()) : "print(1)\n";
-        return new Response(corps);
-      }),
-      showToast: (m: string) => toasts.push(m),
-      sendMessage: () => {
-        envois++;
-      },
+        return answer(url);
+      }, session),
+      showToast: (m: string) => void toasts.push(m),
+      sendMessage,
+      slash: () => mountSlash().context,
     },
   );
-  const taper = async (texte: string): Promise<void> => {
-    inputMessage.value = texte;
-    ta.value = texte;
-    ta.setSelectionRange(texte.length, texte.length);
-    await (c.handleInputInput as () => Promise<void>)();
+  const type = async (text: string): Promise<void> => {
+    inputMessage.value = ta.value = text;
+    ta.setSelectionRange(text.length, text.length);
+    await c.handleInputInput();
   };
-  return { c, ta, inputMessage, attachedFiles, isStreaming, toasts, urls, taper, envois: () => envois };
+  const press = (key: string, init: KeyboardEventInit = {}): unknown =>
+    c.handleInputKeydown(new KeyboardEvent("keydown", { key, cancelable: true, ...init }));
+  const paths = (): string[] => c.mentionFiles.value.map((f) => f.path);
+  const reads = (of: string): number => urls.filter((u) => u.startsWith(of)).length;
+  const flush = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
+  return {
+    c,
+    inputMessage,
+    attachedFiles,
+    isStreaming,
+    toasts,
+    sendMessage,
+    type,
+    press,
+    paths,
+    reads,
+    flush,
+  };
 }
+
+/** Server of the tests: the tree, the catalogue, and the same content for every file. */
+const server =
+  (tree: () => object | Promise<object> = () => TREE): Answer =>
+  async (url) => {
+    if (url.startsWith("/api/sandbox/tree")) return json(await tree());
+    return CATALOGUE[url] ? json(CATALOGUE[url]) : new Response("print(1)\n");
+  };
 
 describe("createComposer", () => {
   it("shows one message when the file tree for @ cannot be read", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const m = monterComposeur(() => Promise.resolve({}), true);
-    await m.taper("@a");
-    await m.taper("@ab");
-    expect(m.toasts.filter((t) => t === "Erreur réseau")).toHaveLength(1);
+    const m = mountComposer(() => null);
+    await m.type("@a");
+    await m.type("@ab");
+    expect(m.toasts).toEqual(["Erreur réseau"]);
   });
 
-  it("@ ouvre la liste filtrée ; le choix retire @requête et joint le fichier", async () => {
-    const m = monterComposeur();
-    await m.taper("voir @mai");
-    expect((m.c.showMentionDropdown as { value: boolean }).value).toBe(true);
-    const fichiers = (m.c.mentionFiles as { value: MentionFile[] }).value;
-    expect(fichiers.map((f) => f.path)).toEqual(["src/main.py"]);
-    await (m.c.selectMention as (f: MentionFile) => Promise<void>)(fichiers[0] as MentionFile);
-    expect(m.inputMessage.value).toBe("voir ");
+  it("filters the files after @; the chosen one replaces @query and is attached, then comes first", async () => {
+    const m = mountComposer(server());
+    await m.type("see @mai");
+    expect(m.c.showMentionDropdown.value).toBe(true);
+    expect(m.paths()).toEqual(["src/main.py"]);
+    await m.c.selectMention(m.c.mentionFiles.value[0]!);
+    expect(m.inputMessage.value).toBe("see ");
     expect(m.attachedFiles.value).toEqual([{ name: "src/main.py", content: "print(1)\n", isMention: true }]);
-    expect(m.urls.filter((u) => u.startsWith("/api/sandbox/tree")).length).toBe(1);
-    await m.taper("@");
-    const tous = (m.c.mentionFiles as { value: MentionFile[] }).value;
-    expect(tous[0]?.path).toBe("src/main.py");
-    expect((m.c.mentionRecentCount as { value: number }).value).toBe(1);
-    expect(m.urls.filter((u) => u.startsWith("/api/sandbox/tree")).length).toBe(1);
+    await m.type("@");
+    expect(m.paths()[0]).toBe("src/main.py");
+    expect(m.c.mentionRecentCount.value).toBe(1);
+    expect(m.reads("/api/sandbox/tree")).toBe(1);
   });
 
-  it("@ s'ouvre avant la réponse de l'arbre ; au-delà de 30 s, l'ancienne liste reste et la ligne choisie suit son fichier", async () => {
-    let arbre: object = ARBRE;
-    let liberer = (): void => undefined;
-    const m = monterComposeur(() => new Promise((ok) => (liberer = () => ok(arbre))));
-    const ouvert = () => (m.c.showMentionDropdown as { value: boolean }).value;
-    const charge = () => (m.c.isMentionLoading as { value: boolean }).value;
-    const chemins = () => (m.c.mentionFiles as { value: MentionFile[] }).value.map((f) => f.path);
-    const choisi = () => chemins()[(m.c.mentionIndex as { value: number }).value];
-    const touche = m.c.handleInputKeydown as (e: KeyboardEvent) => void;
-    const premier = m.taper("@");
-    expect([ouvert(), charge(), chemins()]).toEqual([true, true, []]);
-    liberer();
-    await premier;
-    expect([charge(), chemins()]).toEqual([false, ["README.md", "src/main.py"]]);
-    const plusTard = Date.now() + 31_000;
-    const horloge = vi.spyOn(Date, "now").mockReturnValue(plusTard);
+  it("opens @ before the tree answers; after 30 s the former list stays and the chosen row follows its file", async () => {
+    let tree: object = TREE;
+    let release = (): void => undefined;
+    const m = mountComposer(server(() => new Promise((ok) => (release = () => ok(tree)))));
+    const shown = () => [m.c.showMentionDropdown.value, m.c.isMentionLoading.value, m.paths()];
+    const chosen = () => m.paths()[m.c.mentionIndex.value];
+    const first = m.type("@");
+    expect(shown()).toEqual([true, true, []]);
+    release();
+    await first;
+    expect(shown()).toEqual([true, false, ["README.md", "src/main.py"]]);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31_000);
     try {
-      arbre = { items: [...ARBRE.items, { type: "file", path: "a.md", name: "a.md" }] };
-      const suite = m.taper("@");
-      expect([ouvert(), charge(), chemins()]).toEqual([true, false, ["README.md", "src/main.py"]]);
-      touche(new KeyboardEvent("keydown", { key: "ArrowDown" }));
-      expect(choisi()).toBe("src/main.py");
-      liberer();
-      await suite;
-      expect(chemins()).toEqual(["a.md", "README.md", "src/main.py"]);
-      expect(choisi()).toBe("src/main.py");
+      tree = { items: [...TREE.items, { type: "file", path: "a.md", name: "a.md" }] };
+      const second = m.type("@");
+      expect(shown()).toEqual([true, false, ["README.md", "src/main.py"]]);
+      m.press("ArrowDown");
+      expect(chosen()).toBe("src/main.py");
+      release();
+      await second;
+      expect(m.paths()).toEqual(["a.md", "README.md", "src/main.py"]);
+      expect(chosen()).toBe("src/main.py");
     } finally {
-      horloge.mockRestore();
+      clock.mockRestore();
     }
-    expect(m.urls.filter((u) => u.startsWith("/api/sandbox/tree")).length).toBe(2);
+    expect(m.reads("/api/sandbox/tree")).toBe(2);
   });
 
-  it("clavier : flèches et Échap dans la liste ; Entrée envoie, sauf pendant un flux", async () => {
-    const m = monterComposeur();
-    await m.taper("@");
-    const touche = m.c.handleInputKeydown as (e: KeyboardEvent) => void;
-    touche(new KeyboardEvent("keydown", { key: "ArrowDown" }));
-    expect((m.c.mentionIndex as { value: number }).value).toBe(1);
-    touche(new KeyboardEvent("keydown", { key: "Escape" }));
-    expect((m.c.showMentionDropdown as { value: boolean }).value).toBe(false);
-    touche(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
-    expect(m.envois()).toBe(1);
+  it("moves with the arrows and closes with Escape in the list; Enter sends, except during a stream", async () => {
+    const m = mountComposer(server());
+    await m.type("@");
+    m.press("ArrowDown");
+    expect(m.c.mentionIndex.value).toBe(1);
+    m.press("Escape");
+    expect(m.c.showMentionDropdown.value).toBe(false);
+    m.press("Enter", { repeat: true });
+    // The Enter that validates a word of an input method.
+    m.press("Enter", { isComposing: true });
+    m.press("Enter", { keyCode: 229 });
+    expect(m.sendMessage).not.toHaveBeenCalled();
+    m.press("Enter");
+    expect(m.sendMessage).toHaveBeenCalledOnce();
     m.isStreaming.value = true;
-    touche(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
-    expect(m.envois()).toBe(1);
+    m.press("Enter");
+    expect(m.sendMessage).toHaveBeenCalledOnce();
   });
 
-  it("un seul catalogue pour « / » et « + » : gardé 30 s, périmé par les Paramètres sans être vidé, relu derrière à l'ouverture du « + »", async () => {
-    const m = monterComposeur();
-    const { catalogueSkills: skills, cataloguePrompts: prompts, templatesAll: gabarits } = m.c;
-    expect([skills.value, prompts.value, gabarits.value]).toEqual([null, null, null]);
+  it("reads one catalogue for / and +: kept 30 s, reread after a change in the settings without being emptied", async () => {
+    const m = mountComposer(server());
+    const { catalogueSkills: skills, cataloguePrompts: prompts, templatesAll } = m.c;
+    expect([skills.value, prompts.value, templatesAll.value]).toEqual([null, null, null]);
     m.c.preloadCatalogue();
-    await new Promise((ok) => setTimeout(ok, 0));
-    expect(skills.value?.map((s) => s.name)).toEqual(["revue"]);
+    await m.flush();
+    expect(skills.value?.map((s) => s.name)).toEqual(["review"]);
     expect(prompts.value?.map((p) => [p.id, p.shared])).toEqual([
-      [1, false],
+      ["1", false],
       ["s7", true],
     ]);
-    await m.taper("/skills");
-    await m.taper("/prompt");
-    expect(m.urls.filter((u) => u in CATALOGUE).length).toBe(4);
+    await m.type("/skills ");
+    await m.type("/prompt ");
+    expect([m.reads("/api/skills"), m.reads("/api/prompts"), m.reads("/api/prompt-templates")]).toEqual([
+      1, 2, 1,
+    ]);
     window.dispatchEvent(new Event("skills:changed"));
-    expect(skills.value?.length).toBe(1);
+    expect(skills.value).toHaveLength(1);
     m.c.preloadCatalogue();
-    expect(m.urls.filter((u) => u === "/api/skills").length).toBe(2);
-    await new Promise((ok) => setTimeout(ok, 0));
+    expect(m.reads("/api/skills")).toBe(2);
+    await m.flush();
     m.c.preloadCatalogue(true);
-    expect(m.urls.filter((u) => u === "/api/skills").length).toBe(3);
-    expect(skills.value?.length).toBe(1);
+    expect(m.reads("/api/skills")).toBe(3);
+    expect(skills.value).toHaveLength(1);
   });
 
-  it("plafond de 10 pièces jointes", async () => {
-    const m = monterComposeur();
+  it("gives the / menu back when the mention typed inside a command is chosen", async () => {
+    const m = mountComposer(server());
+    await m.type("/plan read @READ");
+    expect([m.c.showMentionDropdown.value, m.c.showSlash.value]).toEqual([true, false]);
+    await m.c.selectMention(README);
+    await nextTick();
+    expect(m.inputMessage.value).toBe("/plan read ");
+    expect([m.c.showMentionDropdown.value, m.c.showSlash.value]).toEqual([false, true]);
+  });
+
+  it("attaches ten files at most", async () => {
+    const m = mountComposer(server());
     m.attachedFiles.value = Array.from({ length: 10 }, (_, i) => ({ name: "f" + i }));
-    await (m.c.selectMention as (f: MentionFile) => Promise<void>)({
-      path: "README.md",
-      name: "README.md",
-    });
+    await m.c.selectMention(README);
     expect(m.toasts).toEqual(["Maximum 10 fichiers joints"]);
   });
 });
 
 describe("createComposer: session change", () => {
-  /** Composer on a fake server whose answers name the account the request was sent for. */
+  /** Composer on a server whose answers name the account the request was sent for. */
   function mountForAccounts(held: Record<string, () => Promise<void>> = {}) {
     const session = sessionDeTest();
-    const ta = document.createElement("textarea");
-    document.body.appendChild(ta);
-    const inputRef = ref<HTMLTextAreaElement | null>(ta);
-    const inputMessage = ref("");
-    const urls: string[] = [];
-    const c = createComposer(
-      { ref, nextTick, computed, reactive },
-      { inputRef, inputMessage, attachedFiles: ref<Attachment[]>([]), isStreaming: ref(false) },
-      {
-        http: clientSurFetch(async (url: string) => {
-          urls.push(url);
-          const name = session.account?.username ?? "";
-          await held[url]?.();
-          if (url.startsWith("/api/sandbox/tree"))
-            return json({ items: [{ type: "file", path: name + ".md", name: name + ".md" }] });
-          if (url === "/api/skills") return json({ skills: [{ name: name + "-skill" }] });
-          if (url === "/api/prompts")
-            return json({ items: [{ id: 1, title: name, content: name + " prompt" }] });
-          return json({ items: [] });
-        }, session),
-        showToast: () => undefined,
-        sendMessage: () => undefined,
-      },
-    );
-    const type = async (text: string): Promise<void> => {
-      inputMessage.value = text;
-      ta.value = text;
-      ta.setSelectionRange(text.length, text.length);
-      await (c.handleInputInput as () => Promise<void>)();
-    };
-    const paths = (): string[] => (c.mentionFiles as { value: MentionFile[] }).value.map((f) => f.path);
-    const flush = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
-    return { c, session, urls, type, paths, flush };
+    const m = mountComposer(async (url) => {
+      const name = session.account?.username ?? "";
+      await held[url]?.();
+      if (url.startsWith("/api/sandbox/tree"))
+        return json({ items: [{ type: "file", path: name + ".md", name: name + ".md" }] });
+      if (url === "/api/skills") return json({ skills: [{ name: name + "-skill" }] });
+      if (url === "/api/prompts") return json({ items: [{ id: 1, title: name, content: name + " prompt" }] });
+      return json({ items: [] });
+    }, session);
+    return { ...m, session };
   }
 
   it("the file tree and the catalogue of the former account are neither shown nor reused", async () => {
@@ -244,7 +248,7 @@ describe("createComposer: session change", () => {
     expect(m.paths()).toEqual([]);
     await reading;
     expect(m.paths()).toEqual(["bob.md"]);
-    expect(m.urls.filter((u) => u.startsWith("/api/sandbox/tree"))).toHaveLength(2);
+    expect(m.reads("/api/sandbox/tree")).toBe(2);
   });
 
   it("prompts: a merged answer partly read under the former account is dropped", async () => {
@@ -263,27 +267,11 @@ describe("createComposer: session change", () => {
 
 describe("createComposer: attached file that cannot be read", () => {
   const attach = async (answer: () => Response | null): Promise<string[]> => {
-    const ta = document.createElement("textarea");
-    document.body.appendChild(ta);
-    const toasts: string[] = [];
-    const c = createComposer(
-      { ref, nextTick, computed, reactive },
-      {
-        inputRef: ref(ta),
-        inputMessage: ref(""),
-        attachedFiles: ref<Attachment[]>([]),
-        isStreaming: ref(false),
-      },
-      {
-        http: clientSurFetch(async (url: string) =>
-          url.startsWith("/api/sandbox/download") ? answer() : json({ items: [] }),
-        ),
-        showToast: (m: string) => void toasts.push(m),
-        sendMessage: () => undefined,
-      },
+    const m = mountComposer((url) =>
+      url.startsWith("/api/sandbox/download") ? answer() : json({ items: [] }),
     );
-    await (c.selectMention as (f: MentionFile) => Promise<void>)({ path: "README.md", name: "README.md" });
-    return toasts;
+    await m.c.selectMention(README);
+    return m.toasts;
   };
 
   it("a server failure refers to the administrator; a lost network says so", async () => {
@@ -294,10 +282,10 @@ describe("createComposer: attached file that cannot be read", () => {
   });
 });
 
-describe("composants du composeur", () => {
-  it("MentionMenu : sections Récents/Tous, choix et survol remontés", async () => {
-    const evts: unknown[] = [];
-    const hote = monter(() =>
+describe("components of the composer", () => {
+  it("MentionMenu: recent and other files apart, choice and hover passed on", async () => {
+    const events: unknown[] = [];
+    const host = mount(() =>
       h(MentionMenu, {
         open: true,
         query: "",
@@ -309,61 +297,59 @@ describe("composants du composeur", () => {
         recents: 1,
         loading: false,
         hasMore: true,
-        onChoose: (f: MentionFile) => evts.push(["choisir", f.path]),
-        onHover: (i: number) => evts.push(["survol", i]),
+        onChoose: (f: MentionFile) => events.push(["choose", f.path]),
+        onHover: (i: number) => events.push(["hover", i]),
       }),
     );
     await nextTick();
-    expect(hote.textContent).toContain("Récents");
-    expect(hote.textContent).toContain("Tous");
-    expect(hote.textContent).toContain("Faire défiler");
-    const lignes = hote.querySelectorAll<HTMLElement>("li[data-mention-row]");
-    expect(lignes[0]?.querySelector("i")?.className).toContain("ph-file-ts");
-    lignes[1]?.dispatchEvent(new MouseEvent("mouseover"));
-    lignes[1]?.click();
-    expect(evts).toEqual([
-      ["survol", 1],
-      ["choisir", "c.md"],
+    for (const text of ["Récents", "Tous", "Faire défiler"]) expect(host.textContent).toContain(text);
+    const rows = host.querySelectorAll<HTMLElement>("li[data-mention-row]");
+    expect(rows[0]?.querySelector("i")?.className).toContain("ph-file-ts");
+    rows[1]?.dispatchEvent(new MouseEvent("mouseover"));
+    rows[1]?.click();
+    expect(events).toEqual([
+      ["hover", 1],
+      ["choose", "c.md"],
     ]);
   });
 
-  it("AttachmentChips et InputArea : retrait, texte et élément publiés", async () => {
-    const retraits: number[] = [];
-    const texte = shallowRef("abc");
+  it("AttachmentChips and InputArea: removal, text and element published", () => {
+    const removed: number[] = [];
+    const text = shallowRef("abc");
     let element: HTMLTextAreaElement | null = null;
-    const saisies: string[] = [];
-    const hote = monter(() => [
+    const typed: string[] = [];
+    const host = mount(() => [
       h(AttachmentChips, {
         files: [{ name: "src/a.py", content: "x\ny", isMention: true }, { name: "notes.txt" }],
-        onRemove: (i: number) => retraits.push(i),
+        onRemove: (i: number) => removed.push(i),
       }),
       h(InputArea, {
-        text: texte.value,
+        text: text.value,
         placeholder: "Votre message",
-        "onUpdate:text": (v: string) => (texte.value = v),
+        "onUpdate:text": (v: string) => (text.value = v),
         onElement: (el: HTMLTextAreaElement | null) => (element = el),
-        onInput: () => saisies.push(texte.value),
+        onInput: () => typed.push(text.value),
       }),
     ]);
-    expect(hote.textContent).toContain("2L");
-    hote.querySelectorAll<HTMLButtonElement>("button")[1]?.click();
-    expect(retraits).toEqual([1]);
-    const ta = hote.querySelector("textarea") as HTMLTextAreaElement;
+    expect(host.textContent).toContain("2L");
+    host.querySelectorAll<HTMLButtonElement>("button")[1]?.click();
+    expect(removed).toEqual([1]);
+    const ta = host.querySelector("textarea") as HTMLTextAreaElement;
     expect(element).toBe(ta);
     expect(ta.placeholder).toBe("Votre message");
     ta.value = "abcd";
     ta.dispatchEvent(new Event("input"));
-    expect(saisies).toEqual(["abcd"]);
+    expect(typed).toEqual(["abcd"]);
     expect(ta.style.minHeight).toBe("40px");
   });
 
-  it("InputArea : deux lignes (60 px) au moins sur la page de nouveau chat, une ligne ensuite (hauteur ajustée rendue)", async () => {
-    const nouveau = shallowRef(true);
-    const hote = monter(() => h(InputArea, { text: "", placeholder: "", newChat: nouveau.value }));
-    const ta = hote.querySelector("textarea") as HTMLTextAreaElement;
+  it("InputArea: two lines (60 px) at least on the new chat page, one line afterwards", async () => {
+    const newChat = shallowRef(true);
+    const host = mount(() => h(InputArea, { text: "", placeholder: "", newChat: newChat.value }));
+    const ta = host.querySelector("textarea") as HTMLTextAreaElement;
     expect(ta.style.minHeight).toBe("60px");
     ta.style.height = "60px";
-    nouveau.value = false;
+    newChat.value = false;
     await nextTick();
     expect(ta.style.minHeight).toBe("40px");
     expect(ta.style.height).toBe("");

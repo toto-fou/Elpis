@@ -57,6 +57,19 @@ describe("model connectors failure", () => {
     expect(toasts.filter((t) => t.includes("La liste des modèles n'a pas pu être chargée"))).toHaveLength(2);
   });
 
+  it("takes the stored connector at the first read only: later, it may be the choice of another tab", async () => {
+    const { modeles, refs } = mount(
+      () => Promise.resolve(json({ connectors: [{ id: 7, enabled: true, default_model: "gpt-x" }] })),
+      [],
+    );
+    refs.selectedModel.value = "qwen";
+    await modeles.loadLlmConnectors();
+    localStorage.setItem("selected_connector", "7");
+    await modeles.loadLlmConnectors();
+    localStorage.removeItem("selected_connector");
+    expect([refs.selectedConnector.value, refs.selectedModel.value]).toEqual(["", "qwen"]);
+  });
+
   it("unloading a model through a connector that fails says unloading, not loading", async () => {
     const toasts: string[] = [];
     const { modeles } = mount(

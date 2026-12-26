@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/core/questionnaire-integration.test.ts — questionnaire ask_user avec les vrais gestionnaires : wrapper de saisie du chat, cascade d'Échap globale, brouillon rendu par une régénération. */
+/** apps/frontend/test/chat/core/questionnaire-integration.test.ts — ask_user questionnaire with the real handlers: keys of the chat text area, global Escape cascade, draft given back by a regeneration. */
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,12 +19,13 @@ type Api = Record<string, unknown> & {
   handleInputInput(): Promise<void>;
 };
 
-const etatModules = { voixEchap: false };
+const voiceState = { takesEscape: false };
 
 const MODULES = {
   sampling: () => ({
     showSamplingPanel: Vue.ref(false),
     samplingOverride: Vue.ref({}),
+    reasoningEffortValues: Vue.ref([]),
     loadEffectiveParams: () => undefined,
     _cleanSamplingOverride: () => null,
   }),
@@ -36,7 +37,7 @@ const MODULES = {
     onAssistantStream: () => undefined,
     onAssistantToolStream: () => undefined,
     onAssistantFinal: () => undefined,
-    voiceEscape: () => etatModules.voixEchap,
+    voiceEscape: () => voiceState.takesEscape,
   }),
   images: () => ({ imageViewer: Vue.ref(null) }),
 } as unknown as ChatModules;
@@ -68,14 +69,14 @@ const ctx = (): ChatContext =>
   }) as unknown as ChatContext;
 
 const QS = () => [
-  { q: "Quoi ?", options: ["A", "B"], multi: false, _sel: [], _free: "" },
-  { q: "Outils ?", options: ["X", "Y"], multi: true, _sel: [], _free: "" },
+  { q: "What?", options: ["A", "B"], multi: false, _sel: [], _free: "" },
+  { q: "Tools?", options: ["X", "Y"], multi: true, _sel: [], _free: "" },
 ];
 
-type Panneau = { items: unknown[]; idx: number; open: boolean; draft: string } | null;
+type Panel = { items: unknown[]; idx: number; open: boolean; draft: string } | null;
 
-/** Chat réel, questionnaire fermé puis rouvert sur un brouillon, clavier global en capture et zone de saisie dans le DOM. */
-function monterTout(brouillon = "") {
+/** Real chat, questionnaire closed then reopened over a draft, global keyboard in capture and text area in the page. */
+function mount(draft = "") {
   const scope = Vue.effectScope();
   const r = refs([
     { role: "user", content: "Q" },
@@ -94,126 +95,107 @@ function monterTout(brouillon = "") {
     inputRef: Vue.ref(null),
     handleModalCancel: () => undefined,
   } as unknown as KeyboardState;
-  const clavier = createKeyboard(s);
-  document.addEventListener("keydown", clavier.onGlobalKeydown, { capture: true });
-  const carte = document.createElement("div");
-  const zone = document.createElement("textarea");
-  carte.appendChild(zone);
-  document.body.appendChild(carte);
-  carte.addEventListener("keydown", (ev) => void api.askUserKeydown(ev));
-  zone.addEventListener("keydown", (ev) => api.handleInputKeydown(ev));
-  r.inputRef.value = zone;
-  const panneau = api["askUserPanel"] as Vue.Ref<Panneau>;
-  r.inputMessage.value = brouillon;
-  panneau.value = { items: QS(), idx: 0, open: false, draft: "" };
+  const keyboard = createKeyboard(s);
+  document.addEventListener("keydown", keyboard.onGlobalKeydown, { capture: true });
+  const card = document.createElement("div");
+  const area = document.createElement("textarea");
+  card.appendChild(area);
+  document.body.appendChild(card);
+  card.addEventListener("keydown", (ev) => void api.askUserKeydown(ev));
+  area.addEventListener("keydown", (ev) => api.handleInputKeydown(ev));
+  r.inputRef.value = area;
+  const panel = api["askUserPanel"] as Vue.Ref<Panel>;
+  r.inputMessage.value = draft;
+  panel.value = { items: QS(), idx: 0, open: false, draft: "" };
   api.reopenAskUser();
-  const frappe = (key: string, extra: KeyboardEventInit = {}): KeyboardEvent => {
+  const press = (key: string, extra: KeyboardEventInit = {}): KeyboardEvent => {
     const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra });
-    zone.dispatchEvent(ev);
+    area.dispatchEvent(ev);
     return ev;
   };
-  const arreter = (): void => {
-    document.removeEventListener("keydown", clavier.onGlobalKeydown, { capture: true });
+  const unmount = (): void => {
+    document.removeEventListener("keydown", keyboard.onGlobalKeydown, { capture: true });
     scope.stop();
-    carte.remove();
+    card.remove();
   };
-  return { api, r, panneau, frappe, arreter };
+  return { api, r, panel, press, unmount };
 }
 
-let arret: (() => void) | null = null;
-
-/** Tape « / » dans la zone : le menu des commandes s'ouvre (calculé depuis la saisie). */
-async function ouvrirSlash(t: ReturnType<typeof monterTout>): Promise<void> {
-  t.r.inputMessage.value = "/";
-  const zone = t.r.inputRef.value as HTMLTextAreaElement;
-  zone.value = "/";
-  zone.setSelectionRange(1, 1);
-  await t.api.handleInputInput();
-  expect((t.api["showSlash"] as Vue.Ref<boolean>).value).toBe(true);
-}
+let stop: (() => void) | null = null;
 
 beforeEach(() => {
-  etatModules.voixEchap = false;
+  voiceState.takesEscape = false;
 });
 
 afterEach(() => {
-  arret?.();
-  arret = null;
+  stop?.();
+  stop = null;
   vi.unstubAllGlobals();
 });
 
-describe("Échap : une seule action par touche", () => {
-  it("menu « / » ouvert : Échap ferme le menu, le questionnaire reste ouvert", async () => {
-    const t = monterTout();
-    arret = t.arreter;
-    await ouvrirSlash(t);
-    t.frappe("Escape");
-    expect((t.api["showSlash"] as Vue.Ref<boolean>).value).toBe(false);
-    expect(t.panneau.value?.open).toBe(true);
-    t.frappe("Escape");
-    expect(t.panneau.value?.open).toBe(false);
-  });
-
-  it("menu « @ » ouvert : même chose", () => {
-    const t = monterTout();
-    arret = t.arreter;
+describe("Escape: one action per key", () => {
+  it("closes the open @ menu, the questionnaire stays", () => {
+    const t = mount();
+    stop = t.unmount;
     (t.api["showMentionDropdown"] as Vue.Ref<boolean>).value = true;
-    t.frappe("Escape");
+    t.press("Escape");
     expect((t.api["showMentionDropdown"] as Vue.Ref<boolean>).value).toBe(false);
-    expect(t.panneau.value?.open).toBe(true);
+    expect(t.panel.value?.open).toBe(true);
   });
 
-  it("dictée en cours (voiceEscape) : Échap l'arrête seulement", () => {
-    const t = monterTout();
-    arret = t.arreter;
-    etatModules.voixEchap = true;
-    t.frappe("Escape");
-    expect(t.panneau.value?.open).toBe(true);
-    etatModules.voixEchap = false;
-    t.frappe("Escape");
-    expect(t.panneau.value?.open).toBe(false);
+  it("only stops a dictation in progress", () => {
+    const t = mount();
+    stop = t.unmount;
+    voiceState.takesEscape = true;
+    t.press("Escape");
+    expect(t.panel.value?.open).toBe(true);
+    voiceState.takesEscape = false;
+    t.press("Escape");
+    expect(t.panel.value?.open).toBe(false);
   });
 });
 
-describe("Entrée avec un menu ouvert", () => {
-  it("le menu « @ » reçoit Entrée avant le questionnaire", () => {
-    const t = monterTout();
-    arret = t.arreter;
+describe("Enter with an open menu", () => {
+  it("goes to the @ menu before the questionnaire", () => {
+    const t = mount();
+    stop = t.unmount;
     (t.api["showMentionDropdown"] as Vue.Ref<boolean>).value = true;
-    const ev = t.frappe("Enter");
+    const ev = t.press("Enter");
     expect(ev.defaultPrevented).toBe(true);
-    expect(t.panneau.value?.idx).toBe(0);
+    expect(t.panel.value?.idx).toBe(0);
   });
 
-  it("le menu « / » reçoit Entrée avant le questionnaire", async () => {
-    const t = monterTout();
-    arret = t.arreter;
-    await ouvrirSlash(t);
-    const ev = t.frappe("Enter");
-    expect(ev.defaultPrevented).toBe(true);
-    expect(t.panneau.value?.idx).toBe(0);
+  it('takes a "/" as the text of the answer: no command menu opens', async () => {
+    const t = mount();
+    stop = t.unmount;
+    const area = t.r.inputRef.value as HTMLTextAreaElement;
+    t.r.inputMessage.value = area.value = "/";
+    area.setSelectionRange(1, 1);
+    await t.api.handleInputInput();
+    expect((t.api["showSlash"] as Vue.Ref<boolean>).value).toBe(false);
+    t.press("Enter");
+    expect(t.panel.value?.idx).toBe(1);
   });
 
-  it("menus fermés : Entrée passe à la question suivante", () => {
-    const t = monterTout();
-    arret = t.arreter;
-    t.frappe("Enter");
-    expect(t.panneau.value?.idx).toBe(1);
+  it("moves to the next question when the menus are closed", () => {
+    const t = mount();
+    stop = t.unmount;
+    t.press("Enter");
+    expect(t.panel.value?.idx).toBe(1);
   });
 
-  it("composition IME : le composeur n'envoie pas, le questionnaire n'avance pas", () => {
-    const t = monterTout();
-    arret = t.arreter;
-    const ev = t.frappe("Enter", { isComposing: true });
+  it("neither sends nor moves on during an IME composition", () => {
+    const t = mount();
+    stop = t.unmount;
+    const ev = t.press("Enter", { isComposing: true });
     expect(ev.defaultPrevented).toBe(false);
-    expect(t.panneau.value?.idx).toBe(0);
+    expect(t.panel.value?.idx).toBe(0);
   });
 });
 
-describe("génération : le brouillon est rendu", () => {
-  it("régénérer avec le questionnaire ouvert rend le brouillon à la zone et ferme le panneau", async () => {
-    vi.stubGlobal("fetch", async (_u: string, init: { signal: AbortSignal }) => {
-      void init;
+describe("generation: the draft comes back", () => {
+  it("gives the draft back to the text area and closes the panel when the answer is regenerated", async () => {
+    vi.stubGlobal("fetch", async () => {
       return new Response(
         JSON.stringify({
           type: "final",
@@ -226,12 +208,12 @@ describe("génération : le brouillon est rendu", () => {
         { status: 200 },
       );
     });
-    const t = monterTout("mon brouillon");
-    arret = t.arreter;
+    const t = mount("my draft");
+    stop = t.unmount;
     expect(t.r.inputMessage.value).toBe("");
-    t.r.inputMessage.value = "texte libre en cours";
+    t.r.inputMessage.value = "free text being typed";
     await t.api.generateResponse();
-    expect(t.panneau.value).toBeNull();
-    expect(t.r.inputMessage.value).toBe("mon brouillon");
+    expect(t.panel.value).toBeNull();
+    expect(t.r.inputMessage.value).toBe("my draft");
   });
 });

@@ -61,7 +61,7 @@ try {
     await rows().first().waitFor();
     const names = await texts(rows());
     ok('A1 the "/" menu lists the templates, "New template" last',
-        names[0].startsWith('bonjour') && names[1].startsWith('trad') && /Nouveau template$/.test(names.at(-1)), names);
+        names[0].startsWith('Salutation') && names[1].startsWith('Traduction') && /^Nouveau template$/.test(names.at(-1)), names);
 
     // ════ B — insertion without a field ═════════════════════════════════
     await command('/template bon');
@@ -94,21 +94,19 @@ try {
     await gone(fill());
     ok('C7 Escape closes without inserting, focus back in the message', (await ta().inputValue()) === '' && await ta().evaluate((e) => e === document.activeElement));
 
-    // ════ D — typed in full, menu closed ════════════════════════════════
+    // ════ D — name that matches nothing, menu closed ════════════════════
+    await command('/template inconnu');
+    ok('D1 unknown name: the menu says so, Enter does nothing', /Aucun résultat pour « inconnu »/.test(await page.locator('[data-slash-level]').innerText())
+        && (await ta().inputValue()) === '/template inconnu' && (await calls()).length === 0);
     await command('/template bonjour', 'Escape');
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.querySelector('.elpis-compose-card textarea')?.value.startsWith('Bonjour,'));
-    ok('D1 resolved on send, inserted, not sent', (await calls()).length === 0);
-    await command('/template inconnu', 'Escape');
-    await page.keyboard.press('Enter');
-    await page.getByText('Template inconnu').first().waitFor();
-    ok('D2 unknown name: a message, nothing sent', (await calls()).length === 0);
+    await gone(page.locator('[data-slash-level]'));
+    ok('D2 Escape closes the list and removes its command', (await ta().inputValue()) === '');
 
     // ════ E — form: variables at the cursor ═════════════════════════════
     await clear();
     await page.locator('[data-catalogue-plus]').click();
-    await page.locator('[data-sous="templates"]').click();
-    await page.locator('[data-sous-menu="templates"] [role="menuitem"]').last().click();
+    await page.locator('[data-sous="template"]').click();
+    await page.locator('[data-sous-menu="template"] [role="menuitem"]').last().click();
     await form().waitFor();
     ok('E1 "+" › Templates › New template opens the form, on the title', (await active()) === 'tpl-title', await active());
     ok('E2 an empty form offers the examples', (await page.locator('[data-template-example]').count()) === 4);

@@ -148,9 +148,9 @@ describe("fill window", () => {
     expect(document.activeElement).not.toBe(m.composer);
   });
 
-  it("« + » opens the template form", async () => {
+  it("a new template opens its page", () => {
     const m = mount();
-    expect(await m.runTemplateByName("+")).toEqual({ ok: true, silent: true });
+    m.newTemplate();
     expect(m.openSettingsTab).toHaveBeenCalledWith("prompts:templates");
   });
 });

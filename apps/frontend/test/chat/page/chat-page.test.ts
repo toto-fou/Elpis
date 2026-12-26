@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/page/chat-page.test.ts — page de chat : domaines injectés (absence signalée, clés manquantes listées), en-tête, recherche, accueil et conteneur publiés, menu « / », envoi, sélecteur de modèle. */
-/* eslint-disable vue/one-component-per-file -- composant sonde du test d'injection */
+/** apps/frontend/test/chat/page/chat-page.test.ts — chat page: injected domains (a missing one is reported, missing keys are listed), search, published welcome host, "/" menu, sending. */
+/* eslint-disable vue/one-component-per-file -- probe component of the injection test */
 import { createApp, defineComponent, h, nextTick, reactive } from "vue";
 import type { App, Component, InjectionKey } from "vue";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import ChatWelcome from "../../../src/components/chat/page/ChatWelcome.vue";
 import SendButtons from "../../../src/components/chat/page/SendButtons.vue";
@@ -14,81 +14,82 @@ import {
   COMPOSER_DOMAIN_KEY,
   CHAT_DOMAIN_KEY,
   HEADER_DOMAIN_KEY,
+  PAGE_DOMAIN_KEY,
   missingKeys,
   useDomain,
 } from "../../../src/features/chat/page/domains";
 
 let app: App | null = null;
-const appels: unknown[][] = [];
+const calls: unknown[][] = [];
 
 afterEach(() => {
   app?.unmount();
   app = null;
-  appels.length = 0;
+  calls.length = 0;
   document.body.innerHTML = "";
 });
 
-/** Domaine de test : état réactif, toute méthode inconnue est enregistrée. */
-function etat<T extends object>(valeurs: Record<string, unknown>): T {
-  const cible = reactive({ ...valeurs });
-  return new Proxy(cible, {
-    set(c, cle: string, valeur: unknown) {
-      (c as Record<string, unknown>)[cle] = valeur;
+/** Test domain: reactive state, every unknown method is recorded. */
+function state<T extends object>(values: Record<string, unknown>): T {
+  const target = reactive({ ...values });
+  return new Proxy(target, {
+    set(c, key: string, value: unknown) {
+      (c as Record<string, unknown>)[key] = value;
       return true;
     },
-    get(c, cle: string) {
-      if (cle in c) return (c as Record<string, unknown>)[cle];
+    get(c, key: string) {
+      if (key in c) return (c as Record<string, unknown>)[key];
       return (...args: unknown[]) => {
-        appels.push([cle, ...args]);
+        calls.push([key, ...args]);
         return undefined;
       };
     },
   }) as unknown as T;
 }
 
-function monter(
-  composant: Component,
-  fournis: [InjectionKey<object>, object][],
+function mount(
+  component: Component,
+  provided: [InjectionKey<object>, object][],
   props: Record<string, unknown> = {},
 ): HTMLElement {
-  const hote = document.createElement("div");
-  document.body.appendChild(hote);
-  app = createApp({ render: () => h(composant, props) });
-  for (const [cle, valeur] of fournis) app.provide(cle, valeur);
-  app.mount(hote);
-  return hote;
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  app = createApp({ render: () => h(component, props) });
+  for (const [key, value] of provided) app.provide(key, value);
+  app.mount(host);
+  return host;
 }
 
-describe("domaines injectés", () => {
-  it("un domaine non fourni est une erreur de montage ; les clés absentes de la racine sont listées", () => {
-    const Sonde = defineComponent({
+describe("injected domains", () => {
+  it("fails the mount when a domain is not provided, and lists the keys missing from the root", () => {
+    const Probe = defineComponent({
       setup() {
         useDomain(HEADER_DOMAIN_KEY);
         return () => null;
       },
     });
-    const a = createApp(Sonde);
+    const a = createApp(Probe);
     a.config.warnHandler = () => {};
-    let erreur = "";
+    let error = "";
     a.config.errorHandler = (e) => {
-      erreur = String(e);
+      error = String(e);
     };
     a.mount(document.createElement("div"));
     a.unmount();
-    expect(erreur).toContain("chat domain not provided");
-    const racine = Object.fromEntries(Object.keys(DOMAIN_KEYS.header ?? {}).map((k) => [k, 1]));
-    delete racine.openHelp;
-    const absentes = missingKeys(racine);
-    expect(absentes.header).toEqual(["openHelp"]);
+    expect(error).toContain("chat domain not provided");
+    const root = Object.fromEntries(Object.keys(DOMAIN_KEYS.header ?? {}).map((k) => [k, 1]));
+    delete root.openHelp;
+    const missing = missingKeys(root);
+    expect(missing.header).toEqual(["openHelp"]);
     expect(Object.keys(DOMAIN_KEYS.list ?? {})).toEqual(
       expect.arrayContaining(["visibleMessages", "settings"]),
     );
   });
 });
 
-describe("conversation", () => {
-  it("recherche : Échap ferme et vide ; compteur affiché ; l'accueil publie l'hôte de la scène", async () => {
-    const conv = etat<Record<string, unknown>>({
+describe("chat", () => {
+  it("closes and empties the search with Escape, shows its count; the welcome publishes the host of the scene", async () => {
+    const chat = state<Record<string, unknown>>({
       messageSearchActive: true,
       messageSearch: "abc",
       messageSearchQ: "abc",
@@ -98,75 +99,154 @@ describe("conversation", () => {
       user: { username: "alice" },
       messages: [],
     });
-    const hote = monter(MessageSearch, [[CHAT_DOMAIN_KEY as InjectionKey<object>, conv]]);
-    expect(hote.textContent).toContain("2 résultat(s)");
-    (hote.querySelector("input") as HTMLInputElement).dispatchEvent(
+    const host = mount(MessageSearch, [[CHAT_DOMAIN_KEY as InjectionKey<object>, chat]]);
+    expect(host.textContent).toContain("2 résultat(s)");
+    (host.querySelector("input") as HTMLInputElement).dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape" }),
     );
-    expect([conv.messageSearchActive, conv.messageSearch]).toEqual([false, ""]);
+    expect([chat.messageSearchActive, chat.messageSearch]).toEqual([false, ""]);
     app?.unmount();
-    const publies: (HTMLElement | null)[] = [];
-    const h2 = monter(ChatWelcome, [[CHAT_DOMAIN_KEY as InjectionKey<object>, conv]], {
-      onHost: (el: HTMLElement | null) => publies.push(el),
+    const published: (HTMLElement | null)[] = [];
+    const h2 = mount(ChatWelcome, [[CHAT_DOMAIN_KEY as InjectionKey<object>, chat]], {
+      onHost: (el: HTMLElement | null) => published.push(el),
     });
     await nextTick();
     expect(h2.textContent).toContain("Bonjour alice");
-    expect(publies.at(-1)?.classList.contains("accueil")).toBe(true);
+    expect(published.at(-1)?.classList.contains("accueil")).toBe(true);
     app?.unmount();
     app = null;
-    expect(publies.at(-1)).toBeNull();
+    expect(published.at(-1)).toBeNull();
   });
 });
 
-describe("composeur", () => {
-  it("menu « / » : rangées, clic → selectSlash, ligne active gardée visible", async () => {
-    const comp = etat<Record<string, unknown>>({
-      showSlash: true,
-      slashLevel: "commands",
-      slashList: [
-        { name: "plan", label: "Mode plan", desc: "Préparer", icon: "ph-binoculars" },
-        { name: "help", label: "Aide", desc: "Doc", icon: "ph-question" },
-      ],
-      slashIdx: 0,
-      slashRaw: { name: "p" },
-      slashHeaderIcon: "ph-terminal",
-      slashHeaderLabel: "Commandes",
-      slashRowKey: (item: { name: string }) => item.name,
-      slashRowTitle: () => "",
-      slashCmdOk: () => true,
-      promptPreview: () => "",
+describe("composer", () => {
+  /** The "/" menu on its own, over the given view. */
+  function slashMenu(view: { rows: Record<string, unknown>[] }) {
+    const slashView = reactive({
+      command: null,
+      filter: "",
+      index: 0,
+      asking: false,
+      keys: "Échap fermer",
+      message: "",
+      ...view,
     });
-    const hote = monter(SlashMenu, [[COMPOSER_DOMAIN_KEY as InjectionKey<object>, comp]]);
-    const lignes = hote.querySelectorAll<HTMLElement>("li[data-slash-row]");
-    expect(lignes).toHaveLength(2);
-    expect(hote.textContent).toContain("/p");
-    const liste = hote.querySelector("#slash-list") as HTMLElement;
-    Object.defineProperty(liste, "clientHeight", { value: 20 });
-    Object.defineProperty(liste, "getBoundingClientRect", { value: () => new DOMRect(0, 0, 300, 20) });
-    Object.defineProperty(lignes[1], "getBoundingClientRect", { value: () => new DOMRect(0, 40, 300, 20) });
-    comp.slashIdx = 1;
+    const host = mount(SlashMenu, [
+      [COMPOSER_DOMAIN_KEY as InjectionKey<object>, state({ slashView })],
+      [PAGE_DOMAIN_KEY as InjectionKey<object>, state({ composeColRef: null })],
+    ]);
+    const rows = () => [...host.querySelectorAll<HTMLElement>("li[data-slash-row]")];
+    /** Texts of the row, one per column. */
+    const text = (el: Element | undefined): string =>
+      [...(el?.children ?? [])]
+        .map((x) => x.textContent?.trim())
+        .filter(Boolean)
+        .join(" ");
+    return { slashView, host, rows, text, list: () => host.querySelector("#slash-list") as HTMLElement };
+  }
+
+  it("shows the commands of the / menu, chooses on click and keeps the active row visible", async () => {
+    const command = (name: string, title: string, detail: string) => ({
+      key: name,
+      title,
+      detail,
+      icon: "ph-gear",
+      command: { name },
+      run: () => undefined,
+    });
+    const m = slashMenu({
+      rows: [command("plan", "Mode plan", "Préparer"), command("help", "Aide", "Guide")],
+    });
+    // Only the active command says what it does.
+    expect(m.rows().map(m.text)).toEqual(["/plan Mode plan Préparer", "/help Aide"]);
+    Object.defineProperty(m.list(), "clientHeight", { value: 20 });
+    Object.defineProperty(m.list(), "getBoundingClientRect", { value: () => new DOMRect(0, 0, 300, 20) });
+    Object.defineProperty(m.rows()[1], "getBoundingClientRect", { value: () => new DOMRect(0, 40, 300, 20) });
+    m.slashView.index = 1;
     await nextTick();
     await nextTick();
-    expect(liste.scrollTop).toBe(40);
-    lignes[1]?.click();
-    expect(appels.at(-1)?.[0]).toBe("selectSlash");
+    expect(m.list().scrollTop).toBe(40);
+    m.rows()[1]?.click();
+    expect(calls.at(-1)).toEqual(["slashChoose", m.slashView.rows[1], "click"]);
+    // The second click of a double click does not answer the question the first one asked.
+    const count = calls.length;
+    m.rows()[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    expect(calls).toHaveLength(count);
   });
 
-  it("envoi : Arrêter pendant le flux, Envoyer désactivé sans texte ni pièce jointe", async () => {
-    const comp = etat<Record<string, unknown>>({
+  it("selects a row under a moving pointer only", () => {
+    const m = slashMenu({ rows: [{ key: "a", title: "a" }] });
+    m.rows()[0]?.dispatchEvent(new MouseEvent("mousemove"));
+    expect(calls).toEqual([]);
+    const move = new MouseEvent("mousemove");
+    Object.defineProperty(move, "movementY", { value: 2 });
+    m.rows()[0]?.dispatchEvent(move);
+    expect(calls.map((c) => c[0])).toEqual(["slashSelect"]);
+  });
+
+  it("titles each group once, and shows the question and the refusal on their row", async () => {
+    const m = slashMenu({
+      rows: [
+        { key: "a", title: "pytest", group: "Ici", question: "Arrêter « pytest » ?", note: "3 min" },
+        { key: "b", title: "build", group: "Ici", refusal: "Hors génération", note: "4 min" },
+        { key: "c", title: "serveur", group: "Ailleurs" },
+      ],
+    });
+    const groups = [...m.host.querySelectorAll('[role="presentation"]')];
+    expect(groups.map((g) => g.textContent?.trim())).toEqual(["Ici", "Ailleurs"]);
+    expect(m.text(m.rows()[1])).toBe("build Hors génération");
+    m.slashView.asking = true;
+    await nextTick();
+    expect(m.text(m.rows()[0])).toBe("Arrêter « pytest » ? Entrée pour confirmer");
+  });
+
+  it("draws a long list as it is reached, by the scroll or by the arrows", async () => {
+    const m = slashMenu({
+      rows: Array.from({ length: 200 }, (_, i) => ({ key: String(i), title: `s${i}` })),
+    });
+    expect(m.list().getAttribute("aria-label")).toBe("Commandes, 200 suggestions");
+    expect(m.rows()).toHaveLength(40);
+    Object.defineProperty(m.list(), "clientHeight", { value: 320 });
+    m.list().scrollTop = 960;
+    m.list().dispatchEvent(new Event("scroll"));
+    await nextTick();
+    expect(m.rows()).toHaveLength(80);
+    m.slashView.index = 199;
+    await nextTick();
+    expect(m.rows()).toHaveLength(200);
+    expect(m.rows()[199]?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("stops during a stream, and cannot send without a text or an attachment", async () => {
+    const comp = state<Record<string, unknown>>({
       isStreaming: true,
       inputMessage: "",
       attachedFiles: [],
       noEngineAllowed: false,
     });
-    const hote = monter(SendButtons, [[COMPOSER_DOMAIN_KEY as InjectionKey<object>, comp]]);
-    expect(hote.querySelector('button[title="Arrêter la génération"]')).not.toBeNull();
+    const host = mount(SendButtons, [[COMPOSER_DOMAIN_KEY as InjectionKey<object>, comp]]);
+    expect(host.querySelector('button[title="Arrêter la génération"]')).not.toBeNull();
     comp.isStreaming = false;
     await nextTick();
-    const envoyer = hote.querySelector('button[aria-label="Envoyer le message"]') as HTMLButtonElement;
-    expect(envoyer.disabled).toBe(true);
+    const send = host.querySelector('button[aria-label="Envoyer le message"]') as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
     comp.inputMessage = "Bonjour";
     await nextTick();
-    expect(envoyer.disabled).toBe(false);
+    expect(send.disabled).toBe(false);
+  });
+
+  it("sends once for a double click: the second one does not answer the question of the first", () => {
+    const sendMessage = vi.fn();
+    const comp = state<Record<string, unknown>>({
+      inputMessage: "/jobs stop all",
+      isStreaming: false,
+      noEngineAllowed: false,
+      attachedFiles: [],
+      sendMessage,
+    });
+    const host = mount(SendButtons, [[COMPOSER_DOMAIN_KEY as InjectionKey<object>, comp]]);
+    for (const detail of [1, 2])
+      host.querySelector("[data-send]")?.dispatchEvent(new MouseEvent("click", { detail, bubbles: true }));
+    expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 });

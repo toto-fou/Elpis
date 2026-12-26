@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/secrets/first-turn.test.ts — cœur du chat et secrets attachés : sélection d'un chat neuf envoyée avec son premier tour (`secrets`), absente des tours suivants, puces relues du serveur ; chat chargé avec ses secrets ; nouveau chat sans puce. */
+/** apps/frontend/test/secrets/first-turn.test.ts — chat core and attached secrets: selection of a new chat sent with its first turn (`secrets`), absent from the next ones, chips reread from the server; chat loaded with its secrets; new chat without a chip. */
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,7 +18,9 @@ type Api = Record<string, unknown> & {
   secretsChat: SecretsChat;
 };
 
-const COMPTE = [secret(1, { name: "intranet-admin" }), secret(2, { name: "proxy", kind: "http-auth" })];
+const INTRANET = secret(1, { name: "intranet-admin" });
+const PROXY = secret(2, { name: "proxy", kind: "http-auth" });
+const ACCOUNT = [INTRANET, PROXY];
 
 function modules(api: ReturnType<typeof fauxServeur>["api"]): ChatModules {
   return {
@@ -74,8 +76,8 @@ function ctx(chats: Record<string, unknown> = {}): ChatContext {
   } as unknown as ChatContext;
 }
 
-function flux(signal: AbortSignal, chatId: unknown): Response {
-  const lignes = [
+function stream(signal: AbortSignal, chatId: unknown): Response {
+  const lines = [
     { type: "content_token", text: "Ok", n: 1 },
     { type: "final", assistant: "Ok", chat_id: chatId, run_ids: [], metrics: null, persisted: true },
   ].map((e) => JSON.stringify(e) + "\n");
@@ -86,7 +88,7 @@ function flux(signal: AbortSignal, chatId: unknown): Response {
         signal?.addEventListener("abort", () => ctl.error(new DOMException("Aborted", "AbortError")));
       },
       pull(ctl) {
-        if (i < lignes.length) ctl.enqueue(new TextEncoder().encode(lignes[i++] ?? ""));
+        if (i < lines.length) ctl.enqueue(new TextEncoder().encode(lines[i++] ?? ""));
         else ctl.close();
       },
     }),
@@ -94,22 +96,37 @@ function flux(signal: AbortSignal, chatId: unknown): Response {
   );
 }
 
-async function jusqua(fini: () => boolean): Promise<void> {
-  for (let k = 0; k < 400 && !fini(); k++) await vi.advanceTimersByTimeAsync(25);
+async function until(done: () => boolean): Promise<void> {
+  for (let k = 0; k < 400 && !done(); k++) await vi.advanceTimersByTimeAsync(25);
 }
 
-function monter(chat: string | null, chats: Record<string, unknown> = {}) {
-  const serveur = fauxServeur((url, methode, corps) => {
-    if (url === "/api/secrets") return json({ secrets: COMPTE });
-    const ids = methode === "PUT" ? (corps as { ids: number[] }).ids : [1];
-    return json({ secrets: COMPTE.filter((s) => ids.includes(s.id)) });
+let scope: Vue.EffectScope;
+
+/** Real chat over a fake vault; `turns` keeps the body of each turn sent. */
+function mount(chat: string | null, chats: Record<string, unknown> = {}) {
+  const server = fauxServeur((url, method, body) => {
+    if (url === "/api/secrets") return json({ secrets: ACCOUNT });
+    const ids = method === "PUT" ? (body as { ids: number[] }).ids : [1];
+    return json({ secrets: ACCOUNT.filter((s) => ids.includes(s.id)) });
+  });
+  const turns: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", async (_u: string, init: { body: string; signal: AbortSignal }) => {
+    const turn = JSON.parse(init.body) as Record<string, unknown>;
+    turns.push(turn);
+    return stream(init.signal, turn["chat_id"]);
   });
   const r = refs(chat);
-  const scope = Vue.effectScope();
+  scope = Vue.effectScope();
   const api = scope.run(() =>
-    setupChat(new SessionManager(), r, ctx(chats), modules(serveur.api)),
+    setupChat(new SessionManager(), r, ctx(chats), modules(server.api)),
   ) as unknown as Api;
-  return { api, r, scope, appels: serveur.appels };
+  const send = async (text: string): Promise<void> => {
+    r.inputMessage.value = text;
+    let done = false;
+    void api.sendMessage().then(() => (done = true));
+    await until(() => done);
+  };
+  return { api, r, turns, send, calls: server.appels };
 }
 
 beforeEach(() => {
@@ -118,68 +135,45 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  scope.stop();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-describe("secrets et tours", () => {
-  it("chat neuf : la sélection part avec le premier tour (`secrets`), pas avec les suivants ; puces relues", async () => {
-    const corps: Record<string, unknown>[] = [];
-    vi.stubGlobal("fetch", async (_u: string, init: { body: string; signal: AbortSignal }) => {
-      const c = JSON.parse(init.body) as Record<string, unknown>;
-      corps.push(c);
-      return flux(init.signal, c["chat_id"]);
-    });
-    const { api, r, scope, appels } = monter(null);
-    expect(await api.secretsChat.command.launch("attach intranet-admin")).toMatchObject({ ok: true });
-    expect(appels.map((a) => a.methode)).toEqual(["GET"]);
-    r.inputMessage.value = "Connecte-toi à l'intranet";
-    let fini = false;
-    void api.sendMessage().then(() => (fini = true));
-    await jusqua(() => fini);
+describe("secrets and turns", () => {
+  it("sends the selection of a new chat with its first turn, not with the next ones; the chips are reread", async () => {
+    const { api, r, turns, send, calls } = mount(null);
+    await api.secretsChat.toggle(INTRANET);
+    expect(calls).toEqual([]);
+    await send("Sign in to the intranet");
     expect(r.currentChatId.value).toBe("n1");
-    expect(corps[0]).toMatchObject({ chat_id: "n1", secrets: [1] });
-    expect(appels.at(-1)).toMatchObject({ url: "/api/chats/n1/secrets", methode: "GET" });
+    expect(turns[0]).toMatchObject({ chat_id: "n1", secrets: [1] });
+    expect(calls.at(-1)).toMatchObject({ url: "/api/chats/n1/secrets", methode: "GET" });
     expect(api.secretsChat.pending()).toBeNull();
-    r.inputMessage.value = "Et maintenant ?";
-    fini = false;
-    void api.sendMessage().then(() => (fini = true));
-    await jusqua(() => fini);
-    expect(corps).toHaveLength(2);
-    expect(corps[1]).not.toHaveProperty("secrets");
-    scope.stop();
+    await send("And now?");
+    expect(turns).toHaveLength(2);
+    expect(turns[1]).not.toHaveProperty("secrets");
   });
 
-  it("chat existant : aucun `secrets` dans le tour (l'attache passe par PUT)", async () => {
-    const corps: Record<string, unknown>[] = [];
-    vi.stubGlobal("fetch", async (_u: string, init: { body: string; signal: AbortSignal }) => {
-      const c = JSON.parse(init.body) as Record<string, unknown>;
-      corps.push(c);
-      return flux(init.signal, c["chat_id"]);
-    });
-    const { api, r, scope, appels } = monter("c1");
-    await api.secretsChat.command.launch("attach proxy");
-    expect(appels.at(-1)).toEqual({ url: "/api/chats/c1/secrets", methode: "PUT", corps: { ids: [2] } });
-    r.inputMessage.value = "Bonjour";
-    let fini = false;
-    void api.sendMessage().then(() => (fini = true));
-    await jusqua(() => fini);
-    expect(corps[0]).not.toHaveProperty("secrets");
-    scope.stop();
+  it("sends no secrets with the turn of an existing chat: they were attached by a PUT", async () => {
+    const { api, turns, send, calls } = mount("c1");
+    await api.secretsChat.toggle(PROXY);
+    expect(calls.at(-1)).toEqual({ url: "/api/chats/c1/secrets", methode: "PUT", corps: { ids: [2] } });
+    await send("Hello");
+    expect(turns[0]).not.toHaveProperty("secrets");
   });
 
-  it("chat chargé : ses secrets attachés deviennent des puces ; nouveau chat : plus aucune", async () => {
-    const { api, scope, appels } = monter(null, {
+  it("shows the secrets of a loaded chat as chips, and none on a new chat", async () => {
+    const { api, calls } = mount(null, {
       c7: { id: "c7", title: "Intranet", messages: [], secrets: [1] },
     });
     await api.loadChat("c7");
-    await jusqua(() => api.secretsChat.attached.value.length > 0);
-    expect(appels.some((a) => a.url === "/api/chats/c7/secrets")).toBe(true);
+    await until(() => api.secretsChat.attached.value.length > 0);
+    expect(calls.some((a) => a.url === "/api/chats/c7/secrets")).toBe(true);
     expect((api["secretsAttaches"] as Vue.Ref<{ name: string }[]>).value.map((s) => s.name)).toEqual([
       "intranet-admin",
     ]);
     await api.startNewChat();
     expect(api.secretsChat.attached.value).toEqual([]);
-    scope.stop();
   });
 });

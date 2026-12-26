@@ -1,17 +1,9 @@
 // SPDX-License-Identifier: MIT
-// Harnais route-mock pour VÉRIFIER le menu « / » du composeur, sans backend.
-// Lancement : PERF_PORT=8944 node tests/frontend/slash-server.mjs
-//
-// Le témoin CENTRAL de ce harnais est /api/chat-saved-stream3 : une commande
-// CONNUE ne doit jamais l'atteindre. C'est tout l'objet du second point
-// d'entrée (résolution à l'envoi) — sans lui, « /plan on » part au modèle
-// comme un message ordinaire. Chaque appel est donc enregistré et inspectable
-// via /__calls, au même titre que les PUT via /__puts.
-//
-// Le chat « c1 » existe côté serveur : /compact exige une conversation en
-// cours, un mock sans chat chargeable l'afficherait indisponible et ne
-// prouverait rien. « c9 » est l'id rendu par POST /new — le scénario « chat
-// vierge » (/plan armé puis scellé à la création) vit dessus.
+// tests/frontend/slash-server.mjs — fake server of slash-verify.mjs (composer "/" menu), and of the routes its commands call:
+//   PERF_PORT=8944 node tests/frontend/slash-server.mjs
+// Every request that changes something is kept: `/__log` gives them, `/__reset` empties them. The chat "c1" exists (some commands
+// need an open chat); "c9" is the one created by the first message of a new chat. `/__unload` takes the model out of the engine: the
+// next message loads it, and its reply lasts 4 s.
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -19,175 +11,179 @@ import { appliquerEntrees } from './lib/entrees.mjs';
 
 const ROOT = decodeURIComponent(new URL('../../apps/frontend', import.meta.url).pathname);
 const PORT = Number(process.env.PERF_PORT || 8944);
-const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
-               '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2',
-               '.ttf': 'font/ttf', '.json': 'application/json' };
+const MIME = {
+    '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml',
+    '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json',
+};
 
-let PUTS = [];      // { url, body }
-let CALLS = [];     // { url }
-let NEWS = [];      // corps des POST /api/saved/chats/new (scellement /plan)
-// État plan PAR CHAT — comme la vraie base. Le stream le consulte pour jouer
-// la sortie ONE-SHOT : tour abouti en mode plan → plan_mode_done dans le
-// 'final' + mode coupé côté « base ».
-let PLANS = { c1: false, c9: false };
-
-// Un skill nommé « creation » : la frappe « /crea » ne matche aucune commande
-// et doit basculer sur les skills (rétrocompat « muscle memory » du menu
-// historique). Sans ce nom précis, le test ne prouverait rien.
+const NOW = 1755300000;
 const SKILLS = [
     { name: 'creation-de-skill', description: 'Créer un skill pas à pas', domain: 'meta', tags: [] },
     { name: 'revue-de-code', description: 'Relire un diff', domain: 'dev', tags: ['git'] },
     { name: 'redaction', description: 'Rédiger une note', domain: 'doc', tags: [] },
 ];
-
-// Prompts : un personnel accentué, un second personnel, un REÇU en partage.
-// Le partagé prouve la fusion des deux routes ; l'accent, que la recherche
-// n'est pas naïvement sensible à la casse.
 const PROMPTS = [
-    { id: 1, user_id: 1, title: 'Résumé de réunion', created_at: 1755300000,
+    { id: 1, user_id: 1, title: 'Résumé de réunion', created_at: NOW,
       content: 'Fais un résumé structuré de la réunion : décisions, points ouverts, prochaines actions.' },
-    { id: 2, user_id: 1, title: 'Analyse de logs', created_at: 1750000000,
+    { id: 2, user_id: 1, title: 'Analyse de logs', created_at: NOW,
       content: 'Cherche les erreurs récurrentes dans ces journaux et classe-les par fréquence.' },
 ];
 const SHARED = [
-    { id: 7, title: 'Checklist de mise en production', created_at: 1755000000,
-      content: 'Vérifie la sauvegarde, les migrations, le rollback et la fenêtre de maintenance.',
-      from_username: 'bob' },
+    { id: 7, title: 'Checklist de mise en production', created_at: NOW, from_username: 'bob',
+      content: 'Vérifie la sauvegarde, les migrations, le rollback et la fenêtre de maintenance.' },
 ];
-
+const SECRETS = ['grafana', 'jira', 'wiki'].map((name, i) => ({
+    id: i + 1, name, kind: 'web-login', owner: 'user', scope: { origins: [`https://${name}.lan`] }, username: 'alice',
+    state: 'active', version: 1, meta: {}, key_current: true, use_count: 0, last_used_at: null, rotated_at: null,
+    policy: { subagents: true, routines: false, confirm_first_use: false, tls: 'strict' }, created_at: NOW, updated_at: NOW,
+}));
+const task = (id, chat, label) => ({
+    id, chat_id: chat, chat_title: chat === 'c1' ? 'Conversation de test' : 'Serveur', label, command: label, state: 'running',
+    wake_on: ['exit'], wake: true, pid: 41, exit_code: null, signal: null, created_at: NOW, started_at: NOW, ended_at: null,
+    last_line: '', log: `.bg/job-${id}.log`, pending_events: 0,
+});
 const CHAT = {
-    id: 'c1', title: 'Conversation de test', updated_at: 1755300000, archived: false,
-    messages: [{ role: 'user', content: 'bonjour' },
-               { role: 'assistant', content: 'Bonjour, que puis-je faire ?' }],
-    tools: [], todos: [], plan_mode: false,
+    id: 'c1', title: 'Conversation de test', updated_at: NOW, archived: false, tools: [], todos: [],
+    messages: [{ role: 'user', content: 'bonjour' }, { role: 'assistant', content: 'Bonjour, que puis-je faire ?' }],
+};
+const SETTINGS = {
+    memory_enabled: true, agents_enabled: false, hide_thinking: false, enable_mcp: true, enable_editor: false,
+    enable_preview: false, enable_model_selector: true, compression_enabled: false, assistant_name: 'Elpis', skin: '',
+    custom_agents: [], mcp_servers: [],
 };
 
-const SETTINGS = {
-    memory_enabled: true, agents_enabled: false, hide_thinking: false,
-    enable_mcp: true, enable_editor: false, enable_preview: false,
-    enable_model_selector: true, compression_enabled: false,
-    assistant_name: 'Elpis', skin: '', custom_agents: [], mcp_servers: [],
-};
+let log, plans, attached, tasks, isLoaded;
+function reset() {
+    log = [];
+    isLoaded = true;
+    plans = { c1: false, c9: false };
+    attached = [];
+    tasks = [task('j-00000001', 'c1', 'pytest'), task('j-00000002', 'c1', 'build'), task('j-00000003', 'c2', 'serveur')];
+}
+reset();
 
 function applyIncludes(html) {
-    for (let i = 0; i < 8; i++) {
-        let changed = false;
-        html = html.replace(/<!--\s*@include\s+(\S+)\s*-->/g, (m, rel) => {
-            changed = true;
-            try { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
-            catch (e) { return `<!-- include manquant: ${rel} -->`; }
-        });
-        if (!changed) break;
-    }
+    for (let i = 0; i < 8 && /<!--\s*@include\s/.test(html); i++)
+        html = html.replace(/<!--\s*@include\s+(\S+)\s*-->/g, (_m, rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'));
     return appliquerEntrees(html);
 }
-function json(res, obj, status = 200) {
-    res.statusCode = status; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(obj));
+
+/** Answers of the routes that change something. */
+function write(url, body) {
+    if (url.endsWith('/plan-mode')) {
+        const id = url.split('/').at(-2);
+        plans[id] = body.plan_mode;
+        return { ok: true, plan_mode: plans[id] };
+    }
+    if (url.endsWith('/secrets')) {
+        attached = body.ids;
+        return { secrets: SECRETS.filter((s) => attached.includes(s.id)) };
+    }
+    if (url === '/api/jobs/stop') {
+        const stopped = tasks.filter((j) => (body.ids ? body.ids.includes(j.id) : j.chat_id === body.chat_id)).map((j) => j.id);
+        tasks = tasks.filter((j) => !stopped.includes(j.id));
+        return { ok: true, stopped, not_found: [] };
+    }
+    if (url === '/api/saved/chats/new') {
+        plans.c9 = !!body.plan_mode;
+        return { id: 'c9' };
+    }
+    if (url.endsWith('/compress')) return { ok: true, compressed: true, summary: 'résumé', tokens_after: 100, round: 1 };
+    return { ok: true };
 }
-function readBody(req, cb) {
-    let raw = '';
-    req.on('data', (c) => { raw += c; });
-    req.on('end', () => { try { cb(JSON.parse(raw)); } catch (_) { cb({}); } });
+
+const zero = { exists: false, limit: 1375, chars: 0, n_entries: 0, entries: [], entry_ids: [] };
+const READS = {
+    '/api/skills': () => ({ skills: SKILLS, count: SKILLS.length }),
+    '/api/prompts': () => ({ items: PROMPTS }),
+    '/api/prompts/shared': () => ({ items: SHARED }),
+    '/api/secrets': () => ({ secrets: SECRETS }),
+    '/api/chats/c1/secrets': () => ({ secrets: SECRETS.filter((s) => attached.includes(s.id)) }),
+    '/api/saved/chats': () => ({ items: [{ id: 'c1', title: CHAT.title, updated_at: NOW }] }),
+    '/api/saved/chats/c1': () => ({ ...CHAT, plan_mode: plans.c1, secrets: attached }),
+    '/api/chat/c1/compression-state': () => ({ rounds: 0, max: 2 }),
+    '/api/settings': () => SETTINGS,
+    '/api/memory/state': () => ({ username: 'alice', user_md: zero, memory_md: zero, scopes: [] }),
+    '/api/usage/me': () => ({
+        days: 30, since: NOW, chats: { active: 1, archived: 0, total: 1 }, messages: { sent: 2, received: 2 },
+        tokens: { input: 10, output: 5, total: 15, estimated: false, split_available: false, by_source: [] },
+        routines: { runs: 0, ok: 0, error: 0, input_tokens: 0, output_tokens: 0, avg_duration_ms: 0 },
+    }),
+    '/api/public-config': () => ({ app_info: { name: 'Elpis' }, features: { agents: true } }),
+    '/api/me-lite': () => ({ logged_in: true, id: 1, username: 'alice', is_admin: false, role: 'user', avatar: null }),
+    '/api/llm/models': () => ({
+        models: ['m1'], models_with_status: [{ id: 'm1', status: isLoaded ? 'loaded' : 'unloaded' }], server_reachable: true, status: 'ok',
+    }),
+    // As the core: the levels come from the engine, for a loaded model only.
+    '/api/llm/models/m1/effective-params': (query) => (query.get('degraded')
+        ? { model_id: 'm1', degraded: true, supports_reasoning_effort: null, reasoning_effort_values: [] }
+        : { model_id: 'm1', supports_thinking: true, supports_reasoning_effort: true, reasoning_effort_values: ['low', 'high'] }),
+    '/api/mcp/categories': () => ({ categories: [] }),
+    '/api/notifications/unread-count': () => ({ count: 0 }),
+    '/api/notifications': () => ({ items: [], unread: 0 }),
+    '/__log': () => ({ items: log }),
+    '/__reset': () => (reset(), { ok: true }),
+    '/__unload': () => ((isLoaded = false), { ok: true }),
+};
+
+function json(res, value) {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify(value));
+}
+
+function answer(req, res, url, query, body) {
+    if (url === '/api/system-events') {
+        res.setHeader('content-type', 'text/event-stream');
+        res.write(': ping\n\n');
+        return;
+    }
+    // The model: a turn done in plan mode switches the mode off, as the real server does.
+    if (url === '/api/chat-saved-stream3') {
+        log.push({ method: 'POST', url, body });
+        const id = body.chat_id || 'c1';
+        const done = plans[id] ? { plan_mode_done: true } : {};
+        plans[id] = false;
+        res.setHeader('content-type', 'application/x-ndjson');
+        const send = (event) => res.write(JSON.stringify(event) + '\n');
+        const reply = (ms) => {
+            send({ type: 'content_token', token: 'ok' });
+            setTimeout(() => res.end(JSON.stringify({ type: 'final', content: 'ok', chat_id: id, ...done }) + '\n'), ms);
+        };
+        if (isLoaded) return reply(0);
+        send({ type: 'queue_status', kind: 'loading', model: 'm1', stage: '', stages: [] });
+        setTimeout(() => {
+            isLoaded = true;
+            send({ type: 'queue_cleared' });
+            reply(4000);
+        }, 1200);
+        return;
+    }
+    if (url === '/api/jobs') {
+        const chat = query.get('chat_id');
+        return json(res, {
+            jobs: chat ? tasks.filter((j) => j.chat_id === chat) : tasks, active_total: tasks.length, wake_queue: [],
+            wake_running: [], wake_disabled: false, max_per_chat: 3, max_per_user: 5,
+        });
+    }
+    if (url.startsWith('/api/') && req.method !== 'GET') {
+        log.push({ method: req.method, url, body });
+        return json(res, write(url, body));
+    }
+    if (READS[url]) return json(res, READS[url](query));
+    if (url.startsWith('/api/')) return json(res, {});
+    if (url === '/') {
+        res.setHeader('content-type', 'text/html');
+        return res.end(applyIncludes(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    }
+    const file = path.join(ROOT, url.replace(/^\/(static\/)?/, ''));
+    if (!file.startsWith(ROOT) || !fs.existsSync(file)) return res.writeHead(404).end();
+    res.setHeader('content-type', MIME[path.extname(file)] || 'application/octet-stream');
+    res.end(fs.readFileSync(file));
 }
 
 http.createServer((req, res) => {
-    const url = req.url.split('?')[0];
-    try {
-        if (url === '/__cfg') { PUTS = []; CALLS = []; NEWS = []; PLANS = { c1: false, c9: false }; return json(res, { ok: true }); }
-        if (url === '/__puts') return json(res, { items: PUTS });
-        if (url === '/__calls') return json(res, { items: CALLS });
-        if (url === '/__news') return json(res, { items: NEWS });
-
-        // ── Le témoin : aucune commande connue ne doit arriver ici ──
-        // Le chat_id du corps est ÉCHOYÉ dans l'événement final : le front
-        // s'aligne dessus (ligne « if (data.chat_id) currentChatId… ») — un
-        // id en dur re-clobberait le chat créé du scénario « chat vierge ».
-        if (url === '/api/chat-saved-stream3') {
-            return readBody(req, (body) => {
-                CALLS.push({ url });
-                const cid = (body && body.chat_id) || 'c1';
-                // Sortie ONE-SHOT du mode plan, comme le vrai serveur : tour
-                // abouti → mode coupé en « base » + plan_mode_done au front.
-                const done = !!PLANS[cid];
-                if (done) PLANS[cid] = false;
-                res.statusCode = 200;
-                res.setHeader('content-type', 'application/x-ndjson');
-                res.write(JSON.stringify({ type: 'content_token', token: 'ok' }) + '\n');
-                res.end(JSON.stringify({ type: 'final', content: 'ok', chat_id: cid,
-                                         ...(done ? { plan_mode_done: true } : {}) }) + '\n');
-            });
-        }
-
-        // Généralisé à TOUT id (c1 chargé, c9 créé par le scénario vierge).
-        if (url.endsWith('/plan-mode') && req.method === 'PUT') {
-            return readBody(req, (body) => {
-                PUTS.push({ url, body });
-                if (typeof body.plan_mode !== 'boolean') return json(res, { detail: 'bool attendu' }, 422);
-                const cid = (url.match(/chats\/([^/]+)\/plan-mode$/) || [])[1] || 'c1';
-                PLANS[cid] = body.plan_mode;
-                json(res, { ok: true, plan_mode: PLANS[cid] });
-            });
-        }
-        if (url.endsWith('/tools') && req.method === 'PUT') {
-            return readBody(req, (body) => { PUTS.push({ url, body }); json(res, { ok: true }); });
-        }
-        if (url === '/api/chat/c1/compress' && req.method === 'POST') {
-            CALLS.push({ url });
-            return json(res, { ok: true, compressed: true, summary: 'résumé', tokens_after: 100, round: 1 });
-        }
-
-        if (url === '/api/skills') return json(res, { skills: SKILLS, count: SKILLS.length });
-        if (url === '/api/prompts' && req.method === 'GET') return json(res, { items: PROMPTS });
-        if (url === '/api/prompts/shared') return json(res, { items: SHARED });
-        if (url === '/api/saved/chats') return json(res, { items: [{ id: 'c1', title: CHAT.title, updated_at: CHAT.updated_at }] });
-        if (url === '/api/saved/chats/c1') return json(res, { ...CHAT, plan_mode: PLANS.c1 });
-        // Création : id NEUF (jamais c1) + capture du corps — c'est lui qui
-        // porte le scellement atomique de la lecture seule armée.
-        if (url === '/api/saved/chats/new' && req.method === 'POST') {
-            return readBody(req, (body) => {
-                NEWS.push(body || {});
-                PLANS.c9 = !!(body && body.plan_mode);   // scellement à la création
-                json(res, { id: 'c9' });
-            });
-        }
-        if (url === '/api/chat/c1/compression-state') return json(res, { rounds: 0, max: 2 });
-
-        if (url === '/api/settings' && req.method === 'GET') return json(res, SETTINGS);
-        if (url === '/api/settings' && req.method === 'PUT') return json(res, { ok: true });
-        if (url === '/api/memory/state') return json(res, {
-            username: 'alice',
-            user_md: { exists: false, limit: 1375, chars: 0, n_entries: 0, entries: [], entry_ids: [] },
-            memory_md: { exists: false, limit: 2200, chars: 0, n_entries: 0, entries: [], entry_ids: [] },
-            scopes: [],
-        });
-        if (url === '/api/usage/me') return json(res, {
-            days: 30, since: 1755000000,
-            chats: { active: 1, archived: 0, total: 1 },
-            messages: { sent: 2, received: 2 },
-            tokens: { input: 10, output: 5, total: 15, estimated: false, split_available: false, by_source: [] },
-            routines: { runs: 0, ok: 0, error: 0, input_tokens: 0, output_tokens: 0, avg_duration_ms: 0 },
-        });
-        if (url === '/api/public-config') return json(res, { app_info: { name: 'Elpis' }, features: {} });
-        if (url === '/api/me-lite') return json(res, { logged_in: true, id: 1, username: 'alice', is_admin: false, role: 'user', avatar: null });
-        if (url === '/api/llm/models') return json(res, { models: ['m1'], models_with_status: [{ id: 'm1', status: 'loaded' }], server_reachable: true, status: 'ok' });
-        if (url === '/api/mcp/categories') return json(res, { categories: [] });
-        if (url === '/api/notifications/unread-count') return json(res, { count: 0 });
-        if (url === '/api/notifications') return json(res, { items: [], unread: 0 });
-        if (url === '/api/system-events') {
-            res.statusCode = 200; res.setHeader('content-type', 'text/event-stream');
-            res.write(': ping\n\n'); const t = setInterval(() => { try { res.write(': ping\n\n'); } catch (_) {} }, 15000);
-            req.on('close', () => clearInterval(t)); return;
-        }
-        if (url.startsWith('/api/')) return json(res, {});
-
-        if (url === '/' || url === '/index.html') {
-            res.setHeader('content-type', 'text/html');
-            res.end(applyIncludes(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'))); return;
-        }
-        const rel = url.startsWith('/static/') ? url.slice(8) : url.slice(1);
-        const p = path.join(ROOT, rel);
-        if (!p.startsWith(ROOT)) { res.statusCode = 403; res.end(); return; }
-        res.setHeader('content-type', MIME[path.extname(p)] || 'application/octet-stream');
-        res.end(fs.readFileSync(p));
-    } catch (e) { res.statusCode = 404; res.end('nf'); }
-}).listen(PORT, '127.0.0.1', () => console.log(`slash-server sur http://127.0.0.1:${PORT}`));
+    const { pathname, searchParams } = new URL(req.url, 'http://127.0.0.1');
+    let raw = '';
+    req.on('data', (c) => (raw += c));
+    req.on('end', () => answer(req, res, pathname, searchParams, raw.startsWith('{') ? JSON.parse(raw) : {}));
+}).listen(PORT, '127.0.0.1', () => console.log(`slash-server on http://127.0.0.1:${PORT}`));

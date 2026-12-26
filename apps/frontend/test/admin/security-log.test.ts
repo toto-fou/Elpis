@@ -517,9 +517,31 @@ describe("vérification", () => {
       status: "non_verifie",
       unsigned: 2,
       key_available: false,
-      reasons: [{ kind: "fin_ancienne", host: null, service: null, last_ts: null, text: "Fin ancienne." }],
+      reasons: [
+        {
+          kind: "fin_ancienne",
+          host: "poste-1",
+          service: null,
+          last_ts: 1_790_000_000,
+          day: null,
+          text: "x",
+        },
+        {
+          kind: "fin_incertaine",
+          host: "poste-1",
+          service: "core",
+          last_ts: 1_790_000_000,
+          day: null,
+          text: "x",
+        },
+        { kind: "purge_sans_borne", host: null, service: null, last_ts: null, day: "2026-01-02", text: "x" },
+      ],
     });
-    expect(unverifiedReasons(nv)).toHaveLength(3);
+    const reasons = unverifiedReasons(nv);
+    expect(reasons).toHaveLength(5);
+    expect(reasons[2]).toMatch(/^dernière ligne de poste-1 le \d/);
+    expect(reasons[3]).toMatch(/^poste-1\/core silencieux depuis le \d.*, sans ligne de fin$/);
+    expect(reasons[4]).toMatch(/^début du journal \(.*2026\) non vérifiable/);
   });
 });
 

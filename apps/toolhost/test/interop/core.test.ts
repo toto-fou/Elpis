@@ -207,8 +207,7 @@ describe("core TS → hôte TS", () => {
     expect([refus.status, await refus.json()]).toEqual([
       403,
       {
-        detail:
-          'Votre profil réseau est imposé par l\'administrateur ("isolated") et ne peut pas être changé ici.',
+        detail: 'Your network profile is set by the administrator ("isolated") and cannot be changed here.',
       },
     ]);
     const verrouille = (await (

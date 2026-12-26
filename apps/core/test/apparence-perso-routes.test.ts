@@ -123,7 +123,7 @@ describe("habillages personnels : routes", () => {
     });
     expect(r.statusCode).toBe(400);
     expect((r.json() as { detail: { ok: boolean; erreurs: string[] } }).detail.erreurs.join()).toContain(
-      "Contraste",
+      "Contrast",
     );
     const inj = await core.app.inject({
       method: "POST",

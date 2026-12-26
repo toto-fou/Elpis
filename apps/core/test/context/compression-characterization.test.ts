@@ -1120,7 +1120,7 @@ const EXPECTED: Record<string, unknown> = {
   reply: [
     [["normal"], 'compressed=true ¦ {"prompt_tokens":9}'],
     [["no usage", "usage null", "usage list"], "compressed=true ¦ {}"],
-    [["not an object"], "llm_error: summariser reply: the body is not an object ¦ "],
+    [["not an object"], "llm_error: summarizer reply: the body is not an object ¦ "],
     [["choices=absent", "choices=null", "choices=NaN", "choices=[]"], "summary_too_short ¦ null"],
     [
       [
@@ -1136,11 +1136,11 @@ const EXPECTED: Record<string, unknown> = {
         "choices={}",
         'choices={"a": 1}',
       ],
-      "llm_error: summariser reply: the choices are not a list ¦ ",
+      "llm_error: summarizer reply: the choices are not a list ¦ ",
     ],
     [
       ['choices=["c1"]', "choice not an object"],
-      "llm_error: summariser reply: the choice is not an object ¦ ",
+      "llm_error: summarizer reply: the choice is not an object ¦ ",
     ],
     [
       [
@@ -1172,7 +1172,7 @@ const EXPECTED: Record<string, unknown> = {
         "message=[]",
         'message=["c1"]',
       ],
-      "llm_error: summariser reply: the message is not an object ¦ ",
+      "llm_error: summarizer reply: the message is not an object ¦ ",
     ],
     [
       [
@@ -1188,7 +1188,7 @@ const EXPECTED: Record<string, unknown> = {
         'content={"a": 1}',
         "content parts",
       ],
-      "llm_error: summariser reply: the content is not text ¦ ",
+      "llm_error: summarizer reply: the content is not text ¦ ",
     ],
   ],
 };

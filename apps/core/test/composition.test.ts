@@ -117,6 +117,7 @@ const ROUTES_B133A: readonly string[] = [
 /** Routes de B1-33a réservées au personnel (administrateur ou modérateur). */
 const ROUTES_B133A_STAFF: readonly string[] = [
   "GET /api/admin/compression-config",
+  "GET /api/admin/help",
   "GET /api/admin/overview",
   "GET /api/admin/restart-status",
   "GET /api/admin/logs/recent",
@@ -198,7 +199,7 @@ describe("composition du core", () => {
       url: "/api/test/ecrire",
       headers: { cookie, origin: "http://ailleurs", host: "localhost" },
     });
-    expect([csrf.statusCode, csrf.json()]).toEqual([403, { detail: "Requête cross-site refusée." }]);
+    expect([csrf.statusCode, csrf.json()]).toEqual([403, { detail: "Cross-site request refused." }]);
     expect(app.elpis.routes.some((m) => m.chemin === "/api/test/moi" && m.acces === "session")).toBe(true);
     await app.close();
   });
@@ -680,7 +681,7 @@ describe("nettoyage des navigateurs des sous-agents au démarrage", () => {
     brancherNettoyageNavigateursEnfants(cycle, journalMuet, {});
     expect(appels).toEqual([
       {
-        nom: "sessions de navigateur des sous-agents du process précédent",
+        nom: "browser sessions of subagents of the previous process",
         options: { modes: ["main"], arrierePlan: true },
       },
     ]);

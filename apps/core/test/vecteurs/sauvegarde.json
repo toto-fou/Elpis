@@ -1107,7 +1107,7 @@
  },
  "sauvegardes": {
   "full": {
-   "nom": "backup_complet_1800000000_incomplet.zip",
+   "nom": "backup_full_1800000000_incomplete.zip",
    "mode": 384,
    "membres": [
     {
@@ -1372,17 +1372,17 @@
    ],
    "textes": {
     "backup-warnings.txt": [
-     "Fichiers ignorés (illisibles depuis l'hôte) :",
+     "Skipped files (unreadable from the host):",
      "",
      "<R>/sb/alice/fifo — SandboxPathError: symlink or special file refused: \"fifo\"",
      "<R>/sb/alice/illisible — EACCES: permission denied, open '/proc/self/fd/N'",
      "<R>/sb/alice/lien — SandboxPathError: symlink or special file refused: \"lien\"",
-     "<R>/sb/bob/work — compte inconnu : /work non sauvegardé",
-     "<R>/user_db/fifo — fichier spécial ou lien mort",
+     "<R>/sb/bob/work — unknown account: /work not backed up",
+     "<R>/user_db/fifo — special file or dead link",
      "<R>/user_db/illisible — EACCES: permission denied, open '<R>/user_db/illisible'",
-     "<R>/user_db/lien-fichier — lien symbolique, non suivi",
-     "<R>/user_db/lien-mort — fichier spécial ou lien mort",
-     "sandboxes/alice/work — agent_unavailable: agent de sandbox indisponible : /work non sauvegardé"
+     "<R>/user_db/lien-fichier — symbolic link, not followed",
+     "<R>/user_db/lien-mort — special file or dead link",
+     "sandboxes/alice/work — agent_unavailable: sandbox agent unavailable: /work not backed up"
     ]
    },
    "base": {
@@ -1410,7 +1410,7 @@
    ]
   },
   "db": {
-   "nom": "backup_db_1800000000_incomplet.zip",
+   "nom": "backup_db_1800000000_incomplete.zip",
    "mode": 384,
    "membres": [
     {
@@ -1542,12 +1542,12 @@
    ],
    "textes": {
     "backup-warnings.txt": [
-     "Fichiers ignorés (illisibles depuis l'hôte) :",
+     "Skipped files (unreadable from the host):",
      "",
-     "<R>/user_db/fifo — fichier spécial ou lien mort",
+     "<R>/user_db/fifo — special file or dead link",
      "<R>/user_db/illisible — EACCES: permission denied, open '<R>/user_db/illisible'",
-     "<R>/user_db/lien-fichier — lien symbolique, non suivi",
-     "<R>/user_db/lien-mort — fichier spécial ou lien mort"
+     "<R>/user_db/lien-fichier — symbolic link, not followed",
+     "<R>/user_db/lien-mort — special file or dead link"
     ]
    },
    "base": {
@@ -1575,7 +1575,7 @@
    ]
   },
   "sandboxes": {
-   "nom": "backup_sandboxes_1800000000_incomplet.zip",
+   "nom": "backup_sandboxes_1800000000_incomplete.zip",
    "mode": 384,
    "membres": [
     {
@@ -1695,13 +1695,13 @@
    ],
    "textes": {
     "backup-warnings.txt": [
-     "Fichiers ignorés (illisibles depuis l'hôte) :",
+     "Skipped files (unreadable from the host):",
      "",
      "<R>/sb/alice/fifo — SandboxPathError: symlink or special file refused: \"fifo\"",
      "<R>/sb/alice/illisible — EACCES: permission denied, open '/proc/self/fd/N'",
      "<R>/sb/alice/lien — SandboxPathError: symlink or special file refused: \"lien\"",
-     "<R>/sb/bob/work — compte inconnu : /work non sauvegardé",
-     "sandboxes/alice/work — agent_unavailable: agent de sandbox indisponible : /work non sauvegardé"
+     "<R>/sb/bob/work — unknown account: /work not backed up",
+     "sandboxes/alice/work — agent_unavailable: sandbox agent unavailable: /work not backed up"
     ]
    },
    "base": null,
@@ -1734,13 +1734,13 @@
     "user_skills/k/SKILL.md"
    ],
    "errors": [
-    "user_db/../evil: chemin hors du dossier cible",
+    "user_db/../evil: path outside the target folder",
     "user_db/secret.key/x: EEXIST: file already exists, mkdir '<R>/user_db/secret.key'",
-    "sandboxes/bob/work/w.txt: compte inconnu, /work non restauré",
-    "sandboxes/../x: nom non canonique, ignoré",
+    "sandboxes/bob/work/w.txt: unknown account, /work not restored",
+    "sandboxes/../x: non-canonical name, ignored",
     "sandboxes/alice/vers-bob/z.txt: symlink or non-directory on the path: \"alice/vers-bob\"",
     "sandboxes/alice/work/w.txt: agent_unavailable",
-    "mcp_custom_servers/: 2 fichier(s) non restaurés (les serveurs MCP déposés n'existent plus dans Elpis)"
+    "mcp_custom_servers/: 2 file(s) not restored (uploaded MCP servers no longer exist in Elpis)"
    ],
    "remplacee": true,
    "tables": [
@@ -2677,7 +2677,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "scope invalide"
+    "detail": "invalid scope"
    },
    "faux": [],
    "depot": [],
@@ -2690,7 +2690,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "scope invalide"
+    "detail": "invalid scope"
    },
    "faux": [],
    "depot": [],
@@ -2701,7 +2701,7 @@
    "statut": 200,
    "entetes": {
     "content-type": "application/zip",
-    "content-disposition": "attachment; filename=\"backup_sandboxes_<ts>_incomplet.zip\"",
+    "content-disposition": "attachment; filename=\"backup_sandboxes_<ts>_incomplete.zip\"",
     "x-backup-incomplete": "1"
    },
    "corps": {
@@ -2735,7 +2735,7 @@
         "body",
         "file"
        ],
-       "msg": "champ requis",
+       "msg": "field required",
        "input": null
       }
      ]
@@ -2748,7 +2748,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "scope invalide"
+    "detail": "invalid scope"
    },
    "faux": [],
    "depot": [],
@@ -2761,7 +2761,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "Fichier vide"
+    "detail": "Empty file"
    },
    "faux": [],
    "depot": [],
@@ -2774,7 +2774,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "Fichier ZIP invalide"
+    "detail": "Invalid ZIP file"
    },
    "faux": [],
    "depot": [],
@@ -2787,7 +2787,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "Fichier trop volumineux (plafond : 0 Mo)."
+    "detail": "File too large (cap: 0 MB)."
    },
    "faux": [],
    "depot": [],
@@ -2800,7 +2800,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "Fichier ZIP invalide"
+    "detail": "Invalid ZIP file"
    },
    "faux": [],
    "depot": [],
@@ -2886,7 +2886,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "Hôte invalide (caractères autorisés : lettres, chiffres, . _ -)"
+    "detail": "Invalid host (allowed characters: letters, digits, . _ -)"
    },
    "faux": [],
    "depot": [],
@@ -2943,7 +2943,7 @@
        "loc": [
         "body"
        ],
-       "msg": "type invalide (objet attendu)",
+       "msg": "invalid type (object expected)",
        "input": null
       }
      ]
@@ -2992,7 +2992,7 @@
    "premiere": [
     400,
     {
-     "detail": "Corps JSON invalide."
+     "detail": "Invalid JSON body."
     }
    ]
   },
@@ -3002,7 +3002,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "Clé privée invalide (format PEM/OpenSSH attendu)"
+    "detail": "Invalid private key (PEM/OpenSSH format expected)"
    },
    "faux": [],
    "depot": [],
@@ -3019,7 +3019,7 @@
        "loc": [
         "body"
        ],
-       "msg": "type invalide (objet attendu)",
+       "msg": "invalid type (object expected)",
        "input": null
       }
      ]
@@ -3056,7 +3056,7 @@
         "body",
         "password"
        ],
-       "msg": "type invalide (texte attendu)",
+       "msg": "invalid type (text expected)",
        "input": null
       }
      ]
@@ -3069,7 +3069,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "Le mot de passe ne peut pas contenir de saut de ligne"
+    "detail": "The password cannot contain a line break"
    },
    "faux": [],
    "depot": [],
@@ -3087,7 +3087,7 @@
     "content-type": "application/json"
    },
    "corps": {
-    "detail": "Mot de passe invalide"
+    "detail": "Invalid password"
    },
    "faux": [],
    "depot": [],
@@ -3148,7 +3148,7 @@
    },
    "corps": {
     "ok": false,
-    "error": "Hôte invalide (caractères autorisés : lettres, chiffres, . _ -)"
+    "error": "Invalid host (allowed characters: letters, digits, . _ -)"
    },
    "faux": [],
    "depot": [],
@@ -3171,7 +3171,7 @@
    },
    "corps": {
     "ok": false,
-    "error": "Hôte invalide (caractères autorisés : lettres, chiffres, . _ -)"
+    "error": "Invalid host (allowed characters: letters, digits, . _ -)"
    },
    "faux": [],
    "depot": [],
@@ -3243,7 +3243,7 @@
    },
    "corps": {
     "ok": false,
-    "error": "Dossier introuvable (monté ?)"
+    "error": "Folder not found (mounted?)"
    },
    "faux": [],
    "depot": [],
@@ -3266,7 +3266,7 @@
    },
    "corps": {
     "ok": false,
-    "error": "Dossier de destination indisponible"
+    "error": "Destination folder unavailable"
    },
    "faux": [],
    "depot": [],
@@ -3309,7 +3309,7 @@
       "at": 1800000000,
       "ok": false,
       "filename": "",
-      "error": "Dossier de destination indisponible",
+      "error": "Destination folder unavailable",
       "trigger": "manual",
       "incomplete": false,
       "ok_at": 0
@@ -3388,7 +3388,7 @@
    },
    "corps": {
     "ok": false,
-    "error": "Scope invalide"
+    "error": "Invalid scope"
    },
    "faux": [],
    "depot": [
@@ -3410,7 +3410,7 @@
    "premiere": [
     400,
     {
-     "detail": "Corps JSON invalide."
+     "detail": "Invalid JSON body."
     }
    ],
    "statut": 200,
@@ -3419,13 +3419,13 @@
    },
    "corps": {
     "ok": false,
-    "error": "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive",
-    "filename": "backup_complet_<ts>_incomplet.zip",
+    "error": "Incomplete backup: some data could not be read, see backup-warnings.txt in the archive",
+    "filename": "backup_full_<ts>_incomplete.zip",
     "incomplete": true
    },
    "faux": [],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip"
    ],
    "fichiers": {
@@ -3447,15 +3447,15 @@
    },
    "corps": {
     "ok": false,
-    "error": "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive",
-    "filename": "backup_sandboxes_<ts>_incomplet.zip",
+    "error": "Incomplete backup: some data could not be read, see backup-warnings.txt in the archive",
+    "filename": "backup_sandboxes_<ts>_incomplete.zip",
     "incomplete": true
    },
    "faux": [],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3496,8 +3496,8 @@
      "ok": false,
      "ok_at": 1800000000,
      "trigger": "manual",
-     "filename": "backup_sandboxes_<ts>_incomplet.zip",
-     "error": "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive"
+     "filename": "backup_sandboxes_<ts>_incomplete.zip",
+     "error": "Incomplete backup: some data could not be read, see backup-warnings.txt in the archive"
     },
     "key_present": true,
     "password_present": true,
@@ -3505,9 +3505,9 @@
    },
    "faux": [],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3547,8 +3547,8 @@
      "last_send": {
       "at": 1800000000,
       "ok": false,
-      "filename": "backup_sandboxes_<ts>_incomplet.zip",
-      "error": "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive",
+      "filename": "backup_sandboxes_<ts>_incomplete.zip",
+      "error": "Incomplete backup: some data could not be read, see backup-warnings.txt in the archive",
       "trigger": "manual",
       "incomplete": true,
       "ok_at": 1800000000
@@ -3559,9 +3559,9 @@
    },
    "faux": [],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3588,9 +3588,9 @@
     "rsync --timeout=20 -e ssh -p 2200 -o StrictHostKeyChecking=no -o UserKnownHostsFile=<R>/user_db/.backup_known_hosts -o ConnectTimeout=10 -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o LogLevel=ERROR --list-only -- u@h:/srv/b/ pass=s3cret force=force"
    ],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3618,9 +3618,9 @@
     "rsync --timeout=300 -e ssh -p 2200 -o StrictHostKeyChecking=no -o UserKnownHostsFile=<R>/user_db/.backup_known_hosts -o ConnectTimeout=10 -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o LogLevel=ERROR -t -- <zip> u@h:/srv/b/backup_sandboxes_<ts>.zip pass=s3cret force=force"
    ],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3672,9 +3672,9 @@
    },
    "faux": [],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3695,15 +3695,15 @@
    },
    "corps": {
     "ok": false,
-    "error": "Identifiants refusés (utilisateur ou mot de passe)."
+    "error": "Credentials refused (user or password)."
    },
    "faux": [
     "rsync --timeout=20 -e ssh -p 22 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=<R>/user_db/.backup_known_hosts -o ConnectTimeout=10 -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o LogLevel=ERROR --list-only -- refus@h:/srv/b/ pass=s3cret force=force"
    ],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3728,9 +3728,9 @@
    },
    "faux": [],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3747,13 +3747,13 @@
    },
    "corps": {
     "ok": false,
-    "error": "Mot de passe absent — enregistrez-le d'abord."
+    "error": "Password missing — save it first."
    },
    "faux": [],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3801,9 +3801,9 @@
    },
    "faux": [],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3826,9 +3826,9 @@
     "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=<R>/user_db/.backup_known_hosts -o ConnectTimeout=10 -o PreferredAuthentications=publickey -o IdentitiesOnly=yes -i <R>/user_db/.backup_ssh_key -p 22 u@absent test -d /srv && test -w /srv"
    ],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3852,9 +3852,9 @@
     "scp -q -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=<R>/user_db/.backup_known_hosts -o ConnectTimeout=10 -o PreferredAuthentications=publickey -o IdentitiesOnly=yes -i <R>/user_db/.backup_ssh_key -P 22 <zip> u@absent:/srv/backup_sandboxes_<ts>.zip"
    ],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3900,9 +3900,9 @@
    },
    "faux": [],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3922,15 +3922,15 @@
     "scope": "full",
     "restored": 1,
     "errors": [
-     "mcp_custom_servers/: 1 fichier(s) non restaurés (les serveurs MCP déposés n'existent plus dans Elpis)"
+     "mcp_custom_servers/: 1 file(s) not restored (uploaded MCP servers no longer exist in Elpis)"
     ],
     "restart_required": false
    },
    "faux": [],
    "depot": [
-    "backup_complet_<ts>_incomplet.zip",
+    "backup_full_<ts>_incomplete.zip",
     "backup_sandboxes_<ts>.zip",
-    "backup_sandboxes_<ts>_incomplet.zip"
+    "backup_sandboxes_<ts>_incomplete.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -4189,23 +4189,23 @@
  "validations": [
   [
    false,
-   "Connecteur invalide"
+   "Invalid connector"
   ],
   [
    false,
-   "Scope invalide"
+   "Invalid scope"
   ],
   [
    false,
-   "Hôte invalide (caractères autorisés : lettres, chiffres, . _ -)"
+   "Invalid host (allowed characters: letters, digits, . _ -)"
   ],
   [
    false,
-   "Utilisateur invalide"
+   "Invalid user"
   ],
   [
    false,
-   "Chemin distant invalide (pas d'espace ni de métacaractère)"
+   "Invalid remote path (no space or metacharacter)"
   ],
   [
    true,
@@ -4213,19 +4213,19 @@
   ],
   [
    false,
-   "Chemin known_hosts invalide"
+   "Invalid known_hosts path"
   ],
   [
    false,
-   "Adresse invalide (caractères autorisés : lettres, chiffres, . _ -)"
+   "Invalid address (allowed characters: letters, digits, . _ -)"
   ],
   [
    false,
-   "Utilisateur invalide"
+   "Invalid user"
   ],
   [
    false,
-   "Chemin cible invalide (pas d'espace ni de métacaractère)"
+   "Invalid target path (no space or metacharacter)"
   ],
   [
    true,
@@ -4233,11 +4233,11 @@
   ],
   [
    false,
-   "Dossier de destination invalide"
+   "Invalid destination folder"
   ],
   [
    false,
-   "Dossier de destination invalide"
+   "Invalid destination folder"
   ],
   [
    true,
@@ -4255,12 +4255,12 @@
  ],
  "erreurs_ssh": [
   "",
-  "Identifiants refusés (utilisateur ou mot de passe).",
-  "Connexion refusée : aucun serveur SSH sur ce port.",
-  "Serveur injoignable (adresse ou réseau).",
-  "L'empreinte du serveur a changé (known_hosts) : connexion refusée.",
-  "Dossier cible introuvable sur le serveur.",
-  "rsync absent sur le serveur distant.",
+  "Credentials refused (user or password).",
+  "Connection refused: no SSH server on this port.",
+  "Server unreachable (address or network).",
+  "The server's fingerprint changed (known_hosts): connection refused.",
+  "Target folder not found on the server.",
+  "rsync missing on the remote server.",
   "autre chose"
  ],
  "argv": [

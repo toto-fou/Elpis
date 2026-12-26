@@ -49,7 +49,7 @@ def _state(mode="install"):
 def test_installation_neuve_ecoute_locale(repo):
     ctx, st = _state()
     assert st["listen"] == "local"
-    acces = next(p for p in W.build_pages(ctx) if p.key == "acces")
+    acces = next(p for p in W.build_pages(ctx) if p.key == "access")
     field = next(f for f in acces.fields if f.key == "listen")
     assert field.visible(st)
     st["https"] = "local"
@@ -74,8 +74,8 @@ def test_transmis_a_configure_et_resume(repo):
     st.update({"db_mode": "sqlite", "https": "off", "listen": "local"})
     argv = W.build_outputs(st, "install", False)["configure"]["argv"]
     assert argv[argv.index("--listen") + 1] == "local"
-    rows = dict(next(r for t, r in W.summary(st, ctx) if t == "Accès"))
-    assert rows["Écoute"].startswith("ce serveur seulement")
+    rows = dict(next(r for t, r in W.summary(st, ctx) if t == "Access"))
+    assert rows["Listening"].startswith("this server only")
     st["https"] = "local"
     assert "--listen" not in W.build_outputs(st, "install", False)["configure"]["argv"]
 

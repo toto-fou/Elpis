@@ -43,8 +43,8 @@ def depot(tmp_path):
     r = tmp_path / "elpis"
     for d in ("deploy/node", "logs/audit", "user_db/run", "apps/core/dist"):
         (r / d).mkdir(parents=True)
-    for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/prerequis-apt.sh",
-              "deploy/prerequis-apt.txt", "deploy/droits.py"):
+    for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/apt-prerequisites.sh",
+              "deploy/apt-prerequisites.txt", "deploy/droits.py"):
         shutil.copy2(REPO / f, r / f)
     (r / "apps/core/dist/exploitation.mjs").write_text(TALON_CORE, encoding="utf-8")
     (tmp_path / "sys").mkdir()
@@ -77,7 +77,7 @@ def _cle(depot: Path) -> Path:
 def test_premier_passage_cle_creee_0440_en_base64(depot):
     r = _elpis(depot, "vault", "setup")
     assert r.returncode == 0, r.stderr
-    assert "Clé du coffre en place" in r.stdout
+    assert "Vault key in place" in r.stdout
     assert {p: _mode(_sys(depot) / p) for p in ("etc/elpis", "etc/elpis/vault.key")} == {
         "etc/elpis": "750", "etc/elpis/vault.key": "440"}
     texte = _cle(depot).read_text(encoding="ascii")
@@ -92,7 +92,7 @@ def test_second_passage_garde_la_cle_et_reapplique_les_droits(depot):
     _cle(depot).chmod(0o600)
     r = _elpis(depot, "vault", "setup")
     assert r.returncode == 0, r.stderr
-    assert "déjà en place, gardée" in r.stdout
+    assert "Vault key already in place, kept" in r.stdout
     assert _cle(depot).read_text(encoding="ascii") == avant
     assert _mode(_cle(depot)) == "440"
 
@@ -102,14 +102,14 @@ def test_cle_vide_remplacee_cle_invalide_ou_degeneree_refusee_intacte(depot):
     _cle(depot).write_text("", encoding="ascii")
     assert _elpis(depot, "vault", "setup").returncode == 0
     assert len(base64.b64decode(_cle(depot).read_text(encoding="ascii"))) == 32
-    for contenu, motif in (("pas une clé\n", "base64 canonique"),
-                           (base64.b64encode(bytes(32)).decode() + "\n", "dégénérée"),
-                           (base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("=") + "\n", "base64 canonique")):
+    for contenu, motif in (("pas une clé\n", "canonical base64"),
+                           (base64.b64encode(bytes(32)).decode() + "\n", "degenerate"),
+                           (base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("=") + "\n", "canonical base64")):
         _cle(depot).chmod(0o600)
         _cle(depot).write_text(contenu, encoding="utf-8")
         r = _elpis(depot, "vault", "setup")
         assert r.returncode != 0, contenu
-        assert "clé du coffre invalide" in r.stderr and motif in r.stderr, r.stderr
+        assert "invalid vault key" in r.stderr and motif in r.stderr, r.stderr
         assert _cle(depot).read_text(encoding="utf-8") == contenu
 
 
@@ -126,7 +126,7 @@ def test_cle_hexadecimale_acceptee(depot):
 def test_sans_core_construit_refus_clair(depot):
     (depot / "apps/core/dist/exploitation.mjs").unlink()
     r = _elpis(depot, "vault", "setup")
-    assert r.returncode != 0 and "Core non construit" in r.stderr
+    assert r.returncode != 0 and "Core not built" in r.stderr
     assert not _cle(depot).exists()
 
 
@@ -138,7 +138,7 @@ def test_cle_en_lien_refusee_sans_toucher_la_cible(depot, tmp_path):
     _cle(depot).symlink_to(cible)
     r = _elpis(depot, "vault", "setup")
     assert r.returncode != 0
-    assert "vault.key : lien symbolique" in r.stderr
+    assert "vault.key: symbolic link" in r.stderr
     assert _mode(cible) == "600" and cible.read_text(encoding="utf-8") == "x" * 44
 
 
@@ -156,25 +156,25 @@ def test_compte_divergent_des_unites_refuse(depot):
     (d / "elpis-main.service").write_text(f"[Service]\nUser={AUTRE}\n", encoding="utf-8")
     r = _elpis(depot, "vault", "setup")
     assert r.returncode != 0
-    assert f"Les services tournent sous {AUTRE}" in r.stderr
+    assert f"The services run under {AUTRE}" in r.stderr
     assert not _cle(depot).exists()
 
 
 def test_audit_setup_inchange_apres_factorisation_du_compte(depot):
     r = _elpis(depot, "audit", "setup")
     assert r.returncode == 0, r.stderr
-    assert f"Journal de sécurité en place (compte {MOI})." in r.stdout
+    assert f"Security log in place (account {MOI})." in r.stdout
     assert _mode(_sys(depot) / "etc/elpis/audit.key") == "440"
 
 
 def test_aide_et_usages(depot):
     aide = _elpis(depot, "help")
-    assert "sudo ./elpis vault setup" in aide.stdout and "./elpis secret ls [--user COMPTE]" in aide.stdout
+    assert "sudo ./elpis vault setup" in aide.stdout and "./elpis secret ls [--user ACCOUNT]" in aide.stdout
     assert "./elpis audit verify" in aide.stdout
-    for args, attendu in ((("vault",), "Usage : sudo ./elpis vault setup"),
-                          (("vault", "setup", "x"), "Usage : sudo ./elpis vault setup"),
-                          (("secret",), "Usage : ./elpis secret ls"),
-                          (("secret", "rm"), "Usage : ./elpis secret ls")):
+    for args, attendu in ((("vault",), "Usage: sudo ./elpis vault setup"),
+                          (("vault", "setup", "x"), "Usage: sudo ./elpis vault setup"),
+                          (("secret",), "Usage: ./elpis secret ls [--user ACCOUNT]"),
+                          (("secret", "rm"), "Usage: ./elpis secret ls [--user ACCOUNT]")):
         r = _elpis(depot, *args)
         assert r.returncode != 0 and attendu in r.stderr, (args, r.stderr)
 
@@ -194,7 +194,7 @@ def _bash(depot: Path, fonctions: str, corps: str, **env: str) -> subprocess.Com
     tete = f"""set -uo pipefail
 info() {{ printf '[elpis] %s\\n' "$*"; }}; ok() {{ printf '[ ok  ] %s\\n' "$*"; }}
 warn() {{ printf '[warn ] %s\\n' "$*" >&2; }}; die() {{ printf '[err  ] %s\\n' "$*" >&2; exit 1; }}
-SYS_PREFIXE="$ELPIS_PREFIXE_SYSTEME"; UNIT_PREFIX=elpis
+SYS_PREFIX="$ELPIS_PREFIXE_SYSTEME"; UNIT_PREFIX=elpis
 ROOT={depot}; DATA_DIR="$ROOT"; RUN_DIR="$ROOT/user_db/run"; LOG_DIR="$ROOT/logs"
 """
     return subprocess.run(["bash", "-c", tete + fonctions + "\n" + corps], env=_env(depot, **env),
@@ -205,12 +205,12 @@ def _doctor(depot: Path, talon_core: str) -> subprocess.CompletedProcess:
     tete = f"""set -uo pipefail
 info() {{ printf '[elpis] %s\\n' "$*"; }}; ok() {{ printf '[ ok  ] %s\\n' "$*"; }}
 warn() {{ printf '[warn ] %s\\n' "$*" >&2; }}; die() {{ printf '[err  ] %s\\n' "$*" >&2; exit 1; }}
-SYS_PREFIXE="$ELPIS_PREFIXE_SYSTEME"; VAULT_KEY_SYS="$SYS_PREFIXE/etc/elpis/vault.key"; UNIT_PREFIX=elpis
+SYS_PREFIX="$ELPIS_PREFIXE_SYSTEME"; VAULT_KEY_SYS="$SYS_PREFIX/etc/elpis/vault.key"; UNIT_PREFIX=elpis
 ROOT={depot}; CORE_DIST="$ROOT/apps/core/dist"
-compte_services() {{ :; }}; mode_installe() {{ :; }}; groupe_propre() {{ return 0; }}; compte_lit() {{ return 0; }}
+service_accounts() {{ :; }}; installed_mode() {{ :; }}; group_exclusive() {{ return 0; }}; account_can_read() {{ return 0; }}
 vault_core() {{ {talon_core}; }}
 """
-    return subprocess.run(["bash", "-c", tete + _fonctions("doctor_coffre", "lignes_doctor") + '\nbad=0; doctor_coffre; echo "bad=$bad"'],
+    return subprocess.run(["bash", "-c", tete + _fonctions("doctor_vault", "doctor_lines") + '\nbad=0; doctor_vault; echo "bad=$bad"'],
                           env=_env(depot), capture_output=True, text=True, timeout=60, cwd=str(depot),
                           stdin=subprocess.DEVNULL)
 
@@ -218,20 +218,20 @@ vault_core() {{ {talon_core}; }}
 def test_doctor_lit_les_lignes_du_core_et_compte_les_avertissements(depot):
     (depot / "apps/core/dist/exploitation.mjs").write_text("", encoding="utf-8")
     (depot / "config.json").write_text("{}", encoding="utf-8")
-    r = _doctor(depot, "printf 'ok\\tcoffre (Secrets) : clé x (kid 12345678)\\nwarn\\tcoffre (Secrets) : 2 secret(s)\\n'")
-    assert "[ ok  ] coffre (Secrets) : clé x (kid 12345678)" in r.stdout
-    assert "[warn ] coffre (Secrets) : 2 secret(s)" in r.stderr
+    r = _doctor(depot, "printf 'ok\\tSecrets vault: key x (kid 12345678)\\nwarn\\tSecrets vault: 2 secret(s)\\n'")
+    assert "[ ok  ] Secrets vault: key x (kid 12345678)" in r.stdout
+    assert "[warn ] Secrets vault: 2 secret(s)" in r.stderr
     assert "bad=1" in r.stdout
     (_sys(depot) / "etc/elpis").mkdir(parents=True)
     _cle(depot).write_text(base64.b64encode(os.urandom(32)).decode() + "\n", encoding="ascii")
     _cle(depot).chmod(0o644)
     r = _doctor(depot, ":")
-    assert "attendu 440 root" in r.stderr and "bad=1" in r.stdout
+    assert "expected 440 root" in r.stderr and "bad=1" in r.stdout
 
 
 def test_doctor_sans_core_non_verifie(depot):
     r = _doctor(depot, "echo 'ne doit pas être appelé'")
-    assert "non vérifié (core non construit" in r.stdout and "bad=0" in r.stdout
+    assert "not verified (core not built or config" in r.stdout and "bad=0" in r.stdout
 
 
 def _lignes(tmp_path: Path, corps: str) -> subprocess.CompletedProcess:
@@ -242,8 +242,8 @@ diag() {{ {corps}; }}
 """
     tmp = tmp_path / "tmp"
     tmp.mkdir(exist_ok=True)
-    r = subprocess.run(["bash", "-c", tete + _fonctions("lignes_doctor")
-                        + '\nbad=0; lignes_doctor "SSO OpenID Connect" diag; echo "bad=$bad"'],
+    r = subprocess.run(["bash", "-c", tete + _fonctions("doctor_lines")
+                        + '\nbad=0; doctor_lines "OpenID Connect SSO" diag; echo "bad=$bad"'],
                        env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8", "TMPDIR": str(tmp)},
                        capture_output=True, text=True, errors="replace", timeout=30, cwd=str(tmp_path),
                        stdin=subprocess.DEVNULL)
@@ -253,62 +253,62 @@ diag() {{ {corps}; }}
 
 def test_doctor_journal_du_core_n_est_pas_un_controle(tmp_path):
     # Avertissement de journal du core sur stderr (clé de repli du coffre) : le contrôle reste vert.
-    r = _lignes(tmp_path, "printf 'ok\\tSSO OpenID Connect : keycloak\\n'; "
+    r = _lignes(tmp_path, "printf 'ok\\tOpenID Connect SSO: keycloak\\n'; "
                           "echo 'WARNING [coffre] coffre : clé de repli /x en usage' >&2")
-    assert "[ ok  ] SSO OpenID Connect : keycloak" in r.stdout
-    assert "NON" not in r.stdout + r.stderr and "bad=0" in r.stdout
-    r = _lignes(tmp_path, "printf 'ok\\tSSO OpenID Connect : sans fin de ligne'")
-    assert "[ ok  ] SSO OpenID Connect : sans fin de ligne" in r.stdout and "bad=0" in r.stdout
+    assert "[ ok  ] OpenID Connect SSO: keycloak" in r.stdout
+    assert "NO (" not in r.stdout + r.stderr and "bad=0" in r.stdout
+    r = _lignes(tmp_path, "printf 'ok\\tOpenID Connect SSO: sans fin de ligne'")
+    assert "[ ok  ] OpenID Connect SSO: sans fin de ligne" in r.stdout and "bad=0" in r.stdout
 
 
 def test_doctor_alerte_critique_du_journal_comptee(tmp_path):
     # Secret de session faible : seule alerte du journal qui reste un défaut, même si la commande réussit.
-    r = _lignes(tmp_path, "printf 'ok\\tSSO OpenID Connect : keycloak\\n'; "
-                          "printf '\\n[CRITICAL] Elpis SESSION_SECRET FAIBLE/PAR DÉFAUT (len=8)\\n\\n' >&2")
-    assert "NON ([CRITICAL] Elpis SESSION_SECRET FAIBLE/PAR DÉFAUT (len=8))" in r.stderr and "bad=1" in r.stdout
+    r = _lignes(tmp_path, "printf 'ok\\tOpenID Connect SSO: keycloak\\n'; "
+                          "printf '\\n[CRITICAL] Elpis SESSION_SECRET WEAK/DEFAULT (len=8)\\n\\n' >&2")
+    assert "NO ([CRITICAL] Elpis SESSION_SECRET WEAK/DEFAULT (len=8))" in r.stderr and "bad=1" in r.stdout
     # Secret éphémère du seul processus du doctor (compte qui ne lit pas user_db) : rien à corriger côté service.
-    r = _lignes(tmp_path, "printf 'ok\\tSSO OpenID Connect : keycloak\\n'; "
-                          "printf '\\n[CRITICAL] Elpis SESSION_SECRET est ÉPHÉMÈRE\\n' >&2")
-    assert "NON" not in r.stderr and "bad=0" in r.stdout
+    r = _lignes(tmp_path, "printf 'ok\\tOpenID Connect SSO: keycloak\\n'; "
+                          "printf '\\n[CRITICAL] Elpis SESSION_SECRET is EPHEMERAL\\n' >&2")
+    assert "NO (" not in r.stderr and "bad=0" in r.stdout
 
 
 def test_doctor_echec_du_core_compte_comme_un_defaut(tmp_path):
     r = _lignes(tmp_path, "echo 'WARNING [x] bruit' >&2; echo 'Error: base illisible' >&2; return 1")
-    assert "[warn ] SSO OpenID Connect : NON (Error: base illisible)\n" in r.stderr
+    assert "[warn ] OpenID Connect SSO: NO (Error: base illisible)\n" in r.stderr
     assert "bruit" not in r.stderr and "bad=1" in r.stdout
     r = _lignes(tmp_path, "return 3")
-    assert "NON (échec, code 3)" in r.stderr and "bad=1" in r.stdout
+    assert "NO (failed, code 3)" in r.stderr and "bad=1" in r.stdout
     # Mort par signal après des lignes vertes : le contrôle manquant ne passe pas pour vert.
-    r = _lignes(tmp_path, "printf 'ok\\tSSO OpenID Connect : keycloak\\n'; return 137")
-    assert "NON (échec, code 137)" in r.stderr and "bad=1" in r.stdout
+    r = _lignes(tmp_path, "printf 'ok\\tOpenID Connect SSO: keycloak\\n'; return 137")
+    assert "NO (failed, code 137)" in r.stderr and "bad=1" in r.stdout
     # Échec qui suit un défaut déjà compté : une seule fois.
-    r = _lignes(tmp_path, "printf 'warn\\tSSO OpenID Connect : secret absent\\n'; echo 'WARNING [x] bruit' >&2; return 1")
+    r = _lignes(tmp_path, "printf 'warn\\tOpenID Connect SSO: secret absent\\n'; echo 'WARNING [x] bruit' >&2; return 1")
     assert r.stderr.count("[warn ]") == 1 and "bad=1" in r.stdout
     r = _lignes(tmp_path, "echo 'ligne hors format'")
-    assert "NON (ligne hors format" in r.stderr and "bad=1" in r.stdout
+    assert "NO (ligne hors format" in r.stderr and "bad=1" in r.stdout
     # Plantage de Node hors du try : la ligne de version n'est pas l'erreur ; journal non UTF-8 lu quand même.
     r = _lignes(tmp_path, "printf 'Error: pool \\xff fermé\\n\\nNode.js v24.21.0\\n' >&2; return 1")
-    assert "NON (Error: pool" in r.stderr and "Node.js" not in r.stderr and "bad=1" in r.stdout
+    assert "NO (Error: pool" in r.stderr and "Node.js" not in r.stderr and "bad=1" in r.stdout
 
 
 # Dépendances du rendu remplacées par des talons ; chemins des données fixés comme .env le ferait (CHEMINS_FIXES).
 TALONS_RENDU = """
-need_venv() { :; }; need_core() { :; }; _db_local_unit() { :; }; _https_enabled() { return 1; }; avertir_chemins_config() { :; }
-svc_available() { :; }; chemin_etat_sur() { :; }; _navigateurs() { :; }; cles_systemd() { return 1; }
+need_venv() { :; }; need_core() { :; }; _db_local_unit() { :; }; _https_enabled() { return 1; }; warn_config_paths() { :; }
+svc_available() { :; }; state_path_is_safe() { :; }; _browsers() { :; }; credentials_enabled() { return 1; }
 SERVICES=(toolhost main admin); VAULT_KEY_SYS=/etc/elpis/vault.key; AUDIT_KEY_SYS=/etc/elpis/audit.key; CONFIG_SYS=/etc/elpis/config
 SANDBOX_DIR=/srv/bacs; CHART_DIR=/srv/graphiques; AUDIT_DIR_SYS=/var/lib/elpis/audit; APPLOG_DIR_SYS=/var/log/elpis; NODE=/usr/bin/node
-GROUPE_DONNEES=elpis-donnees; GROUPE_CLE=elpis-cle; CLES_SYS=/etc/elpis/credentials
+DATA_GROUP=elpis-donnees; KEY_GROUP=elpis-cle; CREDENTIALS_SYS=/etc/elpis/credentials
 """
-FONCTIONS_RENDU = ("_render_units", "_rendre_gabarit", "_ecritures_du_service", "_protection_home", "_chemin_unite", "_valeur_unite",
-                   "_mot_unite", "_env_unite_sure", "_env_unite", "_env_retire", "motif", "fixe", "memoire_hors_des_bacs", "_chemins_hors_depot",
-                   "_nettoyer_rendu", "_env_comptes", "_cles_unite")
+FONCTIONS_RENDU = ("_render_units", "_render_template", "_service_write_paths", "_home_protection", "_unit_path", "_unit_value",
+                   "_unit_word", "_unit_env_safe", "_unit_env", "_env_unset", "regex_match", "fixed_path", "require_memory_outside_sandboxes", "_paths_outside_repo",
+                   "_clean_render", "_account_env", "_unit_credentials")
 
 
 def _unites(depot: Path, **env: str) -> dict[str, str]:
     """Unités rendues par `_render_units` (dépendances du rendu remplacées par des talons)."""
     chemins = """
-charger_chemins_separes() { DB_FICHIER=/srv/donnees/app.db
-    CHEMINS_FIXES=(APP_USER_SKILLS_DIR=/srv/user_skills APP_SKINS_DIR=/srv/skins APP_OFFICE_CACHE_DIR=/srv/apercus); }
+load_separate_paths() { DB_FILE=/srv/donnees/app.db
+    FIXED_PATHS=(APP_USER_SKILLS_DIR=/srv/user_skills APP_SKINS_DIR=/srv/skins APP_OFFICE_CACHE_DIR=/srv/apercus); }
 svc_spec() { SPEC_DIR="$ROOT"; SPEC_CMD=(/bin/true "$1"); SPEC_ENV=(A=1); }
 """
     sortie = depot.parent / "unites"
@@ -339,10 +339,10 @@ def test_start_retire_la_cle_de_l_environnement_hors_de_main_et_admin(depot, tmp
     ecrire = tmp_path / "ecrire.sh"
     ecrire.write_text('printf "%s" "${ELPIS_VAULT_KEY:-absente}" > "$1"\n', encoding="utf-8")
     talons = f"""
-systemd_active() {{ return 1; }}; load_runtime() {{ :; }}; need_core() {{ :; }}; migrer_mcp() {{ :; }}
-svc_available() {{ :; }}; pid_of() {{ return 1; }}; tourner_journal() {{ :; }}; attendre() {{ :; }}
-attendre_sante() {{ :; }}; cmd_status() {{ :; }}; _https_enabled() {{ return 1; }}; svc_port() {{ echo 1; }}
-svc_spec() {{ SPEC_DIR="$ROOT"; SPEC_LANCEUR=(); SPEC_ENV=(A=1); SPEC_CMD=(sh {ecrire} "{vu}/$1"); }}
+systemd_active() {{ return 1; }}; load_runtime() {{ :; }}; need_core() {{ :; }}; migrate_mcp() {{ :; }}
+svc_available() {{ :; }}; pid_of() {{ return 1; }}; rotate_log() {{ :; }}; attendre() {{ :; }}
+wait_health() {{ :; }}; cmd_status() {{ :; }}; _https_enabled() {{ return 1; }}; svc_port() {{ echo 1; }}
+svc_spec() {{ SPEC_DIR="$ROOT"; SPEC_LAUNCHER=(); SPEC_ENV=(A=1); SPEC_CMD=(sh {ecrire} "{vu}/$1"); }}
 SERVICES=(toolhost main admin); BIND_DEFAULT=127.0.0.1; MAIN_PORT=1; ADMIN_PORT=2
 mkdir -p "$ROOT/deploy/node" && : > "$ROOT/deploy/node/relance.sh"
 """
@@ -369,17 +369,17 @@ def test_doctor_session_sans_le_groupe_de_la_cle(depot, tmp_path):
         tete = f"""set -uo pipefail
 info() {{ printf '[elpis] %s\\n' "$*"; }}; ok() {{ printf '[ ok  ] %s\\n' "$*"; }}
 warn() {{ printf '[warn ] %s\\n' "$*" >&2; }}
-SYS_PREFIXE="$ELPIS_PREFIXE_SYSTEME"; VAULT_KEY_SYS="$SYS_PREFIXE/etc/elpis/vault.key"; ROOT={depot}; DATA_DIR="$ROOT"
-CORE_DIST="$ROOT/apps/core/dist"; compte_services() {{ echo {MOI}; }}; mode_installe() {{ :; }}
+SYS_PREFIX="$ELPIS_PREFIXE_SYSTEME"; VAULT_KEY_SYS="$SYS_PREFIX/etc/elpis/vault.key"; ROOT={depot}; DATA_DIR="$ROOT"
+CORE_DIST="$ROOT/apps/core/dist"; service_accounts() {{ echo {MOI}; }}; installed_mode() {{ :; }}
 vault_core() {{ echo "ne doit pas être appelé" >&2; }}
 """
-        r = subprocess.run(["bash", "-c", tete + _fonctions("doctor_coffre", "lignes_doctor") + '\nbad=0; doctor_coffre; echo "bad=$bad"'],
+        r = subprocess.run(["bash", "-c", tete + _fonctions("doctor_vault", "doctor_lines") + '\nbad=0; doctor_vault; echo "bad=$bad"'],
                            env=_env(depot, PATH=f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}"),
                            capture_output=True, text=True, timeout=60, cwd=str(depot), stdin=subprocess.DEVNULL)
     finally:
         d.chmod(0o750)
     assert "bad=1" in r.stdout, r.stdout + r.stderr
-    assert f"sans le groupe {groupe}" in r.stderr and "sg " in r.stderr
+    assert f"without group {groupe}" in r.stderr and "sg " in r.stderr
     assert "ne doit pas être appelé" not in r.stderr
 
 
@@ -430,11 +430,11 @@ def test_unites_main_et_console_sans_ecriture_dans_le_code(depot):
 def test_unites_chemin_a_espace_ou_pourcent_refuse_sans_rien_installer(depot, chemin):
     texte = _fonctions(*FONCTIONS_RENDU)
     talons = TALONS_RENDU + f"""
-charger_chemins_separes() {{ DB_FICHIER=/srv/donnees/app.db; CHEMINS_FIXES=("APP_SKINS_DIR={chemin}"); }}
+load_separate_paths() {{ DB_FILE=/srv/donnees/app.db; FIXED_PATHS=("APP_SKINS_DIR={chemin}"); }}
 svc_spec() {{ SPEC_DIR="$ROOT"; SPEC_CMD=(/bin/true); SPEC_ENV=(); }}; SERVICES=(main)
 """
     sortie = depot.parent / "unites-refus"
     sortie.mkdir()
     r = _bash(depot, texte, talons + f'_render_units "{sortie}" {MOI}')
-    assert r.returncode != 0 and "refusé pour une unité systemd" in r.stderr
+    assert r.returncode != 0 and "refused for a systemd unit" in r.stderr
     assert list(sortie.iterdir()) == []

@@ -5385,7 +5385,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "abc",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5393,7 +5393,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5401,7 +5401,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aXbXc\nXX\r\nfin",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5409,7 +5409,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "ligne1\rligne2\r\nligne3\n",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5417,7 +5417,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a\u000bb\fc\u001cde f g",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5425,7 +5425,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "Été ÉTÉ été\nstraße STRASSE\nİstanbul ıi\nKelvin K k",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5433,7 +5433,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x😀y😀z\n😀",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5441,7 +5441,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "foo_bar baz-qux 123 ٣٤ ２",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5449,7 +5449,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aaa\nbab\n",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5457,7 +5457,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "tab\tet  espaces  insécables",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5465,7 +5465,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "﻿bom en tête\nsuite",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?x) a b # commentaire",
@@ -5473,7 +5473,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a.b*c+d?e(f)[g]{h}|i^j$k\\l",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?x)\" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode."
     },
     {
       "query": "(?<=a)b",
@@ -6363,7 +6363,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "abc",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6371,7 +6371,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6379,7 +6379,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aXbXc\nXX\r\nfin",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6387,7 +6387,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "ligne1\rligne2\r\nligne3\n",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6395,7 +6395,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a\u000bb\fc\u001cde f g",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6403,7 +6403,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "Été ÉTÉ été\nstraße STRASSE\nİstanbul ıi\nKelvin K k",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6411,7 +6411,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x😀y😀z\n😀",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6419,7 +6419,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "foo_bar baz-qux 123 ٣٤ ２",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6427,7 +6427,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aaa\nbab\n",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6435,7 +6435,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "tab\tet  espaces  insécables",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6443,7 +6443,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "﻿bom en tête\nsuite",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6451,7 +6451,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a.b*c+d?e(f)[g]{h}|i^j$k\\l",
-      "erreur": "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\a at position 4"
     },
     {
       "query": "\\w",
@@ -6459,7 +6459,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "abc",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6467,7 +6467,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6475,7 +6475,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aXbXc\nXX\r\nfin",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6483,7 +6483,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "ligne1\rligne2\r\nligne3\n",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6491,7 +6491,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a\u000bb\fc\u001cde f g",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6499,7 +6499,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "Été ÉTÉ été\nstraße STRASSE\nİstanbul ıi\nKelvin K k",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6507,7 +6507,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x😀y😀z\n😀",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6515,7 +6515,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "foo_bar baz-qux 123 ٣٤ ２",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6523,7 +6523,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aaa\nbab\n",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6531,7 +6531,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "tab\tet  espaces  insécables",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6539,7 +6539,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "﻿bom en tête\nsuite",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6547,7 +6547,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a.b*c+d?e(f)[g]{h}|i^j$k\\l",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6555,7 +6555,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "abc",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6563,7 +6563,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6571,7 +6571,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aXbXc\nXX\r\nfin",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6579,7 +6579,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "ligne1\rligne2\r\nligne3\n",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6587,7 +6587,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a\u000bb\fc\u001cde f g",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6595,7 +6595,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "Été ÉTÉ été\nstraße STRASSE\nİstanbul ıi\nKelvin K k",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6603,7 +6603,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x😀y😀z\n😀",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6611,7 +6611,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "foo_bar baz-qux 123 ٣٤ ２",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6619,7 +6619,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aaa\nbab\n",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6627,7 +6627,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "tab\tet  espaces  insécables",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6635,7 +6635,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "﻿bom en tête\nsuite",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "\\w",
@@ -6643,7 +6643,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a.b*c+d?e(f)[g]{h}|i^j$k\\l",
-      "erreur": "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé."
+      "erreur": "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match"
     },
     {
       "query": "(\\w)",
@@ -6651,7 +6651,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "abc",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6659,7 +6659,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6667,7 +6667,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aXbXc\nXX\r\nfin",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6675,7 +6675,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "ligne1\rligne2\r\nligne3\n",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6683,7 +6683,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a\u000bb\fc\u001cde f g",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6691,7 +6691,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "Été ÉTÉ été\nstraße STRASSE\nİstanbul ıi\nKelvin K k",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6699,7 +6699,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x😀y😀z\n😀",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6707,7 +6707,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "foo_bar baz-qux 123 ٣٤ ２",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6715,7 +6715,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aaa\nbab\n",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6723,7 +6723,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "tab\tet  espaces  insécables",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6731,7 +6731,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "﻿bom en tête\nsuite",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "(\\w)",
@@ -6739,7 +6739,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a.b*c+d?e(f)[g]{h}|i^j$k\\l",
-      "erreur": "Remplacement invalide : le groupe 10 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 10 at position 1"
     },
     {
       "query": "\\w",
@@ -7209,7 +7209,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "abc",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7217,7 +7217,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7225,7 +7225,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aXbXc\nXX\r\nfin",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7233,7 +7233,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "ligne1\rligne2\r\nligne3\n",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7241,7 +7241,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a\u000bb\fc\u001cde f g",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7249,7 +7249,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "Été ÉTÉ été\nstraße STRASSE\nİstanbul ıi\nKelvin K k",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7257,7 +7257,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x😀y😀z\n😀",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7265,7 +7265,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "foo_bar baz-qux 123 ٣٤ ２",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7273,7 +7273,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aaa\nbab\n",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7281,7 +7281,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "tab\tet  espaces  insécables",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7289,7 +7289,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "﻿bom en tête\nsuite",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "\\w",
@@ -7297,7 +7297,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a.b*c+d?e(f)[g]{h}|i^j$k\\l",
-      "erreur": "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\$ at position 0"
     },
     {
       "query": "(\\w)",
@@ -7305,7 +7305,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "abc",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7313,7 +7313,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7321,7 +7321,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aXbXc\nXX\r\nfin",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7329,7 +7329,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "ligne1\rligne2\r\nligne3\n",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7337,7 +7337,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a\u000bb\fc\u001cde f g",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7345,7 +7345,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "Été ÉTÉ été\nstraße STRASSE\nİstanbul ıi\nKelvin K k",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7353,7 +7353,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x😀y😀z\n😀",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7361,7 +7361,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "foo_bar baz-qux 123 ٣٤ ２",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7369,7 +7369,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aaa\nbab\n",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7377,7 +7377,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "tab\tet  espaces  insécables",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7385,7 +7385,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "﻿bom en tête\nsuite",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(\\w)",
@@ -7393,7 +7393,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a.b*c+d?e(f)[g]{h}|i^j$k\\l",
-      "erreur": "Remplacement invalide : le groupe « ٣ » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '٣'"
     },
     {
       "query": "(.)\\1",
@@ -7551,7 +7551,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "abc",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7559,7 +7559,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7567,7 +7567,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aXbXc\nXX\r\nfin",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7575,7 +7575,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "ligne1\rligne2\r\nligne3\n",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7583,7 +7583,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a\u000bb\fc\u001cde f g",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7591,7 +7591,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "Été ÉTÉ été\nstraße STRASSE\nİstanbul ıi\nKelvin K k",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7599,7 +7599,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x😀y😀z\n😀",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7607,7 +7607,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "foo_bar baz-qux 123 ٣٤ ２",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7615,7 +7615,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aaa\nbab\n",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7623,7 +7623,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "tab\tet  espaces  insécables",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7631,7 +7631,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "﻿bom en tête\nsuite",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "[^\\W\\d]+",
@@ -7639,7 +7639,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a.b*c+d?e(f)[g]{h}|i^j$k\\l",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets."
+      "erreur": "Invalid pattern: unsupported construct: \\W inside a character class \"\\W\" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class."
     },
     {
       "query": "é",
@@ -8225,7 +8225,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "abc",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8233,7 +8233,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8241,7 +8241,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aXbXc\nXX\r\nfin",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8249,7 +8249,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "ligne1\rligne2\r\nligne3\n",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8257,7 +8257,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a\u000bb\fc\u001cde f g",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8265,7 +8265,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "Été ÉTÉ été\nstraße STRASSE\nİstanbul ıi\nKelvin K k",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8273,7 +8273,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x😀y😀z\n😀",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8281,7 +8281,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "foo_bar baz-qux 123 ٣٤ ２",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8289,7 +8289,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "aaa\nbab\n",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8297,7 +8297,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "tab\tet  espaces  insécables",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8305,7 +8305,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "﻿bom en tête\nsuite",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "(?a)\\w+",
@@ -8313,7 +8313,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "a.b*c+d?e(f)[g]{h}|i^j$k\\l",
-      "erreur": "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression."
+      "erreur": "Invalid pattern: unsupported construct: inline flag \"(?a)\" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted."
     },
     {
       "query": "a{,2}",
@@ -9545,7 +9545,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Regex invalide : parenthèse ouvrante sans parenthèse fermante."
+      "erreur": "Invalid pattern: Invalid regular expression: Unterminated group"
     },
     {
       "query": "[a-",
@@ -9553,7 +9553,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Regex invalide : crochet ouvrant sans crochet fermant."
+      "erreur": "Invalid pattern: Invalid regular expression: Unterminated character class"
     },
     {
       "query": "a{2,1}",
@@ -9561,7 +9561,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Regex invalide : bornes inversées dans {…}."
+      "erreur": "Invalid pattern: Invalid regular expression: numbers out of order in {} quantifier"
     },
     {
       "query": "*a",
@@ -9569,7 +9569,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Regex invalide : répétition (*, +, ? ou {…}) sans rien à répéter."
+      "erreur": "Invalid pattern: Invalid regular expression: Nothing to repeat"
     },
     {
       "query": "(?P<1a>x)",
@@ -9577,7 +9577,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Regex invalide : nom de groupe invalide."
+      "erreur": "Invalid pattern: Invalid regular expression: Invalid capture group name"
     },
     {
       "query": "x",
@@ -9585,7 +9585,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : le groupe « nom » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name 'nom'"
     },
     {
       "query": "x",
@@ -9593,7 +9593,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : le groupe 1 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 1 at position 3"
     },
     {
       "query": "(x)",
@@ -9601,7 +9601,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : le groupe 2 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 2 at position 1"
     },
     {
       "query": "(x)",
@@ -9609,7 +9609,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : le groupe « 1a » n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: unknown group name '1a'"
     },
     {
       "query": "(x)",
@@ -9617,7 +9617,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : un groupe nommé s'écrit \\g<nom>."
+      "erreur": "Invalid replacement: missing group name at position 3"
     },
     {
       "query": "(x)",
@@ -9625,7 +9625,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : un groupe nommé s'écrit \\g<nom>."
+      "erreur": "Invalid replacement: missing >, unterminated name at position 3"
     },
     {
       "query": "(x)",
@@ -9633,7 +9633,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : un groupe nommé s'écrit \\g<nom>."
+      "erreur": "Invalid replacement: missing < at position 2"
     },
     {
       "query": "x",
@@ -9641,7 +9641,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : barre oblique inverse seule en fin de texte ; doublez-la : \\\\."
+      "erreur": "Invalid replacement: bad escape (end of pattern) at position 0"
     },
     {
       "query": "x",
@@ -9649,7 +9649,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : « \\q » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1."
+      "erreur": "Invalid replacement: bad escape \\q at position 0"
     },
     {
       "query": "x",
@@ -9657,7 +9657,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : le groupe 2 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 2 at position 6"
     },
     {
       "query": "x",
@@ -9665,7 +9665,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : le groupe 77 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 77 at position 1"
     },
     {
       "query": "x",
@@ -9673,7 +9673,7 @@
       "regex": true,
       "case_sensitive": true,
       "texte": "x",
-      "erreur": "Remplacement invalide : le groupe 2 n'existe pas dans l'expression."
+      "erreur": "Invalid replacement: invalid group reference 2 at position 3"
     },
     {
       "query": "x",
@@ -9780,26 +9780,26 @@
       "entree": {
         "kind": "link"
       },
-      "resultat": "lien symbolique"
+      "resultat": "symbolic link"
     },
     {
       "entree": {
         "kind": "file",
         "link": true
       },
-      "resultat": "lien symbolique"
+      "resultat": "symbolic link"
     },
     {
       "entree": {
         "kind": "other"
       },
-      "resultat": "fichier spécial"
+      "resultat": "special file"
     },
     {
       "entree": {
         "kind": "dir"
       },
-      "resultat": "fichier spécial"
+      "resultat": "special file"
     }
   ],
   "champs": [
@@ -11102,68 +11102,6 @@
       "posix": "a..b"
     }
   ],
-  "octets": [
-    {
-      "n": 0,
-      "texte": "0 o"
-    },
-    {
-      "n": 1,
-      "texte": "1 o"
-    },
-    {
-      "n": 1023,
-      "texte": "1023 o"
-    },
-    {
-      "n": 1024,
-      "texte": "1 Ko"
-    },
-    {
-      "n": 1280,
-      "texte": "1,2 Ko"
-    },
-    {
-      "n": 1536,
-      "texte": "1,5 Ko"
-    },
-    {
-      "n": 10240,
-      "texte": "10 Ko"
-    },
-    {
-      "n": 1048575,
-      "texte": "1024 Ko"
-    },
-    {
-      "n": 1048576,
-      "texte": "1 Mo"
-    },
-    {
-      "n": 5767168,
-      "texte": "5,5 Mo"
-    },
-    {
-      "n": 2359296,
-      "texte": "2,2 Mo"
-    },
-    {
-      "n": 1073741824,
-      "texte": "1 Go"
-    },
-    {
-      "n": 13368085708,
-      "texte": "12,4 Go"
-    },
-    {
-      "n": 107374182400,
-      "texte": "100 Go"
-    },
-    {
-      "n": -5,
-      "texte": "0 o"
-    }
-  ],
   "envois": [
     {
       "chemin": "a.txt",
@@ -11368,7 +11306,7 @@
           "missing": true,
           "mtime": null,
           "sha256": null,
-          "message": "Le fichier a été supprimé du disque"
+          "message": "The file was deleted from the disk"
         }
       ]
     },
@@ -11385,7 +11323,7 @@
           "missing": true,
           "mtime": null,
           "sha256": null,
-          "message": "Le fichier a été supprimé du disque"
+          "message": "The file was deleted from the disk"
         }
       ]
     },
@@ -11402,7 +11340,7 @@
           "missing": true,
           "mtime": null,
           "sha256": null,
-          "message": "Le fichier a été supprimé du disque"
+          "message": "The file was deleted from the disk"
         }
       ]
     },
@@ -11419,7 +11357,7 @@
           "missing": true,
           "mtime": null,
           "sha256": null,
-          "message": "Le fichier a été supprimé du disque"
+          "message": "The file was deleted from the disk"
         }
       ]
     },
@@ -11436,7 +11374,7 @@
           "missing": true,
           "mtime": null,
           "sha256": null,
-          "message": "Le fichier a été supprimé du disque"
+          "message": "The file was deleted from the disk"
         }
       ]
     },
@@ -11453,7 +11391,7 @@
           "missing": true,
           "mtime": null,
           "sha256": null,
-          "message": "Le fichier a été supprimé du disque"
+          "message": "The file was deleted from the disk"
         }
       ]
     },
@@ -11470,7 +11408,7 @@
           "missing": true,
           "mtime": null,
           "sha256": null,
-          "message": "Le fichier a été supprimé du disque"
+          "message": "The file was deleted from the disk"
         }
       ]
     },
@@ -11487,7 +11425,7 @@
           "missing": true,
           "mtime": null,
           "sha256": null,
-          "message": "Le fichier a été supprimé du disque"
+          "message": "The file was deleted from the disk"
         }
       ]
     },
@@ -11501,7 +11439,7 @@
         409,
         {
           "code": "not_dir",
-          "message": "Un élément du chemin est un fichier, pas un dossier"
+          "message": "An item of the path is a file, not a folder"
         }
       ]
     },
@@ -11515,7 +11453,7 @@
         409,
         {
           "code": "not_dir",
-          "message": "Un élément du chemin est un fichier, pas un dossier"
+          "message": "An item of the path is a file, not a folder"
         }
       ]
     },
@@ -11529,7 +11467,7 @@
         409,
         {
           "code": "not_dir",
-          "message": "Un élément du chemin est un fichier, pas un dossier"
+          "message": "An item of the path is a file, not a folder"
         }
       ]
     },
@@ -11543,7 +11481,7 @@
         409,
         {
           "code": "not_dir",
-          "message": "Un élément du chemin est un fichier, pas un dossier"
+          "message": "An item of the path is a file, not a folder"
         }
       ]
     },
@@ -11557,7 +11495,7 @@
         409,
         {
           "code": "not_dir",
-          "message": "Un élément du chemin est un fichier, pas un dossier"
+          "message": "An item of the path is a file, not a folder"
         }
       ]
     },
@@ -11571,7 +11509,7 @@
         409,
         {
           "code": "not_dir",
-          "message": "Un élément du chemin est un fichier, pas un dossier"
+          "message": "An item of the path is a file, not a folder"
         }
       ]
     },
@@ -11585,7 +11523,7 @@
         409,
         {
           "code": "not_dir",
-          "message": "Un élément du chemin est un fichier, pas un dossier"
+          "message": "An item of the path is a file, not a folder"
         }
       ]
     },
@@ -11599,7 +11537,7 @@
         409,
         {
           "code": "not_dir",
-          "message": "Un élément du chemin est un fichier, pas un dossier"
+          "message": "An item of the path is a file, not a folder"
         }
       ]
     },
@@ -11616,7 +11554,7 @@
           "missing": false,
           "mtime": null,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -11634,7 +11572,7 @@
           "missing": false,
           "mtime": null,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -11652,7 +11590,7 @@
           "missing": false,
           "mtime": null,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -11670,7 +11608,7 @@
           "missing": false,
           "mtime": null,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -11688,7 +11626,7 @@
           "missing": false,
           "mtime": null,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -11706,7 +11644,7 @@
           "missing": false,
           "mtime": null,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -11724,7 +11662,7 @@
           "missing": false,
           "mtime": null,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -11742,7 +11680,7 @@
           "missing": false,
           "mtime": null,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -11758,7 +11696,7 @@
         409,
         {
           "code": "is_dir",
-          "message": "Un dossier porte ce nom"
+          "message": "A folder has this name"
         }
       ]
     },
@@ -11773,7 +11711,7 @@
         409,
         {
           "code": "is_dir",
-          "message": "Un dossier porte ce nom"
+          "message": "A folder has this name"
         }
       ]
     },
@@ -11788,7 +11726,7 @@
         409,
         {
           "code": "is_dir",
-          "message": "Un dossier porte ce nom"
+          "message": "A folder has this name"
         }
       ]
     },
@@ -11803,7 +11741,7 @@
         409,
         {
           "code": "is_dir",
-          "message": "Un dossier porte ce nom"
+          "message": "A folder has this name"
         }
       ]
     },
@@ -11818,7 +11756,7 @@
         409,
         {
           "code": "is_dir",
-          "message": "Un dossier porte ce nom"
+          "message": "A folder has this name"
         }
       ]
     },
@@ -11833,7 +11771,7 @@
         409,
         {
           "code": "is_dir",
-          "message": "Un dossier porte ce nom"
+          "message": "A folder has this name"
         }
       ]
     },
@@ -11848,7 +11786,7 @@
         409,
         {
           "code": "is_dir",
-          "message": "Un dossier porte ce nom"
+          "message": "A folder has this name"
         }
       ]
     },
@@ -11863,7 +11801,7 @@
         409,
         {
           "code": "is_dir",
-          "message": "Un dossier porte ce nom"
+          "message": "A folder has this name"
         }
       ]
     },
@@ -11879,7 +11817,7 @@
         409,
         {
           "code": "not_file",
-          "message": "Ce chemin n'est pas un fichier ordinaire (lien ou fichier spécial)"
+          "message": "This path is not a regular file (link or special file)"
         }
       ]
     },
@@ -11895,7 +11833,7 @@
         409,
         {
           "code": "not_file",
-          "message": "Ce chemin n'est pas un fichier ordinaire (lien ou fichier spécial)"
+          "message": "This path is not a regular file (link or special file)"
         }
       ]
     },
@@ -11911,7 +11849,7 @@
         409,
         {
           "code": "not_file",
-          "message": "Ce chemin n'est pas un fichier ordinaire (lien ou fichier spécial)"
+          "message": "This path is not a regular file (link or special file)"
         }
       ]
     },
@@ -11927,7 +11865,7 @@
         409,
         {
           "code": "not_file",
-          "message": "Ce chemin n'est pas un fichier ordinaire (lien ou fichier spécial)"
+          "message": "This path is not a regular file (link or special file)"
         }
       ]
     },
@@ -11943,7 +11881,7 @@
         409,
         {
           "code": "not_file",
-          "message": "Ce chemin n'est pas un fichier ordinaire (lien ou fichier spécial)"
+          "message": "This path is not a regular file (link or special file)"
         }
       ]
     },
@@ -11959,7 +11897,7 @@
         409,
         {
           "code": "not_file",
-          "message": "Ce chemin n'est pas un fichier ordinaire (lien ou fichier spécial)"
+          "message": "This path is not a regular file (link or special file)"
         }
       ]
     },
@@ -11975,7 +11913,7 @@
         409,
         {
           "code": "not_file",
-          "message": "Ce chemin n'est pas un fichier ordinaire (lien ou fichier spécial)"
+          "message": "This path is not a regular file (link or special file)"
         }
       ]
     },
@@ -11991,7 +11929,7 @@
         409,
         {
           "code": "not_file",
-          "message": "Ce chemin n'est pas un fichier ordinaire (lien ou fichier spécial)"
+          "message": "This path is not a regular file (link or special file)"
         }
       ]
     },
@@ -12039,7 +11977,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12074,7 +12012,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12096,7 +12034,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12118,7 +12056,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12179,7 +12117,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12201,7 +12139,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12223,7 +12161,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12258,7 +12196,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12280,7 +12218,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12328,7 +12266,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12350,7 +12288,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -12373,7 +12311,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -12396,7 +12334,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]
@@ -12419,7 +12357,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ]
     },
@@ -12441,7 +12379,7 @@
           "missing": false,
           "mtime": 100.25,
           "sha256": null,
-          "message": "Fichier illisible : impossible de vérifier qu'il n'a pas changé",
+          "message": "Unreadable file: impossible to check that it has not changed",
           "unreadable": true
         }
       ]

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { t } from "../../../src/language";
 import { attendre, FauxServeur, portFerme } from "../faux-serveur";
 import { moteurFrais, urlLlama } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
@@ -507,13 +508,13 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
     expect(m.reprises.llmErrorKind(refus)).toBe("refused");
     expect(m.reprises.llmErrorIsFatal(refus)).toBe(true);
     expect(m.reprises.llmErrorUserMessage(refus)).toBe(
-      `${m.reprises.KIND_MESSAGES["refused"]} Le fournisseur répond : « category cyber: Declined ».`,
+      `${t("server:model_error.refused")} Le fournisseur répond : « category cyber: Declined ».`,
     );
     // stop_details is informational: absent or unreadable, the refusal still stands, with our message alone.
     for (const stop of ['{"stop_reason": "refusal"}', '{"stop_reason": "refusal", "stop_details": 3}']) {
       const nu = await appel(stop);
       expect(nu, stop).toBeInstanceOf(m.reprises.ProviderRefusal);
-      expect(m.reprises.llmErrorUserMessage(nu)).toBe(m.reprises.KIND_MESSAGES["refused"]);
+      expect(m.reprises.llmErrorUserMessage(nu)).toBe(t("server:model_error.refused"));
     }
     const plein = (await appel('{"stop_reason": "model_context_window_exceeded"}')) as Dict;
     expect((plein["choices"] as Dict[])[0]).toMatchObject({

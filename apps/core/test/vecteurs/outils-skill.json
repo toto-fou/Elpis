@@ -12283,7 +12283,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12302,7 +12302,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12320,7 +12320,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12344,7 +12344,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12428,7 +12428,7 @@
             "ok": true,
             "displayed": true,
             "count": 8,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": "Input clipped before display \u2014 2 question(s) dropped (max 8). Only what is listed in `count` was actually shown."
           }
         },
@@ -12462,7 +12462,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": "Input clipped before display \u2014 3 option(s) dropped on \"Beaucoup ?\" (max 12). Only what is listed in `count` was actually shown."
           }
         },
@@ -12492,7 +12492,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": "Input clipped before display \u2014 question text cut at 300 chars. Only what is listed in `count` was actually shown."
           }
         },
@@ -12527,7 +12527,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": "Input clipped before display \u2014 question text cut at 300 chars. Only what is listed in `count` was actually shown."
           }
         },
@@ -12545,7 +12545,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12563,7 +12563,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12587,7 +12587,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12611,7 +12611,7 @@
             "ok": true,
             "displayed": true,
             "count": 3,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12632,7 +12632,7 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12668,7 +12668,7 @@
             "ok": true,
             "displayed": true,
             "count": 5,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12690,7 +12690,7 @@
             "ok": true,
             "displayed": true,
             "count": 2,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         },
@@ -12847,7 +12847,7 @@
             "ok": true,
             "displayed": true,
             "count": 8,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": "Input clipped before display \u2014 3 question(s) dropped (max 8); question text cut at 300 chars; 3 option(s) dropped on \"mot mot mot mot mot mot mot mot mot mot \" (max 12). Only what is listed in `count` was actually shown."
           }
         },
@@ -12877,7 +12877,7 @@
             "ok": true,
             "displayed": true,
             "count": 4,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \"Answer the questionnaire below 👇\") without repeating the questions; the answers arrive in the next user message.",
             "warning": null
           }
         }

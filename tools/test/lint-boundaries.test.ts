@@ -136,12 +136,13 @@ describe("Python-emulation helpers", { timeout: 120_000 }, () => {
 
 describe("interface text guard", { timeout: 120_000 }, () => {
   const eslint = new ESLint({ cwd: ROOT });
-  /** Lines where `elpis/no-ui-literal` refuses text written in the code of an interface file. */
-  const refused = async (lines: readonly string[]): Promise<number[]> => {
+  const RULES = ["elpis/no-ui-literal", "vue/no-bare-strings-in-template", "vue/no-restricted-syntax"];
+  /** Lines of an interface file where these rules refuse a text written in the code. */
+  const refused = async (lines: readonly string[], file = "features/settings/help.ts"): Promise<number[]> => {
     const [result] = await eslint.lintText(`${lines.join("\n")}\n`, {
-      filePath: path.join(ROOT, "apps/frontend/src/features/settings/help.ts"),
+      filePath: path.join(ROOT, "apps/frontend/src", file),
     });
-    return (result?.messages ?? []).flatMap((m) => (m.ruleId === "elpis/no-ui-literal" ? [m.line] : []));
+    return (result?.messages ?? []).flatMap((m) => (RULES.includes(String(m.ruleId)) ? [m.line] : []));
   };
 
   it("a text in a property that shows one, a toast or a confirmation is refused; a catalogue key is not", async () => {
@@ -157,5 +158,19 @@ describe("interface text guard", { timeout: 120_000 }, () => {
       'showToast("Terminé");',
     ];
     expect(await refused(source)).toEqual([5, 6, 7, 9]);
+  });
+
+  it("in a template: a text, an attribute that shows one and a label in an expression are refused", async () => {
+    const source = [
+      "<!-- SPDX-License-Identifier: MIT -->",
+      "<template>",
+      "  <p>Bonjour</p>",
+      '  <ConsoleNumberField unit="jours" />',
+      '  <ConsoleNumberField unit="%" />',
+      '  <button v-for="m in [{ value: 1, label: \'Clair\' }]" :key="m.value">{{ m.label }}</button>',
+      '  <button v-for="m in [{ value: 1, label: \'common:actions.close\' }]" :key="m.value"></button>',
+      "</template>",
+    ];
+    expect(await refused(source, "components/admin/SandboxPage.vue")).toEqual([3, 4, 6]);
   });
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/mcp/chart-pont.test.ts — famille chart servie en processus : entrée `inprocess` du manifeste (client du pool), pont `/api/mcp-bridge/chart` (rien sans la famille, 401 sans jeton valide), façade OpenAPI qui ne l'expose pas, retour arrière par le manifeste. */
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +17,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { reinitialiserRefus } from "../../src/charts/moteur/index";
+import { inLanguage } from "../../src/language";
 import { creerFamilleOpenapi } from "../../src/tools/routes-openapi";
 import { creerPontMcp } from "../../src/relay/routes";
 import { clearCache } from "../../src/tools/openapi";
@@ -191,6 +192,33 @@ describe("famille chart servie en processus", () => {
         { meta: { username: "alice" }, signal },
       )) as Dict;
       expect(refus["isError"]).toBe(true);
+    } finally {
+      await client.fermer();
+    }
+  });
+
+  it("the texts of a chart are in the language of the turn that asks for it", async () => {
+    const client = resolveMcpClient(load().get("elpis-chart")?.clientCfg() ?? {});
+    if (client === null) throw new Error("no in-process client");
+    const signal = new AbortController().signal;
+    await client.connecter(signal);
+    try {
+      const drawn: string[] = [];
+      for (const language of ["fr", "en"]) {
+        const before = fichiers("bob");
+        await inLanguage(language, () =>
+          client.appelerOutil(
+            "chart_histogram",
+            { data: [1, 2, 2, 3, 3, 3, 4].map((v) => ({ v })), title: language },
+            { meta: { username: "bob" }, signal },
+          ),
+        );
+        const added = fichiers("bob").filter((name) => !before.includes(name));
+        drawn.push(added.map((name) => readFileSync(join(dossier, "cache", "bob", name), "utf-8")).join());
+      }
+      expect(drawn[0]).toContain('"effectif"');
+      expect(drawn[1]).toContain('"count"');
+      expect(drawn[1]).not.toContain("effectif");
     } finally {
       await client.fermer();
     }

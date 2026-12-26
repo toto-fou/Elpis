@@ -37,8 +37,7 @@ import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 const NIVEAU = { user: 0, admin: 1, moderator: 2 } as const;
 const MFA = { amr: ["mfa"] };
 const ADMINS = { roles: { enabled: true, admin_groups: ["admins"], moderator_groups: [] } };
-const MESSAGE_ROLE_GERE =
-  "Le rôle de ce compte est donné par votre fournisseur d'identité : vous pouvez seulement le rétrograder.";
+const MESSAGE_ROLE_GERE = "This account's role is given by your identity provider: you can only demote it.";
 
 const roles = (admin: string[], moderateur: string[] = [], enabled = true) => ({
   roles: { enabled, admin_groups: admin, moderator_groups: moderateur },
@@ -210,7 +209,7 @@ describe.each(MOTEURS)("rôles et groupes du fournisseur : décisions communes (
       expect(await minSession(seul)).toBe(0);
       expect(audits("auth.role.sync")).toEqual([]);
       expect(appels).toEqual([]);
-      expect(lignesJournal.some((l) => l.includes("dernier administrateur local"))).toBe(true);
+      expect(lignesJournal.some((l) => l.includes("last local administrator"))).toBe(true);
 
       await b.t.base.run("UPDATE users SET suspended_at=NULL WHERE username='chef'");
       expect(await appliquer(seul, ["elpis"])).toMatchObject({ role: { de: "admin", vers: "user" } });
@@ -267,11 +266,11 @@ describe.each(MOTEURS)("rôles et groupes du fournisseur : décisions communes (
       expect(await appliquer(jean, ["elpis", "equipe"])).toEqual(rien);
       expect(await groupesDeCompte(b.t.base, "jean")).toEqual([]);
       expect(await b.t.base.get('SELECT 1 AS un FROM "groups" WHERE id=9999')).toBeUndefined();
-      expect(lignesJournal.some((l) => l.includes("n'existe plus"))).toBe(true);
+      expect(lignesJournal.some((l) => l.includes("no longer exists"))).toBe(true);
       expect(audits("auth.groups.sync")).toEqual([]);
       lignesJournal.length = 0;
       await appliquer(jean, ["elpis", "equipe"]);
-      expect(lignesJournal.filter((l) => l.includes("n'existe plus"))).toEqual([]);
+      expect(lignesJournal.filter((l) => l.includes("no longer exists"))).toEqual([]);
     });
 
     it("deux valeurs externes pour un même groupe Elpis : l'appartenance à l'une suffit, le retrait exige de n'avoir ni l'une ni l'autre", async () => {
@@ -318,7 +317,7 @@ describe.each(MOTEURS)("rôles et groupes du fournisseur : décisions communes (
       const jean = await preparer();
       expect(await appliquer(jean, null)).toEqual(rien);
       await inchange(jean);
-      expect(lignesJournal.some((l) => l.includes("appartenance illisible"))).toBe(true);
+      expect(lignesJournal.some((l) => l.includes("unreadable membership"))).toBe(true);
     });
 
     it("la décision pure : des groupes illisibles rendent aucune décision, aucun groupe lu rend utilisateur et retrait", () => {
@@ -503,7 +502,7 @@ describe.each(MOTEURS)("console : rôle géré et enregistrement de la correspon
       const avant = sansEtatEcrit();
       const refus = await modifier(ADMINS);
       expect(refus.statusCode).toBe(409);
-      expect(refus.json<{ detail: string }>().detail).toContain("Confirmez");
+      expect(refus.json<{ detail: string }>().detail).toContain("Confirm that");
       expect((await modifier({ ...ADMINS, confirm_admin_mapping: false })).statusCode).toBe(409);
       expect((await modifier({ ...ADMINS, confirm_admin_mapping: "oui" })).statusCode).toBe(400);
       expect(sansEtatEcrit()).toEqual(avant);
@@ -525,7 +524,7 @@ describe.each(MOTEURS)("console : rôle géré et enregistrement de la correspon
       const avant = sansEtatEcrit();
       const refus = await modifier({ ...ADMINS, confirm_admin_mapping: true });
       expect(refus.statusCode).toBe(400);
-      expect(refus.json<{ detail: string }>().detail).toContain("second facteur");
+      expect(refus.json<{ detail: string }>().detail).toContain("second factor");
       expect(sansEtatEcrit()).toEqual(avant);
       expect((await modifier({ ...ADMINS, required_amr: ["mfa"] })).statusCode).toBe(409);
       const ok = await modifier({ ...ADMINS, required_amr: ["mfa"], confirm_admin_mapping: true });
@@ -538,7 +537,7 @@ describe.each(MOTEURS)("console : rôle géré et enregistrement de la correspon
       for (const acr of [["loa-2", "loa-5"], ["2"], ["urn:gold"]]) {
         const refus = await modifier({ ...ADMINS, required_acr: acr, confirm_admin_mapping: true });
         expect(refus.statusCode, JSON.stringify(acr)).toBe(400);
-        expect(refus.json<{ detail: string }>().detail).toContain("second facteur");
+        expect(refus.json<{ detail: string }>().detail).toContain("second factor");
       }
       expect(sansEtatEcrit()).toEqual(avant);
       const ok = await modifier({

@@ -191,7 +191,7 @@ function scenario(m: Manifest, racine: string, attendu: Dict): Dict {
     entry_for_family: Object.fromEntries(FAMILLES.map((f) => [f, m.entryForFamily(f)?.name ?? null])),
     get: Object.fromEntries(Object.keys(attendu["get"] as Dict).map((k) => [k, m.get(cle(k))?.name ?? null])),
     builtin_client_cfg: sansRacine(
-      [builtinClientCfg(null), builtinClientCfg(["fs", "git"], "Outils Locaux")],
+      [builtinClientCfg(null), builtinClientCfg(["fs", "git"], "Local tools")],
       racine,
     ),
     builtin_client_cfgs: sansRacine([builtinClientCfgs(null), builtinClientCfgs(["git"])], racine),
@@ -362,7 +362,7 @@ describe("scénarios complets", () => {
     try {
       reload();
       expect(journal.filter((l) => l.niveau === "info").map((l) => l.message)).toContainEqual(
-        "memoire : entrée role=app sans url — familles memory servies en processus par le core",
+        "memoire: role=app entry without url: families memory served in the core's process",
       );
     } finally {
       delete process.env["APP_MCP_MANIFEST"];

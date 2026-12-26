@@ -8,8 +8,7 @@ import { BacTest, PYTHON } from "./files/aides";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { arreterFilsCalcul } from "../src/files/calcul-execution";
-import { refusalMessage } from "../src/files/pattern-refusals";
-import { preparerRemplaceur, remplacerDansTexte } from "../src/files/remplacement";
+import { preparerRemplaceur, refusalMessage, remplacerDansTexte } from "../src/files/remplacement";
 import { verifierRegexSure } from "../src/mcp/fs/edition";
 import { PatternError } from "../src/mcp/fs/pattern";
 import { configTest, dossierTemporaire, entetes, hoteTest } from "./aides";
@@ -66,8 +65,7 @@ const GROUPS_AND_TEMPLATES: readonly Row[] = [
     true,
     "axb",
     {
-      error:
-        "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé.",
+      error: "Invalid replacement: \\0 is not supported at position 0; use \\g<0> for the whole match",
     },
   ],
   [
@@ -77,8 +75,7 @@ const GROUPS_AND_TEMPLATES: readonly Row[] = [
     true,
     "axb",
     {
-      error:
-        "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1.",
+      error: "Invalid replacement: bad escape \\a at position 0",
     },
   ],
   [
@@ -88,8 +85,7 @@ const GROUPS_AND_TEMPLATES: readonly Row[] = [
     true,
     "axb",
     {
-      error:
-        "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1.",
+      error: "Invalid replacement: bad escape \\$ at position 0",
     },
   ],
   [
@@ -98,7 +94,7 @@ const GROUPS_AND_TEMPLATES: readonly Row[] = [
     true,
     true,
     "axb",
-    { error: "Remplacement invalide : le groupe 10 n'existe pas dans l'expression." },
+    { error: "Invalid replacement: invalid group reference 10 at position 1" },
   ],
   [
     "x",
@@ -106,23 +102,16 @@ const GROUPS_AND_TEMPLATES: readonly Row[] = [
     true,
     true,
     "axb",
-    { error: "Remplacement invalide : le groupe 1 n'existe pas dans l'expression." },
+    { error: "Invalid replacement: invalid group reference 1 at position 3" },
   ],
-  [
-    "(x)",
-    "\\g<name>",
-    true,
-    true,
-    "axb",
-    { error: "Remplacement invalide : le groupe « name » n'existe pas dans l'expression." },
-  ],
+  ["(x)", "\\g<name>", true, true, "axb", { error: "Invalid replacement: unknown group name 'name'" }],
   [
     "x",
     "end\\",
     true,
     true,
     "axb",
-    { error: "Remplacement invalide : barre oblique inverse seule en fin de texte ; doublez-la : \\\\." },
+    { error: "Invalid replacement: bad escape (end of pattern) at position 3" },
   ],
   [
     "x",
@@ -131,11 +120,10 @@ const GROUPS_AND_TEMPLATES: readonly Row[] = [
     true,
     "axb",
     {
-      error:
-        "Remplacement invalide : « \\q » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1.",
+      error: "Invalid replacement: bad escape \\q at position 0",
     },
   ],
-  ["(x)", "\\g", true, true, "axb", { error: "Remplacement invalide : un groupe nommé s'écrit \\g<nom>." }],
+  ["(x)", "\\g", true, true, "axb", { error: "Invalid replacement: missing < at position 2" }],
 ];
 
 const ANCHORS_AND_CLASSES: readonly Row[] = [
@@ -157,7 +145,7 @@ const ANCHORS_AND_CLASSES: readonly Row[] = [
     "abc123déf",
     {
       error:
-        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets.",
+        'Invalid pattern: unsupported construct: \\W inside a character class "\\W" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class.',
     },
   ],
   ["\\W+", "-", true, true, "a, b; c", ["a-b-c", 2]],
@@ -191,7 +179,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "ab a b",
     {
       error:
-        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux.",
+        'Invalid pattern: unsupported construct: inline flag "(?x)" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode.',
     },
   ],
   [
@@ -202,7 +190,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "café",
     {
       error:
-        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression.",
+        'Invalid pattern: unsupported construct: inline flag "(?a)" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted.',
     },
   ],
   [
@@ -213,7 +201,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "abc ac",
     {
       error:
-        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?> » n'y existe pas : utilisez un groupe ordinaire.",
+        'Invalid pattern: unsupported construct: atomic group "(?>" at position 0. This tool takes a JavaScript regular expression; use a lookahead with a backreference or a simpler pattern.',
     },
   ],
   [
@@ -224,7 +212,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "aaa",
     {
       error:
-        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « ++ » n'y existe pas : utilisez un quantificateur ordinaire.",
+        'Invalid pattern: unsupported construct: possessive quantifier "++" at position 1. This tool takes a JavaScript regular expression; use a plain quantifier.',
     },
   ],
   [
@@ -235,7 +223,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "ab c",
     {
       error:
-        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?( » n'y existe pas : écrivez deux alternatives séparées par |.",
+        'Invalid pattern: unsupported construct: conditional group "(?(" at position 4. This tool takes a JavaScript regular expression; split it into two alternatives.',
     },
   ],
   [
@@ -246,7 +234,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "a\u2014b",
     {
       error:
-        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\N{\u2026} » n'y existe pas : écrivez le caractère lui-même ou \\u{\u2026}.",
+        'Invalid pattern: unsupported construct: named character escape "\\N{…}" at position 0. This tool takes a JavaScript regular expression; write the character itself or a \\u{…} escape.',
     },
   ],
   [
@@ -257,7 +245,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "ab",
     {
       error:
-        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?# » n'y existe pas : retirez le commentaire.",
+        'Invalid pattern: unsupported construct: comment group "(?#" at position 1. This tool takes a JavaScript regular expression; remove the comment.',
     },
   ],
   [
@@ -268,7 +256,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "ab",
     {
       error:
-        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?i) » n'y est acceptée qu'en tête d'expression, ou limitée à un groupe : (?i:\u2026).",
+        'Invalid pattern: unsupported construct: inline flags "(?i)" at position 1. This tool takes a JavaScript regular expression; they are only accepted at the very start of the pattern, or scoped as (?i:…).',
     },
   ],
   [
@@ -279,35 +267,56 @@ const PYTHON_ONLY: readonly Row[] = [
     "x",
     {
       error:
-        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?P> » n'y existe pas : nommez un groupe avec (?<nom>\u2026).",
+        'Invalid pattern: unsupported construct: group syntax "(?P>" at position 0. This tool takes a JavaScript regular expression; use (?<name>…) for a named group.',
     },
   ],
 ];
 
 const INVALID: readonly Row[] = [
-  ["(", "x", true, true, "a", { error: "Regex invalide : parenthèse ouvrante sans parenthèse fermante." }],
-  ["[a-", "x", true, true, "a", { error: "Regex invalide : crochet ouvrant sans crochet fermant." }],
-  ["a{2,1}", "x", true, true, "a", { error: "Regex invalide : bornes inversées dans {\u2026}." }],
+  ["(", "x", true, true, "a", { error: "Invalid pattern: Invalid regular expression: Unterminated group" }],
   [
-    "*a",
+    "[a-",
     "x",
     true,
     true,
     "a",
-    { error: "Regex invalide : répétition (*, +, ? ou {\u2026}) sans rien à répéter." },
+    { error: "Invalid pattern: Invalid regular expression: Unterminated character class" },
   ],
-  ["(?P<1a>x)", "x", true, true, "x", { error: "Regex invalide : nom de groupe invalide." }],
+  [
+    "a{2,1}",
+    "x",
+    true,
+    true,
+    "a",
+    { error: "Invalid pattern: Invalid regular expression: numbers out of order in {} quantifier" },
+  ],
+  ["*a", "x", true, true, "a", { error: "Invalid pattern: Invalid regular expression: Nothing to repeat" }],
+  [
+    "(?P<1a>x)",
+    "x",
+    true,
+    true,
+    "x",
+    { error: "Invalid pattern: Invalid regular expression: Invalid capture group name" },
+  ],
   ["\\p{L}+", "L", true, true, "abc", ["L", 1]],
-  [")", "x", true, true, "a", { error: "Regex invalide : parenthèse fermante sans parenthèse ouvrante." }],
+  [")", "x", true, true, "a", { error: "Invalid pattern: Invalid regular expression: Unmatched ')'" }],
   [
     "\\p{Foo}",
     "x",
     true,
     true,
     "a",
-    { error: "Regex invalide : propriété Unicode inconnue dans \\p{\u2026}." },
+    { error: "Invalid pattern: Invalid regular expression: Invalid property name" },
   ],
-  ["(?ii:a)", "x", true, true, "a", { error: "Regex invalide : expression mal formée." }],
+  [
+    "(?ii:a)",
+    "x",
+    true,
+    true,
+    "a",
+    { error: "Invalid pattern: Invalid regular expression: Repeated flag in flag group" },
+  ],
 ];
 
 /** Accepted by the engine: the replace route's guard refuses the first, the calculation thread's deadline stops a long run of the second. */
@@ -351,9 +360,9 @@ describe("replacement engine: what a person types, line by line", () => {
 });
 
 describe("guard wording", () => {
-  it("a pattern over the guard's length is worded in French", () => {
+  it("a pattern over the guard's length is refused", () => {
     expect(guardRefusal("a".repeat(2001))).toBe(
-      "Regex invalide : expression trop longue (2 000 caractères au plus).",
+      "Invalid pattern: pattern too long (>2000 chars) — denial-of-service risk",
     );
   });
 });
@@ -401,15 +410,14 @@ describe.skipIf(!PYTHON)("POST /api/sandbox/replace preview (sandbox agent witho
   });
 
   it("an empty pattern is refused before anything runs", async () => {
-    expect(await preview("", "x")).toEqual({ status: 400, body: { detail: "Query vide" } });
+    expect(await preview("", "x")).toEqual({ status: 400, body: { detail: "Empty query" } });
   });
 
   it("a nested quantifier is refused before it runs, as the model's tools refuse it", async () => {
     expect(await preview("(a+)+$", "x")).toEqual({
       status: 400,
       body: {
-        detail:
-          "Regex invalide : cette expression risque de tourner sans fin (répétition imbriquée, comme (a+)+) ; simplifiez-la.",
+        detail: "Invalid pattern: pattern at risk of catastrophic backtracking (nested quantifier)",
       },
     });
   });
@@ -465,12 +473,12 @@ describe.skipIf(!PYTHON)("POST /api/sandbox/replace preview (sandbox agent witho
     });
   });
 
-  it("an atomic group is refused by name, in French", async () => {
+  it("an atomic group is refused by name", async () => {
     expect(await preview("(?>ab|a)c", "X")).toEqual({
       status: 400,
       body: {
         detail:
-          "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?> » n'y existe pas : utilisez un groupe ordinaire.",
+          'Invalid pattern: unsupported construct: atomic group "(?>" at position 0. This tool takes a JavaScript regular expression; use a lookahead with a backreference or a simpler pattern.',
       },
     });
   });

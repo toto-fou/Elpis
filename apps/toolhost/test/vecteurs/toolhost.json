@@ -116,7 +116,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "jeton-du-fichier",
@@ -210,8 +210,8 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
-      "famille d'outils inconnue ignorée : \"zzz\""
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
+      "unknown tool family ignored: \"zzz\""
      ]
     },
     "token": "env-tok",
@@ -265,7 +265,7 @@
      "source": "defaults",
      "path": "",
      "warnings": [
-      "toolhost.json illisible : Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+      "toolhost.json unreadable: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
      ]
     },
     "token": "",
@@ -319,7 +319,7 @@
      "source": "defaults",
      "path": "",
      "warnings": [
-      "toolhost.json illisible : Unexpected end of JSON input"
+      "toolhost.json unreadable: Unexpected end of JSON input"
      ]
     },
     "token": "",
@@ -373,7 +373,7 @@
      "source": "defaults",
      "path": "",
      "warnings": [
-      "toolhost.json illisible : Unexpected token '﻿', \"﻿{}\" is not valid JSON"
+      "toolhost.json unreadable: Unexpected token '﻿', \"﻿{}\" is not valid JSON"
      ]
     },
     "token": "",
@@ -427,7 +427,7 @@
      "source": "defaults",
      "path": "",
      "warnings": [
-      "toolhost.json illisible : Unexpected token '�', \"�{}\" is not valid JSON"
+      "toolhost.json unreadable: Unexpected token '�', \"�{}\" is not valid JSON"
      ]
     },
     "token": "",
@@ -484,7 +484,7 @@
      "source": "defaults",
      "path": "",
      "warnings": [
-      "toolhost.json : objet JSON attendu"
+      "toolhost.json: JSON object expected"
      ]
     },
     "token": "",
@@ -538,7 +538,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "",
@@ -596,7 +596,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "",
@@ -657,8 +657,8 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
-      "aucun transport réseau reconnu — repli sur http"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
+      "no network transport recognized: falling back to http"
      ]
     },
     "token": "",
@@ -715,8 +715,8 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
-      "aucun transport réseau reconnu — repli sur http"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
+      "no network transport recognized: falling back to http"
      ]
     },
     "token": "",
@@ -772,7 +772,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: bind: unreadable form, the default is used"
      ]
     },
@@ -831,7 +831,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "",
@@ -889,7 +889,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: bind.port: unreadable form, the default is used"
      ]
     },
@@ -948,7 +948,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: bind.port: unreadable form, the default is used"
      ]
     },
@@ -1007,7 +1007,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: bind.port: unreadable form, the default is used"
      ]
     },
@@ -1069,7 +1069,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "",
@@ -1118,10 +1118,10 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: families: 1 item(s) that are not text ignored",
-      "famille inconnue ignorée : \"aaa\"",
-      "famille inconnue ignorée : \"zzz\""
+      "unknown family ignored: \"aaa\"",
+      "unknown family ignored: \"zzz\""
      ]
     },
     "token": "",
@@ -1175,7 +1175,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "",
@@ -1210,7 +1210,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "",
@@ -1266,7 +1266,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "",
@@ -1322,7 +1322,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: identity_max_skew_s: unreadable form, the default is used"
      ]
     },
@@ -1379,7 +1379,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: identity_max_skew_s: unreadable form, the default is used"
      ]
     },
@@ -1436,7 +1436,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "",
@@ -1494,7 +1494,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: identity_max_skew_s: unreadable form, the default is used"
      ]
     },
@@ -1558,7 +1558,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: assets: unreadable form, the default is used"
      ]
     },
@@ -1618,7 +1618,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "cfg-tok",
@@ -1798,7 +1798,7 @@
      "source": "file",
      "path": "{racine}/conf/hote.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "",
@@ -1860,7 +1860,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée"
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked"
      ]
     },
     "token": "",
@@ -1916,7 +1916,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: app_url: unreadable form, the default is used"
      ]
     },
@@ -1975,7 +1975,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: bind.host: unreadable form, the default is used"
      ]
     },
@@ -2036,7 +2036,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: bind.port: unreadable form, the default is used"
      ]
     },
@@ -2095,7 +2095,7 @@
      "source": "file",
      "path": "{racine}/toolhost.json",
      "warnings": [
-      "schéma : docs/schemas/toolhost.schema.json illisible sous {racine} : configuration non vérifiée",
+      "schema: docs/schemas/toolhost.schema.json unreadable under {racine}: configuration not checked",
       "toolhost.json: bind.transport: unreadable form, the default is used"
      ]
     },
@@ -2313,21 +2313,21 @@
       "type": "http",
       "url": "http://127.0.0.1:8765/mcp/fs",
       "headers": {
-       "Authorization": "Bearer <jeton de service>"
+       "Authorization": "Bearer <service token>"
       }
      },
      "elpis-git": {
       "type": "http",
       "url": "http://127.0.0.1:8765/mcp/git",
       "headers": {
-       "Authorization": "Bearer <jeton de service>"
+       "Authorization": "Bearer <service token>"
       }
      },
      "elpis-skill-run": {
       "type": "http",
       "url": "http://127.0.0.1:8765/mcp/skill_run",
       "headers": {
-       "Authorization": "Bearer <jeton de service>"
+       "Authorization": "Bearer <service token>"
       }
      }
     }
@@ -2384,14 +2384,14 @@
       "type": "sse",
       "url": "https://th.lan/sse/fs",
       "headers": {
-       "Authorization": "Bearer <jeton de service>"
+       "Authorization": "Bearer <service token>"
       }
      },
      "elpis-skill-run": {
       "type": "sse",
       "url": "https://th.lan/sse/skill_run",
       "headers": {
-       "Authorization": "Bearer <jeton de service>"
+       "Authorization": "Bearer <service token>"
       }
      }
     }
@@ -2567,7 +2567,7 @@
       "type": "http",
       "url": "http://h:2/mcp/fs",
       "headers": {
-       "Authorization": "Bearer <jeton de service>"
+       "Authorization": "Bearer <service token>"
       }
      }
     }
@@ -2607,7 +2607,7 @@
       "type": "http",
       "url": "http://h:2/mcp/fs",
       "headers": {
-       "Authorization": "Bearer <jeton de service>"
+       "Authorization": "Bearer <service token>"
       }
      }
     }

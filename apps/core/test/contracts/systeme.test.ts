@@ -93,7 +93,7 @@ describe("contrat du SSE système (core réel)", () => {
         maintenant: () => 1_800_000_000.5,
         cycleVie: { redemarrerMain: () => Promise.resolve(true), programmerRechargement: () => undefined },
       },
-      "Redémarrage pour HTTPS",
+      "https_on",
     );
     await refreshModelCache();
     await flux.attendre(3);
@@ -102,7 +102,7 @@ describe("contrat du SSE système (core réel)", () => {
     expect(de("notification")).toMatchObject({ data: { user_id: uid, ref_id: 3, unread: 1, body: "é" } });
     expect(de("restart")).toEqual({
       type: "restart",
-      message: "Redémarrage pour HTTPS",
+      reason: "https_on",
       started_at: 1_800_000_000.5,
     });
     expect(de("model_status")).toMatchObject({ data: { server_reachable: false, status: "unreachable" } });

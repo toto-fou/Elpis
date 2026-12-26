@@ -444,7 +444,8 @@ describe("/api/admin/audit/events, export, verify", () => {
           host: "vieil-hote",
           service: null,
           last_ts: 1577872800,
-          text: expect.stringMatching(/^dernière ligne de vieil-hote il y a \d+ j$/u) as unknown,
+          day: null,
+          text: expect.stringMatching(/^last line of vieil-hote was \d+ d ago$/u) as unknown,
         },
       ],
     });

@@ -140,7 +140,7 @@ describe("configuration routes: ordinary files", () => {
     ]);
     expect([r.statusCode, r.body]).toEqual([
       409,
-      '{"detail":"Modifié ailleurs entre-temps.","conflicts":[{"path":"rag.embed.model","current":"m1","absent":false},{"path":"llama.timeout","current":null,"absent":true},{"path":"llama.url","current":"http://llm.test"}]}',
+      '{"detail":"Changed elsewhere in the meantime.","conflicts":[{"path":"rag.embed.model","current":"m1","absent":false},{"path":"llama.timeout","current":null,"absent":true},{"path":"llama.url","current":"http://llm.test"}]}',
     ]);
     expect(disk()).toBe(before);
   });
@@ -152,16 +152,13 @@ describe("configuration routes: ordinary files", () => {
     const missing = await patch([{ path: "llama.url" }]);
     expect([owned.statusCode, owned.body]).toEqual([
       400,
-      '{"detail":"Réglé par un autre écran : security.listen.","paths":["security.listen"]}',
+      '{"detail":"Set by another screen: security.listen.","paths":["security.listen"]}',
     ]);
     expect([managed.statusCode, managed.body]).toEqual([
       400,
-      '{"detail":"Géré par l\'installation, pas par la console : app.session_secret.","paths":["app.session_secret"]}',
+      '{"detail":"Managed by the installation, not by the console: app.session_secret.","paths":["app.session_secret"]}',
     ]);
-    expect([missing.statusCode, missing.body]).toEqual([
-      400,
-      '{"detail":"Valeur manquante pour llama.url."}',
-    ]);
+    expect([missing.statusCode, missing.body]).toEqual([400, '{"detail":"Missing value for llama.url."}']);
     expect(disk()).toBe(before);
   });
 
@@ -180,7 +177,7 @@ describe("configuration routes: ordinary files", () => {
     const p = await patch([{ path: "llama.url", to: "http://x" }]);
     expect([p.statusCode, p.body]).toEqual([
       500,
-      '{"detail":"config.json est illisible : corrigez-le avant d\'enregistrer."}',
+      '{"detail":"config.json cannot be read: fix it before saving."}',
     ]);
     const s = await saveFile('{"llama": {"api_key": "marker-retyped", "url": "http://x"}}');
     expect([s.statusCode, s.body]).toEqual([200, '{"ok":true}']);

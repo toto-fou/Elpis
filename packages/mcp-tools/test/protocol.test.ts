@@ -73,7 +73,7 @@ describe("tools/list goldens of the families", () => {
     const { session_search: s } = SIGNATURES_REELLES;
     const { limit: _limit, ...withoutLimit } = s?.parametres ?? {};
     expect(ecartsSignature(lireGolden("memory"), "session_search", withoutLimit)).toEqual([
-      "session_search : paramètres query,ref ≠ query,limit,ref",
+      "session_search: parameters query,ref ≠ query,limit,ref",
     ]);
   });
 });

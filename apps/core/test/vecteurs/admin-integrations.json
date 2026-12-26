@@ -788,31 +788,31 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":false,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"fr\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":true}},\"tts\":{\"ok\":false,\"error\":\"Aucune adresse renseignée.\"},\"enabled\":true,\"saved_matches_form\":true,\"unsaved\":[],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Sécurité › Accès HTTPS.\"]}"
+   "corps": "{\"ok\":false,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":true}},\"tts\":{\"ok\":false,\"error\":\"Aucune adresse renseignée.\"},\"enabled\":true,\"saved_matches_form\":true,\"unsaved\":[],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Utilisateurs & accès › Accès HTTPS.\"]}"
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":false,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"fr\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":true}},\"tts\":{\"ok\":false,\"error\":\"Aucune adresse renseignée.\"},\"enabled\":true,\"saved_matches_form\":true,\"unsaved\":[],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Sécurité › Accès HTTPS.\"]}"
+   "corps": "{\"ok\":false,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":true}},\"tts\":{\"ok\":false,\"error\":\"Aucune adresse renseignée.\"},\"enabled\":true,\"saved_matches_form\":true,\"unsaved\":[],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Utilisateurs & accès › Accès HTTPS.\"]}"
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":false,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"fr\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":true}},\"tts\":{\"ok\":false,\"error\":\"Aucune adresse renseignée.\"},\"enabled\":true,\"saved_matches_form\":true,\"unsaved\":[],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Sécurité › Accès HTTPS.\"]}"
+   "corps": "{\"ok\":false,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":true}},\"tts\":{\"ok\":false,\"error\":\"Aucune adresse renseignée.\"},\"enabled\":true,\"saved_matches_form\":true,\"unsaved\":[],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Utilisateurs & accès › Accès HTTPS.\"]}"
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":false,\"stt\":{\"ok\":false,\"error\":\"Le service vocal refuse la requête.\",\"detail\":\"HTTP 500 : panne\"},\"tts\":{\"ok\":false,\"error\":\"Format openai : renseignez le modèle de synthèse (ex. tts-1).\"},\"enabled\":true,\"saved_matches_form\":false,\"unsaved\":[\"enabled\",\"stt.endpoint_url\",\"stt.verify\",\"tts.endpoint_url\",\"tts.format\"],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Configuration non enregistrée : le test porte sur le formulaire.\",\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Après enregistrement, rechargez la page pour voir le micro.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Sécurité › Accès HTTPS.\"]}"
+   "corps": "{\"ok\":false,\"stt\":{\"ok\":false,\"error\":\"Le service vocal refuse la requête.\",\"detail\":\"HTTP 500 : panne\"},\"tts\":{\"ok\":false,\"error\":\"Format openai : renseignez le modèle de synthèse (ex. tts-1).\"},\"enabled\":true,\"saved_matches_form\":false,\"unsaved\":[\"enabled\",\"stt.endpoint_url\",\"stt.verify\",\"tts.endpoint_url\",\"tts.format\"],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Configuration non enregistrée : le test porte sur le formulaire.\",\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Après enregistrement, rechargez la page pour voir le micro.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Utilisateurs & accès › Accès HTTPS.\"]}"
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":false,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"fr\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":2,\"has_token\":false}},\"tts\":{\"ok\":false,\"error\":\"Erreur interne : boum\"},\"enabled\":true,\"saved_matches_form\":false,\"unsaved\":[\"stt.token\",\"tts.endpoint_url\",\"tts.format\",\"tts.model\",\"tts.verify\"],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Configuration non enregistrée : le test porte sur le formulaire.\",\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Après enregistrement, rechargez la page pour voir le micro.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Sécurité › Accès HTTPS.\"]}"
+   "corps": "{\"ok\":false,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"fr\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":2,\"has_token\":false}},\"tts\":{\"ok\":false,\"error\":\"Erreur interne : boum\"},\"enabled\":true,\"saved_matches_form\":false,\"unsaved\":[\"stt.language\",\"stt.token\",\"tts.endpoint_url\",\"tts.format\",\"tts.model\",\"tts.verify\"],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Configuration non enregistrée : le test porte sur le formulaire.\",\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Après enregistrement, rechargez la page pour voir le micro.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Utilisateurs & accès › Accès HTTPS.\"]}"
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":false,\"stt\":{\"ok\":false,\"error\":\"Aucune adresse renseignée.\"},\"tts\":{\"ok\":true,\"bytes\":2048,\"mime\":\"audio/wav\",\"voices\":[\"a\",\"b\"],\"vu\":{\"endpoint_url\":\"http://tts.lan\",\"format\":\"elpis-tts\",\"model\":\"\",\"verify\":true,\"voice\":\"fr_FR-x\",\"timeout_sec\":30,\"has_token\":false}},\"enabled\":true,\"saved_matches_form\":false,\"unsaved\":[\"stt.endpoint_url\",\"tts.endpoint_url\"],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Configuration non enregistrée : le test porte sur le formulaire.\",\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Après enregistrement, rechargez la page pour voir le micro.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Sécurité › Accès HTTPS.\"]}"
+   "corps": "{\"ok\":false,\"stt\":{\"ok\":false,\"error\":\"Aucune adresse renseignée.\"},\"tts\":{\"ok\":true,\"bytes\":2048,\"mime\":\"audio/wav\",\"voices\":[\"a\",\"b\"],\"vu\":{\"endpoint_url\":\"http://tts.lan\",\"format\":\"elpis-tts\",\"model\":\"\",\"verify\":true,\"voice\":\"fr_FR-x\",\"timeout_sec\":30,\"has_token\":false}},\"enabled\":true,\"saved_matches_form\":false,\"unsaved\":[\"stt.endpoint_url\",\"tts.endpoint_url\"],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Configuration non enregistrée : le test porte sur le formulaire.\",\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Après enregistrement, rechargez la page pour voir le micro.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Utilisateurs & accès › Accès HTTPS.\"]}"
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"fr\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":true}},\"tts\":{\"ok\":true,\"bytes\":2048,\"mime\":\"audio/wav\",\"voices\":[\"a\",\"b\"],\"vu\":{\"endpoint_url\":\"http://tts.lan\",\"format\":\"elpis-tts\",\"model\":\"\",\"verify\":true,\"voice\":\"fr_FR-x\",\"timeout_sec\":2,\"has_token\":false}},\"enabled\":true,\"saved_matches_form\":false,\"unsaved\":[\"tts.endpoint_url\"],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Configuration non enregistrée : le test porte sur le formulaire.\",\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Après enregistrement, rechargez la page pour voir le micro.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Sécurité › Accès HTTPS.\"]}"
+   "corps": "{\"ok\":true,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":true}},\"tts\":{\"ok\":true,\"bytes\":2048,\"mime\":\"audio/wav\",\"voices\":[\"a\",\"b\"],\"vu\":{\"endpoint_url\":\"http://tts.lan\",\"format\":\"elpis-tts\",\"model\":\"\",\"verify\":true,\"voice\":\"fr_FR-x\",\"timeout_sec\":2,\"has_token\":false}},\"enabled\":true,\"saved_matches_form\":false,\"unsaved\":[\"tts.endpoint_url\"],\"flags\":{\"stt\":true,\"tts\":false},\"https\":false,\"warnings\":[\"Configuration non enregistrée : le test porte sur le formulaire.\",\"Chaque utilisateur doit cocher Dictée / Réponse vocale dans ses Paramètres.\",\"Après enregistrement, rechargez la page pour voir le micro.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Utilisateurs & accès › Accès HTTPS.\"]}"
   },
   {
    "statut": 200,
@@ -820,19 +820,19 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"section\"],\"msg\":\"valeur non permise\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"section\"],\"msg\":\"value not allowed\",\"input\":null}]}"
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":false,\"models\":[],\"current\":null,\"source\":\"\",\"error\":\"Section inconnue : « stt » ou « tts ».\"}"
+   "corps": "{\"ok\":false,\"models\":[],\"current\":null,\"source\":\"\",\"error\":\"Unknown section: \\\"stt\\\" or \\\"tts\\\".\"}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"models\":[{\"id\":\"m1\",\"label\":\"M1\"}],\"current\":\"m1\",\"source\":\"stt/openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"fr\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":true}}"
+   "corps": "{\"ok\":true,\"models\":[{\"id\":\"m1\",\"label\":\"M1\"}],\"current\":\"m1\",\"source\":\"stt/openai\",\"vu\":{\"endpoint_url\":\"http://stt.lan:8080\",\"format\":\"openai\",\"language\":\"\",\"model\":\"whisper-1\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":true}}"
   },
   {
    "statut": 200,
@@ -866,11 +866,11 @@
   null,
   {
    "statut": 200,
-   "corps": "{\"ok\":false,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"whisper.cpp\",\"vu\":{\"endpoint_url\":\"http://stt.lan\",\"format\":\"whisper.cpp\",\"language\":\"fr\",\"model\":\"\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":false}},\"tts\":{\"ok\":false,\"error\":\"Aucune adresse renseignée.\"},\"enabled\":false,\"saved_matches_form\":false,\"unsaved\":[\"stt.endpoint_url\"],\"flags\":{\"stt\":false,\"tts\":false},\"https\":false,\"warnings\":[\"Moteur vocal désactivé (case Activer).\",\"Configuration non enregistrée : le test porte sur le formulaire.\",\"Après enregistrement, rechargez la page pour voir le micro.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Sécurité › Accès HTTPS.\"]}"
+   "corps": "{\"ok\":false,\"stt\":{\"ok\":true,\"text\":\"bonjour\",\"format\":\"whisper.cpp\",\"vu\":{\"endpoint_url\":\"http://stt.lan\",\"format\":\"whisper.cpp\",\"language\":\"\",\"model\":\"\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":false}},\"tts\":{\"ok\":false,\"error\":\"Aucune adresse renseignée.\"},\"enabled\":false,\"saved_matches_form\":false,\"unsaved\":[\"stt.endpoint_url\"],\"flags\":{\"stt\":false,\"tts\":false},\"https\":false,\"warnings\":[\"Moteur vocal désactivé (case Activer).\",\"Configuration non enregistrée : le test porte sur le formulaire.\",\"Après enregistrement, rechargez la page pour voir le micro.\",\"Le micro exige HTTPS (ou localhost) : activez HTTPS dans Utilisateurs & accès › Accès HTTPS.\"]}"
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"models\":[{\"id\":\"m1\",\"label\":\"M1\"}],\"current\":\"m1\",\"source\":\"stt/whisper.cpp\",\"vu\":{\"endpoint_url\":\"http://stt.lan\",\"format\":\"whisper.cpp\",\"language\":\"fr\",\"model\":\"\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":false}}"
+   "corps": "{\"ok\":true,\"models\":[{\"id\":\"m1\",\"label\":\"M1\"}],\"current\":\"m1\",\"source\":\"stt/whisper.cpp\",\"vu\":{\"endpoint_url\":\"http://stt.lan\",\"format\":\"whisper.cpp\",\"language\":\"\",\"model\":\"\",\"prompt\":\"\",\"verify\":true,\"timeout_sec\":30,\"has_token\":false}}"
   },
   {
    "statut": 403,
@@ -958,7 +958,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
   },
   {
    "statut": 400,
@@ -966,23 +966,23 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"champ requis\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"field required\",\"input\":null}]}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+   "corps": "{\"detail\":\"Invalid JSON body.\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+   "corps": "{\"detail\":\"Invalid JSON body.\"}"
   },
   {
    "statut": 400,
@@ -1025,7 +1025,7 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"manifest\":{\"version\":1,\"source\":\"file\",\"host_base_url\":\"{h}\",\"mcp_base_url\":\"{h}/mcp\",\"path\":\"<R>/mcp.json\",\"loaded_at\":1800000640.5,\"servers\":[{\"endpoints\":{\"http\":\"{h}/mcp/fs\",\"sse\":\"{h}/sse/fs\",\"stdio\":{\"command\":\"<NODE>\",\"args\":[\"<DEPOT>/apps/toolhost/dist/main.mjs\",\"--stdio\",\"--families\",\"fs\"],\"env\":{\"LOCAL_MCP_TRANSPORT\":\"stdio\"}}},\"name\":\"elpis-fs\",\"type\":\"http\",\"url\":\"{h}/mcp/fs\",\"headers\":{\"Authorization\":\"***\"},\"command\":\"\",\"args\":[],\"description\":\"Fichiers du sandbox\",\"enabled\":true,\"role\":\"toolhost\",\"identity\":\"meta\",\"families\":[\"fs\"],\"default_on\":[],\"default_on_self\":false,\"has_token\":true,\"fallback\":true,\"sandbox\":\"\",\"host\":\"main\",\"reachable\":true},{\"endpoints\":{\"http\":\"{h}/mcp/shell\",\"sse\":\"{h}/sse/shell\",\"stdio\":{\"command\":\"<NODE>\",\"args\":[\"<DEPOT>/apps/toolhost/dist/main.mjs\",\"--stdio\",\"--families\",\"shell\"],\"env\":{\"LOCAL_MCP_TRANSPORT\":\"stdio\"}}},\"name\":\"elpis-shell\",\"type\":\"http\",\"url\":\"{h}/mcp/shell\",\"headers\":{\"Authorization\":\"***\"},\"command\":\"\",\"args\":[],\"description\":\"\",\"enabled\":true,\"role\":\"toolhost\",\"identity\":\"meta\",\"families\":[\"shell\"],\"default_on\":[],\"default_on_self\":false,\"has_token\":true,\"fallback\":true,\"sandbox\":\"\",\"host\":\"main\",\"reachable\":true},{\"endpoints\":{\"http\":\"http://127.0.0.1:1/mcp\",\"sse\":\"http://127.0.0.1:1/sse\"},\"name\":\"externe\",\"type\":\"sse\",\"url\":\"http://127.0.0.1:1/sse\",\"headers\":{\"Authorization\":\"***\",\"X-Cle\":\"v\"},\"command\":\"\",\"args\":[],\"description\":\"Service externe\",\"enabled\":true,\"role\":\"external\",\"identity\":\"token\",\"families\":[],\"default_on\":[],\"default_on_self\":true,\"has_token\":true,\"fallback\":false,\"sandbox\":\"\",\"host\":\"\",\"reachable\":false},{\"endpoints\":{},\"name\":\"outil-local\",\"type\":\"stdio\",\"url\":\"\",\"headers\":{},\"command\":\"python3\",\"args\":[\"-m\",\"outil\"],\"description\":\"\",\"enabled\":true,\"role\":\"external\",\"identity\":\"token\",\"families\":[],\"default_on\":[],\"default_on_self\":false,\"has_token\":false,\"fallback\":false,\"sandbox\":\"\",\"host\":\"\",\"reachable\":null},{\"endpoints\":{\"http\":\"{h}/mcp/eteint/mcp\",\"sse\":\"{h}/mcp/eteint/sse\"},\"name\":\"eteint\",\"type\":\"http\",\"url\":\"{h}/mcp/eteint\",\"headers\":{},\"command\":\"\",\"args\":[],\"description\":\"\",\"enabled\":false,\"role\":\"external\",\"identity\":\"token\",\"families\":[],\"default_on\":[],\"default_on_self\":false,\"has_token\":false,\"fallback\":false,\"sandbox\":\"\",\"host\":\"\",\"reachable\":true}],\"sandbox_hosts\":{\"main\":{\"url\":\"{h}\",\"token\":\"***\"}},\"placement\":{},\"warnings\":[\"elpis-shell : famille d'outils inconnue ignorée : \\\"inconnue\\\"\"],\"errors\":[],\"live_categories\":{},\"manifest_path\":\"<R>/mcp.json\",\"schema_path\":\"<DEPOT>/docs/schemas/mcp.schema.json\"}}"
+   "corps": "{\"ok\":true,\"manifest\":{\"version\":1,\"source\":\"file\",\"host_base_url\":\"{h}\",\"mcp_base_url\":\"{h}/mcp\",\"path\":\"<R>/mcp.json\",\"loaded_at\":1800000640.5,\"servers\":[{\"endpoints\":{\"http\":\"{h}/mcp/fs\",\"sse\":\"{h}/sse/fs\",\"stdio\":{\"command\":\"<NODE>\",\"args\":[\"<DEPOT>/apps/toolhost/dist/main.mjs\",\"--stdio\",\"--families\",\"fs\"],\"env\":{\"LOCAL_MCP_TRANSPORT\":\"stdio\"}}},\"name\":\"elpis-fs\",\"type\":\"http\",\"url\":\"{h}/mcp/fs\",\"headers\":{\"Authorization\":\"***\"},\"command\":\"\",\"args\":[],\"description\":\"Fichiers du sandbox\",\"enabled\":true,\"role\":\"toolhost\",\"identity\":\"meta\",\"families\":[\"fs\"],\"default_on\":[],\"default_on_self\":false,\"has_token\":true,\"fallback\":true,\"sandbox\":\"\",\"host\":\"main\",\"reachable\":true},{\"endpoints\":{\"http\":\"{h}/mcp/shell\",\"sse\":\"{h}/sse/shell\",\"stdio\":{\"command\":\"<NODE>\",\"args\":[\"<DEPOT>/apps/toolhost/dist/main.mjs\",\"--stdio\",\"--families\",\"shell\"],\"env\":{\"LOCAL_MCP_TRANSPORT\":\"stdio\"}}},\"name\":\"elpis-shell\",\"type\":\"http\",\"url\":\"{h}/mcp/shell\",\"headers\":{\"Authorization\":\"***\"},\"command\":\"\",\"args\":[],\"description\":\"\",\"enabled\":true,\"role\":\"toolhost\",\"identity\":\"meta\",\"families\":[\"shell\"],\"default_on\":[],\"default_on_self\":false,\"has_token\":true,\"fallback\":true,\"sandbox\":\"\",\"host\":\"main\",\"reachable\":true},{\"endpoints\":{\"http\":\"http://127.0.0.1:1/mcp\",\"sse\":\"http://127.0.0.1:1/sse\"},\"name\":\"externe\",\"type\":\"sse\",\"url\":\"http://127.0.0.1:1/sse\",\"headers\":{\"Authorization\":\"***\",\"X-Cle\":\"v\"},\"command\":\"\",\"args\":[],\"description\":\"Service externe\",\"enabled\":true,\"role\":\"external\",\"identity\":\"token\",\"families\":[],\"default_on\":[],\"default_on_self\":true,\"has_token\":true,\"fallback\":false,\"sandbox\":\"\",\"host\":\"\",\"reachable\":false},{\"endpoints\":{},\"name\":\"outil-local\",\"type\":\"stdio\",\"url\":\"\",\"headers\":{},\"command\":\"python3\",\"args\":[\"-m\",\"outil\"],\"description\":\"\",\"enabled\":true,\"role\":\"external\",\"identity\":\"token\",\"families\":[],\"default_on\":[],\"default_on_self\":false,\"has_token\":false,\"fallback\":false,\"sandbox\":\"\",\"host\":\"\",\"reachable\":null},{\"endpoints\":{\"http\":\"{h}/mcp/eteint/mcp\",\"sse\":\"{h}/mcp/eteint/sse\"},\"name\":\"eteint\",\"type\":\"http\",\"url\":\"{h}/mcp/eteint\",\"headers\":{},\"command\":\"\",\"args\":[],\"description\":\"\",\"enabled\":false,\"role\":\"external\",\"identity\":\"token\",\"families\":[],\"default_on\":[],\"default_on_self\":false,\"has_token\":false,\"fallback\":false,\"sandbox\":\"\",\"host\":\"\",\"reachable\":true}],\"sandbox_hosts\":{\"main\":{\"url\":\"{h}\",\"token\":\"***\"}},\"placement\":{},\"warnings\":[\"elpis-shell: unknown tool family ignored: \\\"inconnue\\\"\"],\"errors\":[],\"live_categories\":{},\"manifest_path\":\"<R>/mcp.json\",\"schema_path\":\"<DEPOT>/docs/schemas/mcp.schema.json\"}}"
   },
   {
    "statut": 200,
@@ -1045,7 +1045,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"with_token\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"with_token\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 200,
@@ -1057,7 +1057,7 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"source\":\"file\",\"errors\":[],\"warnings\":[\"elpis-shell : famille d'outils inconnue ignorée : \\\"inconnue\\\"\"],\"servers\":[\"elpis-fs\",\"elpis-shell\",\"externe\",\"outil-local\",\"eteint\"]}"
+   "corps": "{\"ok\":true,\"source\":\"file\",\"errors\":[],\"warnings\":[\"elpis-shell: unknown tool family ignored: \\\"inconnue\\\"\"],\"servers\":[\"elpis-fs\",\"elpis-shell\",\"externe\",\"outil-local\",\"eteint\"]}"
   },
   {
    "statut": 403,
@@ -1066,16 +1066,16 @@
   null,
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"source\":\"synthesized\",\"errors\":[\"mcp.json illisible : Expected ',' or '}' after property value in JSON at position 32 (line 1 column 33)\"],\"warnings\":[\"sans mcp.json, l'hôte d'outils ne sert plus les familles du compte (chart, memory, skill, todo) : ./elpis configure écrit mcp.json, qui les fait servir par main\"],\"servers\":[\"elpis-tools\"]}"
+   "corps": "{\"ok\":true,\"source\":\"synthesized\",\"errors\":[\"mcp.json unreadable: Expected ',' or '}' after property value in JSON at position 32 (line 1 column 33)\"],\"warnings\":[\"without mcp.json, the tool host no longer serves the account's families (chart, memory, skill, todo): ./elpis configure writes mcp.json, which has them served by main\"],\"servers\":[\"elpis-tools\"]}"
   },
   null,
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"source\":\"file\",\"errors\":[],\"warnings\":[\"version : ignored (expected a whole number, 1 or more)\"],\"servers\":[\"seul\"]}"
+   "corps": "{\"ok\":true,\"source\":\"file\",\"errors\":[],\"warnings\":[\"version: ignored (expected a whole number, 1 or more)\"],\"servers\":[\"seul\"]}"
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"manifest\":{\"version\":1,\"source\":\"file\",\"host_base_url\":\"{h}\",\"mcp_base_url\":\"{h}/mcp\",\"path\":\"<R>/mcp.json\",\"loaded_at\":1800000770.5,\"servers\":[{\"endpoints\":{\"http\":\"{h}/mcp\",\"sse\":\"{h}/sse\",\"stdio\":{\"command\":\"<NODE>\",\"args\":[\"<DEPOT>/apps/toolhost/dist/main.mjs\",\"--stdio\",\"--families\",\"shell,git,chart,office,memory,skill,skill_run,todo,browser,desktop\"],\"env\":{\"LOCAL_MCP_TRANSPORT\":\"stdio\"}}},\"name\":\"seul\",\"type\":\"http\",\"url\":\"{h}/mcp\",\"headers\":{},\"command\":\"\",\"args\":[],\"description\":\"\",\"enabled\":true,\"role\":\"toolhost\",\"identity\":\"meta\",\"families\":[\"shell\",\"git\",\"chart\",\"office\",\"memory\",\"skill\",\"skill_run\",\"todo\",\"browser\",\"desktop\"],\"default_on\":[],\"default_on_self\":false,\"has_token\":false,\"fallback\":true,\"sandbox\":\"\",\"host\":\"\",\"reachable\":true}],\"sandbox_hosts\":{},\"placement\":{},\"warnings\":[\"version : ignored (expected a whole number, 1 or more)\"],\"errors\":[],\"live_categories\":{},\"manifest_path\":\"<R>/mcp.json\",\"schema_path\":\"<DEPOT>/docs/schemas/mcp.schema.json\"}}"
+   "corps": "{\"ok\":true,\"manifest\":{\"version\":1,\"source\":\"file\",\"host_base_url\":\"{h}\",\"mcp_base_url\":\"{h}/mcp\",\"path\":\"<R>/mcp.json\",\"loaded_at\":1800000770.5,\"servers\":[{\"endpoints\":{\"http\":\"{h}/mcp\",\"sse\":\"{h}/sse\",\"stdio\":{\"command\":\"<NODE>\",\"args\":[\"<DEPOT>/apps/toolhost/dist/main.mjs\",\"--stdio\",\"--families\",\"shell,git,chart,office,memory,skill,skill_run,todo,browser,desktop\"],\"env\":{\"LOCAL_MCP_TRANSPORT\":\"stdio\"}}},\"name\":\"seul\",\"type\":\"http\",\"url\":\"{h}/mcp\",\"headers\":{},\"command\":\"\",\"args\":[],\"description\":\"\",\"enabled\":true,\"role\":\"toolhost\",\"identity\":\"meta\",\"families\":[\"shell\",\"git\",\"chart\",\"office\",\"memory\",\"skill\",\"skill_run\",\"todo\",\"browser\",\"desktop\"],\"default_on\":[],\"default_on_self\":false,\"has_token\":false,\"fallback\":true,\"sandbox\":\"\",\"host\":\"\",\"reachable\":true}],\"sandbox_hosts\":{},\"placement\":{},\"warnings\":[\"version: ignored (expected a whole number, 1 or more)\"],\"errors\":[],\"live_categories\":{},\"manifest_path\":\"<R>/mcp.json\",\"schema_path\":\"<DEPOT>/docs/schemas/mcp.schema.json\"}}"
   },
   {
    "statut": 200,

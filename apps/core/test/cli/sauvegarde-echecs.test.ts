@@ -167,7 +167,7 @@ describe("sauvegarde : échecs", () => {
     expect([nom, zf.noms().some((n) => n.startsWith("db/")), avert]).toEqual([
       "backup_db_1800000000.zip",
       false,
-      `Fichiers ignorés (illisibles depuis l'hôte) :\n${join(R, "user_db", "app.db")} — instantané impossible : file is not a database\n`,
+      `Skipped files (unreadable from the host):\n${join(R, "user_db", "app.db")} — snapshot failed: file is not a database\n`,
     ]);
     await zf.fermer();
     rmSync(chemin);
@@ -263,7 +263,7 @@ describe("restauration : base vivante et cas limites", () => {
     );
     const r = await restoreFromZip(z, "db", dossiers(), base);
     expect(r.dbReplaced).toBe(false);
-    expect(r.errors[0]).toMatch(/^db\/app\.db: base de la sauvegarde corrompue : /u);
+    expect(r.errors[0]).toMatch(/^db\/app\.db: backup database corrupt: /u);
     expect(r.restored).toEqual(["user_db/a.txt"]);
     expect(await base.valeurs("SELECT id, username FROM users")).toEqual([[1, "alice"]]);
     const retour = overrideConfig({ DB_BACKEND: "postgres" });
@@ -273,7 +273,7 @@ describe("restauration : base vivante et cas limites", () => {
       expect([r2.restored, r2.errors]).toEqual([
         [],
         [
-          "db/app.db: base active sur postgres — restauration de la base refusée (revenir à SQLite, restaurer, puis migrer)",
+          "db/app.db: active database on postgres, restoring the database is refused (go back to SQLite, restore, then migrate)",
         ],
       ]);
     } finally {
@@ -447,7 +447,7 @@ describe("restauration : base vivante et cas limites", () => {
         "sandboxes/alice/work/projet/f",
       ]);
       expect(r.errors).toEqual([
-        "sandboxes/_snapshots/: 2 fichier(s) d'instantanés non restaurés (un compte par service)",
+        "sandboxes/_snapshots/: 2 snapshot file(s) not restored (one account per service)",
       ]);
       expect(lots).toEqual([[1, ["projet/f"]]]);
       expect(readFileSync(join(R, "memoire", "alice", "memory", "USER.md"), "utf8")).toBe("mémoire");
@@ -647,7 +647,10 @@ describe("envoi distant : verrou et planificateur", () => {
     const autre = new VerrouFichier(sendLockPath(), { battement: true });
     expect(await autre.essayer()).toBe(true);
     try {
-      expect(await runSend(base, "sandboxes")).toEqual({ ok: false, error: "Un envoi est déjà en cours." });
+      expect(await runSend(base, "sandboxes")).toEqual({
+        ok: false,
+        error: "A send is already in progress.",
+      });
     } finally {
       await autre.rendre();
     }

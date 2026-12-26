@@ -55520,7 +55520,7 @@
    "erreur": "PreviewError",
    "code": "invalid",
    "status": 422,
-   "message": "Contenu incohérent avec l'extension"
+   "message": "Content does not match the extension"
   },
   {
    "kind": "xlsx",
@@ -55528,7 +55528,7 @@
    "erreur": "PreviewError",
    "code": "invalid",
    "status": 422,
-   "message": "Fichier illisible"
+   "message": "Unreadable file"
   },
   {
    "kind": "xlsx",
@@ -55536,7 +55536,7 @@
    "erreur": "PreviewError",
    "code": "invalid",
    "status": 422,
-   "message": "Fichier illisible"
+   "message": "Unreadable file"
   },
   {
    "kind": "docx",
@@ -55544,7 +55544,7 @@
    "erreur": "PreviewError",
    "code": "encrypted",
    "status": 422,
-   "message": "Fichier protégé par mot de passe ou ancien format"
+   "message": "File protected by a password, or old format"
   },
   {
    "kind": "docx",
@@ -55552,7 +55552,7 @@
    "erreur": "PreviewError",
    "code": "invalid",
    "status": 422,
-   "message": "Fichier illisible"
+   "message": "Unreadable file"
   },
   {
    "kind": "docx",
@@ -55560,7 +55560,7 @@
    "erreur": "PreviewError",
    "code": "invalid",
    "status": 422,
-   "message": "Fichier illisible"
+   "message": "Unreadable file"
   },
   {
    "kind": "docx",
@@ -55568,7 +55568,7 @@
    "erreur": "PreviewError",
    "code": "invalid",
    "status": 422,
-   "message": "Fichier illisible"
+   "message": "Unreadable file"
   },
   {
    "kind": "docx",
@@ -55600,7 +55600,7 @@
    "erreur": "PreviewError",
    "code": "invalid",
    "status": 422,
-   "message": "Fichier illisible"
+   "message": "Unreadable file"
   },
   {
    "kind": "docx",
@@ -55631,7 +55631,7 @@
    "erreur": "PreviewError",
    "code": "invalid",
    "status": 422,
-   "message": "Fichier illisible"
+   "message": "Unreadable file"
   },
   {
    "kind": "pdf",
@@ -55639,7 +55639,7 @@
    "erreur": "PreviewError",
    "code": "invalid",
    "status": 422,
-   "message": "Fichier illisible"
+   "message": "Unreadable file"
   },
   {
    "kind": "pdf",
@@ -55647,7 +55647,7 @@
    "erreur": "PreviewError",
    "code": "invalid",
    "status": 422,
-   "message": "Fichier illisible"
+   "message": "Unreadable file"
   }
  ],
  "types": [
@@ -55766,43 +55766,43 @@
    "nom": "xml_casse",
    "b64": "UEsDBBQAAAAIAIMYIlBVyvWE2wAAAPUBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbK2RS2vDQAyE/4rZa4gVcuihxLk0uTVNKYX2KtayvXRfrGQ3+fdd53UIIRDoUZoZfQNafO4jcbFz1nOlOpH4DMC6I4dchkg+K01IDiWPqYWI+gdbgvls9gQ6eCEvUxlvqOViRQ32Vor1Lq/ZBF+pRJZV8XI0jqxKYYzWaJSsw+DrK8r0RChz8uDhzkSeZIOCm4TvzesdwCm3HSglU1Pxjkne0GUXfG0/VlAH3bucLEfjQz1D0xhNl/xvSHVMQROz8a2z5UVxaPzkTo8xCSx7S/z/LY53z3g4fHv5B1BLAwQUAAAACACDGCJQuYFEcbAAAAAqAQAACwAAAF9yZWxzLy5yZWxzjc87DsIwDAbgnVNE3mlaBoRQky4IqSsqB4gSN41oHkrCo7cnAwMgBkbbvz/LbfewM7lhTMY7Bk1VA0EnvTJOMzgPx/UOSMrCKTF7hwwWTNDxVXvCWeSykyYTEimISwymnMOe0iQntCJVPqArk9FHK3Ipo6ZByIvQSDd1vaXx3QD+YZJeMYi9aoAMS8B/bD+ORuLBy6tFl3+c+EoUWUSNmcHdR0XVq10VFihv6ceL/AlQSwMEFAAAAAgAgxgiUEOBNLmUAAAA8AAAABwAAAB3b3JkL19yZWxzL2RvY3VtZW50LnhtbC5yZWxzbY9NCsJADEavUnKAproQlE53Lly4ES8Q2tgW549JFtPbO4jFCu4Svu89kvbGlnQOXqY5SpWd9WJgUo0nROkndiR1iOxL8gjJkZY1jRipf9LIuG+aA6atA7p266wug4F0GXZQ3ZfIBnIZKI2sBkQXy1IXNeB/6rhSy5f6HMeZXbRcK4viml7DUMrnrJw8va3482D3AlBLAwQUAAAACACDGCJQmsnhgE4AAABSAAAADwAAAHdvcmQvc3R5bGVzLnhtbA3JUQqAIAwA0KuEB2jSRx9S3UXMVHBOtoF1+/x8vGM40a9GWV6sTdw4TVbtDkBCjuhlpR7bvIcYvU5ygkF8d6YQRUpLWGGzdgf0pRm4flBLAwQUAAAACACDGCJQhek2Ww0AAAALAAAAEQAAAHdvcmQvZG9jdW1lbnQueG1ssym3SslPLs1NzSsBAFBLAQIUAxQAAAAIAIMYIlBVyvWE2wAAAPUBAAATAAAAAAAAAAAAAACAAQAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQDFAAAAAgAgxgiULmBRHGwAAAAKgEAAAsAAAAAAAAAAAAAAIABDAEAAF9yZWxzLy5yZWxzUEsBAhQDFAAAAAgAgxgiUEOBNLmUAAAA8AAAABwAAAAAAAAAAAAAAIAB5QEAAHdvcmQvX3JlbHMvZG9jdW1lbnQueG1sLnJlbHNQSwECFAMUAAAACACDGCJQmsnhgE4AAABSAAAADwAAAAAAAAAAAAAAgAGzAgAAd29yZC9zdHlsZXMueG1sUEsBAhQDFAAAAAgAgxgiUIXpNlsNAAAACwAAABEAAAAAAAAAAAAAAIABLgMAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAAFAAUAQAEAAGoDAAAAAA==",
    "status": 422,
-   "detail": "Lecture .docx impossible : unclosed token"
+   "detail": "Reading the .docx failed: unclosed token"
   },
   {
    "nom": "styles_casses",
    "b64": "UEsDBBQAAAAIAIMYIlBVyvWE2wAAAPUBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbK2RS2vDQAyE/4rZa4gVcuihxLk0uTVNKYX2KtayvXRfrGQ3+fdd53UIIRDoUZoZfQNafO4jcbFz1nOlOpH4DMC6I4dchkg+K01IDiWPqYWI+gdbgvls9gQ6eCEvUxlvqOViRQ32Vor1Lq/ZBF+pRJZV8XI0jqxKYYzWaJSsw+DrK8r0RChz8uDhzkSeZIOCm4TvzesdwCm3HSglU1Pxjkne0GUXfG0/VlAH3bucLEfjQz1D0xhNl/xvSHVMQROz8a2z5UVxaPzkTo8xCSx7S/z/LY53z3g4fHv5B1BLAwQUAAAACACDGCJQuYFEcbAAAAAqAQAACwAAAF9yZWxzLy5yZWxzjc87DsIwDAbgnVNE3mlaBoRQky4IqSsqB4gSN41oHkrCo7cnAwMgBkbbvz/LbfewM7lhTMY7Bk1VA0EnvTJOMzgPx/UOSMrCKTF7hwwWTNDxVXvCWeSykyYTEimISwymnMOe0iQntCJVPqArk9FHK3Ipo6ZByIvQSDd1vaXx3QD+YZJeMYi9aoAMS8B/bD+ORuLBy6tFl3+c+EoUWUSNmcHdR0XVq10VFihv6ceL/AlQSwMEFAAAAAgAgxgiUEOBNLmUAAAA8AAAABwAAAB3b3JkL19yZWxzL2RvY3VtZW50LnhtbC5yZWxzbY9NCsJADEavUnKAproQlE53Lly4ES8Q2tgW549JFtPbO4jFCu4Svu89kvbGlnQOXqY5SpWd9WJgUo0nROkndiR1iOxL8gjJkZY1jRipf9LIuG+aA6atA7p266wug4F0GXZQ3ZfIBnIZKI2sBkQXy1IXNeB/6rhSy5f6HMeZXbRcK4viml7DUMrnrJw8va3482D3AlBLAwQUAAAACACDGCJQZ2axdQsAAAAJAAAADwAAAHdvcmQvc3R5bGVzLnhtbLMpSCxWSMvMywQAUEsDBBQAAAAIAIMYIlDe+GYFqwAAAAIBAAARAAAAd29yZC9kb2N1bWVudC54bWyNj7sOwjAMRXe+ovJOUxgQqvpYEDMDfEBIXBqpsas4UPr3BFHEymT5Wjr3uGqffsgeGMQx1bDJC8iQDFtHtxou5+N6D5lETVYPTFjDjAJts6qm0rK5e6SYJQJJOdXQxziWSonp0WvJeURKt46D1zGt4aYmDnYMbFAkFfhBbYtip7x2BAsm/IPhrnMGD4vABxJw0DE9Ib0bBZokeGU7v6egiaegmkp9M/Wzb15QSwECFAMUAAAACACDGCJQVcr1hNsAAAD1AQAAEwAAAAAAAAAAAAAAgAEAAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBLAQIUAxQAAAAIAIMYIlC5gURxsAAAACoBAAALAAAAAAAAAAAAAACAAQwBAABfcmVscy8ucmVsc1BLAQIUAxQAAAAIAIMYIlBDgTS5lAAAAPAAAAAcAAAAAAAAAAAAAACAAeUBAAB3b3JkL19yZWxzL2RvY3VtZW50LnhtbC5yZWxzUEsBAhQDFAAAAAgAgxgiUGdmsXULAAAACQAAAA8AAAAAAAAAAAAAAIABswIAAHdvcmQvc3R5bGVzLnhtbFBLAQIUAxQAAAAIAIMYIlDe+GYFqwAAAAIBAAARAAAAAAAAAAAAAACAAesCAAB3b3JkL2RvY3VtZW50LnhtbFBLBQYAAAAABQAFAEABAADFAwAAAAA=",
    "status": 422,
-   "detail": "Lecture .docx impossible : unclosed token"
+   "detail": "Reading the .docx failed: unclosed token"
   },
   {
    "nom": "sans_document",
    "b64": "UEsDBBQAAAAIAIMYIlBVyvWE2wAAAPUBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbK2RS2vDQAyE/4rZa4gVcuihxLk0uTVNKYX2KtayvXRfrGQ3+fdd53UIIRDoUZoZfQNafO4jcbFz1nOlOpH4DMC6I4dchkg+K01IDiWPqYWI+gdbgvls9gQ6eCEvUxlvqOViRQ32Vor1Lq/ZBF+pRJZV8XI0jqxKYYzWaJSsw+DrK8r0RChz8uDhzkSeZIOCm4TvzesdwCm3HSglU1Pxjkne0GUXfG0/VlAH3bucLEfjQz1D0xhNl/xvSHVMQROz8a2z5UVxaPzkTo8xCSx7S/z/LY53z3g4fHv5B1BLAwQUAAAACACDGCJQuYFEcbAAAAAqAQAACwAAAF9yZWxzLy5yZWxzjc87DsIwDAbgnVNE3mlaBoRQky4IqSsqB4gSN41oHkrCo7cnAwMgBkbbvz/LbfewM7lhTMY7Bk1VA0EnvTJOMzgPx/UOSMrCKTF7hwwWTNDxVXvCWeSykyYTEimISwymnMOe0iQntCJVPqArk9FHK3Ipo6ZByIvQSDd1vaXx3QD+YZJeMYi9aoAMS8B/bD+ORuLBy6tFl3+c+EoUWUSNmcHdR0XVq10VFihv6ceL/AlQSwMEFAAAAAgAgxgiUEOBNLmUAAAA8AAAABwAAAB3b3JkL19yZWxzL2RvY3VtZW50LnhtbC5yZWxzbY9NCsJADEavUnKAproQlE53Lly4ES8Q2tgW549JFtPbO4jFCu4Svu89kvbGlnQOXqY5SpWd9WJgUo0nROkndiR1iOxL8gjJkZY1jRipf9LIuG+aA6atA7p266wug4F0GXZQ3ZfIBnIZKI2sBkQXy1IXNeB/6rhSy5f6HMeZXbRcK4viml7DUMrnrJw8va3482D3AlBLAwQUAAAACACDGCJQmsnhgE4AAABSAAAADwAAAHdvcmQvc3R5bGVzLnhtbA3JUQqAIAwA0KuEB2jSRx9S3UXMVHBOtoF1+/x8vGM40a9GWV6sTdw4TVbtDkBCjuhlpR7bvIcYvU5ygkF8d6YQRUpLWGGzdgf0pRm4flBLAQIUAxQAAAAIAIMYIlBVyvWE2wAAAPUBAAATAAAAAAAAAAAAAACAAQAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQDFAAAAAgAgxgiULmBRHGwAAAAKgEAAAsAAAAAAAAAAAAAAIABDAEAAF9yZWxzLy5yZWxzUEsBAhQDFAAAAAgAgxgiUEOBNLmUAAAA8AAAABwAAAAAAAAAAAAAAIAB5QEAAHdvcmQvX3JlbHMvZG9jdW1lbnQueG1sLnJlbHNQSwECFAMUAAAACACDGCJQmsnhgE4AAABSAAAADwAAAAAAAAAAAAAAgAGzAgAAd29yZC9zdHlsZXMueG1sUEsFBgAAAAAEAAQAAQEAAC4DAAAAAA==",
    "status": 422,
-   "detail": "Lecture .docx impossible : \"There is no item named 'word/document.xml' in the archive\""
+   "detail": "Reading the .docx failed: \"There is no item named 'word/document.xml' in the archive\""
   },
   {
    "nom": "sans_types",
    "b64": "UEsDBBQAAAAIAIMYIlC5gURxsAAAACoBAAALAAAAX3JlbHMvLnJlbHONzzsOwjAMBuCdU0TeaVoGhFCTLgipKyoHiBI3jWgeSsKjtycDAyAGRtu/P8tt97AzuWFMxjsGTVUDQSe9Mk4zOA/H9Q5IysIpMXuHDBZM0PFVe8JZ5LKTJhMSKYhLDKacw57SJCe0IlU+oCuT0UcrcimjpkHIi9BIN3W9pfHdAP5hkl4xiL1qgAxLwH9sP45G4sHLq0WXf5z4ShRZRI2Zwd1HRdWrXRUWKG/px4v8CVBLAwQUAAAACACDGCJQQ4E0uZQAAADwAAAAHAAAAHdvcmQvX3JlbHMvZG9jdW1lbnQueG1sLnJlbHNtj00KwkAMRq9ScoCmuhCUTncuXLgRLxDa2Bbnj0kW09s7iMUK7hK+7z2S9saWdA5epjlKlZ31YmBSjSdE6Sd2JHWI7EvyCMmRljWNGKl/0si4b5oDpq0DunbrrC6DgXQZdlDdl8gGchkojawGRBfLUhc14H/quFLLl/ocx5ldtFwri+KaXsNQyuesnDy9rfjzYPcCUEsDBBQAAAAIAIMYIlCayeGATgAAAFIAAAAPAAAAd29yZC9zdHlsZXMueG1sDclRCoAgDADQq4QHaNJHH1LdRcxUcE62gXX7/Hy8YzjRr0ZZXqxN3DhNVu0OQEKO6GWlHtu8hxi9TnKCQXx3phBFSktYYbN2B/SlGbh+UEsDBBQAAAAIAIMYIlDe+GYFqwAAAAIBAAARAAAAd29yZC9kb2N1bWVudC54bWyNj7sOwjAMRXe+ovJOUxgQqvpYEDMDfEBIXBqpsas4UPr3BFHEymT5Wjr3uGqffsgeGMQx1bDJC8iQDFtHtxou5+N6D5lETVYPTFjDjAJts6qm0rK5e6SYJQJJOdXQxziWSonp0WvJeURKt46D1zGt4aYmDnYMbFAkFfhBbYtip7x2BAsm/IPhrnMGD4vABxJw0DE9Ib0bBZokeGU7v6egiaegmkp9M/Wzb15QSwECFAMUAAAACACDGCJQuYFEcbAAAAAqAQAACwAAAAAAAAAAAAAAgAEAAAAAX3JlbHMvLnJlbHNQSwECFAMUAAAACACDGCJQQ4E0uZQAAADwAAAAHAAAAAAAAAAAAAAAgAHZAAAAd29yZC9fcmVscy9kb2N1bWVudC54bWwucmVsc1BLAQIUAxQAAAAIAIMYIlCayeGATgAAAFIAAAAPAAAAAAAAAAAAAACAAacBAAB3b3JkL3N0eWxlcy54bWxQSwECFAMUAAAACACDGCJQ3vhmBasAAAACAQAAEQAAAAAAAAAAAAAAgAEiAgAAd29yZC9kb2N1bWVudC54bWxQSwUGAAAAAAQABAD/AAAA/AIAAAAA",
    "status": 422,
-   "detail": "Lecture .docx impossible : \"There is no item named '[Content_Types].xml' in the archive\""
+   "detail": "Reading the .docx failed: \"There is no item named '[Content_Types].xml' in the archive\""
   },
   {
    "nom": "pptx",
    "b64": "UEsDBBQAAAAIAIMYIlBZp2eA4gAAAPcBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbKWRTUsDQQyG/8oy19JN8eBBur3Y3tSKCHoNs9ndwfliktb235vdVkGRgngaMnneD8jy+ZiJq0PwkRsziOQbALYDBeQ6ZYq66VIJKDqWHjLaN+wJrhaLa7ApCkWZy+hhVss1dbjzUm0O+s0uxcYU8myq2xM4ZjUGc/bOouge9rH9kTI/J9SqnBgeXOaZAgZ+TXi9v7sQcNZt91SKa6l6xCIPGJSCl+3TGtpkd0GV9Qj+qWfqOmfpS58Lsb4THvy3sQ7o4uxCk/dUWmA5euJ/9xi9ckmWmF3stcnJ9zMepnuvPgBQSwMEFAAAAAgAgxgiULmBRHGwAAAAKgEAAAsAAABfcmVscy8ucmVsc43POw7CMAwG4J1TRN5pWgaEUJMuCKkrKgeIEjeNaB5KwqO3JwMDIAZG278/y233sDO5YUzGOwZNVQNBJ70yTjM4D8f1DkjKwikxe4cMFkzQ8VV7wlnkspMmExIpiEsMppzDntIkJ7QiVT6gK5PRRytyKaOmQciL0Eg3db2l8d0A/mGSXjGIvWqADEvAf2w/jkbiwcurRZd/nPhKFFlEjZnB3UdF1atdFRYob+nHi/wJUEsDBBQAAAAIAIMYIlBDgTS5lAAAAPAAAAAcAAAAd29yZC9fcmVscy9kb2N1bWVudC54bWwucmVsc22PTQrCQAxGr1JygKa6EJROdy5cuBEvENrYFuePSRbT2zuIxQruEr7vPZL2xpZ0Dl6mOUqVnfViYFKNJ0TpJ3YkdYjsS/IIyZGWNY0YqX/SyLhvmgOmrQO6duusLoOBdBl2UN2XyAZyGSiNrAZEF8tSFzXgf+q4UsuX+hzHmV20XCuL4ppew1DK56ycPL2t+PNg9wJQSwMEFAAAAAgAgxgiUJrJ4YBOAAAAUgAAAA8AAAB3b3JkL3N0eWxlcy54bWwNyVEKgCAMANCrhAdo0kcfUt1FzFRwTraBdfv8fLxjONGvRllerE3cOE1W7Q5AQo7oZaUe27yHGL1OcoJBfHemEEVKS1hhs3YH9KUZuH5QSwMEFAAAAAgAgxgiUN74ZgWrAAAAAgEAABEAAAB3b3JkL2RvY3VtZW50LnhtbI2Puw7CMAxFd76i8k5TGBCq+lgQMwN8QEhcGqmxqzhQ+vcEUcTKZPlaOve4ap9+yB4YxDHVsMkLyJAMW0e3Gi7n43oPmURNVg9MWMOMAm2zqqbSsrl7pJglAkk51dDHOJZKienRa8l5REq3joPXMa3hpiYOdgxsUCQV+EFti2KnvHYECyb8g+GucwYPi8AHEnDQMT0hvRsFmiR4ZTu/p6CJp6CaSn0z9bNvXlBLAQIUAxQAAAAIAIMYIlBZp2eA4gAAAPcBAAATAAAAAAAAAAAAAACAAQAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQDFAAAAAgAgxgiULmBRHGwAAAAKgEAAAsAAAAAAAAAAAAAAIABEwEAAF9yZWxzLy5yZWxzUEsBAhQDFAAAAAgAgxgiUEOBNLmUAAAA8AAAABwAAAAAAAAAAAAAAIAB7AEAAHdvcmQvX3JlbHMvZG9jdW1lbnQueG1sLnJlbHNQSwECFAMUAAAACACDGCJQmsnhgE4AAABSAAAADwAAAAAAAAAAAAAAgAG6AgAAd29yZC9zdHlsZXMueG1sUEsBAhQDFAAAAAgAgxgiUN74ZgWrAAAAAgEAABEAAAAAAAAAAAAAAIABNQMAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAAFAAUAQAEAAA8EAAAAAA==",
    "status": 422,
-   "detail": "Lecture .docx impossible : file '<_io.BytesIO>' is not a Word file, content type is 'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml'"
+   "detail": "Reading the .docx failed: file '<_io.BytesIO>' is not a Word file, content type is 'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml'"
   },
   {
    "nom": "pas_zip",
    "b64": "Y2VjaSBuJ2VzdCBwYXMgdW4gZG9jeA==",
    "status": 422,
-   "detail": "Lecture .docx impossible : File is not a zip file"
+   "detail": "Reading the .docx failed: File is not a zip file"
   },
   {
    "nom": "vide",
    "b64": "",
    "status": 422,
-   "detail": "Lecture .docx impossible : File is not a zip file"
+   "detail": "Reading the .docx failed: File is not a zip file"
   }
  ],
  "xml": [

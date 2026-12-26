@@ -60,7 +60,7 @@ describe("traceur contexte/perf", () => {
     const f = path.join(d, "watch.ndjson");
     writeFileSync(f, V.lignes.map((l) => JSON.stringify(l)).join("\n") + "\n");
     expect(report([f, path.join(d, "absent.ndjson")])).toBe(V.rapport);
-    expect(report([])).toBe("aucun record (fichiers vides ou LLAMA_WATCH inactif)");
+    expect(report([])).toBe("no record (empty files or LLAMA_WATCH inactive)");
   });
 
   it("without LLAMA_WATCH_DIR the traces go to the data folder, whatever the current folder", () => {

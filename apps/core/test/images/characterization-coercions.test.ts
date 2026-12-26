@@ -331,9 +331,9 @@ describe("replies of the services", () => {
     expect(tab(out as unknown[])).toMatchInlineSnapshot(`
       "
       {"id":"j1"}  ->  "1 image(s)"
-      {"id":""}  ->  ["engine","Réponse de soumission illisible.",null]
-      {"id":5}  ->  ["engine","Réponse de soumission illisible.",null]
-      {}  ->  ["engine","Réponse de soumission illisible.",null]
+      {"id":""}  ->  ["engine","Unreadable submission reply.",null]
+      {"id":5}  ->  ["engine","Unreadable submission reply.",null]
+      {}  ->  ["engine","Unreadable submission reply.",null]
       {"id":"j1","status":1}  ->  "1 image(s)"
       "
     `);
@@ -373,9 +373,9 @@ describe("replies of the services", () => {
       {"status":3}  ->  "1 image(s)"  ->  [["queued",null,{}]]
       {"status":null}  ->  "1 image(s)"  ->  [["queued",null,{}]]
       {}  ->  "1 image(s)"  ->  [["queued",null,{}]]
-      [1,2]  ->  ["engine","État de génération illisible.",null]  ->  []
-      "texte"  ->  ["engine","État de génération illisible.",null]  ->  []
-      null  ->  ["engine","État de génération illisible.",null]  ->  []
+      [1,2]  ->  ["engine","Unreadable generation state.",null]  ->  []
+      "texte"  ->  ["engine","Unreadable generation state.",null]  ->  []
+      null  ->  ["engine","Unreadable generation state.",null]  ->  []
       "
     `);
   });
@@ -406,19 +406,19 @@ describe("replies of the services", () => {
       "
       {"status":"completed","result":{"images":["iVBORw0KGgoA...(188)"]}}  ->  "1 image(s)"
       {"status":"completed","result":{"images":[{"b64_json":"iVBORw0KGgoA...(188)"}]}}  ->  "1 image(s)"
-      {"status":"completed","result":{"images":[{"b64_json":5}]}}  ->  ["engine","Image illisible renvoyée par le moteur.",null]
-      {"status":"completed","result":{"images":[5]}}  ->  ["engine","Image illisible renvoyée par le moteur.",null]
-      {"status":"completed","result":{"images":[]}}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
-      {"status":"completed","result":{}}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
-      {"status":"completed","result":["iVBORw0KGgoA...(188)"]}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
-      {"status":"completed"}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
-      {"status":"completed","result":{"images":["iVBORw0KGgoA...(188)","pas une image"]}}  ->  ["engine","Image illisible renvoyée par le moteur.",null]
-      {"status":"failed","error":{"message":"boom"}}  ->  ["refused","Le moteur n'a pas pu générer l'image.",null]
-      {"status":"failed","error":"boom"}  ->  ["refused","Le moteur n'a pas pu générer l'image.",null]
-      {"status":"failed","error":5}  ->  ["refused","Le moteur n'a pas pu générer l'image.",null]
-      {"status":"failed","error":{"message":5}}  ->  ["refused","Le moteur n'a pas pu générer l'image.",null]
-      {"status":"failed"}  ->  ["refused","Le moteur n'a pas pu générer l'image.",null]
-      {"status":"cancelled"}  ->  ["cancelled","Génération annulée par le moteur.",null]
+      {"status":"completed","result":{"images":[{"b64_json":5}]}}  ->  ["engine","Unreadable image returned by the engine.",null]
+      {"status":"completed","result":{"images":[5]}}  ->  ["engine","Unreadable image returned by the engine.",null]
+      {"status":"completed","result":{"images":[]}}  ->  ["engine","The engine returned no image.",null]
+      {"status":"completed","result":{}}  ->  ["engine","The engine returned no image.",null]
+      {"status":"completed","result":["iVBORw0KGgoA...(188)"]}  ->  ["engine","The engine returned no image.",null]
+      {"status":"completed"}  ->  ["engine","The engine returned no image.",null]
+      {"status":"completed","result":{"images":["iVBORw0KGgoA...(188)","pas une image"]}}  ->  ["engine","Unreadable image returned by the engine.",null]
+      {"status":"failed","error":{"message":"boom"}}  ->  ["refused","The engine could not generate the image.",null]
+      {"status":"failed","error":"boom"}  ->  ["refused","The engine could not generate the image.",null]
+      {"status":"failed","error":5}  ->  ["refused","The engine could not generate the image.",null]
+      {"status":"failed","error":{"message":5}}  ->  ["refused","The engine could not generate the image.",null]
+      {"status":"failed"}  ->  ["refused","The engine could not generate the image.",null]
+      {"status":"cancelled"}  ->  ["cancelled","Generation canceled by the engine.",null]
       "
     `);
   });
@@ -449,8 +449,8 @@ describe("replies of the services", () => {
       {"model":"x","model_name":"y","limits":[1],"defaults_by_mode":{"img_gen":5}}  ->  {"model":"y","mode":"","limits":{},"defaults":{}}
       {"model":{"name":true},"model_name":["a"]}  ->  {"model":"","mode":"","limits":{},"defaults":{}}
       {}  ->  {"model":"","mode":"","limits":{},"defaults":{}}
-      []  ->  ["engine","Réponse illi...(46)",null]
-      "x"  ->  ["engine","Réponse illi...(46)",null]
+      []  ->  ["engine","Unreadable r...(46)",null]
+      "x"  ->  ["engine","Unreadable r...(46)",null]
       "
     `);
   });
@@ -480,17 +480,17 @@ describe("replies of the services", () => {
       "
       {"data":[{"b64_json":"iVBORw0KGgoA...(188)","revised_prompt":"r"}]}  ->  "1 image(s)"
       {"data":[{"b64_json":"iVBORw0KGgoA...(188)","revised_prompt":5}]}  ->  "1 image(s)"
-      {"data":[{"b64_json":""}]}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
-      {"data":[{"b64_json":5}]}  ->  ["engine","Image illisible renvoyée par le moteur.",null]
-      {"data":[{"url":5}]}  ->  ["engine","Image illisible renvoyée par le moteur.",null]
-      {"data":[{"url":"http://elsewhere.test/x.png"}]}  ->  ["engine","Adresse d'im...(48)",null]
-      {"data":[5,null,{"b64_json":"iVBORw0KGgoA...(188)"}]}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
+      {"data":[{"b64_json":""}]}  ->  ["engine","The engine returned no image.",null]
+      {"data":[{"b64_json":5}]}  ->  ["engine","Unreadable image returned by the engine.",null]
+      {"data":[{"url":5}]}  ->  ["engine","Unreadable image returned by the engine.",null]
+      {"data":[{"url":"http://elsewhere.test/x.png"}]}  ->  ["engine","Invalid imag...(45)",null]
+      {"data":[5,null,{"b64_json":"iVBORw0KGgoA...(188)"}]}  ->  ["engine","The engine returned no image.",null]
       {"data":[{"b64_json":"iVBORw0KGgoA...(188)"},{"b64_json":"iVBORw0KGgoA...(188)"}]}  ->  "1 image(s)"
-      {"data":[]}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
-      {"data":"x"}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
-      {"data":{}}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
-      []  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
-      "x"  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
+      {"data":[]}  ->  ["engine","The engine returned no image.",null]
+      {"data":"x"}  ->  ["engine","The engine returned no image.",null]
+      {"data":{}}  ->  ["engine","The engine returned no image.",null]
+      []  ->  ["engine","The engine returned no image.",null]
+      "x"  ->  ["engine","The engine returned no image.",null]
       "
     `);
   });
@@ -512,8 +512,8 @@ describe("replies of the services", () => {
       {"data":[{"id":"b"},{"id":"a"},{"id":"a"}]}  ->  "2 image(s)"
       {"data":[{"id":5},{"id":""},{"id":null},{},5,"x"]}  ->  "0 image(s)"
       {"data":[{"id":true},{"id":["x"]}]}  ->  "0 image(s)"
-      {"data":"x"}  ->  ["engine","Liste de modèles illisible.",null]
-      []  ->  ["engine","Liste de modèles illisible.",null]
+      {"data":"x"}  ->  ["engine","Unreadable model list.",null]
+      []  ->  ["engine","Unreadable model list.",null]
       "
     `);
   });

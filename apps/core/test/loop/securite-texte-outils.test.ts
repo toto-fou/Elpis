@@ -15,7 +15,7 @@ import {
 } from "../../src/loop/analyse-appels";
 import { runChatMultiMcp } from "../../src/loop/orchestrateur";
 import { installerDormir, installerTokenHex } from "../../src/loop/ports";
-import { MARKUP_ONLY_REPLY } from "../../src/loop/sortie";
+import { t } from "../../src/language";
 import {
   installerPortCompresseur,
   installerProfilReseau,
@@ -330,7 +330,7 @@ describe("boucle réelle : texte cité", () => {
 
   it("réponse qui s'ouvre sur une balise non fermée : aucun outil, message de repli comme avant", async () => {
     const { final, client } = await tour([dit(BALISE_OUVERTE_PUIS_PROSE)]);
-    expect(final).toBe(MARKUP_ONLY_REPLY);
+    expect(final).toBe(t("server:turn.reply.markup_only"));
     expect(lances).toEqual([]);
     expect(client.nStream).toBe(1);
   });
@@ -391,7 +391,7 @@ describe("boucle réelle : vrais appels en texte", () => {
 
   it("réponse réduite à du balisage illisible : message de repli après les relances", async () => {
     const { final, client } = await tour([dit("<tool_call>{cassé</tool_call>")]);
-    expect(final).toBe(MARKUP_ONLY_REPLY);
+    expect(final).toBe(t("server:turn.reply.markup_only"));
     expect(client.nStream).toBe(3);
   });
 });

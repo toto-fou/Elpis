@@ -274,10 +274,7 @@ describe("ask_user", () => {
     ok: true,
     displayed: true,
     count,
-    note:
-      "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence " +
-      "(e.g. « Answer the questionnaire below 👇 ») without repeating the questions; the answers arrive in the next " +
-      "user message.",
+    note: 'Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. "Answer the questionnaire below 👇") without repeating the questions; the answers arrive in the next user message.',
     warning:
       warning === null
         ? null

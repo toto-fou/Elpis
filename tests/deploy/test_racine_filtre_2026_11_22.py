@@ -50,17 +50,17 @@ def test_b_sorties_d_un_compte_filtrees_vers_un_tube(depot, tmp_path):
     enfant = _executable(tmp_path / "enfant", ENFANT)
     path = f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}"
     # Entrée fermée : la commande tourne quand même.
-    r = _harnais(depot, f'_hors_terminal runuser -u x -- "{enfant}" 0<&-; echo "rc=$?"', talons="", PATH=path)
+    r = _harnais(depot, f'_without_terminal runuser -u x -- "{enfant}" 0<&-; echo "rc=$?"', talons="", PATH=path)
     assert "clair" in r.stdout and "fin" in r.stdout and "rc=0" in r.stdout, r.stdout + r.stderr
     assert "\x1b" not in r.stdout and "52;c" not in r.stdout and "\xc2" not in r.stdout
     texte = (REPO / "install.sh").read_text(encoding="utf-8")
     assert 'exec > >(python3 -I "$d/droits.py" filtre | tee -a "$1"; rm -rf -- "$d") 2>&1' in texte
-    assert texte.count('ecrire_journal "$JOURNAL_INSTALL"') == 2   # premier passage, et relance après un changement de disque
+    assert texte.count('start_logging "$INSTALL_LOG"') == 2   # premier passage, et relance après un changement de disque
     # Pseudo-terminal de sudo ./elpis configure : relayé par le filtre --tui.
     _unite(depot, "main", "elpis-main", "separes")
-    talons = ('id() { [ "$*" = -u ] && echo 0 || command id "$@"; }\ncharger_env_sur() { ENV_CHARGE=1; }\n'
-              f'eval "$(declare -f env_console | sed \'1s/^env_console/env_console_vrai/\')"\n'
-              f'env_console() {{ env_console_vrai | sed "s#^PATH=#PATH={faux}:#"; }}\n')
+    talons = ('id() { [ "$*" = -u ] && echo 0 || command id "$@"; }\nload_env_safe() { ENV_LOADED=1; }\n'
+              f'eval "$(declare -f console_env | sed \'1s/^console_env/env_console_vrai/\')"\n'
+              f'console_env() {{ env_console_vrai | sed "s#^PATH=#PATH={faux}:#"; }}\n')
     r = _harnais(depot, f'app_console --terminal "{enfant}"', talons=talons, PATH=path)
     assert "clair" in r.stdout and "\x1b[2J" in r.stdout and "52;c" not in r.stdout and "\xc2" not in r.stdout, r.stdout
 
@@ -69,7 +69,7 @@ def test_b_sorties_d_un_compte_filtrees_vers_un_tube(depot, tmp_path):
 def test_c_configure_de_l_installeur_sur_le_terminal():
     texte = (REPO / "install.sh").read_text(encoding="utf-8")
     assert '"$ROOT/elpis" configure "${cfg_args[@]}" </dev/tty >/dev/tty 2>&1 ||' in texte
-    assert "questions et réponses à l'écran seulement, hors du journal" in texte
+    assert "questions and answers on screen only, not in the log" in texte
     assert ".install.log" in (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 
@@ -104,7 +104,7 @@ def test_conf_json_jamais_ouvert_au_travers_d_un_lien(depot, tmp_path):
     assert r[0].stdout.strip() == "refus OSError", r[0].stdout + r[0].stderr
     # L'installeur lit de même (lien de service install seulement, fichier final sans lien).
     texte = (REPO / "install.sh").read_text(encoding="utf-8")
-    assert 'os.readlink(p) != "/etc/elpis/config/config.json"' in texte and "os.O_NOFOLLOW | os.O_NONBLOCK" in texte
+    assert 'if os.readlink(p) != "/etc/elpis/config/config.json":' in texte and "O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK" in texte
 
 
 
@@ -116,7 +116,7 @@ def test_conf_json_lit_une_grande_configuration_entiere(depot):
     r = _harnais(depot, corps, talons='app_cmd() { "$@"; }', FAUX_UID="1000")
     assert r.stdout.strip() == "False", r.stdout + r.stderr
     texte = (REPO / "install.sh").read_text(encoding="utf-8")
-    assert "st.st_size > 64 << 20" in texte and "os.read(fd, 4 << 20)" not in texte
+    assert "or st.st_size > 64 << 20" in texte and "os.read(fd, 4 << 20)" not in texte
 
 def test_journaux_sous_root_bornes_et_filtres(depot):
     logs = depot / "logs"
@@ -125,7 +125,7 @@ def test_journaux_sous_root_bornes_et_filtres(depot):
     talons = 'systemd_active() { return 1; }\nid() { [ "$*" = -u ] && echo 0 || command id "$@"; }'
     r = _harnais(depot, "cmd_logs", talons=talons)
     assert "l29" not in r.stdout and "l79" in r.stdout and "fin" in r.stdout and "\x1b]" not in r.stdout, r.stdout
-    assert "toolhost.log : absent, lien ou fichier spécial" in r.stderr
+    assert "toolhost.log: missing, link or special file" in r.stderr
     # Un seul compte, sans sudo : comme avant (tail).
     r = _harnais(depot, "cmd_logs main", talons="systemd_active() { return 1; }", FAUX_UID="1000")
     assert "\x1b]52" in r.stdout

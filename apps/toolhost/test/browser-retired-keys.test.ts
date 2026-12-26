@@ -57,7 +57,7 @@ describe("retired browser placement keys", () => {
         writeFileSync(file, JSON.stringify(content));
         invalidateConfigCache();
         lines.length = 0;
-        steps.get("autorité du relais du navigateur des bacs")?.();
+        steps.get("certificate authority of the sandboxes' browser relay")?.();
         return lines.some((l) => l.includes(LINE));
       });
       expect(reported).toEqual(ROWS.map(([, r]) => r));

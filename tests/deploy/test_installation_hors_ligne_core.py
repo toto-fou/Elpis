@@ -137,9 +137,9 @@ def _version(tmp_path: Path, version: str, npm: str = 'echo "npm $*"') -> dict[s
     somme = _tar(officiel, tmp_path / "telechargements" / asset)
     epure = tmp_path / f"epure-{version}" / officiel.name
     shutil.copytree(officiel, epure, symlinks=True)
-    _runtime_sh(f'runtime_epurer "{epure}"')
+    _runtime_sh(f'runtime_strip "{epure}"')
     return {"version": version, "asset": asset, "somme": somme, "epure": str(epure),
-            "empreinte": _runtime_sh(f'runtime_empreinte "{epure}"').strip()}
+            "empreinte": _runtime_sh(f'runtime_fingerprint "{epure}"').strip()}
 
 
 def _paquet_node(paquet: Path, v: dict[str, str]) -> Path:
@@ -185,9 +185,9 @@ def _restes(depot: Path) -> list[str]:
 
 
 def test_licence_du_runtime_sans_npm_ni_corepack():
-    assert _runtime_sh(f"runtime_licence <<'FIN'\n{LICENCE_OFFICIELLE}FIN\n") == LICENCE_EPUREE
+    assert _runtime_sh(f"runtime_license <<'FIN'\n{LICENCE_OFFICIELLE}FIN\n") == LICENCE_EPUREE
     livree = (REPO / "THIRD_PARTY_LICENSES/node-runtime.txt").read_text(encoding="utf-8")
-    assert _runtime_sh(f"runtime_licence < '{REPO / 'THIRD_PARTY_LICENSES/node-runtime.txt'}'") == livree
+    assert _runtime_sh(f"runtime_license < '{REPO / 'THIRD_PARTY_LICENSES/node-runtime.txt'}'") == livree
     texte = livree.split("\n\n", 1)[1]
     assert not re.search(r"artistic|creativecommons|\bcc0\b|cc-by|deps/npm|deps/corepack", texte, re.I)
     for section in ("- ICU, located at deps/icu-small,", "- minimatch, located at deps/minimatch,",
@@ -197,21 +197,21 @@ def test_licence_du_runtime_sans_npm_ni_corepack():
 
 def test_runtime_epure_et_empreinte(tmp_path):
     a = _arbre_officiel(tmp_path, "24.21.0")
-    _runtime_sh(f'runtime_epurer "{a}"')
+    _runtime_sh(f'runtime_strip "{a}"')
     assert sorted(str(p.relative_to(a)) for p in a.rglob("*")) == [
         "LICENSE", "bin", "bin/node", "include", "include/node", "include/node/node.h"]
     assert (a / "LICENSE").read_text(encoding="utf-8") == LICENCE_EPUREE
-    empreinte = _runtime_sh(f'runtime_empreinte "{a}"').strip()
+    empreinte = _runtime_sh(f'runtime_fingerprint "{a}"').strip()
     assert re.fullmatch(r"[0-9a-f]{64}", empreinte)
     copie = tmp_path / "copie"
     shutil.copytree(a, copie, symlinks=True)
     (copie / "LICENSE").chmod(0o600)
-    assert _runtime_sh(f'runtime_empreinte "{copie}"').strip() == empreinte
+    assert _runtime_sh(f'runtime_fingerprint "{copie}"').strip() == empreinte
     (copie / "include/node/node.h").chmod(0o755)
-    assert _runtime_sh(f'runtime_empreinte "{copie}"').strip() != empreinte
+    assert _runtime_sh(f'runtime_fingerprint "{copie}"').strip() != empreinte
     (copie / "include/node/node.h").chmod(0o644)
     (copie / "bin/npm").symlink_to("node")
-    assert _runtime_sh(f'runtime_empreinte "{copie}"').strip() != empreinte
+    assert _runtime_sh(f'runtime_fingerprint "{copie}"').strip() != empreinte
 
 
 def test_node_installe_depuis_le_paquet_puis_rien_a_refaire(depot, tmp_path):
@@ -222,11 +222,11 @@ def test_node_installe_depuis_le_paquet_puis_rien_a_refaire(depot, tmp_path):
     r = _installer(depot, "node", "--offline", str(paquet))
     assert r.returncode == 0, r.stderr
     assert subprocess.run([depot / "node/bin/node", "-v"], capture_output=True, text=True).stdout == "v24.21.0\n"
-    assert "sans npm, empreinte vérifiée" in r.stdout and _restes(depot) == []
+    assert "without npm, fingerprint verified" in r.stdout and _restes(depot) == []
     assert not (depot / "node/bin/npm").exists() and not (depot / "node/lib").exists()
     assert (depot / "node").stat().st_mode & 0o777 == 0o755
     r = _installer(depot, "node", "--offline", str(paquet))
-    assert r.returncode == 0 and "déjà en place" in r.stdout
+    assert r.returncode == 0 and "already in place" in r.stdout
 
 
 def test_node_en_ligne_epure_l_archive_officielle(depot, tmp_path):
@@ -258,16 +258,16 @@ def test_node_refuse_un_runtime_ou_une_archive_alteres_sans_rien_toucher(depot, 
     archive = _paquet_node(paquet, v)
     _node_env(depot, v, **{f"NODE_RUNTIME_SHA256_{ARCH}": "0" * 64})
     r = _installer(depot, "node", "--offline", str(paquet))
-    assert r.returncode == 1 and "empreinte diffère" in r.stderr
+    assert r.returncode == 1 and "its fingerprint differs from deploy/node/node" in r.stderr
     assert not (depot / "node").exists() and _restes(depot) == []
     _node_env(depot, v, **{f"NODE_SHA256_{ARCH}": "0" * 64})
     r = _installer(depot, "node", PATH=_faux_curl(tmp_path))
-    assert r.returncode == 1 and "SHA-256" in r.stderr and "refusée" in r.stderr
+    assert r.returncode == 1 and "SHA-256" in r.stderr and "refused" in r.stderr
     assert not (depot / "node").exists() and _restes(depot) == []
     _node_env(depot, v)
     archive.unlink()
     r = _installer(depot, "node", "--offline", str(paquet))
-    assert r.returncode == 1 and "absent" in r.stderr and _restes(depot) == []
+    assert r.returncode == 1 and "missing" in r.stderr and _restes(depot) == []
 
 
 def test_une_seule_archive_telechargee_par_installation(depot, tmp_path):
@@ -298,8 +298,8 @@ def test_npm_temporaire_tire_de_l_archive_officielle(depot, tmp_path):
 
 
 # Construction tuée par le système (code 137, mémoire épuisée) : le message le dit et dit quoi faire, sans restes ; un autre échec garde son message.
-@pytest.mark.parametrize("action,libelle,echec", [("web", "Frontend", "Construction du frontend échouée"),
-                                                   ("core", "Core", "Construction échouée (Core)")])
+@pytest.mark.parametrize("action,libelle,echec", [("web", "Frontend", "Frontend build failed"),
+                                                   ("core", "Core", "Build failed (Core)")])
 def test_construction_arretee_faute_de_memoire(depot, tmp_path, action, libelle, echec):
     for arret, memoire in (("kill -9 $$", True), ("exit 1", False)):
         essai = tmp_path / arret.split()[0]
@@ -307,8 +307,8 @@ def test_construction_arretee_faute_de_memoire(depot, tmp_path, action, libelle,
         _node_env(depot, v)
         r = _installer(depot, action, PATH=_faux_curl(essai), ELPIS_NODE=str(_faux_node(depot)))
         assert r.returncode == 1, r.stdout + r.stderr
-        assert (f"{libelle} : construction arrêtée par le système, probablement faute de mémoire" in r.stderr) is memoire, r.stderr
-        assert ("ajoutez du swap" in r.stderr) is memoire and (echec in r.stderr) is not memoire, r.stderr
+        assert (f"{libelle}: build stopped by the system, probably for lack of memory" in r.stderr) is memoire, r.stderr
+        assert ("add swap" in r.stderr) is memoire and (echec in r.stderr) is not memoire, r.stderr
         assert _restes(depot) == []
 
 
@@ -320,11 +320,11 @@ def test_npm_ci_repris_une_fois(depot, tmp_path, echecs):
            'run) mkdir -p apps/frontend/dist/.vite && : > apps/frontend/dist/.vite/manifest.json ;; esac')
     _node_env(depot, _version(tmp_path, "24.21.0", npm=npm))
     r = _installer(depot, "web", PATH=_faux_curl(tmp_path), ELPIS_NODE=str(_faux_node(depot)))
-    assert len(compte.read_text().splitlines()) == 2 and "npm ci échoué : second essai." in r.stderr, r.stdout + r.stderr
+    assert len(compte.read_text().splitlines()) == 2 and "npm ci failed: second try." in r.stderr, r.stdout + r.stderr
     if echecs == 1:
-        assert r.returncode == 0 and "Frontend construit" in r.stdout, r.stdout + r.stderr
+        assert r.returncode == 0 and "Frontend built (apps/frontend/dist)" in r.stdout, r.stdout + r.stderr
     else:
-        assert r.returncode == 1 and "npm ci échoué deux fois" in r.stderr, r.stdout + r.stderr
+        assert r.returncode == 1 and "npm ci failed twice" in r.stderr, r.stdout + r.stderr
     assert _restes(depot) == []
 
 
@@ -345,11 +345,11 @@ def test_a_package_needs_the_whole_git_history(tmp_path, shallow):
     root = tmp_path / "code"
     if shallow:
         subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-checkout", REPO.as_uri(), str(root)], check=True, capture_output=True)
-    for f in ("make_release.sh", "pyproject.toml", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/prerequis-apt.sh"):
+    for f in ("make_release.sh", "pyproject.toml", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/apt-prerequisites.sh"):
         (root / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / f, root / f)
     r = subprocess.run(["bash", str(root / "make_release.sh")], capture_output=True, text=True, timeout=60, env={"PATH": os.environ["PATH"]})
-    assert r.returncode == 1 and "Historique git complet nécessaire" in r.stderr and not (root / "dist").exists(), r.stdout + r.stderr
+    assert r.returncode == 1 and "Full git history required" in r.stderr and not (root / "dist").exists(), r.stdout + r.stderr
 
 
 FAUX_NODE = """#!/bin/sh
@@ -359,7 +359,7 @@ case "$1" in
            empreinte|--empreinte) [ "${FAUX_EMPREINTE:-ok}" = ok ] && echo "à jour des sources (abc)" || { echo "construit pour d'autres sources (abc ≠ def)"; exit 1; } ;;
            natif|--natif) case "${FAUX_NATIF:-ok}" in
                       ok) echo "better-sqlite3 13.0.3, SQLite 3.53.4 (faux)" ;;
-                      message) echo "module natif inutilisable pour linux-x64"; exit 1 ;;
+                      message) echo "native module unusable for linux-x64"; exit 1 ;;
                       *) kill -BUS $$ ;;
                   esac ;;
        esac ;;
@@ -387,9 +387,9 @@ def test_core_installe_depuis_le_paquet_verifie_et_idempotent(depot, tmp_path):
     assert r.returncode == 0, r.stderr
     dist = depot / "apps/core/dist"
     assert (dist / "construction.json").read_text() == '{"empreinte": "aaa"}\n'
-    assert "installé depuis le paquet hors ligne (apps/core/dist) : better-sqlite3 13.0.3" in r.stdout
+    assert "installed from the offline package (apps/core/dist): better-sqlite3 13.0.3" in r.stdout
     r = _installer(depot, "core", "--offline", str(paquet), ELPIS_NODE=str(node))
-    assert r.returncode == 0 and "déjà en place" in r.stdout
+    assert r.returncode == 0 and "already in place" in r.stdout
     assert sorted(p.name for p in (depot / "apps/core").iterdir()) == ["dist"]
 
 
@@ -402,13 +402,13 @@ def test_core_d_une_autre_version_refuse_et_ancien_garde(depot, tmp_path):
     _paquet_core(second, "bbb")
     assert _installer(depot, "core", "--offline", str(premier), ELPIS_NODE=str(node)).returncode == 0
     r = _installer(depot, "core", "--offline", str(second), ELPIS_NODE=str(node), FAUX_EMPREINTE="non")
-    assert r.returncode == 1 and "autre version que ce dépôt" in r.stderr
+    assert r.returncode == 1 and "another version than this repository" in r.stderr
     assert (depot / "apps/core/dist/construction.json").read_text() == '{"empreinte": "aaa"}\n'
     assert sorted(p.name for p in (depot / "apps/core").iterdir()) == ["dist"]
 
 
-@pytest.mark.parametrize("panne,motif", [("message", "module natif inutilisable pour linux-x64"),
-                                         ("signal", "contrôle interrompu (code 135)")])
+@pytest.mark.parametrize("panne,motif", [("message", "native module unusable for linux-x64"),
+                                         ("signal", "check interrupted (code 135)")])
 def test_core_au_module_natif_inutilisable_refuse_avec_son_motif(depot, tmp_path, panne, motif):
     node = depot / "faux-node"
     node.write_text(FAUX_NODE, encoding="utf-8")
@@ -416,7 +416,7 @@ def test_core_au_module_natif_inutilisable_refuse_avec_son_motif(depot, tmp_path
     paquet = tmp_path / "paquet"
     _paquet_core(paquet, "aaa")
     r = _installer(depot, "core", "--offline", str(paquet), ELPIS_NODE=str(node), FAUX_NATIF=panne)
-    assert r.returncode == 1 and f"refusé (module natif : {motif})" in r.stderr, r.stderr
+    assert r.returncode == 1 and f"refused (native module: {motif})" in r.stderr, r.stderr
     assert not (depot / "apps/core/dist").exists()
     assert sorted(p.name for p in (depot / "apps/core").iterdir()) == []
 
@@ -430,7 +430,7 @@ def test_core_sans_thread_des_images_refuse(depot, tmp_path, manquant):
     _paquet_core(paquet, "aaa")
     (paquet / "core" / manquant).unlink()
     r = _installer(depot, "core", "--offline", str(paquet), ELPIS_NODE=str(node))
-    assert r.returncode == 1 and "refusé (thread des images ou codecs WebP absents" in r.stderr, r.stderr
+    assert r.returncode == 1 and "refused (image thread or WebP codecs missing" in r.stderr, r.stderr
     assert not (depot / "apps/core/dist").exists()
 
 
@@ -443,7 +443,7 @@ def test_core_abime_repare_par_une_relance(depot, tmp_path):
     assert _installer(depot, "core", "--offline", str(paquet), ELPIS_NODE=str(node)).returncode == 0
     (depot / "apps/core/dist/exploitation.mjs").unlink()
     r = _installer(depot, "core", "--offline", str(paquet), ELPIS_NODE=str(node))
-    assert r.returncode == 0 and "installé depuis le paquet" in r.stdout, r.stderr
+    assert r.returncode == 0 and "installed from the offline package" in r.stdout, r.stderr
     assert (depot / "apps/core/dist/exploitation.mjs").is_file()
 
 
@@ -472,7 +472,7 @@ def test_web_from_the_package_lands_in_apps_frontend_dist(depot, tmp_path):
     (depot / "frontend/dist/left.js").write_text("old layout", encoding="utf-8")
     r = _installer(depot, "web", "--offline", str(paquet))
     assert r.returncode == 0, r.stderr
-    assert "Frontend installé depuis le paquet hors ligne (apps/frontend/dist)." in r.stdout
+    assert "Frontend installed from the offline package (apps/frontend/dist)." in r.stdout
     assert (depot / "apps/frontend/dist/.vite/manifest.json").read_text(encoding="utf-8") == '{"new": true}'
     assert sorted(p.name for p in (depot / "apps/frontend").iterdir()) == ["dist"]
     assert (depot / "frontend/dist/left.js").read_text(encoding="utf-8") == "old layout"
@@ -483,12 +483,12 @@ def test_hote_installe_depuis_le_paquet_verifie_et_idempotent(depot, tmp_path):
     node = _faux_node(depot)
     paquet = tmp_path / "paquet"
     _paquet_hote(paquet, "aaa")
-    r = _installer(depot, "hote", "--offline", str(paquet), ELPIS_NODE=str(node))
+    r = _installer(depot, "toolhost", "--offline", str(paquet), ELPIS_NODE=str(node))
     assert r.returncode == 0, r.stderr
     assert (depot / "apps/toolhost/dist/construction.json").read_text() == '{"empreinte": "aaa"}\n'
-    assert "Hôte d'outils installé depuis le paquet hors ligne (apps/toolhost/dist) : better-sqlite3" in r.stdout
-    r = _installer(depot, "hote", "--offline", str(paquet), ELPIS_NODE=str(node))
-    assert r.returncode == 0 and "déjà en place" in r.stdout
+    assert "Tool host installed from the offline package (apps/toolhost/dist): better-sqlite3" in r.stdout
+    r = _installer(depot, "toolhost", "--offline", str(paquet), ELPIS_NODE=str(node))
+    assert r.returncode == 0 and "already in place" in r.stdout
     assert sorted(p.name for p in (depot / "apps/toolhost").iterdir()) == ["dist"]
 
 
@@ -500,21 +500,21 @@ def test_hote_verifie_comme_le_service(depot, tmp_path):
                     encoding="utf-8")
     paquet = tmp_path / "paquet"
     _paquet_hote(paquet, "aaa")
-    r = _installer(depot, "hote", "--offline", str(paquet), ELPIS_NODE=str(node))
+    r = _installer(depot, "toolhost", "--offline", str(paquet), ELPIS_NODE=str(node))
     assert r.returncode == 0, r.stderr
     assert sorted(set(appels.read_text(encoding="utf-8").splitlines())) == ["--empreinte toolhost", "--natif toolhost"]
 
 
-@pytest.mark.parametrize("panne,motif", [("message", "module natif inutilisable pour linux-x64"),
-                                         ("signal", "contrôle interrompu (code 135)")])
+@pytest.mark.parametrize("panne,motif", [("message", "native module unusable for linux-x64"),
+                                         ("signal", "check interrupted (code 135)")])
 def test_hote_aux_modules_natifs_inutilisables_refuse_et_ancien_garde(depot, tmp_path, panne, motif):
     node = _faux_node(depot)
     premier, second = tmp_path / "premier", tmp_path / "second"
     _paquet_hote(premier, "aaa")
     _paquet_hote(second, "bbb")
-    assert _installer(depot, "hote", "--offline", str(premier), ELPIS_NODE=str(node)).returncode == 0
-    r = _installer(depot, "hote", "--offline", str(second), ELPIS_NODE=str(node), FAUX_NATIF=panne)
-    assert r.returncode == 1 and f"(Hôte d'outils) refusé (modules natifs : {motif})" in r.stderr, r.stderr
+    assert _installer(depot, "toolhost", "--offline", str(premier), ELPIS_NODE=str(node)).returncode == 0
+    r = _installer(depot, "toolhost", "--offline", str(second), ELPIS_NODE=str(node), FAUX_NATIF=panne)
+    assert r.returncode == 1 and f"(Tool host) refused (native modules: {motif})" in r.stderr, r.stderr
     assert (depot / "apps/toolhost/dist/construction.json").read_text() == '{"empreinte": "aaa"}\n'
     assert sorted(p.name for p in (depot / "apps/toolhost").iterdir()) == ["dist"]
 
@@ -526,20 +526,20 @@ def test_bundles_installe_le_core_puis_l_hote(depot, tmp_path):
     _paquet_hote(paquet, "bbb")
     r = _installer(depot, "bundles", "--offline", str(paquet), ELPIS_NODE=str(node))
     assert r.returncode == 0, r.stderr
-    assert r.stdout.index("Core installé") < r.stdout.index("Hôte d'outils installé")
+    assert r.stdout.index("Core installed") < r.stdout.index("Tool host installed")
     assert (depot / "apps/toolhost/dist/main.mjs").is_file() and (depot / "apps/core/dist/main.mjs").is_file()
 
 
 def test_paquet_sans_hote(depot, tmp_path):
     (tmp_path / "paquet").mkdir()
-    r = _installer(depot, "hote", "--offline", str(tmp_path / "paquet"), ELPIS_NODE="/bin/false")
-    assert r.returncode == 1 and "antérieur à l'hôte d'outils Node" in r.stderr
+    r = _installer(depot, "toolhost", "--offline", str(tmp_path / "paquet"), ELPIS_NODE="/bin/false")
+    assert r.returncode == 1 and "older than the Node tool host" in r.stderr
 
 
 def test_paquet_sans_core(depot, tmp_path):
     (tmp_path / "paquet").mkdir()
     r = _installer(depot, "core", "--offline", str(tmp_path / "paquet"), ELPIS_NODE="/bin/false")
-    assert r.returncode == 1 and "antérieur au core Node" in r.stderr
+    assert r.returncode == 1 and "older than the Node core" in r.stderr
 
 
 @pytest.mark.parametrize("hors_ligne", [False, True])
@@ -547,18 +547,18 @@ def test_recapitulatif_d_install(tmp_path, hors_ligne):
     args = ["--offline", str(tmp_path)] if hors_ligne else []
     r = subprocess.run(["bash", str(REPO / "install.sh"), "--dry-run", "--yes", *args], capture_output=True,
                        text=True, timeout=60, cwd=str(REPO), stdin=subprocess.DEVNULL)
-    assert r.returncode == 0 or "l'installation réelle s'arrêterait" in r.stderr, r.stderr   # sudo, paquets apt de cet hôte
+    assert r.returncode == 0 or "the real installation would stop" in r.stderr, r.stderr   # sudo, paquets apt de cet hôte
     version = re.search(r"^NODE_VERSION=(\S+)$", (REPO / "deploy/node/node.env").read_text(), re.M)[1]
-    attendu = "bundle du paquet hors ligne" if hors_ligne else "npm ci, npm run build"
-    assert re.search(rf"core \(Node\.js\)\s+: Node {re.escape(version)} dans node/ \+ {attendu}", r.stdout), r.stdout
-    hote = "bundle du paquet hors ligne" if hors_ligne else "construit sur place \\(node-pty compilé\\)"
-    assert re.search(rf"hôte d'outils\s+: {hote}", r.stdout), r.stdout
+    attendu = "offline package bundle" if hors_ligne else "npm ci, npm run build"
+    assert re.search(rf"Core \(Node\.js\):\s+Node {re.escape(version)} in node/ \+ {attendu}", r.stdout), r.stdout
+    hote = "offline package bundle" if hors_ligne else "built in place \\(node-pty compiled\\)"
+    assert re.search(rf"Tool host:\s+{hote}", r.stdout), r.stdout
 
 
 @pytest.mark.parametrize("script,attendus", [
-    ("install.sh", ["--offline DIR", "ELPIS_CFG_ADMIN_PASSWORD,", "ELPIS_CFG_DB_PASSWORD,", "Node.js 24 dans node/"]),
-    ("make_release.sh", ["Usage :", "[--no-sandbox] [--no-browser]", "core/       bundle du core",
-                         "toolhost/   bundle de l'hôte d'outils"]),
+    ("install.sh", ["--offline DIR", "ELPIS_CFG_ADMIN_PASSWORD,", "ELPIS_CFG_DB_PASSWORD,", "Node.js 24 in node/"]),
+    ("make_release.sh", ["Usage:", "[--no-sandbox] [--no-browser]", "core/       core bundle",
+                         "toolhost/   tool host bundle"]),
 ])
 def test_aide_complete(script, attendus):
     r = subprocess.run(["bash", str(REPO / script), "--help"], capture_output=True, text=True, timeout=60,

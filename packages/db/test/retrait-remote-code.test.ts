@@ -96,7 +96,7 @@ describe.each(MOTEURS)("migration 0031_remove_remote_code (%s)", (moteur) => {
     expect([r.echec, r.appliquees, r.infos, r.aCompacter]).toEqual([
       null,
       [NOM],
-      [`migration ${NOM} : 11 table(s) supprimée(s), 2 jeton(s) retiré(s)`],
+      [`migration ${NOM}: 11 table(s) dropped, 2 token(s) removed`],
       [],
     ]);
     expect(await tamponnee()).toBe(true);
@@ -112,7 +112,7 @@ describe.each(MOTEURS)("migration 0031_remove_remote_code (%s)", (moteur) => {
     const r = await initDb(t.base, MIGRATIONS);
     expect([r.appliquees, r.infos]).toEqual([
       [NOM],
-      [`migration ${NOM} : 2 table(s) supprimée(s), 0 jeton(s) retiré(s)`],
+      [`migration ${NOM}: 2 table(s) dropped, 0 token(s) removed`],
     ]);
     expect(await restantes(t.base)).toEqual([]);
     await t.base.run("DELETE FROM schema_migrations WHERE name = ?", [NOM]);

@@ -1430,8 +1430,8 @@
       "out": "x"
     },
     {
-      "message": "MCP HTTP http://h/mcp — HTTP 401 : jeton d'authentification refusé ou absent",
-      "out": "HTTP 401 : jeton d'authentification refusé ou absent"
+      "message": "MCP HTTP http://h/mcp — HTTP 401: authentication token refused or missing",
+      "out": "HTTP 401: authentication token refused or missing"
     },
     {
       "message": "MCP HTTP http://h/mcp — ConnectError: All connection attempts failed",
@@ -1458,8 +1458,8 @@
       "out": "Délai de connexion dépassé : adresse injoignable ou filtrée."
     },
     {
-      "message": "Échec connexion MCP 'x': MCP HTTP http://h — HTTP 403 : jeton",
-      "out": "Échec connexion MCP 'x': MCP HTTP http://h — HTTP 403 : jeton"
+      "message": "MCP connection failed 'x': MCP HTTP http://h — HTTP 403 : jeton",
+      "out": "MCP connection failed 'x': MCP HTTP http://h — HTTP 403 : jeton"
     },
     {
       "message": "  espaces  ",
@@ -1659,7 +1659,7 @@
       },
       "out": {
         "ok": false,
-        "error": "erreur outil (MCP isError)"
+        "error": "tool error (MCP isError)"
       }
     },
     {
@@ -1741,7 +1741,7 @@
       },
       "out": {
         "ok": false,
-        "error": "erreur outil (MCP isError)"
+        "error": "tool error (MCP isError)"
       }
     },
     {
@@ -2008,7 +2008,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         }
       ],
@@ -2055,14 +2055,14 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         }
       ],
       "out": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "manifest": "seul",
           "identity": "meta",
@@ -2088,7 +2088,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "filter_categories": [
             "fs"
@@ -2151,7 +2151,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "filter_categories": [
             "fs"
@@ -2162,7 +2162,7 @@
       "out": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "filter_categories": [
             "fs"
@@ -2197,12 +2197,12 @@
         },
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         },
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         }
       ],
@@ -2259,12 +2259,12 @@
         },
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         },
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         }
       ],
@@ -2276,7 +2276,7 @@
         },
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "manifest": "seul",
           "identity": "meta",
@@ -2990,12 +2990,12 @@
       ]
     },
     "panne": {
-      "erreur": "Échec connexion MCP 'panne': MCP HTTP http://p/mcp — HTTP 401 : jeton"
+      "erreur": "MCP connection to 'panne' failed: MCP HTTP http://p/mcp — HTTP 401 : jeton"
     },
     "annule": {
       "annule": true
     },
-    "Outils Locaux": {
+    "Local tools": {
       "outils": [
         {
           "name": "read_file",
@@ -3522,7 +3522,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "filter_categories": [
             "fs"
@@ -3718,7 +3718,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         }
       ],
@@ -3991,7 +3991,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "filter_categories": []
         }
@@ -4095,7 +4095,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "filter_categories": [
             "fs",
@@ -4270,7 +4270,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         },
         {
@@ -4444,7 +4444,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         }
       ],
@@ -4672,7 +4672,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         }
       ],
@@ -4785,7 +4785,7 @@
         },
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "filter_categories": [
             "fs"
@@ -5095,7 +5095,7 @@
       "evenements": [
         {
           "type": "warning",
-          "text": "Serveur d'outils « panne » injoignable — ses outils sont absents de ce tour. Échec connexion MCP 'panne': MCP HTTP http://p/mcp — HTTP 401 : jeton"
+          "text": "Serveur d'outils « panne » injoignable — ses outils sont absents de ce tour. MCP connection to 'panne' failed: MCP HTTP http://p/mcp — HTTP 401 : jeton"
         }
       ]
     },
@@ -5119,7 +5119,7 @@
       "evenements": [
         {
           "type": "warning",
-          "text": "Serveur d'outils « panne » injoignable — ses outils sont absents de ce tour. Échec connexion MCP 'panne': MCP HTTP http://p/mcp — HTTP 401 : jeton"
+          "text": "Serveur d'outils « panne » injoignable — ses outils sont absents de ce tour. MCP connection to 'panne' failed: MCP HTTP http://p/mcp — HTTP 401 : jeton"
         },
         {
           "type": "warning",
@@ -5165,7 +5165,7 @@
       "evenements": [
         {
           "type": "warning",
-          "text": "Serveur d'outils « panne » injoignable — ses outils sont absents de ce tour. Échec connexion MCP 'panne': MCP HTTP http://p/mcp — HTTP 401 : jeton"
+          "text": "Serveur d'outils « panne » injoignable — ses outils sont absents de ce tour. MCP connection to 'panne' failed: MCP HTTP http://p/mcp — HTTP 401 : jeton"
         }
       ]
     },
@@ -5297,7 +5297,7 @@
       "evenements": [
         {
           "type": "warning",
-          "text": "Serveur d'outils « annule » injoignable — ses outils sont absents de ce tour. connexion MCP annulée"
+          "text": "Serveur d'outils « annule » injoignable — ses outils sont absents de ce tour. MCP connection canceled"
         }
       ]
     },
@@ -5306,7 +5306,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         }
       ],
@@ -5574,7 +5574,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "filter_categories": [
             "fs"
@@ -5881,7 +5881,7 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "filter_categories": [
             "git"
@@ -5894,7 +5894,7 @@
           "tool_cfg_map": {
             "git_query": {
               "type": "stdio",
-              "name": "Outils Locaux",
+              "name": "Local tools",
               "command": "DEFAULT_LOCAL_PYTHON",
               "filter_categories": [
                 "git"
@@ -5918,7 +5918,7 @@
             },
             "git_commit": {
               "type": "stdio",
-              "name": "Outils Locaux",
+              "name": "Local tools",
               "command": "DEFAULT_LOCAL_PYTHON",
               "filter_categories": [
                 "git"
@@ -5942,7 +5942,7 @@
             },
             "memory": {
               "type": "stdio",
-              "name": "Outils Locaux",
+              "name": "Local tools",
               "command": "DEFAULT_LOCAL_PYTHON",
               "filter_categories": [
                 "git"
@@ -5966,7 +5966,7 @@
             },
             "session_search": {
               "type": "stdio",
-              "name": "Outils Locaux",
+              "name": "Local tools",
               "command": "DEFAULT_LOCAL_PYTHON",
               "filter_categories": [
                 "git"
@@ -5990,7 +5990,7 @@
             },
             "todowrite": {
               "type": "stdio",
-              "name": "Outils Locaux",
+              "name": "Local tools",
               "command": "DEFAULT_LOCAL_PYTHON",
               "filter_categories": [
                 "git"
@@ -6082,7 +6082,7 @@
           ],
           "builtins": [],
           "connectes": [
-            "Outils Locaux (git)"
+            "Local tools (git)"
           ]
         }
       },
@@ -6093,12 +6093,12 @@
       "configs": [
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON"
         },
         {
           "type": "stdio",
-          "name": "Outils Locaux",
+          "name": "Local tools",
           "command": "DEFAULT_LOCAL_PYTHON",
           "filter_categories": [
             "fs"
@@ -6648,7 +6648,7 @@
       "outil": "read_file",
       "leve": "sature",
       "delai": 300,
-      "json": "{\"ok\":false,\"error\":\"file d'attente d'outils saturée (> 120s) — l'appel n'a pas été exécuté\",\"fix\":\"Le serveur d'outils est saturé par d'autres appels — l'outil n'a PAS été exécuté. Réduis le parallélisme ou réessaie dans un instant.\"}",
+      "json": "{\"ok\":false,\"error\":\"tool queue saturated (> 120s): the call was not executed\",\"fix\":\"The tool server is saturated by other calls: the tool was NOT run. Make fewer calls in parallel or try again in a moment.\"}",
       "appels": [
         {
           "cfg": {
@@ -6678,7 +6678,7 @@
       "outil": "read_file",
       "leve": "runtime",
       "delai": 300,
-      "json": "{\"error\":\"Échec connexion MCP 'x': boum\"}",
+      "json": "{\"error\":\"MCP connection failed 'x': boum\"}",
       "appels": [
         {
           "cfg": {

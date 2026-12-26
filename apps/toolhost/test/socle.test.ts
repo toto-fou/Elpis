@@ -73,15 +73,15 @@ describe("porte de l'API", () => {
 
   it("refus dans l'ordre de ToolhostAuthASGI : jeton absent, faux, enveloppe absente, fausse, périmée", async () => {
     const cas: [Record<string, string>, number, string][] = [
-      [{}, 401, "jeton de service requis"],
-      [{ authorization: "Bearer faux" }, 401, "jeton de service requis"],
-      [{ authorization: `Basic ${SVC}` }, 401, "jeton de service requis"],
-      [{ authorization: `Bearer ${SVC}é` }, 401, "jeton de service requis"],
-      [{ authorization: `Bearer ${SVC}` }, 401, "enveloppe d'identité absente ou invalide"],
+      [{}, 401, "service token required"],
+      [{ authorization: "Bearer faux" }, 401, "service token required"],
+      [{ authorization: `Basic ${SVC}` }, 401, "service token required"],
+      [{ authorization: `Bearer ${SVC}é` }, 401, "service token required"],
+      [{ authorization: `Bearer ${SVC}` }, 401, "identity envelope missing or invalid"],
       [
         { authorization: `Bearer ${SVC}`, [IDENTITY_HEADER]: enveloppe(7, "hugo", "autre-cle") },
         401,
-        "enveloppe d'identité absente ou invalide",
+        "identity envelope missing or invalid",
       ],
       [
         {
@@ -89,7 +89,7 @@ describe("porte de l'API", () => {
           [IDENTITY_HEADER]: enveloppe(7, "hugo", SVC, Date.now() / 1000 - 120),
         },
         401,
-        "enveloppe d'identité absente ou invalide",
+        "identity envelope missing or invalid",
       ],
     ];
     for (const [hdrs, statut, detail] of cas) {
@@ -130,8 +130,7 @@ describe("porte de l'API", () => {
     try {
       const r = await sans.app.inject({ method: "GET", url: "/manifest", headers: entetes() });
       expect(r.statusCode).toBe(503);
-      expect(r.json()).toEqual({ detail: "hôte d'outils sans jeton de service : API sandbox fermée" });
-      expect(r.body).toContain("hôte d'outils");
+      expect(r.json()).toEqual({ detail: "tool host without a service token: sandbox API closed" });
       expect((await sans.app.inject({ method: "GET", url: "/health" })).json()).toMatchObject({
         auth: false,
       });
@@ -297,13 +296,13 @@ describe("chemins MCP : portes du service avant le relais", () => {
   it("Origin non autorisée : 403 ; famille inconnue : 404 ; jamais la porte de l'API", async () => {
     let r = await h.app.inject({ method: "POST", url: "/mcp", headers: { origin: "https://evil.example" } });
     expect(r.statusCode).toBe(403);
-    expect(r.body).toBe('{"error":"origine non autorisée"}');
+    expect(r.body).toBe('{"error":"origin not allowed"}');
     r = await h.app.inject({ method: "POST", url: "/mcp/ZZZ/" });
     expect(r.statusCode).toBe(404);
-    expect(r.body).toBe(`{"error":"famille d'outils inconnue : zzz"}`);
+    expect(r.body).toBe(`{"error":"unknown tool family: zzz"}`);
     r = await h.app.inject({ method: "GET", url: "/sse/fs/..%2F..%2Fmanifest" });
     expect(r.statusCode).toBe(404);
-    expect(r.json()).toEqual({ error: "famille d'outils inconnue : fs/../../manifest" });
+    expect(r.json()).toEqual({ error: "unknown tool family: fs/../../manifest" });
   });
 
   it("famille à longue suite de barres internes : 404 en temps linéaire, avant tout jeton", async () => {

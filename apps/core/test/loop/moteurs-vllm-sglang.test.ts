@@ -203,7 +203,7 @@ describe("réflexion en flux : champ du moteur (avec --reasoning-parser)", () =>
     it(`${dialecte} : réponse vide après la réflexion, outils offerts → observation outils_avales (deux parseurs en cause)`, async () => {
       const avertis: string[] = [];
       installerCrochetJournal((niveau, message) => {
-        if (niveau === "WARNING" && message.includes("outils étaient offerts")) avertis.push(message);
+        if (niveau === "WARNING" && message.includes("tools were offered")) avertis.push(message);
       });
       oublierSondes();
       try {
@@ -216,8 +216,7 @@ describe("réflexion en flux : champ du moteur (avec --reasoning-parser)", () =>
         expect(lu.message["tool_calls"] ?? []).toEqual([]);
         expect(avertis).toHaveLength(1);
         expect(avertis[0]).toContain(
-          "réponse vide après la réflexion alors que des outils étaient offerts : le parseur d'appels d'outils " +
-            "ou le parseur de réflexion ne correspond peut-être pas au modèle",
+          "empty answer after the thinking although tools were offered: the tool call parser or the reasoning parser may not match the model",
         );
       } finally {
         installerCrochetJournal(null);

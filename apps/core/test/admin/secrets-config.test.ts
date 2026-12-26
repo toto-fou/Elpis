@@ -234,7 +234,7 @@ describe("secrets de config.json", () => {
       });
       expect(r.statusCode, c).toBe(400);
       expect((r.json() as { detail: string }).detail).toBe(
-        `Géré par l'installation, pas par la console : ${c}.`,
+        `Managed by the installation, not by the console: ${c}.`,
       );
       const p = await admin.inject({
         method: "PATCH",

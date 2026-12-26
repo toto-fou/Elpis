@@ -67,7 +67,7 @@ describe("a route on the native HTTP layer", () => {
     expect(schemaErreur422.safeParse(res.json()).success).toBe(true);
     expect(res.json()).toEqual({
       detail: [
-        { type: "invalid_type", loc: ["body", "name"], msg: "type invalide (texte attendu)", input: null },
+        { type: "invalid_type", loc: ["body", "name"], msg: "invalid type (text expected)", input: null },
       ],
     });
     expect(seen).toEqual([]);
@@ -77,11 +77,11 @@ describe("a route on the native HTTP layer", () => {
     const absent = await put("/api/prompt-templates/7", "");
     expect(absent.statusCode).toBe(422);
     expect(absent.json()).toEqual({
-      detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }],
+      detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }],
     });
     for (const unreadable of ['{"name":', '{"name":NaN}', '{"name":"\\ud800","content":""}']) {
       const res = await put("/api/prompt-templates/7", unreadable);
-      expect([res.statusCode, res.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
+      expect([res.statusCode, res.json()]).toEqual([400, { detail: "Invalid JSON body." }]);
     }
   });
 
@@ -97,7 +97,7 @@ describe("a route on the native HTTP layer", () => {
           {
             type: "invalid_type",
             loc: ["path", "template_id"],
-            msg: "type invalide (entier attendu)",
+            msg: "invalid type (integer expected)",
             input: null,
           },
         ],
@@ -107,7 +107,7 @@ describe("a route on the native HTTP layer", () => {
           {
             type: "invalid_type",
             loc: ["path", "template_id"],
-            msg: "type invalide (entier attendu)",
+            msg: "invalid type (integer expected)",
             input: null,
           },
         ],
@@ -117,13 +117,13 @@ describe("a route on the native HTTP layer", () => {
           {
             type: "invalid_type",
             loc: ["path", "template_id"],
-            msg: "type invalide (entier attendu)",
+            msg: "invalid type (integer expected)",
             input: null,
           },
         ],
       },
       "9007199254740993": {
-        detail: [{ type: "too_big", loc: ["path", "template_id"], msg: "hors bornes", input: null }],
+        detail: [{ type: "too_big", loc: ["path", "template_id"], msg: "out of bounds", input: null }],
       },
     });
     expect(seen).toEqual([]);

@@ -223,9 +223,9 @@ describe("logo stored as a data-URI whose base64 does not decode: no stored logo
         const publicConfig: unknown = (await app.inject({ method: "GET", url: "/api/public-config" })).json();
         expect(welcome.statusCode).toBe(status);
         if (status === 404) {
-          expect(welcome.json()).toEqual({ detail: "Aucun logo d'accueil stocké" });
+          expect(welcome.json()).toEqual({ detail: "No welcome logo stored." });
           expect(appLogo.statusCode).toBe(404);
-          expect(appLogo.json()).toEqual({ detail: "Aucun logo d'application stocké" });
+          expect(appLogo.json()).toEqual({ detail: "No application logo stored." });
           expect(publicConfig).toMatchObject({
             welcome: { image_b64: uri },
             app_logo_url: "static/elpis-256.png",

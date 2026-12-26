@@ -131,8 +131,10 @@ describe("comportements des tests pytest", () => {
   it("règles du nom et de la description", () => {
     expect(validateName("pdf-processing", { dirName: "pdf-processing" })).toEqual([]);
     expect(validateName("PDF", { dirName: "PDF" }).length).toBeGreaterThan(0);
-    expect(validateName("claude-x", { dirName: "claude-x" }).some((e) => e.includes("réservé"))).toBe(true);
-    expect(validateName("foo", { dirName: "bar" }).some((e) => e.includes("dossier"))).toBe(true);
+    expect(validateName("claude-x", { dirName: "claude-x" }).some((e) => e.includes("reserved word"))).toBe(
+      true,
+    );
+    expect(validateName("foo", { dirName: "bar" }).some((e) => e.includes("folder's name"))).toBe(true);
     expect(validateDescription("x".repeat(1025)).some((e) => e.includes("1024"))).toBe(true);
   });
 });

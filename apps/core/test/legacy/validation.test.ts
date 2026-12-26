@@ -344,8 +344,8 @@ function requeteBrute(
 
 describe("boîte à outils", () => {
   it("littéral : booléens et nombres mêlés refusés (1 et 1.0 indiscernables en JS)", () => {
-    expect(() => py.literal(true, 1)).toThrow(/indiscernables/);
-    expect(() => py.literal(1.5)).toThrow(/non entier/);
+    expect(() => py.literal(true, 1)).toThrow(/cannot be told apart/);
+    expect(() => py.literal(1.5)).toThrow(/not an integer/);
   });
 
   it("entier au-delà de 2^53 : valide pour Pydantic, 400 « Paramètre hors bornes. » pour valider()", () => {
@@ -355,8 +355,8 @@ describe("boîte à outils", () => {
       horsBornes: true,
     });
     expect(validerPy(py.int(), Infinity)).toEqual({ ok: true, valeur: Infinity, horsBornes: true });
-    expect(() => valider(py.int(), 1e20)).toThrow("Paramètre hors bornes.");
-    expect(() => valider(py.list(py.int()), [1, "1".repeat(400)])).toThrow("Paramètre hors bornes.");
+    expect(() => valider(py.int(), 1e20)).toThrow("Parameter out of bounds.");
+    expect(() => valider(py.list(py.int()), [1, "1".repeat(400)])).toThrow("Parameter out of bounds.");
     expect(validerPy(py.int({ le: 150 }), 1e20)).toMatchObject({ ok: false, horsBornes: false });
     // Texte de plus de 309 chiffres (Infinity en JS) : Python borne la valeur exacte, son signe suffit.
     const plus400 = "1".repeat(400);

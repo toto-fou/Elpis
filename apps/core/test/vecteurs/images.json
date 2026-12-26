@@ -2227,7 +2227,7 @@
       {
         "entree": "YWI",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "YQ==",
@@ -2236,12 +2236,12 @@
       {
         "entree": "YQ",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "Y",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "",
@@ -2262,7 +2262,7 @@
       {
         "entree": "data:x",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "data:,YWJj",
@@ -2283,17 +2283,17 @@
       {
         "entree": "Y===",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "YQ=x",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "_-8",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "+/8=",
@@ -2306,17 +2306,17 @@
       {
         "entree": "éééé",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "YWJjZA",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "YWJjZA=",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "YWJjZA==",
@@ -2365,12 +2365,12 @@
       {
         "entree": "YWJjZ=A",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "YWJjZ==A",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "YQ===",
@@ -2403,7 +2403,7 @@
       {
         "entree": "YWJjZ",
         "erreur": "engine",
-        "message": "Image illisible renvoyée par le moteur."
+        "message": "Unreadable image returned by the engine."
       },
       {
         "entree": "YWJjZA=YQ==",
@@ -2683,13 +2683,13 @@
         "nom": "pas_image",
         "erreur": {
           "code": "engine",
-          "message": "Le moteur a renvoyé autre chose qu'une image.",
+          "message": "The engine returned something other than an image.",
           "detail": "",
           "status": null,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Le moteur a renvoyé autre chose qu'une image.",
+            "message": "The engine returned something other than an image.",
             "retryable": true
           }
         }
@@ -2698,13 +2698,13 @@
         "nom": "illisible",
         "erreur": {
           "code": "engine",
-          "message": "Le moteur a renvoyé autre chose qu'une image.",
+          "message": "The engine returned something other than an image.",
           "detail": "",
           "status": null,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Le moteur a renvoyé autre chose qu'une image.",
+            "message": "The engine returned something other than an image.",
             "retryable": true
           }
         }
@@ -2713,20 +2713,20 @@
         "nom": "eps",
         "erreur": {
           "code": "engine",
-          "message": "Le moteur a renvoyé autre chose qu'une image.",
+          "message": "The engine returned something other than an image.",
           "detail": "",
           "status": null,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Le moteur a renvoyé autre chose qu'une image.",
+            "message": "The engine returned something other than an image.",
             "retryable": true
           }
         }
       }
     ],
     "constantes": {
-      "hint": "Vérifiez Administration › Modèles et services › Images.",
+      "hint": "Check Administration › Models & services › Images.",
       "formats": ["PNG", "JPEG", "WEBP"],
       "queue_max_s": 3600
     }
@@ -2860,13 +2860,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "refused",
-          "message": "Le moteur a refusé la demande (HTTP 400).",
+          "message": "The engine refused the request (HTTP 400).",
           "detail": "quoi: HTTP 400: clé sk-123 refusée",
           "status": 400,
           "retryable": false,
           "payload": {
             "code": "refused",
-            "message": "Le moteur a refusé la demande (HTTP 400).",
+            "message": "The engine refused the request (HTTP 400).",
             "retryable": false
           }
         }
@@ -2876,13 +2876,13 @@
         "texte": "",
         "erreur": {
           "code": "refused",
-          "message": "Le moteur a refusé la demande (HTTP 400).",
+          "message": "The engine refused the request (HTTP 400).",
           "detail": "quoi: HTTP 400: ",
           "status": 400,
           "retryable": false,
           "payload": {
             "code": "refused",
-            "message": "Le moteur a refusé la demande (HTTP 400).",
+            "message": "The engine refused the request (HTTP 400).",
             "retryable": false
           }
         }
@@ -2892,13 +2892,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "unavailable",
-          "message": "Clé API refusée par le moteur d'images. Vérifiez Administration › Modèles et services › Images.",
+          "message": "API key refused by the image engine. Check Administration › Models & services › Images.",
           "detail": "quoi: HTTP 401: clé sk-123 refusée",
           "status": 401,
           "retryable": true,
           "payload": {
             "code": "unavailable",
-            "message": "Clé API refusée par le moteur d'images. Vérifiez Administration › Modèles et services › Images.",
+            "message": "API key refused by the image engine. Check Administration › Models & services › Images.",
             "retryable": true
           }
         }
@@ -2908,13 +2908,13 @@
         "texte": "",
         "erreur": {
           "code": "unavailable",
-          "message": "Clé API refusée par le moteur d'images. Vérifiez Administration › Modèles et services › Images.",
+          "message": "API key refused by the image engine. Check Administration › Models & services › Images.",
           "detail": "quoi: HTTP 401: ",
           "status": 401,
           "retryable": true,
           "payload": {
             "code": "unavailable",
-            "message": "Clé API refusée par le moteur d'images. Vérifiez Administration › Modèles et services › Images.",
+            "message": "API key refused by the image engine. Check Administration › Models & services › Images.",
             "retryable": true
           }
         }
@@ -2924,13 +2924,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "unavailable",
-          "message": "Clé API refusée par le moteur d'images. Vérifiez Administration › Modèles et services › Images.",
+          "message": "API key refused by the image engine. Check Administration › Models & services › Images.",
           "detail": "quoi: HTTP 403: clé sk-123 refusée",
           "status": 403,
           "retryable": true,
           "payload": {
             "code": "unavailable",
-            "message": "Clé API refusée par le moteur d'images. Vérifiez Administration › Modèles et services › Images.",
+            "message": "API key refused by the image engine. Check Administration › Models & services › Images.",
             "retryable": true
           }
         }
@@ -2940,13 +2940,13 @@
         "texte": "",
         "erreur": {
           "code": "unavailable",
-          "message": "Clé API refusée par le moteur d'images. Vérifiez Administration › Modèles et services › Images.",
+          "message": "API key refused by the image engine. Check Administration › Models & services › Images.",
           "detail": "quoi: HTTP 403: ",
           "status": 403,
           "retryable": true,
           "payload": {
             "code": "unavailable",
-            "message": "Clé API refusée par le moteur d'images. Vérifiez Administration › Modèles et services › Images.",
+            "message": "API key refused by the image engine. Check Administration › Models & services › Images.",
             "retryable": true
           }
         }
@@ -2956,13 +2956,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "refused",
-          "message": "Le moteur a refusé la demande (HTTP 404).",
+          "message": "The engine refused the request (HTTP 404).",
           "detail": "quoi: HTTP 404: clé sk-123 refusée",
           "status": 404,
           "retryable": false,
           "payload": {
             "code": "refused",
-            "message": "Le moteur a refusé la demande (HTTP 404).",
+            "message": "The engine refused the request (HTTP 404).",
             "retryable": false
           }
         }
@@ -2972,13 +2972,13 @@
         "texte": "",
         "erreur": {
           "code": "refused",
-          "message": "Le moteur a refusé la demande (HTTP 404).",
+          "message": "The engine refused the request (HTTP 404).",
           "detail": "quoi: HTTP 404: ",
           "status": 404,
           "retryable": false,
           "payload": {
             "code": "refused",
-            "message": "Le moteur a refusé la demande (HTTP 404).",
+            "message": "The engine refused the request (HTTP 404).",
             "retryable": false
           }
         }
@@ -2988,13 +2988,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "refused",
-          "message": "Le moteur a refusé la demande (HTTP 409).",
+          "message": "The engine refused the request (HTTP 409).",
           "detail": "quoi: HTTP 409: clé sk-123 refusée",
           "status": 409,
           "retryable": false,
           "payload": {
             "code": "refused",
-            "message": "Le moteur a refusé la demande (HTTP 409).",
+            "message": "The engine refused the request (HTTP 409).",
             "retryable": false
           }
         }
@@ -3004,13 +3004,13 @@
         "texte": "",
         "erreur": {
           "code": "refused",
-          "message": "Le moteur a refusé la demande (HTTP 409).",
+          "message": "The engine refused the request (HTTP 409).",
           "detail": "quoi: HTTP 409: ",
           "status": 409,
           "retryable": false,
           "payload": {
             "code": "refused",
-            "message": "Le moteur a refusé la demande (HTTP 409).",
+            "message": "The engine refused the request (HTTP 409).",
             "retryable": false
           }
         }
@@ -3020,13 +3020,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "refused",
-          "message": "Le moteur a refusé la demande (HTTP 422).",
+          "message": "The engine refused the request (HTTP 422).",
           "detail": "quoi: HTTP 422: clé sk-123 refusée",
           "status": 422,
           "retryable": false,
           "payload": {
             "code": "refused",
-            "message": "Le moteur a refusé la demande (HTTP 422).",
+            "message": "The engine refused the request (HTTP 422).",
             "retryable": false
           }
         }
@@ -3036,13 +3036,13 @@
         "texte": "",
         "erreur": {
           "code": "refused",
-          "message": "Le moteur a refusé la demande (HTTP 422).",
+          "message": "The engine refused the request (HTTP 422).",
           "detail": "quoi: HTTP 422: ",
           "status": 422,
           "retryable": false,
           "payload": {
             "code": "refused",
-            "message": "Le moteur a refusé la demande (HTTP 422).",
+            "message": "The engine refused the request (HTTP 422).",
             "retryable": false
           }
         }
@@ -3052,13 +3052,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "busy",
-          "message": "Moteur d'images saturé : réessayez dans un instant.",
+          "message": "Image engine busy: try again in a moment.",
           "detail": "quoi: HTTP 429: clé sk-123 refusée",
           "status": 429,
           "retryable": true,
           "payload": {
             "code": "busy",
-            "message": "Moteur d'images saturé : réessayez dans un instant.",
+            "message": "Image engine busy: try again in a moment.",
             "retryable": true
           }
         }
@@ -3068,13 +3068,13 @@
         "texte": "",
         "erreur": {
           "code": "busy",
-          "message": "Moteur d'images saturé : réessayez dans un instant.",
+          "message": "Image engine busy: try again in a moment.",
           "detail": "quoi: HTTP 429: ",
           "status": 429,
           "retryable": true,
           "payload": {
             "code": "busy",
-            "message": "Moteur d'images saturé : réessayez dans un instant.",
+            "message": "Image engine busy: try again in a moment.",
             "retryable": true
           }
         }
@@ -3084,13 +3084,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "engine",
-          "message": "Moteur d'images en erreur (HTTP 500).",
+          "message": "Image engine error (HTTP 500).",
           "detail": "quoi: HTTP 500: clé sk-123 refusée",
           "status": 500,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Moteur d'images en erreur (HTTP 500).",
+            "message": "Image engine error (HTTP 500).",
             "retryable": true
           }
         }
@@ -3100,13 +3100,13 @@
         "texte": "",
         "erreur": {
           "code": "engine",
-          "message": "Moteur d'images en erreur (HTTP 500).",
+          "message": "Image engine error (HTTP 500).",
           "detail": "quoi: HTTP 500: ",
           "status": 500,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Moteur d'images en erreur (HTTP 500).",
+            "message": "Image engine error (HTTP 500).",
             "retryable": true
           }
         }
@@ -3116,13 +3116,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "engine",
-          "message": "Moteur d'images en erreur (HTTP 501).",
+          "message": "Image engine error (HTTP 501).",
           "detail": "quoi: HTTP 501: clé sk-123 refusée",
           "status": 501,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Moteur d'images en erreur (HTTP 501).",
+            "message": "Image engine error (HTTP 501).",
             "retryable": true
           }
         }
@@ -3132,13 +3132,13 @@
         "texte": "",
         "erreur": {
           "code": "engine",
-          "message": "Moteur d'images en erreur (HTTP 501).",
+          "message": "Image engine error (HTTP 501).",
           "detail": "quoi: HTTP 501: ",
           "status": 501,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Moteur d'images en erreur (HTTP 501).",
+            "message": "Image engine error (HTTP 501).",
             "retryable": true
           }
         }
@@ -3148,13 +3148,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "engine",
-          "message": "Moteur d'images en erreur (HTTP 503).",
+          "message": "Image engine error (HTTP 503).",
           "detail": "quoi: HTTP 503: clé sk-123 refusée",
           "status": 503,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Moteur d'images en erreur (HTTP 503).",
+            "message": "Image engine error (HTTP 503).",
             "retryable": true
           }
         }
@@ -3164,13 +3164,13 @@
         "texte": "",
         "erreur": {
           "code": "engine",
-          "message": "Moteur d'images en erreur (HTTP 503).",
+          "message": "Image engine error (HTTP 503).",
           "detail": "quoi: HTTP 503: ",
           "status": 503,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Moteur d'images en erreur (HTTP 503).",
+            "message": "Image engine error (HTTP 503).",
             "retryable": true
           }
         }
@@ -3180,13 +3180,13 @@
         "texte": "{\"error\": {\"message\": \"clé sk-123 refusée\"}}",
         "erreur": {
           "code": "engine",
-          "message": "Moteur d'images en erreur (HTTP 599).",
+          "message": "Image engine error (HTTP 599).",
           "detail": "quoi: HTTP 599: clé sk-123 refusée",
           "status": 599,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Moteur d'images en erreur (HTTP 599).",
+            "message": "Image engine error (HTTP 599).",
             "retryable": true
           }
         }
@@ -3196,13 +3196,13 @@
         "texte": "",
         "erreur": {
           "code": "engine",
-          "message": "Moteur d'images en erreur (HTTP 599).",
+          "message": "Image engine error (HTTP 599).",
           "detail": "quoi: HTTP 599: ",
           "status": 599,
           "retryable": true,
           "payload": {
             "code": "engine",
-            "message": "Moteur d'images en erreur (HTTP 599).",
+            "message": "Image engine error (HTTP 599).",
             "retryable": true
           }
         }
@@ -3227,7 +3227,7 @@
       {
         "texte": "{x",
         "erreur": "engine",
-        "message": "Réponse illisible du moteur d'images."
+        "message": "Unreadable reply from the image engine."
       },
       {
         "texte": "﻿{\"a\": 1}",
@@ -3303,28 +3303,28 @@
       "verify": true,
       "ca": "-----BEGIN CERTIFICATE-----\nMIIBlTCCATugAwIBAgIUJoY7S6U11h7ROMkKxY1o3+2UEBowCgYIKoZIzj0EAwIw\nGDEWMBQGA1UEAwwNRWxwaXMgVGVzdCBDQTAeFw0yNjEwMDYyMzE2MDVaFw0zNjEw\nMDMyMzE2MDVaMBgxFjAUBgNVBAMMDUVscGlzIFRlc3QgQ0EwWTATBgcqhkjOPQIB\nBggqhkjOPQMBBwNCAATRAh7PapePpFo0um/V6HSGr/y0xyOduVV1qJh41fs1xP/f\nJJ+5yTUnfSGY8mYB+P7tvbJUVXQi0T/PdA/vqPHto2MwYTAdBgNVHQ4EFgQUXR/f\nCPuS4lH9am7gkGd7+Ciq+fcwHwYDVR0jBBgwFoAUXR/fCPuS4lH9am7gkGd7+Ciq\n+fcwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwCgYIKoZIzj0EAwID\nSAAwRQIhAJBmcZSi1705wfaH+b8K132Z/FYDUaIf9vrdfSrr4BB7AiBUyvZXcuYS\nUmd9qKsci4PCcE2IH8VM+aam2PVsV6T55w==\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nnimporte\n-----END CERTIFICATE-----\n",
       "erreur": "unavailable",
-      "message": "Autorité de certification illisible. Vérifiez Administration › Modèles et services › Images."
+      "message": "Certificate authority unreadable. Check Administration › Models & services › Images."
     },
     {
       "nom": "bloc_casse_puis_ca",
       "verify": true,
       "ca": "-----BEGIN CERTIFICATE-----\nnimporte\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBlTCCATugAwIBAgIUJoY7S6U11h7ROMkKxY1o3+2UEBowCgYIKoZIzj0EAwIw\nGDEWMBQGA1UEAwwNRWxwaXMgVGVzdCBDQTAeFw0yNjEwMDYyMzE2MDVaFw0zNjEw\nMDMyMzE2MDVaMBgxFjAUBgNVBAMMDUVscGlzIFRlc3QgQ0EwWTATBgcqhkjOPQIB\nBggqhkjOPQMBBwNCAATRAh7PapePpFo0um/V6HSGr/y0xyOduVV1qJh41fs1xP/f\nJJ+5yTUnfSGY8mYB+P7tvbJUVXQi0T/PdA/vqPHto2MwYTAdBgNVHQ4EFgQUXR/f\nCPuS4lH9am7gkGd7+Ciq+fcwHwYDVR0jBBgwFoAUXR/fCPuS4lH9am7gkGd7+Ciq\n+fcwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwCgYIKoZIzj0EAwID\nSAAwRQIhAJBmcZSi1705wfaH+b8K132Z/FYDUaIf9vrdfSrr4BB7AiBUyvZXcuYS\nUmd9qKsci4PCcE2IH8VM+aam2PVsV6T55w==\n-----END CERTIFICATE-----\n",
       "erreur": "unavailable",
-      "message": "Autorité de certification illisible. Vérifiez Administration › Modèles et services › Images."
+      "message": "Certificate authority unreadable. Check Administration › Models & services › Images."
     },
     {
       "nom": "bloc_casse",
       "verify": true,
       "ca": "-----BEGIN CERTIFICATE-----\nnimporte\n-----END CERTIFICATE-----",
       "erreur": "unavailable",
-      "message": "Autorité de certification illisible. Vérifiez Administration › Modèles et services › Images."
+      "message": "Certificate authority unreadable. Check Administration › Models & services › Images."
     },
     {
       "nom": "texte",
       "verify": true,
       "ca": "hello",
       "erreur": "unavailable",
-      "message": "Autorité de certification illisible. Vérifiez Administration › Modèles et services › Images."
+      "message": "Certificate authority unreadable. Check Administration › Models & services › Images."
     },
     {
       "nom": "cle_privee_puis_ca",
@@ -3337,7 +3337,7 @@
       "verify": true,
       "ca": "x\n  -----BEGIN CERTIFICATE-----\nMIIBlTCCATugAwIBAgIUJoY7S6U11h7ROMkKxY1o3+2UEBowCgYIKoZIzj0EAwIw\nGDEWMBQGA1UEAwwNRWxwaXMgVGVzdCBDQTAeFw0yNjEwMDYyMzE2MDVaFw0zNjEw\nMDMyMzE2MDVaMBgxFjAUBgNVBAMMDUVscGlzIFRlc3QgQ0EwWTATBgcqhkjOPQIB\nBggqhkjOPQMBBwNCAATRAh7PapePpFo0um/V6HSGr/y0xyOduVV1qJh41fs1xP/f\nJJ+5yTUnfSGY8mYB+P7tvbJUVXQi0T/PdA/vqPHto2MwYTAdBgNVHQ4EFgQUXR/f\nCPuS4lH9am7gkGd7+Ciq+fcwHwYDVR0jBBgwFoAUXR/fCPuS4lH9am7gkGd7+Ciq\n+fcwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwCgYIKoZIzj0EAwID\nSAAwRQIhAJBmcZSi1705wfaH+b8K132Z/FYDUaIf9vrdfSrr4BB7AiBUyvZXcuYS\nUmd9qKsci4PCcE2IH8VM+aam2PVsV6T55w==\n-----END CERTIFICATE-----\n",
       "erreur": "unavailable",
-      "message": "Autorité de certification illisible. Vérifiez Administration › Modèles et services › Images."
+      "message": "Certificate authority unreadable. Check Administration › Models & services › Images."
     }
   ],
   "moteurs": {
@@ -4863,7 +4863,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "refused",
-          "message": "Le moteur n'a pas pu générer l'image.",
+          "message": "The engine could not generate the image.",
           "status": null
         }
       },
@@ -4914,7 +4914,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "cancelled",
-          "message": "Génération annulée par le moteur.",
+          "message": "Generation canceled by the engine.",
           "status": null
         }
       },
@@ -4966,7 +4966,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "engine",
-          "message": "Le moteur a perdu la génération (redémarré ?).",
+          "message": "The engine lost the generation (restarted?).",
           "status": 410
         }
       },
@@ -5004,7 +5004,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "busy",
-          "message": "Moteur d'images saturé : réessayez dans un instant.",
+          "message": "Image engine busy: try again in a moment.",
           "status": 429
         }
       },
@@ -5042,7 +5042,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "engine",
-          "message": "Réponse de soumission illisible.",
+          "message": "Unreadable submission reply.",
           "status": null
         }
       },
@@ -5107,7 +5107,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "engine",
-          "message": "État de génération illisible.",
+          "message": "Unreadable generation state.",
           "status": null
         }
       },
@@ -5158,7 +5158,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "engine",
-          "message": "Le moteur n'a renvoyé aucune image.",
+          "message": "The engine returned no image.",
           "status": null
         }
       },
@@ -5209,7 +5209,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "engine",
-          "message": "Le moteur a renvoyé autre chose qu'une image.",
+          "message": "The engine returned something other than an image.",
           "status": null
         }
       },
@@ -5306,7 +5306,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "timeout",
-          "message": "Génération trop longue (plus de 3 s).",
+          "message": "Generation too long (over 3 s).",
           "status": null
         }
       },
@@ -5597,7 +5597,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "busy",
-          "message": "File d'attente du moteur trop longue.",
+          "message": "Engine queue too long.",
           "status": null
         }
       },
@@ -5670,7 +5670,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "cancelled",
-          "message": "Génération annulée.",
+          "message": "Generation canceled.",
           "status": null
         }
       },
@@ -5751,7 +5751,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "cancelled",
-          "message": "Génération annulée.",
+          "message": "Generation canceled.",
           "status": null
         }
       },
@@ -5820,7 +5820,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "too_large",
-          "message": "Réponse du moteur trop volumineuse.",
+          "message": "Engine reply too large.",
           "status": null
         }
       },
@@ -5857,7 +5857,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "unavailable",
-          "message": "Moteur d'images injoignable. Vérifiez Administration › Modèles et services › Images.",
+          "message": "Image engine unreachable. Check Administration › Models & services › Images.",
           "status": null
         }
       },
@@ -5922,7 +5922,7 @@
         "graine_finale": 1,
         "erreur": {
           "code": "timeout",
-          "message": "Le moteur d'images ne répond pas à temps.",
+          "message": "The image engine did not answer in time.",
           "status": null
         }
       },
@@ -6347,14 +6347,14 @@
         "capacites": {
           "erreur": {
             "code": "engine",
-            "message": "Réponse illisible : est-ce bien un sd-server ?",
+            "message": "Unreadable reply: is this really an sd-server?",
             "status": null
           }
         },
         "modeles": {
           "erreur": {
             "code": "engine",
-            "message": "Réponse illisible : est-ce bien un sd-server ?",
+            "message": "Unreadable reply: is this really an sd-server?",
             "status": null
           }
         }
@@ -6382,14 +6382,14 @@
         "capacites": {
           "erreur": {
             "code": "engine",
-            "message": "Réponse illisible : est-ce bien un sd-server ?",
+            "message": "Unreadable reply: is this really an sd-server?",
             "status": null
           }
         },
         "modeles": {
           "erreur": {
             "code": "engine",
-            "message": "Réponse illisible : est-ce bien un sd-server ?",
+            "message": "Unreadable reply: is this really an sd-server?",
             "status": null
           }
         }
@@ -6413,7 +6413,7 @@
         "capacites": {
           "erreur": {
             "code": "engine",
-            "message": "Moteur d'images en erreur (HTTP 500).",
+            "message": "Image engine error (HTTP 500).",
             "status": 500
           }
         }
@@ -6436,7 +6436,7 @@
         "capacites": {
           "erreur": {
             "code": "unavailable",
-            "message": "Moteur d'images injoignable. Vérifiez Administration › Modèles et services › Images.",
+            "message": "Image engine unreachable. Check Administration › Models & services › Images.",
             "status": null
           }
         }
@@ -6459,7 +6459,7 @@
         "capacites": {
           "erreur": {
             "code": "timeout",
-            "message": "Le moteur d'images ne répond pas à temps.",
+            "message": "The image engine did not answer in time.",
             "status": null
           }
         }
@@ -6483,7 +6483,7 @@
         "capacites": {
           "erreur": {
             "code": "engine",
-            "message": "Réponse illisible du moteur d'images.",
+            "message": "Unreadable reply from the image engine.",
             "status": null
           }
         }
@@ -6494,7 +6494,7 @@
         "capacites": {
           "erreur": {
             "code": "unavailable",
-            "message": "Aucune adresse configurée. Vérifiez Administration › Modèles et services › Images.",
+            "message": "No address configured. Check Administration › Models & services › Images.",
             "status": null
           }
         }
@@ -6647,7 +6647,7 @@
           "evenements": [["generating", null, ["started_at"]]],
           "erreur": {
             "code": "engine",
-            "message": "Adresse d'image invalide renvoyée par le moteur.",
+            "message": "Invalid image address returned by the engine.",
             "status": null
           }
         },
@@ -6702,7 +6702,7 @@
           "evenements": [["generating", null, ["started_at"]]],
           "erreur": {
             "code": "engine",
-            "message": "Image introuvable à l'adresse renvoyée.",
+            "message": "Image not found at the returned address.",
             "status": null
           }
         },
@@ -6852,7 +6852,7 @@
           "evenements": [["generating", null, ["started_at"]]],
           "erreur": {
             "code": "unavailable",
-            "message": "Clé API refusée par le moteur d'images. Vérifiez Administration › Modèles et services › Images.",
+            "message": "API key refused by the image engine. Check Administration › Models & services › Images.",
             "status": 401
           }
         },
@@ -6894,7 +6894,7 @@
           "evenements": [["generating", null, ["started_at"]]],
           "erreur": {
             "code": "busy",
-            "message": "Moteur d'images saturé : réessayez dans un instant.",
+            "message": "Image engine busy: try again in a moment.",
             "status": 429
           }
         },
@@ -6935,7 +6935,7 @@
           "evenements": [["generating", null, ["started_at"]]],
           "erreur": {
             "code": "engine",
-            "message": "Le moteur n'a renvoyé aucune image.",
+            "message": "The engine returned no image.",
             "status": null
           }
         },
@@ -6977,7 +6977,7 @@
           "evenements": [["generating", null, ["started_at"]]],
           "erreur": {
             "code": "engine",
-            "message": "Le moteur n'a renvoyé aucune image.",
+            "message": "The engine returned no image.",
             "status": null
           }
         },
@@ -7018,7 +7018,7 @@
           "evenements": [["generating", null, ["started_at"]]],
           "erreur": {
             "code": "engine",
-            "message": "Le moteur a renvoyé autre chose qu'une image.",
+            "message": "The engine returned something other than an image.",
             "status": null
           }
         },
@@ -7144,7 +7144,7 @@
           "evenements": [["generating", null, ["started_at"]]],
           "erreur": {
             "code": "unavailable",
-            "message": "Aucune adresse configurée. Vérifiez Administration › Modèles et services › Images.",
+            "message": "No address configured. Check Administration › Models & services › Images.",
             "status": null
           }
         },
@@ -7185,7 +7185,7 @@
           "evenements": [["generating", null, ["started_at"]]],
           "erreur": {
             "code": "unavailable",
-            "message": "Moteur d'images injoignable. Vérifiez Administration › Modèles et services › Images.",
+            "message": "Image engine unreachable. Check Administration › Models & services › Images.",
             "status": null
           }
         }
@@ -7272,14 +7272,14 @@
           "modeles": {
             "erreur": {
               "code": "engine",
-              "message": "Liste de modèles illisible.",
+              "message": "Unreadable model list.",
               "status": null
             }
           },
           "capacites": {
             "erreur": {
               "code": "engine",
-              "message": "Liste de modèles illisible.",
+              "message": "Unreadable model list.",
               "status": null
             }
           }
@@ -7307,14 +7307,14 @@
           "modeles": {
             "erreur": {
               "code": "engine",
-              "message": "Liste de modèles illisible.",
+              "message": "Unreadable model list.",
               "status": null
             }
           },
           "capacites": {
             "erreur": {
               "code": "engine",
-              "message": "Liste de modèles illisible.",
+              "message": "Unreadable model list.",
               "status": null
             }
           }
@@ -7415,7 +7415,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Image trop grande : 2048 px au plus par côté.",
+          "message": "Image too large: 2048 px at most per side.",
           "status": 400
         }
       },
@@ -7441,7 +7441,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Nombre d'images entre 1 et 4.",
+          "message": "Number of images between 1 and 4.",
           "status": 400
         }
       },
@@ -7467,7 +7467,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Format d'image invalide.",
+          "message": "Invalid image format.",
           "status": 400
         }
       },
@@ -7491,7 +7491,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Décrivez l'image à générer.",
+          "message": "Describe the image to generate.",
           "status": 400
         }
       },
@@ -7515,7 +7515,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Décrivez l'image à générer.",
+          "message": "Describe the image to generate.",
           "status": 400
         }
       },
@@ -7569,7 +7569,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Description trop longue (4000 caractères au plus).",
+          "message": "Description too long (4000 characters at most).",
           "status": 400
         }
       },
@@ -7593,7 +7593,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Description trop longue (4000 caractères au plus).",
+          "message": "Description too long (4000 characters at most).",
           "status": 400
         }
       },
@@ -7653,7 +7653,7 @@
         },
         "erreur": {
           "code": "invalid",
-          "message": "Largeur 1024 hors des limites du moteur (0–768).",
+          "message": "Width 1024 outside the engine limits (0–768).",
           "status": 400
         }
       },
@@ -7683,7 +7683,7 @@
         },
         "erreur": {
           "code": "invalid",
-          "message": "Nombre d'images entre 1 et 2.",
+          "message": "Number of images between 1 and 2.",
           "status": 400
         }
       },
@@ -7867,7 +7867,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Nombre d'images entre 1 et 4.",
+          "message": "Number of images between 1 and 4.",
           "status": 400
         }
       },
@@ -8401,7 +8401,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Image trop grande : 1000 px au plus par côté.",
+          "message": "Image too large: 1000 px at most per side.",
           "status": 400
         }
       },
@@ -8494,7 +8494,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Taille non proposée par ce moteur : 1024x1024, 1536x1024.",
+          "message": "Size not offered by this engine: 1024x1024, 1536x1024.",
           "status": 400
         }
       },
@@ -8521,7 +8521,7 @@
         "caps": null,
         "erreur": {
           "code": "invalid",
-          "message": "Nombre d'images entre 1 et 1.",
+          "message": "Number of images between 1 and 1.",
           "status": 400
         }
       },
@@ -8842,7 +8842,7 @@
         "opts": {},
         "erreur": {
           "code": "invalid",
-          "message": "Image source : PNG, JPEG ou WEBP seulement.",
+          "message": "Source image: PNG, JPEG or WEBP only.",
           "status": 400
         }
       },
@@ -8854,7 +8854,7 @@
         "opts": {},
         "erreur": {
           "code": "invalid",
-          "message": "Image source : PNG, JPEG ou WEBP seulement.",
+          "message": "Source image: PNG, JPEG or WEBP only.",
           "status": 400
         }
       },
@@ -8879,7 +8879,7 @@
         "opts": {},
         "erreur": {
           "code": "invalid",
-          "message": "Image source : PNG, JPEG ou WEBP seulement.",
+          "message": "Source image: PNG, JPEG or WEBP only.",
           "status": 400
         }
       },
@@ -8891,7 +8891,7 @@
         "opts": {},
         "erreur": {
           "code": "invalid",
-          "message": "Image source illisible.",
+          "message": "Unreadable source image.",
           "status": 400
         }
       }
@@ -11407,15 +11407,15 @@
         "sources": {
           "24x24": {
             "erreur": "invalid",
-            "message": "Image source : PNG, JPEG ou WEBP seulement."
+            "message": "Source image: PNG, JPEG or WEBP only."
           },
           "16x30": {
             "erreur": "invalid",
-            "message": "Image source : PNG, JPEG ou WEBP seulement."
+            "message": "Source image: PNG, JPEG or WEBP only."
           },
           "40x12": {
             "erreur": "invalid",
-            "message": "Image source : PNG, JPEG ou WEBP seulement."
+            "message": "Source image: PNG, JPEG or WEBP only."
           }
         },
         "vignette": null,
@@ -11443,15 +11443,15 @@
         "sources": {
           "24x24": {
             "erreur": "invalid",
-            "message": "Image source illisible."
+            "message": "Unreadable source image."
           },
           "16x30": {
             "erreur": "invalid",
-            "message": "Image source illisible."
+            "message": "Unreadable source image."
           },
           "40x12": {
             "erreur": "invalid",
-            "message": "Image source illisible."
+            "message": "Unreadable source image."
           }
         },
         "vignette": null,

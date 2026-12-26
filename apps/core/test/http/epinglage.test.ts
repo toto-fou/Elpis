@@ -88,7 +88,7 @@ describe("agent épinglé", () => {
       const e = await fetchPar(agent)(`http://ailleurs.invalid:${portClair}/`).catch((x: unknown) => x);
       expect((e as Error).cause).toBeInstanceOf(ConnexionRefusee);
       expect(((e as Error).cause as Error).message).toBe(
-        "destination refusée : blocked_host (ailleurs.invalid)",
+        "destination refused: blocked_host (ailleurs.invalid)",
       );
       expect(vus).toEqual([]);
     } finally {
@@ -103,7 +103,7 @@ describe("agent épinglé", () => {
       const e = await fetchPar(agent)(`http://serveur.invalid:${portClair}/vers-boucle`).catch(
         (x: unknown) => x,
       );
-      expect(((e as Error).cause as Error).message).toBe("destination refusée : blocked_host (127.0.0.1)");
+      expect(((e as Error).cause as Error).message).toBe("destination refused: blocked_host (127.0.0.1)");
       expect(vus.map((v) => v.chemin)).toEqual(["/vers-boucle"]);
     } finally {
       await agent.close();
@@ -132,7 +132,7 @@ describe("agent épinglé", () => {
     try {
       const e = await fetchPar(agent)(`http://vide.invalid:${portClair}/`).catch((x: unknown) => x);
       expect(((e as Error).cause as Error).message).toBe(
-        "destination refusée : aucune adresse validée (vide.invalid)",
+        "destination refused: no validated address (vide.invalid)",
       );
     } finally {
       await agent.close();

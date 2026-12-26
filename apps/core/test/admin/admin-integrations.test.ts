@@ -408,7 +408,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     expect(test.statusCode).toBe(200);
     expect((test.json() as Dict)["stt"]).toEqual({
       ok: false,
-      error: "Erreur interne : client du moteur vocal non branché",
+      error: "Erreur interne : voice engine client not wired",
     });
     const modeles = await appel(admin, "POST", "/api/admin/voice/models", { section: "stt" });
     expect(modeles.json()).toEqual({
@@ -416,7 +416,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       models: [],
       current: null,
       source: "",
-      error: "Erreur interne : client du moteur vocal non branché",
+      error: "Erreur interne : voice engine client not wired",
     });
   });
 

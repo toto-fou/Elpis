@@ -60,12 +60,12 @@ describe("racine de l'historique", () => {
     chmodSync(d, 0o2770);
     expect([historyRoot(), statSync(d).mode & 0o7777]).toEqual([d, 0o700]);
     vi.spyOn(process, "geteuid").mockReturnValue((process.geteuid?.() ?? 0) + 1);
-    expect(() => historyRoot()).toThrow("Demandez à votre administrateur");
+    expect(() => historyRoot()).toThrow("Ask your administrator");
     await expect(sessionInfo(1)).rejects.toMatchObject({ statusCode: 503 });
     vi.restoreAllMocks();
     symlinkSync(d, path.join(racine, "lien"));
     vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(racine, "lien"));
-    expect(() => historyRoot()).toThrow("Demandez à votre administrateur");
+    expect(() => historyRoot()).toThrow("Ask your administrator");
     expect(readdirSync(d)).toEqual([]);
   });
 });

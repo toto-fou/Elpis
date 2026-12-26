@@ -404,7 +404,7 @@ describe("serveurs des comptes", () => {
       oublierVerdictsUrl();
       const srv = { id: "x", type: "http", url: "https://public.example/mcp" };
       expect(await personalToConfig(srv)).toEqual({});
-      await expect(mergePersonalMcp([], [srv])).rejects.toThrow("garde SSRF non branchée");
+      await expect(mergePersonalMcp([], [srv])).rejects.toThrow("SSRF guard not wired");
       expect(await personalToConfig(srv, { confiance: true })).toMatchObject({ type: "http", url: srv.url });
     } finally {
       brancherGardeUrl(async () => null);

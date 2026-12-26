@@ -266,7 +266,7 @@ describe.each(MOTEURS)("compte supprimé : espace de travail jamais hérité (%s
 
     it("nom commençant par _ : refusé à la création, et un tel compte ancien supprimé ne déplace jamais les instantanés des autres", async () => {
       await expect(createUser(c.t.base, "_snapshots", "mdp", { isAdmin: 0 })).rejects.toThrow(
-        /ne peut pas commencer par _/u,
+        /it cannot start with _/u,
       );
       garnir();
       const ancien = await createUser(c.t.base, "autre", "mdp", { isAdmin: 0 });

@@ -111,7 +111,10 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
     await attendre(10);
     stop.abort();
     const e = await annule.catch((x: unknown) => x);
-    expect([(e as ImageError).code, (e as ImageError).message]).toEqual(["cancelled", "Génération annulée."]);
+    expect([(e as ImageError).code, (e as ImageError).message]).toEqual([
+      "cancelled",
+      "Generation canceled.",
+    ]);
     tenu.release();
     (await haut).release();
     (await bas).release();
@@ -150,7 +153,7 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
     const e = await takeSlot("http://lent", 1, "high", undefined, sansSuivi, 0.05).catch((x: unknown) => x);
     expect([(e as ImageError).code, (e as ImageError).message]).toEqual([
       "busy",
-      "Moteur d'images occupé trop longtemps.",
+      "Image engine busy for too long.",
     ]);
     tenu.release();
   });

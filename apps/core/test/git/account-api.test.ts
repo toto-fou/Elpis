@@ -15,6 +15,7 @@ import { NOT_TLS, NOT_TRUSTED, TLS_REFUSED } from "../../src/git/http";
 import type { HttpOptions } from "../../src/git/http";
 import { saveGitCredential } from "../../src/git/resolver";
 import { createGitFamily } from "../../src/git/routes";
+import { serverTexts } from "../../src/language";
 import { appTest, callsAs, sessionOfHeader } from "../aides";
 
 const NOT_FOUND: Dict = { ok: false, status: 404, error: "HTTP 404: Not Found" };
@@ -236,13 +237,18 @@ describe("API of a git account", () => {
       replies[`${api_base}/user`] = { ok: false, status, error };
       return (await call("POST", `/${id}/test`)).body["hint"];
     };
-    expect(await hint(0, `Network: ${NOT_TLS}`)).toContain("write its URL with http://");
-    expect(await hint(0, `Network: ${NOT_TRUSTED}: self-signed certificate`)).toContain("administrator");
-    expect(await hint(0, `Network: ${TLS_REFUSED}: certificate has expired`)).toContain("is faulty");
-    expect(await hint(0, "Network: connection refused")).toContain(`No response from ${api_base}`);
-    expect(await hint(200, "HTTP 200: the reply is not JSON")).toContain("type of the account");
-    expect(await hint(404, "HTTP 404: Not Found")).toContain("api_base");
-    expect(await hint(401, "HTTP 401: Unauthorized")).toContain("credentials refused");
+    const text = serverTexts("fr");
+    const address = api_base;
+    for (const [status, error, advice] of [
+      [0, `Network: ${NOT_TLS}`, text("server:git_test.not_https", { address })],
+      [0, `Network: ${NOT_TRUSTED}: self-signed certificate`, text("server:git_test.not_trusted")],
+      [0, `Network: ${TLS_REFUSED}: certificate has expired`, text("server:git_test.faulty_https")],
+      [0, "Network: connection refused", text("server:git_test.no_answer", { address })],
+      [200, "HTTP 200: the reply is not JSON", text("server:git_test.check_type")],
+      [404, "HTTP 404: Not Found", text("server:git_test.not_found")],
+      [401, "HTTP 401: Unauthorized", text("server:git_test.refused")],
+    ] as const)
+      expect(await hint(status, error), error).toBe(advice);
     expect(await hint(500, "HTTP 500: Internal Server Error")).toBeUndefined();
   });
 

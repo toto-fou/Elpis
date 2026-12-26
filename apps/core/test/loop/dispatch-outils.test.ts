@@ -362,7 +362,7 @@ describe("exécution d'un lot", () => {
           resultsOut: resultats,
         },
       ),
-    ).rejects.toThrow("User cancelled");
+    ).rejects.toThrow("User canceled");
     expect(instantanes).toEqual([1]);
     expect([...resultats.keys()]).toEqual([0]);
     expect(finis).toEqual([]);
@@ -396,7 +396,7 @@ describe("exécution d'un lot", () => {
           signal: ctrl.signal,
         },
       ),
-    ).rejects.toThrow("User cancelled");
+    ).rejects.toThrow("User canceled");
     expect(debuts).toEqual(noms.slice(0, LLAMA_TOOL_PARALLELISM));
     expect(instantanes).toEqual([1]);
   });
@@ -828,7 +828,7 @@ describe("lot complet et relances", () => {
     const ctx = contexte({ onEvent: (e) => void evenements.push(e), isCancelled: () => true });
     await expect(
       runToolBatch(TEXTE, ctx, rec, deps(), [], [], { iteration: 0, cycle: new CycleGuard() }),
-    ).rejects.toThrow("User cancelled");
+    ).rejects.toThrow("User canceled");
     expect(evenements.map((e) => e["type"])).toEqual(["tool_history_partial"]);
   });
 

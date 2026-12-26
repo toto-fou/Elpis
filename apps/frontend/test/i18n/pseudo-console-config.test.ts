@@ -13,6 +13,7 @@ import { createApp, h, nextTick, proxyRefs, reactive, ref } from "vue";
 import type { App, Component } from "vue";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import AppearancePage from "../../src/components/admin/AppearancePage.vue";
 import EngineCapabilities from "../../src/components/admin/EngineCapabilities.vue";
 import GeneralPage from "../../src/components/admin/GeneralPage.vue";
 import ModelsPage from "../../src/components/admin/ModelsPage.vue";
@@ -21,13 +22,14 @@ import SecurityPage from "../../src/components/admin/SecurityPage.vue";
 import SubagentsPage from "../../src/components/admin/SubagentsPage.vue";
 import { setupAdmin } from "../../src/features/admin/console";
 import { ADMIN_KEY } from "../../src/features/admin/domain";
+import { setupAdminSkins } from "../../src/features/admin/skins";
 import type { AdminDomain } from "../../src/features/admin/domain";
 import type { CtxAdmin, RefsAdmin } from "../../src/features/admin/types";
 import { SessionManager } from "../../src/features/auth/session";
 import { HttpClient } from "../../src/platform/http/client";
-import { changeLanguage, installI18n } from "../../src/platform/i18n";
+import { changeLanguage, installI18n, t } from "../../src/platform/i18n";
 import { json } from "../aides";
-import { unmarked } from "./pseudo";
+import { LANGUAGE_NAMES, unmarked } from "./pseudo";
 
 let app: App | null = null;
 beforeEach(async () => {
@@ -163,8 +165,7 @@ describe("pseudo-language, console configuration", () => {
     expect(
       unmarked(hote, [
         "Elpis",
-        "Français",
-        "English",
+        ...LANGUAGE_NAMES,
         "ELPIS",
         "1.0.0",
         "px",
@@ -173,6 +174,36 @@ describe("pseudo-language, console configuration", () => {
         "user_sandboxes",
       ]),
     ).toEqual([]);
+  });
+
+  it("the skins and mascots shipped are named by the interface, not by the server", async () => {
+    const skins = setupAdminSkins(
+      null,
+      new HttpClient(new SessionManager(), () => Promise.resolve(json({}))),
+    );
+    const A = { ...domaineReel(), ...skins };
+    const scene = { motif: "none", word_scale: 1, mascot_scale: 1 };
+    A.configForm.value = {
+      welcome: { type: "icon", icon: "ph-robot", width: 96, height: 96, image_b64: "", scene },
+      app_info: {},
+      skins: {},
+    } as unknown as typeof A.configForm.value;
+    const nightLight = { id: "veilleuse", label: "Night light", desc: "x", builtin: true, source: "builtin" };
+    A.skinAdm.value = {
+      ...A.skinAdm.value,
+      loaded: true,
+      list: [{ ...nightLight, sw: ["#000", "#fff", "#00f"] }],
+    } as unknown as typeof A.skinAdm.value;
+    A.adminTab.value = "appearance";
+    await A.skinNew();
+    const appearance = await monter(AppearancePage, proxyRefs(A));
+    expect(appearance.querySelector("#skn-base")?.textContent?.trim()).toBe(
+      t("content:skins.night_light.label"),
+    );
+    app?.unmount();
+    A.adminTab.value = "instance";
+    const general = await monter(GeneralPage, proxyRefs(A));
+    expect(general.textContent).toContain(t("content:mascots.chest"));
   });
 
   it("Engine capabilities", async () => {

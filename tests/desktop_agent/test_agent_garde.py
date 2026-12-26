@@ -106,7 +106,7 @@ def test_demarrage_sans_jeton_en_generant_un_fichier(tmp_path, monkeypatch):
         import pathlib
         monkeypatch.setattr(pathlib.Path, "read_text", lambda self, *a, **k: (_ for _ in ()).throw(OSError()))
         monkeypatch.setattr(os, "open", lambda *a, **k: (_ for _ in ()).throw(OSError("lecture seule")))
-        with pytest.raises(SystemExit, match="aucun jeton configuré"):
+        with pytest.raises(SystemExit, match="no token configured"):
             spec.loader.exec_module(mod)
     finally:
         sys.path[:] = sauve_chemin

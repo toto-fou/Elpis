@@ -55,7 +55,7 @@ describe("assistant : connecteur cloud partagé", () => {
   it("coffre illisible : refus avec sa cause, rien d'écrit ; puis clé rangée comme secret d'instance, mise à jour par rotation ; sans clé, coffre non requis", async () => {
     const refus = await connecteur({ action: "save", provider: "openai", api_key: "sk-assistant" });
     expect(refus.code).toBe(1);
-    expect(String(refus.r["error"])).toMatch(/^coffre indisponible : .*absent/u);
+    expect(String(refus.r["error"])).toMatch(/^vault unavailable: .*(missing|absent)/u);
 
     const cle = randomBytes(32).toString("base64");
     const avecCle = (): void => {
@@ -112,7 +112,7 @@ describe("assistant : connecteur cloud partagé", () => {
       delete process.env["ELPIS_VAULT_KEY_PATH"];
       const r = await connecteur({ action: "save", provider: "openai", api_key: "sk-root" });
       expect(r.code).toBe(1);
-      expect(String(r.r["error"])).toMatch(/^refusé sous root .*sans sudo/u);
+      expect(String(r.r["error"])).toMatch(/^refused as root .*without sudo/u);
       expect(existsSync(join(dossier, "user_db", "app.db"))).toBe(false);
       expect(existsSync(join(dossier, "user_db", ".vault.key"))).toBe(false);
     } finally {

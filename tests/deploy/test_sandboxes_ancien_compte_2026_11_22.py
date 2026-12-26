@@ -69,11 +69,11 @@ finally:
         json.dump(proprios, f)
 '''
 # Chaque appel de deploy/droits.py par poser_droits passe par FAUX_ROOT.
-RACINE_SIMULEE = (TALONS + 'eval "$(declare -f poser_droits | sed \'s|python3 -I |FAUX_ETC="$SYS_PREFIXE/etc" python3 -I "$FAUX_RACINE" |\')"\n'
-                  'declare -f poser_droits | grep -q FAUX_RACINE || exit 97\n')
-DROITS_SEPARES = ('MODE_COMPTES=separes; chemins_separes; deplacer_memoire "$SANDBOX_DIR" "$(fixe APP_MEMORY_DIR)"\n'
-                  'droits_separes "$ROOT/user_db" "$MOI" ""')
-DROITS_UNIQUE = 'chemins_separes; droits_unique "$ROOT/user_db" "$MOI" ""'
+RACINE_SIMULEE = (TALONS + 'eval "$(declare -f apply_permissions | sed \'s|python3 -I |FAUX_ETC="$SYS_PREFIX/etc" python3 -I "$FAUX_RACINE" |\')"\n'
+                  'declare -f apply_permissions | grep -q FAUX_RACINE || exit 97\n')
+DROITS_SEPARES = ('ACCOUNT_MODE=separes; separate_paths; move_memory "$SANDBOX_DIR" "$(fixed_path APP_MEMORY_DIR)"\n'
+                  'separate_permissions "$ROOT/user_db" "$MOI" ""')
+DROITS_UNIQUE = 'separate_paths; single_permissions "$ROOT/user_db" "$MOI" ""'
 SANDBOX_UID = 10001
 CLE = "a" * 40
 
@@ -165,12 +165,12 @@ def test_sandboxes_d_un_ancien_compte_donnees_a_l_hote_d_outils(depot):
         sb / "alice/work", sb / "alice/work/projet/f", sb / "bob/work/w", sb / "work/work/w", sb / "bob/skills",
         sb / "alice/.elpis-agent/browser-ca.crt", dehors, dehors / "s", cible)}
     r = _harnais(depot, INSTALLE_SEPARE)
-    assert r.returncode == 0 and "Mémoire de alice déplacée" in r.stdout and "Mémoire de bob déplacée" in r.stdout, r.stderr
+    assert r.returncode == 0 and "Memory of alice moved" in r.stdout and "Memory of bob moved" in r.stdout, r.stderr
     assert (depot / "user_skills/dan/s/SKILL.md").read_text(encoding="utf-8") == "x" and not (sb / "dan/skills").exists()
     assert (sb / "alice/skills/s.md").exists() and (sb / "bob/skills").is_symlink()
     ecarte = [p for p in (sb / "eve").iterdir()]
     assert len(ecarte) == 1 and ecarte[0].name.startswith(".ecarte-") and ecarte[0].is_symlink() and not (sb / "eve/work").exists()
-    assert "mis à part sous .ecarte-" in r.stderr
+    assert "set aside as .ecarte-" in r.stderr
     _aux_services(depot, {"alice/skills": "elpis-main", "alice/skills/s.md": "elpis-main", "work/.work-migrated": "elpis-admin"})
     r = _simule(depot, DROITS_SEPARES)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -209,7 +209,7 @@ def test_sandboxes_d_un_ancien_compte_donnees_a_l_hote_d_outils(depot):
     assert _proprio(depot, cible) == (MOI, GROUPE) and _proprio(depot, dehors / "s") == (MOI, GROUPE)
     avant = _releve(depot)
     r = _simule(depot, DROITS_SEPARES)
-    assert r.returncode == 0 and "Mémoire" not in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "Memory" not in r.stdout, r.stdout + r.stderr
     assert _releve(depot) == avant
     r = _simule(depot, DROITS_UNIQUE)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -230,7 +230,7 @@ def test_memoire_deplacee_sans_lien_suivi_ni_ecrasement(depot):
     for f in ("alice/memory/USER.md", "bob/.memory/MEMORY.md", "carol/memory/USER.md", "carol/.memory/MEMORY.md"):
         (sb / f).write_text(f, encoding="utf-8")
     (mem / "carol/memory").mkdir(parents=True)
-    (mem / "carol/memory/USER.md").write_text("déjà là", encoding="utf-8")
+    (mem / "carol/memory/USER.md").write_text("already there", encoding="utf-8")
     cible = depot.parent / "cible"
     cible.mkdir()
     (sb / "dan/memory").symlink_to(cible)
@@ -239,9 +239,9 @@ def test_memoire_deplacee_sans_lien_suivi_ni_ecrasement(depot):
     assert r.returncode == 1, r.stdout + r.stderr
     assert (mem / "alice/memory/USER.md").read_text(encoding="utf-8") == "alice/memory/USER.md"
     assert (mem / "bob/.memory/MEMORY.md").read_text(encoding="utf-8") == "bob/.memory/MEMORY.md"
-    assert (mem / "carol/memory/USER.md").read_text(encoding="utf-8") == "déjà là" and (sb / "carol/memory/USER.md").exists()
+    assert (mem / "carol/memory/USER.md").read_text(encoding="utf-8") == "already there" and (sb / "carol/memory/USER.md").exists()
     assert (sb / "carol/.memory").exists() and not (mem / "carol/.memory").exists()
-    assert f"{mem}/carol/memory existe déjà" in r.stderr and f"Mémoire laissée dans {sb}/dan/memory (lien ou fichier, pas un dossier)" in r.stdout
+    assert f"{mem}/carol/memory already exists" in r.stderr and f"[elpis] Memory left in {sb}/dan/memory (a link or file, not a folder)" in r.stdout
     assert "dan/memory" not in r.stderr
     assert (sb / "_snapshots/memory").exists() and not (mem / "_snapshots").exists() and not (mem / "eve").exists()
     assert list(cible.iterdir()) == [] and (sb / "dan/memory").is_symlink()
@@ -257,7 +257,7 @@ def test_memoire_vers_une_destination_laissee_vide_ou_d_un_compte_en_tiret_bas(d
     (mem / "bob/memory").mkdir(parents=True)
     (mem / "bob/memory/.audit.jsonl").write_text("", encoding="utf-8")
     r = _droits("memoire", str(sb), str(mem))
-    assert r.returncode == 1 and f"{mem}/bob/memory existe déjà" in r.stderr, r.stdout + r.stderr
+    assert r.returncode == 1 and f"{mem}/bob/memory already exists" in r.stderr, r.stdout + r.stderr
     assert [(mem / c / "memory/USER.md").read_text(encoding="utf-8") for c in ("alice", "_x")] == ["alice", "_x"]
     assert not (sb / "alice/memory").exists() and not (sb / "_x/memory").exists()
     assert (sb / "bob/memory/USER.md").exists() and [p.name for p in (mem / "bob/memory").iterdir()] == [".audit.jsonl"]
@@ -272,7 +272,7 @@ def test_memoire_vers_un_autre_systeme_de_fichiers_destination_vide_gardee(tmp_p
         (tmp_path / "sb/alice/memory").mkdir(parents=True)
         (mem / "alice/memory").mkdir(parents=True)
         r = _droits("memoire", str(tmp_path / "sb"), str(mem))
-        assert r.returncode == 1 and "autre système de fichiers" in r.stderr, r.stdout + r.stderr
+        assert r.returncode == 1 and "other file system than" in r.stderr, r.stdout + r.stderr
         assert (mem / "alice/memory").is_dir() and (tmp_path / "sb/alice/memory").is_dir()
     finally:
         shutil.rmtree(mem)
@@ -287,11 +287,11 @@ def test_memoire_qu_un_service_peut_changer_deplacee_skills_laisses_avec_un_avis
     lancer = lambda *a: subprocess.run(["python3", "-I", str(_cs.REPO / "deploy/droits.py"), *a],  # noqa: E731
                                        capture_output=True, text=True, timeout=60, env=services)
     r = lancer("memoire", str(sb), str(mem), MOI, GROUPE, MOI)
-    assert r.returncode == 0 and "Mémoire de bob déplacée" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "Memory of bob moved" in r.stdout, r.stdout + r.stderr
     assert (mem / "alice/memory").is_dir() and not (sb / "bob/memory").exists() and _mode(mem / "bob/memory") == "2770"
     r = lancer("skills", str(sb), str(magasin))
     assert r.returncode == 0 and r.stderr == "", r.stdout + r.stderr
-    assert f"Skills laissés dans {sb}/carol/skills (dossier qu'un service peut modifier, ou qui n'est pas un compte)" in r.stdout
+    assert f"[elpis] Skills left in {sb}/carol/skills (a folder that a service can change, or that is not an account)" in r.stdout
     assert (sb / "carol/skills/s").is_dir() and not (magasin / "carol").exists()
 
 
@@ -304,7 +304,7 @@ def test_skills_d_avant_le_magasin_repris_sans_suivre_de_lien(tmp_path):
     dehors.mkdir()
     (sb / "carol/skills").symlink_to(dehors)
     r = _droits("skills", str(sb), str(magasin))
-    assert r.returncode == 0 and f"Skills laissés dans {sb}/carol/skills (lien ou fichier, pas un dossier)" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and f"[elpis] Skills left in {sb}/carol/skills (a link or file, not a folder)" in r.stdout, r.stdout + r.stderr
     assert (magasin / "alice/s/SKILL.md").read_text(encoding="utf-8") == "a" and not (sb / "alice/skills").exists()
     assert (sb / "bob/skills/s").is_dir() and list((magasin / "bob").iterdir()) == []
     assert (sb / "carol/skills").is_symlink() and list(dehors.iterdir()) == []
@@ -336,7 +336,7 @@ def test_entrees_qui_ne_sont_pas_des_dossiers_mises_a_part_sans_etre_suivies(tmp
         r = _droits("ecarter", str(sb))
     finally:
         (sb / "frank").chmod(0o755)
-    assert r.returncode == 1 and f"{sb}/frank/work" in r.stderr and "refusé" in r.stderr, r.stdout + r.stderr
+    assert r.returncode == 1 and f"{sb}/frank/work" in r.stderr and "refused" in r.stderr, r.stdout + r.stderr
     a_part = lambda d: {p.name.split("-", 3)[3]: p for p in d.iterdir() if p.name.startswith(".ecarte-")}  # noqa: E731
     racine, alice, instantanes = a_part(sb), a_part(sb / "alice"), a_part(sb / "_snapshots")
     assert sorted(racine) == [".elpis-relay", "carol", "note", long[:115]] and sorted(alice) == [".elpis-agent", "work"]
@@ -348,7 +348,7 @@ def test_entrees_qui_ne_sont_pas_des_dossiers_mises_a_part_sans_etre_suivies(tmp
     assert sorted(a_part(sb / "_snapshots/alice")) == [".elpis_restore_incomplete", "aaaa.json"]
     assert sorted(p.name for p in (sb / "_snapshots/bob").iterdir()) == ["b.json", "sous"]
     assert (sb / ".write_locks/work").is_symlink() and (sb / "bob/work").is_dir() and (sb / "frank/work").is_symlink()
-    assert (dehors / "f").read_text(encoding="utf-8") == "intact" and r.stderr.count("mis à part sous .ecarte-") == 11
+    assert (dehors / "f").read_text(encoding="utf-8") == "intact" and r.stderr.count("set aside as .ecarte-") == 11
     (sb / "frank/work").unlink()
     avant = sorted(str(p.relative_to(sb)) for p in sb.rglob("*"))
     r = _droits("ecarter", str(sb))
@@ -359,15 +359,15 @@ def test_start_deplace_la_memoire_seulement_main_et_console_arretes(depot):
     sb = depot / "user_sandboxes"
     (sb / "alice/memory").mkdir(parents=True)
     (sb / "alice/memory/USER.md").write_text("m", encoding="utf-8")
-    talons = ('refuser_racine_separee() { :; }; systemd_active() { return 1; }; need_core() { :; }; migrer_mcp() { :; }\n'
-              'load_runtime() { SANDBOX_DIR="$ROOT/user_sandboxes"; }; attendre_sante() { :; }; cmd_status() { :; }\n'
+    talons = ('refuse_root_separate() { :; }; systemd_active() { return 1; }; need_core() { :; }; migrate_mcp() { :; }\n'
+              'load_runtime() { SANDBOX_DIR="$ROOT/user_sandboxes"; }; wait_health() { :; }; cmd_status() { :; }\n'
               'core_cmd() { [ "$*" != "config MEMORY_DIR" ] || echo "$ROOT/user_db/memoire"; }; _https_enabled() { :; }; SERVICES=()\n')
     r = _harnais(depot, talons + 'pid_of() { [ "$1" = admin ] && echo 4242; }\ncmd_start')
     assert r.returncode == 0 and (sb / "alice/memory/USER.md").exists(), r.stdout + r.stderr
     r = _harnais(depot, talons + 'pid_of() { return 1; }\ncmd_start')
     assert r.returncode == 0, r.stdout + r.stderr
     assert (depot / "user_db/memoire/alice/memory/USER.md").read_text(encoding="utf-8") == "m"
-    assert not (sb / "alice/memory").exists() and "Mémoire de alice déplacée" in r.stdout
+    assert not (sb / "alice/memory").exists() and "Memory of alice moved" in r.stdout
 
 
 def test_mise_a_jour_sous_systemd_compte_unique_memoire_deplacee_services_arretes(depot):
@@ -377,7 +377,7 @@ def test_mise_a_jour_sous_systemd_compte_unique_memoire_deplacee_services_arrete
     _unite_bloc4(depot)
     corps = ('systemctl() { trace "systemctl $*"; [ ! -e "$ROOT/user_db/memoire/alice/memory" ] || trace "mémoire déplacée"; }\n'
              'core_cmd() { [ "$*" != "config MEMORY_DIR" ] || echo "$ROOT/user_db/memoire"; }\n'
-             'SANDBOX_DIR="$ROOT/user_sandboxes"; relancer_unites')
+             'SANDBOX_DIR="$ROOT/user_sandboxes"; restart_units')
     r = _harnais(depot, corps)
     assert r.returncode == 0, r.stdout + r.stderr
     t = _trace(depot)
@@ -397,11 +397,11 @@ def test_mise_a_jour_lancee_par_un_autre_compte_que_les_unites_laisse_la_memoire
     _unite_bloc4(depot)
     base = ('sudo() { trace "$*"; }\ncore_cmd() { [ "$*" != "config MEMORY_DIR" ] || echo "$ROOT/user_db/memoire"; }\n'
             'SANDBOX_DIR="$ROOT/user_sandboxes"\n')
-    r = _harnais(depot, base + 'id() { case "$*" in -u) echo 1234 ;; -un) echo autre ;; *) command id "$@" ;; esac; }\nrelancer_unites')
+    r = _harnais(depot, base + 'id() { case "$*" in -u) echo 1234 ;; -un) echo autre ;; *) command id "$@" ;; esac; }\nrestart_units')
     assert r.returncode == 0 and _trace(depot) == ["systemctl stop elpis.target", "systemctl start elpis.target"], r.stderr
     assert (sb / "alice/memory/USER.md").exists() and not (depot / "user_db/memoire/alice").exists()
     r = _harnais(depot, base + f'id() {{ case "$*" in -u) echo 1234 ;; -un) echo {MOI} ;; *) command id "$@" ;; esac; }}\n'
-                 'relancer_unites')
+                 'restart_units')
     assert r.returncode == 0 and (depot / "user_db/memoire/alice/memory/USER.md").exists(), r.stdout + r.stderr
 
 
@@ -426,9 +426,9 @@ def test_memoire_d_une_installation_separee_d_avant_rendue_a_main(depot):
     st = os.lstat(sb / "bob/memory/root.md")
     table[f"{st.st_dev}:{st.st_ino}"] = [0, 0]
     _table(depot).write_text(json.dumps(table), encoding="utf-8")
-    r = _simule(depot, 'MODE_COMPTES=separes; chemins_separes; deplacer_memoire "$SANDBOX_DIR" "$(fixe APP_MEMORY_DIR)" "" "$MOI"')
-    assert r.returncode == 0 and "Mémoire de alice déplacée" in r.stdout and "Mémoire de bob déplacée" in r.stdout, r.stderr
-    assert f"{mem}/bob/memory/root.md : à un autre compte (uid 0), laissé tel quel" in r.stderr
+    r = _simule(depot, 'ACCOUNT_MODE=separes; separate_paths; move_memory "$SANDBOX_DIR" "$(fixed_path APP_MEMORY_DIR)" "" "$MOI"')
+    assert r.returncode == 0 and "Memory of alice moved" in r.stdout and "Memory of bob moved" in r.stdout, r.stderr
+    assert f"{mem}/bob/memory/root.md: owned by another account (uid 0), left unchanged" in r.stderr
     assert _proprio(depot, mem / "bob/memory/root.md") == ("root", "root")
     assert not (sb / "alice/memory").exists() and not (sb / "bob/memory").exists()
     rendus = ("alice/memory", "alice/memory/USER.md", "alice/memory/scopes", "alice/memory/scopes/MEMORY.md",
@@ -452,15 +452,15 @@ def test_conteneurs_des_sandboxes_arretes_a_l_installation_separee(depot):
               f'        stop) [ "${{*: -1}}" != {f} ] ;;\n'
               '        kill) return 1 ;;\n'
               '    esac\n}\n')
-    r = _harnais(depot, docker + 'SANDBOX_DIR="$ROOT/user_sandboxes"; arreter_conteneurs_bacs "$SANDBOX_DIR"; echo "rc=$?"')
-    assert "rc=1" in r.stdout and "1 conteneur(s) de sandbox arrêté(s)" in r.stdout, r.stdout + r.stderr
-    assert f"Conteneur de sandbox {f[:12]} non arrêté" in r.stderr
+    r = _harnais(depot, docker + 'SANDBOX_DIR="$ROOT/user_sandboxes"; stop_sandbox_containers "$SANDBOX_DIR"; echo "rc=$?"')
+    assert "rc=1" in r.stdout and "1 sandbox container(s) stopped" in r.stdout, r.stdout + r.stderr
+    assert f"Sandbox container {f[:12]} not stopped" in r.stderr
     actes = [l for l in _trace(depot) if l.startswith(("docker stop", "docker kill", "docker rm"))]
     assert actes == [f"docker stop -t 10 {a}", f"docker stop -t 10 {f}", f"docker kill {f}"], actes
     assert "docker ps -q --no-trunc --filter label=elpis.user_id" in _trace(depot)
-    r = _harnais(depot, 'arreter_conteneurs_bacs() { trace "arreter $*"; return 1; }\n' + INSTALLE_SEPARE)
+    r = _harnais(depot, 'stop_sandbox_containers() { trace "arreter $*"; return 1; }\n' + INSTALLE_SEPARE)
     assert r.returncode == 0 and f"arreter {sb}" in _trace(depot), r.stdout + r.stderr
-    assert "Conteneurs des sandboxes pas tous arrêtés" in r.stderr
+    assert "Sandbox containers not all stopped" in r.stderr
 
 
 def test_retrait_des_services_rend_aussi_les_dossiers_hors_du_depot(depot):
@@ -469,7 +469,7 @@ def test_retrait_des_services_rend_aussi_les_dossiers_hors_du_depot(depot):
     for d in (hist, office):
         d.mkdir()
         d.chmod(0o700)
-    r = _harnais(depot, 'rendre_dossiers_separes "$MOI" ""', TALONS + TRACE_DROITS, APP_FILE_HISTORY_DIR=str(hist),
+    r = _harnais(depot, 'hand_back_separate_dirs "$MOI" ""', TALONS + TRACE_DROITS, APP_FILE_HISTORY_DIR=str(hist),
                  APP_OFFICE_CACHE_DIR=str(office))
     assert r.returncode == 0, r.stdout + r.stderr
     for d in (hist, office):
@@ -480,7 +480,7 @@ def test_memoire_deplacee_avant_le_demarrage_seulement_vers_le_defaut(depot):
     sb = depot / "user_sandboxes"
     (sb / "alice/memory").mkdir(parents=True)
     (sb / "alice/memory/USER.md").write_text("m", encoding="utf-8")
-    corps = 'deplacer_memoire "$ROOT/user_sandboxes" "$ROOT/ailleurs"; deplacer_memoire "$ROOT/user_sandboxes" "$ROOT/user_db/memoire" "$MOI"'
+    corps = 'move_memory "$ROOT/user_sandboxes" "$ROOT/ailleurs"; move_memory "$ROOT/user_sandboxes" "$ROOT/user_db/memoire" "$MOI"'
     r = _harnais(depot, corps)
     assert r.returncode == 0, r.stdout + r.stderr
     assert not (depot / "ailleurs").exists() and (depot / "user_db/memoire/alice/memory/USER.md").read_text(encoding="utf-8") == "m"
@@ -498,7 +498,7 @@ def test_memoire_dans_le_dossier_des_sandboxes_refusee_en_mode_separe(depot):
     (depot / ".env").write_text("APP_MEMORY_DIR=user_sandboxes/memoire\n", encoding="utf-8")
     (depot / ".env").chmod(0o600)
     r = lancer()
-    assert r.returncode != 0 and f"APP_MEMORY_DIR ({depot}/user_sandboxes/memoire) est dans le dossier des sandboxes" in r.stderr
+    assert r.returncode != 0 and f"APP_MEMORY_DIR ({depot}/user_sandboxes/memoire) is inside the sandboxes folder" in r.stderr
 
 
 def test_motifs_relatifs_ancres_a_leur_profondeur(tmp_path):
@@ -515,6 +515,6 @@ def test_motifs_relatifs_ancres_a_leur_profondeur(tmp_path):
         "a/b/work/f": "644", "a/autre": "644"}
     for motif in ("../x", "*/./memory", "a//memory", ""):
         r = _droits("arbre", str(tmp_path), "-", "-", "-", "--regle", f"-:-:0640:-:{motif}")
-        assert r.returncode != 0 and "non compris" in r.stderr, motif
+        assert r.returncode != 0 and "not understood" in r.stderr, motif
     r = _droits("arbre", str(tmp_path), "-", "-", "-", "--sauf", "a/../work")
-    assert r.returncode != 0 and "non compris" in r.stderr
+    assert r.returncode != 0 and "not understood" in r.stderr

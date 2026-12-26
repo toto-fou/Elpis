@@ -112,7 +112,7 @@ describe("supprimerDossierBac", () => {
       try {
         const [done, error] = await supprimerDossierBac(dossier);
         expect(done).toBe(false);
-        expect(error).toContain("administrateur");
+        expect(error).toContain("administrator");
         expect(error).not.toContain(tmp);
         expect(warnings.some((w) => w.includes("[admin]") && w.includes(tmp))).toBe(true);
       } finally {

@@ -158,7 +158,7 @@ describe("aiguillage des événements", () => {
       chat_title: "T",
       status: "queued",
       run_id: null,
-      wake: { summary: "pytest terminé", events: [], depth: 1 },
+      wake: { events: [], depth: 1 },
       queued: 2,
     };
     s.envoyer({ type: "chat_wake", data: wake });

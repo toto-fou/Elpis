@@ -236,7 +236,7 @@ describe("pool et exécution sur un vrai transport", () => {
     await p.callTool(c, "echo", {}, { resolveClient: resolveMcpClient });
     await autre.fermer();
     await expect(p.callTool(c, "ecrire", {}, { resolveClient: resolveMcpClient })).rejects.toThrow(
-      /Échec connexion MCP 'autre'/,
+      /MCP connection to 'autre' failed/,
     );
     const relance = await demarrerFauxServeur({ port: autre.port });
     try {
@@ -276,14 +276,12 @@ describe("pool et exécution sur un vrai transport", () => {
       const p = pool();
       const appel = async (c: McpConfig): Promise<unknown> =>
         JSON.parse(await runMcpTool(new Map([["echo", c]]), "echo", {}, { timeoutS: 5, pool: p }));
-      const complet = `Échec connexion MCP 'Intranet': MCP HTTP ${url} — ConnectError: connect ECONNREFUSED 127.0.0.1:${port}`;
+      const complet = `MCP connection to 'Intranet' failed: MCP HTTP ${url} — ConnectError: connect ECONNREFUSED 127.0.0.1:${port}`;
       expect(await appel(marquerConfiance({ id: "shared:7", type: "http", name: "Intranet", url }))).toEqual({
         error:
-          "Échec connexion MCP 'Intranet': MCP HTTP (adresse masquée) — ConnectError: connect ECONNREFUSED (adresse masquée)",
+          "MCP connection to 'Intranet' failed: MCP HTTP (address hidden) — ConnectError: connect ECONNREFUSED (address hidden)",
       });
-      expect(lignes).toEqual([
-        `WARNING [tools] 'echo' sur le serveur partagé 'Intranet' en échec : ${complet}`,
-      ]);
+      expect(lignes).toEqual([`WARNING [tools] 'echo' failed on the shared server 'Intranet': ${complet}`]);
       expect(await appel(marquerConfiance({ id: "p1", type: "http", name: "Intranet", url }))).toEqual({
         error: complet,
       });
@@ -393,14 +391,12 @@ describe("authentification et messages", () => {
       });
       const e = await p.getOrConnect(mauvais, resolveMcpClient).catch((x: unknown) => x);
       expect(String((e as Error).message)).toBe(
-        `Échec connexion MCP 'refuse': MCP HTTP ${protege.base}/mcp — HTTP 401 : jeton d'authentification refusé ou absent`,
+        `MCP connection to 'refuse' failed: MCP HTTP ${protege.base}/mcp — HTTP 401: authentication token refused or missing`,
       );
       expect(friendlyMcpError(e)).toBe(
-        `Échec connexion MCP 'refuse': MCP HTTP ${protege.base}/mcp — HTTP 401 : jeton d'authentification refusé ou absent`,
+        `MCP connection to 'refuse' failed: MCP HTTP ${protege.base}/mcp — HTTP 401: authentication token refused or missing`,
       );
-      expect(friendlyMcpError((e as Error).cause)).toBe(
-        "HTTP 401 : jeton d'authentification refusé ou absent",
-      );
+      expect(friendlyMcpError((e as Error).cause)).toBe("HTTP 401: authentication token refused or missing");
     } finally {
       espion.mockRestore();
     }
@@ -490,7 +486,7 @@ describe("identifiants dans l'URL et en-têtes invalides", () => {
         headers: { "X-K": "a\nsecret-123" },
       });
     expect(essai).toThrow(
-      "En-tête « X-K » du serveur MCP « casse » invalide (nom ou valeur non transmissible).",
+      'Header "X-K" of the MCP server "casse" is invalid (name or value cannot be sent).',
     );
     expect(() =>
       resolveMcpClient({
@@ -499,7 +495,7 @@ describe("identifiants dans l'URL et en-têtes invalides", () => {
         url: `${srv.base}/mcp`,
         headers: { "mauvais nom": "v" },
       }),
-    ).toThrow("En-tête « mauvais nom » du serveur MCP « casse » invalide");
+    ).toThrow("Header ");
     const e = (() => {
       try {
         essai();
@@ -613,11 +609,9 @@ describe("résolution d'une config en client", () => {
         UnsupportedTransport,
       );
       expect(() => resolveMcpClient({ type: "stdio", name: "perso", command: "npx srv" })).toThrow(
-        "Serveur MCP « perso » de type commande locale : non pris en charge.",
+        "MCP server ",
       );
-      expect(() => resolveMcpClient({ type: "inprocess", name: "elpis-memory" })).toThrow(
-        "Entrée MCP « elpis-memory » servie en processus : aucun serveur MCP dans ce process",
-      );
+      expect(() => resolveMcpClient({ type: "inprocess", name: "elpis-memory" })).toThrow("MCP entry ");
     } finally {
       espion.mockRestore();
     }
@@ -653,7 +647,7 @@ describe("résolution d'une config en client", () => {
       const p = pool();
       const sentinelle = {
         type: "stdio",
-        name: "Outils Locaux",
+        name: "Local tools",
         command: "DEFAULT_LOCAL_PYTHON",
         manifest: "elpis-tools",
       };

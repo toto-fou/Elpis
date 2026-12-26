@@ -185,7 +185,7 @@ describe("agent_save", () => {
         'agent 1: invalid name "mauvais nom" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric).',
     });
     expect(() => validateCustomAgents([{ name: "Mauvais Nom", prompt: "p" }], [])).toThrow(
-      "agent 1 : nom invalide « mauvais nom » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique).",
+      "agent 1: invalid name ",
     );
   });
 

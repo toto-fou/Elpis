@@ -86,11 +86,11 @@ def test_sqlite_has_data_false_when_unreadable_and_traces(conf, tmp_path, caplog
 
 
 def test_suivi_drawing_failure_falls_back_to_copy_and_logs(tmp_path, monkeypatch, caplog):
-    suivi = _charger("elpis_suivi_err", "suivi.py")
-    s = suivi.Suivi(str(tmp_path / "j"), str(tmp_path))
+    suivi = _charger("elpis_suivi_err", "progress.py")
+    s = suivi.Progress(str(tmp_path / "j"), str(tmp_path))
     out: list = []
-    monkeypatch.setattr(s, "sortie", lambda d: out.append(d))
-    monkeypatch.setattr(s, "quitter_ecran", lambda: None)
+    monkeypatch.setattr(s, "emit", lambda d: out.append(d))
+    monkeypatch.setattr(s, "leave_screen", lambda: None)
 
     class Cassé:
         resized = False
@@ -99,26 +99,26 @@ def test_suivi_drawing_failure_falls_back_to_copy_and_logs(tmp_path, monkeypatch
             raise RuntimeError("draw bug")
     s.term = Cassé()
     with caplog.at_level(logging.WARNING, logger="elpis.deploy"):
-        s.dessiner()
-    assert s.secours is True and out
-    assert "drawing failed" in caplog.text and "draw bug" in caplog.text
+        s.draw()
+    assert s.fallback is True and out
+    assert "[progress] drawing failed" in caplog.text and "draw bug" in caplog.text
 
 
 def test_suivi_no_terminal_goes_to_fallback_and_traces(tmp_path, monkeypatch, caplog):
-    suivi = _charger("elpis_suivi_err2", "suivi.py")
-    s = suivi.Suivi(str(tmp_path / "j"), str(tmp_path))
+    suivi = _charger("elpis_suivi_err2", "progress.py")
+    s = suivi.Progress(str(tmp_path / "j"), str(tmp_path))
 
     def indisponible():
         raise suivi.T.TuiUnavailable("pas de tty")
     monkeypatch.setattr(suivi.T, "Terminal", indisponible)
     with caplog.at_level(logging.DEBUG, logger="elpis.deploy"):
-        s.entrer_ecran()
-    assert s.secours is True and "no tracking screen" in caplog.text
+        s.enter_screen()
+    assert s.fallback is True and "[progress] no progress screen" in caplog.text
 
 
 def test_suivi_terminal_restore_failure_is_logged(tmp_path, caplog):
-    suivi = _charger("elpis_suivi_err3", "suivi.py")
-    s = suivi.Suivi(str(tmp_path / "j"), str(tmp_path))
+    suivi = _charger("elpis_suivi_err3", "progress.py")
+    s = suivi.Progress(str(tmp_path / "j"), str(tmp_path))
 
     class T:
         fd = 0     # not a terminal under pytest: tcflush raises termios.error
@@ -127,8 +127,8 @@ def test_suivi_terminal_restore_failure_is_logged(tmp_path, caplog):
             raise OSError("tty gone")
     s.term = T()
     with caplog.at_level(logging.DEBUG, logger="elpis.deploy"):
-        s.quitter_ecran()
-    assert s.term is None and "terminal not restored" in caplog.text and "keyboard buffer" in caplog.text
+        s.leave_screen()
+    assert s.term is None and "[progress] terminal not restored" in caplog.text and "[progress] keyboard buffer not flushed" in caplog.text
 
 
 def test_default_sandbox_image_probe_failure_warns(conf, monkeypatch, caplog):

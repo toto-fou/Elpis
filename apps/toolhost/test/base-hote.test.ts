@@ -84,9 +84,7 @@ describe("base de l'hôte", () => {
     writeFileSync(join(d, ".db_maintenance"), JSON.stringify({ published: true, generation: 1 }));
     lignesJournal.length = 0;
     expect(await ouvrirBaseHote(journal)).toBeNull();
-    expect(lignesJournal.join("\n")).toMatch(
-      /init_db : base de données basculée : ce processus doit être rechargé/u,
-    );
+    expect(lignesJournal.join("\n")).toMatch(/init_db: database switched: this process must be reloaded/u);
   });
 
   it("base en retard sur le schéma : avertissement « init_db », hôte sans base qui démarre quand même", async () => {
@@ -99,7 +97,7 @@ describe("base de l'hôte", () => {
     lignesJournal.length = 0;
     expect(await ouvrirBaseHote(journal)).toBeNull();
     expect(baseHote()).toBeNull();
-    expect(lignesJournal.join("\n")).toMatch(/init_db : base antérieure à la version Python finale/u);
+    expect(lignesJournal.join("\n")).toMatch(/init_db: database older than the final Python version/u);
   });
 });
 

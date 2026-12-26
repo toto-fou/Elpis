@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseStoredSettings } from "@elpis/auth";
+import { mergeUserSettings, parseStoredSettings } from "@elpis/auth";
 import { CancelledError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readRoutine } from "../../src/routines/rows-schema";
@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OptionsRun } from "../../src/loop/orchestrateur";
 import type { SortieRun } from "../../src/loop/sortie";
+import { serverTexts } from "../../src/language";
 import { setPolicy, invalidateCache } from "../../src/llm/acces-moteurs";
 import { brancherLlm } from "../../src/llm/branchement";
 import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
@@ -36,12 +37,9 @@ import {
   markRunOk,
   setRoutineEnabled,
 } from "../../src/routines/store";
-import { NOT_ALLOWED } from "../../src/routines/policy";
 import type { SchedulerDeps, Clock, Leader } from "../../src/routines/scheduler";
 import {
-  ALREADY_ACTIVE_REASON,
   HEARTBEAT_SECONDS,
-  NO_SLOT_REASON,
   Scheduler,
   SETTINGS,
   rehydrateMcpSecrets,
@@ -219,12 +217,12 @@ describe("lancement", () => {
     const c = await routine({ name: "Autre" });
     await admit(a);
     expect(await p.launchRun(c, { trigger: "schedule" })).toBeNull();
-    expect((await listRuns(b, Number(c["id"]), 1))[0]?.["error"]).toBe(NO_SLOT_REASON);
+    expect((await listRuns(b, Number(c["id"]), 1))[0]?.["error"]).toBe("no_slot");
     restorePolicy();
     restorePolicy = useRoutinesPolicy({ slots_per_account: 5 });
     expect(await p.launchRun(a, { trigger: "manual" })).toBeNull();
     const latest = await listRuns(b, Number(a["id"]), 1);
-    expect([latest[0]?.["status"], latest[0]?.["error"]]).toEqual(["skipped", ALREADY_ACTIVE_REASON]);
+    expect([latest[0]?.["status"], latest[0]?.["error"]]).toEqual(["skipped", "already_active"]);
     expect(calls).toEqual([]);
   });
 
@@ -242,10 +240,10 @@ describe("lancement", () => {
     expect(waiting).toBeTypeOf("number");
     expect((await row(waiting as number)).status).toBe("waiting");
     expect(await p.launchRun(c, { trigger: "webhook", context: "e" })).toBeNull();
-    expect((await listRuns(b, c.id, 1))[0]?.["error"]).toBe(ALREADY_ACTIVE_REASON);
+    expect((await listRuns(b, c.id, 1))[0]?.["error"]).toBe("already_active");
     const d = await routine({ name: "Manuelle" });
     expect(await p.launchRun(d, { trigger: "manual" })).toBeNull();
-    expect((await listRuns(b, d.id, 1))[0]?.["error"]).toBe(NO_SLOT_REASON);
+    expect((await listRuns(b, d.id, 1))[0]?.["error"]).toBe("no_slot");
     await p.passQueue();
     expect((await row(waiting as number)).status).toBe("waiting");
     await markRunOk(b, busy);
@@ -272,7 +270,7 @@ describe("lancement", () => {
     expect([(await row(w1)).status, (await row(w2)).status]).toEqual(["running", "waiting"]);
     vi.setSystemTime(new Date(2026, 11, 14, 9, 1, 15));
     await p.passQueue();
-    expect([(await row(w2)).status, (await row(w2)).error]).toEqual(["skipped", "no free slot within 1 min"]);
+    expect([(await row(w2)).status, (await row(w2)).error]).toEqual(["skipped", "slot_timeout"]);
     vi.useRealTimers();
     await p.drain();
   });
@@ -313,7 +311,7 @@ describe("lancement", () => {
     restorePolicy = useRoutinesPolicy({ slots_per_account: 1, wait_max_minutes: 15, groups: [42] });
     await markRunOk(b, busy);
     await p.passQueue();
-    expect([(await row(waiting)).status, (await row(waiting)).error]).toEqual(["skipped", NOT_ALLOWED]);
+    expect([(await row(waiting)).status, (await row(waiting)).error]).toEqual(["skipped", "not_allowed"]);
     await runsDone(p);
     expect(calls).toEqual([]);
   });
@@ -339,7 +337,7 @@ describe("lancement", () => {
     await p.stop();
     const late = await routine({ name: "Tardive" });
     expect(await p.launchRun(late, { trigger: "chain" })).toBeNull();
-    expect(await listRuns(b, late.id, 1)).toMatchObject([{ status: "skipped", error: "server stopping" }]);
+    expect(await listRuns(b, late.id, 1)).toMatchObject([{ status: "skipped", error: "stopped_by_server" }]);
   });
 
   it("an account outside the allowed groups: runs refused, recorded except for the schedule", async () => {
@@ -353,7 +351,7 @@ describe("lancement", () => {
     expect(await p.launchRun(r, { trigger: "schedule" })).toBeNull();
     expect(await listRuns(b, r.id, 1)).toEqual([]);
     expect(await p.launchRun(r, { trigger: "webhook" })).toBeNull();
-    expect((await listRuns(b, r.id, 1))[0]?.["error"]).toBe(NOT_ALLOWED);
+    expect((await listRuns(b, r.id, 1))[0]?.["error"]).toBe("not_allowed");
     const own = await routine({ name: "Root" }, 3);
     expect(await p.launchRun(own, { trigger: "manual" })).toBeTypeOf("number");
     await runsDone(p);
@@ -407,7 +405,7 @@ describe("exécuteur", () => {
     await makeScheduler(ok()).executeRun({ ...r, owner_user_id: 99 }, runId);
     expect([(await row(runId))["status"], (await row(runId))["error"]]).toEqual([
       "error",
-      "utilisateur introuvable",
+      "account_not_found",
     ]);
   });
 
@@ -416,10 +414,7 @@ describe("exécuteur", () => {
     const runId = await admit(r);
     await setRoutineEnabled(b, Number(r["id"]), 1, false);
     await makeScheduler(ok()).executeRun(r, runId);
-    expect([(await row(runId))["status"], (await row(runId))["error"]]).toEqual([
-      "skipped",
-      "routine désactivée avant démarrage",
-    ]);
+    expect([(await row(runId))["status"], (await row(runId))["error"]]).toEqual(["skipped", "disabled"]);
   });
 
   it("réglages illisibles : trois lectures puis échec explicite, jamais un run sans secrets", async () => {
@@ -432,7 +427,7 @@ describe("exécuteur", () => {
       return ["x", [], {}];
     }).executeRun(r, runId);
     expect(state.settingsCalls).toBe(3);
-    expect((await row(runId))["error"]).toBe("réglages du compte illisibles — run non lancé");
+    expect((await row(runId))["error"]).toBe("settings_unreadable");
     expect(calls).toEqual([]);
   });
 
@@ -476,7 +471,7 @@ describe("exécuteur", () => {
     expect([l["status"], l["output_tokens"], l["summary"]]).toEqual(["ok", 9, "résultat de la tâche"]);
     const notifs = await listNotifications(b, 1, 10);
     expect(notifs.map((n) => [n["kind"], n["title"], n["body"], n["ref_type"], n["ref_id"]])).toEqual([
-      ["routine_ok", "Routine « Veille » terminée", "résultat de la tâche", "routine", Number(r["id"])],
+      ["routine_done", "Veille", "résultat de la tâche", "routine", Number(r["id"])],
     ]);
   });
 
@@ -560,7 +555,7 @@ describe("exécuteur", () => {
     }).executeRun(r, a);
     expect([(await row(a))["status"], (await row(a))["error"]]).toEqual(["error", "RangeError: llama down"]);
     expect((await listNotifications(b, 1, 10)).map((n) => [n["kind"], n["body"]])).toEqual([
-      ["routine_error", "RangeError: llama down"],
+      ["routine_failed", "RangeError: llama down"],
     ]);
     const c = await admit(r);
     await makeScheduler(async () => {
@@ -571,7 +566,7 @@ describe("exécuteur", () => {
     expect((await listNotifications(b, 1, 10)).length).toBe(1);
   });
 
-  it("drain du process : runs annulés « annulé (shutdown / cancel) », sans notification, avals lancés pendant le drain compris", async () => {
+  it("drain du process : runs marqués « stopped_by_server », sans notification, avals lancés pendant le drain compris", async () => {
     const r = await routine();
     const p = makeScheduler(blocked);
     const runId = (await p.launchRun(r, { trigger: "schedule" })) as number;
@@ -579,7 +574,7 @@ describe("exécuteur", () => {
     expect(await p.drain(2)).toBe(1);
     expect([(await row(runId))["status"], (await row(runId))["error"]]).toEqual([
       "error",
-      "annulé (shutdown / cancel)",
+      "stopped_by_server",
     ]);
     expect(await listNotifications(b, 1, 10)).toEqual([]);
     expect(await p.drain()).toBe(0);
@@ -628,11 +623,11 @@ describe("exécuteur", () => {
     const runId = await admit(r);
     const p = makeScheduler(async (o) => {
       expect(o.signal?.aborted).toBe(false);
-      if (o.isCancelled?.()) throw new CancelledError("User cancelled");
+      if (o.isCancelled?.()) throw new CancelledError("User canceled");
       return ["ok", [], {}];
     });
     p.requestStop(1, Number(r["id"]), runId);
-    await expect(p.executeRun(r, runId)).rejects.toThrow("User cancelled");
+    await expect(p.executeRun(r, runId)).rejects.toThrow("User canceled");
     expect((await row(runId))["status"]).toBe("cancelled");
   });
 
@@ -655,8 +650,8 @@ describe("exécuteur", () => {
     }).executeRun(r, c);
     expect([n, (await row(c))["error"]]).toEqual([2, "Error: backend HS"]);
     expect((await listNotifications(b, 1, 10)).map((x) => x["kind"])).toEqual([
-      "routine_error",
-      "routine_ok",
+      "routine_failed",
+      "routine_done",
     ]);
   });
 
@@ -693,18 +688,11 @@ describe("exécuteur", () => {
       l["output_tokens"],
       l["files"],
       l["error"],
-    ]).toEqual([
-      "error",
-      "réponse partielle",
-      40,
-      12,
-      ["/work/a.txt"],
-      "génération interrompue (erreur LLM) — réponse partielle conservée",
-    ]);
+    ]).toEqual(["error", "réponse partielle", 40, 12, ["/work/a.txt"], "interrupted"]);
     expect(downstream.mock.calls).toEqual([
       [expect.objectContaining({ id: r["id"] }), runId, "error", "réponse partielle", 1],
     ]);
-    expect((await listNotifications(b, 1, 10)).map((x) => x["kind"])).toEqual(["routine_error"]);
+    expect((await listNotifications(b, 1, 10)).map((x) => x["kind"])).toEqual(["routine_failed"]);
   });
 
   it("fichiers produits persistés depuis les événements de la boucle (sans on_event)", async () => {
@@ -804,19 +792,28 @@ describe("serveur d'inférence de la fiche", () => {
     const r1 = await routine({ connector_id: off });
     const a = await admit(r1);
     await makeScheduler(runner).executeRun(r1, a);
-    expect((await row(a))["error"]).toBe("serveur indisponible : Le serveur sélectionné est désactivé.");
+    expect((await row(a))["error"]).toBe("engine_unavailable\nLe serveur sélectionné est désactivé.");
+    // The reason is stored in the language of the routine's owner, not of the instance.
+    await mergeUserSettings(b, 1, (settings) => {
+      settings["ui_lang"] = "en";
+    });
+    const inEnglish = await admit(r1);
+    await makeScheduler(runner).executeRun(r1, inEnglish);
+    expect((await row(inEnglish))["error"]).toBe(
+      `engine_unavailable\n${serverTexts("en")("server:engine_access.disabled")}`,
+    );
     await setPolicy(b, "user", 1, { engine_keys: ["builtin"], can_manage_models: null });
     invalidateCache();
     const r2 = await routine({ connector_id: s2 });
     const c = await admit(r2);
     await makeScheduler(runner).executeRun(r2, c);
-    expect((await row(c))["error"]).toBe("serveur non autorisé pour ce compte");
+    expect((await row(c))["error"]).toBe("engine_not_allowed");
     await setPolicy(b, "user", 1, { engine_keys: [`conn:${s2}`], can_manage_models: null });
     invalidateCache();
     const r3 = await routine();
     const d = await admit(r3);
     await makeScheduler(runner).executeRun(r3, d);
-    expect((await row(d))["error"]).toBe("serveur intégré non autorisé pour ce compte");
+    expect((await row(d))["error"]).toBe("engine_not_allowed");
     expect(calls).toEqual([]);
   });
 });
@@ -856,7 +853,7 @@ describe("chaîne « à la Jenkins »", () => {
       expect([runs[0]?.["status"], runs[0]?.["trigger"], runs[0]?.["error"]]).toEqual([
         "skipped",
         "chain",
-        `profondeur d'enchaînement max (${SETTINGS.chainMaxDepth})`,
+        "chain_depth",
       ]);
     }
   });
@@ -870,9 +867,7 @@ describe("évaluation des routines dues", () => {
     const launchSpy = vi.spyOn(down, "launchRun");
     await down.evaluate([r], now, "2026-06-12T10:00");
     expect(launchSpy).not.toHaveBeenCalled();
-    expect((await listRuns(b, Number(r["id"]), 1))[0]?.["error"]).toBe(
-      "LLM injoignable au déclenchement (démarrage en cours ?)",
-    );
+    expect((await listRuns(b, Number(r["id"]), 1))[0]?.["error"]).toBe("engine_unreachable");
     const up = makeScheduler(ok());
     const launchSpy2 = vi.spyOn(up, "launchRun").mockResolvedValue(1);
     await up.evaluate([r], now, "2026-06-12T10:01");
@@ -924,8 +919,8 @@ describe("notifications de fin de run", () => {
       "x",
     );
     expect((await listNotifications(b, 1, 50)).filter((n) => n["ref_id"] === 8).length).toBe(4);
-    const titles = (await listNotifications(b, 1, 50)).map((n) => n["title"]);
-    expect(titles).toContain("Routine « A » en échec");
+    const failed = (await listNotifications(b, 1, 50)).filter((n) => n["kind"] === "routine_failed");
+    expect(new Set(failed.map((n) => n["title"]))).toEqual(new Set(["A"]));
   });
 
   it("émission jamais en échec : une base en panne est tue", async () => {
@@ -976,7 +971,7 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
       {
         type: "sse",
         command: "DEFAULT_LOCAL_PYTHON",
-        name: "Outils Locaux",
+        name: "Local tools",
         url: "http://interne/",
         headers: { X: "1" },
         families: ["desktop"],
@@ -984,7 +979,7 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
       },
     ];
     expect(await rehydrateMcpSecrets(b, sentinel, parseStoredSettings({}).settings)).toEqual([
-      { type: "stdio", name: "Outils Locaux", command: "DEFAULT_LOCAL_PYTHON", filter_categories: ["fs"] },
+      { type: "stdio", name: "Local tools", command: "DEFAULT_LOCAL_PYTHON", filter_categories: ["fs"] },
     ]);
     expect(await rehydrateMcpSecrets(b, [], null)).toEqual([]);
   });

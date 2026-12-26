@@ -66,7 +66,7 @@ describe("rappels d'invalidation", () => {
     });
     await invaliderMcp({ type: "manifeste" });
     expect(recus).toEqual(["1:manifeste", "3:manifeste"]);
-    expect(journal.some((l) => l.message === "Erreur invalidation pool: rappel en panne")).toBe(true);
+    expect(journal.some((l) => l.message === "Pool invalidation error: rappel en panne")).toBe(true);
     off1();
     off2();
     off3();
@@ -92,9 +92,9 @@ describe("serveurs perso modifiés", () => {
     expect(new Set(attendues).size).toBe(4);
     expect(invalides).toEqual(attendues);
     expect(resets).toEqual([]);
-    expect(
-      journal.some((l) => l.message.startsWith("1 serveur(s) MCP modifié(s) → 2 clé(s) invalidée(s)")),
-    ).toBe(true);
+    expect(journal.some((l) => l.message.startsWith("1 MCP server(s) changed → 2 key(s) invalidated"))).toBe(
+      true,
+    );
   });
 
   it("serveur retiré ou ajouté : sa seule clé ; entrée sans id → recyclage large (intégrés gardés)", async () => {

@@ -226,7 +226,7 @@ describe("types communs (imagegen/base.py)", () => {
       expect(tailleVignette(w, h), `${w}x${h}`).toEqual(c["vignette"]);
     }
     expect(sous("base.constantes")).toEqual({
-      hint: "Vérifiez Administration › Modèles et services › Images.",
+      hint: "Check Administration › Models & services › Images.",
       formats: ["PNG", "JPEG", "WEBP"],
       queue_max_s: 3600,
     });

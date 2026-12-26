@@ -99,8 +99,8 @@ def _opt_reason(page, field_key, value, st):
 def test_sans_caddy_pas_de_https(ctx_env, monkeypatch):
     ctx, st, wiz = _wizard(monkeypatch=monkeypatch)
     ctx.have["caddy"] = False
-    acces = _page(wiz, "acces")
-    assert _opt_reason(acces, "https", "local", st) == "cochez Caddy (page Composants)"
+    acces = _page(wiz, "access")
+    assert _opt_reason(acces, "https", "local", st) == "check Caddy (Components page)"
     st["components"] = sorted(set(st["components"]) | {"caddy"})
     assert _opt_reason(acces, "https", "local", st) is None
     st["https"] = "local"
@@ -111,33 +111,33 @@ def test_sans_caddy_pas_de_https(ctx_env, monkeypatch):
 
 def test_sans_droits_admin_rien_qui_en_demande(ctx_env, monkeypatch):
     ctx, st, wiz = _wizard(admin=False, monkeypatch=monkeypatch)
-    comp = _page(wiz, "comp")
-    assert _opt_reason(comp, "components", "caddy", st) == "droits administrateur requis"
-    base = _page(wiz, "base")
-    assert _opt_reason(base, "db_mode", "postgres-local", st) == "droits administrateur requis"
-    fin = _page(wiz, "fin")
+    comp = _page(wiz, "components")
+    assert _opt_reason(comp, "components", "caddy", st) == "admin rights required"
+    base = _page(wiz, "database")
+    assert _opt_reason(base, "db_mode", "postgres-local", st) == "admin rights required"
+    fin = _page(wiz, "summary")
     assert _opt_reason(fin, "after", "service", st)
     assert st["after"] != "service"
 
 
 def test_resume_paquets_apt_des_composants_coches(ctx_env, monkeypatch):
-    manquants = {"sandbox": ["docker.io (ou docker-ce)", "xz-utils"],
-                 "socle": ["git"], "polices": ["fonts-liberation"], "https": ["caddy"]}
-    monkeypatch.setenv("ELPIS_WIZ_APT", json.dumps({"installer": True, "manquants": manquants}))
+    manquants = {"sandbox": ["docker.io (or docker-ce)", "xz-utils"],
+                 "base": ["git"], "fonts": ["fonts-liberation"], "https": ["caddy"]}
+    monkeypatch.setenv("ELPIS_WIZ_APT", json.dumps({"install": True, "missing": manquants}))
     ctx, st, _wiz = _wizard(monkeypatch=monkeypatch)
     st.update(components=["browser"], sandbox="none")
-    rows = dict(next(r for t, r in W.summary(st, ctx) if t == "Paquets système"))
-    assert rows == {"À installer (apt-get)": "2 : git, fonts-liberation"}     # navigateur : rien sur l'hôte
+    rows = dict(next(r for t, r in W.summary(st, ctx) if t == "System packages"))
+    assert rows == {"To install (apt-get)": "2: git, fonts-liberation"}     # navigateur : rien sur l'hôte
     st.update(components=["caddy"], sandbox="build")
-    assert dict(next(r for t, r in W.summary(st, ctx) if t == "Paquets système")) == {
-        "À installer (apt-get)": "5 : git, fonts-liberation, docker.io (ou docker-ce), xz-utils, caddy"}
-    monkeypatch.setenv("ELPIS_WIZ_APT", json.dumps({"installer": False, "manquants": {}}))
+    assert dict(next(r for t, r in W.summary(st, ctx) if t == "System packages")) == {
+        "To install (apt-get)": "5: git, fonts-liberation, docker.io (or docker-ce), xz-utils, caddy"}
+    monkeypatch.setenv("ELPIS_WIZ_APT", json.dumps({"install": False, "missing": {}}))
     ctx, st, _wiz = _wizard(monkeypatch=monkeypatch)
-    assert dict(next(r for t, r in W.summary(st, ctx) if t == "Paquets système")) == {
-        "Manquants (à poser avant)": "aucun"}
+    assert dict(next(r for t, r in W.summary(st, ctx) if t == "System packages")) == {
+        "Missing (install first)": "none"}
     monkeypatch.delenv("ELPIS_WIZ_APT")
     ctx, st, _wiz = _wizard(monkeypatch=monkeypatch)
-    assert "Paquets système" not in [t for t, _r in W.summary(st, ctx)]
+    assert "System packages" not in [t for t, _r in W.summary(st, ctx)]
 
 
 def test_voix_pas_de_moteur_local_adresses_saisies(ctx_env, monkeypatch):
@@ -145,7 +145,7 @@ def test_voix_pas_de_moteur_local_adresses_saisies(ctx_env, monkeypatch):
     demande les adresses des services, transmises telles quelles."""
     ctx, st, wiz = _wizard(monkeypatch=monkeypatch)
     assert "voice" not in {k for k, _l, _d in W.COMPONENTS}
-    voix = _page(wiz, "voix")
+    voix = _page(wiz, "voice")
     st["voice"] = False
     assert {f.key for f in voix.shown(st)} == {"voice"}
     st.update(voice=True, stt_url="http://v:8090", tts_url="http://v:8091")
@@ -176,7 +176,7 @@ def test_reponses_precedentes_composant_retire_ecarte(ctx_env, monkeypatch):
 
 def test_base_locale_rien_a_saisir_et_transmise_a_configure(ctx_env, monkeypatch):
     ctx, st, wiz = _wizard(monkeypatch=monkeypatch)
-    base = _page(wiz, "base")
+    base = _page(wiz, "database")
     st["db_mode"] = "postgres-local"
     assert not any(isinstance(f, T.Text) for f in base.shown(st))
     out = W.build_outputs(W.finalize(st), "install", False)
@@ -229,7 +229,7 @@ def test_validation_bloque_la_page_suivante(ctx_env, monkeypatch):
 
 def test_clavier_coche_choisit_et_avance(ctx_env, monkeypatch):
     ctx, st, wiz = _wizard(monkeypatch=monkeypatch)
-    _page(wiz, "comp")
+    _page(wiz, "components")
     before = set(st["components"])
     wiz.handle("space")                                  # 1re case : navigateur
     assert set(st["components"]) == before ^ {"browser"}
@@ -237,10 +237,10 @@ def test_clavier_coche_choisit_et_avance(ctx_env, monkeypatch):
     wiz.handle("3")                                      # « Aucune »
     assert st["sandbox"] == "none"
     wiz.handle("enter")                                  # → page suivante
-    assert wiz.page.key == "base"
+    assert wiz.page.key == "database"
     for key in ("tab",) * 6:
         wiz.handle(key)
-    assert wiz.page.key == "fin"
+    assert wiz.page.key == "summary"
     wiz.handle("down"), wiz.handle("down"), wiz.handle("down")
     assert wiz.handle("enter") == "finish" and st["_action"] == "ok"
 
@@ -273,7 +273,7 @@ def test_assistant_refuse_une_base_mariadb_des_l_ouverture(ctx_env, tmp_path, mo
     (ctx_env / "config.json").write_text(json.dumps({"database": {"backend": "mysql"}}))
     out = tmp_path / "reponses.json"
     assert W.main(["configure", "--out", str(out)]) == 2
-    assert not out.exists() and "n'est plus pris en charge" in capsys.readouterr().err
+    assert not out.exists() and "MariaDB/MySQL is no longer supported" in capsys.readouterr().err
 
 
 def test_options_de_la_ligne_de_commande_pre_remplissent(ctx_env, monkeypatch):
@@ -350,7 +350,7 @@ def test_check_db_serveur_reel(tmp_path):
     ans.write_text(ans.read_text().replace(password, "faux-mot-de-passe"))
     r = subprocess.run([sys.executable, str(REPO / "deploy/configure.py"), "--answers", str(ans), "--check-db"],
                        capture_output=True, text=True, timeout=90)
-    assert r.returncode == 1 and "connexion impossible" in r.stdout.splitlines()[-1]
+    assert r.returncode == 1 and "cannot connect to" in r.stdout.splitlines()[-1]
 
 
 # ── Dans un vrai terminal (pseudo-terminal) ──────────────────────────────────
@@ -419,6 +419,8 @@ def _assistant_vierge(tmp_path) -> Path:
     for nom in ("wizard.py", "configure.py", "tui.py"):
         shutil.copy(REPO / "deploy" / nom, racine / "deploy" / nom)
     shutil.copy(REPO / "config.example.json", racine / "config.example.json")
+    (racine / "packages/i18n").mkdir(parents=True)
+    shutil.copy(REPO / "packages/i18n/languages.json", racine / "packages/i18n/languages.json")
     return racine / "deploy" / "wizard.py"
 
 
@@ -426,7 +428,8 @@ def test_assistant_dans_un_terminal(tmp_path):
     out = tmp_path / "a.json"
     env = {"TERM": "xterm-256color", "LANG": "C.UTF-8", "ELPIS_WIZ_ADMIN": "1",
            "ELPIS_WIZ_CONFIGURE_ARGS": json.dumps(["--llm-url", "http://127.0.0.1:9"])}
-    keys = [b" ", b"\r", b"3", b"\r",         # navigateur décoché ; sandbox « Aucune »
+    keys = [b"\r",                                # Interface language (default)
+            b" ", b"\r", b"3", b"\r",         # navigateur décoché ; sandbox « Aucune »
             b"2", b"\r",                      # PostgreSQL sur cette machine
             b"\t", b"\t", b"\t",             # LLM, Accès, Voix
             b"\t",                            # Admin (mot de passe généré)
@@ -444,7 +447,7 @@ def test_assistant_dans_un_terminal(tmp_path):
 def test_echap_abandonne_sans_rien_ecrire(tmp_path):
     out = tmp_path / "a.json"
     screen, code = _drive([sys.executable, str(_assistant_vierge(tmp_path)), "install", "--out", str(out)],
-                          [b"\x1b", b"o"], {"TERM": "xterm", "LANG": "C.UTF-8"})
+                          [b"\x1b", b"y"], {"TERM": "xterm", "LANG": "C.UTF-8"})
     assert code == 1 and not out.exists()
 
 
@@ -471,8 +474,8 @@ def test_reinstallation_apres_montee_d_image(ctx_env, monkeypatch, images, atten
     _ctx, st, _wiz = _wizard(mode="install", monkeypatch=monkeypatch)
     assert st["sandbox"] == attendu
     assert st["sandbox_image"] == ""
-    assert W.C.image_officielle("elpis/sandbox:1.6.0", "elpis/sandbox:1.7.0")
-    assert not W.C.image_officielle("maison/sandbox:2", "elpis/sandbox:1.7.0")
+    assert W.C.is_official_image("elpis/sandbox:1.6.0", "elpis/sandbox:1.7.0")
+    assert not W.C.is_official_image("maison/sandbox:2", "elpis/sandbox:1.7.0")
 
 
 def test_install_sans_moteur_vocal_local():
@@ -483,6 +486,6 @@ def test_install_sans_moteur_vocal_local():
     r = subprocess.run(["bash", str(REPO / "install.sh"), "--dry-run", "--yes", "--with-voice"],
                        capture_output=True, text=True, timeout=60, cwd=str(REPO),
                        stdin=subprocess.DEVNULL)
-    assert r.returncode == 0 or "l'installation réelle s'arrêterait" in r.stderr, r.stderr   # sudo, paquets apt de cet hôte
-    assert "--with-voice ignorée" in r.stderr
-    assert "moteur vocal" not in r.stdout
+    assert r.returncode == 0 or "the real installation would stop" in r.stderr, r.stderr   # sudo, paquets apt de cet hôte
+    assert "--with-voice ignored" in r.stderr
+    assert "the voice engine is installed on a dedicated machine" not in r.stdout

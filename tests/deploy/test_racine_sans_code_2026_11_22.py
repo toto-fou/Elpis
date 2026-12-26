@@ -62,14 +62,14 @@ def test_b1_valeur_injectee_dans_une_unite_refusee(depot):
     r = _print(depot, FAUX_NODE, FAUX_SANDBOX=INJECTION)
     assert r.returncode == 0 and "ExecStartPre" not in r.stdout and "/srv/x" not in r.stdout, r.stdout + r.stderr
     r = _print(depot, FAUX_NODE, APP_SANDBOX_DIR=INJECTION)
-    assert r.returncode != 0 and "ExecStartPre" not in r.stdout and "refusé pour une unité systemd" in r.stderr
+    assert r.returncode != 0 and "ExecStartPre" not in r.stdout and "refused for a systemd unit" in r.stderr
     r = _print(depot, FAUX_NODE, ADMIN_PUBLIC_URL='http://h/"\nExecStartPre=+/bin/true')
     assert r.returncode != 0 and "ExecStartPre" not in r.stdout
 
 
 def test_b1_gabarit_rendu_en_une_passe(depot):
-    corps = ('declare -A GAB=([BASE]="/srv/@ENV@" [ENV]=$\'Environment="A=1"\\nExecStartPre=+/bin/true\')\n'
-             'printf \'X=@BASE@/a\\n@ENV@\\n\' > "$ROOT/g"; _rendre_gabarit "$ROOT/g"')
+    corps = ('declare -A TPL=([BASE]="/srv/@ENV@" [ENV]=$\'Environment="A=1"\\nExecStartPre=+/bin/true\')\n'
+             'printf \'X=@BASE@/a\\n@ENV@\\n\' > "$ROOT/g"; _render_template "$ROOT/g"')
     r = _harnais(depot, corps, talons="")
     assert r.stdout.splitlines()[0] == "X=/srv/@ENV@/a", r.stdout + r.stderr
 
@@ -85,7 +85,7 @@ def test_b2_lien_intermediaire_pose_a_l_arret_jamais_suivi(depot):
     victime.chmod(0o755)
     (depot / "user_db/a/system").mkdir(parents=True)
     (depot / "config.json").write_text(json.dumps({"app": {"sandbox_dir": f"{depot}/user_db/a/system"}}), encoding="utf-8")
-    talons = TALONS.replace('cmd_stop() { trace cmd_stop "$COMPTES_ARRET"; }',
+    talons = TALONS.replace('cmd_stop() { trace cmd_stop "$STOP_ACCOUNTS"; }',
                             'cmd_stop() { trace cmd_stop; rm -rf "$ROOT/user_db/a"; ln -s "%s" "$ROOT/user_db/a"; }'
                             % victime.parent)
     r = _harnais(depot, INSTALLE_SEPARE, talons)
@@ -108,7 +108,7 @@ def test_b2_droits_par_descripteur_lien_et_parent_ouvert_refuses(tmp_path):
                  ("dossier", f"{gere}/a/system", "2770", MOI, "-"),
                  ("fichiers", f"{gere}/a/system", "-", "-", "0666", "f")):
         r = _droits(*args)
-        assert r.returncode == 1 and "lien symbolique" in r.stderr, (args, r.stderr)
+        assert r.returncode == 1 and "symbolic link" in r.stderr, (args, r.stderr)
     assert _mode(victime / "system") == "755" and _mode(victime / "system/f") == "644"
     # Parent d'un dossier traité modifiable par un compte des services : refusé (le test se tient pour ce compte).
     (gere / "d").mkdir()
@@ -116,7 +116,7 @@ def test_b2_droits_par_descripteur_lien_et_parent_ouvert_refuses(tmp_path):
     (gere / "d/f").chmod(0o600)
     r = subprocess.run([sys.executable, "-I", str(REPO / "deploy/droits.py"), "arbre", str(gere / "d"), "-", "g+rw", "-"],
                        capture_output=True, text=True, timeout=60, env={**os.environ, "ELPIS_DROITS_SERVICES": MOI})
-    assert r.returncode == 1 and "modifiable par un compte des services" in r.stderr and _mode(gere / "d/f") == "600"
+    assert r.returncode == 1 and "can be changed by a service account" in r.stderr and _mode(gere / "d/f") == "600"
 
 
 # I1 — sauvegarde et commandes du core sous root : jamais root, toujours le compte de la console, chemins fixés.
@@ -137,10 +137,10 @@ def test_i1_sauvegarde_et_core_sous_la_console_jamais_sous_root(depot):
     (depot / "config.json").write_text(json.dumps({"skins": {"dir": "/etc/nologin"}}), encoding="utf-8")
     (depot / ".env").write_text(f"JOURNAL_NODE={journal}\nELPIS_NODE={node}\n", encoding="utf-8")
     (depot / ".env").chmod(0o600)
-    talons = TALONS + 'need_exploitation() { :; }\nnode_bin() { echo "$ELPIS_NODE"; }\n'
+    talons = TALONS + 'need_ops() { :; }\nnode_bin() { echo "$ELPIS_NODE"; }\n'
     r = _harnais(depot, 'cmd_backup full; echo "rc=$?"; core_cmd config SANDBOX_DIR', talons)
     assert "rc=3" in r.stdout, r.stdout + r.stderr
-    archives = list((depot / "backups").glob("backup_complet_*_incomplet.zip"))
+    archives = list((depot / "backups").glob("backup_full_*_incomplete.zip"))
     assert len(archives) == 1 and archives[0].read_bytes() == b"ZIPDONNEES" and _mode(archives[0]) == "600"
     lignes = journal.read_text(encoding="utf-8").splitlines()
     assert len(lignes) == 2 and all(l.startswith("elpis-admin|") for l in lignes), lignes
@@ -151,9 +151,9 @@ def test_i1_sauvegarde_et_core_sous_la_console_jamais_sous_root(depot):
 
 def test_i1_demarrage_a_la_main_refuse_sous_root(depot):
     _unite(depot, "main", "elpis-main", "separes")
-    for corps in ("cmd_start", "refuser_racine_separee restart; echo continue"):
+    for corps in ("cmd_start", "refuse_root_separate restart; echo continue"):
         r = _harnais(depot, corps)
-        assert r.returncode != 0 and "jamais à la main sous root" in r.stderr and "continue" not in r.stdout
+        assert r.returncode != 0 and "never by hand as root" in r.stderr and "continue" not in r.stdout
 
 
 def test_i1_env_modifiable_par_d_autres_refuse(depot):
@@ -161,7 +161,7 @@ def test_i1_env_modifiable_par_d_autres_refuse(depot):
     (depot / ".env").write_text("APP_SANDBOX_DIR=/etc\n", encoding="utf-8")
     (depot / ".env").chmod(0o666)
     r = _harnais(depot, INSTALLE_SEPARE)
-    assert r.returncode != 0 and ".env refusé" in r.stderr and not [l for l in _trace(depot) if l.startswith("render")]
+    assert r.returncode != 0 and ".env refused" in r.stderr and not [l for l in _trace(depot) if l.startswith("render")]
 
 
 def test_i1_auth_sous_root_lit_env_seulement_apres_sa_verification(depot):
@@ -173,7 +173,7 @@ def test_i1_auth_sous_root_lit_env_seulement_apres_sa_verification(depot):
     (depot / ".env").write_text(f"PATH={piege}:/usr/bin:/bin\n", encoding="utf-8")
     (depot / ".env").chmod(0o666)
     r = _harnais(depot, "cmd_auth status")
-    assert r.returncode != 0 and ".env refusé" in r.stderr, r.stdout + r.stderr
+    assert r.returncode != 0 and ".env refused" in r.stderr, r.stdout + r.stderr
     assert not (depot.parent / "python-du-piege").exists()
 
 
@@ -186,7 +186,7 @@ def test_i2_dossiers_qui_se_chevauchent_refuses(depot, env):
     (depot / ".env").chmod(0o600)
     r = _harnais(depot, INSTALLE_SEPARE)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "refusé" in r.stderr and "chevauche" in r.stderr, r.stderr
+    assert "refused" in r.stderr and "overlaps" in r.stderr, r.stderr
     attendus = {"user_db/.session_secret": "640", "user_db/browser-relay-ca/ca.key": "600",
                 "user_db/run/chat_runs": "700", "user_db/run/chat_runs/tour.json": "600", "user_db": "2771"}
     assert {p: _mode(depot / p) for p in attendus} == attendus
@@ -222,13 +222,13 @@ def test_installeur_sans_chown_dans_les_dossiers_des_services(tmp_path):
     _executable(faux / "chown", '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$JOURNAL"\n')
     texte = (REPO / "install.sh").read_text(encoding="utf-8").replace("/etc/systemd/system", str(unites)).splitlines()
     sortie = []
-    for nom in ("unites_separees", "chown_depot"):
+    for nom in ("separate_units_installed", "chown_repo"):
         debut = next(i for i, l in enumerate(texte) if l.startswith(f"{nom}() {{"))
         fin = debut if texte[debut].rstrip().endswith("}") else next(i for i in range(debut + 1, len(texte)) if texte[i] == "}")
         sortie.extend(texte[debut:fin + 1])
     (unites / "elpis-main.service").write_text('[Service]\nEnvironment="ELPIS_COMPTES=separes"\n', encoding="utf-8")
     journal = tmp_path / "journal"
-    subprocess.run(["bash", "-c", "\n".join(sortie) + f'\nROOT="{racine}"; DATA_DIR="$ROOT"; APP_USER="{MOI}"; chown_depot'],
+    subprocess.run(["bash", "-c", "\n".join(sortie) + f'\nROOT="{racine}"; DATA_DIR="$ROOT"; APP_USER="{MOI}"; chown_repo'],
                    env={"PATH": f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}", "JOURNAL": str(journal)},
                    capture_output=True, text=True, timeout=60)
     vus = journal.read_text(encoding="utf-8")

@@ -173,7 +173,9 @@ describe("relais WebSocket : messages et identité", () => {
     expect((await hote.ws[0]?.fermeture)?.code).toBe(1000);
     const trace = lignes.filter((l) => l.includes("Max payload size exceeded"));
     expect(trace.map((l) => /Z (\w+) /u.exec(l)?.[1]).sort()).toEqual(["DEBUG", "INFO"]);
-    expect(trace.find((l) => l.includes(" INFO "))).toContain("WS /ws/terminal/gros terminé");
+    expect(trace.find((l) => l.includes(" INFO "))).toContain(
+      "[sandbox-relay] WS /ws/terminal/gros ended: RangeError WS_ERR_UNSUPPORTED_MESSAGE_LENGTH: Max payload size exceeded",
+    );
   });
 
   it("aperçu : identité du jeton du chemin, sans session", async () => {
@@ -206,7 +208,7 @@ describe("relais WebSocket : fermetures", () => {
     banc.manifeste({ main: { url: "http://127.0.0.1:1", token: JETON } });
     let c = await ouvrirWs(banc, "/ws/terminal", { cookie });
     expect(await c.fermeture).toEqual({ code: 1011, raison: "tool host unreachable" });
-    expect(lignes.some((l) => l.includes("WS amont ws://127.0.0.1:1/ws/terminal"))).toBe(true);
+    expect(lignes.some((l) => l.includes("WS upstream ws://127.0.0.1:1/ws/terminal"))).toBe(true);
     banc.manifeste({ main: { url: hote.url, token: "faux-jeton" } });
     c = await ouvrirWs(banc, "/ws/terminal", { cookie });
     expect(await c.fermeture).toEqual({ code: 1011, raison: "tool host unreachable" });

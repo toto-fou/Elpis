@@ -229,7 +229,7 @@ describe("bestEffortDetached", () => {
     bestEffortDetached("detached cancel", () => Promise.reject(new CancelledError("stop")));
     await settle();
     expect(unhandled).toEqual([]);
-    expect(debug).toHaveBeenCalledWith(expect.stringContaining("detached cancel: cancelled"));
+    expect(debug).toHaveBeenCalledWith(expect.stringContaining("detached cancel: canceled"));
     expect(warn).not.toHaveBeenCalled();
   });
   it("absorbs a sync cancellation", () => {
@@ -238,7 +238,7 @@ describe("bestEffortDetached", () => {
         throw new CancelledError("stop");
       }),
     ).not.toThrow();
-    expect(debug).toHaveBeenCalledWith(expect.stringContaining("detached sync cancel: cancelled"));
+    expect(debug).toHaveBeenCalledWith(expect.stringContaining("detached sync cancel: canceled"));
   });
   it("warns on any other async failure", async () => {
     process.on("unhandledRejection", onUnhandled);

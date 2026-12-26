@@ -22,7 +22,7 @@ def test_d_sonde_tuee_refus_et_services_remis(depot):
     _separe_en_place(depot)
     _cs._etat(depot)
     r = _harnais(depot, INSTALLE_SEPARE, FAUX_REFUS=str(depot / "elpis"))
-    assert r.returncode != 0 and "Un compte par service impossible" in r.stderr, r.stdout + r.stderr
+    assert r.returncode != 0 and "One account per service is not possible" in r.stderr, r.stdout + r.stderr
     t = _trace(depot)
     assert not [l for l in t if l.startswith("render")] and "systemctl start elpis.target" in t
     # Services arrêtés et ptrace limité avant la première commande lancée sous un compte des services.
@@ -49,5 +49,5 @@ def test_pid_d_un_service_vers_son_seul_compte(depot):
     talons = 'id() { [ "$*" = -u ] && echo 0 || command id "$@"; }'
     r = _harnais(depot, 'pid_signalable "$$" main && echo oui || echo non', talons=talons)
     assert r.stdout.strip() == "non", r.stdout + r.stderr
-    r = _harnais(depot, 'COMPTES_ARRET="$MOI" pid_signalable "$$" main && echo oui || echo non', talons=talons)
+    r = _harnais(depot, 'STOP_ACCOUNTS="$MOI" pid_signalable "$$" main && echo oui || echo non', talons=talons)
     assert r.stdout.strip() == "oui"

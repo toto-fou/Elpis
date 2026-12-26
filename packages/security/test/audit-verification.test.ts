@@ -228,7 +228,7 @@ describe("verifierJournalAudit", () => {
         .replace(/^[ \t\n\r\v\f]+|[ \t\n\r\v\f]+$/gu, ""),
       "latin1",
     );
-    configureAudit({ auditDir: audit, hmacKeyPath: join(dossier, "absente") });
+    configureAudit({ auditDir: audit, hmacKeyPath: join(dossier, "missing") });
     for (const [nom, b64] of Object.entries(e?.fichiers ?? {}))
       writeFileSync(join(audit, nom), Buffer.from(b64, "base64"));
     const r = await verifierJournalAudit({ dossier: audit, cles: [cle] });
@@ -334,6 +334,7 @@ describe("verifierJournalAudit : début et fin du journal, rejeux", () => {
     expect(r.motifs).toEqual([
       expect.objectContaining({
         nature: "purge_sans_borne",
+        jour: expect.stringMatching(/^\d{4}-\d\d-\d\d$/u) as unknown,
         texte: expect.stringContaining("kept_from") as unknown,
       }),
     ]);
@@ -356,7 +357,7 @@ describe("verifierJournalAudit : début et fin du journal, rejeux", () => {
       expect.objectContaining({
         nature: "fin_ancienne",
         hote: "h",
-        texte: expect.stringMatching(/il y a 3 j$/u) as unknown,
+        texte: expect.stringMatching(/was 3 d ago$/u) as unknown,
       }),
     ]);
     expect((await verifier({ au: "2026-01-07", maintenant: derniere + 1800 })).statut).toBe("intact");
@@ -366,7 +367,7 @@ describe("verifierJournalAudit : début et fin du journal, rejeux", () => {
     const t = processus(T0, { n: 6, stop: false });
     expect((await verifier({ maintenant: t + 3000 })).statut).toBe("intact");
     expect((await verifier({ maintenant: t + 3 * 3600 })).motifs).toEqual([
-      expect.objectContaining({ nature: "fin_ancienne", texte: "dernière ligne de h il y a 3 h" }),
+      expect.objectContaining({ nature: "fin_ancienne", texte: "last line of h was 3 h ago" }),
     ]);
     // Un service sans ligne de fin, silencieux, alors que l'hôte écrit encore.
     processus(t + 4 * 3600, { service: "admin", stop: false });

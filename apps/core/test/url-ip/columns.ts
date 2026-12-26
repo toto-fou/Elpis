@@ -27,20 +27,24 @@ function pythonEscape(ch: string): string {
   return `\\U${code.toString(16).padStart(8, "0")}`;
 }
 
-/** The refusal quotes its value as JSON ("x", \u0001); the recording quoted it as a Python repr ('x', \x01, non-printable characters escaped): only the spelling is swapped back. */
+/** The refusal is in English and quotes its value as JSON ("x", \u0001); the recording holds the former French text with a Python repr ('x', \x01, non-printable characters escaped): only the spelling is swapped back. */
 function parseTargetAsRecorded(u: string): unknown {
   try {
     return parseTarget(u);
   } catch (e) {
     if (!(e instanceof RangeError)) throw e;
     const swapped = e.message.replace(
-      /^(cible illisible : )"(.*)"( \(attendu.*)$/su,
-      (_all, head: string, inner: string, tail: string) =>
-        `${head}'${inner.replace(/\\u00([0-9a-f]{2})/gu, "\\x$1").replace(/[\p{C}\p{Z}]/gu, (c) => (c === " " ? c : pythonEscape(c)))}'${tail}`,
+      /^unreadable target: "(.*)" \(expected sqlite:\/… or postgres:\/\/…\)$/su,
+      (_all, inner: string) =>
+        `cible illisible : '${inner.replace(/\\u00([0-9a-f]{2})/gu, "\\x$1").replace(/[\p{C}\p{Z}]/gu, (c) => (c === " " ? c : pythonEscape(c)))}' (attendu sqlite:/… ou postgres://…)`,
     );
     throw new RangeError(swapped, { cause: e });
   }
 }
+
+/** Placeholders written in English today, in French in the recording. */
+const asRecorded = (s: string): string =>
+  s.replaceAll("(unreadable URL)", "(url illisible)").replaceAll("(address hidden)", "(adresse masquée)");
 
 const REQUEST = {
   entete: (n: string) => (n === "host" ? "elpis.example.org:8443" : undefined),
@@ -83,7 +87,7 @@ export const URL_COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "core.engineOrigin": (u) => engineOrigin(u),
   "core.court": (u) => court(u),
   "core.parseTarget": (u) => parseTargetAsRecorded(u),
-  "core.urlSansSecret": (u) => urlWithoutSecrets(u),
+  "core.urlSansSecret": (u) => asRecorded(urlWithoutSecrets(u)),
   "core.masquerAdresse": (u) => maskAddress(`failed: ${u} | example.com:443 | 10.0.0.5 | localhost`, u),
   "core.retirerIdentifiants.to": (u) => shouldDropCredentials("https://example.com/a", u),
   "core.retirerIdentifiants.from": (u) => shouldDropCredentials(u, "https://example.com/b"),

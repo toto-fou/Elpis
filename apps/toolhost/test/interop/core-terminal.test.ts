@@ -195,9 +195,9 @@ describe("core TS → hôte TS : terminal", () => {
     const c = await ws("/ws/terminal");
     await attendre(() => plafonds.length > 0);
     expect(plafonds[0]).toBe(1024 * 1024);
-    await attendre(
-      () => c.sortie().includes("Quota sandbox à 94 %") || c.sortie().includes("Quota sandbox à 95 %"),
-    );
+    const notice = () => c.textes.find((x) => (x as { type: string }).type === "quota");
+    await attendre(() => notice() !== undefined);
+    expect([94, 95]).toContain((notice() as { percent: number }).percent);
     c.ws.close();
     await c.fin;
   }, 30_000);

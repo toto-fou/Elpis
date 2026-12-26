@@ -260,7 +260,7 @@ describe("message bodies posted to the streamable HTTP transport", () => {
 
   it("an unknown family and a refused origin are answered in compact JSON", async () => {
     const family = await send(target.base, "POST", "/mcp/Zzz", JSON_TYPES, INIT);
-    expect([family.status, family.text]).toEqual([404, '{"error":"famille d\'outils inconnue : zzz"}']);
+    expect([family.status, family.text]).toEqual([404, '{"error":"unknown tool family: zzz"}']);
     const origin = await send(
       target.base,
       "POST",
@@ -268,7 +268,7 @@ describe("message bodies posted to the streamable HTTP transport", () => {
       { ...JSON_TYPES, origin: "https://evil.example" },
       INIT,
     );
-    expect([origin.status, origin.text]).toEqual([403, '{"error":"origine non autorisée"}']);
+    expect([origin.status, origin.text]).toEqual([403, '{"error":"origin not allowed"}']);
   });
 });
 

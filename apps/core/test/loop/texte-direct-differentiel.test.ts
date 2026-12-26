@@ -14,7 +14,7 @@ import {
 } from "../../src/loop/analyse-appels";
 import { extractThinking } from "../../src/loop/chat-commun";
 import { emit } from "../../src/loop/evenements";
-import { MARKUP_ONLY_REPLY } from "../../src/loop/sortie";
+import { t } from "../../src/language";
 import { LIVE_HOLDBACK_CHARS, LIVE_MARKUP_SUSPECT_RE, LiveText } from "../../src/loop/texte-direct";
 
 /** LiveText d'avant la retenue au balisage : les 48 dernières unités UTF-16 attendent toujours (sans couper une paire). */
@@ -284,7 +284,7 @@ async function finTexte(live: Live): Promise<Issue> {
   if (streame) finalClean = extractThinking(streame)[1] || finalClean || iterClean || "";
   const avant = finalClean;
   finalClean = stripToolCallMarkup(finalClean);
-  if (!(finalClean || "").trim() && (avant || "").trim()) finalClean = MARKUP_ONLY_REPLY;
+  if (!(finalClean || "").trim() && (avant || "").trim()) finalClean = t("server:turn.reply.markup_only");
   if (finalClean) await live.emitRest(finalClean, { replaceOnDivergence: true });
   return "finishOk";
 }

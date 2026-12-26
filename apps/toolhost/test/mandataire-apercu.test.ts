@@ -137,6 +137,7 @@ describe("mandataire d'aperçu", () => {
         cookie: "session=secrete",
         accept: "text/html",
         "accept-language": "fr",
+        "x-elpis-language": "en",
         "x-autre": "non",
         range: "bytes=0-3",
       },
@@ -162,7 +163,7 @@ describe("mandataire d'aperçu", () => {
       range: "bytes=0-3",
       "accept-encoding": "gzip, deflate",
     });
-    for (const absent of ["cookie", "authorization", "x-autre", "x-elpis-identity"])
+    for (const absent of ["cookie", "authorization", "x-autre", "x-elpis-identity", "x-elpis-language"])
       expect(vue?.entetes[absent], absent).toBeUndefined();
   });
 
@@ -188,7 +189,7 @@ describe("mandataire d'aperçu", () => {
     ]).toMatchObject([422, { type: "invalid_type", loc: ["path", "port"] }]);
     for (const p of ["0", "65536"]) {
       const r = await app.inject({ url: `/api/sandbox/preview/${p}/`, headers: entetes() });
-      expect([p, r.statusCode, r.json()]).toEqual([p, 400, { detail: "Port invalide" }]);
+      expect([p, r.statusCode, r.json()]).toEqual([p, 400, { detail: "Invalid port" }]);
     }
     const huge = await app.inject({
       url: "/api/sandbox/preview/99999999999999999999/",
@@ -196,7 +197,7 @@ describe("mandataire d'aperçu", () => {
     });
     expect([huge.statusCode, huge.json()]).toEqual([
       422,
-      { detail: [{ type: "too_big", loc: ["path", "port"], msg: "hors bornes", input: null }] },
+      { detail: [{ type: "too_big", loc: ["path", "port"], msg: "out of bounds", input: null }] },
     ]);
     const o = await app.inject({
       method: "OPTIONS",
@@ -225,7 +226,7 @@ describe("mandataire d'aperçu", () => {
       expect([methode, j.statusCode, j.json()]).toEqual([
         methode,
         403,
-        { detail: "Aperçu expiré : rechargez-le" },
+        { detail: "Preview expired: reload it" },
       ]);
     }
   });
@@ -245,12 +246,15 @@ describe("mandataire d'aperçu", () => {
         "no-store",
       ]);
       expect(r.headers["access-control-allow-origin"]).toBe("*");
-      expect(r.body).toContain("Sandbox injoignable");
+      expect(r.body).toContain("Sandbox unreachable");
     } finally {
       ip = "127.0.0.1";
     }
     oublis.length = 0;
-    const m = await app.inject({ url: "/api/sandbox/preview/1/", headers: entetes(9, "zoe") });
+    const m = await app.inject({
+      url: "/api/sandbox/preview/1/",
+      headers: { ...entetes(9, "zoe"), "x-elpis-language": "fr" },
+    });
     expect([m.statusCode, m.headers["access-control-allow-origin"]]).toEqual([502, undefined]);
     expect(m.body).toContain("Aucun serveur sur le port 1");
     expect(oublis).toEqual([9]);
@@ -275,7 +279,7 @@ describe("mandataire d'aperçu", () => {
       headers: entetes(),
       payload: Buffer.alloc(CORPS_MAX + 1),
     });
-    expect([t.statusCode, t.json()]).toEqual([413, { detail: "Corps de requête trop volumineux" }]);
+    expect([t.statusCode, t.json()]).toEqual([413, { detail: "Request body too large" }]);
     expect(recues).toHaveLength(1);
   });
 

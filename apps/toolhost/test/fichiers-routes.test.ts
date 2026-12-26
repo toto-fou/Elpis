@@ -248,10 +248,10 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect(
       (await appel("POST", "/api/sandbox/save", { path: "n/a.txt", content: "x", if_absent: true })).json(),
     ).toEqual({
-      detail: { code: "exists", message: "Un fichier porte déjà ce nom" },
+      detail: { code: "exists", message: "A file already has this name" },
     });
     expect((await appel("POST", "/api/sandbox/save", { path: "n", content: "x" })).json()).toEqual({
-      detail: { code: "is_dir", message: "Un dossier porte ce nom" },
+      detail: { code: "is_dir", message: "A folder has this name" },
     });
     writeFileSync(path.join(W, "img.png"), Buffer.from("89504e470d0a1a0a00", "hex"));
     expect((await appel("POST", "/api/sandbox/save", { path: "img.png", content: "texte" })).statusCode).toBe(
@@ -264,12 +264,12 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect(b64.statusCode).toBe(200);
     expect([...readFileSync(path.join(W, "img.png"))]).toEqual([0, 1, 2]);
     expect((await appel("POST", "/api/sandbox/save", { path: "x", content_b64: "@@" })).json()).toEqual({
-      detail: "content_b64 invalide",
+      detail: "invalid content_b64",
     });
     expect(
       (await appel("POST", "/api/sandbox/save", { path: "x", content: "", expected_sha256: "zz" })).json(),
     ).toEqual({
-      detail: "expected_sha256 invalide (64 caractères hexadécimaux)",
+      detail: "invalid expected_sha256 (64 hexadecimal characters)",
     });
     expect(
       (await appel("POST", "/api/sandbox/save", { path: "x", content: "", expected_sha256: 5 })).json(),
@@ -278,14 +278,14 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
         {
           type: "invalid_type",
           loc: ["body", "expected_sha256"],
-          msg: "type invalide (texte attendu)",
+          msg: "invalid type (text expected)",
           input: null,
         },
       ],
     });
     expect((await appel("POST", "/api/sandbox/save", { path: "../x", content: "x" })).statusCode).toBe(403);
     expect((await appel("POST", "/api/sandbox/save", { content: "x" })).json()).toEqual({
-      detail: [{ type: "invalid_type", loc: ["body", "path"], msg: "champ requis", input: null }],
+      detail: [{ type: "invalid_type", loc: ["body", "path"], msg: "field required", input: null }],
     });
     expect((await appel("POST", "/api/sandbox/save", { path: "", content: "x" })).json()).toEqual({
       detail: "Path required",
@@ -293,7 +293,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect((await appel("POST", "/api/sandbox/save", { path: "x", content: "\ud800" })).statusCode).toBe(400);
     expect((await appel("POST", "/api/sandbox/save", { path: "x", content: 1 })).json()).toEqual({
       detail: [
-        { type: "invalid_type", loc: ["body", "content"], msg: "type invalide (texte attendu)", input: null },
+        { type: "invalid_type", loc: ["body", "content"], msg: "invalid type (text expected)", input: null },
       ],
     });
     expect((await appel("POST", "/api/sandbox/save", { path: "x" })).json()).toEqual({
@@ -308,12 +308,12 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       path: "gros.txt",
       content: "z".repeat(2 * 1024 * 1024),
     });
-    expect(quota.json()).toEqual({ detail: "Quota sandbox dépassé (1 Mo)" });
+    expect(quota.json()).toEqual({ detail: "Sandbox quota exceeded (1 MB)" });
     expect(
       (
         await appel("POST", "/api/sandbox/save", "{pas du json", { "content-type": "application/json" })
       ).json(),
-    ).toEqual({ detail: "Corps JSON invalide." });
+    ).toEqual({ detail: "Invalid JSON body." });
   });
 
   it("historique de session : écritures notées, fichier, version par empreinte", async () => {
@@ -332,7 +332,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       "text/plain; charset=utf-8",
     ]);
     expect((await appel("GET", "/api/sandbox/history/file?path=absent")).statusCode).toBe(404);
-    expect((await appel("GET", "/api/sandbox/history/file")).json()).toEqual({ detail: "Chemin requis" });
+    expect((await appel("GET", "/api/sandbox/history/file")).json()).toEqual({ detail: "Path required" });
     expect((await appel("GET", "/api/sandbox/history/blob?sha=zz")).statusCode).toBe(404);
   });
 
@@ -370,7 +370,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect(manque.statusCode).toBe(422);
     expect(manque.json().detail[0]).toMatchObject({
       type: "invalid_type",
-      msg: "champ requis",
+      msg: "field required",
       loc: ["body", "files"],
     });
   });
@@ -395,7 +395,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
         "content-type": "application/octet-stream",
       },
     );
-    expect(faux.json()).toEqual({ detail: "Taille reçue incohérente — import du fichier annulé" });
+    expect(faux.json()).toEqual({ detail: "Inconsistent received size: import of the file canceled" });
     const interrompu = await appel(
       "POST",
       "/api/sandbox/upload-chunk?path=g3&index=1&total=2&size=2",
@@ -404,14 +404,14 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
         "content-type": "application/octet-stream",
       },
     );
-    expect(interrompu.json()).toEqual({ detail: "Import interrompu" });
+    expect(interrompu.json()).toEqual({ detail: "Import interrupted" });
     expect((await appel("POST", "/api/sandbox/upload-chunk?path=x&index=a", Buffer.from(""))).json()).toEqual(
       {
         detail: [
           {
             type: "invalid_type",
             loc: ["query", "index"],
-            msg: "type invalide (entier attendu)",
+            msg: "invalid type (integer expected)",
             input: null,
           },
         ],
@@ -419,11 +419,11 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     );
     expect(
       (await appel("POST", "/api/sandbox/upload-chunk?path=x&index=-1", Buffer.from(""))).json(),
-    ).toEqual({ detail: "Paramètres chunk invalides" });
+    ).toEqual({ detail: "Invalid chunk parameters" });
     expect(
       (await appel("POST", "/api/sandbox/upload-chunk?path=x&upload_id=a%20b", Buffer.from(""))).json(),
     ).toEqual({
-      detail: "upload_id invalide",
+      detail: "invalid upload_id",
     });
     await appel(
       "POST",
@@ -441,7 +441,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       ok: true,
       removed: false,
     });
-    expect((await appel("DELETE", "/api/sandbox/upload-chunk")).json()).toEqual({ detail: "Chemin requis" });
+    expect((await appel("DELETE", "/api/sandbox/upload-chunk")).json()).toEqual({ detail: "Path required" });
   });
 
   it("pré-contrôle : écrasements déduits, borne la plus stricte nommée", async () => {
@@ -492,13 +492,13 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
         {
           type: "invalid_type",
           loc: ["body", "total_bytes"],
-          msg: "type invalide (nombre attendu)",
+          msg: "invalid type (number expected)",
           input: null,
         },
       ],
     });
     expect((await appel("POST", "/api/sandbox/upload-precheck", [])).json()).toEqual({
-      detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
+      detail: [{ type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null }],
     });
   });
 
@@ -509,7 +509,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect(
       (await appel("POST", "/api/sandbox/rename", { old_path: "g.txt", new_path: "d/e/f.txt" })).json(),
     ).toEqual({
-      detail: "Un élément porte déjà ce nom à cet endroit",
+      detail: "An item already has this name in this place",
     });
     expect(
       (await appel("POST", "/api/sandbox/rename", { old_path: "absent", new_path: "x" })).json(),
@@ -520,7 +520,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       (await appel("POST", "/api/sandbox/rename", { old_path: "g.txt", new_path: "h.txt" })).json(),
     ).toEqual({ ok: true });
     expect((await appel("POST", "/api/sandbox/copy", { src: "d", dst: "d/e/copie" })).json()).toEqual({
-      detail: "Impossible de copier un dossier dans lui-même",
+      detail: "A folder cannot be copied into itself",
     });
     expect((await appel("POST", "/api/sandbox/copy", { src: "d", dst: "d2" })).json()).toEqual({
       ok: true,
@@ -533,7 +533,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       detail: "Not found",
     });
     expect((await appel("POST", "/api/sandbox/mkdir", {})).json()).toEqual({
-      detail: [{ type: "invalid_type", loc: ["body", "path"], msg: "champ requis", input: null }],
+      detail: [{ type: "invalid_type", loc: ["body", "path"], msg: "field required", input: null }],
     });
     expect((await appel("POST", "/api/sandbox/mkdir", { path: "" })).json()).toEqual({
       detail: "Path required",
@@ -630,10 +630,10 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       [2, 5],
     ]);
     expect((await appel("POST", "/api/sandbox/grep", { query: "(", regex: true })).json().detail).toBe(
-      "Expression régulière invalide",
+      "Invalid regular expression",
     );
     expect((await appel("POST", "/api/sandbox/grep", { query: " " })).json()).toEqual({
-      detail: "Query vide",
+      detail: "Empty query",
     });
     const apercu = (
       await appel("POST", "/api/sandbox/replace", {
@@ -670,8 +670,8 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     ).json();
     expect(app.files).toHaveLength(1);
     expect(app.skipped).toEqual([
-      { path: "work/a.txt", reason: "hors champ" },
-      { path: ".h", reason: "hors champ" },
+      { path: "work/a.txt", reason: "out of scope" },
+      { path: ".h", reason: "out of scope" },
     ]);
     expect(readFileSync(path.join(W, "a.txt"), "utf8")).toBe("-a-X-b-X-c-\n-f-i-n- -X-\n");
     expect(
@@ -684,11 +684,10 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
         })
       ).json(),
     ).toEqual({
-      detail:
-        "Remplacement invalide : « \\q » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1.",
+      detail: "Invalid replacement: bad escape \\q at position 0",
     });
     expect((await appel("POST", "/api/sandbox/replace", { query: "x", replacement: "y" })).json()).toEqual({
-      detail: "paths requis pour appliquer",
+      detail: "paths required to apply",
     });
   });
 
@@ -714,7 +713,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     ]);
     expect((await appel("POST", "/api/sandbox/check-mtimes", { files: 3 })).json()).toEqual({
       detail: [
-        { type: "invalid_type", loc: ["body", "files"], msg: "type invalide (liste attendu)", input: null },
+        { type: "invalid_type", loc: ["body", "files"], msg: "invalid type (list expected)", input: null },
       ],
     });
     expect(
@@ -736,7 +735,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect(existsSync(path.join(bac.P, "evade"))).toBe(false);
     const [faux] = multipart([{ nom: "archive", fichier: "s.tgz", contenu: "pas une archive" }]);
     const mauvais = await appel("POST", "/api/sandbox/skills-mirror", faux, { "content-type": type });
-    expect(mauvais.json()).toEqual({ detail: "archive invalide" });
+    expect(mauvais.json()).toEqual({ detail: "invalid archive" });
     expect(existsSync(path.join(bac.P, ".skills-mirror.tmp"))).toBe(false);
   });
 
@@ -767,7 +766,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       (await appel("POST", "/api/sandbox/format", { content: "def (:\n", filename: "a.py" })).statusCode,
     ).toBe(422);
     expect((await appel("POST", "/api/sandbox/format", { content: "x", filename: "a.js" })).json()).toEqual({
-      detail: "Formatage disponible pour Python seulement",
+      detail: "Formatting available for Python only",
     });
   });
 });

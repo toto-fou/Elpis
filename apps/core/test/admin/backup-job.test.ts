@@ -84,7 +84,7 @@ describe("console backup job", () => {
     const t = await finie();
     expect(t).toMatchObject({
       state: "done",
-      step: "fin de l'archive",
+      step: "end",
       files: 4,
       bytes: 4 * 16 * 1024 * 1024,
       error: null,
@@ -129,7 +129,7 @@ describe("console backup job", () => {
       juste?.state === "cancelled" || juste?.cancelling === true,
       relance.statusCode === 200 ||
         relance.json<{ detail: string }>().detail ===
-          "La sauvegarde annulée s'arrête : relancez dans un instant.",
+          "The canceled backup is stopping: start again in a moment.",
     ]).toEqual([true, true]);
   });
 
@@ -143,7 +143,7 @@ describe("console backup job", () => {
     });
     expect([second.statusCode, second.json<{ detail: string }>().detail]).toEqual([
       409,
-      "Une sauvegarde est déjà en cours : attendez sa fin ou annulez-la.",
+      "A backup is already running: wait for its end or cancel it.",
     ]);
     const archive = await core.app.inject({
       method: "GET",

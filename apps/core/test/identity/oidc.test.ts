@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { oauthNextAdmis } from "../../src/identity/oidc/depart";
 import { lireMetadonnees, USERINFO_HORS_ORIGINE } from "../../src/identity/oidc/metadonnees";
-import { pageRetour } from "../../src/identity/oidc/page";
+import { returnPage, trialDonePage } from "../../src/identity/oidc/page";
 import {
   appartenanceDe,
   emailVerifieDe,
@@ -16,6 +16,7 @@ import {
 } from "../../src/identity/oidc/revendications";
 import { validerFournisseur } from "../../src/identity/reglages";
 import type { Fournisseur } from "../../src/identity/reglages";
+import { inLanguage } from "../../src/language";
 import { oidcValide } from "./aides";
 
 const f = (extra: Record<string, unknown> = {}): Fournisseur =>
@@ -172,11 +173,18 @@ describe("document de découverte", () => {
   });
 });
 
-describe("page de retour", () => {
-  it("échappe la cible et ne porte aucun script", () => {
-    const p = pageRetour('/?a="><script>x</script>&b=1');
+describe("pages of the return from the provider", () => {
+  it("escapes the target and carries no script", () => {
+    const p = returnPage('/?a="><script>x</script>&b=1');
     expect(p).not.toMatch(/<script|<style/iu);
     expect(p).toContain("&quot;&gt;&lt;script&gt;");
     expect(p).toContain('http-equiv="refresh"');
+  });
+
+  it("in the language of the request", () => {
+    const page = (lang: string) => inLanguage(lang, () => returnPage("/"));
+    expect(page("fr")).toMatch(/lang="fr".*<title>Connexion<.*>Continuer</su);
+    expect(page("en")).toMatch(/lang="en".*<title>Sign-in<.*>Continue</su);
+    expect(inLanguage("en", trialDonePage)).toContain("The test is over");
   });
 });

@@ -263,7 +263,7 @@ describe("callback client", () => {
   it("refusal, false `ok`, malformed reply or unreachable core: empty, logged without a secret", async () => {
     lignesJournal.length = 0;
     const c0 = await core({
-      "/api/internal/tokens/introspect": [401, '{"detail":"jeton de service requis"}'],
+      "/api/internal/tokens/introspect": [401, '{"detail":"service token required"}'],
       "/api/internal/identity": [200, '{"ok":true,"username":"sans-id"}'],
       "/api/internal/git/credential": [200, '{"ok":false}'],
       "/api/internal/git/connector-hosts": [200, "pas du json"],
@@ -281,7 +281,7 @@ describe("callback client", () => {
     expect(await dead.identityForUsername("x")).toBeNull();
     const journal = lignesJournal.join("\n");
     expect(journal).toContain("[toolhost.client] POST /api/internal/tokens/introspect → 401");
-    expect(journal).toContain("injoignable");
+    expect(journal).toContain("GET /api/internal/identity unreachable: ");
     for (const secret of [SVC, "ept_secret_du_client", "jeton=secret"]) expect(journal).not.toContain(secret);
   });
 

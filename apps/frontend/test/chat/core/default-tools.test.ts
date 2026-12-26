@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/core/default-tools.test.ts — outils cochés par défaut : appliqués à l'accueil dès le chargement du compte, comme « Nouveau chat » ; jamais sur un chat ouvert ou repris, ni quand le panneau MCP relit la liste. */
+/** apps/frontend/test/chat/core/default-tools.test.ts — tools checked by default: applied on the home page as soon as the account is loaded, like “New chat”; never on an open or resumed chat, nor when the MCP panel reads the list again; built-in categories named in the language of the interface. */
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -7,79 +7,97 @@ import { createChatState } from "../../../src/features/chat/core/state";
 import type { ChatCore } from "../../../src/features/chat/core/links";
 import { createChatTools } from "../../../src/features/chat/core/chat-tools";
 import type { ChatMessageData, ChatRootRefs, User } from "../../../src/features/chat/core/types";
+import { changeLanguage } from "../../../src/platform/i18n";
 import { COMPTE_A, faireClient, json } from "../../aides";
 
 const CATEGORIES = [
-  { name: "fs", label: "Fichiers", default_on: true },
-  { name: "chart", label: "Graphiques", default_on: true },
+  { name: "fs", label: "Files", default_on: true, tools: [{ name: "read_file" }] },
+  { name: "chart", label: "Charts", default_on: true },
   { name: "web", label: "Web", default_on: false },
 ];
-const SERVEURS = [
+const SERVERS = [
   { name: "wiki", default_on: true },
   { name: "tickets", default_on: false },
 ];
 
-let portee: Vue.EffectScope | null = null;
+let scope: Vue.EffectScope | null = null;
 afterEach(() => {
-  portee?.stop();
-  portee = null;
+  scope?.stop();
+  scope = null;
 });
 
-function monter(chat: string | null = null, messages: ChatMessageData[] = []) {
+function mount(chat: string | null = null, messages: ChatMessageData[] = []) {
   const { http, session, appels } = faireClient({
     "/api/mcp/categories": json({ ok: true, categories: CATEGORIES }),
-    "/api/mcp/manifest-servers": json({ ok: true, servers: SERVEURS }),
+    "/api/mcp/manifest-servers": json({ ok: true, servers: SERVERS }),
   });
   const r = {
     user: Vue.ref<User | null>(null),
     settings: Vue.ref({}),
-    config: Vue.ref({ active_mcp_ids: ["ancien"] }),
+    config: Vue.ref({ active_mcp_ids: ["former"] }),
     messages: Vue.ref(messages),
     currentChatId: Vue.ref(chat),
   } as unknown as ChatRootRefs;
   const e = createChatState();
-  portee = Vue.effectScope();
-  portee.run(() =>
+  scope = Vue.effectScope();
+  const tools = scope.run(() =>
     createChatTools({ r, ctx: { http, showToast: () => undefined }, e } as unknown as ChatCore, session),
-  );
-  const connecter = async (): Promise<void> => {
+  )!;
+  const signIn = async (): Promise<void> => {
     r.user.value = COMPTE_A as unknown as User;
     await vi.waitFor(() => expect(appels.map((a) => a.url)).toContain("/api/mcp/manifest-servers"));
     await new Promise((ok) => setTimeout(ok, 0));
   };
-  return { r, e, connecter, appels };
+  return { r, e, tools, signIn, calls: appels };
 }
 
-describe("outils cochés par défaut au chargement", () => {
-  it("accueil vierge : dès l'arrivée du compte, les catégories et serveurs du manifeste par défaut sont cochés", async () => {
-    const { r, e, connecter } = monter();
-    await connecter();
+describe("tools checked by default at load", () => {
+  it("empty home page: as soon as the account arrives, the default categories and manifest servers are checked", async () => {
+    const { r, e, signIn } = mount();
+    await signIn();
     expect(e.localTools.value).toEqual({ fs: true, chart: true, web: false });
     expect(e.manifestTools.value).toEqual({ wiki: true, tickets: false });
     expect(r.config.value.active_mcp_ids).toEqual([]);
   });
 
-  it("chat ouvert ou repris : rien n'est coché d'office, ses propres outils s'appliquent", async () => {
+  it("open or resumed chat: nothing is checked on its own, its own tools apply", async () => {
     for (const [chat, messages] of [
       ["c1", []],
       [null, [{ role: "user", content: "Bonjour" }]],
     ] as const) {
-      const { r, e, connecter } = monter(chat, [...messages]);
-      await connecter();
+      const { r, e, signIn } = mount(chat, [...messages]);
+      await signIn();
       expect(e.localTools.value).toEqual({ fs: false, chart: false, web: false });
-      expect(r.config.value.active_mcp_ids).toEqual(["ancien"]);
-      portee?.stop();
+      expect(r.config.value.active_mcp_ids).toEqual(["former"]);
+      scope?.stop();
     }
   });
 
-  it("le panneau MCP relit la liste sans recocher ce que l'utilisateur a décoché", async () => {
-    const { e, connecter, appels } = monter();
-    await connecter();
+  it("the MCP panel reads the list again without checking what the user unchecked", async () => {
+    const { e, signIn, calls } = mount();
+    await signIn();
     e.localTools.value = { ...e.localTools.value, fs: false };
-    const avant = appels.length;
+    const before = calls.length;
     e.showMcpPanel.value = true;
-    await vi.waitFor(() => expect(appels.length).toBeGreaterThanOrEqual(avant + 2));
+    await vi.waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(before + 2));
     await new Promise((ok) => setTimeout(ok, 0));
     expect(e.localTools.value).toEqual({ fs: false, chart: true, web: false });
+  });
+
+  it("a built-in category is named in the language of the interface, in the list and on the sheet of a tool", async () => {
+    const { e, tools, signIn } = mount();
+    await signIn();
+    const names = (): unknown[] => {
+      const files = e.mcpUserCategories.value[0];
+      tools.openToolInfo(files?.tools?.[0], files);
+      return [...tools.toolChoices().map((c) => c.label), e.toolInfo.value?.["cat"]];
+    };
+    expect(names()).toEqual(["Fichiers", "Graphiques", "Web", "wiki", "tickets", "Fichiers"]);
+    await changeLanguage("en");
+    try {
+      expect(names()).toEqual(["Files", "Charts", "Web", "wiki", "tickets", "Files"]);
+    } finally {
+      await changeLanguage("fr");
+    }
   });
 });

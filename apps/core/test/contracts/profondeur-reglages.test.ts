@@ -19,7 +19,7 @@ describe("settings body depth", () => {
   it.each([129, 5000])("%i levels: 422 too_big on body, nothing echoed", (n) => {
     expect(() => parseInput("body", schemaCorpsReglages, document(n))).toThrow(
       expect.objectContaining({
-        erreurs: [{ type: "too_big", loc: ["body"], msg: "hors bornes", input: null }],
+        erreurs: [{ type: "too_big", loc: ["body"], msg: "out of bounds", input: null }],
       }),
     );
   });

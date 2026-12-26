@@ -92,8 +92,8 @@ describe("a stored custom agent that does not read", () => {
     );
     expect(lines).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("agent custom ignoré : nom invalide/réservé/dupliqué : 'bad name!'"),
-        expect.stringContaining("agent custom ignoré : prompt vide : 'ok-agent'"),
+        expect.stringContaining("custom agent ignored: invalid, reserved or duplicate name: 'bad name!'"),
+        expect.stringContaining("custom agent ignored: empty prompt: 'ok-agent'"),
       ]),
     );
   });

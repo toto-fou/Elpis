@@ -286,12 +286,12 @@ describe("the fields of a prompt template", () => {
     );
     expect(rows).toStrictEqual([
       'name="7" -> {"name":"7","title":"Greeting","content":"Hello"}',
-      'name="" -> TemplateError: Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.',
-      'name=" " -> TemplateError: Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.',
+      'name="" -> TemplateError: Invalid shortcut: lowercase letters, digits, - and _ (40 characters at most), no spaces.',
+      'name=" " -> TemplateError: Invalid shortcut: lowercase letters, digits, - and _ (40 characters at most), no spaces.',
       'name="x" -> {"name":"x","title":"Greeting","content":"Hello"}',
       'content="7" -> {"name":"greet","title":"Greeting","content":"7"}',
-      'content="" -> TemplateError: Contenu requis.',
-      'content=" " -> TemplateError: Contenu requis.',
+      'content="" -> TemplateError: Content required.',
+      'content=" " -> TemplateError: Content required.',
       'content="x" -> {"name":"greet","title":"Greeting","content":"x"}',
       'title="7" -> {"name":"greet","title":"7","content":"Hello"}',
       'title="" -> {"name":"greet","title":"greet","content":"Hello"}',

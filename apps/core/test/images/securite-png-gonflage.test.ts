@@ -256,7 +256,7 @@ describe("PNG entrelacé", () => {
   it("refuse un IDAT démesuré sans le gonfler, avec l'erreur habituelle", async () => {
     const bombe = bloc("IDAT", deflateSync(Buffer.alloc(32 * MIO)));
     const e = await refus(prepareSource(fichier(ihdr(1, 1, 8, 2, 1), bombe), 1, 1));
-    expect(e.message).toBe("Image source illisible.");
+    expect(e.message).toBe("Unreadable source image.");
     expect(e.code).toBe("invalid");
     expect(e.status).toBe(400);
     expect(e.detail).toMatch(/larger than/);

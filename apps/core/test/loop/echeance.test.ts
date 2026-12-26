@@ -86,14 +86,14 @@ vi.mock("@elpis/config", async (orig) => ({
 /** Attente de `ms`, interrompue comme un transport qui se ferme quand le signal de la requête tombe. */
 function attendre(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((ok, ko) => {
-    if (signal?.aborted) return ko(new CancelledError("requête annulée"));
+    if (signal?.aborted) return ko(new CancelledError("request canceled"));
     const t = setTimeout(() => {
       signal?.removeEventListener("abort", stop);
       ok();
     }, ms);
     const stop = (): void => {
       clearTimeout(t);
-      ko(new CancelledError("requête annulée"));
+      ko(new CancelledError("request canceled"));
     };
     signal?.addEventListener("abort", stop, { once: true });
   });
@@ -340,7 +340,7 @@ describe("génération en cours à l'échéance", () => {
       { zeta_echo: outil("zeta_echo", appels) },
       { echeanceMs: performance.now() + 60_000, signal: stop.signal },
     );
-    setTimeout(() => stop.abort(new CancelledError("User cancelled")), 600);
+    setTimeout(() => stop.abort(new CancelledError("User canceled")), 600);
     const e = await run.then(
       () => null,
       (err: unknown) => err,
@@ -386,7 +386,7 @@ describe("génération en cours à l'échéance", () => {
     const moteur = new MoteurLent([lent]);
     const stop = new AbortController();
     const run = lancer(moteur, {}, { signal: stop.signal, surUsage: (u) => void vus.push(u) });
-    setTimeout(() => stop.abort(new CancelledError("User cancelled")), 400);
+    setTimeout(() => stop.abort(new CancelledError("User canceled")), 400);
     await expect(run).rejects.toBeInstanceOf(CancelledError);
     expect(vus).toEqual([]);
   });

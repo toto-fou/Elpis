@@ -99,7 +99,7 @@ describe("backup: links in the walked folders", () => {
       name: "backup_db_1800000000.zip",
       members: ["db/app.db", "user_db/normal.txt n"],
       warnings:
-        "Fichiers ignorés (illisibles depuis l'hôte) :\n<R>/i/user_db/to-file — lien symbolique, non suivi\n<R>/i/user_db/dead — fichier spécial ou lien mort\n<R>/i/user_db/loop — fichier spécial ou lien mort\n",
+        "Skipped files (unreadable from the host):\n<R>/i/user_db/to-file — symbolic link, not followed\n<R>/i/user_db/dead — special file or dead link\n<R>/i/user_db/loop — special file or dead link\n",
     });
   });
 
@@ -107,8 +107,8 @@ describe("backup: links in the walked folders", () => {
     expect(await skinsBackup()).toEqual({
       members: ["user_skins/light/skin.css css", "user_skins/to-file outside-content"],
       warnings: [
-        "<R>/i/skins/dead — fichier spécial ou lien mort",
-        "<R>/i/skins/loop — fichier spécial ou lien mort",
+        "<R>/i/skins/dead — special file or dead link",
+        "<R>/i/skins/loop — special file or dead link",
       ],
     });
   });

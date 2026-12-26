@@ -11,6 +11,7 @@ import { computeSettings, llamaEngineType, llamaChatUrl } from "@elpis/config";
 
 import { demarrerFauxMoteur } from "../../../../tests/frontend/lib/faux-moteurs.mjs";
 import type { FauxMoteur, OptionsFauxMoteur } from "../../../../tests/frontend/lib/faux-moteurs.mjs";
+import { englishText } from "../../src/language";
 import {
   etatCharge,
   lireEchantillons,
@@ -142,13 +143,15 @@ describe("table des profils", () => {
   });
 
   it("drapeaux exacts conseillés", () => {
-    expect(PROFILS.vllm.drapeaux.jetonsEnCache).toContain("--enable-prompt-tokens-details");
-    expect(PROFILS.vllm.drapeaux.metriques).toContain("--disable-log-stats");
-    expect(PROFILS.vllm.drapeaux.reflexion).toContain("--reasoning-parser");
-    expect(PROFILS.vllm.drapeaux.outils).toContain("--enable-auto-tool-choice --tool-call-parser");
-    expect(PROFILS.sglang.drapeaux.metriques).toContain("--enable-metrics");
-    expect(PROFILS.sglang.drapeaux.jetonsEnCache).toContain("--enable-cache-report");
-    expect(PROFILS.sglang.drapeaux.reflexion).toContain("deepseek-r1");
+    expect(englishText(PROFILS.vllm.drapeaux.jetonsEnCache!)).toContain("--enable-prompt-tokens-details");
+    expect(englishText(PROFILS.vllm.drapeaux.metriques!)).toContain("--disable-log-stats");
+    expect(englishText(PROFILS.vllm.drapeaux.reflexion!)).toContain("--reasoning-parser");
+    expect(englishText(PROFILS.vllm.drapeaux.outils!)).toContain(
+      "--enable-auto-tool-choice --tool-call-parser",
+    );
+    expect(englishText(PROFILS.sglang.drapeaux.metriques!)).toContain("--enable-metrics");
+    expect(englishText(PROFILS.sglang.drapeaux.jetonsEnCache!)).toContain("--enable-cache-report");
+    expect(englishText(PROFILS.sglang.drapeaux.reflexion!)).toContain("deepseek-r1");
     expect(PROFILS.generic.drapeaux.metriques).toBeNull();
     expect(Object.isFrozen(PROFILS.vllm.chemins)).toBe(true);
   });

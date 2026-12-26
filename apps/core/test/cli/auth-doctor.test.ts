@@ -71,7 +71,7 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
   };
   it("aucun fournisseur : une seule ligne d'information", async () => {
     cfg.ecrire({});
-    expect(await lancer()).toEqual(["info\tSSO OpenID Connect : aucun fournisseur, connexion locale seule"]);
+    expect(await lancer()).toEqual(["info\tOpenID Connect SSO: no provider, local sign-in only"]);
   });
 
   it("fournisseur activé mais inopérant : erreur avec la raison, sans adresse complète", async () => {
@@ -79,20 +79,22 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
     ecrire([oidcValide({ enabled: true, required_groups: [GROUPE] })]);
     const l = await lancer();
     expect(l).toContain(
-      "warn\tSSO OpenID Connect sso (idp.exemple.lan) : NON (activé mais inopérant : pas de test réussi pour les réglages courants)",
+      "warn\tSSO OpenID Connect sso (idp.exemple.lan): NO (on but not working: no successful test for the current settings)",
     );
     expect(l.join("\n")).not.toContain("https://");
     ecrire([oidcValide({ enabled: true })]);
-    expect((await lancer()).join("\n")).toContain("aucun groupe requis");
+    expect((await lancer()).join("\n")).toContain(
+      "warn\tSSO OpenID Connect sso (idp.exemple.lan): NO (on but not working: no required group)",
+    );
     cfg.ecrire({ auth: { providers: [oidcValide({ enabled: true, required_groups: [GROUPE] })] } });
-    expect((await lancer()).join("\n")).toContain("adresse publique absente ou invalide");
+    expect((await lancer()).join("\n")).toContain("public address missing or invalid");
     cfg.ecrire({
       auth: {
         public_url: URL_PUBLIQUE,
         providers: [oidcValide({ enabled: true, required_groups: [GROUPE] })],
       },
     });
-    expect((await lancer()).join("\n")).toContain("cookie de session non sécurisé");
+    expect((await lancer()).join("\n")).toContain("session cookie not secure");
   });
 
   it("secret absent : dit tel", async () => {
@@ -101,7 +103,7 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
     const f = lireReglagesAuth().providers[0];
     if (f === undefined) throw new Error("fournisseur absent");
     await enregistrerTestReussi(t.base, f, URL_PUBLIQUE);
-    expect((await lancer()).join("\n")).toContain("secret absent ou hors de portée");
+    expect((await lancer()).join("\n")).toContain("secret missing or out of scope");
   });
 
   it("fournisseur actif : ligne « ok », sans autre avertissement", async () => {
@@ -109,7 +111,7 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
     ecrire([oidcValide({ enabled: true, required_groups: [GROUPE] })]);
     await activer();
     const l = await lancer(() => 1_800_000_000);
-    expect(l).toContain("ok\tSSO OpenID Connect sso (idp.exemple.lan) : actif");
+    expect(l).toContain("ok\tSSO OpenID Connect sso (idp.exemple.lan): active");
     expect(l.filter((x) => x.startsWith("warn"))).toEqual([]);
   });
 
@@ -127,9 +129,9 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
     ecrire([droits({ required_amr: ["pwd", "otp"] })]);
     await activer();
     let l = await lancer(() => 1_800_000_000);
-    expect(l).toContain(`info\t${nom} : rôles et groupes gérés par le fournisseur`);
+    expect(l).toContain(`info\t${nom}: roles and groups managed by the provider`);
     expect(l.filter((x) => x.startsWith("warn"))).toEqual([]);
-    const ignores = `warn\t${nom} : NON (groupes d'administrateurs ignorés : aucun second facteur demandé en amr ni déclaré en acr)`;
+    const ignores = `warn\t${nom}: NO (administrator groups ignored: no second factor asked in amr nor declared in acr)`;
     for (const extra of [{ required_amr: ["pwd"] }, { required_acr: ["loa-2", "loa-5"] }]) {
       ecrire([droits(extra)]);
       await activer();
@@ -140,7 +142,7 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
     await activer();
     l = await lancer(() => 1_800_000_000);
     expect(l.filter((x) => x.startsWith("warn"))).toEqual([]);
-    const refuses = `warn\t${nom} : NON (administrateurs toujours refusés : aucun niveau exigé en acr n'est déclaré comme second facteur, et aucune méthode forte n'est exigée en amr)`;
+    const refuses = `warn\t${nom}: NO (administrators always refused: no level required in acr is declared as a second factor, and no strong method is required in amr)`;
     for (const extra of [
       { required_acr: ["loa-2"], mfa_acr: ["loa-5"] },
       { required_acr: ["1", "2"], mfa_acr: ["3"], required_amr: ["pwd"] },
@@ -177,10 +179,10 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
     await enregistrerSecret(t.base, f, "secret-client", ACTEUR);
     await enregistrerTestReussi(t.base, f, URL_PUBLIQUE);
     const l = await lancer();
-    expect(l).toContain("ok\tSSO OpenID Connect sso (idp.exemple.lan) : actif");
-    expect(l).toContain("info\tSSO OpenID Connect autre (idp.exemple.lan) : éteint");
+    expect(l).toContain("ok\tSSO OpenID Connect sso (idp.exemple.lan): active");
+    expect(l).toContain("info\tSSO OpenID Connect autre (idp.exemple.lan): off");
     expect(
-      l.some((x) => x.startsWith("warn\t") && x.includes("casse") && x.includes("réglages illisibles")),
+      l.some((x) => x.startsWith("warn\t") && x.includes("casse") && x.includes("settings unreadable")),
     ).toBe(true);
     expect(l.join("\n")).not.toContain("secret-client");
   });
@@ -198,10 +200,10 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
     expect(code).toBe(0);
     const l = out.join("").split("\n").filter(Boolean);
     expect(l).toContain(
-      "info\tSSO OpenID Connect sso (idp.exemple.lan) : secret non vérifiable par ce compte (doctor sous le compte des services, ou avec sudo)",
+      "info\tSSO OpenID Connect sso (idp.exemple.lan): secret that this account cannot check (run doctor as the services' account, or with sudo)",
     );
     expect(l.every((x) => /^(ok|info|warn)\t/u.test(x))).toBe(true);
-    expect(l.join("\n")).not.toContain("NON");
+    expect(l.join("\n")).not.toContain("NO (");
   });
 
   it("identifiant invalide ou à caractères de contrôle : « ? » dans doctor et status, aucun caractère de contrôle imprimé", async () => {
@@ -211,9 +213,9 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
       { id: "Majuscule", enabled: false },
     ]);
     const l = await lancer();
-    expect(l.filter((x) => x.includes("réglages illisibles")).map((x) => x.split("\t")[1])).toEqual([
-      "SSO OpenID Connect ? : NON (réglages illisibles)",
-      "SSO OpenID Connect ? : (réglages illisibles, éteint)",
+    expect(l.filter((x) => x.includes("settings unreadable")).map((x) => x.split("\t")[1])).toEqual([
+      "OpenID Connect SSO ?: NO (settings unreadable)",
+      "OpenID Connect SSO ?: (settings unreadable, off)",
     ]);
     const brut: string[] = [];
     await commandeAuth(
@@ -222,7 +224,7 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
       { env: env(), ouvrir: prete },
     );
     const texte = [...l, ...brut].join("");
-    expect(brut.join("")).toContain("Fournisseur ?  réglages illisibles");
+    expect(brut.join("")).toContain("Provider ?  settings unreadable");
     expect(texte.replace(/[\n\t]/gu, "")).not.toMatch(/\p{Cc}/u);
   });
 
@@ -230,11 +232,11 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
     ecrire([oidcValide()], { local: { mode: "admins" } });
     const l = await lancer();
     expect(
-      l.some((x) => x.startsWith("warn\t") && x.includes("aucun administrateur actif à mot de passe local")),
+      l.some((x) => x.startsWith("warn\t") && x.includes("no active administrator with a local password")),
     ).toBe(true);
-    expect(l).toContain("info\tSSO OpenID Connect : mot de passe local réservé aux administrateurs");
+    expect(l).toContain("info\tOpenID Connect SSO: local password reserved for administrators");
     await createUser(t.base, "chef", "mdp-chef-1", { isAdmin: 1 });
-    expect((await lancer()).some((x) => x.includes("aucun administrateur"))).toBe(false);
+    expect((await lancer()).some((x) => x.includes("no active administrator"))).toBe(false);
   });
 
   it.runIf(OPENSSL_DISPONIBLE)(
@@ -246,15 +248,15 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
       const expiree = creerFeuille(ca, { avant: "20200101000000Z", apres: "20200201000000Z" });
       try {
         ecrire([oidcValide({ ca_pem: ca.cert })]);
-        expect((await lancer()).some((x) => x.includes("autorité"))).toBe(false);
+        expect((await lancer()).some((x) => x.includes("certificate authority"))).toBe(false);
         ecrire([oidcValide({ ca_pem: expiree.cert })]);
         expect(await lancer()).toContain(
-          "warn\tSSO OpenID Connect sso (idp.exemple.lan) : NON (autorité de certification expirée le 2020-02-01)",
+          "warn\tSSO OpenID Connect sso (idp.exemple.lan): NO (certificate authority expired on 2020-02-01)",
         );
         ecrire([oidcValide({ ca_pem: `${ca.cert}\n${proche.cert}` })]);
         const date = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
         expect((await lancer()).join("\n")).toMatch(
-          new RegExp(`autorité de certification expire le (${date}|\\d{4}-\\d{2}-\\d{2})`, "u"),
+          new RegExp(`certificate authority expires on (${date}|\\d{4}-\\d{2}-\\d{2})`, "u"),
         );
       } finally {
         effacer(ca);

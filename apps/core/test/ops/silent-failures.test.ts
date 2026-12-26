@@ -75,6 +75,6 @@ describe("generations count", () => {
       Promise.reject(new Error("source down")),
     );
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    expect(String(warn.mock.calls[0]?.[1] ?? warn.mock.calls[0]?.[0])).toContain("illisibles");
+    expect(String(warn.mock.calls[0]?.[1] ?? warn.mock.calls[0]?.[0])).toContain("unreadable");
   });
 });

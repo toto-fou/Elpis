@@ -118,7 +118,7 @@ describe("appliquerFichiers: path from the model → file written under the skil
   });
   const invalide = (rel: string): unknown => ({
     error: "SkillSaveError",
-    message: `chemin invalide : ${rel}`,
+    message: `invalid path '${rel}': relative to the skill folder (e.g. scripts/run.sh), no '..', no hidden segment`,
   });
 
   const rows: [string, unknown][] = [
@@ -133,8 +133,11 @@ describe("appliquerFichiers: path from the model → file written under the skil
     ["scripts/.env", invalide("scripts/.env")],
     ["a\0b.sh", invalide("a\0b.sh")],
     ["", invalide("")],
-    ["SKILL.md", { error: "SkillSaveError", message: "SKILL.md n'est pas un fichier groupé" }],
-    ["out/x.sh", { error: "SkillSaveError", message: "chemin hors du dossier du skill" }],
+    [
+      "SKILL.md",
+      { error: "SkillSaveError", message: "SKILL.md is written from description and body, not as a file" },
+    ],
+    ["out/x.sh", { error: "SkillSaveError", message: "path outside the skill folder: out/x.sh" }],
   ];
   it.each(rows)("%j → %j", async (rel, expected) => {
     const r = await outcome(() => appliquerFichiers(demo(), [{ path: rel, content: "echo" }]));
@@ -163,7 +166,7 @@ describe("appliquerFichiers: path from the model → file written under the skil
     expect(existsSync(path.join(demo(), "SKILL.md"))).toBe(true);
     expect(await outcome(() => appliquerFichiers(demo(), [{ path: "solo.sh", content: null }]))).toEqual({
       error: "SkillSaveError",
-      message: "fichier absent : solo.sh",
+      message: "no bundled file 'solo.sh' to remove",
     });
   });
 });

@@ -71,7 +71,7 @@ describe("texte d'un .docx dans le thread", () => {
   it("refus d'un fichier abîmé rendu en 422, comme sur place", async () => {
     await expect(avecFilCalcul((fil) => fil.docx(Buffer.from("pas un zip")))).rejects.toMatchObject({
       statusCode: 422,
-      detail: "Lecture .docx impossible : File is not a zip file",
+      detail: "Reading the .docx failed: File is not a zip file",
     });
   }, 30_000);
 });
@@ -82,7 +82,7 @@ describe("quota du compte", () => {
       quotaMb({ ...NO_CALLBACK, accountQuota: () => Promise.resolve(undefined) }, 7),
     ).rejects.toMatchObject({
       statusCode: 503,
-      detail: "Quota du compte indisponible (core injoignable)",
+      detail: "Account quota unavailable (core unreachable)",
     });
     expect(await quotaMb({ ...NO_CALLBACK, accountQuota: () => Promise.resolve(250) }, 7)).toBe(250);
   });
@@ -94,7 +94,7 @@ describe("balayage des envois abandonnés", () => {
     const journal = new Journal({ niveau: "debug", sortie: (l) => lignes.push(l) });
     const arret = new AbortController();
     let appels = 0;
-    const parts = (balayer: () => Promise<number>) => [{ quoi: "tmp d'upload abandonnés", balayer }];
+    const parts = (balayer: () => Promise<number>) => [{ quoi: "abandoned upload tmp files", balayer }];
     const boucle = boucleBalayage(
       journal,
       arret.signal,
@@ -107,17 +107,17 @@ describe("balayage des envois abandonnés", () => {
     arret.abort();
     await boucle;
     expect(appels).toBe(1);
-    expect(lignes.join("\n")).toContain("3 tmp d'upload abandonnés supprimés");
+    expect(lignes.join("\n")).toContain("3 abandoned upload tmp files deleted");
     const arret2 = new AbortController();
     const boucle2 = boucleBalayage(journal, arret2.signal, [
       ...parts(() => Promise.reject(new Error("docker absent"))),
-      { quoi: "verrous d'écriture périmés", balayer: async () => 2 },
+      { quoi: "outdated write locks", balayer: async () => 2 },
     ]);
     await new Promise((f) => setTimeout(f, 20));
     arret2.abort();
     await boucle2;
-    expect(lignes.join("\n")).toContain("balayage des tmp d'upload abandonnés échoué : docker absent");
-    expect(lignes.join("\n")).toContain("2 verrous d'écriture périmés supprimés");
+    expect(lignes.join("\n")).toContain("sweep of abandoned upload tmp files failed: docker absent");
+    expect(lignes.join("\n")).toContain("2 outdated write locks deleted");
   });
 
   it.skipIf(!existsSync("/proc/locks"))(
@@ -131,7 +131,7 @@ describe("balayage des envois abandonnés", () => {
         for (const f of [vieux, recent]) writeFileSync(f as string, "");
         const t = Date.now() / 1000 - 2 * 86_400;
         utimesSync(vieux as string, t, t);
-        const verrous = BALAYAGES.find((b) => b.quoi === "verrous d'écriture périmés");
+        const verrous = BALAYAGES.find((b) => b.quoi === "outdated write locks");
         expect(await verrous?.balayer()).toBe(1);
         expect([existsSync(vieux as string), existsSync(recent as string)]).toEqual([false, true]);
       } finally {
@@ -143,9 +143,9 @@ describe("balayage des envois abandonnés", () => {
 
   it("balayages de l'hôte : envois abandonnés, verrous d'écriture et cache des aperçus Office (plus par main)", () => {
     expect(BALAYAGES.map((b) => b.quoi)).toEqual([
-      "tmp d'upload abandonnés",
-      "verrous d'écriture périmés",
-      "entrées du cache d'aperçus Office",
+      "abandoned upload tmp files",
+      "outdated write locks",
+      "entries of the Office preview cache",
     ]);
   });
 });
@@ -155,13 +155,13 @@ describe("arrêt des bacs à relancer au démarrage", () => {
     const lignes: string[] = [];
     const journal = new Journal({ niveau: "debug", sortie: (l) => lignes.push(l) });
     await arreterPerimesAuDemarrage(journal, async () => ["elpis-sb-a", "elpis-sb-b"]);
-    expect(lignes.join("\n")).toContain("2 bac(s) à relancer arrêté(s) : elpis-sb-a, elpis-sb-b");
+    expect(lignes.join("\n")).toContain("2 sandbox(es) to restart stopped: elpis-sb-a, elpis-sb-b");
     lignes.length = 0;
     await arreterPerimesAuDemarrage(journal, async () => []);
     expect(lignes).toEqual([]);
     await expect(
       arreterPerimesAuDemarrage(journal, () => Promise.reject(new Error("docker absent"))),
     ).resolves.toBeUndefined();
-    expect(lignes.join("\n")).toContain("arrêt des bacs à relancer échoué : docker absent");
+    expect(lignes.join("\n")).toContain("stop of the sandboxes to restart failed: docker absent");
   });
 });

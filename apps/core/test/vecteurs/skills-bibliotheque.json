@@ -1991,7 +1991,7 @@
     "user_sans_dossier": [],
     "source_invalide": {
       "erreur": "Error",
-      "message": "source invalide : \"autre\""
+      "message": "invalid source: \"autre\""
     },
     "user_absent": [
       {
@@ -3042,7 +3042,7 @@
         []
       ],
       "erreur": "SkillSaveError",
-      "message": "name invalide (vide apr\u00e8s normalisation)"
+      "message": "invalid name (empty after normalization)"
     },
     {
       "entree": [
@@ -3052,7 +3052,7 @@
         []
       ],
       "erreur": "SkillSaveError",
-      "message": "name invalide (vide apr\u00e8s normalisation)"
+      "message": "invalid name (empty after normalization)"
     },
     {
       "entree": [
@@ -3062,7 +3062,7 @@
         []
       ],
       "erreur": "SkillSaveError",
-      "message": "body requis (la proc\u00e9dure ne peut pas \u00eatre vide)"
+      "message": "body required: the procedure itself"
     },
     {
       "entree": [
@@ -3072,7 +3072,7 @@
         null
       ],
       "erreur": "SkillSaveError",
-      "message": "body trop long (25000 > 20000 caract\u00e8res)"
+      "message": "body too long (25000 > 20000 characters)"
     },
     {
       "entree": [
@@ -3099,7 +3099,7 @@
         null
       ],
       "erreur": "SkillSaveError",
-      "message": "name invalide (vide apr\u00e8s normalisation)"
+      "message": "invalid name (empty after normalization)"
     },
     {
       "entree": [
@@ -4926,7 +4926,7 @@
             null
           ],
           "erreur": "SkillSaveError",
-          "message": "body requis (la proc\u00e9dure ne peut pas \u00eatre vide)",
+          "message": "body required: the procedure itself",
           "arbre": [
             [
               "externe",
@@ -5274,7 +5274,7 @@
             null
           ],
           "erreur": "SkillSaveError",
-          "message": "name invalide (vide apr\u00e8s normalisation)",
+          "message": "invalid name (empty after normalization)",
           "arbre": [
             [
               "externe",
@@ -7333,7 +7333,7 @@
             ]
           ],
           "erreur": "SkillSaveError",
-          "message": "chemin invalide : ../evil",
+          "message": "invalid path '../evil': relative to the skill folder (e.g. scripts/run.sh), no '..', no hidden segment",
           "arbre": [
             [
               "externe",
@@ -7685,7 +7685,7 @@
             ]
           ],
           "erreur": "SkillSaveError",
-          "message": "chemin invalide : scripts/.env",
+          "message": "invalid path 'scripts/.env': relative to the skill folder (e.g. scripts/run.sh), no '..', no hidden segment",
           "arbre": [
             [
               "externe",
@@ -8037,7 +8037,7 @@
             ]
           ],
           "erreur": "SkillSaveError",
-          "message": "SKILL.md n'est pas un fichier group\u00e9",
+          "message": "SKILL.md is written from description and body, not as a file",
           "arbre": [
             [
               "externe",
@@ -8393,7 +8393,7 @@
             ]
           ],
           "erreur": "SkillSaveError",
-          "message": "chemin invalide : /etc/passwd",
+          "message": "invalid path '/etc/passwd': relative to the skill folder (e.g. scripts/run.sh), no '..', no hidden segment",
           "arbre": [
             [
               "externe",
@@ -8745,7 +8745,7 @@
             ]
           ],
           "erreur": "SkillSaveError",
-          "message": "fichier absent : absent.txt",
+          "message": "no bundled file 'absent.txt' to remove",
           "arbre": [
             [
               "externe",
@@ -10565,7 +10565,7 @@
             null
           ],
           "erreur": "SkillSaveError",
-          "message": "un dossier 'notes' existe d\u00e9j\u00e0 et contient des skills mono-fichier \u2014 choisis un autre name (ou migre d'abord ce dossier en package)",
+          "message": "a folder 'notes' already exists and holds single-file skills: choose another name (or first migrate that folder to a package)",
           "arbre": [
             [
               "externe",
@@ -12898,7 +12898,7 @@
             null
           ],
           "erreur": "SkillSaveError",
-          "message": "'learned' est r\u00e9serv\u00e9 (SAS de curation) \u2014 choisis un autre name/domaine",
+          "message": "'learned' is reserved (curation staging area): choose another name/domain",
           "arbre": [
             [
               "externe",
@@ -13249,7 +13249,7 @@
             null
           ],
           "erreur": "SkillSaveError",
-          "message": "'learned' est r\u00e9serv\u00e9 (SAS de curation) \u2014 choisis un autre name/domaine",
+          "message": "'learned' is reserved (curation staging area): choose another name/domain",
           "arbre": [
             [
               "externe",
@@ -13600,7 +13600,7 @@
             null
           ],
           "erreur": "SkillSaveError",
-          "message": "un skill global 'deploy-jenkins' existe d\u00e9j\u00e0 \u2014 \u00e9dite-le directement ou choisis un autre name (les learned ne peuvent pas masquer un skill cur\u00e9)",
+          "message": "a global skill 'deploy-jenkins' already exists: edit it directly or choose another name (learned skills cannot shadow a curated skill)",
           "arbre": [
             [
               "externe",
@@ -14667,7 +14667,7 @@
             "inconnu"
           ],
           "erreur": "SkillSaveError",
-          "message": "skill learned introuvable : inconnu",
+          "message": "learned skill not found: inconnu",
           "arbre": [
             [
               "externe",
@@ -15382,7 +15382,7 @@
             "sous"
           ],
           "erreur": "SkillSaveError",
-          "message": "'pkg2/sous' est un sous-skill \u2014 promeus son package racine ('pkg2')",
+          "message": "'pkg2/sous' is a subskill \u2014 promote its root package ('pkg2')",
           "arbre": [
             [
               "externe",
@@ -15740,7 +15740,7 @@
             "!!!"
           ],
           "erreur": "SkillSaveError",
-          "message": "name invalide",
+          "message": "invalid name",
           "arbre": [
             [
               "externe",
@@ -22066,7 +22066,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "x/docs/SKILL.md non conforme : description : requise (non vide)"
+      "message": "x/docs/SKILL.md not compliant: description: required (not empty)"
     },
     {
       "nom": "casse_conflit",
@@ -22083,7 +22083,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "plusieurs SKILL.md avec des casses diff\u00e9rentes dans le m\u00eame dossier"
+      "message": "several SKILL.md with different letter cases in the same folder"
     },
     {
       "nom": "zip_slip",
@@ -22100,7 +22100,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "chemin d'archive dangereux (zip-slip) : ../evil/SKILL.md"
+      "message": "dangerous archive path (zip-slip): ../evil/SKILL.md"
     },
     {
       "nom": "absolu",
@@ -22117,7 +22117,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "chemin d'archive dangereux (zip-slip) : /abs/SKILL.md"
+      "message": "dangerous archive path (zip-slip): /abs/SKILL.md"
     },
     {
       "nom": "vide",
@@ -22134,7 +22134,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "archive vide"
+      "message": "empty archive"
     },
     {
       "nom": "dossiers_seuls",
@@ -22151,7 +22151,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "archive vide"
+      "message": "empty archive"
     },
     {
       "nom": "sans_skill",
@@ -22168,7 +22168,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "aucun fichier SKILL.md trouv\u00e9 \u2014 l'archive ou le dossier doit contenir un SKILL.md (\u00e0 la racine ou dans un dossier de skill)"
+      "message": "no SKILL.md file found \u2014 the archive or folder must contain a SKILL.md (at the root or in a skill folder)"
     },
     {
       "nom": "non_conforme",
@@ -22185,7 +22185,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "Mauvais/SKILL.md non conforme : name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+      "message": "Mauvais/SKILL.md not compliant: name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
     },
     {
       "nom": "non_conforme_tolere",
@@ -22238,7 +22238,7 @@
         ]
       ],
       "erreur": "SkillExistsError",
-      "message": "skill existe d\u00e9j\u00e0 : existe"
+      "message": "already in the skills: existe"
     },
     {
       "nom": "existant_ecrase",
@@ -22283,7 +22283,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "fichier invalide : ce n'est pas une archive .zip"
+      "message": "invalid file: not a .zip archive"
     },
     {
       "nom": "octets_vides",
@@ -22300,7 +22300,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "fichier .zip vide"
+      "message": "empty .zip file"
     },
     {
       "nom": "trop_de_fichiers",
@@ -22317,7 +22317,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "trop de fichiers (501 > 500)"
+      "message": "too many files (501 > 500)"
     },
     {
       "nom": "taille_declaree",
@@ -22334,7 +22334,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "contenu d\u00e9compress\u00e9 trop volumineux (> 25 Mo)"
+      "message": "uncompressed content too large (> 25 MiB)"
     },
     {
       "nom": "cp437",
@@ -22443,7 +22443,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "archive sans fichier exploitable"
+      "message": "archive has no usable file"
     },
     {
       "nom": "doublons",
@@ -22494,7 +22494,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "dossier de skill invalide : evasion (chemin r\u00e9solu hors de la biblioth\u00e8que)"
+      "message": "invalid skill folder: evasion (path resolved outside the library)"
     },
     {
       "nom": "point",
@@ -22511,7 +22511,7 @@
         ]
       ],
       "erreur": "SkillSaveError",
-      "message": "dossier de skill invalide : . (chemin r\u00e9solu hors de la biblioth\u00e8que)"
+      "message": "invalid skill folder: . (path resolved outside the library)"
     }
   ],
   "exports": [

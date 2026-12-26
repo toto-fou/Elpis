@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { APP_NAMESPACES, NAMESPACES } from "@elpis/i18n";
+import { APP_NAMESPACES, CONSOLE_NAMESPACES, NAMESPACES } from "@elpis/i18n";
 import { expect, it } from "vitest";
 
 const SRC = path.resolve(import.meta.dirname, "../../src");
@@ -51,7 +51,7 @@ it.each([
 
 it.each([
   ["main.ts", APP_NAMESPACES],
-  ["admin.ts", NAMESPACES],
+  ["admin.ts", CONSOLE_NAMESPACES],
 ] as const)("every text %s can show is in a namespace that page loads", (entry, loaded) => {
   const missing = reached(entry, [STATIC, ON_DEMAND]).flatMap((file) => {
     const keys = fs.readFileSync(path.join(SRC, file), "utf8").matchAll(/["'`]([a-z]+):[a-z_]+[."'`]/g);

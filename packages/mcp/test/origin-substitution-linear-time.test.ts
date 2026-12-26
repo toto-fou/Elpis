@@ -70,7 +70,7 @@ describe("placeholder substitution", () => {
     const warnings: string[] = [];
     return [substitute(value, warnings), warnings];
   };
-  const missing = (name: string) => `variable d'environnement absente : ${name}`;
+  const missing = (name: string) => `environment variable missing: ${name}`;
 
   it.each<[string, string, string[]]>([
     ["${env:LINEAR_A}", "alpha", []],
@@ -83,7 +83,7 @@ describe("placeholder substitution", () => {
     ["${root:anything}", "<root>", []],
     ["${file:first.txt}", "first line", []],
     ["${file: first.txt }", "first line", []],
-    ["${file:absent.txt}", "", ["fichier illisible : absent.txt"]],
+    ["${file:absent.txt}", "", ["unreadable file: absent.txt"]],
     ["${unknown:x}", "${unknown:x}", []],
     ["${ENV:LINEAR_A}", "${ENV:LINEAR_A}", []],
     ["${envx}", "${envx}", []],

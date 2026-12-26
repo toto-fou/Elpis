@@ -135,13 +135,13 @@ def test_fichier_cert_et_cle_combines_jamais_lisible_de_tous(pki: Path, etc: Pat
 
 def test_certificat_expire_refuse(pki: Path, etc: Path) -> None:
     r = _lancer(etc, "--cert", pki / "echu.crt", "--key", pki / "echu.key")
-    assert r.returncode != 0 and "expiré" in r.stderr
+    assert r.returncode != 0 and "expired" in r.stderr
     assert not (etc / "elpis-pki").exists()
 
 
 def test_cle_qui_ne_correspond_pas_refusee_par_caddy(pki: Path, etc: Path) -> None:
     r = _lancer(etc, "--cert", pki / "serveur.crt", "--key", pki / "inconnue.key")
-    assert r.returncode != 0 and "Caddy refuse" in r.stderr
+    assert r.returncode != 0 and "Caddy rejects this certificate or key" in r.stderr
     assert not (etc / "elpis-pki" / "server.key").exists()
 
 
@@ -159,14 +159,14 @@ def test_relance_sans_option_garde_le_certificat_et_signale_les_sans_ignores(pki
     _lancer(etc, "--cert", pki / "serveur.crt", "--key", pki / "serveur.key")
     avant = _etat(etc)[0]
     r = _lancer(etc, "10.0.0.9")
-    assert r.returncode == 0 and "SANs ignorés" in r.stdout
+    assert r.returncode == 0 and "SANs ignored" in r.stdout
     assert {k: v for k, v in _etat(etc)[0].items() if "Caddyfile.bak" not in k} == {k: v for k, v in avant.items() if "Caddyfile.bak" not in k}
 
 
 def test_ca_locale_retiree_apres_le_redemarrage(pki: Path, etc: Path) -> None:
     assert _lancer(etc).returncode == 0 and (etc / "elpis-pki" / "ca.key").exists()
     r = _lancer(etc, "--cert", pki / "serveur.crt", "--key", pki / "serveur.key")
-    assert r.returncode == 0 and "CA locale retirée" in r.stdout
+    assert r.returncode == 0 and "--- Local CA removed" in r.stdout
     assert not any((etc / "elpis-pki" / n).exists() for n in ("ca.crt", "ca.key", "ca.srl"))
     assert not (etc / "elpis-pki" / "server.crt").exists()
     (etc / "elpis-pki" / "ca.crt").write_text("reste")

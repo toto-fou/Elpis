@@ -115,7 +115,7 @@ describe("sous-agents en fond, côté jobs", () => {
     expect(texte).toContain('kind="sub-agent" task_id="t1-aa"');
     expect(texte).toContain("Trouvé dans a.ts.");
     expect(reveils(b, "queued")[0]?.["wake"]).toMatchObject({
-      summary: "explore — cartographier : sous-agent terminé, 42 s",
+      events: [{ label: "explore — cartographier", state: "exited", duration_s: 42 }],
     });
   });
 

@@ -307,10 +307,10 @@ const ROWS: Record<string, [unknown, unknown][]> = {
 
 const ISOLATED = {
   id: "isolated",
-  name: "Isolé total",
+  name: "Fully isolated",
   mode: "none",
   ips: [],
-  description: "Aucun accès réseau. Sécurité maximale.",
+  description: "No network access. Highest security.",
   domains: [],
   ports: [],
   dns: [],

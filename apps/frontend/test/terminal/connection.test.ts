@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/terminal/connection.test.ts — WebSocket du terminal : ouverture, battement, reconnexion, 4001 et fin de session liés à la génération, libération sans fuite de timers. */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { SessionManager } from "../../src/features/auth/session";
 import { TerminalConnection } from "../../src/features/terminal/connection";
 import type { ConnectionCallbacks, TerminalStatus } from "../../src/features/terminal/connection";
+import { changeLanguage } from "../../src/platform/i18n";
 
 class FakeSocket {
   readyState = 0;
@@ -101,6 +102,23 @@ describe("ConnexionTerminal", () => {
     b.sockets[1]?.open();
     b.sockets[1]?.onmessage?.({ data: JSON.stringify({ type: "hello", fresh_shell: true }) });
     expect(b.written.join("")).toContain("nouveau shell");
+  });
+
+  it("quota : l'avertissement puis la fermeture sont écrits dans la langue, depuis le pourcentage reçu", async () => {
+    const b = harness();
+    const p = b.conn.connect();
+    b.sockets[0]?.open();
+    await p;
+    const quota = (closed: boolean): void =>
+      b.sockets[0]?.onmessage?.({ data: JSON.stringify({ type: "quota", percent: 93, closed }) });
+    quota(false);
+    expect(b.written.at(-1)).toContain("Quota sandbox à 93 % — libérez de l'espace");
+    onTestFinished(() => changeLanguage("fr"));
+    await changeLanguage("en");
+    quota(false);
+    expect(b.written.at(-1)).toContain("Sandbox quota at 93%: free some space");
+    quota(true);
+    expect(b.written.at(-1)).toContain("SANDBOX QUOTA EXCEEDED: session closed");
   });
 
   it("4001 : expiration signalée pour la génération de la socket, sans repli ni reconnexion", async () => {

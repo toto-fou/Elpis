@@ -72,8 +72,8 @@ describe("local token file: its first line, trimmed", () => {
 
 describe("database backend messages", () => {
   it("a retired backend is quoted in the message", () => {
-    expect(retiredBackendMessage("mysql").split(" (")[0]).toBe('moteur de base "mysql"');
-    expect(retiredBackendMessage("mariadb").split(" (")[0]).toBe('moteur de base "mariadb"');
+    expect(retiredBackendMessage("mysql").split(" (")[0]).toBe('database engine "mysql"');
+    expect(retiredBackendMessage("mariadb").split(" (")[0]).toBe('database engine "mariadb"');
   });
 
   it("an unknown backend: one warning quoting it, SQLite used", () => {
@@ -89,8 +89,8 @@ describe("database backend messages", () => {
     };
     const { reglages: settings } = computeSettings(env, {}, folder, file);
     expect(settings.DB_BACKEND).toBe("sqlite");
-    expect(lines.filter((l) => l.includes("inconnu"))).toEqual([
-      '[config] database.backend="oracle" inconnu — SQLite utilisé.\n',
+    expect(lines.filter((l) => l.includes("unknown"))).toEqual([
+      '[config] unknown database.backend="oracle": SQLite is used.\n',
     ]);
   });
 });

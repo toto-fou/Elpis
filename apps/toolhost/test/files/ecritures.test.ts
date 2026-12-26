@@ -39,17 +39,14 @@ describe("traduction des refus et validation des chemins", () => {
       return [e.statusCode, e.detail];
     };
     for (const c of ["agent_unavailable", "container_down", "transport"])
-      expect(t(c)).toEqual([
-        503,
-        "Environnement sandbox arrêté — nouvelle tentative dans quelques instants.",
-      ]);
-    expect(t("bad_response")).toEqual([502, "Sauvegarde : réponse invalide de l'environnement sandbox"]);
-    expect(t("timeout")).toEqual([504, "Sauvegarde : délai dépassé"]);
-    expect(t("not_found")).toEqual([404, "Introuvable"]);
-    expect(t("changed")).toEqual([412, { code: "conflict", message: "Le fichier a changé sur le disque" }]);
-    expect(t("no_space")).toEqual([507, "Espace disque de la sandbox épuisé"]);
-    expect(t("quoi")).toEqual([500, "Sauvegarde : quoi"]);
-    expect(t("__proto__")).toEqual([500, "Sauvegarde : __proto__"]);
+      expect(t(c)).toEqual([503, "Sandbox environment stopped: try again in a few moments."]);
+    expect(t("bad_response")).toEqual([502, "Sauvegarde: invalid response from the sandbox environment"]);
+    expect(t("timeout")).toEqual([504, "Sauvegarde: timed out"]);
+    expect(t("not_found")).toEqual([404, "Not found"]);
+    expect(t("changed")).toEqual([412, { code: "conflict", message: "The file has changed on the disk" }]);
+    expect(t("no_space")).toEqual([507, "No disk space left in the sandbox"]);
+    expect(t("quoi")).toEqual([500, "Sauvegarde: quoi"]);
+    expect(t("__proto__")).toEqual([500, "Sauvegarde: __proto__"]);
   });
 
   it("_validate_rel_path : vide, absolu, `..` ; forme /work ramenée au relatif", () => {
@@ -61,13 +58,13 @@ describe("traduction des refus et validation des chemins", () => {
       }
       return [0, null];
     };
-    expect(refus("")).toEqual([400, "Chemin requis"]);
-    expect(refus(" /work ")).toEqual([400, "Chemin requis"]);
-    expect(refus(5)).toEqual([400, "Chemin requis"]);
-    expect(refus("/etc/passwd")).toEqual([400, "Chemin absolu refusé — utiliser un chemin relatif"]);
-    expect(refus("\\x")).toEqual([400, "Chemin absolu refusé — utiliser un chemin relatif"]);
-    expect(refus("a/../b")).toEqual([403, "Chemin avec '..' refusé"]);
-    expect(refus("a\\..\\b")).toEqual([403, "Chemin avec '..' refusé"]);
+    expect(refus("")).toEqual([400, "Path required"]);
+    expect(refus(" /work ")).toEqual([400, "Path required"]);
+    expect(refus(5)).toEqual([400, "Path required"]);
+    expect(refus("/etc/passwd")).toEqual([400, "Absolute path refused: use a relative path"]);
+    expect(refus("\\x")).toEqual([400, "Absolute path refused: use a relative path"]);
+    expect(refus("a/../b")).toEqual([403, "Path with '..' refused"]);
+    expect(refus("a\\..\\b")).toEqual([403, "Path with '..' refused"]);
     expect(validateRelPath("/work/src/x")).toBe("src/x");
     expect(validateRelPath("./work/a b")).toBe("a b");
   });
@@ -96,7 +93,7 @@ describe.skipIf(!PYTHON)("par le vrai agent", () => {
     expect(readFileSync(w("d/a.txt"), "utf-8")).toBe("été\n");
     expect(await http(sandboxWriteText(agent, "b.txt", "x\ud800"))).toEqual([
       400,
-      "Contenu invalide (caractère non encodable)",
+      "Invalid content (character that cannot be encoded)",
     ]);
     await sandboxWriteBytes(agent, "c.bin", Buffer.from([0, 1, 2]));
     expect(await sandboxAppendChunk(agent, "up/x.part", Buffer.from("ab"), { truncate: true })).toBe(2);
@@ -106,7 +103,7 @@ describe.skipIf(!PYTHON)("par le vrai agent", () => {
     ).toBe(404);
     await sandboxMkdir(agent, "e/f");
     expect(statSync(w("e/f")).isDirectory()).toBe(true);
-    expect(await http(sandboxRename(agent, "c.bin", "d"))).toEqual([409, "Un élément porte déjà ce nom"]);
+    expect(await http(sandboxRename(agent, "c.bin", "d"))).toEqual([409, "An item already has this name"]);
     await sandboxRename(agent, "up/x.part", "up/x");
     writeFileSync(w("up/y"), "vieux");
     await sandboxRename(agent, "up/x", "up/y", { overwrite: true });
@@ -114,7 +111,7 @@ describe.skipIf(!PYTHON)("par le vrai agent", () => {
     await sandboxCopy(agent, "d", "d2");
     expect(readFileSync(w("d2/a.txt"), "utf-8")).toBe("été\n");
     for (const racineAlias of ["/work", "work", "./work", "", " . "])
-      expect(await http(sandboxDelete(agent, racineAlias))).toEqual([400, "Cible invalide pour suppression"]);
+      expect(await http(sandboxDelete(agent, racineAlias))).toEqual([400, "Invalid target for deletion"]);
     await sandboxDelete(agent, "d2");
     await sandboxDelete(agent, "d2");
     const mtime = await sandboxStatMtime(agent, "d/a.txt");
@@ -128,7 +125,7 @@ describe.skipIf(!PYTHON)("par le vrai agent", () => {
     bac.running = false;
     expect(await http(sandboxMkdir(agent, "x"))).toEqual([
       503,
-      "Environnement sandbox arrêté — nouvelle tentative dans quelques instants.",
+      "Sandbox environment stopped: try again in a few moments.",
     ]);
   });
 });

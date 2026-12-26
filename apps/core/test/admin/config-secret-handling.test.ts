@@ -183,15 +183,15 @@ describe("secrets of config.json through the configuration routes", () => {
       for (const [edit, detail] of [
         [
           (t: Dict[]) => [{ ...t[0], name: "win-01b" }, t[1]],
-          "Le jeton de la machine « win-01 » doit être saisi de nouveau : son nom a changé.",
+          'The token of machine "win-01" must be entered again: its name changed.',
         ],
         [
           (t: Dict[]) => [t[0], { ...t[1], agent_token: MASQUE_SECRET }],
-          "Le jeton de la machine « win-02 » doit être saisi de nouveau.",
+          'The token of machine "win-02" must be entered again.',
         ],
         [
           (t: Dict[]) => [...t, { ...machine("win-05", 5), agent_token: MASQUE_SECRET }],
-          "Le jeton de la machine « win-05 » doit être saisi de nouveau.",
+          'The token of machine "win-05" must be entered again.',
         ],
       ] as const) {
         const { cfg } = await view();
@@ -254,7 +254,7 @@ describe("secrets of config.json through the configuration routes", () => {
       const r = await patch([{ path: "desktop.targets", to: [{ ...shown[0], name: "other" }] }]);
       expect([r.statusCode, r.body]).toEqual([
         400,
-        '{"detail":"Le jeton de la machine « win-01 » doit être saisi de nouveau : son nom a changé.","paths":["desktop.targets.0.agent_token"]}',
+        '{"detail":"The token of machine \\"win-01\\" must be entered again: its name changed.","paths":["desktop.targets.0.agent_token"]}',
       ]);
       expect(disk()).toBe(before);
     });
@@ -284,7 +284,7 @@ describe("secrets of config.json through the configuration routes", () => {
             expect(r.statusCode, path).toBe(400);
             if (!ownedElsewhere)
               expect(r.body, path).toBe(
-                `{"detail":"Section entière refusée : ${path}. Modifiez les réglages un par un.","paths":["${path}"]}`,
+                `{"detail":"Whole section refused: ${path}. Change the settings one by one.","paths":["${path}"]}`,
               );
           }
       }
@@ -344,7 +344,7 @@ describe("secrets of config.json through the configuration routes", () => {
       const renamed = await saveFile(cfg);
       expect([renamed.statusCode, (renamed.json() as { detail: string }).detail]).toEqual([
         400,
-        "Le jeton de la machine « solo » doit être saisi de nouveau : son nom a changé.",
+        'The token of machine "solo" must be entered again: its name changed.',
       ]);
       expect(disk()).toBe(before);
       (cfg["desktop"] as Dict)["targets"] = [{ ...machine("other", 2), agent_token: "typed" }, shownItem];
@@ -376,7 +376,7 @@ describe("secrets of config.json through the configuration routes", () => {
           const r = await patch([{ path, to: "x" }], force);
           expect([r.statusCode, r.body], path).toEqual([
             400,
-            `{"detail":"Élément de liste refusé : ${path}. Modifiez la liste entière.","paths":["${path}"]}`,
+            `{"detail":"List item refused: ${path}. Change the whole list.","paths":["${path}"]}`,
           ]);
         }
       expect(disk()).toBe(before);
@@ -402,7 +402,7 @@ describe("secrets of config.json through the configuration routes", () => {
       const r = await saveFile(shown);
       expect([r.statusCode, (r.json() as { detail: string }).detail]).toEqual([
         400,
-        "Secret masqué à saisir de nouveau : llama.api_key, voice.stt.token.",
+        "Masked secret to enter again: llama.api_key, voice.stt.token.",
       ]);
       for (const path of ["llama.api_key", "voice.stt.token"]) {
         const p = await patch([{ path, from: MASQUE_SECRET, to: MASQUE_SECRET }]);
@@ -428,7 +428,7 @@ describe("secrets of config.json through the configuration routes", () => {
             const r = await patch([{ path, ...change }], force);
             expect([r.statusCode, r.body], path).toEqual([
               400,
-              `{"detail":"Section entière refusée : ${path}. Modifiez les réglages un par un.","paths":["${path}"]}`,
+              `{"detail":"Whole section refused: ${path}. Change the settings one by one.","paths":["${path}"]}`,
             ]);
           }
       expect(disk()).toBe(before);
@@ -493,7 +493,7 @@ describe("secrets of config.json through the configuration routes", () => {
       const r = await saveFile(shown);
       expect([r.statusCode, (r.json() as { detail: string }).detail]).toEqual([
         400,
-        "Valeur masquée refusée à app.note : saisissez la valeur réelle.",
+        "Masked value refused at app.note: enter the real value.",
       ]);
       const p = await patch([{ path: "app.note", to: MASQUE_SECRET }]);
       expect([p.statusCode, (p.json() as { paths: string[] }).paths]).toEqual([400, ["app.note"]]);
@@ -502,7 +502,7 @@ describe("secrets of config.json through the configuration routes", () => {
       const inner = await saveFile(shown);
       expect([inner.statusCode, (inner.json() as { detail: string }).detail]).toEqual([
         400,
-        "Valeur masquée refusée à mcp.local_client_tokens : saisissez la valeur réelle.",
+        "Masked value refused at mcp.local_client_tokens: enter the real value.",
       ]);
       expect(disk()).toBe(before);
     });
@@ -518,7 +518,7 @@ describe("secrets of config.json through the configuration routes", () => {
         const r = await patch([{ path: "desktop.targets", from: shown, to: [...shown, added] }]);
         expect([r.statusCode, (r.json() as { detail: string }).detail]).toEqual([
           400,
-          expect.stringContaining("Donnez un nom unique à chaque machine avant d'enregistrer son jeton."),
+          expect.stringContaining("Give each machine a unique name before saving its token."),
         ]);
       }
       expect(disk()).toBe(before);
@@ -531,7 +531,7 @@ describe("secrets of config.json through the configuration routes", () => {
       (cfg["desktop"] as Dict)["targets"] = [b, a];
       const r = await saveFile(cfg);
       expect((r.json() as { detail: string }).detail).toBe(
-        "Le jeton de la machine n° 1 doit être saisi de nouveau : donnez-lui un nom unique, puis saisissez son jeton. Le jeton de la machine n° 2 doit être saisi de nouveau : donnez-lui un nom unique, puis saisissez son jeton.",
+        "The token of machine no. 1 must be entered again: give it a unique name, then enter its token. The token of machine no. 2 must be entered again: give it a unique name, then enter its token.",
       );
     });
   });
@@ -608,7 +608,7 @@ describe("secrets of config.json through the configuration routes", () => {
       ]);
       expect([changed.statusCode, (changed.json() as { detail: string }).detail]).toEqual([
         400,
-        "Le secret de l'adresse rag.embed.url doit être saisi de nouveau : l'adresse a changé. Le secret masqué dans mcp.local_servers.x.args doit être saisi de nouveau : la valeur a changé.",
+        "The secret of the address rag.embed.url must be entered again: the address changed. The masked secret in mcp.local_servers.x.args must be entered again: the value changed.",
       ]);
       expect(disk()).toBe(before);
       const typed = await patch([{ path: "rag.embed.url", to: "https://svc:typed@emb.test:8443/v2" }]);
@@ -641,7 +641,7 @@ describe("secrets of config.json through the configuration routes", () => {
 
   describe("a file that does not parse", () => {
     const REFUSAL =
-      '{"detail":"config.json est illisible : corrigez-le avant d\'enregistrer, ou saisissez chaque secret masqué."}';
+      '{"detail":"config.json is unreadable: fix it before saving, or enter each masked secret."}';
 
     it("a save of the file page that carries a mask is refused while the stored file does not read, and nothing is written", async () => {
       const broken = `{"rag": {"service_token": "${MARK}s", "embed": {"api_key": "${MARK}e"}}, "desktop": {"targets": [{"name": "w", "agent_token": "${MARK}t"}]}, "x": `;

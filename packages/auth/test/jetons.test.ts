@@ -183,7 +183,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
 
   it("respecte les interrupteurs de l'administrateur et les types ; un ancien jeton `pcr_` ne résout plus rien", async () => {
     for (const type of ["autre", "opencode", "vision"])
-      await expect(creerJeton(dep, alice, type)).rejects.toThrow("Type de jeton inconnu.");
+      await expect(creerJeton(dep, alice, type)).rejects.toThrow("Unknown token type.");
     const ancien = `pcr_${"a".repeat(40)}`;
     await t.base.run(
       "INSERT INTO tool_tokens(user_id, kind, name, token_hash, hint, families, created_at) VALUES(?,?,?,?,?,?,?)",
@@ -192,11 +192,11 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     expect(await resoudreJeton(dep, ancien)).toBeNull();
     config = { mcp: { tokens: { tools_enabled: false } } };
     await expect(creerJeton(dep, alice, "tools", "", ["fs"])).rejects.toThrow(
-      "Les jetons d'outils sont désactivés par l'administrateur.",
+      "Tool tokens are turned off by the administrator.",
     );
     config = { mcp: { tokens: { max_days: 10 } } };
     await expect(creerJeton(dep, alice, "tools", "", ["fs"], 11)).rejects.toThrow(
-      "Durée maximale : 10 jours.",
+      "Maximum duration: 10 days.",
     );
     expect((await creerJeton(dep, alice, "tools", "", ["fs"]))[1].expires_at).toBe(horloge + 10 * 86400);
   });
@@ -206,7 +206,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     await creerJeton(dep, alice, "tools", "", ["fs"], 1);
     await creerJeton(dep, alice, "tools", "", ["git"]);
     await expect(creerJeton(dep, alice, "tools", "", ["fs"])).rejects.toThrow(
-      "Nombre maximal de jetons atteint (2). Révoquez-en un d'abord.",
+      "Maximum number of tokens reached (2). Revoke one first.",
     );
     await creerJeton(dep, bob, "tools", "", ["fs"]);
     horloge += 86400;
@@ -251,11 +251,11 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     expect(await regenererJeton(dep, bob, l.id)).toBeNull();
     config = { mcp: { tokens: { tools_families: "git" } } };
     await expect(regenererJeton(dep, alice, l.id)).rejects.toThrow(
-      "Aucune des familles de ce jeton n'est encore autorisée.",
+      "None of the families of this token is allowed any more.",
     );
     config = { mcp: { tokens: { tools_enabled: false } } };
     await expect(regenererJeton(dep, alice, l.id)).rejects.toThrow(
-      "Les jetons d'outils sont désactivés par l'administrateur.",
+      "Tool tokens are turned off by the administrator.",
     );
     config = {};
     expect(await resoudreJeton(dep, vieux)).not.toBeNull();

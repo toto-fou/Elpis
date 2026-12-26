@@ -362,7 +362,9 @@ describe.each(ENGINES)("git accounts scoped by path (%s)", (engine) => {
     });
     expect(r.echec).toBeNull();
     expect(r.appliquees).toEqual(["0030_git_account_scope"]);
-    expect(r.avertissements.join("\n")).toContain("2 compte(s) git en double sur leur hôte");
+    expect(r.avertissements.join("\n")).toContain(
+      "migration 0030_git_account_scope: 2 git account(s) duplicated on their host: without a scope, to specify in Settings › Secrets › Git accounts",
+    );
     expect((await row(recent))["path"]).toBe("");
     expect((await row(old))["path"]).toBeNull();
     expect((await row(unused))["path"]).toBeNull();

@@ -58,7 +58,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)(
         payload: { password: "mdp-local-1" },
       });
       expect(r.statusCode, r.body).toBe(200);
-      expect(lignesJournal.some((l) => l.includes("jeton d'identité non gardé"))).toBe(true);
+      expect(lignesJournal.some((l) => l.includes("identity token not kept"))).toBe(true);
       expect(await b.t.base.valeurs("SELECT id_token_enc FROM auth_ext_sessions")).toEqual([[null]]);
     });
   },

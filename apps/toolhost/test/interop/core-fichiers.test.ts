@@ -156,7 +156,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({ path: "gros.txt", content: "z".repeat(2 * 1024 * 1024) }),
     });
-    expect([trop.status, await trop.json()]).toEqual([413, { detail: "Quota sandbox dépassé (1 Mo)" }]);
+    expect([trop.status, await trop.json()]).toEqual([413, { detail: "Sandbox quota exceeded (1 MB)" }]);
     const quota = (await (
       await fetch(`${core}/api/sandbox/quota`, { headers: { cookie } })
     ).json()) as Record<string, unknown>;

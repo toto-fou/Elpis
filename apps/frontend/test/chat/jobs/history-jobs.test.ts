@@ -18,13 +18,13 @@ describe("messages de réveil relus", () => {
       analyse,
     );
     expect(m?.origin).toBe("job_wake");
-    expect((m?.wake as { summary: string }).summary).toBe(REVEIL.summary);
+    expect(m?.wake).toEqual(REVEIL);
   });
 
   it("wake hors contrat écarté, origin gardée ; un message ordinaire n'a ni l'un ni l'autre", () => {
     const [a, b] = buildMessages(
       [
-        { role: "user", content: "x", origin: "job_wake", wake: { summary: 1 } },
+        { role: "user", content: "x", origin: "job_wake", wake: { events: 1 } },
         { role: "user", content: "y" },
       ],
       analyse,

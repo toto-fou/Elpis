@@ -171,7 +171,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
     const r = await zipDe();
     expect(r.ok).toBe(false);
     expect(r.skipped).toEqual([
-      "sandboxes/alice/work — hôte d'outils injoignable (démarrez-le : ./elpis start) : /work non sauvegardé",
+      "sandboxes/alice/work — tool host unreachable (start it: ./elpis start): /work not backed up",
     ]);
     const errors: string[] = [];
     await toolHostWorkPort(t.base).restore(
@@ -189,6 +189,6 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
     forgetManifest();
     const r = await zipDe();
     expect(r.ok).toBe(false);
-    expect(r.skipped).toEqual(["sandboxes/alice/work — hôte d'outils non déclaré : /work non sauvegardé"]);
+    expect(r.skipped).toEqual(["sandboxes/alice/work — tool host not declared: /work not backed up"]);
   });
 });

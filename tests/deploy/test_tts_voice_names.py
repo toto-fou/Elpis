@@ -45,8 +45,8 @@ def service(tmp_path, monkeypatch):
 
 def test_a_complete_voice_is_found_by_its_name(service):
     for name in ("fr_FR-a-low", " fr_FR-a-low "):
-        assert service.chemin_voix(name) == service.VOICES_DIR / "fr_FR-a-low.onnx"
-    assert [v["name"] for v in service.installees()] == ["fr_FR-a-low", "fr_FR-b-low"]
+        assert service.voice_path(name) == service.VOICES_DIR / "fr_FR-a-low.onnx"
+    assert [v["name"] for v in service.installed_voices()] == ["fr_FR-a-low", "fr_FR-b-low"]
 
 
 @pytest.mark.parametrize("name", [
@@ -54,11 +54,11 @@ def test_a_complete_voice_is_found_by_its_name(service):
     "../outside", "..\\outside", "./fr_FR-a-low", "sub/../fr_FR-a-low", "fr_FR-a-low\0", "x" * 5000,
 ])
 def test_any_other_name_is_an_absent_voice(service, tmp_path, name):
-    assert service.chemin_voix(name) is None
-    assert service.chemin_voix(str(tmp_path / "outside")) is None
+    assert service.voice_path(name) is None
+    assert service.voice_path(str(tmp_path / "outside")) is None
     if (name or "").strip():                                 # an empty name asks for the default voice
         with pytest.raises(HTTPException) as refused:
-            asyncio.run(service._synthese("Bonjour.", name, None, None, None, None, None))
+            asyncio.run(service._synthesize("Bonjour.", name, None, None, None, None, None))
         assert refused.value.status_code == 404
 
 
@@ -66,10 +66,10 @@ def test_the_received_name_never_reaches_the_disk(service, monkeypatch):
     seen = []
     real = Path.is_file
     monkeypatch.setattr(Path, "is_file", lambda self, **kw: (seen.append(self.name), real(self, **kw))[1])
-    assert service.chemin_voix("../outside") is None
+    assert service.voice_path("../outside") is None
     assert seen and not [n for n in seen if "outside" in n]
 
 
 def test_no_folder_of_voices(service, monkeypatch, tmp_path):
     monkeypatch.setattr(service, "VOICES_DIR", tmp_path / "absent")
-    assert service.chemin_voix("fr_FR-a-low") is None and service.installees() == []
+    assert service.voice_path("fr_FR-a-low") is None and service.installed_voices() == []

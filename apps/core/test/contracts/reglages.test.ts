@@ -40,7 +40,7 @@ describe("contrats REST : réglages du compte (core réel)", () => {
           {
             type: "invalid_type",
             loc: ["body", "compression_enabled"],
-            msg: "type invalide (booléen attendu)",
+            msg: "invalid type (boolean expected)",
             input: null,
           },
         ],
@@ -61,7 +61,7 @@ describe("contrats REST : réglages du compte (core réel)", () => {
     expect(await core.appeler("DELETE", "/api/settings/avatar", { cookie })).toEqual({ ok: true });
     // Écart voulu : l'avatar de l'assistant est le logo de l'application, l'envoi est refusé.
     const bot = await core.televerser("/api/settings/assistant-avatar", { cookie, fichier: PNG });
-    expect(bot).toEqual({ detail: expect.stringContaining("logo de l'application") });
+    expect(bot).toEqual({ detail: expect.stringContaining("application's logo") });
     const lus = schemaReglages.parse(await core.appeler("GET", "/api/settings", { cookie }));
     expect(lus).not.toHaveProperty("assistant_avatar");
     expect(lus).not.toHaveProperty("assistant_icon");

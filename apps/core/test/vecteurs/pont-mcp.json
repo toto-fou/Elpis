@@ -581,7 +581,7 @@
  "reponses": [
   {
    "statut": 401,
-   "corps": "{\"detail\":\"Jeton requis (Paramètres › Connexions).\"}",
+   "corps": "{\"detail\":\"Token required (Settings › Connections).\"}",
    "entetes": {
     "content-type": "application/json",
     "www-authenticate": "Bearer resource_metadata=\"http://testserver/.well-known/oauth-protected-resource/api/mcp-bridge\""
@@ -589,7 +589,7 @@
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"Jeton requis (Paramètres › Connexions).\"}",
+   "corps": "{\"detail\":\"Token required (Settings › Connections).\"}",
    "entetes": {
     "content-type": "application/json",
     "www-authenticate": "Bearer resource_metadata=\"http://testserver/.well-known/oauth-protected-resource/api/mcp-bridge/fs\", scope=\"tools:fs\""
@@ -597,7 +597,7 @@
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"Jeton requis (Paramètres › Connexions).\"}",
+   "corps": "{\"detail\":\"Token required (Settings › Connections).\"}",
    "entetes": {
     "content-type": "application/json",
     "www-authenticate": "Bearer resource_metadata=\"http://testserver/.well-known/oauth-protected-resource/api/mcp-bridge\""
@@ -605,7 +605,7 @@
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"Jeton invalide, expiré ou révoqué.\"}",
+   "corps": "{\"detail\":\"Token invalid, expired or revoked.\"}",
    "entetes": {
     "content-type": "application/json",
     "www-authenticate": "Bearer error=\"invalid_token\", resource_metadata=\"http://testserver/.well-known/oauth-protected-resource/api/mcp-bridge/fs\", scope=\"tools:fs\""
@@ -613,28 +613,28 @@
   },
   {
    "statut": 403,
-   "corps": "{\"detail\":\"Origine non autorisée.\"}",
+   "corps": "{\"detail\":\"Origin not allowed.\"}",
    "entetes": {
     "content-type": "application/json"
    }
   },
   {
    "statut": 403,
-   "corps": "{\"detail\":\"Origine non autorisée.\"}",
+   "corps": "{\"detail\":\"Origin not allowed.\"}",
    "entetes": {
     "content-type": "application/json"
    }
   },
   {
    "statut": 403,
-   "corps": "{\"detail\":\"Origine non autorisée.\"}",
+   "corps": "{\"detail\":\"Origin not allowed.\"}",
    "entetes": {
     "content-type": "application/json"
    }
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Version de protocole MCP non prise en charge : 1999-01-01xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (connues : 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25).\"}",
+   "corps": "{\"detail\":\"MCP protocol version not supported: 1999-01-01xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (known: 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25).\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -652,7 +652,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Version de protocole MCP non prise en charge : 1999-01-01 (connues : 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25).\"}",
+   "corps": "{\"detail\":\"MCP protocol version not supported: 1999-01-01 (known: 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25).\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -769,7 +769,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Famille d'outils inconnue.\"}",
+   "corps": "{\"detail\":\"Unknown tool family.\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -787,7 +787,7 @@
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"Jeton invalide, expiré ou révoqué.\"}",
+   "corps": "{\"detail\":\"Token invalid, expired or revoked.\"}",
    "entetes": {
     "content-type": "application/json",
     "www-authenticate": "Bearer error=\"invalid_token\", resource_metadata=\"http://testserver/.well-known/oauth-protected-resource/api/mcp-bridge/git\", scope=\"tools:git\""
@@ -795,7 +795,7 @@
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"Jeton invalide, expiré ou révoqué.\"}",
+   "corps": "{\"detail\":\"Token invalid, expired or revoked.\"}",
    "entetes": {
     "content-type": "application/json",
     "www-authenticate": "Bearer error=\"invalid_token\", resource_metadata=\"http://testserver/.well-known/oauth-protected-resource/api/mcp-bridge/fs\", scope=\"tools:fs\""
@@ -814,7 +814,7 @@
   },
   {
    "statut": 403,
-   "corps": "{\"detail\":\"Famille d'outils non autorisée pour ce jeton.\"}",
+   "corps": "{\"detail\":\"Tool family not allowed for this token.\"}",
    "entetes": {
     "content-type": "application/json",
     "www-authenticate": "Bearer error=\"insufficient_scope\", resource_metadata=\"http://testserver/.well-known/oauth-protected-resource/api/mcp-bridge/git\", scope=\"tools:git\""
@@ -860,14 +860,14 @@
   },
   {
    "statut": 502,
-   "corps": "{\"detail\":\"Le service d'outils a refusé la délégation du relais (horloge, version ou jeton de service).\"}",
+   "corps": "{\"detail\":\"The tool service refused the relay's delegation (clock, version or service token).\"}",
    "entetes": {
     "content-type": "application/json"
    }
   },
   {
    "statut": 502,
-   "corps": "{\"detail\":\"Le service d'outils a refusé la délégation du relais (horloge, version ou jeton de service).\"}",
+   "corps": "{\"detail\":\"The tool service refused the relay's delegation (clock, version or service token).\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -917,7 +917,7 @@
   null,
   {
    "statut": 401,
-   "corps": "{\"detail\":\"Jeton requis (Paramètres › Connexions).\"}",
+   "corps": "{\"detail\":\"Token required (Settings › Connections).\"}",
    "entetes": {
     "content-type": "application/json",
     "www-authenticate": "Bearer"
@@ -925,7 +925,7 @@
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"Jeton invalide, expiré ou révoqué.\"}",
+   "corps": "{\"detail\":\"Token invalid, expired or revoked.\"}",
    "entetes": {
     "content-type": "application/json",
     "www-authenticate": "Bearer"
@@ -935,7 +935,7 @@
   null,
   {
    "statut": 502,
-   "corps": "{\"detail\":\"Le service MCP partagé ne répond pas. Vérifiez qu'il tourne (./elpis start) et que LOCAL_MCP_URL pointe dessus.\"}",
+   "corps": "{\"detail\":\"The shared MCP service is not responding. Check that it is running (./elpis start) and that LOCAL_MCP_URL points to it.\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -943,7 +943,7 @@
   null,
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Service MCP partagé non configuré.\"}",
+   "corps": "{\"detail\":\"Shared MCP service not configured.\"}",
    "entetes": {
     "content-type": "application/json"
    }

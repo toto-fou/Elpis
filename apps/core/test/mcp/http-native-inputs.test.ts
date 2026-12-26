@@ -90,7 +90,7 @@ describe("/api/mcp on the native HTTP layer", () => {
         {
           type: "invalid_type",
           loc: ["body", "auth_secret"],
-          msg: "type invalide (texte attendu)",
+          msg: "invalid type (text expected)",
           input: null,
         },
       ],
@@ -102,7 +102,7 @@ describe("/api/mcp on the native HTTP layer", () => {
       for (const unreadable of ['{"name":', '{"name":NaN}', '{"name":"\\ud800"}'])
         expect(await send("POST", url, unreadable)).toEqual({
           status: 400,
-          body: { detail: "Corps JSON invalide." },
+          body: { detail: "Invalid JSON body." },
         });
   });
 });

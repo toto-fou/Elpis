@@ -34,8 +34,8 @@ def depot(tmp_path):
     r = tmp_path / "elpis"
     for d in ("deploy/node", "logs/audit", "user_db/run"):
         (r / d).mkdir(parents=True)
-    for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/prerequis-apt.sh",
-              "deploy/prerequis-apt.txt", "deploy/droits.py"):
+    for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/apt-prerequisites.sh",
+              "deploy/apt-prerequisites.txt", "deploy/droits.py"):
         shutil.copy2(REPO / f, r / f)
     (tmp_path / "sys").mkdir()
     return r
@@ -76,11 +76,11 @@ def _bash(depot: Path, fonctions: str, corps: str, **env: str) -> subprocess.Com
     tete = f"""set -uo pipefail
 info() {{ printf '[elpis] %s\\n' "$*"; }}; ok() {{ printf '[ ok  ] %s\\n' "$*"; }}
 warn() {{ printf '[warn ] %s\\n' "$*" >&2; }}; die() {{ printf '[err  ] %s\\n' "$*" >&2; exit 1; }}
-SYS_PREFIXE="$ELPIS_PREFIXE_SYSTEME"; AUDIT_DIR_SYS="$SYS_PREFIXE/var/lib/elpis/audit"
-AUDIT_KEY_SYS="$SYS_PREFIXE/etc/elpis/audit.key"; APPLOG_DIR_SYS="$SYS_PREFIXE/var/log/elpis"
-VAULT_KEY_SYS="$SYS_PREFIXE/etc/elpis/vault.key"; CONFIG_SYS="$SYS_PREFIXE/etc/elpis/config"
-GROUPE_JOURNAL=elpis-journal; GROUPE_CLE=elpis-cle; UNIT_PREFIX=elpis
-ROOT={depot}; RUN_DIR="$ROOT/user_db/run"; LOG_DIR="$ROOT/logs"; SERVICES=(main); SERVICES_RETIRES=()
+SYS_PREFIX="$ELPIS_PREFIXE_SYSTEME"; AUDIT_DIR_SYS="$SYS_PREFIX/var/lib/elpis/audit"
+AUDIT_KEY_SYS="$SYS_PREFIX/etc/elpis/audit.key"; APPLOG_DIR_SYS="$SYS_PREFIX/var/log/elpis"
+VAULT_KEY_SYS="$SYS_PREFIX/etc/elpis/vault.key"; CONFIG_SYS="$SYS_PREFIX/etc/elpis/config"
+LOG_GROUP=elpis-journal; KEY_GROUP=elpis-cle; UNIT_PREFIX=elpis
+ROOT={depot}; RUN_DIR="$ROOT/user_db/run"; LOG_DIR="$ROOT/logs"; SERVICES=(main); RETIRED_SERVICES=()
 """
     return subprocess.run(["bash", "-c", tete + fonctions + "\n" + corps], env=_env(depot, **env),
                           capture_output=True, text=True, timeout=60, cwd=str(depot), stdin=subprocess.DEVNULL)
@@ -97,7 +97,7 @@ def test_premier_passage_dossiers_cle_et_fichiers_deplaces(depot):
     ancien.write_text('{"v":1}\n', encoding="utf-8")
     r = _setup(depot)
     assert r.returncode == 0, r.stderr
-    assert "Journal de sécurité en place" in r.stdout
+    assert "Security log in place" in r.stdout
     s = _sys(depot)
     assert {p: _mode(s / p) for p in ("var/lib/elpis", "var/lib/elpis/audit", "var/log/elpis", "etc/elpis",
                                       "etc/elpis/audit.key")} == {
@@ -131,7 +131,7 @@ def test_lien_vers_un_autre_dossier_refuse_sans_toucher_la_cible(depot, tmp_path
     (_sys(depot) / "var/log/elpis").symlink_to(cible)
     r = _setup(depot)
     assert r.returncode != 0
-    assert "lien symbolique" in r.stderr
+    assert "symbolic link" in r.stderr
     assert _mode(cible) == "755"
 
 
@@ -143,7 +143,7 @@ def test_cle_en_lien_refusee_sans_toucher_la_cible(depot, tmp_path):
     (_sys(depot) / "etc/elpis/audit.key").symlink_to(cible)
     r = _setup(depot)
     assert r.returncode != 0
-    assert "audit.key : lien symbolique" in r.stderr
+    assert "audit.key: symbolic link" in r.stderr
     assert _mode(cible) == "600" and cible.read_text(encoding="utf-8") == "x" * 64
 
 
@@ -152,7 +152,7 @@ def test_compte_divergent_des_unites_refuse(depot):
     _unite(depot, AUTRE)
     r = _setup(depot)
     assert r.returncode != 0
-    assert f"Les services tournent sous {AUTRE}" in r.stderr
+    assert f"The services run under {AUTRE}" in r.stderr
     assert not (_sys(depot) / "var/lib/elpis").exists()
 
 
@@ -167,7 +167,7 @@ def test_fichier_du_meme_jour_ajoute_sous_le_compte(depot):
     assert (audit / "audit-2026-01-02.jsonl").read_text(encoding="utf-8") == '{"seq":1}\n{"seq":2}\n{"seq":7}\n'
     assert (audit / "audit-2026-01-01.jsonl").read_text(encoding="utf-8") == '{"seq":5}\n'
     assert list((depot / "logs/audit").iterdir()) == []
-    assert "1 fichier(s) d'audit de logs/audit ajouté(s)" in r.stdout
+    assert "1 audit file(s) of logs/audit" in r.stdout
 
 
 def test_services_en_marche_le_jour_et_la_veille_restent(depot):
@@ -187,7 +187,7 @@ def test_services_en_marche_le_jour_et_la_veille_restent(depot):
     assert (depot / "logs/audit" / f"audit-{jour}.jsonl").exists()
     assert (audit / f"audit-{jour}.jsonl").read_text(encoding="utf-8") == "{}\n"
     assert (audit / "audit-2026-01-02.jsonl").read_text(encoding="utf-8") == '{}\n{"vieux":1}\n'
-    assert "du jour et de la veille laissé(s)" in r.stderr
+    assert "today and yesterday left" in r.stderr
 
 
 def test_journal_technique_remis_en_0640(depot):
@@ -221,12 +221,12 @@ def _cle_dans_un_dossier_ferme(depot: Path) -> None:
 def test_doctor_sous_le_compte_des_services_compte_la_cle_illisible(depot):
     _cle_dans_un_dossier_ferme(depot)
     try:
-        r = _bash(depot, _fonctions("doctor_cle", "groupe_propre", "compte_lit"),
-                  f'bad=0; doctor_cle {MOI}; echo "bad=$bad"')
+        r = _bash(depot, _fonctions("doctor_audit_key", "group_exclusive", "account_can_read"),
+                  f'bad=0; doctor_audit_key {MOI}; echo "bad=$bad"')
     finally:
         (_sys(depot) / "etc/elpis").chmod(0o750)
     assert "bad=1" in r.stdout
-    assert "illisible par le compte des services" in r.stderr
+    assert "unreadable by the service account" in r.stderr
 
 
 def test_doctor_session_sans_le_groupe_de_la_cle(depot, tmp_path):
@@ -238,20 +238,20 @@ def test_doctor_session_sans_le_groupe_de_la_cle(depot, tmp_path):
     _cle_dans_un_dossier_ferme(depot)
     groupe = grp.getgrgid(os.getgid()).gr_name
     try:
-        r = _bash(depot, _fonctions("doctor_cle", "groupe_propre", "compte_lit"),
-                  f'bad=0; doctor_cle {MOI}; echo "bad=$bad"', PATH=f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}")
+        r = _bash(depot, _fonctions("doctor_audit_key", "group_exclusive", "account_can_read"),
+                  f'bad=0; doctor_audit_key {MOI}; echo "bad=$bad"', PATH=f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}")
     finally:
         (_sys(depot) / "etc/elpis").chmod(0o750)
     assert "bad=1" in r.stdout
-    assert f"sans le groupe {groupe}" in r.stderr
+    assert f"without group {groupe}" in r.stderr
 
 
 @pytest.mark.parametrize("pid", ["1", "0", "-1", "12 13", "x", "1234567890"])
 def test_pid_hors_bornes_jamais_signale(depot, pid):
-    r = _bash(depot, _fonctions("pid_signalable", "compte_services", "motif"), f'pid_signalable "{pid}"; echo "rc=$?"')
+    r = _bash(depot, _fonctions("pid_signalable", "service_accounts", "regex_match"), f'pid_signalable "{pid}"; echo "rc=$?"')
     assert "rc=1" in r.stdout
 
 
 def test_pid_d_un_processus_du_compte_signalable_hors_root(depot):
-    r = _bash(depot, _fonctions("pid_signalable", "compte_services", "motif"), 'pid_signalable "$$"; echo "rc=$?"')
+    r = _bash(depot, _fonctions("pid_signalable", "service_accounts", "regex_match"), 'pid_signalable "$$"; echo "rc=$?"')
     assert "rc=0" in r.stdout

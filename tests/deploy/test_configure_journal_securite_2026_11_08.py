@@ -45,4 +45,4 @@ def test_config_illisible_rien_reecrit(conf, tmp_path, capsys):
     avant = (tmp_path / "config.json").read_text(encoding="utf-8")
     assert conf.main(["--yes"]) == 1
     assert (tmp_path / "config.json").read_text(encoding="utf-8") == avant
-    assert "config.json est illisible" in capsys.readouterr().err
+    assert "config.json is unreadable" in capsys.readouterr().err

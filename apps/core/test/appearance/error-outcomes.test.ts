@@ -55,7 +55,7 @@ describe("import of a skin package", () => {
   };
 
   it("a manifest that is not JSON or is not UTF-8 is refused with one sentence", async () => {
-    const sentence = "SkinError: skin.json : JSON invalide.";
+    const sentence = "SkinError: skin.json: invalid JSON.";
     expect(await refusal({ "skin.json": "{not json" })).toBe(sentence);
     expect(await refusal({ "skin.json": INVALID })).toBe(sentence);
     expect(ids()).not.toContain("brume");
@@ -67,16 +67,16 @@ describe("import of a skin package", () => {
     async (digits) => {
       expect(
         await refusal({ "skin.json": `{"id": "brume", "label": "B", "n": ${"9".repeat(digits)}}` }),
-      ).not.toBe("SkinError: skin.json : JSON invalide.");
+      ).not.toBe("SkinError: skin.json: invalid JSON.");
     },
   );
 
   it("a stylesheet or an editor stylesheet that is not UTF-8 is refused and named", async () => {
     expect(await refusal({ "skin.json": JSON_SKIN, "skin.css": INVALID })).toBe(
-      "SkinError: skin.css : UTF-8 attendu.",
+      "SkinError: skin.css: UTF-8 expected.",
     );
     expect(await refusal({ "skin.json": JSON_SKIN, "editeur.css": INVALID })).toBe(
-      "SkinError: editeur.css : UTF-8 attendu.",
+      "SkinError: editeur.css: UTF-8 expected.",
     );
     expect(ids()).not.toContain("brume");
   });

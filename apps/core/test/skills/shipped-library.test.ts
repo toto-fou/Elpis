@@ -90,8 +90,7 @@ describe("shipped library under the instance library", () => {
     expect((await origins())[1]).toEqual(["create-a-skill", "shipped", "Shipped creation"]);
     await expect(deleteGlobalSkill("appearance")).rejects.toMatchObject({
       name: "SkillSaveError",
-      message: "skill livré avec l'application : il ne peut pas être supprimé",
-      en: "skill shipped with the application: it cannot be deleted",
+      message: "skill shipped with the application: it cannot be deleted",
     });
     expect(await readdir(path.join(root, "shipped", "appearance"))).toEqual(["SKILL.md", "assets"]);
     expect(await deleteGlobalSkill("none")).toBe(false);

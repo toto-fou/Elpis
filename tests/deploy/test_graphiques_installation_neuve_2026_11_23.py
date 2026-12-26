@@ -13,7 +13,7 @@ def test_installation_neuve_pose_run_et_le_cache_des_graphiques(depot):
     (depot / "user_db/run").rmdir()
     r = _harnais(depot, INSTALLE_SEPARE)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "absent : refusé" not in r.stderr and "Droits du mode séparé incomplets" not in r.stderr, r.stderr
+    assert "missing: refused" not in r.stderr and "Permissions of separate mode incomplete" not in r.stderr, r.stderr
     assert _mode(depot / "user_db/run") == "2770" and _mode(depot / "user_db/run/charts") == "2750"
 
 

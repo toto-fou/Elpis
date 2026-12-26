@@ -1,61 +1,88 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/clips/scenes/48-notifications.mjs — clip du bloc « Notifications » : une routine se termine, la cloche et son panneau, la routine ouverte depuis sa notification */
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { ARCHIVAGE, TICKETS, VEILLE, ouvrirAvecOutils, repartir } from './40-routines.mjs';
+/** tests/frontend/clips/scenes/48-notifications.mjs — clip of the "Notifications" section: a routine ends, the bell and its panel, the routine opened from its notification */
+import { parkPointer, quoted } from "../lib/recording.mjs";
+import { ownerOf, routineStage, withDatabase } from "../lib/routines.mjs";
 
-const PANNEAU = '.elpis-notif-pop';
+export default (tools) => {
+  const { t, l } = tools;
+  const { ROUTINES, RUNS, open, startOver } = routineStage(tools);
 
-// Notifications déjà lues des jours passés, écrites en base : la veille pour les tickets, l'avant-veille pour un échec de la veille des dépendances.
-function semerNotifications(core, routines) {
-    const base = new DatabaseSync(path.join(core.dossier, 'racine/user_db/app.db'));
-    try {
-        base.exec('PRAGMA busy_timeout = 5000');
-        const { owner_user_id: compte } = base.prepare('SELECT owner_user_id FROM editor_routines WHERE id=?').get(routines[VEILLE.name]);
-        const ilYA = (jours, heure, minute) => { const d = new Date(); d.setDate(d.getDate() - jours); d.setHours(heure, minute, 9, 0); return d.getTime() / 1000; };
-        const ajout = base.prepare('INSERT INTO notifications(owner_user_id, kind, title, body, ref_type, ref_id, read_at, created_at) VALUES(?,?,?,?,?,?,?,?)');
-        ajout.run(compte, 'routine_error', `Routine « ${VEILLE.name} » en échec`, 'génération interrompue (erreur LLM) — réponse partielle conservée', 'routine', routines[VEILLE.name], ilYA(2, 9, 12), ilYA(2, 7, 0));
-        ajout.run(compte, 'routine_ok', `Routine « ${TICKETS.name} » terminée`, 'Douze tickets ouverts cette semaine, dont deux urgents à traiter avant vendredi.', 'routine', routines[TICKETS.name], ilYA(1, 9, 4), ilYA(1, 8, 30));
-    } finally {
-        base.close();
-    }
-}
+  // Notifications of the past days, already read: the tickets yesterday, a failed watch the day before.
+  function storeNotifications(core, routines) {
+    const ago = (days, hour, minute) => {
+      const d = new Date();
+      d.setDate(d.getDate() - days);
+      d.setHours(hour, minute, 9, 0);
+      return d.getTime() / 1000;
+    };
+    const past = [
+      ["routine_failed", "watch", RUNS.find((r) => r.status === "error").error, ago(2, 7, 0), ago(2, 9, 12)],
+      [
+        "routine_done",
+        "tickets",
+        l({
+          fr: "Douze tickets ouverts cette semaine, dont deux urgents à traiter avant vendredi.",
+          en: "Twelve tickets open this week, two of them urgent and due before Friday.",
+        }),
+        ago(1, 8, 30),
+        ago(1, 9, 4),
+      ],
+    ];
+    withDatabase(core, (db) => {
+      const owner = ownerOf(db, routines.watch);
+      const add = db.prepare(
+        "INSERT INTO notifications(owner_user_id, kind, title, body, ref_type, ref_id, read_at, created_at) VALUES(?,?,?,?,?,?,?,?)",
+      );
+      for (const [kind, key, body, created, read] of past)
+        add.run(owner, kind, ROUTINES[key].name, body, "routine", routines[key], read, created);
+    });
+  }
 
-export default {
-    ouvrir: () => ouvrirAvecOutils(),
+  return {
+    open,
     clips: [
-        {
-            nom: 'notifications',
-            max: 7,
-            async preparer(plateau) {
-                const { core, page } = plateau;
-                const { routines } = await repartir(plateau, [ARCHIVAGE, TICKETS, VEILLE]);
-                semerNotifications(core, routines);
-                core.llm.scripter('Rien à signaler : toutes les dépendances du projet sont à jour.');
-                plateau.veille = routines[VEILLE.name];
-                await page.reload();
-                await page.locator('button[title="Notifications"]:visible').first().waitFor();
-                await page.mouse.move(1276, 796);
-                await page.waitForTimeout(500);
-            },
-            async jouer({ api, page, veille }, { pause }) {
-                await pause(400);
-                await api.req('POST', `/api/routines/${veille}/run-now`);
-                const cloche = page.locator('button[title*="non lue"]:visible').first();
-                await cloche.waitFor({ timeout: 20000 });
-                await page.locator('button:has-text("Voir"):visible').first().waitFor();
-                await pause(400);
-                await cloche.hover();
-                await pause(300);
-                await cloche.click();
-                const recue = page.locator('.elpis-rail-notif').first();
-                await recue.waitFor();
-                await pause(400);
-                await recue.hover();
-                await pause(350);
-                await recue.click();
-                await page.locator('.elpis-routines-page [data-run-row]').first().waitFor();
-            },
+      {
+        name: "notifications",
+        max: 7,
+        async prepare(stage) {
+          const { core, page } = stage;
+          const { routines } = await startOver(stage, ["archive", "tickets", "watch"]);
+          storeNotifications(core, routines);
+          core.llm.scripter(RUNS[1].summary);
+          stage.watch = routines.watch;
+          await page.reload();
+          await page
+            .locator(`button[title=${quoted(t("chat:page.notifications.title"))}]:visible`)
+            .first()
+            .waitFor();
+          await parkPointer(page);
+          await page.waitForTimeout(500);
         },
+        async play({ api, page, watch }, { pause }) {
+          await pause(400);
+          await api.req("POST", `/api/routines/${watch}/run-now`);
+          const bell = page
+            .locator(`button[title*=${quoted(t("chat:page.notifications.unread", { count: 1 }))}]:visible`)
+            .first();
+          await bell.waitFor({ timeout: 20000 });
+          await page
+            .locator(`button:has-text(${quoted(t("shell:notifications.view"))}):visible`)
+            .first()
+            .waitFor();
+          await pause(400);
+          await bell.hover();
+          await pause(300);
+          await bell.click();
+          const received = page.locator(".elpis-rail-notif").first();
+          await received.waitFor();
+          await pause(400);
+          await received.hover();
+          await pause(350);
+          await received.click();
+          await page.locator("[data-routine-editor] [data-run-row]").first().waitFor();
+          await pause(300);
+        },
+      },
     ],
+  };
 };

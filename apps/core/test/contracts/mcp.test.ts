@@ -69,7 +69,7 @@ describe("contrats REST : serveurs MCP (core réel)", () => {
         {
           name: "read_file",
           description: "Lire un fichier",
-          _meta: { category: { name: "fs", label: "Fichiers" } },
+          _meta: { category: { name: "fs", label: "Files" } },
           annotations: { title: "Lire", readOnlyHint: true },
         },
       ],

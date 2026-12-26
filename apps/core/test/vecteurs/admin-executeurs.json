@@ -1742,7 +1742,7 @@
   null,
   {
    "statut": 200,
-   "corps": "{\"daemon_ok\":false,\"error\":\"Cannot connect to the Docker daemon. Is the docker daemon running?\",\"hint\":\"Le daemon Docker n'est pas joignable. Vérifie :\\n  • sudo systemctl status docker\\n  • L'utilisateur de l'app a-t-il le droit (groupe docker) ?\\n  • Le socket /var/run/docker.sock existe-t-il ?\"}"
+   "corps": "{\"daemon_ok\":false,\"error\":\"Cannot connect to the Docker daemon. Is the docker daemon running?\",\"hint\":\"The Docker daemon cannot be reached. Check:\\n  • sudo systemctl status docker\\n  • Is the application's user allowed to use it (docker group)?\\n  • Does the socket /var/run/docker.sock exist?\"}"
   },
   null,
   {
@@ -1752,131 +1752,131 @@
   null,
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+   "corps": "{\"detail\":\"Invalid JSON body.\"}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"executors\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"executors\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"network_profiles doit être une liste\"}"
+   "corps": "{\"detail\":\"network_profiles must be a list\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"network_profiles[0] : id doit être du texte\"}"
+   "corps": "{\"detail\":\"network_profiles[0]: id must be text\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"id de profil invalide : \\\"Web\\\" (lettres minuscules, chiffres, _ ou -)\"}"
+   "corps": "{\"detail\":\"invalid profile id: \\\"Web\\\" (lowercase letters, digits, _ or -)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"id de profil dupliqué : \\\"a\\\"\"}"
+   "corps": "{\"detail\":\"duplicate profile id: \\\"a\\\"\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"mode invalide pour profil \\\"a\\\"\"}"
+   "corps": "{\"detail\":\"invalid mode for profile \\\"a\\\"\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"mode invalide pour profil \\\"a\\\"\"}"
+   "corps": "{\"detail\":\"invalid mode for profile \\\"a\\\"\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : allowlist_ip sans IP ni domaine\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": allowlist_ip without IP or domain\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : IP invalide \\\"10.0.0.300\\\" (utilise IP ou CIDR)\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": invalid IP \\\"10.0.0.300\\\" (use an IP or CIDR)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : ips doit être une liste de textes\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": ips must be a list of texts\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : domaine invalide \\\"exemple\\\"\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": invalid domain \\\"exemple\\\"\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : domaine invalide \\\"\\\"\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": invalid domain \\\"\\\"\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : port invalide \\\"https\\\"\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": invalid port \\\"https\\\"\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : port invalide null\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": invalid port null\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : port invalide [443]\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": invalid port [443]\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : résolveur DNS invalide \\\"x.y\\\" (IPv4 attendue)\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": invalid DNS resolver \\\"x.y\\\" (IPv4 expected)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : trop de résolveurs (max 4)\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": too many resolvers (max 4)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : trop d'IPs (max 64)\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": too many IPs (max 64)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Trop de profils (max 20)\"}"
+   "corps": "{\"detail\":\"Too many profiles (max 20)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"exec_user doit être au format UID:GID (ex. 10001:10001)\"}"
+   "corps": "{\"detail\":\"exec_user must be in the UID:GID format (e.g. 10001:10001)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"runtime invalide (lettres, chiffres, . _ - uniquement)\"}"
+   "corps": "{\"detail\":\"invalid runtime (letters, digits, . _ - only)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"extra_run_args doit être une liste de chaînes\"}"
+   "corps": "{\"detail\":\"extra_run_args must be a list of strings\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"extra_run_args : un argument dépasse 200 caractères ou tient sur plusieurs lignes\"}"
+   "corps": "{\"detail\":\"extra_run_args: an argument exceeds 200 characters or spans several lines\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"extra_run_args : un argument dépasse 200 caractères ou tient sur plusieurs lignes\"}"
+   "corps": "{\"detail\":\"extra_run_args: an argument exceeds 200 characters or spans several lines\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"extra_run_args : trop d'arguments (max 32)\"}"
+   "corps": "{\"detail\":\"extra_run_args: too many arguments (max 32)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"memory_mb doit être entre 256 et 65536\"}"
+   "corps": "{\"detail\":\"memory_mb must be between 256 and 65536\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"timeout_s doit être entre 5 et 7200\"}"
+   "corps": "{\"detail\":\"timeout_s must be between 5 and 7200\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"limits.cpu_quota_pct doit être un entier\"}"
+   "corps": "{\"detail\":\"limits.cpu_quota_pct must be an integer\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"limits doit être un objet\"}"
+   "corps": "{\"detail\":\"limits must be an object\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"idle_kill_hours doit être un entier\"}"
+   "corps": "{\"detail\":\"idle_kill_hours must be an integer\"}"
   },
   {
    "statut": 403,
@@ -1884,7 +1884,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"web\\\" : port invalide 80.9\"}"
+   "corps": "{\"detail\":\"Profile \\\"web\\\": invalid port 80.9\"}"
   },
   {
    "statut": 200,
@@ -1892,7 +1892,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"extra_run_args doit être une liste de chaînes\"}"
+   "corps": "{\"detail\":\"extra_run_args must be a list of strings\"}"
   },
   {
    "statut": 200,
@@ -1901,7 +1901,7 @@
   null,
   {
    "statut": 200,
-   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":24,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Isolé total\",\"mode\":\"none\",\"ips\":[],\"description\":\"Aucun accès réseau. Sécurité maximale.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"0:0\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.1\"}"
+   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":24,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Fully isolated\",\"mode\":\"none\",\"ips\":[],\"description\":\"No network access. Highest security.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"0:0\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.1\"}"
   },
   {
    "statut": 200,
@@ -1909,16 +1909,16 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"extra_run_args doit être une liste de chaînes\"}"
+   "corps": "{\"detail\":\"extra_run_args must be a list of strings\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"runtime invalide (lettres, chiffres, . _ - uniquement)\"}"
+   "corps": "{\"detail\":\"invalid runtime (letters, digits, . _ - only)\"}"
   },
   null,
   {
    "statut": 200,
-   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":24,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Isolé total\",\"mode\":\"none\",\"ips\":[],\"description\":\"Aucun accès réseau. Sécurité maximale.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"10001:10001\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.1\"}"
+   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":24,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Fully isolated\",\"mode\":\"none\",\"ips\":[],\"description\":\"No network access. Highest security.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"10001:10001\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.1\"}"
   },
   {
    "statut": 500,
@@ -1944,7 +1944,7 @@
   null,
   {
    "statut": 200,
-   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":0,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Isolé total\",\"mode\":\"none\",\"ips\":[],\"description\":\"Aucun accès réseau. Sécurité maximale.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"10001:10001\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.1\"}"
+   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":0,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Fully isolated\",\"mode\":\"none\",\"ips\":[],\"description\":\"No network access. Highest security.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"10001:10001\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.1\"}"
   },
   null,
   {
@@ -1986,11 +1986,11 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"User 99 introuvable\"}"
+   "corps": "{\"detail\":\"User 99 not found\"}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"user_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"user_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 200,
@@ -2002,7 +2002,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"User 99 introuvable\"}"
+   "corps": "{\"detail\":\"User 99 not found\"}"
   },
   {
    "statut": 200,
@@ -2035,27 +2035,27 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"user_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"user_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"hôte inconnu : inconnu\"}"
+   "corps": "{\"detail\":\"unknown host: inconnu\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+   "corps": "{\"detail\":\"Invalid JSON body.\"}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"champ requis\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"field required\",\"input\":null}]}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
   },
   {
    "statut": 200,
@@ -2079,11 +2079,11 @@
   },
   {
    "statut": 502,
-   "corps": "{\"detail\":\"migration impossible : Client error '404 Not Found' for url '{h}/b/api/sandbox/export'\\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404\"}"
+   "corps": "{\"detail\":\"migration impossible: Client error '404 Not Found' for url '{h}/b/api/sandbox/export'\\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404\"}"
   },
   {
    "statut": 502,
-   "corps": "{\"detail\":\"migration impossible : jeton de service absent : impossible de signer l'identité\"}"
+   "corps": "{\"detail\":\"migration impossible: service token missing: the identity cannot be signed\"}"
   },
   {
    "statut": 200,
@@ -2091,19 +2091,19 @@
   },
   {
    "statut": 502,
-   "corps": "{\"detail\":\"migration impossible : hôte inconnu : vide\"}"
+   "corps": "{\"detail\":\"migration impossible: unknown host: vide\"}"
   },
   {
    "statut": 502,
-   "corps": "{\"detail\":\"migration impossible : jeton de service absent : impossible de signer l'identité\"}"
+   "corps": "{\"detail\":\"migration impossible: service token missing: the identity cannot be signed\"}"
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"hôte inconnu : inconnu\"}"
+   "corps": "{\"detail\":\"unknown host: inconnu\"}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"user_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"user_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 200,
@@ -2111,7 +2111,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"user_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"user_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 403,
@@ -2123,15 +2123,15 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : \\\"fe80::1/64\\\" est une IPv6 (IPv4 ou CIDR IPv4 seulement)\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": \\\"fe80::1/64\\\" is an IPv6 (IPv4 or IPv4 CIDR only)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : \\\"::1\\\" est une IPv6 (IPv4 ou CIDR IPv4 seulement)\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": \\\"::1\\\" is an IPv6 (IPv4 or IPv4 CIDR only)\"}"
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil \\\"a\\\" : résolveur DNS invalide \\\"fe80::1\\\" (IPv4 attendue)\"}"
+   "corps": "{\"detail\":\"Profile \\\"a\\\": invalid DNS resolver \\\"fe80::1\\\" (IPv4 expected)\"}"
   }
  ],
  "config_finale": "{\n  \"executors\": {\n    \"idle_kill_hours\": 1\n  }\n}",

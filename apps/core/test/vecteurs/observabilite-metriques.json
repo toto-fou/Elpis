@@ -8116,21 +8116,21 @@
             "icon": "ph-hard-drives"
           },
           "kpi_disk": {
-            "value": "212.8",
-            "unit": "/ 233.7 Go",
+            "value": "212,8",
+            "unit": "/ 233,7 Go",
             "color": "red",
             "icon": "ph-hard-drive",
             "state": "danger"
           },
           "kpi_ram": {
-            "value": "11.7",
-            "unit": "/ 15.5 Go",
+            "value": "11,7",
+            "unit": "/ 15,5 Go",
             "color": "purple",
             "icon": "ph-memory",
             "state": null
           },
           "kpi_db_size": {
-            "value": "1.15",
+            "value": "1,15",
             "unit": "Go",
             "color": "cyan",
             "icon": "ph-database"
@@ -8148,7 +8148,7 @@
             "icon": "ph-clock-clockwise"
           },
           "system_load": {
-            "title": "Charge Système Live — 4c/8t @ 2.39 GHz · 15.5 Go RAM (10 min)",
+            "title": "Charge Système Live — 4c/8t @ 2,39 GHz · 15,5 Go RAM (10 min)",
             "host": {
               "cores_logical": 8,
               "cores_physical": 4,
@@ -9172,11 +9172,11 @@
             ]
           },
           "chat_lifecycle": {
-            "labels": ["02/01", "03/01", "07/01", "08/01", "09/01", "13/01", "14/01", "15/01", "16/12", "19/12", "25/12", "27/12", "30/12", "31/12"],
+            "labels": ["16/12", "19/12", "25/12", "27/12", "30/12", "31/12", "02/01", "03/01", "07/01", "08/01", "09/01", "13/01", "14/01", "15/01"],
             "datasets": [
               {
                 "label": "Créés",
-                "data": [1, 2, 0, 1, 4, 1, 8, 3, 1, 2, 0, 1, 1, 1],
+                "data": [1, 2, 0, 1, 1, 1, 1, 2, 0, 1, 4, 1, 8, 3],
                 "borderColor": "#10b981",
                 "backgroundColor": "rgba(16,185,129,0.1)",
                 "tension": 0.4,
@@ -9186,7 +9186,7 @@
               },
               {
                 "label": "Archivés",
-                "data": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+                "data": [0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
                 "borderColor": "#94a3b8",
                 "backgroundColor": "rgba(148,163,184,0.1)",
                 "tension": 0.4,
@@ -9214,7 +9214,7 @@
             "detail": "939 k entrée (cache 46 %) · 98,1 k sortie (réflexion 35 %)"
           },
           "usage_offhours": {
-            "value": "48.4 %",
+            "value": "48,4 %",
             "unit": "des tokens",
             "color": "violet",
             "icon": "ph-moon",
@@ -9228,21 +9228,21 @@
             "detail": "19,9 k tokens/tour · 221 itérations"
           },
           "usage_failure_rate": {
-            "value": "32.7 %",
+            "value": "32,7 %",
             "unit": "17/52 tours",
             "color": "rose",
             "icon": "ph-warning-circle",
             "state": "danger"
           },
           "usage_cache": {
-            "value": "46.2 %",
+            "value": "46,2 %",
             "unit": "de l'entrée relue du cache",
             "color": "cyan",
             "icon": "ph-database",
             "detail": "434 k lus · 8,7 k écrits · 496 k hors cache"
           },
           "usage_thinking": {
-            "value": "34.7 %",
+            "value": "34,7 %",
             "unit": "de la sortie",
             "color": "amber",
             "icon": "ph-brain",
@@ -9842,7 +9842,7 @@
                 "tours": 13,
                 "pic": "14/01 17:00",
                 "pic_tokens": "39,6 k",
-                "hors_plage": "26.4 %",
+                "hors_plage": "26,4 %",
                 "echecs": 4
               },
               {
@@ -9851,7 +9851,7 @@
                 "tours": 8,
                 "pic": "14/01 11:00",
                 "pic_tokens": "62,8 k",
-                "hors_plage": "55.0 %",
+                "hors_plage": "55,0 %",
                 "echecs": 3
               },
               {
@@ -9860,7 +9860,7 @@
                 "tours": 7,
                 "pic": "14/01 13:00",
                 "pic_tokens": "51,5 k",
-                "hors_plage": "47.9 %",
+                "hors_plage": "47,9 %",
                 "echecs": 1
               },
               {
@@ -9869,7 +9869,7 @@
                 "tours": 7,
                 "pic": "—",
                 "pic_tokens": "0",
-                "hors_plage": "31.1 %",
+                "hors_plage": "31,1 %",
                 "echecs": 2
               },
               {
@@ -9878,7 +9878,7 @@
                 "tours": 6,
                 "pic": "15/01 07:00",
                 "pic_tokens": "50,5 k",
-                "hors_plage": "64.8 %",
+                "hors_plage": "64,8 %",
                 "echecs": 2
               },
               {
@@ -9887,7 +9887,7 @@
                 "tours": 8,
                 "pic": "14/01 22:00",
                 "pic_tokens": "35,3 k",
-                "hors_plage": "58.1 %",
+                "hors_plage": "58,1 %",
                 "echecs": 4
               },
               {
@@ -9896,7 +9896,7 @@
                 "tours": 3,
                 "pic": "14/01 21:00",
                 "pic_tokens": "36,5 k",
-                "hors_plage": "74.3 %",
+                "hors_plage": "74,3 %",
                 "echecs": 1
               }
             ],
@@ -10844,21 +10844,21 @@
             "icon": "ph-hard-drives"
           },
           "kpi_disk": {
-            "value": "212.8",
-            "unit": "/ 233.7 Go",
+            "value": "212,8",
+            "unit": "/ 233,7 Go",
             "color": "red",
             "icon": "ph-hard-drive",
             "state": "danger"
           },
           "kpi_ram": {
-            "value": "11.7",
-            "unit": "/ 15.5 Go",
+            "value": "11,7",
+            "unit": "/ 15,5 Go",
             "color": "purple",
             "icon": "ph-memory",
             "state": null
           },
           "kpi_db_size": {
-            "value": "1.15",
+            "value": "1,15",
             "unit": "Go",
             "color": "cyan",
             "icon": "ph-database"
@@ -10876,7 +10876,7 @@
             "icon": "ph-clock-clockwise"
           },
           "system_load": {
-            "title": "Charge Système Live — 4c/8t @ 2.39 GHz · 15.5 Go RAM (10 min)",
+            "title": "Charge Système Live — 4c/8t @ 2,39 GHz · 15,5 Go RAM (10 min)",
             "host": {
               "cores_logical": 8,
               "cores_physical": 4,
@@ -11900,11 +11900,11 @@
             ]
           },
           "chat_lifecycle": {
-            "labels": ["02/01", "03/01", "07/01", "08/01", "09/01", "13/01", "14/01", "15/01", "16/12", "19/12", "25/12", "27/12", "30/12", "31/12"],
+            "labels": ["16/12", "19/12", "25/12", "27/12", "30/12", "31/12", "02/01", "03/01", "07/01", "08/01", "09/01", "13/01", "14/01", "15/01"],
             "datasets": [
               {
                 "label": "Créés",
-                "data": [1, 2, 0, 1, 4, 1, 8, 3, 1, 2, 0, 1, 1, 1],
+                "data": [1, 2, 0, 1, 1, 1, 1, 2, 0, 1, 4, 1, 8, 3],
                 "borderColor": "#10b981",
                 "backgroundColor": "rgba(16,185,129,0.1)",
                 "tension": 0.4,
@@ -11914,7 +11914,7 @@
               },
               {
                 "label": "Archivés",
-                "data": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+                "data": [0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
                 "borderColor": "#94a3b8",
                 "backgroundColor": "rgba(148,163,184,0.1)",
                 "tension": 0.4,
@@ -11942,7 +11942,7 @@
             "detail": "939 k entrée (cache 46 %) · 98,1 k sortie (réflexion 35 %)"
           },
           "usage_offhours": {
-            "value": "48.4 %",
+            "value": "48,4 %",
             "unit": "des tokens",
             "color": "violet",
             "icon": "ph-moon",
@@ -11956,21 +11956,21 @@
             "detail": "19,9 k tokens/tour · 221 itérations"
           },
           "usage_failure_rate": {
-            "value": "32.7 %",
+            "value": "32,7 %",
             "unit": "17/52 tours",
             "color": "rose",
             "icon": "ph-warning-circle",
             "state": "danger"
           },
           "usage_cache": {
-            "value": "46.2 %",
+            "value": "46,2 %",
             "unit": "de l'entrée relue du cache",
             "color": "cyan",
             "icon": "ph-database",
             "detail": "434 k lus · 8,7 k écrits · 496 k hors cache"
           },
           "usage_thinking": {
-            "value": "34.7 %",
+            "value": "34,7 %",
             "unit": "de la sortie",
             "color": "amber",
             "icon": "ph-brain",
@@ -12570,7 +12570,7 @@
                 "tours": 13,
                 "pic": "14/01 17:00",
                 "pic_tokens": "39,6 k",
-                "hors_plage": "26.4 %",
+                "hors_plage": "26,4 %",
                 "echecs": 4
               },
               {
@@ -12579,7 +12579,7 @@
                 "tours": 8,
                 "pic": "14/01 11:00",
                 "pic_tokens": "62,8 k",
-                "hors_plage": "55.0 %",
+                "hors_plage": "55,0 %",
                 "echecs": 3
               },
               {
@@ -12588,7 +12588,7 @@
                 "tours": 7,
                 "pic": "14/01 13:00",
                 "pic_tokens": "51,5 k",
-                "hors_plage": "47.9 %",
+                "hors_plage": "47,9 %",
                 "echecs": 1
               },
               {
@@ -12597,7 +12597,7 @@
                 "tours": 7,
                 "pic": "—",
                 "pic_tokens": "0",
-                "hors_plage": "31.1 %",
+                "hors_plage": "31,1 %",
                 "echecs": 2
               },
               {
@@ -12606,7 +12606,7 @@
                 "tours": 6,
                 "pic": "15/01 07:00",
                 "pic_tokens": "50,5 k",
-                "hors_plage": "64.8 %",
+                "hors_plage": "64,8 %",
                 "echecs": 2
               },
               {
@@ -12615,7 +12615,7 @@
                 "tours": 8,
                 "pic": "14/01 22:00",
                 "pic_tokens": "35,3 k",
-                "hors_plage": "58.1 %",
+                "hors_plage": "58,1 %",
                 "echecs": 4
               },
               {
@@ -12624,7 +12624,7 @@
                 "tours": 3,
                 "pic": "14/01 21:00",
                 "pic_tokens": "36,5 k",
-                "hors_plage": "74.3 %",
+                "hors_plage": "74,3 %",
                 "echecs": 1
               }
             ],
@@ -13578,21 +13578,21 @@
             "icon": "ph-hard-drives"
           },
           "kpi_disk": {
-            "value": "212.8",
-            "unit": "/ 233.7 Go",
+            "value": "212,8",
+            "unit": "/ 233,7 Go",
             "color": "red",
             "icon": "ph-hard-drive",
             "state": "danger"
           },
           "kpi_ram": {
-            "value": "11.7",
-            "unit": "/ 15.5 Go",
+            "value": "11,7",
+            "unit": "/ 15,5 Go",
             "color": "purple",
             "icon": "ph-memory",
             "state": null
           },
           "kpi_db_size": {
-            "value": "1.15",
+            "value": "1,15",
             "unit": "Go",
             "color": "cyan",
             "icon": "ph-database"
@@ -13610,7 +13610,7 @@
             "icon": "ph-clock-clockwise"
           },
           "system_load": {
-            "title": "Charge Système Live — 4c/8t @ 2.39 GHz · 15.5 Go RAM (10 min)",
+            "title": "Charge Système Live — 4c/8t @ 2,39 GHz · 15,5 Go RAM (10 min)",
             "host": {
               "cores_logical": 8,
               "cores_physical": 4,
@@ -14634,11 +14634,11 @@
             ]
           },
           "chat_lifecycle": {
-            "labels": ["02/01", "03/01", "07/01", "08/01", "09/01", "13/01", "14/01", "15/01", "16/12", "19/12", "25/12", "27/12", "30/12", "31/12"],
+            "labels": ["16/12", "19/12", "25/12", "27/12", "30/12", "31/12", "02/01", "03/01", "07/01", "08/01", "09/01", "13/01", "14/01", "15/01"],
             "datasets": [
               {
                 "label": "Créés",
-                "data": [1, 2, 0, 1, 4, 1, 8, 3, 1, 2, 0, 1, 1, 1],
+                "data": [1, 2, 0, 1, 1, 1, 1, 2, 0, 1, 4, 1, 8, 3],
                 "borderColor": "#10b981",
                 "backgroundColor": "rgba(16,185,129,0.1)",
                 "tension": 0.4,
@@ -14648,7 +14648,7 @@
               },
               {
                 "label": "Archivés",
-                "data": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+                "data": [0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
                 "borderColor": "#94a3b8",
                 "backgroundColor": "rgba(148,163,184,0.1)",
                 "tension": 0.4,
@@ -14676,7 +14676,7 @@
             "detail": "939 k entrée (cache 46 %) · 98,1 k sortie (réflexion 35 %)"
           },
           "usage_offhours": {
-            "value": "48.4 %",
+            "value": "48,4 %",
             "unit": "des tokens",
             "color": "violet",
             "icon": "ph-moon",
@@ -14690,21 +14690,21 @@
             "detail": "19,9 k tokens/tour · 221 itérations"
           },
           "usage_failure_rate": {
-            "value": "32.7 %",
+            "value": "32,7 %",
             "unit": "17/52 tours",
             "color": "rose",
             "icon": "ph-warning-circle",
             "state": "danger"
           },
           "usage_cache": {
-            "value": "46.2 %",
+            "value": "46,2 %",
             "unit": "de l'entrée relue du cache",
             "color": "cyan",
             "icon": "ph-database",
             "detail": "434 k lus · 8,7 k écrits · 496 k hors cache"
           },
           "usage_thinking": {
-            "value": "34.7 %",
+            "value": "34,7 %",
             "unit": "de la sortie",
             "color": "amber",
             "icon": "ph-brain",
@@ -15304,7 +15304,7 @@
                 "tours": 13,
                 "pic": "14/01 17:00",
                 "pic_tokens": "39,6 k",
-                "hors_plage": "26.4 %",
+                "hors_plage": "26,4 %",
                 "echecs": 4
               },
               {
@@ -15313,7 +15313,7 @@
                 "tours": 8,
                 "pic": "14/01 11:00",
                 "pic_tokens": "62,8 k",
-                "hors_plage": "55.0 %",
+                "hors_plage": "55,0 %",
                 "echecs": 3
               },
               {
@@ -15322,7 +15322,7 @@
                 "tours": 7,
                 "pic": "14/01 13:00",
                 "pic_tokens": "51,5 k",
-                "hors_plage": "47.9 %",
+                "hors_plage": "47,9 %",
                 "echecs": 1
               },
               {
@@ -15331,7 +15331,7 @@
                 "tours": 7,
                 "pic": "—",
                 "pic_tokens": "0",
-                "hors_plage": "31.1 %",
+                "hors_plage": "31,1 %",
                 "echecs": 2
               },
               {
@@ -15340,7 +15340,7 @@
                 "tours": 6,
                 "pic": "15/01 07:00",
                 "pic_tokens": "50,5 k",
-                "hors_plage": "64.8 %",
+                "hors_plage": "64,8 %",
                 "echecs": 2
               },
               {
@@ -15349,7 +15349,7 @@
                 "tours": 8,
                 "pic": "14/01 22:00",
                 "pic_tokens": "35,3 k",
-                "hors_plage": "58.1 %",
+                "hors_plage": "58,1 %",
                 "echecs": 4
               },
               {
@@ -15358,7 +15358,7 @@
                 "tours": 3,
                 "pic": "14/01 21:00",
                 "pic_tokens": "36,5 k",
-                "hors_plage": "74.3 %",
+                "hors_plage": "74,3 %",
                 "echecs": 1
               }
             ],
@@ -16312,21 +16312,21 @@
             "icon": "ph-hard-drives"
           },
           "kpi_disk": {
-            "value": "212.8",
-            "unit": "/ 233.7 Go",
+            "value": "212,8",
+            "unit": "/ 233,7 Go",
             "color": "red",
             "icon": "ph-hard-drive",
             "state": "danger"
           },
           "kpi_ram": {
-            "value": "11.7",
-            "unit": "/ 15.5 Go",
+            "value": "11,7",
+            "unit": "/ 15,5 Go",
             "color": "purple",
             "icon": "ph-memory",
             "state": null
           },
           "kpi_db_size": {
-            "value": "1.15",
+            "value": "1,15",
             "unit": "Go",
             "color": "cyan",
             "icon": "ph-database"
@@ -16344,7 +16344,7 @@
             "icon": "ph-clock-clockwise"
           },
           "system_load": {
-            "title": "Charge Système Live — 4c/8t @ 2.39 GHz · 15.5 Go RAM (10 min)",
+            "title": "Charge Système Live — 4c/8t @ 2,39 GHz · 15,5 Go RAM (10 min)",
             "host": {
               "cores_logical": 8,
               "cores_physical": 4,
@@ -17368,11 +17368,11 @@
             ]
           },
           "chat_lifecycle": {
-            "labels": ["02/01", "03/01", "07/01", "08/01", "09/01", "13/01", "14/01", "15/01", "16/12", "19/12", "25/12", "27/12", "30/12", "31/12"],
+            "labels": ["16/12", "19/12", "25/12", "27/12", "30/12", "31/12", "02/01", "03/01", "07/01", "08/01", "09/01", "13/01", "14/01", "15/01"],
             "datasets": [
               {
                 "label": "Créés",
-                "data": [1, 2, 0, 1, 4, 1, 8, 3, 1, 2, 0, 1, 1, 1],
+                "data": [1, 2, 0, 1, 1, 1, 1, 2, 0, 1, 4, 1, 8, 3],
                 "borderColor": "#10b981",
                 "backgroundColor": "rgba(16,185,129,0.1)",
                 "tension": 0.4,
@@ -17382,7 +17382,7 @@
               },
               {
                 "label": "Archivés",
-                "data": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+                "data": [0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
                 "borderColor": "#94a3b8",
                 "backgroundColor": "rgba(148,163,184,0.1)",
                 "tension": 0.4,
@@ -17410,7 +17410,7 @@
             "detail": "2,7 M entrée (cache 49 %) · 270 k sortie (réflexion 31 %)"
           },
           "usage_offhours": {
-            "value": "55.3 %",
+            "value": "55,3 %",
             "unit": "des tokens",
             "color": "violet",
             "icon": "ph-moon",
@@ -17424,21 +17424,21 @@
             "detail": "21,1 k tokens/tour · 594 itérations"
           },
           "usage_failure_rate": {
-            "value": "36.4 %",
+            "value": "36,4 %",
             "unit": "52/143 tours",
             "color": "rose",
             "icon": "ph-warning-circle",
             "state": "danger"
           },
           "usage_cache": {
-            "value": "48.7 %",
+            "value": "48,7 %",
             "unit": "de l'entrée relue du cache",
             "color": "cyan",
             "icon": "ph-database",
             "detail": "1,3 M lus · 23,5 k écrits · 1,4 M hors cache"
           },
           "usage_thinking": {
-            "value": "31.4 %",
+            "value": "31,4 %",
             "unit": "de la sortie",
             "color": "amber",
             "icon": "ph-brain",
@@ -17920,7 +17920,7 @@
                 "tours": 40,
                 "pic": "14/01",
                 "pic_tokens": "279 k",
-                "hors_plage": "56.7 %",
+                "hors_plage": "56,7 %",
                 "echecs": 11
               },
               {
@@ -17929,7 +17929,7 @@
                 "tours": 24,
                 "pic": "14/01",
                 "pic_tokens": "159 k",
-                "hors_plage": "59.0 %",
+                "hors_plage": "59,0 %",
                 "echecs": 10
               },
               {
@@ -17938,7 +17938,7 @@
                 "tours": 18,
                 "pic": "—",
                 "pic_tokens": "0",
-                "hors_plage": "53.5 %",
+                "hors_plage": "53,5 %",
                 "echecs": 7
               },
               {
@@ -17947,7 +17947,7 @@
                 "tours": 18,
                 "pic": "14/01",
                 "pic_tokens": "152 k",
-                "hors_plage": "51.9 %",
+                "hors_plage": "51,9 %",
                 "echecs": 8
               },
               {
@@ -17956,7 +17956,7 @@
                 "tours": 13,
                 "pic": "14/01",
                 "pic_tokens": "124 k",
-                "hors_plage": "43.8 %",
+                "hors_plage": "43,8 %",
                 "echecs": 2
               },
               {
@@ -17965,7 +17965,7 @@
                 "tours": 14,
                 "pic": "13/01",
                 "pic_tokens": "126 k",
-                "hors_plage": "50.7 %",
+                "hors_plage": "50,7 %",
                 "echecs": 8
               },
               {
@@ -17974,7 +17974,7 @@
                 "tours": 16,
                 "pic": "13/01",
                 "pic_tokens": "116 k",
-                "hors_plage": "70.8 %",
+                "hors_plage": "70,8 %",
                 "echecs": 6
               }
             ],
@@ -18954,21 +18954,21 @@
             "icon": "ph-hard-drives"
           },
           "kpi_disk": {
-            "value": "212.8",
-            "unit": "/ 233.7 Go",
+            "value": "212,8",
+            "unit": "/ 233,7 Go",
             "color": "red",
             "icon": "ph-hard-drive",
             "state": "danger"
           },
           "kpi_ram": {
-            "value": "11.7",
-            "unit": "/ 15.5 Go",
+            "value": "11,7",
+            "unit": "/ 15,5 Go",
             "color": "purple",
             "icon": "ph-memory",
             "state": null
           },
           "kpi_db_size": {
-            "value": "1.15",
+            "value": "1,15",
             "unit": "Go",
             "color": "cyan",
             "icon": "ph-database"
@@ -18986,7 +18986,7 @@
             "icon": "ph-clock-clockwise"
           },
           "system_load": {
-            "title": "Charge Système Live — 4c/8t @ 2.39 GHz · 15.5 Go RAM (10 min)",
+            "title": "Charge Système Live — 4c/8t @ 2,39 GHz · 15,5 Go RAM (10 min)",
             "host": {
               "cores_logical": 8,
               "cores_physical": 4,
@@ -20010,11 +20010,11 @@
             ]
           },
           "chat_lifecycle": {
-            "labels": ["02/01", "03/01", "07/01", "08/01", "09/01", "13/01", "14/01", "15/01", "16/12", "19/12", "25/12", "27/12", "30/12", "31/12"],
+            "labels": ["16/12", "19/12", "25/12", "27/12", "30/12", "31/12", "02/01", "03/01", "07/01", "08/01", "09/01", "13/01", "14/01", "15/01"],
             "datasets": [
               {
                 "label": "Créés",
-                "data": [1, 2, 0, 1, 4, 1, 8, 3, 1, 2, 0, 1, 1, 1],
+                "data": [1, 2, 0, 1, 1, 1, 1, 2, 0, 1, 4, 1, 8, 3],
                 "borderColor": "#10b981",
                 "backgroundColor": "rgba(16,185,129,0.1)",
                 "tension": 0.4,
@@ -20024,7 +20024,7 @@
               },
               {
                 "label": "Archivés",
-                "data": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+                "data": [0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
                 "borderColor": "#94a3b8",
                 "backgroundColor": "rgba(148,163,184,0.1)",
                 "tension": 0.4,
@@ -20052,7 +20052,7 @@
             "detail": "7 M entrée (cache 49 %) · 694 k sortie (réflexion 29 %)"
           },
           "usage_offhours": {
-            "value": "60.7 %",
+            "value": "60,7 %",
             "unit": "des tokens",
             "color": "violet",
             "icon": "ph-moon",
@@ -20066,21 +20066,21 @@
             "detail": "21,8 k tokens/tour · 1481 itérations"
           },
           "usage_failure_rate": {
-            "value": "36.5 %",
+            "value": "36,5 %",
             "unit": "129/353 tours",
             "color": "rose",
             "icon": "ph-warning-circle",
             "state": "danger"
           },
           "usage_cache": {
-            "value": "49.4 %",
+            "value": "49,4 %",
             "unit": "de l'entrée relue du cache",
             "color": "cyan",
             "icon": "ph-database",
             "detail": "3,5 M lus · 52,4 k écrits · 3,5 M hors cache"
           },
           "usage_thinking": {
-            "value": "29.3 %",
+            "value": "29,3 %",
             "unit": "de la sortie",
             "color": "amber",
             "icon": "ph-brain",
@@ -21220,7 +21220,7 @@
                 "tours": 83,
                 "pic": "14/01",
                 "pic_tokens": "279 k",
-                "hors_plage": "58.1 %",
+                "hors_plage": "58,1 %",
                 "echecs": 24
               },
               {
@@ -21229,7 +21229,7 @@
                 "tours": 70,
                 "pic": "14/01",
                 "pic_tokens": "159 k",
-                "hors_plage": "71.5 %",
+                "hors_plage": "71,5 %",
                 "echecs": 26
               },
               {
@@ -21238,7 +21238,7 @@
                 "tours": 44,
                 "pic": "—",
                 "pic_tokens": "0",
-                "hors_plage": "51.7 %",
+                "hors_plage": "51,7 %",
                 "echecs": 16
               },
               {
@@ -21247,7 +21247,7 @@
                 "tours": 44,
                 "pic": "13/01",
                 "pic_tokens": "126 k",
-                "hors_plage": "58.5 %",
+                "hors_plage": "58,5 %",
                 "echecs": 21
               },
               {
@@ -21256,7 +21256,7 @@
                 "tours": 42,
                 "pic": "14/01",
                 "pic_tokens": "152 k",
-                "hors_plage": "58.5 %",
+                "hors_plage": "58,5 %",
                 "echecs": 19
               },
               {
@@ -21265,7 +21265,7 @@
                 "tours": 41,
                 "pic": "13/01",
                 "pic_tokens": "116 k",
-                "hors_plage": "61.7 %",
+                "hors_plage": "61,7 %",
                 "echecs": 14
               },
               {
@@ -21274,7 +21274,7 @@
                 "tours": 29,
                 "pic": "14/01",
                 "pic_tokens": "124 k",
-                "hors_plage": "61.8 %",
+                "hors_plage": "61,8 %",
                 "echecs": 9
               }
             ],

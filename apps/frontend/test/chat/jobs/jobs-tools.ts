@@ -42,7 +42,6 @@ export function reponse(surcharges: Partial<ReponseJobs> = {}): ReponseJobs {
 }
 
 export const REVEIL: ResumeReveil = {
-  summary: "pytest terminé, code 1, 10 min 03 s",
   events: [
     {
       job_id: "j-3f2a1c9e",

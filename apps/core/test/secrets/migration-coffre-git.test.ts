@@ -174,7 +174,7 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
       aCompacter: ["git_connectors", "editor_routines"],
     });
     expect(r.infos).toEqual([
-      `migration ${NOM} : 4 jeton(s) git rangé(s) dans le coffre, 1 secret(s) de webhook chiffré(s)`,
+      `migration ${NOM}: 4 git token(s) moved to the vault, 1 webhook secret(s) encrypted`,
     ]);
     const lignes = await connecteurs(t);
     expect(lignes.map((c) => [c.token_enc, c.token_scheme])).toEqual([
@@ -269,7 +269,7 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
     );
     const r = await initDb(t.base, MAIN);
     expect(r).toMatchObject({ appliquees: [NOM], echec: null });
-    expect(r.avertissements.join("\n")).toContain(`compte(s) git ${refuse} : jeton refusé par le coffre`);
+    expect(r.avertissements.join("\n")).toContain(`git account(s) ${refuse}: token refused by the vault`);
     expect(r.avertissements.join("\n")).not.toContain("ghp_R");
     expect((await connecteurs(t)).find((c) => c.id === refuse)).toMatchObject({
       secret_id: null,
@@ -288,7 +288,7 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
     configurerCoffre({ systeme: join(dossier, "absente.key"), repli: join(dossier, ".vault.key") });
     const refus = await initDb(t.base, MAIN);
     expect(refus.echec?.name).toBe(NOM);
-    expect(refus.echec?.message).toMatch(/clé du coffre indisponible.*secrets existent/u);
+    expect(refus.echec?.message).toMatch(/vault key unavailable.*secrets exist/u);
     expect(existsSync(join(dossier, ".vault.key"))).toBe(false);
     expect((await connecteurs(t)).map((c) => c.token_enc)).toEqual(["ghp_A", "ghp_B", "tea", "ghp_C", ""]);
     await t.base.run("DELETE FROM vault_secrets");
@@ -303,7 +303,7 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
     const r = await initDb(t.base, MAIN);
     expect(r.appliquees).toEqual([]);
     expect(r.echec?.name).toBe(NOM);
-    expect(r.echec?.message).toMatch(/clé du coffre indisponible/u);
+    expect(r.echec?.message).toMatch(/vault key unavailable/u);
     expect(await tamponnee(t)).toBe(false);
     expect((await connecteurs(t)).map((c) => c.token_enc)).toEqual(["ghp_A", "ghp_B", "tea", "ghp_C", ""]);
     expect(

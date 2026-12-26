@@ -13,8 +13,7 @@ type Row = [unknown, unknown];
 type Cols = [unknown, unknown[]];
 
 const SLOTS_HINT =
-  "/slots non accessible — en mode router, vérifie que le modèle par défaut est chargeable, et que " +
-  "llama-server n'a pas été lancé avec --no-slots.";
+  "/slots not reachable: in router mode, check that the default model can be loaded and that llama-server was not started with --no-slots.";
 
 // prettier-ignore
 const NCTX_COUNT_FORMS: Cols[] = [

@@ -110,7 +110,7 @@ describe("client MCP réseau : gardé par défaut", () => {
     const admin = await personalToConfig(perso(`${srv.base}/mcp`), { confiance: true });
     for (const cfg of [
       await personalToConfig(perso(`${srv.base}/mcp`)),
-      { name: "sans type", url: `${srv.base}/sse` },
+      { name: "no type", url: `${srv.base}/sse` },
       { name: "streamable", type: "streamable-http", url: `${srv.base}/mcp` },
       { ...admin },
     ]) {

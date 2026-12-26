@@ -171,9 +171,9 @@ describe("skin CSS checks", () => {
       return e.message;
     }
   };
-  const BEHAVIOR = "skin.css : behavior interdit.";
+  const BEHAVIOR = "skin.css: behavior not allowed.";
   const URL_REFUSED = (arg: string): string =>
-    `skin.css : url() refusée (${JSON.stringify(arg)}) — seules assets/<image> et data:image/(png|jpeg|webp|gif) sont admises.`;
+    `skin.css: url() refused (${JSON.stringify(arg)}): only assets/<image> and data:image/(png|jpeg|webp|gif) are allowed.`;
 
   it("`behavior` then the character before its colon", () => {
     expect(rows((c) => check(`.a{behavior${c}:x}`))).toEqual([

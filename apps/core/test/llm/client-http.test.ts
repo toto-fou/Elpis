@@ -463,9 +463,9 @@ describe("TLS hors ligne : jamais de CA implicite", () => {
       expect(m.client.autoritesTls({ SSL_CERT_DIR: liste })).toEqual([CA_TEST]); // relue : pas de second avertissement
       expect(m.client.autoritesTls({ SSL_CERT_DIR: dossier })).toEqual([CA_TEST]);
       expect(ecrits.join("")).toContain(
-        `SSL_CERT_DIR=${liste} : liste de dossiers lue pour le moteur d'inférence`,
+        `SSL_CERT_DIR=${liste}: list of folders read for the inference engine`,
       );
-      expect(ecrits.filter((e) => e.includes("liste de dossiers"))).toHaveLength(1);
+      expect(ecrits.filter((e) => e.includes("list of folders"))).toHaveLength(1);
     } finally {
       espion.mockRestore();
     }

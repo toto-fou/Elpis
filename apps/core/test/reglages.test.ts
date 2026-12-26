@@ -350,7 +350,7 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
     });
     expect([r.statusCode, r.json()]).toEqual([
       503,
-      { detail: "Clé du coffre indisponible : secret MCP non enregistré (voir ./elpis doctor)." },
+      { detail: "Vault key unavailable: MCP secret not saved (see ./elpis doctor)." },
     ]);
     expect((await requete(1, "GET")).json<Dict>()["dark_mode"]).toBe(false);
     expect(await t.base.all("SELECT id FROM vault_secrets")).toEqual([]);
@@ -366,7 +366,9 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
     installerCrochetJournal((niveau, message) => lignes.push(`${niveau} ${message}`));
     try {
       expect((await requete(2, "GET")).json<Dict>()["assistant_name"]).toBe("Elpis");
-      expect(lignes.join("\n")).toContain("settings_json corrompu pour uid=2");
+      expect(lignes.join("\n")).toContain(
+        "ERROR [comptes] [users] settings_json corrupted for uid=2: back to the defaults; the next save will overwrite the row",
+      );
       expect((await requete(2, "PUT", { system_prompt: "Ana" })).json()).toEqual({ ok: true });
       expect(await t.base.valeurs("SELECT settings_json FROM users WHERE id=2")).toEqual([
         ['{"system_prompt":"Ana"}'],
@@ -382,7 +384,7 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
       cache,
       JSON.stringify({
         descriptors: {
-          fs: { name: "fs", label: "Fichiers", icon: "", color: "", hidden: false, tools: [] },
+          fs: { name: "fs", label: "Files", icon: "", color: "", hidden: false, tools: [] },
           git: { name: "git", label: "", icon: "", color: "", hidden: true, tools: [] },
         },
         tool_to_category: {},
@@ -403,7 +405,7 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
       });
       const familles = r.json<{ policy: { families: { name: string; label: string }[] } }>().policy.families;
       expect(familles.slice(0, 3)).toEqual([
-        { name: "fs", label: "Fichiers" },
+        { name: "fs", label: "Files" },
         { name: "shell", label: "shell" },
         { name: "git", label: "git" },
       ]);
@@ -500,7 +502,7 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
     });
     expect([r.statusCode, r.json()]).toEqual([
       403,
-      { detail: "Modification de serveur MCP réservée aux administrateurs." },
+      { detail: "Only administrators can change an MCP server." },
     ]);
   });
 

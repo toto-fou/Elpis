@@ -11,7 +11,6 @@ import {
   octets,
   rendreEvenement,
   rendreLot,
-  resumeFr,
   resumeReveil,
 } from "../../src/jobs/rendu";
 import type { EvenementARendre } from "../../src/jobs/rendu";
@@ -41,7 +40,6 @@ describe("rendu des événements de jobs", () => {
     expect(t).toContain(
       `log_tail (1 of 18342 lines; full log /work/.bg/job-j-3f2a1c9e.log, 2.3 MB; ${CADRE_DONNEE}):\nF`,
     );
-    expect(resumeFr([e])).toBe("pytest terminé, code 1, 10 min 03 s");
     const signal = evenement({ exit_code: 137, signal: "SIGKILL" });
     expect(rendreEvenement(signal, 3072)).toContain('exit_code="137" signal="SIGKILL"');
   });
@@ -58,7 +56,6 @@ describe("rendu des événements de jobs", () => {
     expect(t.split("\n")[0]).toBe(
       '<job_event id="j-3f2a1c9e" label="pytest" trigger="timeout" spec="timeout:600" state="running" still_running="true">',
     );
-    expect(resumeFr([e])).toBe("pytest : toujours en cours après 600 s");
   });
 
   it("JB-11 : profondeur de chaîne portée par l'en-tête de réveil (limite annoncée) et par l'événement d'un job lancé par un réveil", () => {
@@ -201,7 +198,6 @@ describe("rendu des événements de jobs", () => {
     });
     expect(lot).toContain("x".repeat(6000));
     expect(lot).toMatch(/\+\d events: call shell_job status\n<job_event id="j-00000001"/u);
-    expect(resumeFr([finTache])).toBe("verify — tests : sous-agent terminé");
   });
 
   it("charges illisibles refusées, champs inconnus retirés, `by` borné", () => {
@@ -224,14 +220,7 @@ describe("rendu des événements de jobs", () => {
       "2.0 KB",
       "2.3 MB",
     ]);
-    const evts = ["exit", "port", "lost", "max_runtime"].map((trigger) =>
-      evenement({ trigger, spec: trigger === "port" ? "port:8000" : trigger, state: "exited" }),
-    );
-    expect(resumeFr(evts)).toBe(
-      "pytest terminé, code 0 ; pytest : port 8000 en écoute ; pytest : perdu (conteneur arrêté) ; +1 autre(s)",
-    );
-    expect(resumeReveil(evts.slice(0, 1), 2)).toEqual({
-      summary: "pytest terminé, code 0",
+    expect(resumeReveil([evenement({ trigger: "exit", spec: "exit", state: "exited" })], 2)).toEqual({
       events: [
         {
           job_id: "j-3f2a1c9e",

@@ -486,8 +486,10 @@ describe("manifest of an imported skin read back from disk", () => {
   });
 
   it("darkBase is checked after the other fields", () => {
-    expect(() => normalizeManifest({ ...BASE, darkBase: "x", brand: [] })).toThrow("brand : objet");
-    expect(() => normalizeManifest({ ...BASE, darkBase: "x" })).toThrow("darkBase : booléen attendu.");
+    expect(() => normalizeManifest({ ...BASE, darkBase: "x", brand: [] })).toThrow(
+      "brand: object {name} expected.",
+    );
+    expect(() => normalizeManifest({ ...BASE, darkBase: "x" })).toThrow("darkBase: boolean expected.");
   });
 
   it("not an object, not JSON, or too big: not listed", () => {
@@ -539,7 +541,7 @@ describe("writing the state into config.json", () => {
   it("disabling the default is refused and writes nothing", async () => {
     writeConfig({ enabled: { kiki: "weird" }, default: "kiki" });
     const before = readFileSync(config.CONFIG_JSON_PATH, "utf-8");
-    await expect(setState({ kiki: false })).rejects.toThrow("Le skin par défaut ne peut pas être désactivé.");
+    await expect(setState({ kiki: false })).rejects.toThrow("The default skin cannot be turned off.");
     expect(readFileSync(config.CONFIG_JSON_PATH, "utf-8")).toBe(before);
   });
 

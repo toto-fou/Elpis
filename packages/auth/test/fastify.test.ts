@@ -223,7 +223,7 @@ describe.each(MOTEURS)("session et gardes (%s)", (moteur) => {
     const c = await connecter(1);
     const autre = { cookie: c, origin: "http://autre:3000", host: "localhost:80" };
     expect((await app.inject({ method: "POST", url: "/ecrire", headers: autre })).json()).toEqual({
-      detail: "Requête cross-site refusée.",
+      detail: "Cross-site request refused.",
     });
     expect(
       (

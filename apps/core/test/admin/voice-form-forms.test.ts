@@ -16,7 +16,7 @@ describe("voice form fields: form -> outcome", () => {
     expect(stt({ model: "  m  " })["model"]).toBe("m");
     expect(stt({ model: null })["model"]).toBe(saved.stt.model);
     expect(stt({})["model"]).toBe(saved.stt.model);
-    expect(() => stt({ model: 5 })).toThrow("stt.model doit être du texte");
+    expect(() => stt({ model: 5 })).toThrow("stt.model must be text");
     expect(stt({ endpoint_url: " http://h/ " })["endpoint_url"]).toBe("http://h");
   });
 

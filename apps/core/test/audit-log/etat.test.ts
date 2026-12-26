@@ -25,6 +25,7 @@ vi.mock("node:child_process", async (importOriginal) => {
 });
 
 import { alertsOf, securityLogState, forgetSecurityLogState } from "../../src/audit-log/state";
+import { inLanguage } from "../../src/language";
 import type { AuditLogState } from "../../src/audit-log/state";
 import { echantillonsDuProcess } from "../../src/observability/echantillonneur";
 import { arreterSuiviBoucle, latenceBoucle, suivreBoucle } from "../../src/observability/boucle";
@@ -202,13 +203,24 @@ describe("cache de l'état", () => {
     forgetSecurityLogState();
     const avant = appelsHorloge.n;
     const [a, b] = await Promise.all([securityLogState(), securityLogState()]);
-    expect(a).toBe(b);
+    expect(a.forwarding).toBe(b.forwarding);
     const apres = appelsHorloge.n;
     expect(apres - avant).toBeLessThanOrEqual(1);
     forgetSecurityLogState();
     const c = await securityLogState();
-    expect(c).not.toBe(a);
+    expect(c.forwarding).not.toBe(a.forwarding);
     expect(appelsHorloge.n).toBe(apres);
+    forgetSecurityLogState();
+  });
+
+  it("one measured state, its alerts in the language of who asks", async () => {
+    forgetSecurityLogState();
+    const [french, english] = await Promise.all(
+      ["fr", "en"].map((code) => inLanguage(code, () => securityLogState())),
+    );
+    expect(english?.forwarding).toBe(french?.forwarding);
+    expect(english?.alerts.map((a) => a.id)).toEqual(french?.alerts.map((a) => a.id));
+    expect(english?.alerts.map((a) => a.title)).not.toEqual(french?.alerts.map((a) => a.title));
     forgetSecurityLogState();
   });
 
@@ -235,8 +247,8 @@ describe("cache de l'état", () => {
     forgetSecurityLogState();
     const ancien = await enVol;
     const frais = await securityLogState();
-    expect(frais).not.toBe(ancien);
-    expect(await securityLogState()).toBe(frais);
+    expect(frais.forwarding).not.toBe(ancien.forwarding);
+    expect((await securityLogState()).forwarding).toBe(frais.forwarding);
     forgetSecurityLogState();
   });
 });

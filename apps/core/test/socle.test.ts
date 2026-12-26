@@ -83,7 +83,7 @@ describe("montage selon le process", () => {
   });
 
   it("refuse une route dont la garde manque", async () => {
-    await expect(appTest({ familles: [famille] })).rejects.toThrow(/garde « session » absente/);
+    await expect(appTest({ familles: [famille] })).rejects.toThrow(/guard "session" missing/);
   });
 
   it("la garde s'exécute avant la route", async () => {
@@ -142,7 +142,7 @@ describe("corps propre à une route", () => {
       app.inject({ method: "POST", url, headers: { "content-type": "application/json" }, payload });
     expect((await poster("/api/borne", '"0123456789"')).json()).toEqual({ octets: 12 });
     const trop = await poster("/api/borne", '"0123456789abcdef"');
-    expect([trop.statusCode, trop.json()]).toEqual([413, { detail: "Corps trop volumineux." }]);
+    expect([trop.statusCode, trop.json()]).toEqual([413, { detail: "Body too large." }]);
     const garde = await poster("/api/garde", '"0123456789"');
     expect([garde.statusCode, avant]).toEqual([401, ["/api/garde"]]);
     expect((await poster("/api/ignore", '{"a": 1}')).json()).toEqual({ octets: 0 });
@@ -248,6 +248,6 @@ describe("journal et écoute", () => {
     expect(adresseEcoute("", "admin")).toEqual({ hote: "127.0.0.1", port: 8002 });
     expect(adresseEcoute("0.0.0.0:9001", "main")).toEqual({ hote: "0.0.0.0", port: 9001 });
     expect(adresseEcoute("[::1]:8001", "main")).toEqual({ hote: "::1", port: 8001 });
-    expect(() => adresseEcoute("x:99999", "main")).toThrow(/BIND invalide/);
+    expect(() => adresseEcoute("x:99999", "main")).toThrow(/BIND is invalid/);
   });
 });

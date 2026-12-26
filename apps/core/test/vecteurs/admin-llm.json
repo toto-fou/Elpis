@@ -836,27 +836,27 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"provider_type invalide (anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic)\"}",
+   "corps": "{\"detail\":\"invalid provider_type (anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic)\"}",
    "entetes": {}
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"base_url requise (ex. http://llm.example.lan:8000/v1)\"}",
+   "corps": "{\"detail\":\"base_url required (e.g. http://llm.example.lan:8000/v1)\"}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"api_key\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"api_key\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
@@ -896,17 +896,17 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"cid\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"cid\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Connecteur introuvable ou rien à modifier\"}",
+   "corps": "{\"detail\":\"Connector not found or nothing to change\"}",
    "entetes": {}
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Connecteur introuvable ou rien à modifier\"}",
+   "corps": "{\"detail\":\"Connector not found or nothing to change\"}",
    "entetes": {}
   },
   {
@@ -916,22 +916,22 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"enabled\"],\"msg\":\"type invalide (booléen attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"enabled\"],\"msg\":\"invalid type (boolean expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"api_key\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"api_key\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
@@ -941,7 +941,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Connecteur introuvable ou rien à modifier\"}",
+   "corps": "{\"detail\":\"Connector not found or nothing to change\"}",
    "entetes": {}
   },
   {
@@ -966,12 +966,12 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Connecteur introuvable\"}",
+   "corps": "{\"detail\":\"Connector not found\"}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"cid\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"cid\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
@@ -986,12 +986,12 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Connecteur introuvable\"}",
+   "corps": "{\"detail\":\"Connector not found\"}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"cid\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"cid\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
@@ -1011,27 +1011,27 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"allowed\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"allowed\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"allowed\"],\"msg\":\"champ requis\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"allowed\"],\"msg\":\"field required\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"allowed\",1],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"allowed\",1],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
@@ -1092,32 +1092,32 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"champ requis\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"field required\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"mode\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"mode\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"mode\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"mode\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"mode\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"mode\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
@@ -1184,12 +1184,12 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"query\",\"limit\"],\"msg\":\"hors bornes\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"query\",\"limit\"],\"msg\":\"out of bounds\",\"input\":null}]}",
    "entetes": {}
   },
   {
@@ -1208,7 +1208,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"query\",\"user_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"invalid type (integer expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"query\",\"user_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
    "entetes": {}
   },
   {
@@ -1267,7 +1267,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"échange introuvable\"}",
+   "corps": "{\"detail\":\"exchange not found\"}",
    "entetes": {}
   },
   {
@@ -1282,7 +1282,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"path\",\"call_id\"],\"msg\":\"hors bornes\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"path\",\"call_id\"],\"msg\":\"out of bounds\",\"input\":null}]}",
    "entetes": {}
   },
   {

@@ -149,7 +149,7 @@ try {
   };
   v.ok("console: video engine accepted", (await test(videos.url)).ok === true);
   const refused = await test(images.url);
-  v.ok("console: an image engine is refused", refused.ok === false && /video model/.test(refused.error), JSON.stringify(refused));
+  v.ok("console: an image engine is refused", refused.ok === false && /modèle vidéo/.test(refused.error), JSON.stringify(refused));
 } finally {
   await browser.close();
   await core.arreter();

@@ -53,7 +53,7 @@ describe("contrats REST : base de données de la console (core réel)", () => {
     await core.appeler("POST", "/api/admin/database/save", { cookie, corps: { backend: "mysql" } });
     await core.appeler("POST", "/api/admin/database/migrate", { cookie, corps: { backend: "sqlite" } });
     expect(await core.appeler("POST", "/api/admin/database/sqlite", { cookie })).toEqual({
-      detail: "Déjà sur SQLite",
+      detail: "Already on SQLite",
     });
   });
 

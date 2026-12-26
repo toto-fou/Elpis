@@ -61,8 +61,8 @@ afterEach(async () => {
 
 describe("secrets of the remote backup", () => {
   it("a password holding a line break is refused with its French sentence, nothing written", () => {
-    expect(() => storeRsyncPassword("a\nb")).toThrow("Le mot de passe ne peut pas contenir de saut de ligne");
-    expect(() => storeRsyncPassword("a\rb")).toThrow("Le mot de passe ne peut pas contenir de saut de ligne");
+    expect(() => storeRsyncPassword("a\nb")).toThrow("The password cannot contain a line break");
+    expect(() => storeRsyncPassword("a\rb")).toThrow("The password cannot contain a line break");
     expect(readdirSync(join(root, "user_db")).filter((n) => n.startsWith(".backup_rsync"))).toEqual([]);
   });
 

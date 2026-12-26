@@ -52,7 +52,7 @@ describe("staged waits", () => {
     fakeClock();
     for (let i = 0; i < 3; i++) {
       const [met, , detail] = await checkExpect("u", "vm-free", { kind: "element", query: "X" }, 1500);
-      expect([met, detail]).toEqual([false, "element «X»"]);
+      expect([met, detail]).toEqual([false, 'element "X"']);
     }
     expect(calls.filter((l) => l === "observe")).toHaveLength(3);
     expect(await waitStable("u", "vm-free", { timeoutMs: 5000 })).toBe(800);
@@ -60,7 +60,7 @@ describe("staged waits", () => {
 
   it("primitives not installed: an explicit error", async () => {
     await expect(checkExpect("u", "vm-x", { kind: "element", query: "X" }, 1500)).rejects.toThrow(
-      /primitives du bureau non installées/,
+      /desktop primitives not installed/,
     );
   });
 });

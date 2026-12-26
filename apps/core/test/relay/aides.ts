@@ -114,7 +114,7 @@ export class FauxToolhost {
     });
     if (vue.identite === null) {
       reponse.writeHead(401, { "content-type": "application/json", "www-authenticate": "Bearer" });
-      reponse.end(JSON.stringify({ detail: "enveloppe d'identité absente ou invalide" }));
+      reponse.end(JSON.stringify({ detail: "identity envelope missing or invalid" }));
       return;
     }
     const chemin = (requete.url ?? "").split("?")[0] ?? "";

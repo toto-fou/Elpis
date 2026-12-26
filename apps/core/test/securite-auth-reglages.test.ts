@@ -256,7 +256,7 @@ describe("connexion d'entreprise : réglages, secrets, droits (SQLite)", () => {
             {
               type: "invalid_type",
               loc: ["body", "secret"],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
@@ -325,7 +325,7 @@ describe("connexion d'entreprise : réglages, secrets, droits (SQLite)", () => {
         appeler(admin, "POST", "/api/admin/auth/providers/sso/enable", chef);
       const motif = async (): Promise<string> => (await activer()).json<{ detail: string }>().detail;
       cfg.ecrire({ auth: { public_url: "", providers: [f] } });
-      expect(await motif()).toMatch(/adresse publique/u);
+      expect(await motif()).toMatch(/public https address/u);
       cfg.ecrire({ auth: { public_url: URL_PUBLIQUE, providers: [f] } });
       cookieSecure = false;
       expect(await motif()).toMatch(/https/u);
@@ -335,9 +335,9 @@ describe("connexion d'entreprise : réglages, secrets, droits (SQLite)", () => {
       await t.base.run("UPDATE users SET suspended_at=0 WHERE id=?", [chef]);
       expect([adminLocal.statusCode, adminLocal.json<{ detail: string }>().detail]).toEqual([
         409,
-        expect.stringMatching(/administrateur/u),
+        expect.stringMatching(/administrator/u),
       ]);
-      expect(await motif()).toMatch(/groupe/u);
+      expect(await motif()).toMatch(/group/u);
       const avecGroupe = validerFournisseur(oidcValide({ required_groups: ["cn=elpis"] }));
       cfg.ecrire({ auth: { public_url: URL_PUBLIQUE, providers: [avecGroupe] } });
       await t.base.run("DELETE FROM vault_secrets WHERE name='auth-sso'");
@@ -345,7 +345,7 @@ describe("connexion d'entreprise : réglages, secrets, droits (SQLite)", () => {
       await appeler(admin, "PUT", "/api/admin/auth/providers/sso/secret", chef, {
         secret: MOT_DE_PASSE_SERVICE,
       });
-      expect(await motif()).toMatch(/test réussi/u);
+      expect(await motif()).toMatch(/successful test/u);
       await enregistrerTestReussi(t.base, avecGroupe, URL_PUBLIQUE);
       const ok = await activer();
       expect(ok.statusCode, ok.body).toBe(200);

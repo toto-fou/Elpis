@@ -81,7 +81,7 @@ describe("fetchRelayedBytes", () => {
     expect(await fetchRelayedBytes(1, "/api/playwright/screenshot/x.png", { journal })).toBeNull();
     banc.manifeste({ main: { url: "http://127.0.0.1:1", token: JETON } });
     expect(await fetchRelayedBytes(1, "/api/playwright/screenshot/x.png", { journal })).toBeNull();
-    expect(lignes.some((l) => l.includes("actif /api/playwright/screenshot/x.png"))).toBe(true);
+    expect(lignes.some((l) => l.includes("asset /api/playwright/screenshot/x.png"))).toBe(true);
   });
 });
 
@@ -159,7 +159,7 @@ describe("pushSkillsMirror", () => {
       expect(await pushSkillsMirror(1, join(dossier, "absent"), { journal })).toBe(false);
       banc.manifeste({ vm: { url: "http://127.0.0.2:1", token: JETON } });
       expect(await pushSkillsMirror(1, dossier, { journal })).toBe(false);
-      expect(lignes.some((l) => l.includes("miroir des skills non poussé (vm)"))).toBe(true);
+      expect(lignes.some((l) => l.includes("skills mirror not pushed (vm)"))).toBe(true);
     } finally {
       await distant.arreter();
     }
@@ -218,7 +218,7 @@ describe("ouvrirSessionHistorique", () => {
         res.end(corps);
       });
       expect(await ouvrirSessionHistorique(1, { journal })).toBeNull();
-      expect(lignes.some((l) => l.includes("session d'historique non ouverte"))).toBe(true);
+      expect(lignes.some((l) => l.includes("history session not opened"))).toBe(true);
     }
     hote.jeton = "autre-jeton";
     expect(await ouvrirSessionHistorique(1, { journal })).toBeNull();
@@ -243,7 +243,7 @@ describe("ouvrirSessionHistorique", () => {
     banc.manifeste({});
     lignes.length = 0;
     expect(await ouvrirSessionHistorique(1, { journal })).toBeNull();
-    expect(lignes.join("\n")).toContain("aucun hôte d'outils déclaré");
+    expect(lignes.join("\n")).toContain("no tool host declared");
   });
 
   it("placement by_user : la résolution de l'hôte au login enregistre l'affectation", async () => {

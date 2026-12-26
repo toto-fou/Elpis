@@ -196,7 +196,7 @@ function mask(v: unknown): unknown {
         out[k] = "<new>";
       else if (k === "duration_sec") out[k] = "<duration>";
       else if (k === "name" && typeof x === "string" && /^Snapshot \d\d\/\d\d\/\d{4} \d\d:\d\d$/u.test(x))
-        out[k] = "<default name>";
+        out[k] = "";
       else out[k] = mask(x);
     }
     return out;

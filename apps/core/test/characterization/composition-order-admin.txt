@@ -7,19 +7,19 @@ installerPrimitivesBureau
 installerAncres
 installerComptesBureau
 abort listener: abort
-startup: sessions de navigateur des sous-agents du process précédent modes=main background
+startup: browser sessions of subagents of the previous process modes=main background
 brancherPurgeRevocations
-startup: découvertes des fournisseurs SSO background
+startup: SSO provider discovery background
 stop: desktop agent connections
 abort listener: abort
-stop: journal commun
+stop: shared log
 abort listener: abort
-startup: canal interne main → admin modes=admin background
+startup: internal channel main → admin modes=admin background
 brancherMoteurMetriques
-startup: moniteur système modes=admin
-startup: échantillonneur du process
+startup: system monitor modes=admin
+startup: process sampler
 abort listener: abort
-stop: moteur des métriques
+stop: metrics engine
 installerPublicationNotifications
 setLogHistory
 brancherLlm
@@ -33,8 +33,8 @@ wireMcpTools
 wireToolInvalidation
 installerClientVoix
 abort listener: abort
-stop: accès au /work des comptes
-startup: détection des capacités llama background
-startup: sonde du moteur d'inférence modes=main background
-startup: entretien quotidien modes=main background
-startup: sauvegarde distante modes=main background
+stop: accounts' /work access
+startup: llama capabilities detection background
+startup: inference engine probe modes=main background
+startup: daily maintenance modes=main background
+startup: remote backup modes=main background

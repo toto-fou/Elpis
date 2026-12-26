@@ -61,7 +61,7 @@ describe("précédence du secret de session", () => {
   it("un secret propre à l'opérateur, même court, est gardé (avec un avertissement)", () => {
     const { secret, erreurs } = demarrer(dossier(), {}, { app: { session_secret: "court-mais-a-moi" } });
     expect(secret).toBe("court-mais-a-moi");
-    expect(erreurs).toContain("SESSION_SECRET FAIBLE/PAR DÉFAUT (source=config.json, len=16)");
+    expect(erreurs).toContain("SESSION_SECRET WEAK/DEFAULT (source=config.json, len=16)");
   });
 });
 
@@ -83,7 +83,7 @@ describe("fichier .session_secret", () => {
     const { secret, erreurs } = demarrer(base);
     expect(secret).toBe(FORT);
     expect(statSync(fichierSecret(base)).mode & 0o777).toBe(0o600);
-    expect(erreurs).toContain("était en 664 (lisible hors propriétaire) — remis en 0600");
+    expect(erreurs).toContain("was in 664 (readable by others than its owner): set back to 0600");
   });
 
   it("un fichier trop court (< 40 caractères) est remplacé", () => {
@@ -100,8 +100,8 @@ describe("fichier .session_secret", () => {
     writeFileSync(fichier, "x");
     const { secret, erreurs } = demarrer(path.join(fichier, "sous"));
     expect(secret).toMatch(/^EPHEMERAL_[0-9a-f]{32}$/);
-    expect(erreurs).toContain("Impossible de créer");
-    expect(erreurs).toContain("[CRITICAL] Elpis SESSION_SECRET est ÉPHÉMÈRE");
+    expect(erreurs).toContain("could not be created to keep SESSION_SECRET");
+    expect(erreurs).toContain("[CRITICAL] Elpis SESSION_SECRET is EPHEMERAL");
   });
 
   it("plusieurs process qui démarrent ensemble partagent le même secret", async () => {
@@ -136,8 +136,8 @@ describe("avertissement de secret faible", () => {
   it("source env : texte de Python, longueur en points de code après strip", () => {
     const { secret, erreurs } = demarrer(dossier(), { APP_SESSION_SECRET: " court " });
     expect(secret).toBe(" court ");
-    expect(erreurs).toContain("[CRITICAL] Elpis SESSION_SECRET FAIBLE/PAR DÉFAUT (source=env, len=5)");
-    expect(erreurs).toContain("cookies de session FORGEABLES");
+    expect(erreurs).toContain("[CRITICAL] Elpis SESSION_SECRET WEAK/DEFAULT (source=env, len=5)");
+    expect(erreurs).toContain("cookies can be FORGED");
   });
 
   it("une valeur d'exemple passée par l'env est utilisée mais signalée", () => {

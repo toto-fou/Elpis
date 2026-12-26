@@ -261,7 +261,7 @@ describe("prise et rendu", () => {
     const tenant = new VerrouFichier(p);
     await tenant.acquerir();
     const t0 = performance.now();
-    await expect(new VerrouFichier(p, { delaiMs: 0 }).acquerir()).rejects.toThrow(/occupé depuis 0\.0 s/);
+    await expect(new VerrouFichier(p, { delaiMs: 0 }).acquerir()).rejects.toThrow(/busy for 0\.0 s/);
     expect(performance.now() - t0).toBeLessThan(200);
     setTimeout(() => void tenant.rendre(), 300);
     const attendant = new VerrouFichier(p);
@@ -275,7 +275,7 @@ describe("prise et rendu", () => {
   it("non réentrant ; double rendu sans effet", async () => {
     const v = new VerrouFichier(p);
     await v.acquerir();
-    await expect(v.essayer()).rejects.toThrow(/déjà tenu/);
+    await expect(v.essayer()).rejects.toThrow(/already held/);
     expect(await new VerrouFichier(p).essayer()).toBe(false);
     await v.rendre();
     await v.rendre();
@@ -310,7 +310,7 @@ describe("péremption", () => {
     expect(contenu(p)["pid"]).toBe(process.pid);
     await v.rendre();
     expect(restes(dossier)).toEqual([]);
-    expect(messages.some((m) => m.startsWith("INFO") && m.includes("périmé repris : pid"))).toBe(true);
+    expect(messages.some((m) => m.startsWith("INFO") && /stale lock .* taken over: pid/u.test(m))).toBe(true);
   });
 
   it("PID mort d'un autre hôte : jugé par l'âge seul", async () => {
@@ -480,7 +480,7 @@ describe("reprise et rendu sous R.lock.reprise", () => {
     const octetsSecond = readFileSync(p);
     await premier.rendre();
     expect(readFileSync(p).equals(octetsSecond)).toBe(true);
-    expect(messages.some((m) => m.includes("repris par un autre processus"))).toBe(true);
+    expect(messages.some((m) => m.includes("taken over by another process"))).toBe(true);
     await second.rendre();
     expect(existsSync(p)).toBe(false);
     expect(restes(dossier)).toEqual([]);
@@ -561,7 +561,7 @@ describe("reprise et rendu sous R.lock.reprise", () => {
     const tenue = vi.spyOn(Reprise.prototype, "tenue").mockImplementation(jamaisTenue);
     await v.rendre();
     expect(readFileSync(p).equals(octets)).toBe(true);
-    expect(messages.some((m) => m.includes("reprise cassée"))).toBe(true);
+    expect(messages.some((m) => m.includes("takeover broken"))).toBe(true);
     poser(p, { pid: pidMort() });
     await new VerrouFichier(p).reprendre((await lireVerrou(p)) as EtatFichier, "essai");
     expect(existsSync(p)).toBe(true);
@@ -580,7 +580,7 @@ describe("reprise et rendu sous R.lock.reprise", () => {
     await v.rendre();
     expect(v.tenu).toBe(false);
     expect(existsSync(p)).toBe(true);
-    expect(messages.some((m) => m.includes("non rendu"))).toBe(true);
+    expect(messages.some((m) => m.includes("not released"))).toBe(true);
     entrer.mockRestore();
     await avecVerrou(p, { delaiMs: 0 }, async () => undefined);
     expect(existsSync(p)).toBe(false);
@@ -724,7 +724,7 @@ describe("reprise et rendu sous R.lock.reprise", () => {
     });
     expect(contenu(chemin)["proc"]).toBe("tiers");
     expect(restes(dossier)).toEqual([path.basename(chemin)]);
-    expect(messages.some((m) => m.includes("non remise"))).toBe(true);
+    expect(messages.some((m) => m.includes("not put back"))).toBe(true);
   });
 });
 
@@ -783,7 +783,7 @@ describe("attente et annulation", () => {
     reglerPourCeTest({ attenteSignaleeMs: 50 });
     poser(p, { pid: process.ppid, proc: "toolhost" });
     await expect(new VerrouFichier(p, { delaiMs: 500 }).acquerir()).rejects.toBeInstanceOf(VerrouOccupe);
-    const attentes = messages.filter((m) => m.includes("attendu depuis"));
+    const attentes = messages.filter((m) => m.includes("waiting for"));
     expect(attentes).toHaveLength(1);
     expect(attentes[0]).toContain("toolhost");
     expect(attentes[0]).toContain(String(process.ppid));
@@ -814,7 +814,7 @@ describe("battement", () => {
     await dormir(600);
     await avecVerrou(p, { delaiMs: 0, peremptionMs: 300 }, async () => undefined);
     await w.rendre();
-    expect(messages.some((m) => m.includes("repris par un autre processus"))).toBe(true);
+    expect(messages.some((m) => m.includes("taken over by another process"))).toBe(true);
   });
 
   it("bat même quand la boucle principale est bloquée (fil dédié)", async () => {
@@ -841,7 +841,7 @@ describe("battement", () => {
         VerrouOccupe,
       );
       await v.rendre();
-      expect(messages.filter((m) => m.includes("battement en échec"))).toHaveLength(1);
+      expect(messages.filter((m) => m.includes("heartbeat failed"))).toHaveLength(1);
     },
   );
 
@@ -856,7 +856,7 @@ describe("battement", () => {
     await v.rendre();
     expect(statSync(p, { bigint: true }).mtimeNs).toBe(mtime);
     expect(contenu(p)["pid"]).toBe(process.ppid);
-    expect(messages.some((m) => m.includes("repris par un autre processus"))).toBe(true);
+    expect(messages.some((m) => m.includes("taken over by another process"))).toBe(true);
   });
 });
 
@@ -892,7 +892,7 @@ describe("prise synchrone (code synchrone d'initialisation)", () => {
     await v.acquerir();
     expect(() => avecVerrouSync(p, { delaiMs: 0 }, () => 1)).toThrow(VerrouOccupe);
     await v.rendre();
-    expect(() => new VerrouFichier(p, { battement: true }).acquerirSync()).toThrow(/battement/);
+    expect(() => new VerrouFichier(p, { battement: true }).acquerirSync()).toThrow(/heartbeat/);
     expect(existsSync(p)).toBe(false);
   });
 });

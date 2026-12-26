@@ -1215,7 +1215,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"refresh\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"refresh\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
    "cache": null,
    "sondes": 0
   },
@@ -1315,7 +1315,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"since_ts\"],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"since_ts\"],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
    "cache": null,
    "sondes": 0
   },

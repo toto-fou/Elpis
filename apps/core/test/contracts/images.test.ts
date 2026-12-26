@@ -126,7 +126,7 @@ describe("contrats REST : images (core réel)", () => {
       text: "Bonjour",
       duration_ms: 1200,
     });
-    const ecarte = { text: "", rejected: "trop court" };
+    const ecarte = { text: "", rejected: "too_short" };
     expect(schemaReponseTranscription.parse(ecarte)).toEqual(ecarte);
   });
 

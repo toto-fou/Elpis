@@ -142,7 +142,7 @@ describe("memory routes on files they cannot read or remove", () => {
       JSON.stringify({
         ok: false,
         removed: ["USER.md"],
-        errors: [".audit.jsonl: suppression impossible", ".journal.jsonl: suppression impossible"],
+        errors: [".audit.jsonl: removal failed", ".journal.jsonl: removal failed"],
       }),
     ]);
   });

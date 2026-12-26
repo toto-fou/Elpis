@@ -197,15 +197,15 @@ describe("Anthropic: history messages", () => {
       convert([{ role: "tool", ...fields }], false),
     ]);
     expect(table(rows)).toMatchInlineSnapshot(`
-      "name text → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil read]\\nok"}]}]]
-      name empty → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil ]\\nok"}]}]]
-      name null → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil ]\\nok"}]}]]
-      no name → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil ]\\nok"}]}]]
+      "name text → ["",[{"role":"user","content":[{"type":"text","text":"[tool result read]\\nok"}]}]]
+      name empty → ["",[{"role":"user","content":[{"type":"text","text":"[tool result ]\\nok"}]}]]
+      name null → ["",[{"role":"user","content":[{"type":"text","text":"[tool result ]\\nok"}]}]]
+      no name → ["",[{"role":"user","content":[{"type":"text","text":"[tool result ]\\nok"}]}]]
       content blank → ["",[]]
-      content object → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil n]\\n{\\"a\\":1}"}]}]]
-      content null → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil n]\\nnull"}]}]]
-      content absent → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil n]\\nnull"}]}]]
-      content list → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil n]\\n[1]"}]}]]"
+      content object → ["",[{"role":"user","content":[{"type":"text","text":"[tool result n]\\n{\\"a\\":1}"}]}]]
+      content null → ["",[{"role":"user","content":[{"type":"text","text":"[tool result n]\\nnull"}]}]]
+      content absent → ["",[{"role":"user","content":[{"type":"text","text":"[tool result n]\\nnull"}]}]]
+      content list → ["",[{"role":"user","content":[{"type":"text","text":"[tool result n]\\n[1]"}]}]]"
     `);
   });
 
@@ -239,35 +239,35 @@ describe("Anthropic: history messages", () => {
     ]);
     expect(table(rows)).toMatchInlineSnapshot(`
       "one call, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"read","input":{"a":1}}]}]]
-      one call, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"a\\":1}"}]}]]
+      one call, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] {\\"a\\":1}"}]}]]
       arguments blank, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"read","input":{}}]}]]
-      arguments blank, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {}"}]}]]
+      arguments blank, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] {}"}]}]]
       arguments not JSON, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"read","input":{"_raw":"{a"}}]}]]
-      arguments not JSON, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"_raw\\":\\"{a\\"}"}]}]]
+      arguments not JSON, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] {\\"_raw\\":\\"{a\\"}"}]}]]
       arguments JSON list, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"read","input":{}}]}]]
-      arguments JSON list, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] [1]"}]}]]
+      arguments JSON list, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] [1]"}]}]]
       arguments object, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"read","input":{"a":1}}]}]]
-      arguments object, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"a\\":1}"}]}]]
+      arguments object, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] {\\"a\\":1}"}]}]]
       arguments 5, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"read","input":{}}]}]]
-      arguments 5, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] 5"}]}]]
+      arguments 5, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] 5"}]}]]
       arguments null, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"read","input":{}}]}]]
-      arguments null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] null"}]}]]
+      arguments null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] null"}]}]]
       arguments absent, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"read","input":{}}]}]]
-      arguments absent, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] null"}]}]]
+      arguments absent, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] null"}]}]]
       name empty, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"","input":{}}]}]]
-      name empty, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil ] {}"}]}]]
+      name empty, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call ] {}"}]}]]
       name null, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"","input":{}}]}]]
-      name null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil ] {}"}]}]]
+      name null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call ] {}"}]}]]
       function null, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"","input":{}}]}]]
-      function null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil ] null"}]}]]
+      function null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call ] null"}]}]]
       id integer, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":3,"name":"read","input":{"a":1}}]}]]
-      id integer, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"a\\":1}"}]}]]
+      id integer, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] {\\"a\\":1}"}]}]]
       id 0, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"","name":"read","input":{"a":1}}]}]]
-      id 0, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"a\\":1}"}]}]]
+      id 0, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] {\\"a\\":1}"}]}]]
       id empty, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"","name":"read","input":{"a":1}}]}]]
-      id empty, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"a\\":1}"}]}]]
+      id empty, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] {\\"a\\":1}"}]}]]
       id 1.5, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"","name":"read","input":{"a":1}}]}]]
-      id 1.5, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"a\\":1}"}]}]]
+      id 1.5, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[tool call read] {\\"a\\":1}"}]}]]
       call text, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
       call text, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
       call null, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
@@ -327,7 +327,7 @@ describe("Anthropic: history messages", () => {
       "thinking, calls → ["",[{"role":"assistant","content":[{"type":"thinking","thinking":"t","signature":"s"},{"type":"tool_use","id":"c1","name":"f","input":{}}]}]]
       thinking, no calls → ["",[{"role":"assistant","content":[{"type":"text","text":"a"}]}]]
       thinking, calls [], tools → ["",[{"role":"assistant","content":[{"type":"text","text":"a"}]}]]
-      thinking, calls, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"[appel d'outil f] {}"}]}]]
+      thinking, calls, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"[tool call f] {}"}]}]]
       thinking not a list → ["",[{"role":"assistant","content":[{"type":"tool_use","id":"c1","name":"f","input":{}}]}]]"
     `);
   });
@@ -569,20 +569,20 @@ describe("connector fields of the console and of accounts", () => {
     expect(table(rows)).toMatchInlineSnapshot(`
       "context_window 12 → {"context_window":12}
       context_window 0 → {"context_window":null}
-      context_window -1 → throws context_window hors bornes (0-10000000)
-      context_window 10000001 → throws context_window hors bornes (0-10000000)
+      context_window -1 → throws context_window out of bounds (0-10000000)
+      context_window 10000001 → throws context_window out of bounds (0-10000000)
       context_window null → {"context_window":null}
       context_window '' → {"context_window":null}
-      context_window '  ' → throws context_window doit \\u{ea}tre un entier
+      context_window '  ' → throws context_window must be an integer
       context_window '12' → {"context_window":12}
       context_window ' 12 ' → {"context_window":12}
       context_window '+12' → {"context_window":12}
       context_window '-0' → {"context_window":null}
-      context_window '1_0' → throws context_window doit \\u{ea}tre un entier
-      context_window '１２' (fullwidth) → throws context_window doit \\u{ea}tre un entier
+      context_window '1_0' → throws context_window must be an integer
+      context_window '１２' (fullwidth) → throws context_window must be an integer
       context_window '12' with U+00A0 around → {"context_window":12}
-      context_window '12' with U+FEFF before → throws context_window doit \\u{ea}tre un entier
-      context_window '99999999999999999999' → throws context_window hors bornes (0-10000000)
+      context_window '12' with U+FEFF before → throws context_window must be an integer
+      context_window '99999999999999999999' → throws context_window out of bounds (0-10000000)
       context_window 12.0 (number) → {"context_window":12}
       absent → {}"
     `);
@@ -618,7 +618,7 @@ describe("connector fields of the console and of accounts", () => {
       ["clean cut", outcome(() => nettoyer("abcdef", 3))],
     ];
     expect(table(rows)).toMatchInlineSnapshot(`
-      "unknown type → throws provider_type invalide (anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic)
+      "unknown type → throws invalid provider_type (anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic)
       type with blanks → {"provider_type":"openai","wire":"openai","base_url":"https://api.openai.com/v1","label":"OpenAI (GPT)","default_model":"","models_json":""}
       admin generic, texts and limits → {"provider_type":"generic","wire":"openai","base_url":"http://h/v1","label":"OpenAI-compatible (custom)","default_model":"m","models_json":"","context_window":4096}
       clean text → "a b"

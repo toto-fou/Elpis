@@ -36,7 +36,7 @@ beforeEach(async () => {
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('alice', 's', 'h', 0, 0)",
   );
-  await upsertChat(t.base, 1, "c1", "Nouveau chat", [], 100);
+  await upsertChat(t.base, 1, "c1", "", [], 100);
 });
 
 afterEach(async () => {

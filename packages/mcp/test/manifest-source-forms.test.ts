@@ -24,7 +24,7 @@ const OK_SERVER = {
   "elpis-fs": { url: "http://127.0.0.1:8765/mcp/fs", "x-elpis": { role: "toolhost", families: ["fs"] } },
 };
 const HOST_GROUPS = new Set(["hosts", "host token", "host url", "placement"]);
-const NO_TOOLHOST_WARNING = "aucune entrée role=toolhost";
+const NO_TOOLHOST_WARNING = "no role=toolhost entry";
 
 function makeRoot(files: Record<string, string>): string {
   const root = mkdtempSync(path.join(tmpdir(), "elpis-char-mcp-"));
@@ -130,32 +130,32 @@ export const FILE_ROWS = [
     "servers key",
     "both keys",
     { mcpServers: { a: { url: "u" } }, servers: { b: { url: "u" } } },
-    { servers: ["a"], errors: ["(racine) : mcpServers and servers are both present, servers is ignored"] },
+    { servers: ["a"], errors: ["(root): mcpServers and servers are both present, servers is ignored"] },
   ),
   r("servers key", "servers only", { servers: { b: { url: "u" } } }, ["b"]),
   r(
     "servers key",
     "mcpServers empty and servers filled",
     { mcpServers: {}, servers: { b: { url: "u" } } },
-    { servers: [], errors: ["(racine) : mcpServers and servers are both present, servers is ignored"] },
+    { servers: [], errors: ["(root): mcpServers and servers are both present, servers is ignored"] },
   ),
   r(
     "servers key",
     "neither",
     { version: 1 },
-    { servers: [], errors: ["clé racine absente : mcpServers (ou servers)"] },
+    { servers: [], errors: ["root key missing: mcpServers (or servers)"] },
   ),
   r(
     "servers key",
     "mcpServers a list",
     { mcpServers: [{ url: "u" }] },
-    { servers: [], errors: ["mcpServers doit être un objet nom → serveur"] },
+    { servers: [], errors: ["mcpServers must be an object name → server"] },
   ),
   r(
     "servers key",
     "mcpServers text",
     { mcpServers: "x" },
-    { servers: [], errors: ["mcpServers doit être un objet nom → serveur"] },
+    { servers: [], errors: ["mcpServers must be an object name → server"] },
   ),
   r(
     "servers key",
@@ -164,8 +164,8 @@ export const FILE_ROWS = [
     {
       servers: [],
       errors: [
-        "mcpServers doit être un objet nom → serveur",
-        "(racine) : mcpServers and servers are both present, servers is ignored",
+        "mcpServers must be an object name → server",
+        "(root): mcpServers and servers are both present, servers is ignored",
       ],
     },
   ),
@@ -204,9 +204,9 @@ export const FILE_ROWS = [
     {
       servers: ["b"],
       warnings: [
-        "a : entrée ignorée (pas un objet)",
-        "c : entrée ignorée (pas un objet)",
-        "d : serveur réseau sans url — ignoré",
+        "a: entry ignored (not an object)",
+        "c: entry ignored (not an object)",
+        "d: network server without url: ignored",
       ],
     },
   ),
@@ -216,7 +216,7 @@ export const FILE_ROWS = [
     { mcpServers: { a: { url: "u", args: 5 }, b: { url: "u" } } },
     {
       servers: ["b"],
-      warnings: ["a : entry skipped — a/args : Invalid input: expected array, received number"],
+      warnings: ["a: entry skipped — a/args: Invalid input: expected array, received number"],
     },
   ),
   r(
@@ -507,10 +507,10 @@ export const REGISTRY_ROWS = [
       synthesized: [],
       warnings: [
         "deprecated",
-        "mcp.local_servers/a : ignored (not an object)",
-        "mcp.local_servers/b : ignored (not an object)",
-        "mcp.local_servers/c : ignored (not an object)",
-        "mcp.local_servers/d : ignored (not an object)",
+        "mcp.local_servers/a: ignored (not an object)",
+        "mcp.local_servers/b: ignored (not an object)",
+        "mcp.local_servers/c: ignored (not an object)",
+        "mcp.local_servers/d: ignored (not an object)",
       ],
     },
   ),
@@ -519,7 +519,7 @@ export const REGISTRY_ROWS = [
     { a: { transport: "sse", builtin: true } },
     {
       synthesized: [],
-      warnings: ["deprecated", "a : unknown key ignored (builtin)", "a : serveur réseau sans url — ignoré"],
+      warnings: ["deprecated", "a: unknown key ignored (builtin)", "a: network server without url: ignored"],
     },
   ),
   r(
@@ -589,7 +589,7 @@ describe("manifest file: version, server keys, names, hosts, placement", () => {
     const text = JSON.stringify({ mcpServers: { a: { url: "u", headers: { A: "${file:missing.txt}" } } } });
     const out = loadManifest(text);
     expect(out).toMatchObject({ servers: ["a"] });
-    expect((out as Loaded).warnings).toContain("fichier illisible : missing.txt");
+    expect((out as Loaded).warnings).toContain("unreadable file: missing.txt");
   });
 });
 
@@ -645,7 +645,7 @@ describe("deprecated registry mcp.local_servers", () => {
             ...(Object.keys(e.headers).length > 0 ? { headers: e.headers } : {}),
           }));
         const warnings = m.warnings
-          .filter((w) => !w.startsWith("sans mcp.json"))
+          .filter((w) => !w.startsWith("without mcp.json"))
           .map((w) => (w.startsWith("config.json") ? "deprecated" : w));
         expect({ synthesized, warnings }, label).toEqual(expected);
       } finally {

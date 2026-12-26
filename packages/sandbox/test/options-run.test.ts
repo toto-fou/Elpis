@@ -70,10 +70,10 @@ describe("options simples : forme rendue --option=valeur", () => {
   });
 
   it("valeur manquante ou suivie d'une autre option : refusée, l'option suivante est jugée à part", () => {
-    expect(refus("--shm-size")).toEqual(["--shm-size (valeur manquante)"]);
+    expect(refus("--shm-size")).toEqual(["--shm-size (missing value)"]);
     const r = allowedRunArgs(["--shm-size", "--hostname=b"]);
     expect(r.allowed).toEqual(["--hostname=b"]);
-    expect(r.refused).toEqual(["--shm-size (valeur manquante)"]);
+    expect(r.refused).toEqual(["--shm-size (missing value)"]);
   });
 
   it.each([
@@ -101,7 +101,7 @@ describe("options simples : forme rendue --option=valeur", () => {
     const r = allowedRunArgs([option]);
     expect(r.allowed).toEqual([]);
     expect(r.refused).toHaveLength(1);
-    expect(r.refused[0]).toContain("option non permise");
+    expect(r.refused[0]).toContain("option not allowed");
   });
 
   it("--cap-add refusé sous toutes ses formes", () => {
@@ -136,7 +136,7 @@ describe("--ulimit : fichiers, pile et mémoire verrouillée seulement", () => {
   ])("%s refusé", (valeur) => {
     const r = allowedRunArgs(["--ulimit", valeur]);
     expect(r.allowed).toEqual([]);
-    expect(r.refused).toEqual([`--ulimit ${valeur} (limite non permise (nofile, stack ou memlock))`]);
+    expect(r.refused).toEqual([`--ulimit ${valeur} (limit not allowed (nofile, stack or memlock))`]);
   });
 });
 
@@ -172,7 +172,7 @@ describe("variables d'environnement", () => {
     for (const variante of [nom, nom.toLowerCase(), nom[0] + nom.slice(1).toLowerCase()]) {
       const r = allowedRunArgs(["--env", `${variante}=valeur-secrete-42`]);
       expect(r.allowed, variante).toEqual([]);
-      expect(r.refused, variante).toEqual([`--env ${variante} (variable réservée ou mal formée)`]);
+      expect(r.refused, variante).toEqual([`--env ${variante} (reserved or malformed variable)`]);
       expect(JSON.stringify(r)).not.toContain("valeur-secrete-42");
     }
   });
@@ -201,7 +201,7 @@ describe("étiquettes", () => {
         const r = allowedRunArgs(args);
         expect(r.allowed, v).toEqual([]);
         expect(r.refused, v).toHaveLength(1);
-        expect(r.refused[0]).toContain("étiquette réservée");
+        expect(r.refused[0]).toContain("reserved label");
       }
     }
   });
@@ -248,7 +248,7 @@ describe("montages : lecture seule sur /mnt/<nom>, jugés sur leur forme, sans t
       expect(r.refused, args.join(" ")).toHaveLength(1);
     }
     expect(refus("--volume", "/data/partage:/mnt/x:rw")).toEqual([
-      "--volume /data/partage:/mnt/x:rw (montage en lecture seule seulement)",
+      "--volume /data/partage:/mnt/x:rw (read-only mount only)",
     ]);
   });
 
@@ -330,7 +330,7 @@ describe("montages : lecture seule sur /mnt/<nom>, jugés sur leur forme, sans t
       expect(r.allowed, s).toEqual([]);
       expect(r.refused, s).toHaveLength(1);
     }
-    expect(refus("--volume", "/data/a=b:/mnt/x:ro")[0]).toContain("lettres, chiffres");
+    expect(refus("--volume", "/data/a=b:/mnt/x:ro")[0]).toContain("letters, digits");
   });
 
   it("racine, dossiers système, dossiers temporaires ou des comptes, et dossiers qui en contiennent un : refusés", () => {
@@ -389,15 +389,15 @@ describe("limites de taille et de nombre", () => {
     expect(long.length).toBeGreaterThan(200);
     const r = allowedRunArgs([long]);
     expect(r.allowed).toEqual([]);
-    expect(r.refused).toEqual(["--hostname (argument invalide : une ligne, 200 caractères au plus)"]);
+    expect(r.refused).toEqual(["--hostname (invalid argument: one line, 200 characters at most)"]);
     expect(allowedRunArgs([`--env=SECRET=${"s".repeat(200)}`]).refused).toEqual([
-      "--env (argument invalide : une ligne, 200 caractères au plus)",
+      "--env (invalid argument: one line, 200 characters at most)",
     ]);
     for (const a of ["--hostname=a\nb", "--hostname=a\rb", "--hostname=a\0b"]) {
       const s = allowedRunArgs([a]);
       expect(s.allowed, JSON.stringify(a)).toEqual([]);
       expect(s.refused, JSON.stringify(a)).toHaveLength(1);
-      expect(s.refused[0]).toContain("argument invalide");
+      expect(s.refused[0]).toContain("invalid argument");
     }
     expect(garde(`--hostname=${"a".repeat(189)}`)).toHaveLength(1);
   });
@@ -406,7 +406,7 @@ describe("limites de taille et de nombre", () => {
     const r = allowedRunArgs(["--shm-size", "x".repeat(201)]);
     expect(r.allowed).toEqual([]);
     expect(r.refused).toHaveLength(2);
-    expect(r.refused[0]).toBe("--shm-size (valeur manquante)");
+    expect(r.refused[0]).toBe("--shm-size (missing value)");
   });
 
   it("32 options au plus : la 33e est refusée", () => {
@@ -414,7 +414,7 @@ describe("limites de taille et de nombre", () => {
     const r = allowedRunArgs(trente_trois);
     expect(r.allowed).toHaveLength(32);
     expect(r.refused).toHaveLength(1);
-    expect(r.refused[0]).toContain("trop d'options (32 au plus)");
+    expect(r.refused[0]).toContain("too many options (32 at most)");
     expect(allowedRunArgs(trente_trois.slice(0, 32)).refused).toEqual([]);
   });
 
@@ -430,7 +430,7 @@ describe("limites de taille et de nombre", () => {
 
   it("un refus est tronqué à 80 caractères avant le motif", () => {
     const r = allowedRunArgs([`--privileged=${"x".repeat(150)}`]);
-    expect(r.refused).toEqual([`--privileged ${"x".repeat(67)} (option non permise)`]);
+    expect(r.refused).toEqual([`--privileged ${"x".repeat(67)} (option not allowed)`]);
   });
 });
 
@@ -445,8 +445,8 @@ describe("lecture de config.json et docker run", () => {
     );
     expect(cfg.extra_run_args).toEqual(["--shm-size=1g", "--hostname=b"]);
     expect(avis).toEqual([
-      "executors.extra_run_args : --privileged (option non permise) ignoré",
-      "executors.extra_run_args : --env LD_PRELOAD (variable réservée ou mal formée) ignoré",
+      "executors.extra_run_args: --privileged (option not allowed) ignored",
+      "executors.extra_run_args: --env LD_PRELOAD (reserved or malformed variable) ignored",
     ]);
     expect(JSON.stringify(avis)).not.toContain("/x.so");
   });

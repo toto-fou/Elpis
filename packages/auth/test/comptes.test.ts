@@ -115,7 +115,7 @@ describe.each(MOTEURS)("comptes (%s)", (moteur) => {
     async (nom) => {
       const e = await validerNomUtilisateur(t.base, nom).catch((x: unknown) => x);
       expect(e).toBeInstanceOf(ErreurNomUtilisateur);
-      expect((e as Error).message).toBe("username réservé : choisissez un autre nom.");
+      expect((e as Error).message).toBe("reserved username: choose another name.");
     },
   );
 
@@ -135,7 +135,7 @@ describe.each(MOTEURS)("comptes (%s)", (moteur) => {
       expect(await getUserSettings(t.base, uid, (m) => avis.push(m))).toEqual(c.reglages);
     }
     expect(avis).toHaveLength(1);
-    expect(avis[0]).toMatch(/^\[users\] settings_json corrompu pour uid=\d+ — retour aux défauts/u);
+    expect(avis[0]).toMatch(/^\[users\] settings_json corrupted for uid=\d+: back to the defaults/u);
   });
 
   it("deeply nested settings are read; one deeper than JSON.stringify writes is refused loudly and left as stored; an integer of 4,301 digits reads as Infinity, written back null", async () => {

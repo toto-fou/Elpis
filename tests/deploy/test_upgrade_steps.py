@@ -26,22 +26,22 @@ STUBS = TALONS + """
 git() { echo "GIT $*" >&2; case "$*" in *"rev-parse"*) if [ -f "$ROOT/pulled" ]; then echo new; else echo old; fi ;; *pull*) [ -z "${NEW_CODE:-}" ] || touch "$ROOT/pulled" ;; esac; }
 python3() { case "$*" in *venv*) echo "PYTHON3 $*" ;; *) command python3 "$@" ;; esac; }
 ensure_sandbox_image() { return "${IMAGE_RC:-0}"; }
-migrer_mcp() { :; }
+migrate_mcp() { :; }
 systemd_installed() { return 0; }
 wait_port() { return 0; }
 node_ok() { return 0; }
 load_runtime() { DATA_DIR="${DATA_IN:-$ROOT}"; }
-relancer_unites() { echo "RESTART"; }
+restart_units() { echo "RESTART"; }
 sudo() { echo "SUDO $*"; case "$*" in *"service install"*) return "${SERVICE_RC:-0}" ;; true) return "${SUDO_RC:-0}" ;; esac; }
-prerequis_os_connu() { return "${OS_RC:-0}"; }
-apt_installer() { echo "APT $*"; [ "${APT_RC:-0}" != 0 ] || MISSING=""; return "${APT_RC:-0}"; }
+prerequisite_os_known() { return "${OS_RC:-0}"; }
+apt_install() { echo "APT $*"; [ "${APT_RC:-0}" != 0 ] || MISSING=""; return "${APT_RC:-0}"; }
 apt_from_package() { echo "FONTS $1"; MISSING="${AFTER_FONTS:-}"; }
-prerequis_manquants() { echo "GROUPS $*" >&2; [ -z "${MISSING:-}" ] || echo "$MISSING"; }
-prerequis_commande() { echo "apt install $*"; }
-core_cmd() { echo "à jour"; }
+prerequisite_missing() { echo "GROUPS $*" >&2; [ -z "${MISSING:-}" ] || echo "$MISSING"; }
+prerequisite_command() { echo "apt install $*"; }
+core_cmd() { echo "up to date"; }
 cmd_doctor() { :; }
-mode_installe() { echo "${MODE:-separes}"; }
-operateur_separe() { [ "$(mode_installe)" = separes ]; }
+installed_mode() { echo "${MODE:-separes}"; }
+separate_operator() { [ "$(installed_mode)" = separes ]; }
 exec() { echo "EXEC from=${ELPIS_UPGRADE_FROM:-} $*"; exit 0; }
 PY="$ROOT/py"
 """
@@ -64,19 +64,19 @@ def test_yes_installs_the_packages_and_writes_the_old_units_again(depot):
     r = _upgrade(depot, "--no-backup --yes", MISSING="fonts-symbola")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "APT fonts-symbola" in r.stdout and f"SUDO {depot}/elpis service install" in r.stdout
-    assert "RESTART" not in r.stdout and "non installés" not in r.stderr
+    assert "RESTART" not in r.stdout and "not installed" not in r.stderr
 
 
 def test_without_a_terminal_nothing_is_done_and_the_commands_are_shown(depot):
     r = _upgrade(depot, "--no-backup", MISSING="fonts-symbola")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "APT" not in r.stdout and f"SUDO {depot}/elpis service install" not in r.stdout and "RESTART" in r.stdout
-    assert "apt install fonts-symbola" in r.stdout and "sudo ./elpis service install" in r.stdout and "Non fait" in r.stderr
+    assert "apt install fonts-symbola" in r.stdout and "sudo ./elpis service install" in r.stdout and "Not done" in r.stderr
 
 
 def test_nothing_is_asked_when_nothing_is_missing(depot):
     r = _upgrade(depot, "--no-backup", DATA_IN="/var/lib/elpis")
-    assert r.returncode == 0 and "À faire par root" not in r.stdout and "RESTART" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "To be done by root" not in r.stdout and "RESTART" in r.stdout, r.stdout + r.stderr
 
 
 @pytest.mark.parametrize("env", [{"MODE": "unique", "DATA_IN": "/var/lib/elpis"}, {"DATA_IN": ""}])
@@ -86,16 +86,16 @@ def test_older_units_are_written_again_unless_the_folder_is_closed(depot, env):
     assert "RESTART" not in r.stdout and "APT" not in r.stdout
     depot.chmod(0o700)
     r = _upgrade(depot, "--no-backup --yes", **env)
-    assert r.returncode == 0 and "À faire par root" not in r.stdout and "RESTART" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "To be done by root" not in r.stdout and "RESTART" in r.stdout, r.stdout + r.stderr
 
 
 def test_a_failed_step_is_reported_and_elpis_restarts(depot):
     r = _upgrade(depot, "--no-backup --yes", MISSING="fonts-symbola", APT_RC="1", SERVICE_RC="1")
     assert r.returncode == 0 and "RESTART" in r.stdout, r.stdout + r.stderr
-    assert "Paquets système non installés" in r.stderr and "Services non réinstallés" in r.stderr
+    assert "System packages not installed" in r.stderr and "Services not reinstalled" in r.stderr
 
 
-@pytest.mark.parametrize("env,groups", [({}, "socle polices construction-hote"), ({"OS_RC": "1"}, "socle")])
+@pytest.mark.parametrize("env,groups", [({}, "base fonts host-build"), ({"OS_RC": "1"}, "base")])
 def test_packages_looked_at_never_include_docker(depot, env, groups):
     r = _upgrade(depot, "--no-backup", **env)
     assert [x for x in r.stderr.splitlines() if x.startswith("GROUPS")] == [f"GROUPS {groups}"], r.stderr
@@ -113,7 +113,7 @@ def test_the_new_script_neither_backs_up_nor_pulls_nor_hands_over_again(depot):
 
 def test_without_administrator_rights_nothing_starts(depot):
     r = _upgrade(depot, "--yes", SUDO_RC="1")
-    assert r.returncode == 1 and "lancez cette commande en root (su -)" in r.stderr, r.stdout + r.stderr
+    assert r.returncode == 1 and "run this command as root (su -)" in r.stderr, r.stdout + r.stderr
     assert "GIT" not in r.stderr and r.stdout.splitlines() == ["SUDO true"]
 
 
@@ -140,7 +140,7 @@ printf '{fake}' > "$ROOT/elpis"
 
 def test_offline_needs_an_unpacked_package(depot, tmp_path, unpacked):
     r = _upgrade(depot, f"--no-backup --offline {tmp_path}")
-    assert r.returncode == 1 and "upgrade.sh absent" in r.stderr
+    assert r.returncode == 1 and "upgrade.sh missing" in r.stderr
     r = _upgrade(depot, f"--no-backup --yes --offline {unpacked}")
     assert f"bash {unpacked}/upgrade.sh --dir {depot} --no-backup --yes" in r.stdout, r.stdout + r.stderr
     r = _upgrade(depot, "--offline package", f"OLDPWD={tmp_path}")
@@ -151,7 +151,7 @@ def test_offline_the_package_replaces_the_network(depot, unpacked):
     r = _upgrade(depot, f"--yes --offline {unpacked}", ELPIS_UPGRADE_FROM="old", MISSING="fonts-symbola", PIP_RC="1", MODE="unique")
     out = r.stdout.splitlines()
     assert r.returncode == 0 and f"FONTS {unpacked}" in out and not any(x.startswith("APT") for x in out), r.stdout + r.stderr
-    assert "GROUPS socle polices" in r.stderr.splitlines()
+    assert "GROUPS base fonts" in r.stderr.splitlines()
     # The venv of another version of Python has no pip: made again.
     assert f"PYTHON3 -m venv --clear {depot}/venv" in out
     assert f"PY -m pip install -q --no-index --find-links {unpacked}/wheels -r {depot}/requirements.txt" in out
@@ -161,12 +161,12 @@ def test_offline_the_package_replaces_the_network(depot, unpacked):
 
 def test_offline_the_packages_that_are_not_in_it_come_from_apt_or_are_reported(depot, unpacked):
     r = _upgrade(depot, f"--yes --offline {unpacked}", ELPIS_UPGRADE_FROM="old", MISSING="fonts-symbola", AFTER_FONTS="python3-venv", APT_RC="1")
-    assert "APT python3-venv" in r.stdout and "non installés (voir ci-dessus) : apt install python3-venv" in r.stderr, r.stdout + r.stderr
+    assert "APT python3-venv" in r.stdout and "not installed (see above): apt install python3-venv" in r.stderr, r.stdout + r.stderr
 
 
 def test_an_image_that_does_not_load_stops_the_upgrade_before_the_restart(depot, unpacked):
     r = _upgrade(depot, f"--yes --offline {unpacked}", ELPIS_UPGRADE_FROM="old", IMAGE_RC="1")
-    assert r.returncode == 1 and f"relancez ./elpis upgrade --no-backup --offline {unpacked}" in r.stderr, r.stdout + r.stderr
+    assert r.returncode == 1 and f"rerun ./elpis upgrade --no-backup --offline {unpacked}" in r.stderr, r.stdout + r.stderr
     assert "RESTART" not in r.stdout and "service install" not in r.stdout.replace("sudo ./elpis service install", "")
 
 
@@ -196,7 +196,7 @@ def _version(folder: Path, version: str) -> None:
 def _seal(package: Path, arch: str = platform.machine()) -> None:
     sums = "".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  ./{f.relative_to(package)}\n"
                    for f in sorted(package.rglob("*")) if f.is_file() and f != package / "MANIFEST.txt")
-    (package / "MANIFEST.txt").write_text(f"Elpis — paquet hors-ligne 0.5.0 ({arch})\npython  : Python 3.13.5\n\n{sums}", encoding="utf-8")
+    (package / "MANIFEST.txt").write_text(f"Elpis — offline package 0.5.0 ({arch})\npython  : Python 3.13.5\n\n{sums}", encoding="utf-8")
 
 
 @pytest.fixture
@@ -291,30 +291,30 @@ def _refused(package: Path, folder: Path, message: str) -> None:
 
 def test_refusals_come_before_any_change(offline):
     source, package = offline
-    _refused(package, source.parent, "n'est pas une installation d'Elpis")
-    _refused(package, _installed(source, "0.2.0"), "Version installée : 0.2.0")
-    _refused(package, _installed(source, "0.4.18", python="3.11.2"), "Python 3.11.2 ici, Python 3.13.5 dans le paquet")
+    _refused(package, source.parent, "is not an Elpis installation")
+    _refused(package, _installed(source, "0.2.0"), "Installed version: 0.2.0")
+    _refused(package, _installed(source, "0.4.18", python="3.11.2"), "Python 3.11.2 here, Python 3.13.5 in the package")
     folder = _installed(source, "0.4.18")
     (folder / "new-in-0.5.0").write_text("mine", encoding="utf-8")
-    _refused(package, folder, "Fichiers ajoutés dans")
+    _refused(package, folder, "Files added in")
     (folder / "new-in-0.5.0").unlink()
     (folder / "elpis").write_text("changed", encoding="utf-8")
-    _refused(package, folder, "Modifications locales")
+    _refused(package, folder, "Local changes")
     _git(folder, "commit", "-qam", "mine")
-    _refused(package, folder, "commits absents de la version 0.5.0")
+    _refused(package, folder, "commits that version 0.5.0 does not have")
     _version(source, "0.6.0")
-    _refused(package, _installed(source, "0.6.0"), "plus récente que celle du paquet")
+    _refused(package, _installed(source, "0.6.0"), "newer than the one of the package")
 
 
 def test_a_package_is_refused_unless_it_is_whole_and_for_this_machine(offline):
     source, package = offline
     folder = _installed(source, "0.4.18")
     (package / "browser/other").write_text("", encoding="utf-8")
-    _refused(package, folder, "Fichiers absents de MANIFEST.txt")
+    _refused(package, folder, "Files missing from MANIFEST.txt")
     _seal(package, "other")
-    _refused(package, folder, "Paquet d'une autre architecture")
+    _refused(package, folder, "Package for another architecture")
     (package / "code/elpis.bundle").write_bytes(b"cut")
-    _refused(package, folder, "Paquet abîmé")
+    _refused(package, folder, "Damaged or incomplete package")
 
 
 @pytest.mark.parametrize("account,backup", [("someone", ""), ("elpis-main", "sudo ")])
@@ -327,7 +327,7 @@ def test_under_systemd_administrator_rights_are_asked_first(offline, account, ba
     _executable(tools / "sudo", '#!/bin/sh\n[ "$1" != true ] || exit "$SUDO_RC"\nprintf "sudo " >> "$TRACE"\nexec "$@"\n')
     folder, path = _installed(source, "0.4.18"), f"{tools}:{os.environ['PATH']}"
     r, trace = _run(package, folder, SUDO_RC="1", PATH=path)
-    assert r.returncode == 1 and "lancez cette commande en root (su -)" in r.stderr and trace == [], r.stdout + r.stderr
+    assert r.returncode == 1 and "run this command as root (su -)" in r.stderr and trace == [], r.stdout + r.stderr
     r, trace = _run(package, folder, SUDO_RC="0", PATH=path)
     assert r.returncode == 0 and trace[0] == f"{backup}elpis-0.4.18 backup full" and trace[1].startswith("elpis-0.5.0 upgrade"), r.stdout + r.stderr
 

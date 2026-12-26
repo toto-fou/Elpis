@@ -51,12 +51,12 @@ def test_pem_fourni_ou_refuse(conf, tmp_path, capsys):
     mauvais = tmp_path / "vide.pem"
     mauvais.write_text("rien", encoding="utf-8")
     assert _ca(conf, str(mauvais))["SSL_CERT_FILE"] == str(bon.resolve())
-    assert "aucun certificat PEM" in capsys.readouterr().err
+    assert "no PEM certificate" in capsys.readouterr().err
     assert _ca(conf, str(tmp_path / "absent.pem"))["SSL_CERT_FILE"] == str(bon.resolve())
     espace = tmp_path / "CA interne.pem"
     espace.write_text(PEM, encoding="utf-8")
     assert _ca(conf, str(espace))["SSL_CERT_FILE"] == str(bon.resolve())
-    assert "illisible dans .env" in capsys.readouterr().err
+    assert "unreadable in .env" in capsys.readouterr().err
 
 
 def test_aucun_retire_le_reglage_et_variable_d_environnement(conf, monkeypatch):
@@ -71,7 +71,7 @@ def test_aucun_retire_le_reglage_et_variable_d_environnement(conf, monkeypatch):
 def test_magasin_du_systeme_introuvable(conf, monkeypatch, capsys):
     monkeypatch.setattr(conf, "SYSTEM_CA_FILES", ("/nulle/part.crt",))
     assert "SSL_CERT_FILE" not in _ca(conf)
-    assert "introuvable" in capsys.readouterr().err
+    assert "not found" in capsys.readouterr().err
 
 
 def test_option_documentee(conf):

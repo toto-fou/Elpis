@@ -69,7 +69,7 @@ describe.each(MOTEURS)("widgets du cache (%s)", (moteur) => {
 
   it("Cache de prompt : part de l'entrée lue du cache, puis lu, écrit et hors cache", async () => {
     expect(await donnees("usage_cache")).toEqual({
-      value: "72.5 %",
+      value: "72,5 %",
       unit: "de l'entrée relue du cache",
       color: "cyan",
       icon: "ph-database",
@@ -100,14 +100,14 @@ describe.each(MOTEURS)("widgets du cache (%s)", (moteur) => {
 
   it("requêtes servies par le cache : part des requêtes mesurées de la fenêtre, sans bouton de purge", async () => {
     expect(await donnees("kpi_kv_prefix_reuse")).toEqual({
-      value: "66.7 %",
+      value: "66,7 %",
       unit: "des requêtes",
       color: "emerald",
       icon: "ph-recycle",
       detail: "4 sur 6 requêtes mesurées · 24 h",
     });
     expect(widget("kpi_kv_prefix_reuse")).toMatchObject({
-      title: "Requêtes servies par le cache",
+      title: "server:metrics.title.kpi_kv_prefix_reuse",
       purgeSpec: null,
       eventTypes: [],
     });

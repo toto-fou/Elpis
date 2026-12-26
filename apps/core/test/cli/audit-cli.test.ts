@@ -50,10 +50,10 @@ describe("audit verify", () => {
     // Détails de la ligne `cli.audit.verify` du journal de sécurité.
     expect(retenu).toEqual([{ from: null, to: "2030-01-01", intact: true, status: "intact" }]);
     const texte = s.out.join("");
-    expect(texte).toContain("lignes : 3");
-    expect(texte).toContain("signatures : 3 valide(s), 0 invalide(s)");
-    expect(texte).toContain("✓ intègre");
-    expect(texte).toContain("rappel : une vérification locale ne protège pas contre le compte de service");
+    expect(texte).toContain("lines: 3");
+    expect(texte).toContain("signatures: 3 valid, 0 invalid");
+    expect(texte).toContain("✓ intact");
+    expect(texte).toContain("note: a local check does not protect against the service account");
   });
 
   it("ligne falsifiée : code 1, position citée", async () => {
@@ -66,7 +66,7 @@ describe("audit verify", () => {
     const retenu: Record<string, unknown>[] = [];
     expect(await auditCommand(["verify"], s, env, (d) => void retenu.push(d))).toBe(1);
     expect(retenu).toEqual([{ from: null, to: null, intact: false, status: "anomalies" }]);
-    expect(s.out.join("")).toContain(`✗ signatures invalides : ${nom}:2`);
+    expect(s.out.join("")).toContain(`✗ invalid signatures: ${nom}:2`);
   });
 
   it("clé explicite absente ou trop courte, ou lignes signées sans clé lisible : code 2 ; journal non signé : code 3", async () => {
@@ -74,7 +74,7 @@ describe("audit verify", () => {
     for (const cle of [join(dossier, "absente"), join(dossier, "courte")]) {
       const s = sorties();
       expect(await auditCommand(["verify", "--key", cle], s, env)).toBe(2);
-      expect(s.err.join("")).toMatch(/clé (absente|trop courte)/u);
+      expect(s.err.join("")).toMatch(/key (missing|too short)/u);
     }
     const s = sorties();
     expect(
@@ -91,7 +91,7 @@ describe("audit verify", () => {
     auditEvent({ userId: 1, username: "a", action: "auth.login" });
     const nonSigne = sorties();
     expect(await auditCommand(["verify"], nonSigne, env)).toBe(3);
-    expect(nonSigne.out.join("")).toContain("NON vérifié");
+    expect(nonSigne.out.join("")).toContain("NOT verified");
     expect(await auditCommand(["verify", "--from", "2030-02-01", "--to", "2030-01-01"], sorties(), env)).toBe(
       2,
     );
@@ -105,9 +105,9 @@ describe("audit verify", () => {
     for (const action of ["auth.login", "auth.logout"]) auditEvent({ userId: 1, username: "a", action });
     const ancien = sorties();
     expect(await auditCommand(["verify"], ancien, env)).toBe(3);
-    expect(ancien.out.join("")).toMatch(/⚠ dernière ligne de .+ il y a \d+ j\n/u);
+    expect(ancien.out.join("")).toMatch(/⚠ last line of .+ was \d+ d ago\n/u);
     expect(ancien.out.join("")).toContain(
-      "NON vérifié : fin du journal non établie (--to pour une période close)",
+      "NOT verified: end of the log not established (--to for a closed period)",
     );
     const [nom] = readdirSync(audit);
     const lignes = readFileSync(join(audit, nom as string), "utf8")
@@ -117,7 +117,7 @@ describe("audit verify", () => {
     const rejeu = sorties();
     expect(await auditCommand(["verify", "--to", "2030-01-01"], rejeu, env)).toBe(0);
     expect(rejeu.out.join("")).toContain(
-      `⚠ lignes reçues deux fois, identiques et signées (rejeu de la file rsyslog) : ${nom}:3`,
+      `⚠ lines received twice, identical and signed (rsyslog queue replay): ${nom}:3`,
     );
     auditEvent({
       userId: null,
@@ -128,7 +128,7 @@ describe("audit verify", () => {
     const purge = sorties();
     expect(await auditCommand(["verify", "--to", "2030-01-01"], purge, env)).toBe(1);
     expect(purge.out.join("")).toContain(
-      `✗ fichiers manquants au début : ${nom} est postérieur au fichier gardé par la dernière purge`,
+      `✗ files missing at the start: ${nom} is later than the file kept by the last purge`,
     );
   });
 
@@ -144,7 +144,7 @@ describe("audit verify", () => {
       const retenu: Record<string, unknown>[] = [];
       expect(await auditCommand(argv, s, env, (d) => void retenu.push(d))).toBe(2);
       expect(retenu).toEqual([]);
-      expect(s.err.join("")).toContain("usage : ./elpis audit verify");
+      expect(s.err.join("")).toContain("usage: ./elpis audit verify");
     }
   });
 });

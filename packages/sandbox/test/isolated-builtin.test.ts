@@ -36,8 +36,8 @@ const CLOSED_NETWORK = {
 };
 const BUILT_IN = {
   ...CLOSED_NETWORK,
-  name: "Isolé total",
-  description: "Aucun accès réseau. Sécurité maximale.",
+  name: "Fully isolated",
+  description: "No network access. Highest security.",
   git_access: "all",
   git_servers: [],
 };

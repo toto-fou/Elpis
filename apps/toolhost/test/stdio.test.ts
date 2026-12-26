@@ -197,7 +197,7 @@ describe("hôte d'outils en stdio (familles natives)", () => {
       s.once("error", (e: NodeJS.ErrnoException) => fin(e.code ?? "erreur"));
     });
     expect(refus).toBe("ECONNREFUSED");
-    expect(journal.join("")).not.toContain("hôte d'outils : http");
+    expect(journal.join("")).not.toContain("tool host: http");
   }, 60_000);
 });
 
@@ -206,16 +206,16 @@ describe("hôte d'outils en stdio (familles non servies, options retirées)", ()
     const r = await lancer(["--stdio", "--families", "chart,todo"]);
     expect(r.code).toBe(2);
     expect(r.sortie).toBe("");
-    expect(r.erreurs).toContain("stdio : aucune des familles demandées n'est servie (--families <famille>)");
-    expect(r.erreurs).toContain("famille chart non servie par l'hôte d'outils : ignorée");
-    expect(r.erreurs).toContain("famille todo non servie par l'hôte d'outils : ignorée");
+    expect(r.erreurs).toContain("stdio: none of the requested families is served (--families <family>)");
+    expect(r.erreurs).toContain("family chart not served by the tool host: ignored");
+    expect(r.erreurs).toContain("family todo not served by the tool host: ignored");
   }, 60_000);
 
   it("familles servies et non servies mêlées : les natives servies (git, shell portées), l'autre signalée ; familles_natives de toolhost.json ignoré", async () => {
     const { client, journal } = await ouvrir("git,todo");
     expect((await client.listTools()).tools.map((t) => t.name)).toEqual(nomsDuGolden("git"));
-    expect(journal.join("")).toContain("famille todo non servie par l'hôte d'outils : ignorée");
-    expect(journal.join("")).toContain("familles_natives ignoré");
+    expect(journal.join("")).toContain("family todo not served by the tool host: ignored");
+    expect(journal.join("")).toContain("familles_natives ignored");
   }, 60_000);
 
   it("--familles-relayees (anciens ./elpis) : ligne vide, sortie 0 ; --elpis-tools (anciennes unités) : rien de lancé, sortie 0", async () => {
@@ -226,6 +226,6 @@ describe("hôte d'outils en stdio (familles non servies, options retirées)", ()
     });
     const r = await lancer(["--elpis-tools", "--families", "fs,browser"]);
     expect([r.code, r.sortie]).toEqual([0, ""]);
-    expect(r.erreurs).toContain("elpis-tools est retiré : rien à servir");
+    expect(r.erreurs).toContain("elpis-tools is retired: nothing to serve");
   }, 60_000);
 });

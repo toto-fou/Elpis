@@ -110,7 +110,7 @@ describe("export of a skill", () => {
 
   it("an unknown skill answers 404 with its sentence", async () => {
     const r = await app.inject({ method: "GET", url: "/api/skills/absent/export" });
-    expect([r.statusCode, r.body]).toEqual([404, '{"detail":"skill \'absent\' introuvable"}']);
+    expect([r.statusCode, r.body]).toEqual([404, '{"detail":"skill \'absent\' not found"}']);
   });
 });
 
@@ -133,7 +133,7 @@ describe("scope given in a request body", () => {
             {
               type: "invalid_type",
               loc: ["body", "scope"],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
@@ -145,7 +145,7 @@ describe("scope given in a request body", () => {
       expect([r.statusCode, JSON.parse(r.body).source], JSON.stringify(scope)).toEqual([200, "user"]);
     }
     const r = await post({ name: "un", body: "corps", scope: "autre" });
-    expect([r.statusCode, r.body]).toEqual([400, '{"detail":"scope doit être user, learned ou global"}']);
+    expect([r.statusCode, r.body]).toEqual([400, '{"detail":"scope must be user, learned or global"}']);
   });
 });
 

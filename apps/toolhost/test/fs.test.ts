@@ -1368,7 +1368,7 @@ describe("famille fs : aucun message d'erreur ne répète son code (B-34)", () =
       expect(`${String(r["message"])} ${String(r["fix"])}`, code).not.toMatch(/français/u);
     }
     expect(
-      enrichirErreur(errAgent(new AgentError("outside_root", "un lien sort de /work"), "a/b")),
+      enrichirErreur(errAgent(new AgentError("outside_root", "a link leads outside /work"), "a/b")),
     ).toMatchObject({
       error: "path_outside_sandbox",
       message: "Path '/work/a/b' leaves the sandbox through a symlink.",

@@ -36,7 +36,7 @@ function registreCompteur(
   registre.register(
     fournisseur({
       id: "w",
-      title: "W",
+      title: "server:metrics.title.kpi_users",
       type: "value",
       ...extra,
       getData: async () => {
@@ -167,7 +167,15 @@ describe("résultats gardés du registre", () => {
   it("getLayout ne calcule aucun widget", () => {
     const { registre, appels } = registreCompteur({ category: "system" });
     expect(registre.getLayout()).toEqual([
-      { id: "w", title: "W", type: "value", width: "1/2", category: "system", default: false, purge: null },
+      {
+        id: "w",
+        title: "Utilisateurs",
+        type: "value",
+        width: "1/2",
+        category: "system",
+        default: false,
+        purge: null,
+      },
     ]);
     expect(appels()).toBe(0);
   });

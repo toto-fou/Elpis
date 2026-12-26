@@ -132,7 +132,7 @@ describe("remote backup command", () => {
   it("a command that cannot be found", async () => {
     expect(await runCommand([path.join(d, "missing-command")], 5)).toEqual([
       false,
-      `Commande introuvable : spawn ${d}/missing-command ENOENT`,
+      `Command not found: spawn ${d}/missing-command ENOENT`,
     ]);
   });
 });

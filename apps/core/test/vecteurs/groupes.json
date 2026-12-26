@@ -336,11 +336,11 @@
     },
     {
       "erreur": "ErreurGroupe",
-      "message": "Groupe introuvable : 99, 98, 99"
+      "message": "Group not found: 99, 98, 99"
     },
     {
       "erreur": "ErreurGroupe",
-      "message": "Groupe introuvable : 77"
+      "message": "Group not found: 77"
     },
     {
       "r": [

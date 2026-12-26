@@ -29,17 +29,17 @@ describe("turn body", () => {
     expect(JSON.stringify(lu, (_k, v: unknown) => (typeof v === "bigint" ? `${v}n` : v))).toBe(
       '{"message":"é","t":1,"n":12345678901234567000}',
     );
-    expect(outcome(() => corpsDuTour(utf8('{"t": NaN}')))).toBe("HttpError 400 Corps JSON invalide.");
+    expect(outcome(() => corpsDuTour(utf8('{"t": NaN}')))).toBe("HttpError 400 Invalid JSON body.");
     expect(outcome(() => corpsDuTour(utf8('\ufeff{"a": 1}')))).toStrictEqual({ a: 1 });
-    expect(outcome(() => corpsDuTour(utf8("{")))).toBe("HttpError 400 Corps JSON invalide.");
+    expect(outcome(() => corpsDuTour(utf8("{")))).toBe("HttpError 400 Invalid JSON body.");
     expect(outcome(() => corpsDuTour(utf8("[1]")))).toBe("HttpError 400 invalid_json");
     expect(outcome(() => corpsDuTour(bytes(Buffer.from([0x7b, 0xff, 0x7d]))))).toBe(
-      "HttpError 400 Corps JSON invalide.",
+      "HttpError 400 Invalid JSON body.",
     );
     const badText = Buffer.concat([Buffer.from('{"a": "'), Buffer.from([0xff]), Buffer.from('"}')]);
-    expect(outcome(() => corpsDuTour(bytes(badText)))).toBe("HttpError 400 Corps JSON invalide.");
+    expect(outcome(() => corpsDuTour(bytes(badText)))).toBe("HttpError 400 Invalid JSON body.");
     expect(outcome(() => corpsDuTour(bytes(Buffer.alloc(0))))).toStrictEqual({});
-    expect(outcome(() => corpsDuTour(utf8('{"a": "\\ud800"}')))).toBe("HttpError 400 Corps JSON invalide.");
+    expect(outcome(() => corpsDuTour(utf8('{"a": "\\ud800"}')))).toBe("HttpError 400 Invalid JSON body.");
   });
 });
 

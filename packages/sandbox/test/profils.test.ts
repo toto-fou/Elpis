@@ -58,6 +58,6 @@ describe("chargerConfigBac (load_admin_config)", () => {
   it("config.json absent ou sans section executors : le seul profil isolé", () => {
     expect(chargerConfigBac().network_profiles.map((p) => p.id)).toEqual(["isolated"]);
     writeFileSync(join(dossier, "config.json"), "{}", "utf-8");
-    expect(profilParId(chargerConfigBac(), "web").name).toBe("Isolé total");
+    expect(profilParId(chargerConfigBac(), "web").name).toBe("Fully isolated");
   });
 });

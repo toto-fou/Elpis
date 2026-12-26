@@ -126,7 +126,7 @@ describe("contrats REST : cycle de vie du bac et instantanés (hôte d'outils r�
     expect((await ok("DELETE", "/api/sandbox/me")).corps).toEqual({ ok: true });
     oublierCachesMe();
     docker.poser("demon-ko");
-    expect((await ok("GET", "/api/sandbox/me")).corps["container"]).toEqual({ error: "daemon injoignable" });
+    expect((await ok("GET", "/api/sandbox/me")).corps["container"]).toEqual({ error: "daemon unreachable" });
   });
 
   it("instantanés : création et restauration en NDJSON, liste, marqueur, suppression", async () => {

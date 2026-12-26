@@ -339,14 +339,14 @@ describe("cycle de vie des modèles", () => {
     expect(m.modeles.cachedContextSize.size).toBe(0);
     expect(m.tokens.tokenizeCache.size).toBe(0);
     expect((await m.cycle.unloadLlmModel("q"))["ok"]).toBe(true);
-    expect(await m.cycle.loadLlmModel("  ")).toEqual({ ok: false, error: "Chemin requis." });
-    expect(await m.cycle.unloadLlmModel("")).toEqual({ ok: false, error: "model_id requis." });
+    expect(await m.cycle.loadLlmModel("  ")).toEqual({ ok: false, error: "Path required." });
+    expect(await m.cycle.unloadLlmModel("")).toEqual({ ok: false, error: "model_id required." });
     s.json("POST /models/load", { error: "introuvable" });
     expect(await m.cycle.loadLlmModel("x")).toMatchObject({ ok: false, error: "introuvable" });
     s.texte("POST /models/unload", "non", 404);
     expect(await m.cycle.unloadLlmModel("x")).toMatchObject({
       ok: false,
-      error: "Non supporté par ce build ou modèle introuvable.",
+      error: "Not supported by this build, or model not found.",
     });
   });
 

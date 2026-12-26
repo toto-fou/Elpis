@@ -231,11 +231,11 @@ function calculer(env: Record<string, string>): Capture {
 function avertissements(capture: Capture): string[] {
   const marques: [string, string, string][] = [
     ["ancien_emplacement", "ANCIEN emplacement", capture.sortie],
-    ["secret_faible", "SESSION_SECRET FAIBLE", capture.erreurs],
-    ["secret_ephemere", "SESSION_SECRET est ÉPH", capture.erreurs],
-    ["mode_secret", "remis en 0600", capture.erreurs],
-    ["base_inconnue", "inconnu — SQLite utilis", capture.erreurs],
-    ["base_retiree", "MariaDB/MySQL n'est plus pris en charge", capture.erreurs],
+    ["secret_faible", "SESSION_SECRET WEAK", capture.erreurs],
+    ["secret_ephemere", "SESSION_SECRET is EPH", capture.erreurs],
+    ["mode_secret", "set back to 0600", capture.erreurs],
+    ["base_inconnue", "[config] unknown database.backend", capture.erreurs],
+    ["base_retiree", "MariaDB/MySQL is no longer supported", capture.erreurs],
   ];
   return marques.filter(([, motif, texte]) => texte.includes(motif)).map(([nom]) => nom);
 }

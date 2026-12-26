@@ -33,9 +33,9 @@ describe("parseInput", () => {
   });
 
   it("names a missing value 'champ requis', at any depth and for an absent body", () => {
-    expect(messageOf(z.object({ a: z.string() }), {})).toBe("champ requis");
-    expect(messageOf(z.object({ a: z.object({ b: z.number() }) }), { a: {} })).toBe("champ requis");
-    expect(messageOf(z.object({ a: z.string() }), undefined)).toBe("champ requis");
+    expect(messageOf(z.object({ a: z.string() }), {})).toBe("field required");
+    expect(messageOf(z.object({ a: z.object({ b: z.number() }) }), { a: {} })).toBe("field required");
+    expect(messageOf(z.object({ a: z.string() }), undefined)).toBe("field required");
   });
 
   it("names the expected type of a wrong one", () => {
@@ -53,17 +53,17 @@ describe("parseInput", () => {
       "null for a string": messageOf(z.string(), null),
     };
     expect(table).toEqual({
-      string: "type invalide (texte attendu)",
-      number: "type invalide (nombre attendu)",
-      int: "type invalide (entier attendu)",
-      boolean: "type invalide (booléen attendu)",
-      object: "type invalide (objet attendu)",
-      record: "type invalide (objet attendu)",
-      array: "type invalide (liste attendu)",
-      tuple: "type invalide (liste attendu)",
-      null: "type invalide (null attendu)",
-      bigint: "type invalide",
-      "null for a string": "type invalide (texte attendu)",
+      string: "invalid type (text expected)",
+      number: "invalid type (number expected)",
+      int: "invalid type (integer expected)",
+      boolean: "invalid type (boolean expected)",
+      object: "invalid type (object expected)",
+      record: "invalid type (object expected)",
+      array: "invalid type (list expected)",
+      tuple: "invalid type (list expected)",
+      null: "invalid type (null expected)",
+      bigint: "invalid type",
+      "null for a string": "invalid type (text expected)",
     });
   });
 
@@ -84,16 +84,16 @@ describe("parseInput", () => {
       "multiple of": messageOf(z.number().multipleOf(2), 3),
     };
     expect(table).toEqual({
-      "too small": "hors bornes",
-      "too big": "hors bornes",
-      "unsafe integer": "hors bornes",
-      enum: "valeur non permise",
-      literal: "valeur non permise",
-      format: "valeur invalide",
-      "unknown key": "valeur invalide",
-      union: "valeur invalide",
-      refinement: "valeur invalide",
-      "multiple of": "valeur invalide",
+      "too small": "out of bounds",
+      "too big": "out of bounds",
+      "unsafe integer": "out of bounds",
+      enum: "value not allowed",
+      literal: "value not allowed",
+      format: "invalid value",
+      "unknown key": "invalid value",
+      union: "invalid value",
+      refinement: "invalid value",
+      "multiple of": "invalid value",
     });
   });
 
@@ -103,7 +103,7 @@ describe("parseInput", () => {
       {
         type: "invalid_type",
         loc: ["query", "items", 1, "secret"],
-        msg: "type invalide (nombre attendu)",
+        msg: "invalid type (number expected)",
         input: null,
       },
     ]);
@@ -112,8 +112,8 @@ describe("parseInput", () => {
   it("lists every failure of the value in one error", () => {
     const schema = z.object({ a: z.string(), b: z.number() });
     expect(itemsOf(schema, { b: "x" })).toEqual([
-      { type: "invalid_type", loc: ["body", "a"], msg: "champ requis", input: null },
-      { type: "invalid_type", loc: ["body", "b"], msg: "type invalide (nombre attendu)", input: null },
+      { type: "invalid_type", loc: ["body", "a"], msg: "field required", input: null },
+      { type: "invalid_type", loc: ["body", "b"], msg: "invalid type (number expected)", input: null },
     ]);
   });
 });

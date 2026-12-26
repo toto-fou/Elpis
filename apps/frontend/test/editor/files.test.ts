@@ -7,6 +7,7 @@ import { getTree } from "../../src/features/editor/tree";
 import { setupEditorSandboxFs } from "../../src/features/editor/files";
 import type { Tab, FilesCallbacks, SearchResult } from "../../src/features/editor/files";
 import type { TreeNode } from "../../src/features/editor/sandbox-schemas";
+import { changeLanguage } from "../../src/platform/i18n";
 import { clientSurFetch } from "../aides";
 
 interface Options {
@@ -218,6 +219,19 @@ describe("déplacement", () => {
     await v.api.moveItem("a.txt", "archives");
     expect(v.tabs()).toEqual(["a.txt"]);
     expect(v.toasts).toContain("nom déjà utilisé");
+  });
+});
+
+describe("copy", () => {
+  afterEach(() => changeLanguage("fr"));
+
+  it("is named in the language of the interface, before the extension", async () => {
+    const { api, body } = mount();
+    await api.duplicateItem("docs/plan.md");
+    await changeLanguage("en");
+    await api.duplicateItem("docs/plan.md");
+    const names = body.map((b) => (JSON.parse(String(b)) as { dst?: string }).dst).filter(Boolean);
+    expect(names).toEqual(["docs/plan copie.md", "docs/plan copy.md"]);
   });
 });
 

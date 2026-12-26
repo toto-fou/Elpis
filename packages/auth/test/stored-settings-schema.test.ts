@@ -24,6 +24,7 @@ const KEYS = [
   "compression_threshold_tokens",
   "compression_max_rounds",
   "system_prompt",
+  "ui_lang",
   "network_profile_id",
   "forced_network_profile_id",
   "sandbox_quota_mb",

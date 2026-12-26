@@ -82,7 +82,7 @@
         {}
       ],
       "sortie": null,
-      "erreur": "custom_agents : maximum 30 agents."
+      "erreur": "custom_agents: at most 30 agents."
     },
     {
       "entree": [],
@@ -130,7 +130,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [],
@@ -166,7 +166,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -212,7 +212,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -260,7 +260,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -280,7 +280,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : tool_categories doit être une liste."
+      "erreur": "agent 1 (mon-agent): tool_categories must be a list."
     },
     {
       "entree": [
@@ -347,12 +347,12 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 : nom « mon-agent » en double."
+      "erreur": "agent 3: duplicate name \"mon-agent\"."
     },
     {
       "entree": "x",
       "sortie": null,
-      "erreur": "custom_agents doit être une liste."
+      "erreur": "custom_agents must be a list."
     },
     {
       "entree": [
@@ -381,7 +381,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -392,7 +392,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -465,7 +465,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : maximum 12 catégories."
+      "erreur": "agent 1 (mon-agent): at most 12 categories."
     },
     {
       "entree": [
@@ -501,7 +501,7 @@
         []
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -538,7 +538,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -593,7 +593,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt système requis."
+      "erreur": "agent 2 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -614,7 +614,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : entrée invalide (objet attendu)."
+      "erreur": "agent 1: invalid entry (object expected)."
     },
     {
       "entree": [
@@ -660,7 +660,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « é » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"é\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -680,12 +680,12 @@
         []
       ],
       "sortie": null,
-      "erreur": "agent 1 (pr) : prompt trop long (16001 > 16000 caractères)."
+      "erreur": "agent 1 (pr): prompt too long (16001 > 16000 characters)."
     },
     {
       "entree": "x",
       "sortie": null,
-      "erreur": "custom_agents doit être une liste."
+      "erreur": "custom_agents must be a list."
     },
     {
       "entree": [
@@ -722,7 +722,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -735,7 +735,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -817,7 +817,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « x- » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"x-\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -856,7 +856,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -907,7 +907,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -945,7 +945,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -1017,7 +1017,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [],
@@ -1066,7 +1066,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « -x » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"-x\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -1128,7 +1128,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -1217,7 +1217,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « -x » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"-x\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -1265,7 +1265,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -1303,7 +1303,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -1317,7 +1317,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : mcp_server_ids doit être une liste."
+      "erreur": "agent 1 (mon-agent): mcp_server_ids must be a list."
     },
     {
       "entree": [],
@@ -1345,7 +1345,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -1363,7 +1363,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « -x » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"-x\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -1396,7 +1396,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (task-custom) : prompt système requis."
+      "erreur": "agent 2 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -1434,7 +1434,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -1479,7 +1479,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (explore) : mcp_server_ids doit être une liste."
+      "erreur": "agent 1 (explore): mcp_server_ids must be a list."
     },
     {
       "entree": [
@@ -1501,7 +1501,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -1560,7 +1560,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -1583,7 +1583,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -1602,7 +1602,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : mcp_server_ids : identifiant de serveur MCP illisible (texte ou nombre entier attendu)."
+      "erreur": "agent 1 (mon-agent): mcp_server_ids: unreadable MCP server id (text or a whole number expected)."
     },
     {
       "entree": [
@@ -1673,7 +1673,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : entrée invalide (objet attendu)."
+      "erreur": "agent 1: invalid entry (object expected)."
     },
     {
       "entree": [
@@ -1714,7 +1714,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -1735,7 +1735,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -1778,7 +1778,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « x- » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"x-\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -1850,7 +1850,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (explore) : maximum 12 catégories."
+      "erreur": "agent 1 (explore): at most 12 categories."
     },
     {
       "entree": [
@@ -1864,7 +1864,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -1898,7 +1898,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -1947,7 +1947,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -1986,7 +1986,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -2072,7 +2072,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [],
@@ -2097,7 +2097,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [
@@ -2156,7 +2156,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -2175,7 +2175,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -2207,7 +2207,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -2273,7 +2273,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 : nom invalide « x- » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 3: invalid name \"x-\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -2305,7 +2305,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) : prompt trop long (16001 > 16000 caractères)."
+      "erreur": "agent 1 (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa): prompt too long (16001 > 16000 characters)."
     },
     {
       "entree": null,
@@ -2371,7 +2371,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : mcp_server_ids doit être une liste."
+      "erreur": "agent 1 (mon-agent): mcp_server_ids must be a list."
     },
     {
       "entree": [
@@ -2387,7 +2387,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -2414,7 +2414,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « x- » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"x-\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -2459,7 +2459,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide « -x » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"-x\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -2505,7 +2505,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (a) : tool_categories doit être une liste."
+      "erreur": "agent 1 (a): tool_categories must be a list."
     },
     {
       "entree": [
@@ -2543,7 +2543,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -2610,7 +2610,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [],
@@ -2628,7 +2628,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) : tool_categories doit être une liste."
+      "erreur": "agent 1 (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa): tool_categories must be a list."
     },
     {
       "entree": [
@@ -2672,7 +2672,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -2711,7 +2711,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt système requis."
+      "erreur": "agent 2 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -2752,7 +2752,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -2790,7 +2790,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : maximum 8 serveurs MCP."
+      "erreur": "agent 1 (ab_cd): at most 8 MCP servers."
     },
     {
       "entree": [
@@ -2868,7 +2868,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -2887,7 +2887,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : entrée invalide (objet attendu)."
+      "erreur": "agent 1: invalid entry (object expected)."
     },
     {
       "entree": [
@@ -2915,12 +2915,12 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (ab_cd) : prompt système requis."
+      "erreur": "agent 2 (ab_cd): system prompt required."
     },
     {
       "entree": "x",
       "sortie": null,
-      "erreur": "custom_agents doit être une liste."
+      "erreur": "custom_agents must be a list."
     },
     {
       "entree": [
@@ -2944,7 +2944,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -2989,7 +2989,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : entrée invalide (objet attendu)."
+      "erreur": "agent 2: invalid entry (object expected)."
     },
     {
       "entree": [
@@ -3001,7 +3001,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [],
@@ -3085,7 +3085,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (web) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (web): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [
@@ -3120,7 +3120,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt système requis."
+      "erreur": "agent 2 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -3134,7 +3134,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : entrée invalide (objet attendu)."
+      "erreur": "agent 1: invalid entry (object expected)."
     },
     {
       "entree": [
@@ -3167,7 +3167,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (a) : prompt système requis."
+      "erreur": "agent 1 (a): system prompt required."
     },
     {
       "entree": [
@@ -3218,7 +3218,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (web) : mcp_server_ids doit être une liste."
+      "erreur": "agent 1 (web): mcp_server_ids must be a list."
     },
     {
       "entree": [
@@ -3248,7 +3248,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -3289,7 +3289,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : tool_categories doit être une liste."
+      "erreur": "agent 1 (mon-agent): tool_categories must be a list."
     },
     {
       "entree": [
@@ -3372,7 +3372,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -3413,7 +3413,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -3463,7 +3463,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : mcp_server_ids doit être une liste."
+      "erreur": "agent 1 (mon-agent): mcp_server_ids must be a list."
     },
     {
       "entree": [],
@@ -3509,7 +3509,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -3588,7 +3588,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -3646,7 +3646,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -3688,7 +3688,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : mcp_server_ids doit être une liste."
+      "erreur": "agent 1 (mon-agent): mcp_server_ids must be a list."
     },
     {
       "entree": [
@@ -3726,7 +3726,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -3788,7 +3788,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 2 (mon-agent): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [],
@@ -3850,12 +3850,12 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt système requis."
+      "erreur": "agent 2 (mon-agent): system prompt required."
     },
     {
       "entree": "x",
       "sortie": null,
-      "erreur": "custom_agents doit être une liste."
+      "erreur": "custom_agents must be a list."
     },
     {
       "entree": [],
@@ -3887,7 +3887,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -3934,7 +3934,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (ab_cd): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [
@@ -3953,7 +3953,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -4006,7 +4006,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « -x » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"-x\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -4057,7 +4057,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -4103,7 +4103,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -4167,7 +4167,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [
@@ -4220,7 +4220,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -4281,7 +4281,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) : prompt système requis."
+      "erreur": "agent 2 (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa): system prompt required."
     },
     {
       "entree": [
@@ -4314,7 +4314,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (16001 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (16001 > 16000 characters)."
     },
     {
       "entree": null,
@@ -4365,7 +4365,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -4410,7 +4410,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -4467,7 +4467,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « -x » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"-x\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -4530,7 +4530,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -4576,7 +4576,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -4634,7 +4634,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -4676,7 +4676,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (explore) : maximum 12 catégories."
+      "erreur": "agent 1 (explore): at most 12 categories."
     },
     {
       "entree": [],
@@ -4757,7 +4757,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide « é » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"é\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -4785,7 +4785,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -4822,7 +4822,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [
@@ -4883,7 +4883,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [
@@ -4899,7 +4899,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -4912,7 +4912,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -4951,7 +4951,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt système requis."
+      "erreur": "agent 2 (mon-agent): system prompt required."
     },
     {
       "entree": null,
@@ -4993,12 +4993,12 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": "x",
       "sortie": null,
-      "erreur": "custom_agents doit être une liste."
+      "erreur": "custom_agents must be a list."
     },
     {
       "entree": [
@@ -5033,7 +5033,7 @@
         []
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 2 (mon-agent): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [
@@ -5080,7 +5080,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -5141,7 +5141,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -5197,7 +5197,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -5247,7 +5247,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (web) : maximum 8 serveurs MCP."
+      "erreur": "agent 1 (web): at most 8 MCP servers."
     },
     {
       "entree": [
@@ -5267,7 +5267,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -5337,7 +5337,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (revue) : mcp_server_ids : identifiant de serveur MCP illisible (texte ou nombre entier attendu)."
+      "erreur": "agent 1 (revue): mcp_server_ids: unreadable MCP server id (text or a whole number expected)."
     },
     {
       "entree": [
@@ -5392,7 +5392,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -5404,7 +5404,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -5432,7 +5432,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -5457,7 +5457,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -5482,7 +5482,7 @@
         []
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -5529,7 +5529,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -5557,7 +5557,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (revue) : maximum 12 catégories."
+      "erreur": "agent 1 (revue): at most 12 categories."
     },
     {
       "entree": [
@@ -5600,7 +5600,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -5652,7 +5652,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -5688,7 +5688,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [],
@@ -5717,7 +5717,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (task-custom) : prompt système requis."
+      "erreur": "agent 1 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -5770,7 +5770,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : mcp_server_ids doit être une liste."
+      "erreur": "agent 1 (agent9): mcp_server_ids must be a list."
     },
     {
       "entree": [],
@@ -5823,7 +5823,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [],
@@ -5847,7 +5847,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -5896,7 +5896,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -5975,7 +5975,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : tool_categories doit être une liste."
+      "erreur": "agent 1 (mon-agent): tool_categories must be a list."
     },
     {
       "entree": [
@@ -6001,7 +6001,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -6034,7 +6034,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : entrée invalide (objet attendu)."
+      "erreur": "agent 1: invalid entry (object expected)."
     },
     {
       "entree": [],
@@ -6063,7 +6063,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -6094,7 +6094,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -6168,7 +6168,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (task-custom) : prompt trop long (16001 > 16000 caractères)."
+      "erreur": "agent 1 (task-custom): prompt too long (16001 > 16000 characters)."
     },
     {
       "entree": [
@@ -6205,7 +6205,7 @@
         {}
       ],
       "sortie": null,
-      "erreur": "custom_agents : maximum 30 agents."
+      "erreur": "custom_agents: at most 30 agents."
     },
     {
       "entree": [
@@ -6255,7 +6255,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 4 : nom « mon-agent » en double."
+      "erreur": "agent 4: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -6292,7 +6292,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -6305,7 +6305,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : tool_categories doit être une liste."
+      "erreur": "agent 1 (mon-agent): tool_categories must be a list."
     },
     {
       "entree": [
@@ -6330,7 +6330,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -6355,7 +6355,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -6415,7 +6415,7 @@
         []
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -6496,7 +6496,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -6542,7 +6542,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [],
@@ -6619,7 +6619,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « é » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"é\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -6674,7 +6674,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [],
@@ -6708,7 +6708,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (pr) : tool_categories doit être une liste."
+      "erreur": "agent 3 (pr): tool_categories must be a list."
     },
     {
       "entree": [
@@ -6751,7 +6751,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -6794,7 +6794,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -6851,7 +6851,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -6896,7 +6896,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : entrée invalide (objet attendu)."
+      "erreur": "agent 2: invalid entry (object expected)."
     },
     {
       "entree": [
@@ -6927,7 +6927,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : mcp_server_ids doit être une liste."
+      "erreur": "agent 1 (mon-agent): mcp_server_ids must be a list."
     },
     {
       "entree": [
@@ -6962,7 +6962,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -7010,7 +7010,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [],
@@ -7053,7 +7053,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : entrée invalide (objet attendu)."
+      "erreur": "agent 1: invalid entry (object expected)."
     },
     {
       "entree": [
@@ -7107,7 +7107,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : mcp_server_ids doit être une liste."
+      "erreur": "agent 1 (mon-agent): mcp_server_ids must be a list."
     },
     {
       "entree": [
@@ -7160,7 +7160,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « x- » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"x-\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -7202,7 +7202,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -7244,7 +7244,7 @@
         {}
       ],
       "sortie": null,
-      "erreur": "custom_agents : maximum 30 agents."
+      "erreur": "custom_agents: at most 30 agents."
     },
     {
       "entree": [
@@ -7272,7 +7272,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [],
@@ -7295,7 +7295,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -7321,7 +7321,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : tool_categories doit être une liste."
+      "erreur": "agent 1 (mon-agent): tool_categories must be a list."
     },
     {
       "entree": [
@@ -7376,7 +7376,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : maximum 12 catégories."
+      "erreur": "agent 1 (mon-agent): at most 12 categories."
     },
     {
       "entree": [
@@ -7432,7 +7432,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 : nom « mon-agent » en double."
+      "erreur": "agent 3: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -7486,7 +7486,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -7508,7 +7508,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -7529,7 +7529,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -7556,7 +7556,7 @@
         []
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -7600,7 +7600,7 @@
         []
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -7645,7 +7645,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : prompt système requis."
+      "erreur": "agent 1 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -7696,7 +7696,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (web) : mcp_server_ids doit être une liste."
+      "erreur": "agent 1 (web): mcp_server_ids must be a list."
     },
     {
       "entree": [
@@ -7751,7 +7751,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -7782,7 +7782,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -7800,7 +7800,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -7862,7 +7862,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -7879,7 +7879,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -7933,14 +7933,14 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (a) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (a): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [
         []
       ],
       "sortie": null,
-      "erreur": "agent 1 : entrée invalide (objet attendu)."
+      "erreur": "agent 1: invalid entry (object expected)."
     },
     {
       "entree": null,
@@ -7981,7 +7981,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -7993,7 +7993,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -8020,7 +8020,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -8062,7 +8062,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « -x » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"-x\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -8094,7 +8094,7 @@
         "brut"
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -8153,7 +8153,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [
@@ -8195,7 +8195,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [],
@@ -8226,7 +8226,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : entrée invalide (objet attendu)."
+      "erreur": "agent 1: invalid entry (object expected)."
     },
     {
       "entree": [
@@ -8243,7 +8243,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « -x » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"-x\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -8270,7 +8270,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -8305,7 +8305,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -8363,7 +8363,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt système requis."
+      "erreur": "agent 2 (mon-agent): system prompt required."
     },
     {
       "entree": [],
@@ -8401,7 +8401,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [
@@ -8438,7 +8438,7 @@
         {}
       ],
       "sortie": null,
-      "erreur": "custom_agents : maximum 30 agents."
+      "erreur": "custom_agents: at most 30 agents."
     },
     {
       "entree": [
@@ -8531,7 +8531,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -8545,7 +8545,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [],
@@ -8574,7 +8574,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom « mon-agent » en double."
+      "erreur": "agent 2: duplicate name \"mon-agent\"."
     },
     {
       "entree": [
@@ -8601,7 +8601,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (32000 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (32000 > 16000 characters)."
     },
     {
       "entree": [],
@@ -8664,7 +8664,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -8678,7 +8678,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide « -x » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"-x\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -8700,7 +8700,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -8733,7 +8733,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -8789,7 +8789,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -8806,7 +8806,7 @@
         null
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -8841,7 +8841,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : maximum 12 catégories."
+      "erreur": "agent 1 (mon-agent): at most 12 categories."
     },
     {
       "entree": [
@@ -8904,7 +8904,7 @@
         {}
       ],
       "sortie": null,
-      "erreur": "custom_agents : maximum 30 agents."
+      "erreur": "custom_agents: at most 30 agents."
     },
     {
       "entree": [
@@ -8982,7 +8982,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -9055,7 +9055,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -9078,7 +9078,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (16001 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (16001 > 16000 characters)."
     },
     {
       "entree": [
@@ -9122,7 +9122,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -9164,7 +9164,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -9190,7 +9190,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 1: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -9262,7 +9262,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : mcp_server_ids : identifiant de serveur MCP illisible (texte ou nombre entier attendu)."
+      "erreur": "agent 1 (mon-agent): mcp_server_ids: unreadable MCP server id (text or a whole number expected)."
     },
     {
       "entree": [
@@ -9276,7 +9276,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : tool_categories doit être une liste."
+      "erreur": "agent 1 (mon-agent): tool_categories must be a list."
     },
     {
       "entree": [
@@ -9373,7 +9373,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide «  » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -9438,7 +9438,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : mcp_server_ids doit être une liste."
+      "erreur": "agent 2 (mon-agent): mcp_server_ids must be a list."
     },
     {
       "entree": [
@@ -9475,7 +9475,7 @@
         {}
       ],
       "sortie": null,
-      "erreur": "custom_agents : maximum 30 agents."
+      "erreur": "custom_agents: at most 30 agents."
     },
     {
       "entree": [
@@ -9523,7 +9523,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt trop long (16001 > 16000 caractères)."
+      "erreur": "agent 1 (mon-agent): prompt too long (16001 > 16000 characters)."
     },
     {
       "entree": [
@@ -9581,7 +9581,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 : nom invalide « -x » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique)."
+      "erreur": "agent 2: invalid name \"-x\" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric)."
     },
     {
       "entree": [
@@ -9636,7 +9636,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : prompt système requis."
+      "erreur": "agent 1 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -9705,7 +9705,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (task-custom) : prompt système requis."
+      "erreur": "agent 2 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -9721,7 +9721,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -9925,7 +9925,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (agent9) : prompt système requis."
+      "erreur": "agent 2 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -9946,7 +9946,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (task-custom) : prompt système requis."
+      "erreur": "agent 1 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -9995,7 +9995,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (a) : prompt système requis."
+      "erreur": "agent 3 (a): system prompt required."
     },
     {
       "entree": [
@@ -10037,7 +10037,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (ab_cd) : prompt système requis."
+      "erreur": "agent 3 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -10062,7 +10062,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (revue) : prompt système requis."
+      "erreur": "agent 2 (revue): system prompt required."
     },
     {
       "entree": [
@@ -10221,7 +10221,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (ab_cd) : prompt système requis."
+      "erreur": "agent 2 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -10259,7 +10259,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -10305,7 +10305,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -10370,7 +10370,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (task-custom) : prompt système requis."
+      "erreur": "agent 2 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -10387,7 +10387,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : prompt système requis."
+      "erreur": "agent 1 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -10436,7 +10436,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 4 (revue) : prompt système requis."
+      "erreur": "agent 4 (revue): system prompt required."
     },
     {
       "entree": [
@@ -10509,7 +10509,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : prompt système requis."
+      "erreur": "agent 1 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -10603,7 +10603,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (revue) : prompt système requis."
+      "erreur": "agent 1 (revue): system prompt required."
     },
     {
       "entree": [
@@ -10659,7 +10659,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -10746,7 +10746,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -10780,7 +10780,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (ab_cd) : prompt système requis."
+      "erreur": "agent 2 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -10913,7 +10913,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (a) : prompt système requis."
+      "erreur": "agent 1 (a): system prompt required."
     },
     {
       "entree": [
@@ -10940,7 +10940,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -11009,7 +11009,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (revue) : prompt système requis."
+      "erreur": "agent 1 (revue): system prompt required."
     },
     {
       "entree": [
@@ -11038,7 +11038,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (agent9) : prompt système requis."
+      "erreur": "agent 2 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -11067,7 +11067,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (task-custom) : prompt système requis."
+      "erreur": "agent 1 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -11171,7 +11171,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (agent9) : prompt système requis."
+      "erreur": "agent 3 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -11256,7 +11256,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (revue) : prompt système requis."
+      "erreur": "agent 1 (revue): system prompt required."
     },
     {
       "entree": [
@@ -11600,7 +11600,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -11658,7 +11658,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (mon-agent) : prompt système requis."
+      "erreur": "agent 3 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -11698,7 +11698,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (a) : prompt système requis."
+      "erreur": "agent 2 (a): system prompt required."
     },
     {
       "entree": [
@@ -11730,7 +11730,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (revue) : prompt système requis."
+      "erreur": "agent 1 (revue): system prompt required."
     },
     {
       "entree": [
@@ -11783,7 +11783,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (ab_cd) : prompt système requis."
+      "erreur": "agent 3 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -11860,7 +11860,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -11901,7 +11901,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (ab_cd) : prompt système requis."
+      "erreur": "agent 2 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -11949,7 +11949,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (ab_cd) : prompt système requis."
+      "erreur": "agent 2 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -12168,7 +12168,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (a) : prompt système requis."
+      "erreur": "agent 1 (a): system prompt required."
     },
     {
       "entree": [
@@ -12267,7 +12267,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : prompt système requis."
+      "erreur": "agent 1 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -12293,7 +12293,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -12341,7 +12341,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (ab_cd) : prompt système requis."
+      "erreur": "agent 3 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -12372,7 +12372,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -12412,7 +12412,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (ab_cd) : prompt système requis."
+      "erreur": "agent 3 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -12439,7 +12439,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (task-custom) : prompt système requis."
+      "erreur": "agent 1 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -12493,7 +12493,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (revue) : prompt système requis."
+      "erreur": "agent 2 (revue): system prompt required."
     },
     {
       "entree": [
@@ -12684,7 +12684,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (ab_cd) : prompt système requis."
+      "erreur": "agent 2 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -12716,7 +12716,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -12750,7 +12750,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (task-custom) : prompt système requis."
+      "erreur": "agent 3 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -12840,7 +12840,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (ab_cd) : prompt système requis."
+      "erreur": "agent 2 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -12860,7 +12860,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -13053,7 +13053,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (task-custom) : prompt système requis."
+      "erreur": "agent 2 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -13132,7 +13132,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (a) : prompt système requis."
+      "erreur": "agent 1 (a): system prompt required."
     },
     {
       "entree": [
@@ -13186,7 +13186,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (task-custom) : prompt système requis."
+      "erreur": "agent 2 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -13296,7 +13296,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (agent9) : prompt système requis."
+      "erreur": "agent 3 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -13312,7 +13312,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (task-custom) : prompt système requis."
+      "erreur": "agent 1 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -13391,7 +13391,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (task-custom) : prompt système requis."
+      "erreur": "agent 1 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -13443,7 +13443,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : prompt système requis."
+      "erreur": "agent 1 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -13477,7 +13477,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (a) : prompt système requis."
+      "erreur": "agent 2 (a): system prompt required."
     },
     {
       "entree": [
@@ -13523,7 +13523,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (revue) : prompt système requis."
+      "erreur": "agent 3 (revue): system prompt required."
     },
     {
       "entree": [
@@ -13599,7 +13599,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (revue) : prompt système requis."
+      "erreur": "agent 2 (revue): system prompt required."
     },
     {
       "entree": [
@@ -13651,7 +13651,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -13706,7 +13706,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (task-custom) : prompt système requis."
+      "erreur": "agent 3 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -13869,7 +13869,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt système requis."
+      "erreur": "agent 2 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -14076,7 +14076,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (task-custom) : prompt système requis."
+      "erreur": "agent 2 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -14815,7 +14815,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (ab_cd) : prompt système requis."
+      "erreur": "agent 2 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -14958,7 +14958,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (agent9) : prompt système requis."
+      "erreur": "agent 3 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -15182,7 +15182,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (task-custom) : prompt système requis."
+      "erreur": "agent 3 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -15442,7 +15442,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (ab_cd) : prompt système requis."
+      "erreur": "agent 2 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -15554,7 +15554,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (revue) : prompt système requis."
+      "erreur": "agent 1 (revue): system prompt required."
     },
     {
       "entree": [
@@ -15599,7 +15599,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (a) : prompt système requis."
+      "erreur": "agent 1 (a): system prompt required."
     },
     {
       "entree": [
@@ -15740,7 +15740,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (a) : prompt système requis."
+      "erreur": "agent 2 (a): system prompt required."
     },
     {
       "entree": [
@@ -15760,7 +15760,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (revue) : prompt système requis."
+      "erreur": "agent 2 (revue): system prompt required."
     },
     {
       "entree": [
@@ -15771,7 +15771,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -15847,7 +15847,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (agent9) : prompt système requis."
+      "erreur": "agent 2 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -15913,7 +15913,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 4 (mon-agent) : prompt système requis."
+      "erreur": "agent 4 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -16005,7 +16005,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (a) : prompt système requis."
+      "erreur": "agent 1 (a): system prompt required."
     },
     {
       "entree": [
@@ -16197,7 +16197,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (agent9) : prompt système requis."
+      "erreur": "agent 2 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -16253,7 +16253,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 4 (mon-agent) : prompt système requis."
+      "erreur": "agent 4 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -16285,7 +16285,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 3 (revue) : prompt système requis."
+      "erreur": "agent 3 (revue): system prompt required."
     },
     {
       "entree": [
@@ -16308,7 +16308,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : prompt système requis."
+      "erreur": "agent 1 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -16331,7 +16331,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -16424,7 +16424,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : prompt système requis."
+      "erreur": "agent 1 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -16488,7 +16488,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt système requis."
+      "erreur": "agent 2 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -16532,7 +16532,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -16626,7 +16626,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (agent9) : prompt système requis."
+      "erreur": "agent 1 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -16669,7 +16669,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 4 (mon-agent) : prompt système requis."
+      "erreur": "agent 4 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -17053,7 +17053,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (agent9) : prompt système requis."
+      "erreur": "agent 2 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -17445,7 +17445,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (revue) : prompt système requis."
+      "erreur": "agent 2 (revue): system prompt required."
     },
     {
       "entree": [
@@ -17531,7 +17531,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (ab_cd) : prompt système requis."
+      "erreur": "agent 1 (ab_cd): system prompt required."
     },
     {
       "entree": [
@@ -17579,7 +17579,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (revue) : prompt système requis."
+      "erreur": "agent 2 (revue): system prompt required."
     },
     {
       "entree": [
@@ -17601,7 +17601,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (agent9) : prompt système requis."
+      "erreur": "agent 2 (agent9): system prompt required."
     },
     {
       "entree": [
@@ -17617,7 +17617,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -17652,7 +17652,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (a) : prompt système requis."
+      "erreur": "agent 2 (a): system prompt required."
     },
     {
       "entree": [
@@ -17709,7 +17709,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (task-custom) : prompt système requis."
+      "erreur": "agent 2 (task-custom): system prompt required."
     },
     {
       "entree": [
@@ -17743,7 +17743,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (a) : prompt système requis."
+      "erreur": "agent 1 (a): system prompt required."
     },
     {
       "entree": [
@@ -18087,7 +18087,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (revue) : prompt système requis."
+      "erreur": "agent 1 (revue): system prompt required."
     },
     {
       "entree": [
@@ -18133,7 +18133,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (a) : prompt système requis."
+      "erreur": "agent 1 (a): system prompt required."
     },
     {
       "entree": [
@@ -18219,7 +18219,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 2 (mon-agent) : prompt système requis."
+      "erreur": "agent 2 (mon-agent): system prompt required."
     },
     {
       "entree": [
@@ -18375,7 +18375,7 @@
         }
       ],
       "sortie": null,
-      "erreur": "agent 1 (mon-agent) : prompt système requis."
+      "erreur": "agent 1 (mon-agent): system prompt required."
     }
   ],
   "rosters": [

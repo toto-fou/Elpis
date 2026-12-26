@@ -487,9 +487,9 @@ describe("identité et limites", () => {
 describe("registre", () => {
   it("une famille connue une seule fois ; nom d'outil en double refusé", () => {
     const s = serveur();
-    expect(() => s.enregistrerFamille("inconnue", [])).toThrow("famille d'outils inconnue : inconnue");
+    expect(() => s.enregistrerFamille("inconnue", [])).toThrow("unknown tool family: inconnue");
     expect(s.enregistrerFamille("todo", [])).toBe(false);
-    expect(() => s.enregistrerFamille("chart", outilsMemoire())).toThrow("outil déjà enregistré : memory");
+    expect(() => s.enregistrerFamille("chart", outilsMemoire())).toThrow("tool already registered: memory");
     expect(s.famillesActives).toEqual(["todo", "memory", "git"]);
   });
 

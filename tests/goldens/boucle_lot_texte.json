@@ -111,7 +111,7 @@
       "type": "iteration"
     },
     {
-      "text": "Réflexion…",
+      "phase": "thinking",
       "type": "mode"
     },
     {
@@ -177,7 +177,7 @@
       "type": "iteration"
     },
     {
-      "text": "Réflexion…",
+      "phase": "thinking",
       "type": "mode"
     },
     {

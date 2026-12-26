@@ -1270,7 +1270,7 @@
         },
         {
           "type": "mode",
-          "text": "m"
+          "phase": "tools"
         },
         {
           "type": "content_token",
@@ -2851,7 +2851,7 @@
         },
         {
           "type": "mode",
-          "text": "m"
+          "phase": "tools"
         },
         {
           "type": "content_token",

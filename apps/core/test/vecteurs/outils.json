@@ -185,7 +185,7 @@
     },
     {
       "statut": 413,
-      "corps": "{\"detail\":\"Fichier trop volumineux (plafond : 2 Mo).\"}"
+      "corps": "{\"detail\":\"File too large (cap: 2 MB).\"}"
     },
     {
       "statut": 200,
@@ -194,11 +194,11 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"champ requis\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"field required\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
     },
     {
       "statut": 200,

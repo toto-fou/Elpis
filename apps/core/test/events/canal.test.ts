@@ -455,7 +455,7 @@ describe("bout en bout : main et admin, deux apps Fastify", () => {
     await relais.retablir();
     nettoyages.push(() => relais.couper());
     await attendreQue(() => a.evt.abonnement?.connecte === true, 5_000, "reconnexion");
-    expect(niveau(lignes, "INFO").some((l) => l.includes("rétabli"))).toBe(true);
+    expect(niveau(lignes, "INFO").some((l) => l.includes("restored"))).toBe(true);
     expect(niveau(lignes, "WARNING")).toHaveLength(1);
     expect(niveau(lignes, "ERROR")).toEqual([]);
   });
@@ -487,7 +487,7 @@ describe("bout en bout : main et admin, deux apps Fastify", () => {
       3_000,
       "refus journalisé",
     );
-    expect(lignes.some((l) => l.includes("[interne]"))).toBe(true);
+    expect(lignes.some((l) => l.includes("internal channel"))).toBe(true);
     for (const secret of [
       JETON_INTERNE,
       jetonInterne("un-autre-secret"),

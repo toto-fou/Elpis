@@ -100,7 +100,7 @@ describe("verrou des écritures de skills", () => {
         expect(await v.avec(async () => "écrit quand même")).toBe("écrit quand même");
         expect(performance.now() - debut).toBeGreaterThanOrEqual(VERROU_DELAI_S * 1000 - 100);
         expect(ecrit.mock.calls.map((c) => String(c[0])).join("")).toContain(
-          "WARNING [skills] flock contention > 5s — fail-open (RLock seul)",
+          "WARNING [skills] flock contention > 5s: left open (RLock only)",
         );
       } finally {
         ecrit.mockRestore();

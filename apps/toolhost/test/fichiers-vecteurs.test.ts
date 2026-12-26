@@ -9,7 +9,7 @@ import type { GrepHit, ListEntry } from "../src/files";
 import { describe, expect, it } from "vitest";
 
 import { buildTree } from "../src/files/common";
-import { conflictDetail, fmtBytes, saveConflict, uploadTmpRel } from "../src/files/write";
+import { conflictDetail, saveConflict, uploadTmpRel } from "../src/files/write";
 import type { Etat } from "../src/files/aides";
 import { apercuRecherche, nomDe, suffixeDe } from "../src/files/lecture";
 import {
@@ -79,10 +79,6 @@ describe("chemins, champ et tailles", () => {
       const p = c["p"] as string;
       expect([nomDe(p), suffixeDe(p), posix(p)], p).toEqual([c["nom"], c["suffixe"], c["posix"]]);
     }
-  });
-
-  it("_fmt_octets", () => {
-    for (const c of V["octets"]!) expect(fmtBytes(c["n"] as number), String(c["n"])).toBe(c["texte"]);
   });
 
   it("_upload_tmp_rel", () => {

@@ -53,7 +53,7 @@ def test_launcher_reads_the_same_config_file_as_gunicorn(tmp_path):
     import subprocess
     src = START_SH.read_text(encoding="utf-8")
     start = src.index("_bind_default() {")
-    assert 'lanceur ecoute' in src[start:src.index("\n}\n", start)]
+    assert 'launcher ecoute' in src[start:src.index("\n}\n", start)]
     tsx = REPO / "node_modules" / ".bin" / "tsx"
     node = shutil.which("node")
     version = subprocess.run([node, "--version"], capture_output=True, text=True).stdout if node else ""

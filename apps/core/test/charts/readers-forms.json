@@ -368,15 +368,15 @@
     ["[]","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\"},\"b2671557\"]"],
     ["\"\"","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\"},\"b2671557\"]"],
     ["null","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\"},\"b2671557\"]"],
-    ["5","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: 5 (nothing greyed out)\"]},\"b2671557\"]"],
-    ["5.0","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: 5 (nothing greyed out)\"]},\"b2671557\"]"],
-    ["true","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: true (nothing greyed out)\"]},\"b2671557\"]"],
-    ["false","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: false (nothing greyed out)\"]},\"b2671557\"]"],
-    ["0","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: 0 (nothing greyed out)\"]},\"b2671557\"]"],
-    ["{\"a\": 1}","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: {\\\"a\\\":1} (nothing greyed out)\"]},\"b2671557\"]"],
+    ["5","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: 5 (nothing grayed out)\"]},\"b2671557\"]"],
+    ["5.0","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: 5 (nothing grayed out)\"]},\"b2671557\"]"],
+    ["true","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: true (nothing grayed out)\"]},\"b2671557\"]"],
+    ["false","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: false (nothing grayed out)\"]},\"b2671557\"]"],
+    ["0","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: 0 (nothing grayed out)\"]},\"b2671557\"]"],
+    ["{\"a\": 1}","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: {\\\"a\\\":1} (nothing grayed out)\"]},\"b2671557\"]"],
     ["[1, \"a\"]","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: 1\"]},\"5737729a\"]"],
     ["[\"a\", null]","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: \"]},\"5737729a\"]"],
-    ["[true]","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: true (nothing greyed out)\"]},\"b2671557\"]"]
+    ["[true]","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\",\"warnings\":[\"highlight not found among the categories: true (nothing grayed out)\"]},\"b2671557\"]"]
   ],
   "option lines": [
     ["5","[{\"ok\":true,\"summary\":\"bar · x=c (3) · series: v\",\"chart_type\":\"bar\"},\"0f3617d8\"]"],

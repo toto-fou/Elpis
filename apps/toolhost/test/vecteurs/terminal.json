@@ -630,7 +630,7 @@
        "body",
        "data"
       ],
-      "msg": "type invalide (texte attendu)",
+      "msg": "invalid type (text expected)",
       "input": null
      }
     ]
@@ -651,7 +651,7 @@
        "body",
        "data"
       ],
-      "msg": "type invalide (texte attendu)",
+      "msg": "invalid type (text expected)",
       "input": null
      }
     ]
@@ -672,7 +672,7 @@
        "body",
        "data"
       ],
-      "msg": "type invalide (texte attendu)",
+      "msg": "invalid type (text expected)",
       "input": null
      }
     ]
@@ -693,7 +693,7 @@
        "body",
        "data"
       ],
-      "msg": "type invalide (texte attendu)",
+      "msg": "invalid type (text expected)",
       "input": null
      }
     ]
@@ -716,7 +716,7 @@
        "body",
        "data"
       ],
-      "msg": "type invalide (texte attendu)",
+      "msg": "invalid type (text expected)",
       "input": null
      }
     ]
@@ -737,7 +737,7 @@
        "body",
        "data"
       ],
-      "msg": "type invalide (texte attendu)",
+      "msg": "invalid type (text expected)",
       "input": null
      }
     ]
@@ -762,7 +762,7 @@
    },
    "statut": 400,
    "reponse": {
-    "detail": "Corps JSON invalide."
+    "detail": "Invalid JSON body."
    },
    "cree": false,
    "octets": ""
@@ -790,7 +790,7 @@
       "loc": [
        "body"
       ],
-      "msg": "type invalide (objet attendu)",
+      "msg": "invalid type (object expected)",
       "input": null
      }
     ]
@@ -808,7 +808,7 @@
       "loc": [
        "body"
       ],
-      "msg": "type invalide (objet attendu)",
+      "msg": "invalid type (object expected)",
       "input": null
      }
     ]
@@ -826,7 +826,7 @@
       "loc": [
        "body"
       ],
-      "msg": "type invalide (objet attendu)",
+      "msg": "invalid type (object expected)",
       "input": null
      }
     ]
@@ -838,7 +838,7 @@
    "corps_brut": "<json invalide>",
    "statut": 400,
    "reponse": {
-    "detail": "Corps JSON invalide."
+    "detail": "Invalid JSON body."
    },
    "cree": false,
    "octets": ""

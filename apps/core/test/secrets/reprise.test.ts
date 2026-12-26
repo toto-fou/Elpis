@@ -229,10 +229,10 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       ["vault.secret.created", null, NOM_CLE_IMAGES, "instance"],
     ]);
     expect(JSON.stringify(evenements)).not.toContain("sk-");
-    expect(r.infos.join("\n")).toContain(`connecteurs ${perso}, ${partage}, ${clair}`);
+    expect(r.infos.join("\n")).toContain(`connectors ${perso}, ${partage}, ${clair}`);
     expect(r.infos.join("\n")).toContain(NOM_CLE_IMAGES);
     expect(r.avertissements.join("\n")).toMatch(
-      new RegExp(`connecteur LLM #${illisible} \\(openai, partagé\\)`, "u"),
+      new RegExp(`LLM connector #${illisible} \\(openai, shared\\)`, "u"),
     );
     expect(r.avertissements.join("\n")).not.toContain("sk-");
 
@@ -299,7 +299,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     configurerCoffre({ fichier: join(dossier, "absente", "vault.key"), repli: join(dossier, ".vault.key") });
     const r = await initDb(t.base, MAIN);
     expect(r.echec?.name).toBe(MIGRATION);
-    expect(r.echec?.message).toMatch(/clé du coffre indisponible.*\.\/elpis doctor/u);
+    expect(r.echec?.message).toMatch(/vault key unavailable.*\.\/elpis doctor/u);
     expect(await ligne(id)).toEqual({ secret_id: null, api_key_enc: enc, key_scheme: "fernet" });
     expect(
       await t.base.get("SELECT name FROM schema_migrations WHERE name = ?", [MIGRATION]),
@@ -336,7 +336,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     const absent = join(dossier, "repli-2", ".vault.key");
     configurerCoffre({ systeme: join(dossier, "absente.key"), repli: absent });
     const r2 = await initDb(t.base, MAIN);
-    expect(r2.echec?.message).toMatch(/clé du coffre indisponible.*des secrets existent/u);
+    expect(r2.echec?.message).toMatch(/vault key.*secrets exist/u);
     expect(existsSync(absent)).toBe(false);
     expect(await ligne(autre)).toMatchObject({ secret_id: null, key_scheme: "fernet" });
   });
@@ -386,7 +386,9 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       api_key_enc: jetonEtranger('{"k":"x","o":"y"}'),
     });
     const r = await initDb(t.base, MAIN);
-    expect(r.avertissements.join("\n")).toContain("clé du moteur d'images");
+    expect(r.avertissements.join("\n")).toContain(
+      "migration 0028_vault_llm_images: image engine key (config.json › image.api_key_enc) unreadable with the current encryption key: left in place, to enter again (console › Images)",
+    );
     expect(await lireLigneParNom(t.base, null, NOM_CLE_IMAGES)).toBeNull();
     expect(await etatCleImages(getImageConfig(), t.base)).toEqual({ has_key: false, stale: true });
     await reprendreAuDemarrage(t.base, r, journal("test"));
@@ -433,8 +435,8 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     expect(existsSync(join(dossier, ".encryption_key"))).toBe(true);
     expect(readFileSync(join(dossier, ".encryption_key"), "utf-8")).toBe("");
     const avertissements = r.avertissements.join("\n");
-    expect(avertissements).toMatch(new RegExp(`#${fernet} .*clé de chiffrement indisponible`, "u"));
-    expect(avertissements).toMatch(/moteur d'images .*clé de chiffrement indisponible/u);
+    expect(avertissements).toMatch(new RegExp(`#${fernet} .*encryption key unavailable`, "u"));
+    expect(avertissements).toMatch(/image engine key .*encryption key unavailable/u);
     expect((lireConfig()["image"] as Dict)["api_key_enc"]).toBeTypeOf("string");
 
     configurerChiffrement({ cleEnv: CLE_FERNET, fichierCle: join(dossier, ".encryption_key") });
@@ -475,7 +477,9 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     });
     const r = await initDb(t.base, { migrations: MIGRATIONS_DU_CORE });
     expect([r.echec, r.appliquees, r.differees]).toEqual([null, [MIGRATION], []]);
-    expect(r.infos.join("\n")).toContain("prochain démarrage de main");
+    expect(r.infos.join("\n")).toContain(
+      "migration 0028_vault_llm_images: image engine key (config.json) left to the next start of main",
+    );
     expect(await lireLigneParNom(t.base, null, NOM_CLE_IMAGES)).toBeNull();
     await reprendreAuDemarrage(t.base, { ...r, appliquees: [] }, journal("test"));
     expect(await cleImages(getImageConfig(), t.base)).toBe("sk-images");
@@ -518,9 +522,9 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     expect((await getSecretForUser(t.base, alice, autre))?.["api_key"]).toBe("sk-deux");
     expect((await getSecretForUser(t.base, alice, perdu))?.["api_key"]).toBe("sk-trois-modifiee");
     expect(await lie(perdu)).not.toBe(avantPerdu);
-    const avertis = lignes.filter((l) => l.includes("réécrite"));
+    const avertis = lignes.filter((l) => l.includes("rewritten"));
     expect(avertis).toHaveLength(1);
-    expect(avertis[0]).toContain(`#${autre} `);
+    expect(avertis[0]).toContain(`#${autre}: `);
     expect(lignes.join("\n")).not.toContain("sk-");
   });
 
@@ -546,7 +550,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       writeFileSync(copie, JSON.stringify({ image: { api_key_enc: sceau("sk-copie") }, autre: 1 }), "utf-8");
       const { j, lignes } = journalCapte();
       expect(await reprendreAuDemarrage(t.base, r, j)).toEqual([]);
-      expect(lignes.some((l) => l.includes("différente de celle du coffre"))).toBe(averti);
+      expect(lignes.some((l) => l.includes("different from the vault"))).toBe(averti);
       expect(lignes.join("\n")).toContain("config.json, config.json.bak");
       expect(Object.hasOwn(lireConfig()["image"] as Dict, "api_key_enc")).toBe(false);
       expect(JSON.parse(readFileSync(copie, "utf-8"))).toEqual({ image: {}, autre: 1 });
@@ -577,7 +581,9 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       expect(lireConfig()["image"]).toMatchObject({ api_key_enc: sceau });
       await retirerCleImagesParLaConsole(t.base, j);
       expect(Object.hasOwn(lireConfig()["image"] as Dict, "api_key_enc")).toBe(false);
-      expect(lignes.join("\n")).toContain("(image.api_key_enc) retirée de config.json");
+      expect(lignes.join("\n")).toContain(
+        "vault: legacy image engine key (image.api_key_enc) removed from config.json",
+      );
     } finally {
       vi.unstubAllEnvs();
     }

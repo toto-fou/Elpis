@@ -39,7 +39,7 @@ describe("legacy key: explicit file", () => {
     const d = dossier();
     const blank = join(d, "blank.key");
     writeFileSync(blank, "  \n");
-    for (const explicitFile of [join(d, "absente", "encryption.key"), blank, "relatif.key"]) {
+    for (const explicitFile of [join(d, "missing", "encryption.key"), blank, "relatif.key"]) {
       configurerChiffrement({ fichierCle: join(d, ".encryption_key"), fichierExplicite: explicitFile });
       expect(cleFernetPresente()).toBe(false);
     }

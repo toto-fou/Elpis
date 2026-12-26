@@ -72,9 +72,9 @@ describe("tramesArchive", () => {
 
   it("refuses a stream cut inside a header or a body, and data beyond the limit", async () => {
     await expect(lire([flux.subarray(0, 3)])).rejects.toThrow(
-      new AgentError("bad_response", "trame tronquée"),
+      new AgentError("bad_response", "truncated frame"),
     );
-    await expect(lire([flux.subarray(0, flux.length - 1)])).rejects.toThrow("trame tronquée");
-    await expect(lire([flux], 100_000)).rejects.toThrow("archive de plus de 100000 octets");
+    await expect(lire([flux.subarray(0, flux.length - 1)])).rejects.toThrow("truncated frame");
+    await expect(lire([flux], 100_000)).rejects.toThrow("archive over 100000 bytes");
   });
 });

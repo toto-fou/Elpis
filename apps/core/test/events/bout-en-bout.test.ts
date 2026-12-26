@@ -217,8 +217,8 @@ describe("bus d'événements composé (main et admin)", () => {
       });
       expect(charge.json()).toMatchObject({ ok: true });
       const attendus = [
-        `[${processService("main")}/app] [LLM] Chargement modèle: m (par admin)`,
-        `[${processService("main")}/app] [LLM] Modèle chargé: m`,
+        `[${processService("main")}/app] [LLM] Loading model: m (by admin)`,
+        `[${processService("main")}/app] [LLM] Model loaded: m`,
       ];
       main.events.systemEvents.broadcast({ type: "model_changed", data: { sentinelle: 1 } });
       for (const f of [fluxMain, fluxAdmin]) {

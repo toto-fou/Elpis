@@ -18,7 +18,7 @@ describe("receivedFile", () => {
   it("absent file: 422 item 'champ requis' on body.file", () => {
     expect(() => parseInput("body", schema, { file: undefined })).toThrow(
       expect.objectContaining({
-        erreurs: [{ type: "invalid_type", loc: ["body", "file"], msg: "champ requis", input: null }],
+        erreurs: [{ type: "invalid_type", loc: ["body", "file"], msg: "field required", input: null }],
       }),
     );
   });
@@ -27,7 +27,7 @@ describe("receivedFile", () => {
     expect(() => parseInput("body", schema, { file: "texte" })).toThrow(
       expect.objectContaining({
         erreurs: [
-          { type: "invalid_type", loc: ["body", "file"], msg: "type invalide (objet attendu)", input: null },
+          { type: "invalid_type", loc: ["body", "file"], msg: "invalid type (object expected)", input: null },
         ],
       }),
     );

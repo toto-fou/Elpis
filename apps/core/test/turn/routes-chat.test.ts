@@ -93,14 +93,14 @@ const poster = (payload: string, ct = "application/json") =>
 describe("gardes avant le flux", () => {
   it("unreadable body: the shared 400; a body that is not an object: 400 invalid_json; empty body = {}", async () => {
     const broken = await poster("{");
-    expect([broken.statusCode, broken.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
+    expect([broken.statusCode, broken.json()]).toEqual([400, { detail: "Invalid JSON body." }]);
     for (const corps of ["[1]", "null", '"x"']) {
       const r = await poster(corps);
       expect([r.statusCode, r.json()], corps).toEqual([400, { detail: "invalid_json" }]);
     }
     expect(corpsDuTour({ corpsBrut: Buffer.alloc(0) })).toEqual({});
     expect((await poster('{"messages": []}')).json()).toEqual({
-      detail: "messages: aucun message valide dans le payload",
+      detail: "messages: no valid message in the payload",
     });
   });
 

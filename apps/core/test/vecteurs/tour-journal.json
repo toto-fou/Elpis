@@ -18,7 +18,7 @@
         {
           "ajout": {
             "type": "mode",
-            "text": "Génération en cours…"
+            "phase": "thinking"
           }
         },
         {
@@ -487,7 +487,7 @@
     {
       "ouvert": true,
       "plafond": null,
-      "contenu": "{\"s\":1,\"t\":1700000000500,\"e\":{\"chat_id\":\"c1\",\"mode\":\"classique\",\"type\":\"run_started\",\"run_id\":\"r1\"}}\n{\"s\":2,\"t\":1700000000500,\"e\":{\"type\":\"mode\",\"text\":\"Génération en cours…\"}}\n{\"s\":3,\"t\":1700000000500,\"e\":{\"type\":\"content_token\",\"text\":\"Bonjour\",\"n\":4}}\n{\"s\":4,\"t\":1700000000500,\"e\":{\"type\":\"thinking_token\",\"text\":\"ab\",\"n\":2}}\n{\"s\":5,\"t\":1700000000500,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":0,\"name_delta\":\"lire\",\"args_delta\":\"{\\\"a\\\": 1}!\"}}\n{\"s\":6,\"t\":1700000000500,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":1,\"name_delta\":\"b\"}}\n{\"s\":7,\"t\":1700000000500,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":1,\"reset\":true,\"name_delta\":\"c\"}}\n{\"s\":8,\"t\":1700000000500,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":1,\"name_delta\":\"d\"}}\n{\"s\":9,\"t\":1700000000500,\"e\":{\"type\":\"content_token\",\"text\":null}}\n{\"s\":10,\"t\":1700000000500,\"e\":{\"type\":\"content_token\",\"text\":\"xy\",\"n\":4}}\n{\"s\":11,\"t\":1700000000500,\"e\":{\"type\":\"content_token\",\"text\":\"après\"}}\n{\"s\":12,\"t\":1700000000500,\"e\":{\"type\":\"tool_call\",\"args\":{\"k\":[1,2.5,null,true]},\"id\":\"t1\"}}\n{\"s\":13,\"t\":1700000000500,\"e\":{\"type\":\"thinking_token\",\"text\":\"z\",\"n\":0}}\n{\"s\":14,\"t\":1700000000500,\"e\":{\"type\":\"run_end\",\"status\":\"done\"}}\n",
+      "contenu": "{\"s\":1,\"t\":1700000000500,\"e\":{\"chat_id\":\"c1\",\"mode\":\"classique\",\"type\":\"run_started\",\"run_id\":\"r1\"}}\n{\"s\":2,\"t\":1700000000500,\"e\":{\"type\":\"mode\",\"phase\":\"thinking\"}}\n{\"s\":3,\"t\":1700000000500,\"e\":{\"type\":\"content_token\",\"text\":\"Bonjour\",\"n\":4}}\n{\"s\":4,\"t\":1700000000500,\"e\":{\"type\":\"thinking_token\",\"text\":\"ab\",\"n\":2}}\n{\"s\":5,\"t\":1700000000500,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":0,\"name_delta\":\"lire\",\"args_delta\":\"{\\\"a\\\": 1}!\"}}\n{\"s\":6,\"t\":1700000000500,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":1,\"name_delta\":\"b\"}}\n{\"s\":7,\"t\":1700000000500,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":1,\"reset\":true,\"name_delta\":\"c\"}}\n{\"s\":8,\"t\":1700000000500,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":1,\"name_delta\":\"d\"}}\n{\"s\":9,\"t\":1700000000500,\"e\":{\"type\":\"content_token\",\"text\":null}}\n{\"s\":10,\"t\":1700000000500,\"e\":{\"type\":\"content_token\",\"text\":\"xy\",\"n\":4}}\n{\"s\":11,\"t\":1700000000500,\"e\":{\"type\":\"content_token\",\"text\":\"après\"}}\n{\"s\":12,\"t\":1700000000500,\"e\":{\"type\":\"tool_call\",\"args\":{\"k\":[1,2.5,null,true]},\"id\":\"t1\"}}\n{\"s\":13,\"t\":1700000000500,\"e\":{\"type\":\"thinking_token\",\"text\":\"z\",\"n\":0}}\n{\"s\":14,\"t\":1700000000500,\"e\":{\"type\":\"run_end\",\"status\":\"done\"}}\n",
       "courant": "{\"run_id\":\"r1\",\"chat_id\":\"chat0\",\"user_id\":1,\"started_at\":1700000000.5,\"base_count\":3,\"is_continue\":false,\"user_message\":\"Salut é\",\"engine_key\":\"builtin\"}",
       "fichiers": ["current.json", "r1.end", "r1.jsonl", "vivant.jsonl"]
     },
@@ -941,7 +941,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -950,7 +950,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -959,7 +959,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"child_id\"],\"msg\":\"champ requis\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"child_id\"],\"msg\":\"field required\",\"input\":null}]}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -977,7 +977,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"child_id\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"child_id\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -995,7 +995,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+      "corps": "{\"detail\":\"Invalid JSON body.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -1004,7 +1004,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"child_id requis\"}",
+      "corps": "{\"detail\":\"child_id required\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -1049,7 +1049,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+      "corps": "{\"detail\":\"Invalid JSON body.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -1058,7 +1058,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"chat_id\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"chat_id\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -1076,7 +1076,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+      "corps": "{\"detail\":\"Invalid JSON body.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,

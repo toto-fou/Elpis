@@ -82,7 +82,7 @@ describe("cache des graphiques lu sans suivre les liens", () => {
   it("lien symbolique à la place du fichier : écarté", () => {
     symlinkSync(join(ailleurs, "a.json"), join(cache, "bob", "bbbbbbbbbbbb.json"));
     expect(lireCacheGraphique("bob", "bbbbbbbbbbbb")).toBeNull();
-    expect(journalCapte.join("")).toContain("cache écarté bbbbbbbbbbbb.json : lien symbolique");
+    expect(journalCapte.join("")).toContain("cache entry dropped bbbbbbbbbbbb.json: symbolic link");
   });
 
   it("dossier du compte ou base du cache en lien symbolique : écartés", () => {
@@ -105,7 +105,7 @@ describe("cache des graphiques lu sans suivre les liens", () => {
     if (vrai === 0) return;
     vi.spyOn(process, "geteuid").mockReturnValue(vrai + 4242);
     expect(lireCacheGraphique("bob", "aaaaaaaaaaaa")).toBeNull();
-    expect(journalCapte.join("")).toContain("cache écarté aaaaaaaaaaaa.json");
+    expect(journalCapte.join("")).toContain("cache entry dropped aaaaaaaaaaaa.json");
   });
 
   it.skipIf((process.geteuid?.() ?? 0) === 0 || !existsSync("/usr/share/nodejs/onetime/package.json"))(
@@ -113,11 +113,11 @@ describe("cache des graphiques lu sans suivre les liens", () => {
     () => {
       vi.stubEnv("CHART_CACHE_DIR", "/usr/share/nodejs");
       expect(lireCacheGraphique("onetime", "eeeeeeeeeeee")).toBeNull();
-      expect(journalCapte.join("")).toContain("dossier d'un autre propriétaire");
+      expect(journalCapte.join("")).toContain("folder owned by someone else");
     },
   );
 
-  it("dossier modifiable par le groupe ou les autres, ou fichier à liens multiples : écartés", () => {
+  it("dossier writable by the group or others, ou fichier à liens multiples : écartés", () => {
     for (const mode of [0o777, 0o775, 0o720, 0o702]) {
       chmodSync(join(cache, "bob"), mode);
       expect(lireCacheGraphique("bob", "aaaaaaaaaaaa"), mode.toString(8)).toBeNull();
@@ -126,14 +126,14 @@ describe("cache des graphiques lu sans suivre les liens", () => {
       expect(lireCacheGraphique("bob", "aaaaaaaaaaaa"), `base ${mode.toString(8)}`).toBeNull();
       chmodSync(cache, 0o700);
     }
-    expect(journalCapte.join("")).toContain("modifiable par le groupe ou les autres");
+    expect(journalCapte.join("")).toContain("writable by the group or others");
     chmodSync(join(cache, "bob"), 0o755);
     chmodSync(cache, 0o755);
     expect(lireCacheGraphique("bob", "aaaaaaaaaaaa")?.toString()).toBe('{"ok": 1}');
     linkSync(join(cache, "bob", "aaaaaaaaaaaa.json"), join(cache, "bob", "ffffffffffff.json"));
     expect(lireCacheGraphique("bob", "aaaaaaaaaaaa")).toBeNull();
     expect(lireCacheGraphique("bob", "ffffffffffff")).toBeNull();
-    expect(journalCapte.join("")).toContain("plusieurs liens vers le fichier");
+    expect(journalCapte.join("")).toContain("several links to the file");
   });
 
   it.skipIf(

@@ -191,7 +191,7 @@ describe("aperçu des fichiers du bac (pv)", () => {
     expect([deux.statusCode, deux.headers["retry-after"], deux.json()]).toEqual([
       503,
       "1",
-      { detail: "Fichier en cours de modification — réessayez." },
+      { detail: "File being changed: try again." },
     ]);
     expect(deux.headers["access-control-allow-origin"]).toBeUndefined();
   });
@@ -211,7 +211,7 @@ describe("aperçu des fichiers du bac (pv)", () => {
     const r = await a.inject({ url: pv("x"), headers: entetes() });
     expect([r.statusCode, r.json()]).toEqual([
       503,
-      { detail: "Environnement sandbox arrêté — nouvelle tentative dans quelques instants." },
+      { detail: "Sandbox environment stopped: try again in a few moments." },
     ]);
     await a.close();
     for (const jeton of [
@@ -221,11 +221,7 @@ describe("aperçu des fichiers du bac (pv)", () => {
       `%D9%A7-1-${"a".repeat(32)}`,
     ]) {
       const j = await app.inject({ url: `/api/sandbox/pv/${jeton}/data.json`, headers: entetes() });
-      expect([jeton, j.statusCode, j.json()]).toEqual([
-        jeton,
-        403,
-        { detail: "Aperçu expiré : rechargez-le" },
-      ]);
+      expect([jeton, j.statusCode, j.json()]).toEqual([jeton, 403, { detail: "Preview expired: reload it" }]);
     }
     expect((await app.inject({ url: pv("data.json") })).statusCode).toBe(401);
     const h = await app.inject({ method: "HEAD", url: pv("data.json"), headers: entetes() });

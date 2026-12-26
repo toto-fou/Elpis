@@ -65,7 +65,12 @@ describe("exploitation.mjs admin", () => {
   it("check et create refusent un nom invalide (code 1, message)", async () => {
     const check = await appel(commandeAdmin, { action: "check", username: "mauvais nom" });
     expect(check.code).toBe(1);
-    expect(check.reponse).toMatchObject({ ok: false, error: expect.stringContaining("username invalide") });
+    expect(check.reponse).toMatchObject({
+      ok: false,
+      error: expect.stringContaining(
+        "invalid username: only the characters A-Z a-z 0-9 _ - are allowed (no space nor accent, they would make the folder collide with another account's).",
+      ),
+    });
     expect((await appel(commandeAdmin, { action: "check", username: "chef" })).reponse).toEqual({ ok: true });
     const cree = await appel(commandeAdmin, {
       action: "create",
@@ -80,7 +85,7 @@ describe("exploitation.mjs admin", () => {
       (await appel(commandeAdmin, { action: "create", username: "chef", password: "" })).reponse,
     ).toEqual({
       ok: false,
-      error: "mot de passe vide",
+      error: "empty password",
     });
     const cree = await appel(commandeAdmin, {
       action: "create",
@@ -124,7 +129,7 @@ describe("exploitation.mjs admin", () => {
     });
     expect(
       (await appel(commandeAdmin, { action: "password", username: "personne", password: "x" })).reponse,
-    ).toMatchObject({ ok: false, error: expect.stringContaining("introuvable") });
+    ).toMatchObject({ ok: false, error: expect.stringContaining('account "personne" not found') });
     expect((await appel(commandeAdmin, { action: "supprimer" })).code).toBe(1);
     expect(await appel(commandeAdmin, "pas du json")).toMatchObject({ code: 1, reponse: { ok: false } });
     expect(await appel(commandeAdmin, "[]")).toMatchObject({ code: 1, reponse: { ok: false } });
@@ -140,7 +145,7 @@ describe("exploitation.mjs admin : compte sans mot de passe local", () => {
     const r = await appel(commandeAdmin, { action: "password", username: "chef", password: "encore-un-mdp" });
     expect(r).toMatchObject({
       code: 1,
-      reponse: { ok: false, error: expect.stringContaining("sans mot de passe local") },
+      reponse: { ok: false, error: expect.stringContaining('account "chef" has no local password') },
     });
     await avecBase(async (b) => {
       const ligne = await b.get<{ pass_hash: string }>("SELECT pass_hash FROM users WHERE username='chef'");

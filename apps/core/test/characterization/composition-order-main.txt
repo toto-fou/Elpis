@@ -9,28 +9,28 @@ installerComptesBureau
 abort listener: abort
 installLeader
 installScheduler
-startup: planificateur des routines modes=main background
-stop: planificateur des routines
-startup: pré-chauffage des outils MCP modes=main background
-startup: sessions de navigateur des sous-agents du process précédent modes=main background
+startup: routine scheduler modes=main background
+stop: routine scheduler
+startup: warm-up of the MCP tools modes=main background
+startup: browser sessions of subagents of the previous process modes=main background
 brancherPurgeRevocations
-startup: purge des révocations de session modes=main background
-startup: découvertes des fournisseurs SSO background
+startup: session revocation purge modes=main background
+startup: SSO provider discovery background
 abort listener: abort
-stop: relais vers l'hôte d'outils
+stop: relay to the tool host
 stop: desktop agent connections
 abort listener: abort
-stop: journal commun
+stop: shared log
 abort listener: abort
-startup: empreinte de démarrage modes=main
+startup: startup fingerprint modes=main
 brancherMoteurMetriques
-startup: échantillonneur du process
+startup: process sampler
 abort listener: abort
-stop: moteur des métriques
+stop: metrics engine
 installerPublicationNotifications
 brancherJobs
-startup: réveilleur des tâches de fond modes=main
-stop: réveilleur des tâches de fond
+startup: background jobs waker modes=main
+stop: background jobs waker
 setLogHistory
 brancherLlm
 brancherDiffusionLlm
@@ -44,10 +44,10 @@ wireToolInvalidation
 installerClientVoix
 creerServeurEnProcessus
 enregistrerFamillesEnProcessus
-stop: serveur MCP en processus
+stop: in-process MCP server
 abort listener: abort
-stop: accès au /work des comptes
-startup: détection des capacités llama background
-startup: sonde du moteur d'inférence modes=main background
-startup: entretien quotidien modes=main background
-startup: sauvegarde distante modes=main background
+stop: accounts' /work access
+startup: llama capabilities detection background
+startup: inference engine probe modes=main background
+startup: daily maintenance modes=main background
+startup: remote backup modes=main background

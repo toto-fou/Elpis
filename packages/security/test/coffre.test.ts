@@ -145,7 +145,7 @@ describe("clé du coffre : validateur unique", () => {
       expect(octetsCleCoffre(t), t).toBeNull();
     for (const degeneree of [Buffer.alloc(32), Buffer.alloc(32, 0xab)]) {
       expect(validerCleCoffre(degeneree.toString("base64"))).toEqual({
-        motif: "clé dégénérée (un seul octet répété)",
+        motif: "degenerate key (one repeated byte)",
       });
       expect(octetsCleCoffre(degeneree.toString("hex"))).toBeNull();
     }
@@ -184,9 +184,9 @@ describe("clé du coffre : précédence et repli", () => {
   it.skipIf(process.getuid?.() === 0)("fichier système illisible (droits) : refus, sans repli", () => {
     writeFileSync(r.systeme as string, `${randomBytes(32).toString("base64")}\n`);
     chmodSync(r.systeme as string, 0o000);
-    expect(() => cleCoffre({ creer: true })).toThrow(/illisible/u);
+    expect(() => cleCoffre({ creer: true })).toThrow(/unreadable/u);
     expect(existsSync(r.repli)).toBe(false);
-    expect(etatCleCoffre(r).erreur).toMatch(/illisible/u);
+    expect(etatCleCoffre(r).erreur).toMatch(/unreadable/u);
   });
 
   it("repli : rien n'est créé pour lire ni pour chiffrer ; posé 0600 par chargerCleCoffre, puis relu ; signalé au journal", () => {
@@ -209,7 +209,7 @@ describe("clé du coffre : précédence et repli", () => {
     expect(cleCoffre()).toMatchObject({ source: "repli", chemin: r.repli });
     expect(dechiffrerSecret(enc, "aad")).toBe("valeur");
     expect(etatCleCoffre(r).source).toBe("repli");
-    expect(journal.some(([, l]) => l?.includes("clé de repli"))).toBe(true);
+    expect(journal.some(([, l]) => l?.includes("fallback key"))).toBe(true);
   });
 
   it("repli vide ou invalide : jamais remplacé, refus", () => {
@@ -218,11 +218,11 @@ describe("clé du coffre : précédence et repli", () => {
     chargerCleCoffre();
     writeFileSync(r.repli, "");
     configurerCoffre(r);
-    expect(() => chargerCleCoffre()).toThrow(/vide/u);
+    expect(() => chargerCleCoffre()).toThrow(/ empty/u);
     expect(readFileSync(r.repli, "utf8")).toBe("");
     writeFileSync(r.repli, "abc\n");
     configurerCoffre(r);
-    expect(() => chargerCleCoffre()).toThrow(/invalide/u);
+    expect(() => chargerCleCoffre()).toThrow(/invalid/u);
     expect(readFileSync(r.repli, "utf8")).toBe("abc\n");
   });
 
@@ -235,7 +235,7 @@ describe("clé du coffre : précédence et repli", () => {
       try {
         const e = erreur(() => chargerCleCoffre());
         expect(e).toBeInstanceOf(CleCoffreIndisponible);
-        expect(String((e as Error).message)).toMatch(/impossible à créer \(EACCES\)/u);
+        expect(String((e as Error).message)).toMatch(/could not be created \(EACCES\)/u);
       } finally {
         chmodSync(parent, 0o700);
       }

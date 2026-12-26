@@ -8085,7 +8085,7 @@
             "{\"type\":\"log\",\"level\":\"info\",\"message\":\"m497\"}",
             "{\"type\":\"log\",\"level\":\"info\",\"message\":\"m498\"}",
             "{\"type\":\"log\",\"level\":\"info\",\"message\":\"m499\"}",
-            "{\"type\":\"log\",\"level\":\"warning\",\"message\":\"[system_events] client saturé — événements les plus anciens abandonnés\"}",
+            "{\"type\":\"log\",\"level\":\"warning\",\"message\":\"[system_events] client saturated: oldest events dropped\"}",
             "{\"type\":\"log\",\"level\":\"info\",\"message\":\"m500\"}",
             "{\"type\":\"log\",\"level\":\"info\",\"message\":\"m501\"}",
             "{\"type\":\"log\",\"level\":\"info\",\"message\":\"m502\"}",
@@ -8125,7 +8125,7 @@
         {
           "inscrit": true,
           "elements": [
-            "{\"type\":\"log\",\"level\":\"warning\",\"message\":\"[system_events] client saturé — événements les plus anciens abandonnés\"}",
+            "{\"type\":\"log\",\"level\":\"warning\",\"message\":\"[system_events] client saturated: oldest events dropped\"}",
             "{\"type\":\"log\",\"level\":\"info\",\"message\":\"m2\"}"
           ]
         }
@@ -8151,7 +8151,7 @@
       "files": [
         {
           "inscrit": false,
-          "elements": ["{\"type\":\"log\",\"level\":\"warning\",\"message\":\"[system_events] client saturé — événements les plus anciens abandonnés\"}"]
+          "elements": ["{\"type\":\"log\",\"level\":\"warning\",\"message\":\"[system_events] client saturated: oldest events dropped\"}"]
         }
       ]
     }

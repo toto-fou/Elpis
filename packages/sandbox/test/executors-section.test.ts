@@ -129,7 +129,7 @@ describe("profile entries kept or dropped", () => {
       mute,
     );
     expect(cfg.network_profiles.map((p) => [p.id, p.name, p.mode, p.git_access, p.git_servers])).toEqual([
-      ["isolated", "Isolé total", "none", "all", []],
+      ["isolated", "Fully isolated", "none", "all", []],
       ["web", "web", "bridge", "servers", ["git.lan"]],
       ["lan", "lan", "allowlist_ip", "all", []],
       ["7", "Seven", "none", "all", []],

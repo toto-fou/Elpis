@@ -297,15 +297,15 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
         payload,
       });
     expect((await brut("[1]")).json()).toEqual({
-      detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
+      detail: [{ type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null }],
     });
     expect((await brut('{"username": "admin"}')).json()).toEqual({
-      detail: [{ type: "invalid_type", loc: ["body", "password"], msg: "champ requis", input: null }],
+      detail: [{ type: "invalid_type", loc: ["body", "password"], msg: "field required", input: null }],
     });
     expect((await brut('{"username": "admin", "password": ""}')).json()).toEqual({
       detail: "username/password required",
     });
-    expect((await brut("{")).json()).toEqual({ detail: "Corps JSON invalide." });
+    expect((await brut("{")).json()).toEqual({ detail: "Invalid JSON body." });
     expect((await brut('{"username": 5, "password": "x"}')).statusCode).toBe(422);
   });
 
@@ -354,10 +354,10 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
         payload: corps,
       });
     expect((await changer({ new_password: "n" }, { "sec-fetch-site": "same-site" })).json()).toEqual({
-      detail: "Requête cross-site refusée.",
+      detail: "Cross-site request refused.",
     });
     expect((await changer({})).json()).toEqual({
-      detail: [{ type: "invalid_type", loc: ["body", "new_password"], msg: "champ requis", input: null }],
+      detail: [{ type: "invalid_type", loc: ["body", "new_password"], msg: "field required", input: null }],
     });
     expect((await changer({ new_password: "" })).json()).toEqual({ detail: "Mot de passe requis" });
     expect((await changer({ new_password: "n" })).json()).toEqual({ detail: "Ancien mot de passe requis" });
@@ -572,13 +572,13 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     const poster = (corps: { headers: Dict; payload: Buffer }, url = "/api/settings/avatar") =>
       app.inject({ method: "POST", url, headers: { cookie: c, ...corps.headers }, payload: corps.payload });
     expect((await poster(formulaire(PNG, "text/plain"))).json()).toEqual({
-      detail: "Le fichier doit être une image",
+      detail: "The file must be an image",
     });
     expect((await poster(formulaire(Buffer.from("pas une image"), "image/png"))).json()).toEqual({
-      detail: "Fichier image invalide (signature non reconnue).",
+      detail: "Invalid image file (unknown signature).",
     });
     expect((await poster(formulaire(Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)])))).json()).toEqual({
-      detail: "Fichier trop volumineux (plafond : 5 Mo).",
+      detail: "File too large (cap: 5 MB).",
     });
     const premier = (await poster(formulaire(PNG))).json<{ avatar: string }>().avatar;
     expect(premier).toMatch(/^1_\d+\.png$/u);
@@ -606,8 +606,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     expect([bot.statusCode, bot.json()]).toEqual([
       403,
       {
-        detail:
-          "L'avatar de l'assistant est le logo de l'application, réglé par l'administrateur dans la console.",
+        detail: "The assistant's avatar is the application's logo, set by the administrator in the console.",
       },
     ]);
     expect(readdirSync(dossier).filter((n) => n.startsWith("bot_"))).toEqual([]);
@@ -628,13 +627,13 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
       app.inject({ method: "POST", url: "/api/tokens", headers: { cookie: c }, payload: corps as Dict });
     for (const kind of ["vision", "opencode"])
       expect((await creer({ kind })).json()).toEqual({
-        detail: [{ type: "invalid_value", loc: ["body", "kind"], msg: "valeur non permise", input: null }],
+        detail: [{ type: "invalid_value", loc: ["body", "kind"], msg: "value not allowed", input: null }],
       });
     expect((await creer({ families: ["chart"] })).json()).toEqual({
-      detail: "Famille non autorisée : chart.",
+      detail: "Family not allowed: chart.",
     });
     expect((await creer({ families: [] })).json()).toEqual({
-      detail: "Cochez au moins une famille d'outils.",
+      detail: "Tick at least one tool family.",
     });
     const outils = await creer({ name: " CI ", families: ["git", "fs"], days: "" });
     expect(outils.statusCode).toBe(200);
@@ -647,7 +646,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
       headers: { cookie: c, "content-type": "application/json" },
       payload: '{"kind": "tools"',
     });
-    expect([malforme.statusCode, malforme.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
+    expect([malforme.statusCode, malforme.json()]).toEqual([400, { detail: "Invalid JSON body." }]);
     expect(
       (await creer({ name: "poste", families: ["fs"], days: "" })).json<{ item: Dict }>().item,
     ).toMatchObject({
@@ -686,7 +685,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
         await app.inject({ method: "POST", url: `/api/tokens/${id}/regenerate`, headers: { cookie: c } })
       ).json(),
     ).toEqual({
-      detail: "Jeton introuvable.",
+      detail: "Token not found.",
     });
     expect(
       (
@@ -697,7 +696,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
         {
           type: "invalid_type",
           loc: ["path", "token_id"],
-          msg: "type invalide (entier attendu)",
+          msg: "invalid type (integer expected)",
           input: null,
         },
       ],
@@ -710,19 +709,19 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     });
     expect([refus.statusCode, refus.json()]).toEqual([
       422,
-      { detail: "Les jetons d'outils sont désactivés par l'administrateur." },
+      { detail: "Tool tokens are turned off by the administrator." },
     ]);
     config = {};
     const supprimer = (n: number) =>
       app.inject({ method: "DELETE", url: `/api/tokens/${n}`, headers: { cookie: c } });
     expect((await supprimer(Number(nouveau.item["id"]))).json()).toEqual({ ok: true });
-    expect((await supprimer(Number(nouveau.item["id"]))).json()).toEqual({ detail: "Jeton introuvable." });
+    expect((await supprimer(Number(nouveau.item["id"]))).json()).toEqual({ detail: "Token not found." });
     const hote = await app.inject({
       method: "GET",
       url: "/api/tokens",
       headers: { cookie: c, host: "h;rm -rf" },
     });
-    expect([hote.statusCode, hote.json()]).toEqual([400, { detail: "Hôte invalide." }]);
+    expect([hote.statusCode, hote.json()]).toEqual([400, { detail: "Invalid host." }]);
   });
 
   it("changement forcé sans ancien mot de passe, puis connecté ; modérateur ; auth/check 204", async () => {
@@ -771,7 +770,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     });
     expect(r.json()).toEqual({ ok: true });
     expect(await t.base.all("SELECT id FROM oauth_tokens")).toEqual([]);
-    expect(lignesJournal.join("\n")).toContain("[tokens] compte 1 : 0 jeton(s) et 1 application(s) révoqués");
+    expect(lignesJournal.join("\n")).toContain("[tokens] account 1: 0 token(s) and 1 application(s) revoked");
     const inconnu = await app.inject({
       method: "POST",
       url: "/api/login-lite",
@@ -880,60 +879,72 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     expect(existsSync(join(reel, "1_0.png"))).toBe(true);
   }, 10_000);
 
-  it("aide : guide utilisateur seul ; absent ou illisible, un 503 sans détail", async () => {
+  it("help: the user guide in the language of the page, else in English, never the administration guide; missing or unreadable, a 503 without detail", async () => {
     onTestFinished(overrideConfig({ PROJECT_ROOT: racine }));
     await login("admin", "a", "127.0.0.1");
     const c = cookie(await login("admin", "a"));
-    const lire = (q: string) =>
-      app.inject({ method: "GET", url: `/api/help/readme${q}`, headers: { cookie: c } });
-    const indisponible = [503, { detail: "Aide indisponible" }];
-    const absent = await lire("");
-    expect([absent.statusCode, absent.json()]).toEqual(indisponible);
+    const read = async (code: string): Promise<unknown> => {
+      const headers = { cookie: `${c}; elpis_lang=${code}` };
+      const answer = await app.inject({ method: "GET", url: "/api/help/readme", headers });
+      return [answer.statusCode, answer.json()];
+    };
+    const unavailable = [503, { detail: "Help unavailable" }];
     mkdirSync(join(racine, "docs", "fr"), { recursive: true });
-    writeFileSync(join(racine, "docs", "architecture.md"), "# Archi");
+    writeFileSync(join(racine, "docs", "admin-guide.md"), "# Administration");
+    expect(await read("en")).toEqual(unavailable);
+    writeFileSync(join(racine, "docs", "user-guide.md"), "# Guide");
+    expect(await read("fr")).toEqual([200, { content: "# Guide" }]);
     writeFileSync(join(racine, "docs", "fr", "user-guide.md"), Buffer.from("ok\xff", "latin1"));
-    const illisible = await lire("");
-    expect([illisible.statusCode, illisible.json()]).toEqual(indisponible);
-    writeFileSync(join(racine, "docs", "fr", "user-guide.md"), "# Guide");
-    expect((await lire("")).json()).toEqual({ content: "# Guide" });
-    expect((await lire("?doc=dev")).json()).toEqual({ content: "# Guide" });
+    expect(await read("fr")).toEqual(unavailable);
+    writeFileSync(join(racine, "docs", "fr", "user-guide.md"), "# Guide français");
+    expect(await read("fr")).toEqual([200, { content: "# Guide français" }]);
+    expect(await read("en")).toEqual([200, { content: "# Guide" }]);
+    const console = await app.inject({ method: "GET", url: "/api/admin/help", headers: { cookie: c } });
+    expect(console.statusCode).toBe(404);
   });
 
-  it("clips de l'aide : fichier .webm du dossier livré, revalidé par son empreinte, plages d'octets, session exigée, tout autre nom refusé", async () => {
+  it("clips of the help: a .webm file of the language's folder, revalidated by its fingerprint, byte ranges, session required, any other name refused", async () => {
     onTestFinished(overrideConfig({ PROJECT_ROOT: racine }));
     await login("admin", "a", "127.0.0.1");
     const c = cookie(await login("admin", "a"));
-    const lire = (nom: string, entetes: Record<string, string> = { cookie: c }) =>
-      app.inject({ method: "GET", url: `/api/help/media/${nom}`, headers: entetes });
-    expect((await lire("chat-envoyer.webm")).statusCode).toBe(404);
-    mkdirSync(join(racine, "docs", "media", "aide"), { recursive: true });
-    writeFileSync(join(racine, "docs", "media", "aide", "chat-envoyer.webm"), "0123456789");
-    writeFileSync(join(racine, "docs", "media", "secret.webm"), "x");
-    mkdirSync(join(racine, "docs", "media", "aide", "dossier.webm"));
-    const clip = await lire("chat-envoyer.webm");
+    const read = (name: string, headers: Record<string, string> = { cookie: c }) =>
+      app.inject({ method: "GET", url: `/api/help/media/${name}`, headers });
+    expect((await read("en/chat-send.webm")).statusCode).toBe(404);
+    const media = join(racine, "docs", "media");
+    for (const code of ["en", "fr"]) mkdirSync(join(media, "help", code), { recursive: true });
+    writeFileSync(join(media, "help", "en", "chat-send.webm"), "0123456789");
+    writeFileSync(join(media, "help", "fr", "chat-send.webm"), "français");
+    writeFileSync(join(media, "help", "secret.webm"), "x");
+    mkdirSync(join(media, "help", "en", "folder.webm"));
+    expect((await read("fr/chat-send.webm")).body).toBe("français");
+    const clip = await read("en/chat-send.webm");
     const etag = String(clip.headers["etag"]);
     expect([clip.statusCode, clip.headers["content-type"], clip.headers["cache-control"], clip.body]).toEqual(
       [200, "video/webm", "private, no-cache", "0123456789"],
     );
     expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
-    const connu = await lire("chat-envoyer.webm", { cookie: c, "if-none-match": etag });
-    expect([connu.statusCode, connu.body, connu.headers["etag"]]).toEqual([304, "", etag]);
-    const plage = await lire("chat-envoyer.webm", { cookie: c, range: "bytes=2-4" });
-    expect([plage.statusCode, plage.headers["content-range"], plage.body]).toEqual([
+    const known = await read("en/chat-send.webm", { cookie: c, "if-none-match": etag });
+    expect([known.statusCode, known.body, known.headers["etag"]]).toEqual([304, "", etag]);
+    const range = await read("en/chat-send.webm", { cookie: c, range: "bytes=2-4" });
+    expect([range.statusCode, range.headers["content-range"], range.body]).toEqual([
       206,
       "bytes 2-4/10",
       "234",
     ]);
-    expect((await lire("chat-envoyer.webm", {})).statusCode).toBe(401);
-    for (const nom of [
-      "absent.webm",
-      "dossier.webm",
+    expect((await read("en/chat-send.webm", {})).statusCode).toBe(401);
+    for (const name of [
+      "chat-send.webm",
+      "de/chat-send.webm",
+      "../secret.webm",
       "..%2Fsecret.webm",
-      "Chat.webm",
-      "chat-envoyer.mp4",
-      "a.b.webm",
-      "a".repeat(65) + ".webm",
+      "en/..%2Fsecret.webm",
+      "en/absent.webm",
+      "en/folder.webm",
+      "en/Chat.webm",
+      "en/chat-send.mp4",
+      "en/a.b.webm",
+      `en/${"a".repeat(65)}.webm`,
     ])
-      expect([nom, (await lire(nom)).statusCode]).toEqual([nom, 404]);
+      expect([name, (await read(name)).statusCode]).toEqual([name, 404]);
   });
 });

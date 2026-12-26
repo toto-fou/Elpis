@@ -3076,10 +3076,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3156,10 +3156,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3236,10 +3236,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3316,10 +3316,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3396,10 +3396,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3476,10 +3476,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3510,10 +3510,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3544,10 +3544,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3578,10 +3578,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3658,10 +3658,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3692,10 +3692,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3774,10 +3774,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3808,10 +3808,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3842,10 +3842,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3876,10 +3876,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3910,10 +3910,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -3944,10 +3944,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4026,10 +4026,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4108,10 +4108,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4144,10 +4144,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4235,10 +4235,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4349,10 +4349,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4400,10 +4400,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4497,10 +4497,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4546,10 +4546,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4595,10 +4595,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4690,10 +4690,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -4746,10 +4746,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5013,10 +5013,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5093,10 +5093,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5173,10 +5173,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5207,10 +5207,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5222,12 +5222,12 @@
      },
      {
       "id": "legacy",
-      "name": "Profil migré (legacy)",
+      "name": "Migrated profile (legacy)",
       "mode": "bridge",
       "ips": [
        "1.2.3.4"
       ],
-      "description": "Migré automatiquement depuis l'ancienne config.",
+      "description": "Migrated from the former configuration.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5304,10 +5304,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5386,10 +5386,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5401,10 +5401,10 @@
      },
      {
       "id": "legacy",
-      "name": "Profil migré (legacy)",
+      "name": "Migrated profile (legacy)",
       "mode": "none",
       "ips": [],
-      "description": "Migré automatiquement depuis l'ancienne config.",
+      "description": "Migrated from the former configuration.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5481,10 +5481,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5561,10 +5561,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5595,10 +5595,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5677,10 +5677,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5692,10 +5692,10 @@
      },
      {
       "id": "legacy",
-      "name": "Profil migré (legacy)",
+      "name": "Migrated profile (legacy)",
       "mode": "none",
       "ips": [],
-      "description": "Migré automatiquement depuis l'ancienne config.",
+      "description": "Migrated from the former configuration.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5772,10 +5772,10 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Isolé total",
+      "name": "Fully isolated",
       "mode": "none",
       "ips": [],
-      "description": "Aucun accès réseau. Sécurité maximale.",
+      "description": "No network access. Highest security.",
       "domains": [],
       "ports": [],
       "dns": [],

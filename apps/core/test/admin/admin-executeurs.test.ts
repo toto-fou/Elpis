@@ -474,7 +474,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       placement: { strategy: "by_user", host: "zzz" },
     });
     const r = await appel(1, "POST", "/api/admin/toolhosts/placements/4/migrate", { host_id: "b" });
-    expect([r.statusCode, r.json()]).toEqual([502, { detail: "migration impossible : hôte inconnu : zzz" }]);
+    expect([r.statusCode, r.json()]).toEqual([502, { detail: "migration impossible: unknown host: zzz" }]);
     expect(hotes.requetes).toEqual([]);
   });
 
@@ -485,7 +485,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       const r = await appel(1, "POST", "/api/admin/executors", { executors: { exec_user: "1000:1000" } });
       expect([r.statusCode, r.json()]).toEqual([
         500,
-        { detail: "config.json est illisible : corrigez-le avant d'enregistrer." },
+        { detail: "config.json cannot be read: fix it before saving." },
       ]);
       expect(readFileSync(chemin)).toEqual(Buffer.from(brut));
     }
@@ -522,14 +522,14 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
 
   it("hôte d'outils arrêté : santé en démon absent, liste et arrêt en 502 clair, GC vide, jamais de détail interne", async () => {
     await hoteOutils.close();
-    const message = "L'hôte d'outils ne répond pas. Vérifiez qu'il est démarré, puis réessayez.";
+    const message = "The tool host does not respond. Check that it is running, then try again.";
     const sante = await appel(1, "GET", "/api/admin/executors/healthcheck");
     expect([sante.statusCode, sante.json()]).toEqual([
       200,
       {
         daemon_ok: false,
         error: message,
-        hint: "Demandez à votre administrateur de vérifier l'hôte d'outils.",
+        hint: "Ask your administrator to check the tool host.",
       },
     ]);
     for (const [methode, url] of [
@@ -554,8 +554,8 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       200,
       {
         daemon_ok: false,
-        error: "Timeout — le daemon Docker ne répond pas",
-        hint: "Vérifie : sudo systemctl status docker",
+        error: "Timeout: the Docker daemon does not answer",
+        hint: "Check: sudo systemctl status docker",
       },
     ]);
     const liste = await appel(1, "GET", "/api/admin/sandbox/containers");
@@ -568,7 +568,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       const r = await appel(1, "POST", "/api/admin/executors", { executors: { allow_sudo: valeur } });
       expect([r.statusCode, r.json()], JSON.stringify(valeur)).toEqual([
         400,
-        { detail: "allow_sudo doit valoir true ou false" },
+        { detail: "allow_sudo must be true or false" },
       ]);
     }
     const root = await appel(1, "POST", "/api/admin/executors", {
@@ -576,7 +576,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     });
     expect([root.statusCode, root.json()]).toEqual([
       400,
-      { detail: "exec_user root refusé : sudo n'est pas permis dans les sandboxes" },
+      { detail: "root exec_user refused: sudo is not allowed in sandboxes" },
     ]);
     const ok = await appel(1, "POST", "/api/admin/executors", { executors: { allow_sudo: false } });
     expect(ok.statusCode).toBe(200);
@@ -594,21 +594,21 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       400,
       {
         detail:
-          "extra_run_args refusé : --cap-add NET_ADMIN (option non permise), --env LD_PRELOAD (variable réservée ou mal formée)",
+          "extra_run_args refused: --cap-add NET_ADMIN (option not allowed), --env LD_PRELOAD (reserved or malformed variable)",
       },
     ]);
     expect(refus.body).not.toContain("secret.so");
     const trop = await poster(Array.from({ length: 33 }, () => "--shm-size=1g"));
     expect([trop.statusCode, trop.json()]).toEqual([
       400,
-      { detail: "extra_run_args : trop d'arguments (max 32)" },
+      { detail: "extra_run_args: too many arguments (max 32)" },
     ]);
     const montage = await poster(["--volume", "/data/absent-elpis-42:/mnt/x:ro"]);
     expect([montage.statusCode, montage.json()]).toEqual([
       400,
       {
         detail:
-          "extra_run_args : montage refusé : /data/absent-elpis-42 → /mnt/x (source absente, illisible ou sans réponse)",
+          "extra_run_args: mount refused: /data/absent-elpis-42 → /mnt/x (source missing, unreadable or not answering)",
       },
     ]);
     const ok = await poster(["--shm-size", "2g", "-e", "A=1", "--ulimit", "nofile=4096:8192"]);
@@ -634,7 +634,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     const refus = await poster({ git_access: "servers", git_servers: "git.lan" });
     expect([refus.statusCode, refus.json()]).toEqual([
       400,
-      { detail: 'Profil "gitp" : git_servers doit être une liste' },
+      { detail: 'Profile "gitp": git_servers must be a list' },
     ]);
     const ok = await poster({
       git_access: "servers",

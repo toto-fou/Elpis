@@ -22,7 +22,7 @@ import {
   collecter,
   court,
   faitsParDefaut,
-  formatOctets,
+  formatSize,
   garde,
   portJoignable,
   svc,
@@ -96,7 +96,7 @@ function faitsDe(sc: Scenario): Faits {
 describe("vue d'ensemble : aides et assemblage", () => {
   it("adresses courtes et tailles comme `_short` et `_fmt_bytes` (vecteurs)", () => {
     expect(V.courts.map((u) => court(u))).toEqual(V.courts_sortie);
-    expect(V.octets.map((n) => formatOctets(n))).toEqual(V.octets_sortie);
+    expect(V.octets.map((n) => formatSize(n))).toEqual(V.octets_sortie);
   });
 
   it("assemble alertes, services hérités et installation comme `_collect` (vecteurs)", async () => {

@@ -264,17 +264,17 @@ describe("corps des routes OAuth borné avant lecture", () => {
     const tete = (longueur: string): string =>
       `POST /oauth/token HTTP/1.1\r\nHost: testserver\r\nContent-Type: application/x-www-form-urlencoded\r\n${longueur}\r\n\r\n`;
     expect(await brut(port, tete("Content-Length: 104857600"))).toBe(
-      'HTTP/1.1 413 Payload Too Large {"detail":"Corps trop volumineux."}',
+      'HTTP/1.1 413 Payload Too Large {"detail":"Body too large."}',
     );
     const morceau = "x".repeat(40 * 1024);
     const decoupe = `${(40 * 1024).toString(16)}\r\n${morceau}\r\n`.repeat(2) + "0\r\n\r\n";
     expect(await brut(port, tete("Transfer-Encoding: chunked"), decoupe)).toBe(
-      'HTTP/1.1 413 Payload Too Large {"detail":"Corps trop volumineux."}',
+      'HTTP/1.1 413 Payload Too Large {"detail":"Body too large."}',
     );
     writeFileSync(join(dossier, "config.json"), JSON.stringify({ mcp: { oauth: { enabled: false } } }));
     invalidateConfigCache();
     expect(await brut(port, tete("Content-Length: 104857600"))).toBe(
-      'HTTP/1.1 404 Not Found {"detail":"Autorisation OAuth désactivée."}',
+      'HTTP/1.1 404 Not Found {"detail":"OAuth authorization disabled."}',
     );
   });
 });

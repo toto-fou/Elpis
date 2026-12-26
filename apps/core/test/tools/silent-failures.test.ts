@@ -48,8 +48,8 @@ describe("task resume store", () => {
 
 describe("malformed inputs", () => {
   it("a malformed or non-string MCP server URL does not throw", async () => {
-    expect(urlWithoutSecrets("http://[bad")).toBe("(url illisible)");
-    expect(urlWithoutSecrets(undefined as never)).toBe("(url illisible)");
+    expect(urlWithoutSecrets("http://[bad")).toBe("(unreadable URL)");
+    expect(urlWithoutSecrets(undefined as never)).toBe("(unreadable URL)");
     await expect(isServiceReachable("http://[::1")).resolves.toBe(false);
   });
 });

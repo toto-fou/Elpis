@@ -426,7 +426,7 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
         });
         expect([r.statusCode, r.json(), r.headers["www-authenticate"]], `${methode} ${url}`).toEqual([
           401,
-          { detail: "jeton interne requis" },
+          { detail: "internal token required" },
           "Bearer",
         ]);
       }
@@ -478,12 +478,12 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
     const poster = (payload: string) =>
       b.app.inject({ method: "POST", url: "/api/internal/events", headers: auth, payload });
     expect((await poster("{pas du json")).statusCode).toBe(400);
-    expect((await poster("{}")).json()).toEqual({ detail: "Événement invalide : champ « type » requis." });
+    expect((await poster("{}")).json()).toEqual({ detail: "Invalid event: the type field is required." });
     expect((await poster("[1]")).statusCode).toBe(400);
     expect((await poster('{"type": "log", "message": "x"}')).statusCode).toBe(400);
     for (const type of ["session_expired", "app_restarting", "model_status", "worker_recycling"]) {
       const refus = await poster(`{"type": "${type}", "force_logout": true, "data": {"user_id": 1}}`);
-      expect(refus.json(), type).toEqual({ detail: `Type d'événement refusé sur ce canal : ${type}` });
+      expect(refus.json(), type).toEqual({ detail: `Event type refused on this channel: ${type}` });
     }
     const un = await flux(`${b.base}/api/system-events`, await session(b, ALICE));
     const deux = await flux(`${b.base}/api/system-events`, await session(b, BOB));
@@ -501,7 +501,7 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
     expect(b.evt.systemEvents.nombreClients).toBe(1);
     expect(deux.texte()).not.toContain("session_expired");
     expect((await poster('{"type": "session_revoked", "uid": [1]}')).json()).toEqual({
-      detail: "Événement invalide : champ « uid » entier attendu.",
+      detail: "Invalid event: the uid field must be an integer.",
     });
     expect(b.evt.systemEvents.nombreClients).toBe(1);
   });
@@ -551,7 +551,7 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
       const r = await poster(m);
       expect([r.statusCode, r.json()], JSON.stringify(m)).toEqual([
         400,
-        { detail: "Événement invalide : notification mal formée." },
+        { detail: "Invalid event: malformed notification." },
       ]);
     }
     expect((await poster({ type: "notification", data: donnees })).json()).toEqual({ ok: true });

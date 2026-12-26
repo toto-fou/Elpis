@@ -53,7 +53,7 @@ describe("last local administrator", () => {
     const r = await app.inject({ method: "DELETE", url: `/api/admin/users/${sole}` });
     expect([r.statusCode, r.json()]).toEqual([
       409,
-      { detail: "Il doit rester au moins un administrateur actif avec un mot de passe local." },
+      { detail: "At least one active administrator with a local password must remain." },
     ]);
     expect(revoked).toEqual([]);
   });

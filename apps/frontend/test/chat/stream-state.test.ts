@@ -67,7 +67,7 @@ describe("reducer du flux", () => {
   it("hors contrat : compté, et reconnu comme fin de tour s'il s'agit de `final` ou `error`", () => {
     const e = suite(initialState(1, null), [
       { type: "final", content: "faux serveur" },
-      { type: "mode", text: 3 },
+      { type: "mode", phase: 3 },
     ]);
     expect([e.offSchema, e.terminal, e.content]).toEqual([2, "final", ""]);
   });
@@ -105,7 +105,7 @@ describe("reducer du flux", () => {
       expect(e.modelLoading, sortie.type).toBeNull();
       expect(e.file, sortie.type).toBeNull();
     }
-    const avant = suite(initialState(1, null), [chargement, { type: "mode", text: "Outils prêts…" }]);
+    const avant = suite(initialState(1, null), [chargement, { type: "mode", phase: "tools" }]);
     expect(avant.modelLoading).not.toBeNull();
   });
 

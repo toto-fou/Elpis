@@ -35,12 +35,12 @@ describe("seuils de remplissage du bac (harnais N-08)", () => {
     expect(assainirSeuilsDisque({ warn_pct: "70" })).toEqual({ warn_pct: 70, refuse_pct: 97 });
     expect(assainirSeuilsDisque({})).toEqual(DEFAUTS_DISQUE);
     for (const [brut, motif] of [
-      [null, /objet/u],
-      [{ warn_pct: "x" }, /warn_pct doit être un entier/u],
-      [{ warn_pct: 9 }, /warn_pct doit être entre 10 et 99/u],
-      [{ refuse_pct: 101 }, /refuse_pct doit être entre 11 et 100/u],
-      [{ warn_pct: 90, refuse_pct: 90 }, /inférieur/u],
-      [{ warn_pct: 98 }, /inférieur/u],
+      [null, /object/u],
+      [{ warn_pct: "x" }, /warn_pct must be an integer/u],
+      [{ warn_pct: 9 }, /warn_pct must be between 10 and 99/u],
+      [{ refuse_pct: 101 }, /refuse_pct must be between 11 and 100/u],
+      [{ warn_pct: 90, refuse_pct: 90 }, /must be lower/u],
+      [{ warn_pct: 98 }, /must be lower/u],
     ] as const) {
       let e: unknown = null;
       try {

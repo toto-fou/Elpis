@@ -288,7 +288,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
 
   it("cloud fermé par défaut : sans liste blanche, un compte non admin ne crée aucun connecteur cloud, l'administrateur garde tous les types", async () => {
     ecrireConfig({});
-    const refus = { detail: "Ce fournisseur n'est pas autorisé pour les utilisateurs" };
+    const refus = { detail: "This provider is not allowed for users" };
     expect(
       (await appel(BOB, "POST", "/api/llm/connectors", { provider_type: "openai", api_key: "k" })).json(),
     ).toEqual(refus);
@@ -316,13 +316,13 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     const types =
       "anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic";
     expect((await creer({ provider_type: "x", api_key: "k" })).json()).toEqual({
-      detail: `provider_type invalide (${types})`,
+      detail: `invalid provider_type (${types})`,
     });
     expect((await creer({ provider_type: "llamacpp", api_key: "k" })).json()).toEqual({
-      detail: "Ce fournisseur n'est pas autorisé pour les utilisateurs",
+      detail: "This provider is not allowed for users",
     });
     expect((await creer({ provider_type: "openai", api_key: "  " })).json()).toEqual({
-      detail: "Clé API requise pour un connecteur cloud",
+      detail: "API key required for a cloud connector",
     });
     expect((await creer("{")).statusCode).toBe(400);
     expect((await creer({ provider_type: "openai", api_key: 5 })).statusCode).toBe(422);
@@ -379,12 +379,12 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
 
     const modifier = (uid: number, corps: unknown, cid: unknown = id) =>
       appel(uid, "PUT", `/api/llm/connectors/${String(cid)}`, corps);
-    const absent = { detail: "Connecteur introuvable ou rien à modifier" };
+    const absent = { detail: "Connector not found or nothing to change" };
     expect((await modifier(CAROL, { label: "volé" })).json()).toEqual(absent);
     expect((await modifier(BOB, {})).json()).toEqual(absent);
     expect((await modifier(BOB, {}, "abc")).json()).toEqual({
       detail: [
-        { type: "invalid_type", loc: ["path", "cid"], msg: "type invalide (entier attendu)", input: null },
+        { type: "invalid_type", loc: ["path", "cid"], msg: "invalid type (integer expected)", input: null },
       ],
     });
     expect((await modifier(BOB, [1])).statusCode).toBe(422);
@@ -408,13 +408,13 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     });
 
     const supprimer = (uid: number) => appel(uid, "DELETE", `/api/llm/connectors/${id}`);
-    expect((await supprimer(CAROL)).json()).toEqual({ detail: "Connecteur introuvable" });
+    expect((await supprimer(CAROL)).json()).toEqual({ detail: "Connector not found" });
     expect((await supprimer(BOB)).json()).toEqual({ ok: true });
     expect(lignesAuditRecentes({ limit: 1 })[0]).toMatchObject({
       action: "llm.connector.delete",
       details: { connector_id: id },
     });
-    expect((await supprimer(BOB)).json()).toEqual({ detail: "Connecteur introuvable" });
+    expect((await supprimer(BOB)).json()).toEqual({ detail: "Connector not found" });
   });
 
   it("test et modèles d'un connecteur : clé transmise au fournisseur, jamais rendue ; routeur llama.cpp avec états ; politique et désactivation", async () => {
@@ -464,7 +464,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
         hint: "401/403 : clé API refusée. Vérifie la clé du fournisseur.",
       });
       expect(anthropic.sur("/v1/models")[0]?.entetes["x-api-key"]).toBe("sk-ant");
-      const introuvable = { detail: "Connecteur introuvable" };
+      const introuvable = { detail: "Connector not found" };
       expect((await appel(CAROL, "POST", `/api/llm/connectors/${o}/test`)).json()).toEqual(introuvable);
       expect((await appel(BOB, "POST", `/api/llm/connectors/${r}/test`)).json()).toEqual(introuvable);
 
@@ -501,7 +501,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       );
       await setPolicy(t.base, "user", CAROL, { engine_keys: ["builtin"], can_manage_models: false });
       expect((await appel(CAROL, "GET", `/api/llm/connectors/${r}/models`)).json()).toEqual({
-        detail: "Serveur non autorisé",
+        detail: "Server not allowed",
       });
       await t.base.run("UPDATE llm_connectors SET enabled=0 WHERE id=?", [r]);
       expect((await appel(BOB, "GET", `/api/llm/connectors/${r}/models`)).json()).toEqual(introuvable);
@@ -606,7 +606,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
         router: false,
         can_manage: false,
       });
-      const introuvable = { detail: "Serveur introuvable" };
+      const introuvable = { detail: "Server not found" };
       for (const cle of ["conn:999", "nimporte", `conn:${o}`])
         expect((await appel(CAROL, "GET", `/api/llm/models?engine=${cle}`)).json(), cle).toEqual(introuvable);
       routeur.route("GET /props", repondreJson(500, {}));
@@ -673,7 +673,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect((await props("org%2Fmodel")).json()).toEqual({ model_path: "org/model", autoload: "false" });
     expect((await props("a/b")).json()).toEqual({ model_path: "a/b", autoload: "false" });
     expect((await props("load-progress")).json()).toEqual({ model_path: "load-progress", autoload: "false" });
-    expect((await props("absent")).json()).toEqual({ detail: "Modèle non chargé" });
+    expect((await props("absent")).json()).toEqual({ detail: "Model not loaded" });
     mode = "sans-modele";
     expect((await props("x")).json()).toEqual(PROPS_ROUTEUR);
     mode = "rien";
@@ -691,7 +691,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect((await props("zzz")).json()).toEqual({ detail: "Could not retrieve model properties" });
     modelCache["models"] = ["golden-model"];
     expect((await props("cloud-x")).json()).toEqual({
-      detail: "Modèle non local (connecteur) — /props indisponible",
+      detail: "Model is not local (connector) — /props unavailable",
     });
     expect((await appel(BOB, "GET", "/api/llm/models/x/autre")).json()).toEqual({ detail: "Not Found" });
 
@@ -720,9 +720,9 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
         detail: "Could not retrieve model properties",
       });
       expect((await props("gpt", `?engine=conn:${o}`)).json()).toEqual({
-        detail: "Propriétés indisponibles pour ce serveur",
+        detail: "Properties unavailable for this server",
       });
-      expect((await props("gpt", "?engine=conn:999")).json()).toEqual({ detail: "Serveur introuvable" });
+      expect((await props("gpt", "?engine=conn:999")).json()).toEqual({ detail: "Server not found" });
     } finally {
       await routeur.arreter();
     }
@@ -732,11 +732,11 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     const effectifs = (modele: string, suite = "") =>
       appel(BOB, "GET", `/api/llm/models/${modele}/effective-params${suite}`);
     expect((await effectifs("golden-model", "?task=bogus&engine=conn:999")).json()).toEqual({
-      detail: "task invalide : bogus",
+      detail: "invalid task: bogus",
     });
-    expect((await effectifs("golden-model", "?task=")).json()).toEqual({ detail: "task invalide : " });
+    expect((await effectifs("golden-model", "?task=")).json()).toEqual({ detail: "invalid task: " });
     expect((await effectifs("golden-model", "?engine=conn:999")).json()).toEqual({
-      detail: "Serveur introuvable",
+      detail: "Server not found",
     });
     const degrade = await effectifs("golden-model", "?task=tools&degraded=1");
     expect([degrade.headers["cache-control"], degrade.json()]).toEqual([
@@ -782,17 +782,17 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     await setPolicy(t.base, "user", CAROL, { engine_keys: null, can_manage_models: false });
     const charger = (uid: number, corps: unknown) => appel(uid, "POST", "/api/llm/models/load", corps);
     const decharger = (uid: number, corps: unknown) => appel(uid, "POST", "/api/llm/models/unload", corps);
-    expect((await charger(BOB, { model_path: "  " })).json()).toEqual({ detail: "model_path requis" });
+    expect((await charger(BOB, { model_path: "  " })).json()).toEqual({ detail: "model_path required" });
     expect((await charger(BOB, { model_path: "m", engine: "conn:999" })).json()).toEqual({
-      detail: "Serveur introuvable",
+      detail: "Server not found",
     });
     expect((await charger(CAROL, { model_path: "m" })).json()).toEqual({
-      detail: "Gestion des modèles non autorisée",
+      detail: "Model management not allowed",
     });
     expect((await decharger(CAROL, { model_id: "m" })).json()).toEqual({
-      detail: "Gestion des modèles non autorisée",
+      detail: "Model management not allowed",
     });
-    expect((await decharger(BOB, { model_id: " " })).json()).toEqual({ detail: "model_id requis" });
+    expect((await decharger(BOB, { model_id: " " })).json()).toEqual({ detail: "model_id required" });
 
     expect((await charger(BOB, { model_path: "m" })).json()).toMatchObject({
       ok: true,
@@ -800,8 +800,8 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     });
     expect(llama.sur("/models/load").map((q) => q.json())).toEqual([{ model: "m" }]);
     expect(diffuses.filter((d) => d["type"] === "log")).toEqual([
-      { type: "log", message: "[LLM] Chargement modèle: m (par bob)", level: "INFO" },
-      { type: "log", message: "[LLM] Modèle chargé: m", level: "INFO" },
+      { type: "log", message: "[LLM] Loading model: m (by bob)", level: "INFO" },
+      { type: "log", message: "[LLM] Model loaded: m", level: "INFO" },
     ]);
     expect(diffuses.some((d) => d["type"] === "model_status")).toBe(true);
     expect(metriques).toEqual([["model_load", 1, { model: "m", user: "bob" }]]);
@@ -812,7 +812,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect((await charger(BOB, { model_path: "m" })).json()).toMatchObject({ ok: false, error: "boom" });
     expect(diffuses.filter((d) => d["type"] === "log").at(-1)).toEqual({
       type: "log",
-      message: "[LLM] Échec: boom",
+      message: "[LLM] Failure: boom",
       level: "ERROR",
     });
 
@@ -825,10 +825,10 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect(diffuses.filter((d) => d["type"] === "log")).toEqual([
       {
         type: "log",
-        message: "[LLM] Attente fin des requêtes avant déchargement de golden-model (par bob)…",
+        message: "[LLM] Waiting for requests to finish before unloading golden-model (by bob)…",
         level: "INFO",
       },
-      { type: "log", message: "[LLM] Modèle déchargé: golden-model", level: "WARNING" },
+      { type: "log", message: "[LLM] Model unloaded: golden-model", level: "WARNING" },
     ]);
     expect(metriques.at(-1)).toEqual(["model_unload", 1, { model: "golden-model", user: "bob" }]);
     expect(loadedModelCache.id).toBeNull();
@@ -854,7 +854,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
         base_url: "https://api.openai.com/v1",
         api_key: "k",
       });
-      const sansGestion = { ok: false, error: "Serveur sans gestion de modèles." };
+      const sansGestion = { ok: false, error: "Server without model management." };
       expect(
         (await appel(BOB, "POST", "/api/llm/models/load", { model_path: "x", engine: `conn:${o}` })).json(),
       ).toEqual(sansGestion);
@@ -869,7 +869,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       expect(routeur.sur("/models/load").map((q) => q.json())).toEqual([{ model: "r2" }]);
       expect(llama.sur("/models/load")).toEqual([]);
       expect(metriques).toEqual([["model_load", 1, { model: "r2", user: "bob", engine: `conn:${r}` }]]);
-      expect(lignes.join("\n")).toContain(`[LLM] chargement r2 sur conn:${r} (par bob) → ok`);
+      expect(lignes.join("\n")).toContain(`[LLM] load r2 on conn:${r} (by bob) → ok`);
       expect(diffuses.filter((d) => d["type"] === "log")).toEqual([]);
 
       expect((await appel(BOB, "POST", "/api/llm/models/unload", { model_id: "m" })).json()).toEqual({
@@ -880,7 +880,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       expect(
         (await appel(BOB, "POST", "/api/llm/models/unload", { model_id: "r1", engine: `conn:${r}` })).json(),
       ).toEqual({ ok: true, method: "models_unload" });
-      expect(lignes.join("\n")).toContain(`[LLM] déchargement r1 sur conn:${r} (par bob) → ok`);
+      expect(lignes.join("\n")).toContain(`[LLM] unload r1 on conn:${r} (by bob) → ok`);
     } finally {
       await routeur.arreter();
     }
@@ -888,9 +888,9 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
 
   it("progression du chargement en SSE : paramètres requis, moteur ancien, étapes réelles puis fin", async () => {
     const progression = (suite: string) => appel(BOB, "GET", `/api/llm/models/load-progress${suite}`);
-    expect((await progression("?model_id=%20")).json()).toEqual({ detail: "model_id requis" });
+    expect((await progression("?model_id=%20")).json()).toEqual({ detail: "model_id required" });
     expect((await progression("?model_id=m&engine=conn:999")).json()).toEqual({
-      detail: "Serveur introuvable",
+      detail: "Server not found",
     });
     llama.sse("GET /models/sse", [
       'data: {"model":"autre","event":"status_change","data":{"status":"loaded"}}',
@@ -918,7 +918,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     llama.route("POST /infill", repondreJson(200, { content: "x + 1", model: "golden-model" }));
     const completer = (uid: number, corps: unknown) => appel(uid, "POST", "/api/llm/infill", corps);
     expect((await completer(BOB, { input_prefix: "", input_suffix: "" })).json()).toEqual({
-      detail: "input_prefix ou input_suffix requis",
+      detail: "input_prefix or input_suffix required",
     });
     expect(
       (await completer(BOB, { input_prefix: "def f(", input_suffix: ")", model: " golden-model " })).json(),
@@ -934,7 +934,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     });
     await setPolicy(t.base, "user", CAROL, { engine_keys: ["conn:5"], can_manage_models: null });
     expect((await completer(CAROL, { input_prefix: "a" })).json()).toEqual({
-      detail: "Serveur non autorisé",
+      detail: "Server not allowed",
     });
 
     expect(llama.sur("/infill")).toHaveLength(1);
@@ -943,7 +943,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect((await completer(BOB, { input_prefix: "a", model: "golden-model" })).json()).toEqual({
       ok: false,
       error: "All connection attempts failed",
-      hint: "Vérifiez que le modèle supporte FIM (Fill-In-the-Middle).",
+      hint: "Check that the model supports FIM (Fill-In-the-Middle).",
     });
   });
 });

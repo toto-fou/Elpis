@@ -133,6 +133,12 @@ describe("reading", () => {
 });
 
 describe("mistakes", () => {
+  it("understands the words of the format typed in French", () => {
+    const content = '{{Ton | select:options=["Formel","Libre"]:défaut="Libre"}}';
+    expect(only(content)).toMatchObject({ options: ["Formel", "Libre"], default: "Libre" });
+    expect(mistakes(content)[0]?.fix).toContain('default="Libre"');
+  });
+
   it.each([
     ["{{client name}}", "name", "{{client_name}}"],
     ["{{l'heure}}", "name", "{{l_heure}}"],

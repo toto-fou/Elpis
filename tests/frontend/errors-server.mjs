@@ -88,7 +88,7 @@ http.createServer((req, res) => {
         if (url === '/api/saved/chats/new' && req.method === 'POST') {
             newCalls += 1;
             if (newCalls === 1) return json(res, { detail: 'db locked' }, 500);
-            return json(res, { id: 'c-ok', title: 'Nouveau chat' });
+            return json(res, { id: 'c-ok', title: '' });
         }
         if (url === '/api/saved/chats') {
             return json(res, { items: [{ id: 'boom', title: 'Chat qui casse', updated_at: 0 }] });

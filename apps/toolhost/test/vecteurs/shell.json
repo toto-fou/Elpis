@@ -51,13 +51,13 @@
    }
   },
   {
-   "msg": "executor unavailable: Container elpis-sb-x n'a pas pu démarrer",
+   "msg": "executor unavailable: Container elpis-sb-x could not start",
    "hint": "",
    "kw": {},
    "sortie": {
     "ok": false,
     "error": "executor_unavailable",
-    "message": "executor unavailable: Container elpis-sb-x n'a pas pu démarrer"
+    "message": "executor unavailable: Container elpis-sb-x could not start"
    }
   },
   {
@@ -3677,7 +3677,7 @@
     "-c",
     "x"
    ],
-   "panne": "Container elpis-sb-alice n'a pas pu démarrer",
+   "panne": "Container elpis-sb-alice could not start",
    "live": true,
    "morceaux": [],
    "resultat": {
@@ -3688,7 +3688,7 @@
     "timed_out": false
    },
    "sortie": null,
-   "erreur": "Container elpis-sb-alice n'a pas pu démarrer",
+   "erreur": "Container elpis-sb-alice could not start",
    "journal": [
     [
      "audit",
@@ -6923,14 +6923,14 @@
    "args": {
     "command": "ls"
    },
-   "pont_erreur": "Container elpis-sb-alice n'a pas pu démarrer",
+   "pont_erreur": "Container elpis-sb-alice could not start",
    "meta": {
     "username": "alice"
    },
    "sortie": {
     "ok": false,
     "error": "executor_unavailable",
-    "message": "executor unavailable: container elpis-sb-alice could not start",
+    "message": "executor unavailable: Container elpis-sb-alice could not start",
     "fix": "Container may be down. Try restarting it via the sandbox panel (POST /api/sandbox/me/restart).",
     "cmd": "ls"
    },

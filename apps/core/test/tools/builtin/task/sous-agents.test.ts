@@ -1047,7 +1047,7 @@ describe("rapport du sous-agent rendu au parent", () => {
       },
     ]);
     expect(() => validateCustomAgents([{ name: "web", user_browser_session: "oui" }], [])).toThrow(
-      /user_browser_session doit être un booléen/u,
+      /user_browser_session must be a boolean/u,
     );
   });
 

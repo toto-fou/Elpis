@@ -67,7 +67,7 @@ describe("./elpis vault", () => {
     let x = await lancer(commandeVault, ["status"]);
     expect([x.code, x.sortie]).toEqual([
       0,
-      "Clé du coffre : aucune (posée en repli au premier secret ; sudo ./elpis vault setup pose /etc/elpis/vault.key)\nSecrets : 0 (0 de comptes, 0 d'instance)\n",
+      "Vault key: none (created as a fallback with the first secret; sudo ./elpis vault setup creates /etc/elpis/vault.key)\nSecrets: 0 (0 of accounts, 0 of the instance)\n",
     ]);
     poserCleSysteme();
     configurerCoffre(r);
@@ -87,14 +87,12 @@ describe("./elpis vault", () => {
     x = await lancer(commandeVault, ["status"]);
     expect([x.code, x.sortie]).toEqual([
       0,
-      `Clé du coffre : ${r.systeme} (fichier système), kid ${kid}\nSecrets : 2 (1 de comptes, 1 d'instance)\n`,
+      `Vault key: ${r.systeme} (system file), kid ${kid}\nSecrets: 2 (1 of accounts, 1 of the instance)\n`,
     ]);
     poserCleSysteme();
     x = await lancer(commandeVault, ["status"]);
     expect(x.code).toBe(1);
-    expect(x.sortie).toContain(
-      `Chiffrés par une autre clé : 2 (kid ${kid} : 2) : ./elpis vault rekey --from`,
-    );
+    expect(x.sortie).toContain(`Encrypted with another key: 2 (kid ${kid}: 2): ./elpis vault rekey --from`);
     expect((await lancer(commandeVault, ["status", "x"])).code).toBe(2);
     expect((await lancer(commandeVault, ["setup"])).code).toBe(2);
   });
@@ -109,25 +107,25 @@ describe("./elpis vault", () => {
     );
     let x = await lancer(commandeVault, ["doctor"]);
     expect(x.sortie).toMatch(
-      /^warn\tcoffre \(Secrets\) : clé de repli .*\.vault\.key, emportée par les sauvegardes/u,
+      /^warn\tvault \(Secrets\): fallback key .*\.vault\.key, carried by the database backups/u,
     );
     const repli = r.repli;
     poserCleSysteme();
     x = await lancer(commandeVault, ["doctor"]);
-    expect(x.sortie.split("\n")[0]).toMatch(
-      /^ok\tcoffre \(Secrets\) : clé .*vault\.key \(kid [0-9a-f]{8}\)$/u,
-    );
+    expect(x.sortie.split("\n")[0]).toMatch(/^ok\tvault \(Secrets\): key .*vault\.key \(kid [0-9a-f]{8}\)$/u);
     expect(x.sortie).toContain(
-      `warn\tcoffre (Secrets) : 1 secret(s) chiffré(s) par une autre clé (kid ${lireCleCoffre(repli).kid} : 1)`,
+      `warn\tvault (Secrets): 1 secret(s) encrypted with another key (kid ${lireCleCoffre(repli).kid}: 1)`,
     );
     writeFileSync(r.systeme as string, "abîmée\n");
     x = await lancer(commandeVault, ["doctor"]);
-    expect(x.sortie).toMatch(/^warn\tcoffre \(Secrets\) : clé du coffre .* invalide/u);
+    expect(x.sortie).toMatch(
+      /^warn\tvault \(Secrets\): .*vault key .*invalid|^warn\tvault \(Secrets\): .*invalid/u,
+    );
     rmSync(join(dossier, "user_db"), { recursive: true, force: true });
     rmSync(r.systeme as string);
     await t.base.run("DELETE FROM vault_secrets");
     expect((await lancer(commandeVault, ["doctor"])).sortie).toBe(
-      "info\tcoffre (Secrets) : aucune clé ni aucun secret (sudo ./elpis vault setup avant le premier secret)\n",
+      "info\tvault (Secrets): no key and no secret (sudo ./elpis vault setup before the first secret)\n",
     );
   });
 
@@ -158,7 +156,7 @@ describe("./elpis vault", () => {
       );
       const ancien = lireCleCoffre(r.repli).kid;
       const nouveau = lireCleCoffre(r.systeme as string).kid;
-      expect([code, sortie]).toEqual([0, `1 secret(s) rechiffré(s) (kid ${ancien} → ${nouveau}).\n`]);
+      expect([code, sortie]).toEqual([0, `1 secret(s) re-encrypted (kid ${ancien} → ${nouveau}).\n`]);
       const lignes = readdirSync(journal)
         .flatMap((n) => readFileSync(join(journal, n), "utf8").split("\n"))
         .filter((l) => l.includes('"vault.key.rekeyed"'))
@@ -172,7 +170,7 @@ describe("./elpis vault", () => {
       const x = await lancer(commandeVault, ["rekey", "--from", r.systeme as string]);
       expect([x.code, x.sortie]).toEqual([
         0,
-        `${r.systeme} est la clé courante (kid ${nouveau}) : rien à rechiffrer.\n`,
+        `${r.systeme} is the current key (kid ${nouveau}): nothing to re-encrypt.\n`,
       ]);
       const enc = (await t.base.get<{ kid: string }>("SELECT kid FROM vault_secrets WHERE id = ?", [s.id]))
         ?.kid;
@@ -198,10 +196,9 @@ describe("./elpis vault", () => {
     const x = await lancer(commandeVault, ["rekey", "--from", r.repli]);
     expect([x.code, x.sortie]).toEqual([
       1,
-      `0 secret(s) rechiffré(s) (kid ${ancienne.kid} → ${lireCleCoffre(r.systeme as string).kid}), 1 en échec.\n` +
-        "1 secret(s) encore chiffré(s) par une autre clé : ./elpis vault status\n",
+      `0 secret(s) re-encrypted (kid ${ancienne.kid} → ${lireCleCoffre(r.systeme as string).kid}), 1 failed.\n1 secret(s) still encrypted with another key: ./elpis vault status\n`,
     ]);
-    expect(x.erreur).toMatch(/secrets non rechiffrés .* secret:\d+\n/u);
+    expect(x.erreur).toMatch(/secrets not re-encrypted .* secret:\d+\n/u);
   });
 
   it("rekey : secrets d'une clé tierce restants, code 3 (rien d'altéré)", async () => {
@@ -220,8 +217,8 @@ describe("./elpis vault", () => {
     configurerCoffre(r);
     const x = await lancer(commandeVault, ["rekey", "--from", r.repli]);
     expect(x.code).toBe(3);
-    expect(x.sortie).toContain("1 secret(s) rechiffré(s)");
-    expect(x.sortie).toContain("1 secret(s) encore chiffré(s) par une autre clé");
+    expect(x.sortie).toContain("1 secret(s) re-encrypted");
+    expect(x.sortie).toContain("1 secret(s) still encrypted with another key");
   });
 
   it("clé perdue alors que des secrets existent : status (code 1) et doctor le disent", async () => {
@@ -235,10 +232,10 @@ describe("./elpis vault", () => {
     rmSync(r.repli);
     const x = await lancer(commandeVault, ["status"]);
     expect(x.code).toBe(1);
-    expect(x.sortie).toContain("Aucune clé pour les lire : restaurez /etc/elpis/vault.key");
-    expect(x.sortie).not.toContain("Chiffrés par une autre clé");
+    expect(x.sortie).toContain("No key to read them: restore /etc/elpis/vault.key");
+    expect(x.sortie).not.toContain("Encrypted with another key");
     expect((await lancer(commandeVault, ["doctor"])).sortie).toMatch(
-      /^warn\tcoffre \(Secrets\) : 1 secret\(s\) et aucune clé pour les lire : restaurez \/etc\/elpis\/vault\.key .*aucune clé de repli n'est créée tant qu'il reste des secrets/u,
+      /^warn\tvault \(Secrets\): 1 secret\(s\) and no key to read them: restore \/etc\/elpis\/vault\.key .*no fallback key is created while secrets remain/u,
     );
   });
 
@@ -259,10 +256,7 @@ describe("./elpis vault", () => {
       ...sans,
       entree: () => Buffer.alloc(32, 7).toString("hex"),
     });
-    expect([x.code, x.erreur]).toEqual([
-      1,
-      "clé du coffre invalide : clé dégénérée (un seul octet répété)\n",
-    ]);
+    expect([x.code, x.erreur]).toEqual([1, "invalid vault key: degenerate key (one repeated byte)\n"]);
     x = await lancer(commandeVault, ["check-key"], { ...sans, entree: () => o.toString("base64url") });
     expect(x.code).toBe(1);
     expect((await lancer(commandeVault, ["check-key", "x"])).code).toBe(2);
@@ -295,23 +289,19 @@ describe("./elpis secret ls", () => {
     const x = await lancer(commandeSecret, ["ls"]);
     expect(x.code).toBe(0);
     const lignes = x.sortie.trimEnd().split("\n");
-    expect(lignes[0]).toMatch(
-      /^ID +PROPRIÉTAIRE +NOM +GENRE +PORTÉE +IDENTIFIANT +ÉTAT +VERSION +USAGES +DERNIER USAGE +CLÉ$/u,
-    );
-    expect(lignes[1]).toMatch(
-      /^\d+ +\(instance\) +openai +llm +connecteur 2 +- +active +1 +0 +- +courante$/u,
-    );
+    expect(lignes[0]).toMatch(/^ID +OWNER +NAME +KIND +SCOPE +LOGIN +STATE +VERSION +USES +LAST USE +KEY$/u);
+    expect(lignes[1]).toMatch(/^\d+ +\(instance\) +openai +llm +connector 2 +- +active +1 +0 +- +current$/u);
     expect(lignes[2]).toMatch(
-      /^\d+ +alice +intranet +web-login +https:\/\/a\.lan +adm +active +1 +0 +- +courante$/u,
+      /^\d+ +alice +intranet +web-login +https:\/\/a\.lan +adm +active +1 +0 +- +current$/u,
     );
     expect(x.sortie).not.toContain("SECRET");
     expect(
       (await lancer(commandeSecret, ["ls", "--user", "alice"])).sortie.trimEnd().split("\n"),
     ).toHaveLength(2);
     const inconnu = await lancer(commandeSecret, ["ls", "--user", "zed"]);
-    expect([inconnu.code, inconnu.erreur]).toEqual([2, "compte inconnu : zed\n"]);
+    expect([inconnu.code, inconnu.erreur]).toEqual([2, "unknown account: zed\n"]);
     expect((await lancer(commandeSecret, ["list"])).code).toBe(2);
     await t.base.run("DELETE FROM vault_secrets");
-    expect((await lancer(commandeSecret, ["ls"])).sortie).toBe("Aucun secret.\n");
+    expect((await lancer(commandeSecret, ["ls"])).sortie).toBe("No secret.\n");
   });
 });

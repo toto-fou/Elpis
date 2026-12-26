@@ -87,7 +87,7 @@ describe.skipIf(ROOT)("fichier illisible pour ce compte (autre compte de service
       expect(cli.erreurs).toBe("");
       const main = demarrer(base, { APP_MODE: "main" });
       expect(main.secret).toMatch(/^EPHEMERAL_/);
-      expect(main.erreurs).toContain("SESSION_SECRET illisible pour ce compte");
+      expect(main.erreurs).toContain("SESSION_SECRET unreadable for this account");
       expect(contenu(base)).toEqual([".session_secret"]);
     } finally {
       chmodSync(fichierSecret(base), 0o600);
@@ -108,7 +108,7 @@ describe("groupe des données", () => {
     const { secret, erreurs } = demarrer(base);
     expect(secret).toBe(FORT);
     expect(statSync(fichierSecret(base)).mode & 0o777).toBe(0o640);
-    expect(erreurs).toContain("remis en 0640");
+    expect(erreurs).toContain("set back to 0640");
     chmodSync(fichierSecret(base), 0o640);
     expect(demarrer(base).erreurs).toBe("");
     expect(existsSync(`${fichierSecret(base)}.lock`)).toBe(false);
@@ -197,7 +197,7 @@ describe("APP_SESSION_SECRET_FILE (fichier explicite, lu seulement)", () => {
     } finally {
       espion.mockRestore();
     }
-    expect(erreurs.split("app.session_secret de config.json ignoré")).toHaveLength(2);
+    expect(erreurs.split("app.session_secret of config.json ignored")).toHaveLength(2);
   });
 
   it("l'hôte d'outils ne lit pas le fichier explicite, même absent", () => {

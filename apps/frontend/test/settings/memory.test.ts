@@ -111,6 +111,27 @@ describe("setupMemory", () => {
     expect(o?.canOpen).toBe(true);
   });
 
+  it("a note of a chat without a title names it as the sidebar does; a deleted chat is said deleted", async () => {
+    const origin = { ts: 1790000000, source: "tool", chat_id: "c1", op: null, chat_title: "" };
+    const { D } = monter(() =>
+      json(
+        ETAT(
+          [],
+          ["a", "b"],
+          [
+            { ...origin, chat_exists: true },
+            { ...origin, chat_exists: false },
+          ],
+        ),
+      ),
+    );
+    await D.loadUserMemory();
+    expect([0, 1].map((i) => D.memoryOrigin("memory", i)?.label)).toEqual([
+      "« Nouveau chat »",
+      "chat supprimé",
+    ]);
+  });
+
   it("bascule de la mémoire : rebase l'instantané des réglages", async () => {
     const { D, dep, toasts } = monter(() => json({ ok: true }));
     await D.persistMemoryEnabled();

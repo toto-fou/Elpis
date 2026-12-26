@@ -87,9 +87,9 @@ describe.each(MOTEURS)("suspension et réactivation : écriture unique, sessions
       alice,
     ]);
     const casse = baseEspionnee(t.base, async () => {
-      throw new Error("écriture refusée");
+      throw new Error("write refused");
     });
-    await expect(suspendre(dep(casse), alice, "admin")).rejects.toThrow("écriture refusée");
+    await expect(suspendre(dep(casse), alice, "admin")).rejects.toThrow("write refused");
     const intact = await ligneUtilisateur(t.base, alice);
     expect([compteSuspendu(intact), Number(intact?.session_min_ts)]).toEqual([false, 0]);
   });

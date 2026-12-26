@@ -202,7 +202,7 @@ describe.skipIf(!PYTHON)("pw_act upload : chemins lus par l'agent du bac", () =>
     expect(resultat(await agir(["docs"]))).toMatchObject({ error: "not_a_file" });
     const lien = resultat(await agir(["lien.txt"]));
     expect(lien["ok"]).toBe(false);
-    expect(JSON.stringify(lien)).not.toContain("hors du bac");
+    expect(JSON.stringify(lien)).not.toContain("outside");
     expect(actions()).toHaveLength(1);
   });
 });

@@ -102,7 +102,7 @@ describe("accounts' memory and instance skills", () => {
   it("in their default folders: archived under user_db/, once", async () => {
     write("user_db/memoire/alice/memory/MEMORY.md", "likes tea");
     write("user_db/global_skills/report/SKILL.md", "skill");
-    expect(await archive()).toEqual({ name: expect.not.stringContaining("_incomplet"), texts: CONTENT });
+    expect(await archive()).toEqual({ name: expect.not.stringContaining("_incomplete"), texts: CONTENT });
   });
 
   it.each([
@@ -112,7 +112,7 @@ describe("accounts' memory and instance skills", () => {
     restores.push(overrideConfig({ MEMORY_DIR: join(root, memory), SKILLS_DIR: join(root, skills) }));
     write(`${memory}/alice/memory/MEMORY.md`, "likes tea");
     write(`${skills}/report/SKILL.md`, "skill");
-    expect(await archive()).toEqual({ name: expect.not.stringContaining("_incomplet"), texts: CONTENT });
+    expect(await archive()).toEqual({ name: expect.not.stringContaining("_incomplete"), texts: CONTENT });
   });
 
   it("a former folder left in user_db never mixes with the one in use: left out, and listed", async () => {
@@ -121,7 +121,7 @@ describe("accounts' memory and instance skills", () => {
     const former = dirname(dirname(dirname(write("user_db/memoire/alice/memory/MEMORY.md", "old"))));
     const { texts } = await archive();
     expect(texts["user_db/memoire/alice/memory/MEMORY.md"]).toBe("likes tea");
-    expect(texts["backup-warnings.txt"]).toContain(`${former} — `);
+    expect(texts["backup-warnings.txt"]).toContain(`${former}: `);
   });
 
   it.each([
@@ -134,9 +134,9 @@ describe("accounts' memory and instance skills", () => {
       symlinkSync(join(root, "victim"), join(root, "user_db", "memoire"));
       restores.push(overrideConfig({ MEMORY_DIR: join(root, dir) }));
       const { name, texts } = await archive();
-      expect(name).toContain("_incomplet");
+      expect(name).toContain("_incomplete");
       expect(Object.keys(texts)).toEqual(["backup-warnings.txt"]);
-      expect(texts["backup-warnings.txt"]).toContain(`${join(root, "user_db", "memoire")} — lien symbolique`);
+      expect(texts["backup-warnings.txt"]).toContain(`${join(root, "user_db", "memoire")} — symbolic link`);
     },
   );
 
@@ -154,7 +154,7 @@ describe("accounts' memory and instance skills", () => {
     const file = write("elsewhere/alice/memory/MEMORY.md", "likes tea");
     chmodSync(file, 0o000);
     const { name, texts } = await archive();
-    expect(name).toContain("_incomplet");
+    expect(name).toContain("_incomplete");
     expect(texts["backup-warnings.txt"]).toContain(file);
   });
 
@@ -235,7 +235,7 @@ describe("keys at the root of user_db/", () => {
 
   it("one account per service: the console never writes a key; the one in service is restored as it is, another is told", async () => {
     const told = (k: string): string =>
-      `user_db/${k} : clé différente de celle en service, non restaurée (un compte par service : la console ne change pas les clés, voir docs/operations/backup.md)`;
+      `user_db/${k}: key different from the one in use, not restored (one account per service: the console does not change the keys, see docs/operations/backup.md)`;
     const vault = randomBytes(32).toString("hex");
     vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
     vi.stubEnv("APP_ENCRYPTION_KEY_PATH", write("credentials/encryption.key", "encryption"));
@@ -309,9 +309,9 @@ describe("keys beside the database", () => {
       for (const k of KEYS) write(`db/${k}`, `live ${k}`);
       write("user_db/.encryption_key", "former");
       const { name, texts } = await archive();
-      expect(name).not.toContain("_incomplet");
+      expect(name).not.toContain("_incomplete");
       expect(KEYS.map((k) => texts[`user_db/${k}`])).toEqual(KEYS.map((k) => `live ${k}`));
-      expect(texts["backup-warnings.txt"]).toContain("/user_db/.encryption_key — ancienne clé");
+      expect(texts["backup-warnings.txt"]).toContain("/user_db/.encryption_key: former key");
     });
 
     it("restored beside the database, private, whatever the entry's spelling", async () => {
@@ -344,7 +344,7 @@ describe("keys beside the database", () => {
       ).toEqual(["former", "in use", "same"]);
       expect(existsSync(join(root, "db", ".vault.key.before-restore"))).toBe(false);
       expect(errors).toEqual([
-        `${join(root, "db", ".encryption_key")} : clé remplacée par celle de l'archive, l'ancienne gardée dans ${join(root, "db", ".encryption_key")}.before-restore`,
+        `${join(root, "db", ".encryption_key")}: key replaced by the archive's, the former one kept in ${join(root, "db", ".encryption_key")}.before-restore`,
       ]);
     });
   });
@@ -356,7 +356,7 @@ describe("browser relay authority", () => {
     const folder = join(root, "user_db", "browser-relay-ca");
     if (process.getuid?.() !== 0) chmodSync(folder, 0o000);
     try {
-      expect(await archive()).toEqual({ name: expect.not.stringContaining("_incomplet"), texts: {} });
+      expect(await archive()).toEqual({ name: expect.not.stringContaining("_incomplete"), texts: {} });
     } finally {
       chmodSync(folder, 0o700);
     }

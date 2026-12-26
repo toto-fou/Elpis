@@ -63,7 +63,7 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
 
   it("implémentation hors du registre : refusée avant toute écriture", async () => {
     const m: Migration = { name: "9999_hors_registre", tables: [], migrer: async () => undefined };
-    await expect(initDb(t.base, { migrations: [m] })).rejects.toThrow(/hors du registre/u);
+    await expect(initDb(t.base, { migrations: [m] })).rejects.toThrow(/outside the registry/u);
   });
 
   it("MigrationDifferee : annulée, ni tamponnée ni en échec, son journal abandonné", async () => {
@@ -111,8 +111,8 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
     const r2 = await initDb(t.base, { migrations: [m] });
     expect([r2.echec, r2.appliquees, r2.aCompacter]).toEqual([null, [NOM], ["llm_connectors"]]);
     expect(journal).toEqual([2]);
-    expect(r2.infos).toEqual([`migration ${NOM} : fait`]);
-    expect(r2.avertissements).toContain(`migration ${NOM} : attention`);
+    expect(r2.infos).toEqual([`migration ${NOM}: fait`]);
+    expect(r2.avertissements).toContain(`migration ${NOM}: attention`);
   });
 
   it("ports : le coffre range (id) et chiffre hors liste, son journal part après la validation ; absents : null", async () => {

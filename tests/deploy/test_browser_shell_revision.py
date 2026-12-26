@@ -80,8 +80,8 @@ def _leftovers(bs: Path) -> list[str]:
 @needs_node
 def test_modules_action_replaces_node_modules_from_a_staging_folder(installer_depot, tmp_path):
     bs = _installer_tree(installer_depot, tmp_path, None)
-    r = _run(installer_depot, tmp_path, "navigateur-modules")
-    assert r.returncode == 0 and "Modules du service navigateur installés" in r.stdout, r.stdout + r.stderr
+    r = _run(installer_depot, tmp_path, "browser-modules")
+    assert r.returncode == 0 and "Browser service modules installed" in r.stdout, r.stdout + r.stderr
     calls = _installer_calls(tmp_path)
     assert len(calls) == 1 and re.fullmatch(rf"npm ci --no-audit --no-fund in {re.escape(str(bs))}/\.modules-neufs\.\w+", calls[0]), calls
     assert not (bs / "node_modules/marker").exists() and (bs / "node_modules/.bin/playwright").exists()
@@ -89,15 +89,15 @@ def test_modules_action_replaces_node_modules_from_a_staging_folder(installer_de
 
 
 @needs_node
-@pytest.mark.parametrize("failing,flag,message", [("npm", [], "npm ci du service navigateur échoué"),
-                                                  ("npm", ["--avec-shell"], "npm ci du service navigateur échoué"),
-                                                  ("playwright", ["--avec-shell"], "Installation de Chromium échouée")])
+@pytest.mark.parametrize("failing,flag,message", [("npm", [], "Browser service npm ci failed"),
+                                                  ("npm", ["--with-shell"], "Browser service npm ci failed"),
+                                                  ("playwright", ["--with-shell"], "Chromium installation failed")])
 def test_modules_action_failure_leaves_the_previous_node_modules(installer_depot, tmp_path, failing, flag, message):
     bs = _installer_tree(installer_depot, tmp_path, failing)
-    r = _run(installer_depot, tmp_path, "navigateur-modules", *flag)
-    assert r.returncode == 1 and message in r.stderr and "node_modules en place inchangé" in r.stderr, r.stdout + r.stderr
+    r = _run(installer_depot, tmp_path, "browser-modules", *flag)
+    assert r.returncode == 1 and message in r.stderr and "node_modules in place unchanged" in r.stderr, r.stdout + r.stderr
     assert sum(c.startswith("npm ci") for c in _installer_calls(tmp_path)) == (2 if failing == "npm" else 1)   # npm ci tried twice
-    assert "installés" not in r.stdout
+    assert "installed" not in r.stdout
     assert (bs / "node_modules/marker").read_text(encoding="utf-8") == "old"
     assert _leftovers(bs) == [] and _ih._restes(installer_depot) == []
 
@@ -105,7 +105,7 @@ def test_modules_action_failure_leaves_the_previous_node_modules(installer_depot
 @needs_node
 def test_modules_action_installs_the_shell_in_the_staging_folder_before_the_swap(installer_depot, tmp_path):
     bs = _installer_tree(installer_depot, tmp_path, None)
-    r = _run(installer_depot, tmp_path, "navigateur-modules", "--avec-shell")
+    r = _run(installer_depot, tmp_path, "browser-modules", "--with-shell")
     assert r.returncode == 0, r.stdout + r.stderr
     calls = _installer_calls(tmp_path)
     assert [c.split()[0] for c in calls] == ["npm", "playwright"]
@@ -119,8 +119,8 @@ def test_modules_action_restores_the_old_modules_when_the_swap_fails(installer_d
     # npm ci "succeeds" without producing node_modules: the second move fails and the old folder must come back.
     v = _ih._version(tmp_path / "v2", "24.21.0", npm=f'echo "npm" >> "{tmp_path}/calls"')
     _ih._node_env(installer_depot, v)
-    r = _ih._installer(installer_depot, "navigateur-modules", PATH=_ih._faux_curl(tmp_path / "v2"), ELPIS_NODE=str(_ih._faux_node(installer_depot)))
-    assert r.returncode == 1 and "node_modules d'avant remis" in r.stderr, r.stdout + r.stderr
+    r = _ih._installer(installer_depot, "browser-modules", PATH=_ih._faux_curl(tmp_path / "v2"), ELPIS_NODE=str(_ih._faux_node(installer_depot)))
+    assert r.returncode == 1 and "previous node_modules restored" in r.stderr, r.stdout + r.stderr
     assert (bs / "node_modules/marker").read_text(encoding="utf-8") == "old" and _leftovers(bs) == []
 
 
@@ -128,10 +128,10 @@ def test_modules_action_restores_the_old_modules_when_the_swap_fails(installer_d
 def test_build_action_installs_missing_modules_and_their_shell_first(installer_depot, tmp_path):
     bs = _installer_tree(installer_depot, tmp_path, None)
     shutil.rmtree(bs / "node_modules")
-    r = _run(installer_depot, tmp_path, "navigateur")
+    r = _run(installer_depot, tmp_path, "browser")
     calls = _installer_calls(tmp_path)
     assert [c.split()[:2] for c in calls[:2]] == [["npm", "ci"], ["playwright", "install"]], r.stdout + r.stderr
-    assert ".modules-neufs." in calls[1] and "Modules du service navigateur installés" in r.stdout
+    assert ".modules-neufs." in calls[1] and "Browser service modules installed" in r.stdout
     assert (bs / "node_modules/.bin/playwright").exists() and _leftovers(bs) == []
 
 
@@ -149,13 +149,13 @@ def _browser_package(tmp_path) -> Path:
 
 
 @needs_node
-@pytest.mark.parametrize("present,action", [(True, ["navigateur-modules", "--avec-shell"]), (False, ["navigateur"])])
+@pytest.mark.parametrize("present,action", [(True, ["browser-modules", "--with-shell"]), (False, ["browser"])])
 def test_offline_the_modules_and_the_shell_come_from_the_package(installer_depot, tmp_path, present, action):
     bs, cache = _installer_tree(installer_depot, tmp_path, None), tmp_path / "ms-playwright"
     if not present:
         shutil.rmtree(bs / "node_modules")
     r = _ih._installer(installer_depot, *action, "--offline", str(_browser_package(tmp_path)), PLAYWRIGHT_BROWSERS_PATH=str(cache))
-    assert "Modules du service navigateur installés" in r.stdout, r.stdout + r.stderr
+    assert "Browser service modules installed" in r.stdout, r.stdout + r.stderr
     assert (bs / "node_modules/.bin/playwright").read_text(encoding="utf-8") == "from the package" and not (bs / "node_modules/marker").exists()
     assert (cache / "chromium_headless_shell-1255/INSTALLATION_COMPLETE").exists()
     assert _installer_calls(tmp_path) == [] and _leftovers(bs) == []
@@ -164,8 +164,8 @@ def test_offline_the_modules_and_the_shell_come_from_the_package(installer_depot
 @needs_node
 def test_offline_a_package_without_the_browser_leaves_it_as_it_is(installer_depot, tmp_path):
     bs = _installer_tree(installer_depot, tmp_path, None)
-    r = _ih._installer(installer_depot, "navigateur-modules", "--offline", str(tmp_path / "package"))
-    assert r.returncode == 1 and "absents du paquet hors ligne" in r.stderr, r.stdout + r.stderr
+    r = _ih._installer(installer_depot, "browser-modules", "--offline", str(tmp_path / "package"))
+    assert r.returncode == 1 and "missing from the offline package" in r.stderr, r.stdout + r.stderr
     assert (bs / "node_modules/marker").exists() and _leftovers(bs) == []
 
 
@@ -173,12 +173,26 @@ def test_offline_a_package_without_the_browser_leaves_it_as_it_is(installer_depo
 @pytest.mark.parametrize("failing", [None, "playwright"])
 def test_installer_shell_action_runs_playwright_install(installer_depot, tmp_path, failing):
     bs = _installer_tree(installer_depot, tmp_path, failing)
-    r = _ih._installer(installer_depot, "navigateur-shell", ELPIS_NODE=str(_ih._faux_node(installer_depot)))
+    r = _ih._installer(installer_depot, "browser-shell", ELPIS_NODE=str(_ih._faux_node(installer_depot)))
     assert _installer_calls(tmp_path) == [f"playwright install --only-shell chromium in {bs}"]
     if failing is None:
-        assert r.returncode == 0 and "Headless shell de Chromium prêt" in r.stdout, r.stdout + r.stderr
+        assert r.returncode == 0 and "Chromium headless shell ready" in r.stdout, r.stdout + r.stderr
     else:
-        assert r.returncode == 1 and "Installation de Chromium échouée" in r.stderr and "prêt" not in r.stdout
+        assert r.returncode == 1 and "Chromium installation failed" in r.stderr and "ready" not in r.stdout
+
+
+@needs_node
+@pytest.mark.parametrize("old,new", [(["navigateur"], ["browser"]), (["navigateur-shell"], ["browser-shell"]),
+                                     (["browser-modules", "--with-shell"], ["browser-modules", "--with-shell"])])
+def test_the_words_of_an_older_elpis_do_the_same(installer_depot, tmp_path, old, new):
+    # `./elpis upgrade` of 0.4.18 or older is still in memory when it calls the installer it has just received.
+    _installer_tree(installer_depot, tmp_path, None)
+    seen = []
+    for words in (old, new):
+        (tmp_path / "calls").unlink(missing_ok=True)
+        r = _run(installer_depot, tmp_path, *words)
+        seen.append((r.returncode, [c.split(" in ")[0] for c in _installer_calls(tmp_path)]))
+    assert seen[0] == seen[1] and seen[0][1], seen
 
 
 # Upgrade harness: stub installer logging every call (with the HOME it sees), stub sudo and runuser.
@@ -190,19 +204,19 @@ def _upgrade(depot, installed: str | None, wanted: str, mode: str = "separes", f
         _lock(bs / "node_modules/.package-lock.json", installed)
     if raw_lock is not None:
         (bs / "node_modules/.package-lock.json").write_text(raw_lock, encoding="utf-8")
-    _executable(depot / "deploy/node/installer.sh", f'#!/bin/sh\necho "installer $* CACHE=${{ELPIS_NODE_CACHE:-none}} KEEP=${{ELPIS_GARDER_MODULES:-0}}" >> "{depot}/calls"\n[ "$1" = navigateur-{fail or "none"} ] && exit 1\nexit 0\n')
-    talons = TALONS + ('git() { :; }\nensure_sandbox_image() { :; }\nmigrer_mcp() { :; }\nsystemd_installed() { return 0; }\n'
+    _executable(depot / "deploy/node/installer.sh", f'#!/bin/sh\necho "installer $* CACHE=${{ELPIS_NODE_CACHE:-none}} KEEP=${{ELPIS_GARDER_MODULES:-0}}" >> "{depot}/calls"\n[ "$1" = browser-{fail or "none"} ] && exit 1\nexit 0\n')
+    talons = TALONS + ('git() { :; }\nensure_sandbox_image() { :; }\nmigrate_mcp() { :; }\nsystemd_installed() { return 0; }\n'
                        f'wait_port() {{ return 0; }}\nnode_ok() {{ return 0; }}\nsudo() {{ echo "sudo $*" >> "{depot}/sudo"; [ "${{2:-}} ${{3:-}}" = "service browsers" ] && return {sudo_rc}; return 0; }}\n'
-                       'core_cmd() { echo "à jour"; }\n'
+                       'core_cmd() { echo "up to date"; }\n'
                        f'runuser() {{ echo "runuser $*" >> "{depot}/runuser"; while [ "$1" != -- ]; do shift; done; shift; "$@"; }}\n'
                        'getent() { [ "$1" = passwd ] && echo "$2:x:1:1::/home/$2:/bin/sh"; }\n'
-                       f'cmd_doctor() {{ :; }}\nmode_installe() {{ echo {mode}; }}\noperateur_separe() {{ [ "$(mode_installe)" = separes ]; }}\nPY=/bin/true\n')
+                       f'cmd_doctor() {{ :; }}\ninstalled_mode() {{ echo {mode}; }}\nseparate_operator() {{ [ "$(installed_mode)" = separes ]; }}\nPY=/bin/true\n')
     return _harnais(depot, f"cmd_upgrade {args}", talons, FAUX_UID=uid, ELPIS_NODE="/bin/true", PLAYWRIGHT_BROWSERS_PATH=pw, **env)
 
 
 def _calls(depot) -> list[str]:
     f = depot / "calls"
-    return [c.split()[1] for c in f.read_text(encoding="utf-8").splitlines() if c.split()[1].startswith("navigateur")] if f.exists() else []
+    return [c.split()[1] for c in f.read_text(encoding="utf-8").splitlines() if c.split()[1].startswith("browser")] if f.exists() else []
 
 
 def _log(depot, name) -> list[str]:
@@ -224,9 +238,9 @@ def test_upgrade_reinstalls_modules_only_when_the_lock_changed(depot, installed,
     _shell(pw, 1255)
     r = _upgrade(depot, installed, wanted, pw=str(pw))
     assert r.returncode == 0, r.stdout + r.stderr
-    assert _calls(depot) == (["navigateur-modules", "navigateur", "navigateur-shell"] if modules else ["navigateur"])
+    assert _calls(depot) == (["browser-modules", "browser", "browser-shell"] if modules else ["browser"])
     if modules:
-        assert "navigateur-modules --avec-shell" in "\n".join(_log(depot, "calls"))
+        assert "browser-modules --with-shell" in "\n".join(_log(depot, "calls"))
     assert (_log(depot, "sudo") == [f"sudo {depot}/elpis service browsers"]) is modules
 
 
@@ -234,7 +248,7 @@ def test_upgrade_installs_the_shell_when_its_revision_is_missing(depot, tmp_path
     pw = tmp_path / "pw"
     _shell(pw, 1254)
     r = _upgrade(depot, "1.65.1", "1.65.1", pw=str(pw))
-    assert r.returncode == 0 and _calls(depot) == ["navigateur", "navigateur-shell"], r.stdout + r.stderr
+    assert r.returncode == 0 and _calls(depot) == ["browser", "browser-shell"], r.stdout + r.stderr
 
 
 @pytest.mark.parametrize("revision", [None, "12; rm -rf /", "../x", "*", ""])
@@ -242,8 +256,8 @@ def test_upgrade_treats_an_unreadable_or_bad_revision_as_missing(depot, tmp_path
     pw = tmp_path / "pw"
     _shell(pw, 1255)
     r = _upgrade(depot, "1.65.1", "1.65.1", pw=str(pw), revision=revision)
-    assert r.returncode == 0 and _calls(depot) == ["navigateur", "navigateur-shell"], r.stdout + r.stderr
-    assert "browsers.json de Playwright illisible" in r.stderr
+    assert r.returncode == 0 and _calls(depot) == ["browser", "browser-shell"], r.stdout + r.stderr
+    assert "Playwright browsers.json unreadable" in r.stderr
 
 
 def test_upgrade_with_a_missing_browsers_json_runs_the_shell_step(depot, tmp_path):
@@ -256,14 +270,14 @@ def test_upgrade_with_a_missing_browsers_json_runs_the_shell_step(depot, tmp_pat
     (depot / "deploy/node").mkdir(parents=True, exist_ok=True)
     # reuse the harness on the already prepared tree
     r = _upgrade_prepared(depot, str(pw))
-    assert r.returncode == 0 and _calls(depot) == ["navigateur", "navigateur-shell"], r.stdout + r.stderr
+    assert r.returncode == 0 and _calls(depot) == ["browser", "browser-shell"], r.stdout + r.stderr
 
 
 def _upgrade_prepared(depot, pw):
     _executable(depot / "deploy/node/installer.sh", f'#!/bin/sh\necho "installer $* HOME=$HOME" >> "{depot}/calls"\nexit 0\n')
-    talons = TALONS + ('git() { :; }\nensure_sandbox_image() { :; }\nmigrer_mcp() { :; }\nsystemd_installed() { return 0; }\n'
-                       'wait_port() { return 0; }\nnode_ok() { return 0; }\nsudo() { :; }\ncore_cmd() { echo "à jour"; }\n'
-                       'cmd_doctor() { :; }\nmode_installe() { echo unique; }\noperateur_separe() { return 1; }\nPY=/bin/true\n')
+    talons = TALONS + ('git() { :; }\nensure_sandbox_image() { :; }\nmigrate_mcp() { :; }\nsystemd_installed() { return 0; }\n'
+                       'wait_port() { return 0; }\nnode_ok() { return 0; }\nsudo() { :; }\ncore_cmd() { echo "up to date"; }\n'
+                       'cmd_doctor() { :; }\ninstalled_mode() { echo unique; }\nseparate_operator() { return 1; }\nPY=/bin/true\n')
     return _harnais(depot, "cmd_upgrade --no-backup", talons, FAUX_UID="1000", ELPIS_NODE="/bin/true", PLAYWRIGHT_BROWSERS_PATH=pw)
 
 
@@ -272,20 +286,20 @@ def test_upgrade_treats_an_unreadable_installed_lock_as_stale(depot, tmp_path, r
     pw = tmp_path / "pw"
     _shell(pw, 1255)
     r = _upgrade(depot, None, "1.65.1", pw=str(pw), raw_lock=raw)
-    assert r.returncode == 0 and _calls(depot)[0] == "navigateur-modules", r.stdout + r.stderr
-    assert "non comparable" in r.stderr
+    assert r.returncode == 0 and _calls(depot)[0] == "browser-modules", r.stdout + r.stderr
+    assert "cannot be compared" in r.stderr
 
 
 def test_upgrade_stops_when_the_modules_cannot_be_installed(depot):
     r = _upgrade(depot, "1.65.0", "1.65.1", fail="modules")
-    assert r.returncode != 0 and "Modules du service navigateur non installés" in r.stderr, r.stdout + r.stderr
-    assert "l'ancien navigateur reste en place" in r.stderr and _calls(depot) == ["navigateur-modules"]
+    assert r.returncode != 0 and "Browser service modules not installed" in r.stderr, r.stdout + r.stderr
+    assert "the old browser stays in place" in r.stderr and _calls(depot) == ["browser-modules"]
     assert _log(depot, "sudo") == []
 
 
 def test_upgrade_stops_when_the_shell_cannot_be_installed(depot):
     r = _upgrade(depot, "1.65.1", "1.65.1", fail="shell")
-    assert r.returncode != 0 and "Chromium du service navigateur non installé" in r.stderr, r.stdout + r.stderr
+    assert r.returncode != 0 and "Chromium of the browser service not installed" in r.stderr, r.stdout + r.stderr
     assert _log(depot, "sudo") == []
 
 
@@ -297,22 +311,22 @@ def test_upgrade_in_a_single_account_never_asks_root_to_copy(depot):
 def test_upgrade_warns_and_repeats_when_the_toolhost_copy_fails(depot):
     r = _upgrade(depot, "1.65.0", "1.65.1", sudo_rc=1)
     out = r.stdout + r.stderr
-    assert r.returncode == 0 and out.count("non copiés pour elpis-toolhost") == 2, out
+    assert r.returncode == 0 and out.count("not copied for elpis-toolhost") == 2, out
 
 
 def test_upgrade_as_root_builds_the_browser_under_the_owner_of_the_code(depot, tmp_path):
     # Root runs git through runuser and env: the program, not the function of the harness.
     _executable(tmp_path / "git", "#!/bin/sh\n")
     r = _upgrade(depot, "1.65.0", "1.65.1", mode="unique", uid="0", PATH=f"{tmp_path}:{os.environ['PATH']}")
-    assert r.returncode == 0 and _calls(depot) == ["navigateur-modules", "navigateur", "navigateur-shell"], r.stdout + r.stderr
-    owned = [c for c in (depot / "runuser").read_text(encoding="utf-8").splitlines() if "installer.sh navigateur" in c]
+    assert r.returncode == 0 and _calls(depot) == ["browser-modules", "browser", "browser-shell"], r.stdout + r.stderr
+    owned = [c for c in (depot / "runuser").read_text(encoding="utf-8").splitlines() if "installer.sh browser" in c]
     assert len(owned) == 3 and all(c.startswith(f"runuser -u {OWNER} -- env HOME=/home/{OWNER} ") for c in owned), owned
 
 
 def test_upgrade_offline_from_a_package_without_the_browser_keeps_the_old_one(depot, tmp_path):
     (tmp_path / "upgrade.sh").write_text("", encoding="utf-8")
     r = _upgrade(depot, "1.65.0", "1.65.1", args=f"--offline {tmp_path}", ELPIS_UPGRADE_FROM="old")
-    assert r.returncode == 0 and _calls(depot) == [] and r.stderr.count("absent du paquet hors ligne") == 2, r.stdout + r.stderr
+    assert r.returncode == 0 and _calls(depot) == [] and r.stderr.count("missing from the offline package") == 2, r.stdout + r.stderr
 
 
 def test_upgrade_passes_the_node_cache_and_keeps_the_old_modules_until_after_the_restart(depot):
@@ -320,7 +334,7 @@ def test_upgrade_passes_the_node_cache_and_keeps_the_old_modules_until_after_the
     old.mkdir(parents=True)
     r = _upgrade(depot, "1.65.0", "1.65.1")
     assert r.returncode == 0, r.stdout + r.stderr
-    modules = next(c for c in _log(depot, "calls") if " navigateur-modules " in c)
+    modules = next(c for c in _log(depot, "calls") if " browser-modules " in c)
     assert re.search(r"CACHE=/\S+ KEEP=1$", modules), modules
     assert not old.exists()
 
@@ -331,8 +345,8 @@ def test_service_browsers_copies_only_when_a_copy_is_in_use(depot, mode, copy, c
     sys_prefix = _cs._sys(depot)
     if copy:
         (sys_prefix / "var/lib/elpis-toolhost/ms-playwright").mkdir(parents=True)
-    corps = (f'mode_installe() {{ echo {mode}; }}\ncharger_env_sur() {{ :; }}\nsystemctl() {{ :; }}\n'
-             f'_navigateurs() {{ echo "{depot}"; }}\nnavigateurs_bac() {{ echo "copied for $1" >> "{depot}/copies"; }}\ncmd_service browsers')
+    corps = (f'installed_mode() {{ echo {mode}; }}\nload_env_safe() {{ :; }}\nsystemctl() {{ :; }}\n'
+             f'_browsers() {{ echo "{depot}"; }}\nsandbox_browsers() {{ echo "copied for $1" >> "{depot}/copies"; }}\ncmd_service browsers')
     r = _harnais(depot, corps, FAUX_UID="0", SUDO_USER="operateur")
     assert r.returncode == 0, r.stdout + r.stderr
     assert (_log(depot, "copies") == ["copied for operateur"]) is called
@@ -340,8 +354,8 @@ def test_service_browsers_copies_only_when_a_copy_is_in_use(depot, mode, copy, c
 
 # Doctor: the exact revision read from browsers.json must be present; none readable is a failure, never a wildcard.
 def _doctor(depot, pw: Path, mode: str = "unique", uid: str = "1000", extra: str = ""):
-    corps = (CHECK + f'mode_installe() {{ echo {mode}; }}; conf_json() {{ echo 200; }}\n{extra}'
-             f'PLAYWRIGHT_BROWSERS_PATH="{pw}"\ndoctor_navigateur_bac')
+    corps = (CHECK + f'installed_mode() {{ echo {mode}; }}; conf_json() {{ echo 200; }}\n{extra}'
+             f'PLAYWRIGHT_BROWSERS_PATH="{pw}"\ndoctor_sandbox_browser')
     return _harnais(depot, corps, FAUX_UID=uid)
 
 
@@ -350,11 +364,11 @@ def test_doctor_requires_the_exact_shell_revision(depot, tmp_path):
     pw = tmp_path / "pw"
     _shell(pw, 1254)
     out = SANS_COULEUR.sub("", (r := _doctor(depot, pw)).stdout + r.stderr)
-    assert f"headless shell de Chromium révision 1255 ({pw}) : NON" in out, out
+    assert f"Chromium headless shell revision 1255 ({pw}): NO" in out, out
     assert "playwright install --only-shell chromium" in out and "sudo ./elpis service install" in out
     _shell(pw, 1255)
     out = SANS_COULEUR.sub("", (r := _doctor(depot, pw)).stdout + r.stderr)
-    assert re.search(rf"\[ ok  \] navigateur dans le bac : headless shell de Chromium révision 1255 \({re.escape(str(pw))}\)", out), out
+    assert re.search(rf"\[ ok  \] sandbox browser: Chromium headless shell revision 1255 \({re.escape(str(pw))}\)", out), out
 
 
 @pytest.mark.parametrize("revision", [None, "*", "12*", "../1255", ""])
@@ -367,27 +381,27 @@ def test_doctor_fails_when_the_expected_revision_is_unreadable_or_invalid(depot,
     pw = tmp_path / "pw"
     _shell(pw, 1255)
     out = SANS_COULEUR.sub("", (r := _doctor(depot, pw)).stdout + r.stderr)
-    assert "headless shell de Chromium" in out and ": NON (révision attendue illisible" in out and "browsers.json de Playwright illisible" in out, out
+    assert "Chromium headless shell" in out and ": NO (expected revision unreadable" in out and "Playwright browsers.json unreadable" in out, out
 
 
 def test_doctor_without_a_unit_variable_reads_the_toolhost_own_cache(depot, tmp_path):
     _browser_service(depot, "1255")
     home = tmp_path / "toolhost-home"
     _shell(home / ".cache/ms-playwright", 1255)
-    corps = (CHECK + 'mode_installe() { echo separes; }; conf_json() { echo 200; }\nsystemctl() { :; }\n'
-             f'getent() {{ echo "elpis-toolhost:x:1:1::{home}:/bin/false"; }}\nunset PLAYWRIGHT_BROWSERS_PATH\ndoctor_navigateur_bac')
+    corps = (CHECK + 'installed_mode() { echo separes; }; conf_json() { echo 200; }\nsystemctl() { :; }\n'
+             f'getent() {{ echo "elpis-toolhost:x:1:1::{home}:/bin/false"; }}\nunset PLAYWRIGHT_BROWSERS_PATH\ndoctor_sandbox_browser')
     r = _harnais(depot, corps, FAUX_UID="0")
     out = SANS_COULEUR.sub("", r.stdout + r.stderr)
-    assert f"headless shell de Chromium révision 1255 ({home}/.cache/ms-playwright)" in out and "[ ok  ] navigateur dans le bac : headless shell" in out, out
+    assert f"Chromium headless shell revision 1255 ({home}/.cache/ms-playwright)" in out and "[ ok  ] sandbox browser: Chromium headless shell" in out, out
 
 
 def test_service_browsers_fails_when_the_operator_cache_is_missing(depot):
     (_cs._sys(depot) / "var/lib/elpis-toolhost/ms-playwright").mkdir(parents=True)
     (depot / "services/browser/node_modules").mkdir(parents=True)
-    corps = ('mode_installe() { echo separes; }\ncharger_env_sur() { :; }\nsystemctl() { :; }\n'
-             f'_navigateurs() {{ echo "{depot}/absent"; }}\ncmd_service browsers')
+    corps = ('installed_mode() { echo separes; }\nload_env_safe() { :; }\nsystemctl() { :; }\n'
+             f'_browsers() {{ echo "{depot}/absent"; }}\ncmd_service browsers')
     r = _harnais(depot, corps, FAUX_UID="0", SUDO_USER="operateur")
-    assert r.returncode != 0 and "Navigateurs de Playwright de operateur introuvables" in r.stderr, r.stdout + r.stderr
+    assert r.returncode != 0 and "Playwright browsers of operateur not found" in r.stderr, r.stdout + r.stderr
 
 
 def test_toolhost_copy_is_read_as_the_operator_and_never_follows_links(depot):
@@ -399,8 +413,8 @@ def test_toolhost_copy_is_read_as_the_operator_and_never_follows_links(depot):
     (src / "evil").symlink_to(secret)
     copy = _cs._sys(depot) / "var/lib/elpis-toolhost/ms-playwright"
     copy.parent.mkdir(parents=True)
-    corps = (f'_navigateurs() {{ echo "{src}"; }}\nchemin_refuse() {{ echo "{src}"; return 0; }}\nUNIT_PREFIX=elpis\n'
-             f'navigateurs_bac "{_cs.MOI}" && echo "copied=$PLAYWRIGHT_BROWSERS_PATH"')
+    corps = (f'_browsers() {{ echo "{src}"; }}\npath_denied() {{ echo "{src}"; return 0; }}\nUNIT_PREFIX=elpis\n'
+             f'sandbox_browsers "{_cs.MOI}" && echo "copied=$PLAYWRIGHT_BROWSERS_PATH"')
     r = _harnais(depot, corps, FAUX_UID="0")
     assert r.returncode == 0 and f"copied={copy}" in r.stdout, r.stdout + r.stderr
     assert (copy / "evil").is_symlink() and (copy / SHELL.format(1255)).is_file()
@@ -425,16 +439,16 @@ def test_doctor_rejects_an_incomplete_shell(depot, tmp_path, damage):
     else:
         (pw / "chromium_headless_shell-1255/INSTALLATION_COMPLETE").unlink()
     out = SANS_COULEUR.sub("", (r := _doctor(depot, pw)).stdout + r.stderr)
-    assert f"headless shell de Chromium révision 1255 ({pw}) : NON" in out, out
+    assert f"Chromium headless shell revision 1255 ({pw}): NO" in out, out
 
 
 def test_doctor_reads_the_shell_as_the_toolhost_account_in_separated_mode(depot, tmp_path):
     _browser_service(depot, "1255")
     pw = tmp_path / "pw"
     _shell(pw, 1255)
-    corps = (CHECK + 'mode_installe() { echo separes; }; conf_json() { echo 200; }\nsystemctl() { :; }\n'
-             'chemin_refuse() { echo "as $1: $*" >> "$ROOT/refus"; return 1; }\n'
-             f'PLAYWRIGHT_BROWSERS_PATH="{pw}"\ndoctor_navigateur_bac')
+    corps = (CHECK + 'installed_mode() { echo separes; }; conf_json() { echo 200; }\nsystemctl() { :; }\n'
+             'path_denied() { echo "as $1: $*" >> "$ROOT/refus"; return 1; }\n'
+             f'PLAYWRIGHT_BROWSERS_PATH="{pw}"\ndoctor_sandbox_browser')
     r = _harnais(depot, corps, FAUX_UID="0")
     assert (depot / "refus").exists(), r.stdout + r.stderr
     line = (depot / "refus").read_text(encoding="utf-8").splitlines()[0]
@@ -443,9 +457,9 @@ def test_doctor_reads_the_shell_as_the_toolhost_account_in_separated_mode(depot,
 
 def test_a_timeout_is_reported_not_silent(depot):
     _browser_service(depot, "1255")
-    corps = 'timeout() { return 124; }\nrevision_shell_attendue; modules_navigateur_perimes && echo stale'
+    corps = 'timeout() { return 124; }\nexpected_shell_revision; browser_modules_stale && echo stale'
     r = _harnais(depot, corps, FAUX_UID="1000")
-    assert "délai de lecture dépassé" in r.stderr and "délai de comparaison dépassé" in r.stderr and "stale" in r.stdout, r.stdout + r.stderr
+    assert "read timeout exceeded" in r.stderr and "comparison timeout exceeded" in r.stderr and "stale" in r.stdout, r.stdout + r.stderr
 
 
 # Signal during the swap, undeletable old tree.
@@ -456,7 +470,7 @@ def test_signal_during_the_swap_restores_node_modules(installer_depot, tmp_path)
     fake.mkdir()
     # The move of the new modules kills the installer (TERM) and does nothing: the trap must put the old tree back.
     _executable(fake / "mv", '#!/bin/sh\ncase "$*" in *.modules-neufs.*/node_modules*) kill -TERM $PPID; exit 1 ;; esac\nexec /bin/mv "$@"\n')
-    r = _ih._installer(installer_depot, "navigateur-modules", PATH=f"{fake}:{_ih._faux_curl(tmp_path)}", ELPIS_NODE=str(_ih._faux_node(installer_depot)))
+    r = _ih._installer(installer_depot, "browser-modules", PATH=f"{fake}:{_ih._faux_curl(tmp_path)}", ELPIS_NODE=str(_ih._faux_node(installer_depot)))
     assert r.returncode == 143, r.stdout + r.stderr
     assert (bs / "node_modules/marker").read_text(encoding="utf-8") == "old" and _leftovers(bs) == []
 
@@ -469,10 +483,10 @@ def test_an_undeletable_old_tree_is_a_warning_and_the_next_run_works(installer_d
     (locked / "f").write_text("x", encoding="utf-8")
     locked.chmod(0o000)
     try:
-        r = _run(installer_depot, tmp_path, "navigateur-modules")
-        assert r.returncode == 0 and "non supprimé" in r.stderr, r.stdout + r.stderr
+        r = _run(installer_depot, tmp_path, "browser-modules")
+        assert r.returncode == 0 and "not removed" in r.stderr, r.stdout + r.stderr
         assert not (bs / "node_modules/marker").exists() and (bs / ".modules-anciens/locked").exists()
-        r = _run(installer_depot, tmp_path, "navigateur-modules")
+        r = _run(installer_depot, tmp_path, "browser-modules")
         assert r.returncode == 0, r.stdout + r.stderr
         assert [p.name for p in bs.iterdir() if p.name.startswith(".modules-restes.")] != []
     finally:

@@ -34,7 +34,7 @@ import {
   purgeWebhookDeliveries,
   reconcileOrphans,
   recordWebhookDelivery,
-  routineNotificationTitle,
+  notificationSubject,
   setRoutineEnabled,
   setRoutineWebhook,
   updateRoutine,
@@ -69,7 +69,7 @@ async function run(base: Base, rid: number, status = "ok"): Promise<number> {
   if (status === "ok") expect(await markRunOk(base, id, { summary: "s" })).toBe(true);
   else if (status === "error") expect(await markRunError(base, id, { error: "e" })).toBe(true);
   else if (status === "cancelled") expect(await markRunCancelled(base, id)).toBe(true);
-  else if (status === "skipped") expect(await markRunSkipped(base, id, { reason: "r" })).toBe(true);
+  else if (status === "skipped") expect(await markRunSkipped(base, id, { reason: "no_slot" })).toBe(true);
   vi.setSystemTime(Date.now() + 2);
   return id;
 }
@@ -209,11 +209,9 @@ describe.each(ENGINES)("magasin des routines (%s)", (engine) => {
     expect([r?.["status"], r?.["duration_ms"], r?.["ended_at"] !== null]).toEqual(["cancelled", 1234, true]);
     expect(await getRun(b, id as number, 2)).toBeNull();
     const id2 = await admitRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
-    expect(await markRunSkipped(b, id2 as number, { reason: "routine désactivée avant démarrage" })).toBe(
-      true,
-    );
-    expect((await getRun(b, id2 as number, 1))?.["error"]).toBe("routine désactivée avant démarrage");
-    expect(await markRunSkipped(b, id2 as number, { reason: "x" })).toBe(false);
+    expect(await markRunSkipped(b, id2 as number, { reason: "disabled" })).toBe(true);
+    expect((await getRun(b, id2 as number, 1))?.["error"]).toBe("disabled");
+    expect(await markRunSkipped(b, id2 as number, { reason: "deleted" })).toBe(false);
   });
 
   it("échec avec bilan conservé ; échec sans bilan compatible", async () => {
@@ -331,11 +329,11 @@ describe.each(ENGINES)("magasin des routines (%s)", (engine) => {
     expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([latest]);
     latest = await run(b, a, "skipped");
     expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([latest]);
-    latest = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "cap" });
+    latest = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "no_slot" });
     expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([latest]);
     const live = await admitRun(b, a, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
     vi.setSystemTime(Date.now() + 2);
-    const skipped = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "cap" });
+    const skipped = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "no_slot" });
     expect(Object.fromEntries((await listRuns(b, a, 1)).map((r) => [r["id"], r["status"]]))).toEqual({
       [String(live)]: "running",
       [String(skipped)]: "skipped",
@@ -351,50 +349,22 @@ describe.each(ENGINES)("magasin des routines (%s)", (engine) => {
     const c = await createRoutine(b, 1, routine("Backup", { cron_expr: "", trigger_after_id: a }));
     await admitRun(b, a, 1, { trigger: "schedule", cap: 5, workerBootId: "t" });
     expect(await recordWebhookDelivery(b, "d-1", a)).toBe(true);
-    await createNotification(
-      b,
-      1,
-      "routine_ok",
-      routineNotificationTitle("Veille", a, true),
-      "corps 1",
-      "routine",
-      a,
-    );
-    await createNotification(
-      b,
-      1,
-      "routine_error",
-      routineNotificationTitle("Veille", a, false),
-      "",
-      "routine",
-      a,
-    );
-    await createNotification(
-      b,
-      1,
-      "routine_ok",
-      routineNotificationTitle("Backup", c, true),
-      "",
-      "routine",
-      c,
-    );
-    await createNotification(b, 2, "routine_ok", "Routine « X » terminée", "", "routine", a);
+    await createNotification(b, 1, "routine_done", notificationSubject("Veille", a), "corps 1", "routine", a);
+    await createNotification(b, 1, "routine_failed", notificationSubject("Veille", a), "", "routine", a);
+    await createNotification(b, 1, "routine_done", notificationSubject("Backup", c), "", "routine", c);
+    await createNotification(b, 2, "routine_done", "X", "", "routine", a);
     expect(await updateRoutine(b, a, 1, { name: "Veille v2" })).toBe(true);
     const titles = async (): Promise<string[]> =>
       (await listNotifications(b, 1, 50)).map((n) => String(n["title"])).sort();
-    expect(await titles()).toEqual([
-      "Routine « Backup » terminée",
-      "Routine « Veille v2 » en échec",
-      "Routine « Veille v2 » terminée",
-    ]);
+    expect(await titles()).toEqual(["Backup", "Veille v2", "Veille v2"]);
     expect(await updateRoutine(b, a, 1, { task_prompt: "autre" })).toBe(true);
     expect(await deleteRoutine(b, a, 1)).toBe(true);
     expect(await getRoutine(b, a, 1)).toBeNull();
     expect(await listRuns(b, a, 1)).toEqual([]);
     expect((await getRoutine(b, c, 1))?.["trigger_after_id"]).toBeNull();
     expect(await recordWebhookDelivery(b, "d-1", a)).toBe(true);
-    expect(await titles()).toEqual(["Routine « Backup » terminée"]);
-    expect((await listNotifications(b, 2, 50)).map((n) => n["title"])).toEqual(["Routine « X » terminée"]);
+    expect(await titles()).toEqual(["Backup"]);
+    expect((await listNotifications(b, 2, 50)).map((n) => n["title"])).toEqual(["X"]);
   });
 
   it("webhook : secret jamais rendu, rotation, dédup des livraisons purgée au TTL, retrait ciblé", async () => {
@@ -460,7 +430,7 @@ describe.each(ENGINES)("magasin des routines (%s)", (engine) => {
     vi.setSystemTime(Date.now() + 1000);
     const c = await createRoutine(b, 1, routine("B"));
     const first = await admitRun(b, a, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
-    const second = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "cap" });
+    const second = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "no_slot" });
     const items = await listRoutines(b, 1);
     expect(items.map((r) => r["id"])).toEqual([c, a]);
     const A = items[1];

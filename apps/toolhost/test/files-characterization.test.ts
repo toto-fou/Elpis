@@ -498,28 +498,28 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   "save plain": {
     "200 ok=true": ["file", "link", "broken", "missing"],
     "409 is_dir": ["folder"],
-    "403 Lien symbolique hors sandbox : écriture refusée": ["outside"],
+    "403 Symbolic link outside the sandbox: writing refused": ["outside"],
     "409 not_file": ["fifo"],
-    "409 Fichier binaire : sauvegarde refusée": ["binary"],
+    "409 Binary file: saving refused": ["binary"],
   },
   "save wrong sha": {
     "412 conflict": ["file", "link"],
     "409 is_dir": ["folder"],
     "409 not_file": ["broken", "outside", "fifo"],
-    "409 Fichier binaire : sauvegarde refusée": ["binary"],
+    "409 Binary file: saving refused": ["binary"],
     "412 conflict missing": ["missing"],
   },
   "save wrong mtime": {
     "412 conflict": ["file", "link"],
     "409 is_dir": ["folder"],
     "409 not_file": ["broken", "outside", "fifo"],
-    "409 Fichier binaire : sauvegarde refusée": ["binary"],
+    "409 Binary file: saving refused": ["binary"],
     "412 conflict missing": ["missing"],
   },
   "save if_absent": {
     "409 exists": ["file", "link", "broken", "outside", "fifo"],
     "409 is_dir": ["folder"],
-    "409 Fichier binaire : sauvegarde refusée": ["binary"],
+    "409 Binary file: saving refused": ["binary"],
     "200 ok=true": ["missing"],
   },
   "save right preconditions": {
@@ -535,7 +535,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     "404 Source not found": ["missing"],
   },
   "rename destination": {
-    "409 Un élément porte déjà ce nom à cet endroit": [
+    "409 An item already has this name in this place": [
       "file",
       "folder",
       "link",
@@ -548,10 +548,10 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   },
   "copy source": {
     "200 ok=true path=q": ["file", "folder", "link", "broken", "outside", "fifo", "binary"],
-    "404 Source introuvable": ["missing"],
+    "404 Source not found": ["missing"],
   },
   "copy destination": {
-    "409 Un élément porte déjà ce nom à cet endroit": [
+    "409 An item already has this name in this place": [
       "file",
       "folder",
       "link",
@@ -573,7 +573,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   },
   "upload-chunk first": {
     "200 ok=true done=true path=p": ["file", "link", "broken", "outside", "fifo", "binary", "missing"],
-    "409 Un dossier porte déjà ce nom": ["folder"],
+    "409 A folder already has this name": ["folder"],
   },
   "upload-chunk cancel": {
     "200 ok=true removed=false": ["file", "folder", "link", "broken", "outside", "fifo", "binary", "missing"],
@@ -603,17 +603,17 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   },
   replace: {
     dry: [
-      '[[["d/file",2]],[["d/broken","lien symbolique"],["d/fifo","fichier spécial"],["d/link","lien symbolique"],["d/outside","lien symbolique"]],2]',
+      '[[["d/file",2]],[["d/broken","symbolic link"],["d/fifo","special file"],["d/link","symbolic link"],["d/outside","symbolic link"]],2]',
     ],
     applied: [
-      '[[["d/file",2]],[["d/broken","lien symbolique"],["d/fifo","fichier spécial"],["d/folder","fichier spécial"],["d/link","lien symbolique"],["d/outside","lien symbolique"]],2]',
+      '[[["d/file",2]],[["d/broken","symbolic link"],["d/fifo","special file"],["d/folder","special file"],["d/link","symbolic link"],["d/outside","symbolic link"]],2]',
     ],
   },
   upload: {
     "200 saved=1 ": ["file", "link", "broken", "binary", "missing"],
     "200 saved=0 is_directory": ["folder"],
-    "200 saved=0 exec_failed: Lien symbolique hors sandbox : écriture refusée": ["outside"],
-    "200 saved=0 exec_failed: Ce chemin n'est pas un fichier ordinaire": ["fifo"],
+    "200 saved=0 exec_failed: Symbolic link outside the sandbox: writing refused": ["outside"],
+    "200 saved=0 exec_failed: This path is not a regular file": ["fifo"],
   },
   "quota key": {
     "200 5120": ["absent", "null", "blank text", "word", "true", "array", "huge"],

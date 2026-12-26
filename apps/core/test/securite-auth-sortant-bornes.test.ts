@@ -269,7 +269,7 @@ describe("champs du certificat présenté", () => {
 describe("adresses saisies", () => {
   it("port 0 : refusé pour l'émetteur OIDC", () => {
     for (const issuer of ["https://idp.exemple.lan:0/realms/x", "https://idp.exemple.lan:00"])
-      expect(() => validerFournisseur(oidcValide({ issuer })), issuer).toThrow(/port invalide/u);
+      expect(() => validerFournisseur(oidcValide({ issuer })), issuer).toThrow(/invalid port/u);
     expect(validerFournisseur(oidcValide({ issuer: "https://idp.exemple.lan:8443/realms/x" })).type).toBe(
       "oidc",
     );

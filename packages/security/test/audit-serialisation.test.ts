@@ -80,7 +80,7 @@ function ancienneLigneV1(r: Ancien, cle: Buffer | null): Buffer {
     ...(kid === null ? [] : ([["kid", jsonText(kid)]] as [string, string][])),
   ];
   const corps = `{${champs.map(([k, v]) => `"${k}":${v}`).join(",")}}`;
-  if (!corps.isWellFormed()) throw new Error("demi-paire UTF-16 : ligne non encodable en UTF-8");
+  if (!corps.isWellFormed()) throw new Error("UTF-16 half pair: line that cannot be encoded in UTF-8");
   if (!cle) return Buffer.from(`${corps}\n`, "utf8");
   const hmac = createHmac("sha256", cle).update(corps, "utf8").digest("hex");
   return Buffer.from(`${corps.slice(0, -1)},"hmac":"${hmac}"}\n`, "utf8");
@@ -350,7 +350,7 @@ function memesOctets(evenements: AuditEvent[]): { perdues: number; tronquees: nu
     configureAudit({
       service: "main",
       auditDir: audit,
-      hmacKeyPath: join(dossier, signe ? "k" : "absente"),
+      hmacKeyPath: join(dossier, signe ? "k" : "missing"),
       hote: HOTE,
       maintenant: () => T,
     });

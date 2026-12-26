@@ -52,42 +52,42 @@
       "ok": "*/15\t*\t*\t*\t*"
     },
     {
-      "expr": "0\u00a09 * * *",
-      "ok": "0\u00a09 * * *"
+      "expr": "0 9 * * *",
+      "ok": "0 9 * * *"
     },
     {
-      "expr": "0\u20039 * * *",
-      "ok": "0\u20039 * * *"
+      "expr": "0 9 * * *",
+      "ok": "0 9 * * *"
     },
     {
-      "expr": "0\u200b9 * * *",
+      "expr": "0​9 * * *",
       "statut": 400,
-      "detail": "Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)"
+      "detail": "Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)"
     },
     {
       "expr": "",
       "statut": 400,
-      "detail": "Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)"
+      "detail": "Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)"
     },
     {
       "expr": "   ",
       "statut": 400,
-      "detail": "Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)"
+      "detail": "Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)"
     },
     {
       "expr": "* * * *",
       "statut": 400,
-      "detail": "Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)"
+      "detail": "Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)"
     },
     {
       "expr": "* * * * * *",
       "statut": 400,
-      "detail": "Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)"
+      "detail": "Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)"
     },
     {
       "expr": "garbage",
       "statut": 400,
-      "detail": "Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)"
+      "detail": "Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)"
     },
     {
       "expr": "*/5 * * * *",
@@ -100,52 +100,52 @@
     {
       "expr": "*/0 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb : pas (step) doit \u00eatre \u2265 1"
+      "detail": "Cron field \"minute\": step must be >= 1"
     },
     {
       "expr": "5/0 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb : pas (step) doit \u00eatre \u2265 1"
+      "detail": "Cron field \"minute\": step must be >= 1"
     },
     {
       "expr": "*/-1 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb : pas (step) doit \u00eatre \u2265 1"
+      "detail": "Cron field \"minute\": step must be >= 1"
     },
     {
       "expr": "-1/2 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb hors plage [0-59] : -1"
+      "detail": "Cron field \"minute\" out of range [0-59]: -1"
     },
     {
       "expr": "60/2 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb hors plage [0-59] : 60"
+      "detail": "Cron field \"minute\" out of range [0-59]: 60"
     },
     {
       "expr": "/5 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab /5 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"/5\""
     },
     {
       "expr": "*/ * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab */ \u00bb"
+      "detail": "Invalid cron field \"minute\": \"*/\""
     },
     {
       "expr": "*/5/2 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab */5/2 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"*/5/2\""
     },
     {
       "expr": "a/5 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab a/5 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"a/5\""
     },
     {
       "expr": "*/a * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab */a \u00bb"
+      "detail": "Invalid cron field \"minute\": \"*/a\""
     },
     {
       "expr": "0-59 * * * *",
@@ -154,47 +154,47 @@
     {
       "expr": "0-60 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb hors plage [0-59] : 60"
+      "detail": "Cron field \"minute\" out of range [0-59]: 60"
     },
     {
       "expr": "5-3 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb : plage invers\u00e9e 5-3"
+      "detail": "Cron field \"minute\": reversed range 5-3"
     },
     {
       "expr": "5--3 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb hors plage [0-59] : -3"
+      "detail": "Cron field \"minute\" out of range [0-59]: -3"
     },
     {
       "expr": "1-2-3 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab 1-2-3 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"1-2-3\""
     },
     {
       "expr": "-5 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab -5 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"-5\""
     },
     {
       "expr": "-0 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab -0 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"-0\""
     },
     {
       "expr": "1- * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab 1- \u00bb"
+      "detail": "Invalid cron field \"minute\": \"1-\""
     },
     {
       "expr": "- * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab - \u00bb"
+      "detail": "Invalid cron field \"minute\": \"-\""
     },
     {
       "expr": "*-5 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab *-5 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"*-5\""
     },
     {
       "expr": "1,2,3 * * * *",
@@ -203,37 +203,37 @@
     {
       "expr": "1,,2 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb : liste malform\u00e9e"
+      "detail": "Cron field \"minute\": malformed list"
     },
     {
       "expr": ",1 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb : liste malform\u00e9e"
+      "detail": "Cron field \"minute\": malformed list"
     },
     {
       "expr": "1, * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb : liste malform\u00e9e"
+      "detail": "Cron field \"minute\": malformed list"
     },
     {
       "expr": ", * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb : liste malform\u00e9e"
+      "detail": "Cron field \"minute\": malformed list"
     },
     {
       "expr": "1,60 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb hors plage [0-59] : 60"
+      "detail": "Cron field \"minute\" out of range [0-59]: 60"
     },
     {
       "expr": "*,5 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab *,5 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"*,5\""
     },
     {
       "expr": "60 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb hors plage [0-59] : 60"
+      "detail": "Cron field \"minute\" out of range [0-59]: 60"
     },
     {
       "expr": "59 23 31 12 7",
@@ -246,37 +246,37 @@
     {
       "expr": "* 24 * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab heure \u00bb hors plage [0-23] : 24"
+      "detail": "Cron field \"hour\" out of range [0-23]: 24"
     },
     {
       "expr": "* * 0 * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab jour du mois \u00bb hors plage [1-31] : 0"
+      "detail": "Cron field \"day-of-month\" out of range [1-31]: 0"
     },
     {
       "expr": "* * 32 * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab jour du mois \u00bb hors plage [1-31] : 32"
+      "detail": "Cron field \"day-of-month\" out of range [1-31]: 32"
     },
     {
       "expr": "* * * 0 *",
       "statut": 400,
-      "detail": "Champ cron \u00ab mois \u00bb hors plage [1-12] : 0"
+      "detail": "Cron field \"month\" out of range [1-12]: 0"
     },
     {
       "expr": "* * * 13 *",
       "statut": 400,
-      "detail": "Champ cron \u00ab mois \u00bb hors plage [1-12] : 13"
+      "detail": "Cron field \"month\" out of range [1-12]: 13"
     },
     {
       "expr": "* * * * 0",
       "statut": 400,
-      "detail": "Champ cron \u00ab jour de semaine \u00bb hors plage [1-7] : 0"
+      "detail": "Cron field \"day-of-week\" out of range [1-7]: 0"
     },
     {
       "expr": "* * * * 8",
       "statut": 400,
-      "detail": "Champ cron \u00ab jour de semaine \u00bb hors plage [1-7] : 8"
+      "detail": "Cron field \"day-of-week\" out of range [1-7]: 8"
     },
     {
       "expr": "*/1 */1 */1 */1 */1",
@@ -289,47 +289,47 @@
     {
       "expr": "+5 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab +5 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"+5\""
     },
     {
       "expr": "0x5 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab 0x5 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"0x5\""
     },
     {
       "expr": "5. * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab 5. \u00bb"
+      "detail": "Invalid cron field \"minute\": \"5.\""
     },
     {
       "expr": "5e1 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab 5e1 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"5e1\""
     },
     {
-      "expr": "\uff15 * * * *",
+      "expr": "５ * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab \uff15 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"５\""
     },
     {
-      "expr": "\u0663 * * * *",
+      "expr": "٣ * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab \u0663 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"٣\""
     },
     {
-      "expr": "\u00b2 * * * *",
+      "expr": "² * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab \u00b2 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"²\""
     },
     {
       "expr": "99999999999999999999 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb hors plage [0-59] : 99999999999999999999"
+      "detail": "Cron field \"minute\" out of range [0-59]: 99999999999999999999"
     },
     {
       "expr": "0-99999999999999999999 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb hors plage [0-59] : 99999999999999999999"
+      "detail": "Cron field \"minute\" out of range [0-59]: 99999999999999999999"
     },
     {
       "expr": "*/99999999999999999999 * * * *",
@@ -338,52 +338,52 @@
     {
       "expr": "1_0 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab 1_0 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"1_0\""
     },
     {
       "expr": "** * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab ** \u00bb"
+      "detail": "Invalid cron field \"minute\": \"**\""
     },
     {
       "expr": "? * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab ? \u00bb"
+      "detail": "Invalid cron field \"minute\": \"?\""
     },
     {
       "expr": "L * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab L \u00bb"
+      "detail": "Invalid cron field \"minute\": \"L\""
     },
     {
       "expr": "0 0 * * MON",
       "statut": 400,
-      "detail": "Champ cron \u00ab jour de semaine \u00bb invalide : \u00ab MON \u00bb"
+      "detail": "Invalid cron field \"day-of-week\": \"MON\""
     },
     {
       "expr": "@daily",
       "statut": 400,
-      "detail": "Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)"
+      "detail": "Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)"
     },
     {
       "expr": "0 0-23/2 * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab heure \u00bb invalide : \u00ab 0-23/2 \u00bb"
+      "detail": "Invalid cron field \"hour\": \"0-23/2\""
     },
     {
       "expr": "1-5/2 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab 1-5/2 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"1-5/2\""
     },
     {
       "expr": "1,2-3 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab 1,2-3 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"1,2-3\""
     },
     {
       "expr": "1/2,3 * * * *",
       "statut": 400,
-      "detail": "Champ cron \u00ab minute \u00bb invalide : \u00ab 1/2,3 \u00bb"
+      "detail": "Invalid cron field \"minute\": \"1/2,3\""
     },
     {
       "expr": "0\n0 * * *",
@@ -396,7 +396,7 @@
     {
       "expr": "0 0 * * 7-1",
       "statut": 400,
-      "detail": "Champ cron \u00ab jour de semaine \u00bb : plage invers\u00e9e 7-1"
+      "detail": "Cron field \"day-of-week\": reversed range 7-1"
     },
     {
       "expr": "0 0 31 2 *",
@@ -446,16 +446,16 @@
     },
     {
       "entree": [
-        "\u00e9t\u00e9",
-        "\u00e9t\u00e9 "
+        "été",
+        "été "
       ],
       "sortie": [
-        "\u00e9t\u00e9"
+        "été"
       ]
     },
     {
       "entree": [
-        " \u00a0x\u2003 "
+        "  x  "
       ],
       "sortie": [
         "x"
@@ -550,7 +550,7 @@
       "sortie": 0
     },
     {
-      "entree": "\u0661\u0662",
+      "entree": "١٢",
       "sortie": 0
     },
     {
@@ -634,7 +634,7 @@
       "sortie": "all"
     },
     {
-      "entree": "\u00a0error\u2003",
+      "entree": " error ",
       "sortie": "error"
     },
     {
@@ -646,66 +646,51 @@
     {
       "entree": [
         "Veille",
-        3,
-        true
+        3
       ],
-      "sortie": "Routine \u00ab Veille \u00bb termin\u00e9e"
-    },
-    {
-      "entree": [
-        "Veille",
-        3,
-        false
-      ],
-      "sortie": "Routine \u00ab Veille \u00bb en \u00e9chec"
+      "sortie": "Veille"
     },
     {
       "entree": [
         "  Veille ",
-        12,
-        false
+        12
       ],
-      "sortie": "Routine \u00ab Veille \u00bb en \u00e9chec"
+      "sortie": "Veille"
     },
     {
       "entree": [
         "",
-        12,
-        true
+        12
       ],
-      "sortie": "Routine \u00ab Routine #12 \u00bb termin\u00e9e"
+      "sortie": "#12"
     },
     {
       "entree": [
         "   ",
-        7,
-        false
+        7
       ],
-      "sortie": "Routine \u00ab Routine #7 \u00bb en \u00e9chec"
+      "sortie": "#7"
     },
     {
       "entree": [
         null,
-        9,
-        true
+        9
       ],
-      "sortie": "Routine \u00ab Routine #9 \u00bb termin\u00e9e"
+      "sortie": "#9"
     },
     {
       "entree": [
-        "\u00a0Nom\u2003",
-        4,
-        true
+        " Nom ",
+        4
       ],
-      "sortie": "Routine \u00ab Nom \u00bb termin\u00e9e"
+      "sortie": "Nom"
     },
     {
       "entree": [
-        "\ud83d\ude00 emoji",
-        1,
-        false
+        "😀 emoji",
+        1
       ],
-      "sortie": "Routine \u00ab \ud83d\ude00 emoji \u00bb en \u00e9chec"
+      "sortie": "😀 emoji"
     }
   ],
   "fichiers": [
@@ -747,11 +732,11 @@
       "entree": [
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
-        "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+        "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
       ],
       "sortie": [
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+        "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
       ]
     },
     {
@@ -1071,7 +1056,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 0,
@@ -1098,7 +1083,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1126,7 +1111,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 2,
@@ -1153,7 +1138,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1181,7 +1166,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "{",
         "skills": "nope",
         "thinking_mode": 0,
@@ -1208,7 +1193,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1236,7 +1221,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "null",
         "skills": "{\"x\": 1}",
         "thinking_mode": 0,
@@ -1263,7 +1248,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1291,7 +1276,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "",
         "skills": "",
         "thinking_mode": 0,
@@ -1318,7 +1303,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1346,7 +1331,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[{\"type\": \"http\", \"id\": \"h1\", \"n\": 1.0, \"big\": 123456789012345678901234567890, \"10\": \"dix\", \"2\": \"deux\"}]",
         "skills": "[\"a\", \" b \", \"a\", 3, \"\"]",
         "thinking_mode": 0,
@@ -1373,7 +1358,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [
           {
             "2": "deux",
@@ -1420,7 +1405,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 0,
@@ -1447,7 +1432,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1475,7 +1460,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 0,
@@ -1502,7 +1487,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1530,7 +1515,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 0,
@@ -1560,7 +1545,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 0,
@@ -1587,7 +1572,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1615,7 +1600,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 0,
@@ -1642,7 +1627,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1670,7 +1655,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 0,
@@ -1697,7 +1682,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1725,7 +1710,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 0,
@@ -1752,7 +1737,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1780,7 +1765,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 0,
@@ -1807,7 +1792,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1835,7 +1820,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "skills": "[]",
         "thinking_mode": 0,
@@ -1864,7 +1849,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,
@@ -1892,7 +1877,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": "[]",
         "thinking_mode": 0,
         "enabled": 1,
@@ -1907,7 +1892,7 @@
         "cron_expr": "0 9 * * *",
         "model": null,
         "system_prompt": "",
-        "task_prompt": "t\u00e2che",
+        "task_prompt": "tâche",
         "mcp_snapshot": [],
         "skills": [],
         "thinking_mode": false,

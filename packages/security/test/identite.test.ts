@@ -193,7 +193,7 @@ describe("comportement porté des tests pytest", () => {
     expect(verify("", "svc")).toBeNull();
     expect(verify(h, "")).toBeNull();
     expect(verify(null, "svc")).toBeNull();
-    expect(() => sign(ident, "")).toThrow(/jeton de service absent/);
+    expect(() => sign(ident, "")).toThrow(/service token missing/);
   });
 
   it("contexte et registre (test_contexte_et_registre)", async () => {
@@ -242,7 +242,7 @@ describe("comportement porté des tests pytest", () => {
     expect(verifyClaims(tok, "autre", { aud: DELEGATION_AUDIENCE })).toBeNull();
     expect(verifyClaims(tok, "cle", { aud: DELEGATION_AUDIENCE, now: Date.now() / 1000 + 600 })).toBeNull();
     expect(verifyClaims(tok, "cle", { aud: "elpis-sandbox" })).toBeNull();
-    expect(() => signClaims({}, "", { aud: "x" })).toThrow(/jeton de service absent/);
+    expect(() => signClaims({}, "", { aud: "x" })).toThrow(/service token missing/);
   });
 });
 

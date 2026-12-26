@@ -18,7 +18,7 @@ CONFORME = "bridge|false|false|br-elpis-sb"
 def _fonction() -> str:
     texte = (REPO / "elpis").read_text(encoding="utf-8").splitlines()
     sortie = []
-    for nom in ("py_lire_json", "conf_json", "doctor_isolation_bac"):
+    for nom in ("py_read_json", "conf_json", "doctor_sandbox_isolation"):
         debut = next(i for i, l in enumerate(texte) if l.startswith(f"{nom}() {{"))
         fin = next(i for i in range(debut + 1, len(texte)) if texte[i] == "}")
         sortie.extend(texte[debut:fin + 1])
@@ -51,7 +51,7 @@ info() { printf '[elpis] %s\\n' "$*"; }; ok() { printf '[ ok  ] %s\\n' "$*"; }
 warn() { printf '[warn ] %s\\n' "$*" >&2; }
 app_cmd() { "$@"; }
 """
-    script = f'{tete}ROOT={racine}; bad=0\n{_fonction()}\ndoctor_isolation_bac; echo "bad=$bad"'
+    script = f'{tete}ROOT={racine}; bad=0\n{_fonction()}\ndoctor_sandbox_isolation; echo "bad=$bad"'
     env = {"PATH": f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}", "LANG": "C.UTF-8", "HOME": str(tmp_path)}
     r = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=60,
                        stdin=subprocess.DEVNULL)
@@ -61,23 +61,23 @@ app_cmd() { "$@"; }
 
 def test_script_de_demarrage_present_ou_absent(tmp_path):
     bad, out, err = _jouer(tmp_path, demarrage=True, docker_ko=True)
-    assert (bad, "script de démarrage des bacs présent" in out) == (0, True)
+    assert (bad, "sandbox startup script present" in out) == (0, True)
     bad, out, err = _jouer(tmp_path / "b", demarrage=False, docker_ko=True)
-    assert bad == 1 and "script de démarrage des bacs absent" in err
+    assert bad == 1 and "sandbox startup script missing" in err
 
 
 def test_docker_illisible_s_arrete_sans_autre_verdict(tmp_path):
     bad, out, err = _jouer(tmp_path, docker_ko=True)
-    assert bad == 0 and "isolation des bacs" not in out and "sudo" not in out + err
+    assert bad == 0 and "sandbox isolation" not in out and "sudo" not in out + err
 
 
 def test_reseau_des_bacs_absent_ou_non_conforme(tmp_path):
     bad, out, err = _jouer(tmp_path, reseau="")
-    assert bad == 0 and "réseau des bacs : créé au premier bac" in out
+    assert bad == 0 and "sandbox network: created at the first sandbox of an open or filtered profile" in out
     bad, out, err = _jouer(tmp_path / "b", reseau="bridge|true|true|docker0")
-    assert bad >= 1 and "réseau Docker elpis-sandbox non conforme (bridge|true|true|docker0)" in err
+    assert bad >= 1 and "Docker network elpis-sandbox does not conform (bridge|true|true|docker0)" in err
     bad, out, err = _jouer(tmp_path / "c")
-    assert "réseau des bacs : pont dédié, trafic entre bacs coupé" in out
+    assert "sandbox network: dedicated bridge, traffic between sandboxes cut" in out
 
 
 @pytest.mark.parametrize("version,signale", [("20.10.24", True), ("25.0.5", True), ("26.0.0", False), ("27.1.1", False), ("28.0.1", False), ("", False), ("x.y", False)])
@@ -85,8 +85,8 @@ def test_version_de_docker(tmp_path, version, signale):
     """Docker d'avant 26 (Debian 12) : limite acceptée, signalée sans compter comme un problème."""
     bad, out, err = _jouer(tmp_path, reseau="", version=version)
     assert bad == 0
-    assert ("la coupure entre bacs demande Docker 26" in err) == signale
-    assert ("isolation complète sous Debian 13" in err) == signale
+    assert ("the cut between sandboxes needs Docker 26" in err) == signale
+    assert ("full isolation on Debian 13" in err) == signale
 
 
 @pytest.mark.parametrize("version,signale", [("20.10.24+dfsg1", True), ("25.0.5", True), ("26.1.5+dfsg1", False), ("", False), ("x.y", False)])
@@ -94,14 +94,14 @@ def test_installeur_signale_un_docker_ancien(version, signale):
     corps = re.search(r"^old_docker\(\) \{.*?^\}", (REPO / "install.sh").read_text(encoding="utf-8"), re.S | re.M)[0]
     r = subprocess.run(["bash", "-c", f'note_warn() {{ echo "AVERTI $*"; }}\ndocker() {{ echo \'{version}\'; }}\n{corps}\nold_docker docker'],
                        capture_output=True, text=True, timeout=30)
-    assert r.stdout.startswith(f"AVERTI Docker {version} :") == signale, r.stdout + r.stderr
+    assert r.stdout.startswith(f"AVERTI Docker {version}:") == signale, r.stdout + r.stderr
 
 
 def test_limite_de_swap_du_noyau(tmp_path):
     _, _, err = _jouer(tmp_path, reseau="", swap="false")
-    assert "noyau sans limite du swap" in err
+    assert "kernel without container swap limit" in err
     _, _, err = _jouer(tmp_path / "b", reseau="", swap="true")
-    assert "noyau sans limite du swap" not in err
+    assert "kernel without container swap limit" not in err
 
 
 @pytest.mark.parametrize("secu,config,renforcee", [
@@ -114,26 +114,26 @@ def test_limite_de_swap_du_noyau(tmp_path):
 ])
 def test_isolation_renforcee_ou_non(tmp_path, secu, config, renforcee):
     bad, out, err = _jouer(tmp_path, reseau="", secu=secu, config=config)
-    assert ("isolation des bacs : renforcée" in out) == renforcee
-    assert ("ni userns-remap, ni Docker rootless, ni gVisor" in out) == (not renforcee)
+    assert ("sandbox isolation: reinforced" in out) == renforcee
+    assert ("neither userns-remap, nor rootless Docker, nor gVisor" in out) == (not renforcee)
     assert bad == 0
 
 
 @pytest.mark.parametrize("config,attendu", [
-    (None, "sudo permis"),
-    ({}, "sudo permis"),
-    ({"executors": {}}, "sudo permis"),
-    ({"executors": {"allow_sudo": True}}, "sudo permis"),
-    ({"executors": {"allow_sudo": False}}, "bacs durcis : sudo refusé"),
-    ({"executors": {"allow_sudo": "false"}}, "bacs durcis : sudo refusé"),
-    ({"executors": {"allow_sudo": None}}, "bacs durcis : sudo refusé"),
-    ("{pas du json", "executors.allow_sudo non lu"),
+    (None, "sudo allowed in sandboxes"),
+    ({}, "sudo allowed in sandboxes"),
+    ({"executors": {}}, "sudo allowed in sandboxes"),
+    ({"executors": {"allow_sudo": True}}, "sudo allowed in sandboxes"),
+    ({"executors": {"allow_sudo": False}}, "hardened sandboxes: sudo refused"),
+    ({"executors": {"allow_sudo": "false"}}, "hardened sandboxes: sudo refused"),
+    ({"executors": {"allow_sudo": None}}, "hardened sandboxes: sudo refused"),
+    ("{pas du json", "setting executors.allow_sudo not read"),
 ])
 def test_sudo_permis_refuse_ou_illisible(tmp_path, config, attendu):
     bad, out, err = _jouer(tmp_path, reseau="", config=config)
     assert attendu in out + err
     assert bad == 0
-    assert sum(m in out + err for m in ("sudo permis", "bacs durcis", "non lu")) == 1
+    assert sum(m in out + err for m in ("sudo allowed in sandboxes", "hardened sandboxes", "not read")) == 1
 
 
 def _profil(pid, mode, **extra):
@@ -155,12 +155,12 @@ def test_profils_ouverts_sans_protection_listes(tmp_path, profils, cites):
     bad, out, err = _jouer(tmp_path, reseau="", config={"executors": {"network_profiles": profils}})
     assert bad == 0
     if cites:
-        assert f"profils réseau ouverts sans protection ({cites})" in out
+        assert f"network profiles open without protection ({cites})" in out
     else:
-        assert "profils réseau ouverts sans protection" not in out
+        assert "network profiles open without protection" not in out
 
 
 def test_profils_illisibles_ou_mal_formes_sans_conseil(tmp_path):
     for config in ("{pas du json", {"executors": {"network_profiles": "abc"}}, {"executors": {"network_profiles": ["x", 5]}}):
         bad, out, err = _jouer(tmp_path / str(abs(hash(str(config)))), reseau="", config=config)
-        assert bad == 0 and "profils réseau ouverts sans protection" not in out
+        assert bad == 0 and "network profiles open without protection" not in out

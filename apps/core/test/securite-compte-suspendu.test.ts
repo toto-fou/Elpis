@@ -213,9 +213,9 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
         (e: unknown) => (e instanceof ErreurOAuth ? e.description : ""),
       );
     expect(await description(() => rafraichir(String(paire["refresh_token"])))).toBe(
-      "Jeton de rafraîchissement inconnu.",
+      "Unknown refresh token.",
     );
-    expect(await description(async () => echange(await code(alice)))).toBe("Code inconnu.");
+    expect(await description(async () => echange(await code(alice)))).toBe("Unknown code.");
     expect(await motif(() => rafraichir(String(paireBob["refresh_token"])))).toBe("ok");
     await reactiverSql(alice);
     expect(await verifyAccessToken(od, paire["access_token"])).not.toBeNull();
@@ -625,7 +625,7 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
             payload: {},
           });
           expect(faux.body).toBe(inconnu[1]);
-          expect(lignes.join("\n")).toContain(`secret invalide routine=${ra}`);
+          expect(lignes.join("\n")).toContain(`invalid secret routine=${ra}`);
         } finally {
           installerCrochetJournal(null);
         }

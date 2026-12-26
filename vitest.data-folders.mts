@@ -4,5 +4,5 @@ import { mkdtempSync } from "node:fs";
 import path from "node:path";
 
 const run = process.env["VITEST_ELPIS_TMP"];
-if (run === undefined) throw new Error("VITEST_ELPIS_TMP is not set: vitest.mise-en-place.mts did not run");
+if (run === undefined) throw new Error("VITEST_ELPIS_TMP is not set: vitest.global-setup.mts did not run");
 process.env["ELPIS_DATA_DIR"] = mkdtempSync(path.join(run, "file-"));

@@ -59,7 +59,7 @@ const RESULTS: Row[] = [
   ["empty content", {"content": []}, {"v": []}],
   ["content absent",{"x":1},{"v":[]}],
   ["content null",{"content":null},{"v":"WIRE-REFUSED"}],
-  ["error no content", {"content": [], "isError": true}, {"v": {"ok": false, "error": "erreur outil (MCP isError)"}}],
+  ["error no content", {"content": [], "isError": true}, {"v": {"ok": false, "error": "tool error (MCP isError)"}}],
   ["error json fail", {"content": [{"type": "text", "text": "{\"ok\": false, \"error\": \"refus\", \"fix\": \"f\"}"}], "isError": true}, {"v": {"ok": false, "error": "refus", "fix": "f"}}],
   ["error json error key", {"content": [{"type": "text", "text": "{\"error\": \"nf\", \"status\": 404}"}], "isError": true}, {"v": {"error": "nf", "status": 404, "ok": false}}],
   ["error json ok true", {"content": [{"type": "text", "text": "{\"ok\": true, \"x\": 1}"}], "isError": true}, {"v": {"ok": false, "error": "{\"ok\": true, \"x\": 1}"}}],

@@ -57,18 +57,18 @@ const BODY_FORMS = {
   notUtf8: Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]),
 } as const;
 
-const UNREADABLE = [400, { detail: "Corps JSON invalide." }];
+const UNREADABLE = [400, { detail: "Invalid JSON body." }];
 const issue = (type: string, loc: readonly (string | number)[], msg: string) => [
   422,
   { detail: [{ type, loc: ["body", ...loc], msg, input: null }] },
 ];
 const invalid = (loc: readonly (string | number)[], msg: string) => issue("invalid_type", loc, msg);
-const REQUIRED_BODY = invalid([], "champ requis");
-const NOT_OBJECT = invalid([], "type invalide (objet attendu)");
-const TEXT = (...loc: (string | number)[]) => invalid(loc, "type invalide (texte attendu)");
-const BOOLEAN = (field: string) => invalid([field], "type invalide (booléen attendu)");
-const NUMBER = (field: string) => invalid([field], "type invalide (nombre attendu)");
-const NOT_ALLOWED = (field: string) => issue("invalid_value", [field], "valeur non permise");
+const REQUIRED_BODY = invalid([], "field required");
+const NOT_OBJECT = invalid([], "invalid type (object expected)");
+const TEXT = (...loc: (string | number)[]) => invalid(loc, "invalid type (text expected)");
+const BOOLEAN = (field: string) => invalid([field], "invalid type (boolean expected)");
+const NUMBER = (field: string) => invalid([field], "invalid type (number expected)");
+const NOT_ALLOWED = (field: string) => issue("invalid_value", [field], "value not allowed");
 
 function storedConfig(): Record<string, Record<string, unknown>> {
   return JSON.parse(readFileSync(config.CONFIG_JSON_PATH, "utf-8")) as Record<
@@ -176,8 +176,8 @@ describe("console metrics request forms", () => {
       list: NOT_OBJECT,
       truncated: UNREADABLE,
       notUtf8: UNREADABLE,
-      targetsText: invalid(["targets"], "type invalide (liste attendu)"),
-      targetsEmpty: [400, { detail: "Aucune cible : précisez « targets »" }],
+      targetsText: invalid(["targets"], "invalid type (list expected)"),
+      targetsEmpty: [400, { detail: "No target: specify targets" }],
       targetObject: TEXT("targets", 0),
       targetUnknown: TEXT("targets", 1),
       dryRunDefault: [200, true],

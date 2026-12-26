@@ -59,10 +59,12 @@ describe("backup of an unreadable folder", () => {
           journal: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() } as unknown as Journal,
         });
         const zf = await LecteurZip.ouvrir(chemin);
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining("entrée(s) ignorée(s)"));
-        expect(nom).toMatch(/_incomplet\.zip$/u);
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining("[backup] 1 entry(ies) skipped (see backup-warnings.txt in the archive)"),
+        );
+        expect(nom).toMatch(/_incomplete\.zip$/u);
         expect((await zf.lireNom("backup-warnings.txt")).toString()).toBe(
-          `Fichiers ignorés (illisibles depuis l'hôte) :\n${secret} — EACCES: permission denied, opendir\n`,
+          `Skipped files (unreadable from the host):\n${secret} — EACCES: permission denied, opendir\n`,
         );
         await zf.fermer();
       } finally {

@@ -3,19 +3,19 @@
 
 /** The French message of the native layer for the Pydantic error types the recordings hold. */
 const MESSAGES: Readonly<Record<string, string>> = {
-  missing: "champ requis",
-  int_parsing: "type invalide (entier attendu)",
-  int_type: "type invalide (entier attendu)",
-  float_parsing: "type invalide (nombre attendu)",
-  bool_parsing: "type invalide (booléen attendu)",
-  bool_type: "type invalide (booléen attendu)",
-  string_type: "type invalide (texte attendu)",
-  list_type: "type invalide (liste attendu)",
-  model_attributes_type: "type invalide (objet attendu)",
-  dict_type: "type invalide (objet attendu)",
+  missing: "field required",
+  int_parsing: "invalid type (integer expected)",
+  int_type: "invalid type (integer expected)",
+  float_parsing: "invalid type (number expected)",
+  bool_parsing: "invalid type (boolean expected)",
+  bool_type: "invalid type (boolean expected)",
+  string_type: "invalid type (text expected)",
+  list_type: "invalid type (list expected)",
+  model_attributes_type: "invalid type (object expected)",
+  dict_type: "invalid type (object expected)",
 };
 
-const UNREADABLE = JSON.stringify({ detail: "Corps JSON invalide." });
+const UNREADABLE = JSON.stringify({ detail: "Invalid JSON body." });
 
 interface RecordedItem {
   readonly type: string;

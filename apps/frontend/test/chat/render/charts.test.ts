@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatsFor } from "@elpis/i18n";
 
 import { prepare, TOKENS } from "../../../src/features/chat/render/chart-option";
-import type { ChartFormats } from "../../../src/features/chat/render/chart-option";
-import { disposeAll, fmt, render, renderTable, sweep } from "../../../src/features/chat/render/charts";
+import type { ChartFormats, RawOption } from "../../../src/features/chat/render/chart-option";
+import { disposeAll, fmt, morph, render, renderTable, sweep } from "../../../src/features/chat/render/charts";
 
 /** French conventions, as the catalogue writes the percent. */
 const FR: ChartFormats = { ...formatsFor("fr"), percent: (value) => `${value} %` };
@@ -18,6 +18,18 @@ afterEach(() => {
 });
 
 describe("graphiques", () => {
+  it("a chart that changes form keeps its dashed trend, whatever the language of its name", () => {
+    const trend = { type: "line", name: "Trend Sales", silent: true, lineStyle: { type: "dashed" } };
+    for (const form of ["bar", "line", "area"]) {
+      const host = Object.assign(document.createElement("div"), {
+        __raw: { series: [{ type: "bar", name: "Sales" }, trend] } as RawOption,
+      });
+      morph(host, form);
+      expect(host.__raw.series?.[0]?.["type"]).toBe(form === "bar" ? "bar" : "line");
+      expect(host.__raw.series?.[1]).toEqual(trend);
+    }
+  });
+
   it("prepare : jetons de la surface claire, clés « _ » retirées, unité dans les formateurs, aria", () => {
     const o = prepare(
       {

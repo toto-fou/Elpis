@@ -49,7 +49,7 @@ describe("contrats REST : tâches de fond (core réel)", () => {
     );
     expect(await core.appeler("GET", "/api/jobs?scope=all", { cookie })).not.toHaveProperty("wake_disabled");
     expect(await core.appeler("GET", "/api/jobs", { cookie })).toEqual({
-      detail: "chat_id ou scope=all requis",
+      detail: "chat_id or scope=all required",
     });
     expect(await core.appeler("POST", "/api/jobs/stop", { cookie, corps: { chat_id: id } })).toEqual({
       ok: true,

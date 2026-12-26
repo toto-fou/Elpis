@@ -60,16 +60,15 @@ const BODY_FORMS = {
   notUtf8: Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]),
   nan: '{"name":"n","type":"sse","url":"http://intra.lan/mcp","enabled":NaN}',
 } as const;
-const UNREADABLE = [400, { detail: "Corps JSON invalide." }];
+const UNREADABLE = [400, { detail: "Invalid JSON body." }];
 const invalid = (loc: readonly (string | number)[], msg: string) => [
   422,
   { detail: [{ type: "invalid_type", loc: ["body", ...loc], msg, input: null }] },
 ];
-const REQUIRED_BODY = invalid([], "champ requis");
-const NOT_OBJECT = invalid([], "type invalide (objet attendu)");
-const LIST = (field: string) => invalid([field], "type invalide (liste attendu)");
-const STDIO =
-  "Serveur MCP de type commande locale : non pris en charge. Utilisez une adresse HTTP (streamable) ou SSE.";
+const REQUIRED_BODY = invalid([], "field required");
+const NOT_OBJECT = invalid([], "invalid type (object expected)");
+const LIST = (field: string) => invalid([field], "invalid type (list expected)");
+const STDIO = "MCP server of the local command type: not supported. Use an HTTP (streamable) or SSE address.";
 
 describe("/api/mcp request forms", () => {
   it("shared server publication: body bytes and fields", async () => {
@@ -102,17 +101,17 @@ describe("/api/mcp request forms", () => {
       truncated: UNREADABLE,
       notUtf8: UNREADABLE,
       nan: UNREADABLE,
-      nameAbsent: [400, { detail: "Nom requis" }],
-      nameNumber: invalid(["name"], "type invalide (texte attendu)"),
+      nameAbsent: [400, { detail: "Name required" }],
+      nameNumber: invalid(["name"], "invalid type (text expected)"),
       typeUpper: [200, "Docs", "http", true, ""],
       typeNull: [200, "Docs", "sse", true, ""],
       typeStdio: [400, { detail: STDIO }],
       authModeUpper: [200, "Docs", "sse", true, "bearer"],
       headersObject: LIST("headers"),
       headersText: LIST("headers"),
-      pairNotObject: invalid(["headers", 0], "type invalide (objet attendu)"),
-      enabledZero: invalid(["enabled"], "type invalide (booléen attendu)"),
-      secretNumber: invalid(["auth_secret"], "type invalide (texte attendu)"),
+      pairNotObject: invalid(["headers", 0], "invalid type (object expected)"),
+      enabledZero: invalid(["enabled"], "invalid type (boolean expected)"),
+      secretNumber: invalid(["auth_secret"], "invalid type (text expected)"),
     });
   });
 
@@ -160,13 +159,13 @@ describe("/api/mcp request forms", () => {
       notUtf8: UNREADABLE,
       nan: UNREADABLE,
       sharedTrue: [403, { detail: "Admin required" }],
-      sharedText: invalid(["shared"], "type invalide (booléen attendu)"),
+      sharedText: invalid(["shared"], "invalid type (boolean expected)"),
       sharedId: [403, { detail: "Admin required" }],
       stdio: [400, { detail: STDIO }],
       stdioUpper: [400, { detail: STDIO }],
       headersObject: LIST("headers"),
       envNumber: [400, { detail: STDIO }],
-      idNumber: invalid(["id"], "type invalide (texte attendu)"),
+      idNumber: invalid(["id"], "invalid type (text expected)"),
     });
     expect(
       await outcomes(admin, "POST", "/api/mcp/test", {
@@ -174,7 +173,7 @@ describe("/api/mcp request forms", () => {
         sharedHeadersObject: '{"shared":true,"type":"sse","url":"u","headers":{"a":1}}',
       }),
     ).toEqual({
-      sharedBadType: [400, { detail: "type doit être 'sse' ou 'http'" }],
+      sharedBadType: [400, { detail: "type must be 'sse' or 'http'" }],
       sharedHeadersObject: LIST("headers"),
     });
   });

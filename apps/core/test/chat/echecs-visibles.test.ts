@@ -24,8 +24,8 @@ function refusal(corps: { corpsBrut: Buffer }): unknown {
 describe("corpsDuTour", () => {
   it("answers 400 for broken JSON and bad UTF-8 (the shared reader), 400 invalid_json for a non-object", () => {
     expect([octets("{broken"), body(Uint8Array.of(0xff, 0xfe, 0x7b)), octets("[1]")].map(refusal)).toEqual([
-      "Corps JSON invalide.",
-      "Corps JSON invalide.",
+      "Invalid JSON body.",
+      "Invalid JSON body.",
       "invalid_json",
     ]);
   });

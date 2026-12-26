@@ -213,7 +213,7 @@ describe("livraison : cas hors enregistrement", () => {
       const tooLarge = await send(1024 * 1024 + 1);
       expect([tooLarge.statusCode, tooLarge.json()]).toEqual([
         413,
-        { ok: false, error: "payload trop volumineux" },
+        { ok: false, error: "payload too large" },
       ]);
       const exact = await send(1024 * 1024);
       expect([exact.statusCode, exact.json()]).toEqual([202, { ok: true }]);
@@ -283,7 +283,7 @@ describe("livraison : cas hors enregistrement", () => {
         payload: "{}",
       });
       expect([r.statusCode, r.body]).toEqual([500, "Internal Server Error"]);
-      expect(lines.some((l) => l.includes("500 sur POST /api/webhooks/routines/1\n"))).toBe(true);
+      expect(lines.some((l) => l.includes("500 on POST /api/webhooks/routines/1\n"))).toBe(true);
       expect(lines.some((l) => l.includes(secret))).toBe(false);
     } finally {
       installerCrochetJournal(null);
@@ -301,12 +301,16 @@ describe("livraison : cas hors enregistrement", () => {
       const objects = (n: number): string => `${'{"a":'.repeat(n)}1${"}".repeat(n)}`;
       for (const n of [4_500, 10_000]) {
         const r = await deliver(objects(n));
-        expect([n, r.statusCode, r.json()]).toEqual([n, 400, { ok: false, error: "payload trop imbriqué" }]);
+        expect([n, r.statusCode, r.json()]).toEqual([
+          n,
+          400,
+          { ok: false, error: "payload nested too deep" },
+        ]);
       }
       const arrays = await deliver(`${"[".repeat(10_000)}${"]".repeat(10_000)}`);
       expect([arrays.statusCode, arrays.json()]).toEqual([
         400,
-        { ok: false, error: "payload trop imbriqué" },
+        { ok: false, error: "payload nested too deep" },
       ]);
       expect(bench.launches).toEqual([]);
       const limit = await deliver(objects(1_000));

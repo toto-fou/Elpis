@@ -316,7 +316,7 @@ describe("what the interface sends reaches the handlers", () => {
         {
           type: "invalid_type",
           loc: ["body", "external_model"],
-          msg: "type invalide (texte attendu)",
+          msg: "invalid type (text expected)",
           input: null,
         },
       ],
@@ -329,7 +329,7 @@ describe("what the interface sends reaches the handlers", () => {
         {
           type: "invalid_type",
           loc: ["body", "changes", 0, "delete"],
-          msg: "type invalide (booléen attendu)",
+          msg: "invalid type (boolean expected)",
           input: null,
         },
       ],
@@ -337,7 +337,7 @@ describe("what the interface sends reaches the handlers", () => {
     const absent = await send("PATCH", "/api/admin/config");
     expect([absent.statusCode, absent.json()]).toEqual([
       422,
-      { detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }] },
+      { detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }] },
     ]);
   });
 });

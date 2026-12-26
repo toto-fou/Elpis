@@ -19,7 +19,7 @@
       {
         "a": 1,
         "evenement": {
-          "text": "Génération en cours…",
+          "phase": "thinking",
           "type": "mode"
         }
       },
@@ -64,7 +64,7 @@
     {
       "_s": 2,
       "_t": 1700000001000,
-      "text": "Génération en cours…",
+      "phase": "thinking",
       "type": "mode"
     },
     {

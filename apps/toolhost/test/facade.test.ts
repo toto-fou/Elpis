@@ -75,10 +75,7 @@ describe("façade MCP sans amont", () => {
     const sansJeton = await h.app.inject({ method: "GET", url: "/mcp" });
     expect(sansJeton.statusCode).toBe(503);
     const inconnue = await h.app.inject({ method: "POST", url: "/mcp/office/x", headers: AUTH });
-    expect([inconnue.statusCode, inconnue.json()]).toEqual([
-      404,
-      { error: "famille d'outils inconnue : office/x" },
-    ]);
+    expect([inconnue.statusCode, inconnue.json()]).toEqual([404, { error: "unknown tool family: office/x" }]);
   });
 
   it("requête prise par une famille native avant toute analyse : corps brut et en-têtes intacts ; non traitée : 404 ; échec : 500 journalisé", async () => {
@@ -111,7 +108,7 @@ describe("façade MCP sans amont", () => {
     lignesJournal.length = 0;
     const panne = await fetch(`${base}/mcp/git?panne`, { method: "POST", body: "{}" });
     expect([panne.status, await panne.text()]).toEqual([500, "Internal Server Error"]);
-    expect(lignesJournal.join("\n")).toContain("famille native : requête MCP en échec : Error");
+    expect(lignesJournal.join("\n")).toContain("native family: MCP request failed: Error");
     expect(lignesJournal.join("\n")).not.toContain("panne du serveur natif");
     const autre = await fetch(`${base}/mcp/fs`, { method: "POST", body: "{}" });
     expect([autre.status, await autre.json()]).toEqual([503, { detail: MESSAGE_NON_SERVIE }]);

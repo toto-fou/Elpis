@@ -70,7 +70,7 @@ describe("lectures tracées de la console : garde d'en-tête", () => {
       ]) {
         const r = await lire(url, entetes);
         expect([url, r.statusCode]).toEqual([url, 403]);
-        expect(r.json<{ detail: string }>().detail).toMatch(/^Lecture refusée/u);
+        expect(r.json<{ detail: string }>().detail).toMatch(/^Read refused/u);
       }
       expect(actions()).toEqual(avant);
       expect((await lire(url, ENTETE)).statusCode).toBe(200);

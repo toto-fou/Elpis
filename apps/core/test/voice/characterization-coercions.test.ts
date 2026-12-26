@@ -206,11 +206,11 @@ describe("voice section: one key at a time", () => {
       "
       "x"  ->  "x"  ->  "x"  ->  "x"  ->  "x"  ->  "x"
       " X/ "  ->  "X"  ->  "X/"  ->  "X/"  ->  "X/"  ->  " X/ "
-      ""  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
-      "  "  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
-      null  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
-      5  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
-      []  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
+      ""  ->  ""  ->  ""  ->  ""  ->  ""  ->  ""
+      "  "  ->  ""  ->  ""  ->  ""  ->  ""  ->  ""
+      null  ->  ""  ->  ""  ->  ""  ->  ""  ->  ""
+      5  ->  ""  ->  ""  ->  ""  ->  ""  ->  ""
+      []  ->  ""  ->  ""  ->  ""  ->  ""  ->  ""
       "http://h//"  ->  "http://h"  ->  "http://h//"  ->  "http://h//"  ->  "http://h//"  ->  "http://h//"
       "éééééééééééé...(2100)"  ->  2100  ->  2100  ->  2100  ->  2100  ->  2000
       "
@@ -291,12 +291,12 @@ describe("voice section: one key at a time", () => {
       ),
     ).toMatchInlineSnapshot(`
       "
-      null  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"fr","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
-      "x"  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"fr","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
-      []  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"fr","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
-      5  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"fr","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
-      {"stt":"x","tts":[]}  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"fr","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
-      {"stt":null}  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"fr","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
+      null  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
+      "x"  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
+      []  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
+      5  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
+      {"stt":"x","tts":[]}  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
+      {"stt":null}  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
       "
     `);
   });
@@ -380,20 +380,20 @@ describe("replies of the speech services", () => {
       "{\\"text\\": \\"a\\", \\"segments\\": 5}"  ->  {"text":"a","avg_logprob":null,"no_speech_prob":null}
       "{\\"text\\": \\"a\\", \\"segments\\": null}"  ->  {"text":"a","avg_logprob":null,"no_speech_prob":null}
       "{\\"text\\": \\"a\\", \\"segments\\": []}"  ->  {"text":"a","avg_logprob":null,"no_speech_prob":null}
-      "{\\"text\\": 5}"  ->  ["VoiceRefus",502,"Réponse inattendue du moteur vocal.",0]
-      "{\\"text\\": true}"  ->  ["VoiceRefus",502,"Réponse inattendue du moteur vocal.",0]
-      "{\\"text\\": [\\"a\\", \\"b\\"]}"  ->  ["VoiceRefus",502,"Réponse inattendue du moteur vocal.",0]
+      "{\\"text\\": 5}"  ->  ["VoiceRefus",502,"Unexpected reply from the voice engine.",0]
+      "{\\"text\\": true}"  ->  ["VoiceRefus",502,"Unexpected reply from the voice engine.",0]
+      "{\\"text\\": [\\"a\\", \\"b\\"]}"  ->  ["VoiceRefus",502,"Unexpected reply from the voice engine.",0]
       "{\\"text\\": null}"  ->  {"text":"","avg_logprob":null,"no_speech_prob":null}
       "{\\"text\\": \\"\\"}"  ->  {"text":"","avg_logprob":null,"no_speech_prob":null}
       "{}"  ->  {"text":"","avg_logprob":null,"no_speech_prob":null}
       "\\"bonjour\\""  ->  {"text":"bonjour","avg_logprob":null,"no_speech_prob":null}
       "\\"  \\""  ->  {"text":"","avg_logprob":null,"no_speech_prob":null}
-      "5"  ->  ["VoiceRefus",502,"Réponse inattendue du moteur vocal.",0]
-      "true"  ->  ["VoiceRefus",502,"Réponse inattendue du moteur vocal.",0]
-      "false"  ->  ["VoiceRefus",502,"Réponse inattendue du moteur vocal.",0]
+      "5"  ->  ["VoiceRefus",502,"Unexpected reply from the voice engine.",0]
+      "true"  ->  ["VoiceRefus",502,"Unexpected reply from the voice engine.",0]
+      "false"  ->  ["VoiceRefus",502,"Unexpected reply from the voice engine.",0]
       "null"  ->  {"text":"","avg_logprob":null,"no_speech_prob":null}
-      "[\\"a\\"]"  ->  ["VoiceRefus",502,"Réponse inattendue du moteur vocal.",0]
-      "[]"  ->  ["VoiceRefus",502,"Réponse inattendue du moteur vocal.",0]
+      "[\\"a\\"]"  ->  ["VoiceRefus",502,"Unexpected reply from the voice engine.",0]
+      "[]"  ->  ["VoiceRefus",502,"Unexpected reply from the voice engine.",0]
       "<html>erreur</html>"  ->  {"text":"<html>erreur</html>","avg_logprob":null,"no_speech_prob":null}
       "  texte brut  "  ->  {"text":"texte brut","avg_logprob":null,"no_speech_prob":null}
       ""  ->  {"text":"","avg_logprob":null,"no_speech_prob":null}
@@ -436,26 +436,9 @@ describe("replies of the speech services", () => {
       rep({ statut: 200, json: c });
       out.push([c, await issue(transcribe(silenceWav(), section("llama-audio"), 1000))]);
     }
-    expect(tab(out)).toMatchInlineSnapshot(`
-      "
-      {"choices":[{"message":{"content":"Bonjour"}}]}  ->  {"text":"Bonjour","avg_logprob":null,"no_speech_prob":null}
-      {"choices":[{"message":{"content":"<think>x</think> salut"}}]}  ->  {"text":"salut","avg_logprob":null,"no_speech_prob":null}
-      {"choices":[{"message":{"content":"\`\`\`\\ntexte\\n\`\`\`"}}]}  ->  {"text":"texte","avg_logprob":null,"no_speech_prob":null}
-      {"choices":[{"message":{"content":[{"type":"text","text":"a"},{"type":"text","text":"b"}]}}]}  ->  {"text":"a b","avg_logprob":null,"no_speech_prob":null}
-      {"choices":[{"message":{"content":[{"text":"a"},5,null,{"x":1}]}}]}  ->  {"text":"a","avg_logprob":null,"no_speech_prob":null}
-      {"choices":[{"message":{"content":[{"text":5}]}}]}  ->  {"text":"","avg_logprob":null,"no_speech_prob":null}
-      {"choices":[{"message":{"content":null}}]}  ->  ["VoiceRefus",502,"Réponse inattendue du moteur audio.",0]
-      {"choices":[{"message":{"content":5}}]}  ->  ["VoiceRefus",502,"Réponse inattendue du moteur audio.",0]
-      {"choices":[{"message":{"content":true}}]}  ->  ["VoiceRefus",502,"Réponse inattendue du moteur audio.",0]
-      {"choices":[{"message":{}}]}  ->  ["VoiceRefus",502,"Réponse inattendue du moteur audio.",0]
-      {"choices":[{}]}  ->  ["VoiceRefus",502,"Réponse inattendue du moteur audio.",0]
-      {"choices":[]}  ->  ["VoiceRefus",502,"Réponse inattendue du moteur audio.",0]
-      {"choices":"x"}  ->  ["VoiceRefus",502,"Réponse inattendue du moteur audio.",0]
-      {}  ->  ["VoiceRefus",502,"Réponse inattendue du moteur audio.",0]
-      []  ->  ["VoiceRefus",502,"Réponse inattendue du moteur audio.",0]
-      "x"  ->  ["VoiceRefus",502,"Réponse inattendue du moteur audio.",0]
-      "
-    `);
+    expect(tab(out)).toMatchInlineSnapshot(
+      '\n      "\n      {"choices":[{"message":{"content":"Bonjour"}}]}  ->  {"text":"Bonjour","avg_logprob":null,"no_speech_prob":null}\n      {"choices":[{"message":{"content":"<think>x</think> salut"}}]}  ->  {"text":"salut","avg_logprob":null,"no_speech_prob":null}\n      {"choices":[{"message":{"content":"```\\ntexte\\n```"}}]}  ->  {"text":"texte","avg_logprob":null,"no_speech_prob":null}\n      {"choices":[{"message":{"content":[{"type":"text","text":"a"},{"type":"text","text":"b"}]}}]}  ->  {"text":"a b","avg_logprob":null,"no_speech_prob":null}\n      {"choices":[{"message":{"content":[{"text":"a"},5,null,{"x":1}]}}]}  ->  {"text":"a","avg_logprob":null,"no_speech_prob":null}\n      {"choices":[{"message":{"content":[{"text":5}]}}]}  ->  {"text":"","avg_logprob":null,"no_speech_prob":null}\n      {"choices":[{"message":{"content":null}}]}  ->  ["VoiceRefus",502,"Unexpected reply from the audio engine.",0]\n      {"choices":[{"message":{"content":5}}]}  ->  ["VoiceRefus",502,"Unexpected reply from the audio engine.",0]\n      {"choices":[{"message":{"content":true}}]}  ->  ["VoiceRefus",502,"Unexpected reply from the audio engine.",0]\n      {"choices":[{"message":{}}]}  ->  ["VoiceRefus",502,"Unexpected reply from the audio engine.",0]\n      {"choices":[{}]}  ->  ["VoiceRefus",502,"Unexpected reply from the audio engine.",0]\n      {"choices":[]}  ->  ["VoiceRefus",502,"Unexpected reply from the audio engine.",0]\n      {"choices":"x"}  ->  ["VoiceRefus",502,"Unexpected reply from the audio engine.",0]\n      {}  ->  ["VoiceRefus",502,"Unexpected reply from the audio engine.",0]\n      []  ->  ["VoiceRefus",502,"Unexpected reply from the audio engine.",0]\n      "x"  ->  ["VoiceRefus",502,"Unexpected reply from the audio engine.",0]\n      "\n    ',
+    );
   });
 
   it("error bodies: the detail of a refusal", () => {
@@ -557,7 +540,7 @@ describe("replies of the speech services", () => {
       "x"  ->  {"models":[],"current":null,"source":"GET /v1/models"}
       5  ->  {"models":[],"current":null,"source":"GET /v1/models"}
       null  ->  {"models":[],"current":null,"source":"GET /v1/models"}
-      "<html>"  ->  ["VoiceRefus",502,"Réponse inattendue du moteur vocal (JSON attendu).",0]
+      "<html>"  ->  ["VoiceRefus",502,"Unexpected reply from the voice engine (JSON expected).",0]
       "
     `);
   });
@@ -637,7 +620,7 @@ describe("replies of the speech services", () => {
       {"statut":200,"octets":"UklGRg=="}  ->  [4,"audio/wav"]
       {"statut":200,"octets":"UklGRg==","type":"text/html"}  ->  [4,"audio/wav"]
       {"statut":200,"octets":"UklGRg==","type":"audio/mpeg; codecs=x"}  ->  [4,"audio/mpeg"]
-      {"statut":200,"octets":""}  ->  ["VoiceRefus",502,"Le moteur de synthèse a rendu un son vide.",0]
+      {"statut":200,"octets":""}  ->  ["VoiceRefus",502,"The synthesis engine returned empty audio.",0]
       "
     `);
   });

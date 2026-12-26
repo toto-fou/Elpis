@@ -14,7 +14,7 @@ describe("parseBody depth net", () => {
     for (const n of [1001, 5000])
       expect(() => parseBody(req(nested(n)), z.unknown())).toThrow(
         expect.objectContaining({
-          erreurs: [{ type: "too_big", loc: ["body"], msg: "hors bornes", input: null }],
+          erreurs: [{ type: "too_big", loc: ["body"], msg: "out of bounds", input: null }],
         }),
       );
   });
@@ -23,7 +23,7 @@ describe("parseBody depth net", () => {
     expect(readJsonBody(req(nested(1000)))).toMatchObject({ present: true });
     expect(() => readJsonBody(req(nested(1001)))).toThrow(
       expect.objectContaining({
-        erreurs: [{ type: "too_big", loc: ["body"], msg: "hors bornes", input: null }],
+        erreurs: [{ type: "too_big", loc: ["body"], msg: "out of bounds", input: null }],
       }),
     );
   });

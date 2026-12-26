@@ -48,7 +48,7 @@ afterAll(async () => {
 
 const LOCAL = {
   type: "stdio",
-  name: "Outils Locaux",
+  name: "Local tools",
   command: "DEFAULT_LOCAL_PYTHON",
   filter_categories: ["fs", "shell"],
 };
@@ -106,7 +106,7 @@ describe("enable_mcp switch", () => {
     expect(p.mcpOn).toBe(true);
     expect(p.activeMcpServers).toHaveLength(1);
     expect(p.activeMcpServers[0]).toMatchObject({
-      name: "Outils Locaux",
+      name: "Local tools",
       filter_categories: ["fs", "shell"],
     });
     expect(p.uiToolCats).toEqual(["fs", "shell"]);

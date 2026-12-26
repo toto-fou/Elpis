@@ -219,7 +219,7 @@ describe("creerLecturesAudit", () => {
   it("hors des quotas des refus : 1000 refus d'une IP ne retiennent pas la lecture d'un admin", () => {
     const dossier = mkdtempSync(join(tmpdir(), "elpis-lecture-"));
     forgetAuditConfiguration();
-    configureAudit({ service: "admin", auditDir: dossier, hmacKeyPath: join(dossier, "absente") });
+    configureAudit({ service: "admin", auditDir: dossier, hmacKeyPath: join(dossier, "missing") });
     try {
       for (let i = 0; i < 1000; i++) auditRafale(`10.0.0.1|${i}`, { ...refus("10.0.0.1"), userId: 1 });
       auditLecture("10.0.0.1|1|f", {
@@ -251,7 +251,7 @@ describe("auditRafale", () => {
   beforeEach(() => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-rafale-"));
     forgetAuditConfiguration();
-    configureAudit({ service: "main", auditDir: dossier, hmacKeyPath: join(dossier, "absente") });
+    configureAudit({ service: "main", auditDir: dossier, hmacKeyPath: join(dossier, "missing") });
   });
   afterEach(() => {
     forgetAuditConfiguration();

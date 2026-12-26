@@ -146,8 +146,8 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
     );
     expect(ok.ok, ok.stderr).toBe(true);
     for (const [args, reason] of [
-      [["push", "origin", "HEAD:refs/heads/main"], "hors de l'opération"],
-      [["push", "origin", ":refs/heads/agent/x"], "suppression"],
+      [["push", "origin", "HEAD:refs/heads/main"], "outside the authorized operation"],
+      [["push", "origin", ":refs/heads/agent/x"], "deletion of refs/heads/agent/x refused"],
     ] as const) {
       const refused = await runNetwork(
         agent,
@@ -480,7 +480,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
       const r = await runNetwork(agent, "", ["clone", "-q", "--", url, "c4"], netOptions({ url }));
       expect(r.ok).toBe(false);
       expect(
-        r.refusals.some((m) => m.includes("redirige (301 vers https://ailleurs.lan/depot.git)")),
+        r.refusals.some((m) => m.includes("redirects (301 to https://ailleurs.lan/depot.git)")),
         r.refusals.join("|"),
       ).toBe(true);
     } finally {
@@ -494,7 +494,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
     const r = await runNetwork(agent, "", ["clone", "-q", "--", upstream.url, "c5"], netOptions());
     expect(r.ok).toBe(false);
     expect(r.refusals).toContain(
-      "Relais Git : autorité de certification illisible (GIT_SSL_CAINFO / GIT_SSL_CAPATH : FileNotFoundError)",
+      "Git relay: unreadable certificate authority (GIT_SSL_CAINFO / GIT_SSL_CAPATH: FileNotFoundError)",
     );
     expect(upstream.vus).toEqual([]);
   }, 30_000);
@@ -503,7 +503,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
     const url = "http://127.0.0.1:1/depot.git";
     const r = await runNetwork(agent, "", ["ls-remote", url], netOptions({ url }));
     expect(r.ok).toBe(false);
-    expect(r.stderr).toContain("Relais Git : amont injoignable (ConnectError)");
+    expect(r.stderr).toContain("Git relay: upstream unreachable (ConnectError)");
   }, 30_000);
 });
 

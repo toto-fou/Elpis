@@ -164,14 +164,14 @@ describe("bundle of the tool host", () => {
     const partial = launch(environment(await portLibre()), ["--natif"]);
     expect(await partial.exited).toBe(1);
     renameSync(`${thread}.away`, thread);
-    expect(partial.journal.join("")).toContain(
-      "moteur Office inutilisable : the Office engine is not installed",
-    );
+    expect(partial.journal.join("")).toContain("Office engine unusable: the Office engine is not installed");
     const other = LOCAL_TARGET === "linux-x64" ? "linux-arm64" : "linux-x64";
     await expect(buildHost(path.join(folder, "other"), { targets: [other] })).rejects.toThrow(
-      `node-pty : pas de binaire précompilé pour ${other}`,
+      `node-pty: no prebuilt binary for ${other}`,
     );
-    await expect(buildHost(path.join(folder, "other"), { targets: ["win32-x64"] })).rejects.toThrow(/cibles/);
+    await expect(buildHost(path.join(folder, "other"), { targets: ["win32-x64"] })).rejects.toThrow(
+      /^targets: /,
+    );
     expect(existsSync(path.join(folder, "other"))).toBe(false);
   }, 120_000);
 
@@ -179,20 +179,20 @@ describe("bundle of the tool host", () => {
     const env = environment(await portLibre());
     const current = launch(env, ["--empreinte"]);
     expect(await current.exited, current.journal.join("")).toBe(0);
-    expect(current.journal.join("")).toBe(`à jour des sources (${built.fingerprint.slice(0, 12)})\n`);
+    expect(current.journal.join("")).toBe(
+      `up to date with the sources (${built.fingerprint.slice(0, 12)})\n`,
+    );
     const file = path.join(built.output, "construction.json");
     const original = readFileSync(file, "utf-8");
     try {
       writeFileSync(file, original.replace(built.fingerprint, "0".repeat(64)));
       const other = launch(env, ["--empreinte"]);
       expect(await other.exited).toBe(1);
-      expect(other.journal.join("")).toMatch(
-        /^construit pour d'autres sources \(000000000000 ≠ [0-9a-f]{12}\)\n$/u,
-      );
+      expect(other.journal.join("")).toMatch(/^built for other sources \(000000000000 ≠ [0-9a-f]{12}\)\n$/u);
       writeFileSync(file, "not json");
       const unreadable = launch(env, ["--empreinte"]);
       expect(await unreadable.exited).toBe(1);
-      expect(unreadable.journal.join("")).toMatch(/^construction\.json illisible : /u);
+      expect(unreadable.journal.join("")).toMatch(/^construction\.json unreadable: /u);
     } finally {
       writeFileSync(file, original);
     }
@@ -219,7 +219,7 @@ describe("bundle of the tool host", () => {
         }
       }
       expect(health?.status, journal.join("")).toBe(200);
-      expect(journal.join("")).not.toMatch(/init_db :/u);
+      expect(journal.join("")).not.toMatch(/init_db:/u);
       const opened = ouvrirBase({ backend: "sqlite", path: path.join(folder, "app.db") });
       try {
         expect(await tableNames(opened)).toEqual(expect.arrayContaining(["ax_nodes", "schema_migrations"]));
@@ -232,7 +232,7 @@ describe("bundle of the tool host", () => {
         auth: true,
         families: ["fs", "git"],
       });
-      expect(journal.join("")).toContain("mcp_upstream ignoré : elpis-tools n'existe plus");
+      expect(journal.join("")).toContain("mcp_upstream ignored: elpis-tools no longer exists");
       expect((await fetch(`http://127.0.0.1:${port}/manifest`)).status).toBe(401);
       expect((await fetch(`http://127.0.0.1:${port}/manifest`, { headers: entetes() })).status).toBe(200);
       const withoutToken = await fetch(`http://127.0.0.1:${port}/mcp/fs`, {
@@ -264,7 +264,7 @@ describe("bundle of the tool host", () => {
       proc.kill("SIGTERM");
     }
     expect(await exited).toBe(0);
-    expect(journal.join("")).toContain("arrêt terminé");
+    expect(journal.join("")).toContain("shutdown complete");
     expect(journal.join("")).not.toContain(SVC);
   }, 60_000);
 
@@ -283,8 +283,8 @@ describe("bundle of the tool host", () => {
     expect(ready, journal.join("")).toBe(true);
     proc.kill("SIGHUP");
     expect(await exited, journal.join("")).toBe(75);
-    expect(journal.join("")).toContain("SIGHUP reçu : arrêt gracieux");
-    expect(journal.join("")).toContain("arrêt terminé");
+    expect(journal.join("")).toContain("SIGHUP received: graceful shutdown");
+    expect(journal.join("")).toContain("shutdown complete");
   }, 60_000);
 
   it("--familles-natives: families served by the host (configuration, then --families), without starting, office included; --familles-relayees: empty line; familles_natives of toolhost.json ignored", async () => {
@@ -299,7 +299,7 @@ describe("bundle of the tool host", () => {
     expect(await output(["--familles-natives", "--families", "shell,office"])).toBe("shell,office\n");
     const withAccount = await output(["--familles-natives", "--families", "shell,todo"]);
     expect(withAccount).toContain("shell\n");
-    expect(withAccount).toContain("famille todo non servie par l'hôte d'outils : ignorée");
+    expect(withAccount).toContain("family todo not served by the tool host: ignored");
     writeFileSync(path.join(folder, "relayed.json"), JSON.stringify({ familles_natives: [] }));
     const relayed = { ...env, TOOLHOST_CONFIG: path.join(folder, "relayed.json") };
     expect(await output(["--familles-natives"], relayed)).toBe("fs,git,office\n");
@@ -365,6 +365,6 @@ describe("bundle of the tool host", () => {
     const port = await portLibre();
     const withoutToken = launch(environment(port, { LOCAL_MCP_HOST: "0.0.0.0", LOCAL_MCP_TOKEN: "" }));
     expect(await withoutToken.exited).toBe(2);
-    expect(withoutToken.journal.join("")).toContain("REFUS : bind 0.0.0.0");
+    expect(withoutToken.journal.join("")).toContain("REFUSED: bind 0.0.0.0");
   }, 60_000);
 });

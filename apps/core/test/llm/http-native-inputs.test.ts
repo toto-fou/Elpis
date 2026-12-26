@@ -100,7 +100,7 @@ describe("/api/llm on the native HTTP layer", () => {
   });
 
   it("model load, unload and infill read the engine of the body or of the query", async () => {
-    const unknown = { status: 404, body: { detail: "Serveur introuvable" } };
+    const unknown = { status: 404, body: { detail: "Server not found" } };
     expect(await send("POST", "/api/llm/models/load", '{"model_path":"m","engine":"nope"}')).toEqual(unknown);
     expect(await send("POST", "/api/llm/models/load?engine=nope", '{"model_path":"m"}')).toEqual(unknown);
     expect(
@@ -110,7 +110,7 @@ describe("/api/llm on the native HTTP layer", () => {
       await send("POST", "/api/llm/infill", '{"input_prefix":"","input_suffix":"","model":"x"}'),
     ).toEqual({
       status: 400,
-      body: { detail: "input_prefix ou input_suffix requis" },
+      body: { detail: "input_prefix or input_suffix required" },
     });
   });
 
@@ -120,7 +120,7 @@ describe("/api/llm on the native HTTP layer", () => {
     expect(schemaErreur422.safeParse(r.body).success).toBe(true);
     expect(r.body).toEqual({
       detail: [
-        { type: "invalid_type", loc: ["body", "label"], msg: "type invalide (texte attendu)", input: null },
+        { type: "invalid_type", loc: ["body", "label"], msg: "invalid type (text expected)", input: null },
       ],
     });
   });
@@ -128,12 +128,12 @@ describe("/api/llm on the native HTTP layer", () => {
   it("an absent body is 'champ requis'; an unreadable one is the one 400", async () => {
     expect(await send("POST", "/api/llm/infill", "")).toEqual({
       status: 422,
-      body: { detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }] },
+      body: { detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }] },
     });
     for (const unreadable of ['{"label":', '{"label":NaN}', '{"label":"\\ud800"}'])
       expect(await send("PUT", "/api/llm/connectors/1", unreadable)).toEqual({
         status: 400,
-        body: { detail: "Corps JSON invalide." },
+        body: { detail: "Invalid JSON body." },
       });
   });
 
@@ -146,10 +146,10 @@ describe("/api/llm on the native HTTP layer", () => {
     for (const id of ["abc", "5.0", "%2B5", "9007199254740993"])
       outcomes[id] = await send("DELETE", `/api/llm/connectors/${id}`);
     expect(outcomes).toEqual({
-      abc: path("type invalide (entier attendu)"),
-      "5.0": path("type invalide (entier attendu)"),
-      "%2B5": path("type invalide (entier attendu)"),
-      "9007199254740993": path("hors bornes", "too_big"),
+      abc: path("invalid type (integer expected)"),
+      "5.0": path("invalid type (integer expected)"),
+      "%2B5": path("invalid type (integer expected)"),
+      "9007199254740993": path("out of bounds", "too_big"),
     });
     const statuses: Record<string, number> = {};
     for (const word of ["yes", "on", "0", "False", "%20true"])
@@ -160,7 +160,7 @@ describe("/api/llm on the native HTTP layer", () => {
         {
           type: "invalid_type",
           loc: ["query", "fresh"],
-          msg: "type invalide (booléen attendu)",
+          msg: "invalid type (boolean expected)",
           input: null,
         },
       ],

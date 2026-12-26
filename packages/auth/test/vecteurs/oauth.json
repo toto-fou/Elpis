@@ -462,7 +462,7 @@
       "r": "",
       "erreur": [
         "invalid_target",
-        "Param\u00e8tre resource requis."
+        "Parameter resource required."
       ],
       "famille": null
     },
@@ -470,7 +470,7 @@
       "r": "  ",
       "erreur": [
         "invalid_target",
-        "Param\u00e8tre resource requis."
+        "Parameter resource required."
       ],
       "famille": null
     },
@@ -510,7 +510,7 @@
       "r": "https://app.lan/api/mcp-bridge/nope",
       "erreur": [
         "invalid_target",
-        "Ressource inconnue de ce serveur."
+        "Resource unknown to this server."
       ],
       "famille": "nope"
     },
@@ -518,7 +518,7 @@
       "r": "https://app.lan/api/mcp-bridge#x",
       "erreur": [
         "invalid_target",
-        "Ressource mal form\u00e9e."
+        "Malformed resource."
       ],
       "famille": null
     },
@@ -526,7 +526,7 @@
       "r": "https://autre/api/mcp-bridge",
       "erreur": [
         "invalid_target",
-        "Ressource inconnue de ce serveur."
+        "Resource unknown to this server."
       ],
       "famille": null
     },
@@ -534,7 +534,7 @@
       "r": "http://app.lan/api/mcp-bridge",
       "erreur": [
         "invalid_target",
-        "Ressource inconnue de ce serveur."
+        "Resource unknown to this server."
       ],
       "famille": null
     },
@@ -550,7 +550,7 @@
       "r": "https://app.lan:443/api/mcp-bridge",
       "erreur": [
         "invalid_target",
-        "Ressource inconnue de ce serveur."
+        "Resource unknown to this server."
       ],
       "famille": null
     },
@@ -558,7 +558,7 @@
       "r": "https://[::1/api",
       "erreur": [
         "invalid_target",
-        "Ressource mal form\u00e9e."
+        "Malformed resource."
       ],
       "famille": null
     },
@@ -566,7 +566,7 @@
       "r": "https://app.lan/api/mcp-bridge/git/x",
       "erreur": [
         "invalid_target",
-        "Ressource inconnue de ce serveur."
+        "Resource unknown to this server."
       ],
       "famille": "git/x"
     }
@@ -779,14 +779,14 @@
       ],
       "erreur": [
         "invalid_client_metadata",
-        "Objet JSON attendu."
+        "JSON object expected."
       ]
     },
     {
       "meta": {},
       "erreur": [
         "invalid_redirect_uri",
-        "redirect_uris : 1 \u00e0 10 adresses."
+        "redirect_uris: 1 to 10 addresses."
       ]
     },
     {
@@ -795,7 +795,7 @@
       },
       "erreur": [
         "invalid_redirect_uri",
-        "redirect_uris : 1 \u00e0 10 adresses."
+        "redirect_uris: 1 to 10 addresses."
       ]
     },
     {
@@ -804,7 +804,7 @@
       },
       "erreur": [
         "invalid_redirect_uri",
-        "redirect_uris : 1 \u00e0 10 adresses."
+        "redirect_uris: 1 to 10 addresses."
       ]
     },
     {
@@ -825,7 +825,7 @@
       },
       "erreur": [
         "invalid_redirect_uri",
-        "redirect_uris : 1 \u00e0 10 adresses."
+        "redirect_uris: 1 to 10 addresses."
       ]
     },
     {
@@ -836,7 +836,7 @@
       },
       "erreur": [
         "invalid_redirect_uri",
-        "Redirections permises : http://127.0.0.1, http://localhost ou https://."
+        "Allowed redirections: http://127.0.0.1, http://localhost or https://."
       ]
     },
     {
@@ -850,7 +850,7 @@
       },
       "erreur": [
         "invalid_client_metadata",
-        "grant_types : authorization_code (+ refresh_token)."
+        "grant_types: authorization_code (+ refresh_token)."
       ]
     },
     {
@@ -862,7 +862,7 @@
       },
       "erreur": [
         "invalid_client_metadata",
-        "grant_types : authorization_code (+ refresh_token)."
+        "grant_types: authorization_code (+ refresh_token)."
       ]
     },
     {
@@ -877,7 +877,7 @@
       },
       "erreur": [
         "invalid_client_metadata",
-        "grant_types : authorization_code (+ refresh_token)."
+        "grant_types: authorization_code (+ refresh_token)."
       ]
     },
     {
@@ -892,7 +892,7 @@
       },
       "erreur": [
         "invalid_client_metadata",
-        "response_types : code seul."
+        "response_types: code only."
       ]
     },
     {
@@ -904,7 +904,7 @@
       },
       "erreur": [
         "invalid_client_metadata",
-        "token_endpoint_auth_method non pris en charge."
+        "token_endpoint_auth_method not supported."
       ]
     },
     {
@@ -936,7 +936,7 @@
       },
       "erreur": [
         "invalid_redirect_uri",
-        "Redirections permises : http://127.0.0.1, http://localhost ou https://."
+        "Allowed redirections: http://127.0.0.1, http://localhost or https://."
       ]
     }
   ],
@@ -1843,7 +1843,7 @@
     [
       "document",
       {
-        "erreur": "Document de client introuvable."
+        "erreur": "Client document not found."
       }
     ],
     [
@@ -1927,7 +1927,7 @@
     [
       "document",
       {
-        "erreur": "Document de client injoignable depuis ce serveur."
+        "erreur": "Client document unreachable from this server."
       }
     ],
     [
@@ -2180,7 +2180,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Authentification du client refus\u00e9e.",
+        "description": "Client authentication refused.",
         "status": 401
       },
       "etat": {
@@ -2217,7 +2217,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Authentification du client refus\u00e9e.",
+        "description": "Client authentication refused.",
         "status": 401
       },
       "etat": {
@@ -2273,97 +2273,6 @@
         "created_at": 1800000000.0,
         "fetched_at": null,
         "last_used_at": null
-      },
-      "etat": {
-        "oauth_clients": [
-          [
-            "elpis-U001uuuuuuuuuuuuuuuuuuuu",
-            "dcr",
-            "Confidentiel",
-            "10b37ac70a6ebf9789655cb4ca86d04e66e8495fee571403545f6d73d76da0df",
-            "client_secret_basic",
-            "[\"https://c.example/cb\"]",
-            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
-            1800000000.0,
-            null,
-            null
-          ],
-          [
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "dcr",
-            "Public",
-            "",
-            "none",
-            "[\"http://127.0.0.1:9/cb\", \"https://d.example/r\"]",
-            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
-            1800000000.0,
-            null,
-            null
-          ]
-        ],
-        "oauth_codes": [],
-        "oauth_tokens": []
-      }
-    },
-    {
-      "resultat": {
-        "client_id": "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-        "kind": "dcr",
-        "name": "Public",
-        "has_secret": false,
-        "secret_hash": "",
-        "auth_method": "none",
-        "redirect_uris": [
-          "http://127.0.0.1:9/cb",
-          "https://d.example/r"
-        ],
-        "metadata": {
-          "grant_types": [
-            "authorization_code",
-            "refresh_token"
-          ],
-          "client_uri": ""
-        },
-        "created_at": 1800000000.0,
-        "fetched_at": null,
-        "last_used_at": null
-      },
-      "etat": {
-        "oauth_clients": [
-          [
-            "elpis-U001uuuuuuuuuuuuuuuuuuuu",
-            "dcr",
-            "Confidentiel",
-            "10b37ac70a6ebf9789655cb4ca86d04e66e8495fee571403545f6d73d76da0df",
-            "client_secret_basic",
-            "[\"https://c.example/cb\"]",
-            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
-            1800000000.0,
-            null,
-            null
-          ],
-          [
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "dcr",
-            "Public",
-            "",
-            "none",
-            "[\"http://127.0.0.1:9/cb\", \"https://d.example/r\"]",
-            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
-            1800000000.0,
-            null,
-            null
-          ]
-        ],
-        "oauth_codes": [],
-        "oauth_tokens": []
-      }
-    },
-    {
-      "erreur": {
-        "error": "invalid_client",
-        "description": "Client inconnu.",
-        "status": 401
       },
       "etat": {
         "oauth_clients": [
@@ -2453,7 +2362,98 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Client inconnu.",
+        "description": "Unknown client.",
+        "status": 401
+      },
+      "etat": {
+        "oauth_clients": [
+          [
+            "elpis-U001uuuuuuuuuuuuuuuuuuuu",
+            "dcr",
+            "Confidentiel",
+            "10b37ac70a6ebf9789655cb4ca86d04e66e8495fee571403545f6d73d76da0df",
+            "client_secret_basic",
+            "[\"https://c.example/cb\"]",
+            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
+            1800000000.0,
+            null,
+            null
+          ],
+          [
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "dcr",
+            "Public",
+            "",
+            "none",
+            "[\"http://127.0.0.1:9/cb\", \"https://d.example/r\"]",
+            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
+            1800000000.0,
+            null,
+            null
+          ]
+        ],
+        "oauth_codes": [],
+        "oauth_tokens": []
+      }
+    },
+    {
+      "resultat": {
+        "client_id": "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+        "kind": "dcr",
+        "name": "Public",
+        "has_secret": false,
+        "secret_hash": "",
+        "auth_method": "none",
+        "redirect_uris": [
+          "http://127.0.0.1:9/cb",
+          "https://d.example/r"
+        ],
+        "metadata": {
+          "grant_types": [
+            "authorization_code",
+            "refresh_token"
+          ],
+          "client_uri": ""
+        },
+        "created_at": 1800000000.0,
+        "fetched_at": null,
+        "last_used_at": null
+      },
+      "etat": {
+        "oauth_clients": [
+          [
+            "elpis-U001uuuuuuuuuuuuuuuuuuuu",
+            "dcr",
+            "Confidentiel",
+            "10b37ac70a6ebf9789655cb4ca86d04e66e8495fee571403545f6d73d76da0df",
+            "client_secret_basic",
+            "[\"https://c.example/cb\"]",
+            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
+            1800000000.0,
+            null,
+            null
+          ],
+          [
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "dcr",
+            "Public",
+            "",
+            "none",
+            "[\"http://127.0.0.1:9/cb\", \"https://d.example/r\"]",
+            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
+            1800000000.0,
+            null,
+            null
+          ]
+        ],
+        "oauth_codes": [],
+        "oauth_tokens": []
+      }
+    },
+    {
+      "erreur": {
+        "error": "invalid_client",
+        "description": "Unknown client.",
         "status": 400
       },
       "etat": {
@@ -2490,7 +2490,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Client inconnu.",
+        "description": "Unknown client.",
         "status": 400
       },
       "etat": {
@@ -2527,7 +2527,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Client inconnu.",
+        "description": "Unknown client.",
         "status": 400
       },
       "etat": {
@@ -2564,7 +2564,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Document de client injoignable depuis ce serveur.",
+        "description": "Client document unreachable from this server.",
         "status": 400
       },
       "etat": {
@@ -2601,7 +2601,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Client inconnu.",
+        "description": "Unknown client.",
         "status": 400
       },
       "etat": {
@@ -2949,7 +2949,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Code \u00e9mis pour un autre client.",
+        "description": "Code issued to another client.",
         "status": 400
       },
       "etat": {
@@ -3148,7 +3148,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "V\u00e9rification PKCE refus\u00e9e.",
+        "description": "PKCE check refused.",
         "status": 400
       },
       "etat": {
@@ -3373,7 +3373,7 @@
     {
       "erreur": {
         "error": "invalid_target",
-        "description": "Ressource diff\u00e9rente de celle de la demande.",
+        "description": "Resource different from that of the request.",
         "status": 400
       },
       "etat": {
@@ -3624,7 +3624,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "redirect_uri diff\u00e9rente de celle de la demande.",
+        "description": "redirect_uri different from that of the request.",
         "status": 400
       },
       "etat": {
@@ -4992,7 +4992,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Code expir\u00e9.",
+        "description": "Expired code.",
         "status": 400
       },
       "etat": {
@@ -5182,7 +5182,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Code inconnu.",
+        "description": "Unknown code.",
         "status": 400
       },
       "etat": {
@@ -6289,7 +6289,7 @@
     {
       "erreur": {
         "error": "invalid_scope",
-        "description": "Port\u00e9e plus large que l'autorisation.",
+        "description": "Scope wider than the authorization.",
         "status": 400
       },
       "etat": {
@@ -6539,7 +6539,7 @@
     {
       "erreur": {
         "error": "invalid_target",
-        "description": "Ressource diff\u00e9rente de celle de l'autorisation.",
+        "description": "Resource different from that of the authorization.",
         "status": 400
       },
       "etat": {
@@ -6789,7 +6789,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Jeton \u00e9mis pour un autre client.",
+        "description": "Token issued to another client.",
         "status": 400
       },
       "etat": {
@@ -7039,7 +7039,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Jeton de rafra\u00eechissement d\u00e9j\u00e0 utilis\u00e9 ou r\u00e9voqu\u00e9.",
+        "description": "Refresh token already used or revoked.",
         "status": 400
       },
       "etat": {
@@ -7535,7 +7535,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Jeton de rafra\u00eechissement inconnu.",
+        "description": "Unknown refresh token.",
         "status": 400
       },
       "etat": {
@@ -7785,7 +7785,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Jeton de rafra\u00eechissement inconnu.",
+        "description": "Unknown refresh token.",
         "status": 400
       },
       "etat": {
@@ -8589,7 +8589,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Code d\u00e9j\u00e0 utilis\u00e9.",
+        "description": "Code already used.",
         "status": 400
       },
       "etat": {
@@ -16826,7 +16826,7 @@
     {
       "erreur": {
         "error": "invalid_scope",
-        "description": "Aucune famille encore autoris\u00e9e.",
+        "description": "No family allowed any more.",
         "status": 400
       },
       "etat": {
@@ -17323,7 +17323,7 @@
     {
       "erreur": {
         "error": "invalid_scope",
-        "description": "Aucune famille encore autoris\u00e9e.",
+        "description": "No family allowed any more.",
         "status": 400
       },
       "etat": {
@@ -17833,7 +17833,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Autorisation d\u00e9sactiv\u00e9e par l'administrateur.",
+        "description": "Authorization turned off by the administrator.",
         "status": 400
       },
       "etat": {
@@ -18090,7 +18090,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Autorisation d\u00e9sactiv\u00e9e par l'administrateur.",
+        "description": "Authorization turned off by the administrator.",
         "status": 400
       },
       "etat": {
@@ -20671,7 +20671,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Jeton de rafra\u00eechissement expir\u00e9.",
+        "description": "Expired refresh token.",
         "status": 400
       },
       "etat": {
@@ -21896,7 +21896,7 @@
     {
       "erreur": {
         "error": "invalid_grant",
-        "description": "Code inconnu.",
+        "description": "Unknown code.",
         "status": 400
       },
       "etat": {
@@ -22668,7 +22668,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Document de client injoignable depuis ce serveur.",
+        "description": "Client document unreachable from this server.",
         "status": 400
       },
       "etat": {
@@ -22928,7 +22928,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Document de client injoignable depuis ce serveur.",
+        "description": "Client document unreachable from this server.",
         "status": 400
       },
       "etat": {
@@ -23444,529 +23444,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Document de client introuvable.",
-        "status": 400
-      },
-      "telechargements": [
-        [
-          "https://cimd.example/client.json",
-          "93.184.216.34"
-        ]
-      ],
-      "etat": {
-        "oauth_clients": [
-          [
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "dcr",
-            "Public",
-            "",
-            "none",
-            "[\"http://127.0.0.1:9/cb\", \"https://d.example/r\"]",
-            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
-            1800000000.0,
-            null,
-            1800000422.0
-          ],
-          [
-            "elpis-U033uuuuuuuuuuuuuuuuuuuu",
-            "dcr",
-            "Client MCP",
-            "e8746ccdaf6bf7ba23053d200e54e5e269ba804aebcda7fbe3a431c9aba30669",
-            "client_secret_basic",
-            "[\"https://g.example/cb\"]",
-            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
-            1800004422.0,
-            null,
-            null
-          ],
-          [
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "dcr",
-            "Client MCP",
-            "37421dec97e7b91283232a01679348ff5d843c8c062f1a468241b40b157c3964",
-            "client_secret_basic",
-            "[\"https://h.example/cb\"]",
-            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
-            1800004422.0,
-            null,
-            1800004723.0
-          ]
-        ],
-        "oauth_codes": [],
-        "oauth_tokens": [
-          [
-            1,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "39097e399ac78782d41817e2227c19b30ed2639b7fb04cd1de7cfc84db689ade",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800000000.0,
-            1800003600.0,
-            null,
-            1800000422.0,
-            1800000301.0
-          ],
-          [
-            2,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "e904fe099a0820a3c83181284d715c2696cfa69820f2137abdfd2bb83b2f7a28",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800000000.0,
-            1802592000.0,
-            1800000422.0,
-            1800000422.0,
-            null
-          ],
-          [
-            5,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "ea589cf2fda124ac85fe2fc6b05e1d6e86542bfef069c727e001d29faf2619fa",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1800004022.0,
-            null,
-            1800000422.0,
-            1800000422.0
-          ],
-          [
-            6,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "c4753eca638a66dbe5f848fe13dff0af5228e983cecc1477b4991ade311fdb37",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1802592000.0,
-            1800000422.0,
-            1800000422.0,
-            null
-          ],
-          [
-            7,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "1376b5127fac241a093eee5d4ec92ca66149e992ef1a686c75e2f0e22d7e9215",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1800004022.0,
-            null,
-            1800000422.0,
-            null
-          ],
-          [
-            8,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "bb0f8d627014e168719c6236ead195ee4a26cf59a925e32f32cd1de2e9c2c3a4",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1802592000.0,
-            null,
-            1800000422.0,
-            null
-          ],
-          [
-            9,
-            "H0270000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "13363be091fce8ae714866d69f5cb16fd89ad0f09b96485742c1c03159fc10b0",
-            "shell",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1800004022.0,
-            null,
-            1800000422.0,
-            null
-          ],
-          [
-            10,
-            "H0270000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "c9747fa60edecddc4f62e6ce7713c3633b670a46b2d7a7faf83ee9ce05d6833b",
-            "shell",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1802592422.0,
-            null,
-            1800000422.0,
-            null
-          ],
-          [
-            11,
-            "H0380000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "07b2202b9fded1849ad2f0966300347bea448632175596ff49f2fec6526c14fd",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800004422.0,
-            1800008022.0,
-            null,
-            null,
-            1800004422.0
-          ],
-          [
-            12,
-            "H0380000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "4863983b5905add3c55eae26c147d7c7b9c6904143381560731b32dd66b0b2cf",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800004422.0,
-            1802596422.0,
-            null,
-            null,
-            null
-          ],
-          [
-            13,
-            "H0440000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "54f721f759b0fa872801fa69e23f08f8c4bcf566bbd86902570b0c8f99fcab94",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800004422.0,
-            1800004722.0,
-            null,
-            1800004723.0,
-            null
-          ],
-          [
-            14,
-            "H0440000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "45217299612bafaa2f6c872249d528a874a2db59e8ae0815e896cc602e6c3708",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800004422.0,
-            1800090822.0,
-            1800004723.0,
-            null,
-            null
-          ],
-          [
-            15,
-            "H0440000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "816ef243d7dd3bf89b34f72b522845dff4f1b2db802a4f835d2ec3437108e9d9",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800004723.0,
-            1800005023.0,
-            null,
-            null,
-            null
-          ],
-          [
-            16,
-            "H0440000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "48c475b96aa6f389d6f202cd3e29362229ba1e9d7d40b9b3ede002473fb73f56",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800004723.0,
-            1800090822.0,
-            null,
-            null,
-            null
-          ]
-        ]
-      }
-    },
-    {
-      "resultat": null,
-      "etat": {
-        "oauth_clients": [
-          [
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "dcr",
-            "Public",
-            "",
-            "none",
-            "[\"http://127.0.0.1:9/cb\", \"https://d.example/r\"]",
-            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
-            1800000000.0,
-            null,
-            1800000422.0
-          ],
-          [
-            "elpis-U033uuuuuuuuuuuuuuuuuuuu",
-            "dcr",
-            "Client MCP",
-            "e8746ccdaf6bf7ba23053d200e54e5e269ba804aebcda7fbe3a431c9aba30669",
-            "client_secret_basic",
-            "[\"https://g.example/cb\"]",
-            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
-            1800004422.0,
-            null,
-            null
-          ],
-          [
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "dcr",
-            "Client MCP",
-            "37421dec97e7b91283232a01679348ff5d843c8c062f1a468241b40b157c3964",
-            "client_secret_basic",
-            "[\"https://h.example/cb\"]",
-            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
-            1800004422.0,
-            null,
-            1800004723.0
-          ]
-        ],
-        "oauth_codes": [],
-        "oauth_tokens": [
-          [
-            1,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "39097e399ac78782d41817e2227c19b30ed2639b7fb04cd1de7cfc84db689ade",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800000000.0,
-            1800003600.0,
-            null,
-            1800000422.0,
-            1800000301.0
-          ],
-          [
-            2,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "e904fe099a0820a3c83181284d715c2696cfa69820f2137abdfd2bb83b2f7a28",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800000000.0,
-            1802592000.0,
-            1800000422.0,
-            1800000422.0,
-            null
-          ],
-          [
-            5,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "ea589cf2fda124ac85fe2fc6b05e1d6e86542bfef069c727e001d29faf2619fa",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1800004022.0,
-            null,
-            1800000422.0,
-            1800000422.0
-          ],
-          [
-            6,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "c4753eca638a66dbe5f848fe13dff0af5228e983cecc1477b4991ade311fdb37",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1802592000.0,
-            1800000422.0,
-            1800000422.0,
-            null
-          ],
-          [
-            7,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "1376b5127fac241a093eee5d4ec92ca66149e992ef1a686c75e2f0e22d7e9215",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1800004022.0,
-            null,
-            1800000422.0,
-            null
-          ],
-          [
-            8,
-            "H0050000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "bb0f8d627014e168719c6236ead195ee4a26cf59a925e32f32cd1de2e9c2c3a4",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1802592000.0,
-            null,
-            1800000422.0,
-            null
-          ],
-          [
-            9,
-            "H0270000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "13363be091fce8ae714866d69f5cb16fd89ad0f09b96485742c1c03159fc10b0",
-            "shell",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1800004022.0,
-            null,
-            1800000422.0,
-            null
-          ],
-          [
-            10,
-            "H0270000000000000000000000000000",
-            1,
-            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "c9747fa60edecddc4f62e6ce7713c3633b670a46b2d7a7faf83ee9ce05d6833b",
-            "shell",
-            "https://app.lan/api/mcp-bridge",
-            1800000422.0,
-            1802592422.0,
-            null,
-            1800000422.0,
-            null
-          ],
-          [
-            11,
-            "H0380000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "07b2202b9fded1849ad2f0966300347bea448632175596ff49f2fec6526c14fd",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800004422.0,
-            1800008022.0,
-            null,
-            null,
-            1800004422.0
-          ],
-          [
-            12,
-            "H0380000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "4863983b5905add3c55eae26c147d7c7b9c6904143381560731b32dd66b0b2cf",
-            "fs,git",
-            "https://app.lan/api/mcp-bridge",
-            1800004422.0,
-            1802596422.0,
-            null,
-            null,
-            null
-          ],
-          [
-            13,
-            "H0440000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "54f721f759b0fa872801fa69e23f08f8c4bcf566bbd86902570b0c8f99fcab94",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800004422.0,
-            1800004722.0,
-            null,
-            1800004723.0,
-            null
-          ],
-          [
-            14,
-            "H0440000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "45217299612bafaa2f6c872249d528a874a2db59e8ae0815e896cc602e6c3708",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800004422.0,
-            1800090822.0,
-            1800004723.0,
-            null,
-            null
-          ],
-          [
-            15,
-            "H0440000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "access",
-            "816ef243d7dd3bf89b34f72b522845dff4f1b2db802a4f835d2ec3437108e9d9",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800004723.0,
-            1800005023.0,
-            null,
-            null,
-            null
-          ],
-          [
-            16,
-            "H0440000000000000000000000000000",
-            1,
-            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
-            "refresh",
-            "48c475b96aa6f389d6f202cd3e29362229ba1e9d7d40b9b3ede002473fb73f56",
-            "git",
-            "https://app.lan/api/mcp-bridge",
-            1800004723.0,
-            1800090822.0,
-            null,
-            null,
-            null
-          ]
-        ]
-      }
-    },
-    {
-      "erreur": {
-        "error": "invalid_client",
-        "description": "Document de client illisible.",
+        "description": "Client document not found.",
         "status": 400
       },
       "telechargements": [
@@ -24488,7 +23966,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Document de client incoh\u00e9rent.",
+        "description": "Client document unreadable.",
         "status": 400
       },
       "telechargements": [
@@ -25010,7 +24488,7 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Document de client incoh\u00e9rent.",
+        "description": "Client document inconsistent.",
         "status": 400
       },
       "telechargements": [
@@ -25532,7 +25010,529 @@
     {
       "erreur": {
         "error": "invalid_client",
-        "description": "Un client CIMD est public (m\u00e9thode none).",
+        "description": "Client document inconsistent.",
+        "status": 400
+      },
+      "telechargements": [
+        [
+          "https://cimd.example/client.json",
+          "93.184.216.34"
+        ]
+      ],
+      "etat": {
+        "oauth_clients": [
+          [
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "dcr",
+            "Public",
+            "",
+            "none",
+            "[\"http://127.0.0.1:9/cb\", \"https://d.example/r\"]",
+            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
+            1800000000.0,
+            null,
+            1800000422.0
+          ],
+          [
+            "elpis-U033uuuuuuuuuuuuuuuuuuuu",
+            "dcr",
+            "Client MCP",
+            "e8746ccdaf6bf7ba23053d200e54e5e269ba804aebcda7fbe3a431c9aba30669",
+            "client_secret_basic",
+            "[\"https://g.example/cb\"]",
+            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
+            1800004422.0,
+            null,
+            null
+          ],
+          [
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "dcr",
+            "Client MCP",
+            "37421dec97e7b91283232a01679348ff5d843c8c062f1a468241b40b157c3964",
+            "client_secret_basic",
+            "[\"https://h.example/cb\"]",
+            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
+            1800004422.0,
+            null,
+            1800004723.0
+          ]
+        ],
+        "oauth_codes": [],
+        "oauth_tokens": [
+          [
+            1,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "39097e399ac78782d41817e2227c19b30ed2639b7fb04cd1de7cfc84db689ade",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800000000.0,
+            1800003600.0,
+            null,
+            1800000422.0,
+            1800000301.0
+          ],
+          [
+            2,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "e904fe099a0820a3c83181284d715c2696cfa69820f2137abdfd2bb83b2f7a28",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800000000.0,
+            1802592000.0,
+            1800000422.0,
+            1800000422.0,
+            null
+          ],
+          [
+            5,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "ea589cf2fda124ac85fe2fc6b05e1d6e86542bfef069c727e001d29faf2619fa",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1800004022.0,
+            null,
+            1800000422.0,
+            1800000422.0
+          ],
+          [
+            6,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "c4753eca638a66dbe5f848fe13dff0af5228e983cecc1477b4991ade311fdb37",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1802592000.0,
+            1800000422.0,
+            1800000422.0,
+            null
+          ],
+          [
+            7,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "1376b5127fac241a093eee5d4ec92ca66149e992ef1a686c75e2f0e22d7e9215",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1800004022.0,
+            null,
+            1800000422.0,
+            null
+          ],
+          [
+            8,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "bb0f8d627014e168719c6236ead195ee4a26cf59a925e32f32cd1de2e9c2c3a4",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1802592000.0,
+            null,
+            1800000422.0,
+            null
+          ],
+          [
+            9,
+            "H0270000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "13363be091fce8ae714866d69f5cb16fd89ad0f09b96485742c1c03159fc10b0",
+            "shell",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1800004022.0,
+            null,
+            1800000422.0,
+            null
+          ],
+          [
+            10,
+            "H0270000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "c9747fa60edecddc4f62e6ce7713c3633b670a46b2d7a7faf83ee9ce05d6833b",
+            "shell",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1802592422.0,
+            null,
+            1800000422.0,
+            null
+          ],
+          [
+            11,
+            "H0380000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "07b2202b9fded1849ad2f0966300347bea448632175596ff49f2fec6526c14fd",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800004422.0,
+            1800008022.0,
+            null,
+            null,
+            1800004422.0
+          ],
+          [
+            12,
+            "H0380000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "4863983b5905add3c55eae26c147d7c7b9c6904143381560731b32dd66b0b2cf",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800004422.0,
+            1802596422.0,
+            null,
+            null,
+            null
+          ],
+          [
+            13,
+            "H0440000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "54f721f759b0fa872801fa69e23f08f8c4bcf566bbd86902570b0c8f99fcab94",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800004422.0,
+            1800004722.0,
+            null,
+            1800004723.0,
+            null
+          ],
+          [
+            14,
+            "H0440000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "45217299612bafaa2f6c872249d528a874a2db59e8ae0815e896cc602e6c3708",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800004422.0,
+            1800090822.0,
+            1800004723.0,
+            null,
+            null
+          ],
+          [
+            15,
+            "H0440000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "816ef243d7dd3bf89b34f72b522845dff4f1b2db802a4f835d2ec3437108e9d9",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800004723.0,
+            1800005023.0,
+            null,
+            null,
+            null
+          ],
+          [
+            16,
+            "H0440000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "48c475b96aa6f389d6f202cd3e29362229ba1e9d7d40b9b3ede002473fb73f56",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800004723.0,
+            1800090822.0,
+            null,
+            null,
+            null
+          ]
+        ]
+      }
+    },
+    {
+      "resultat": null,
+      "etat": {
+        "oauth_clients": [
+          [
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "dcr",
+            "Public",
+            "",
+            "none",
+            "[\"http://127.0.0.1:9/cb\", \"https://d.example/r\"]",
+            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
+            1800000000.0,
+            null,
+            1800000422.0
+          ],
+          [
+            "elpis-U033uuuuuuuuuuuuuuuuuuuu",
+            "dcr",
+            "Client MCP",
+            "e8746ccdaf6bf7ba23053d200e54e5e269ba804aebcda7fbe3a431c9aba30669",
+            "client_secret_basic",
+            "[\"https://g.example/cb\"]",
+            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
+            1800004422.0,
+            null,
+            null
+          ],
+          [
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "dcr",
+            "Client MCP",
+            "37421dec97e7b91283232a01679348ff5d843c8c062f1a468241b40b157c3964",
+            "client_secret_basic",
+            "[\"https://h.example/cb\"]",
+            "{\"grant_types\": [\"authorization_code\", \"refresh_token\"], \"client_uri\": \"\"}",
+            1800004422.0,
+            null,
+            1800004723.0
+          ]
+        ],
+        "oauth_codes": [],
+        "oauth_tokens": [
+          [
+            1,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "39097e399ac78782d41817e2227c19b30ed2639b7fb04cd1de7cfc84db689ade",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800000000.0,
+            1800003600.0,
+            null,
+            1800000422.0,
+            1800000301.0
+          ],
+          [
+            2,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "e904fe099a0820a3c83181284d715c2696cfa69820f2137abdfd2bb83b2f7a28",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800000000.0,
+            1802592000.0,
+            1800000422.0,
+            1800000422.0,
+            null
+          ],
+          [
+            5,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "ea589cf2fda124ac85fe2fc6b05e1d6e86542bfef069c727e001d29faf2619fa",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1800004022.0,
+            null,
+            1800000422.0,
+            1800000422.0
+          ],
+          [
+            6,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "c4753eca638a66dbe5f848fe13dff0af5228e983cecc1477b4991ade311fdb37",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1802592000.0,
+            1800000422.0,
+            1800000422.0,
+            null
+          ],
+          [
+            7,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "1376b5127fac241a093eee5d4ec92ca66149e992ef1a686c75e2f0e22d7e9215",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1800004022.0,
+            null,
+            1800000422.0,
+            null
+          ],
+          [
+            8,
+            "H0050000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "bb0f8d627014e168719c6236ead195ee4a26cf59a925e32f32cd1de2e9c2c3a4",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1802592000.0,
+            null,
+            1800000422.0,
+            null
+          ],
+          [
+            9,
+            "H0270000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "13363be091fce8ae714866d69f5cb16fd89ad0f09b96485742c1c03159fc10b0",
+            "shell",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1800004022.0,
+            null,
+            1800000422.0,
+            null
+          ],
+          [
+            10,
+            "H0270000000000000000000000000000",
+            1,
+            "elpis-U003uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "c9747fa60edecddc4f62e6ce7713c3633b670a46b2d7a7faf83ee9ce05d6833b",
+            "shell",
+            "https://app.lan/api/mcp-bridge",
+            1800000422.0,
+            1802592422.0,
+            null,
+            1800000422.0,
+            null
+          ],
+          [
+            11,
+            "H0380000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "07b2202b9fded1849ad2f0966300347bea448632175596ff49f2fec6526c14fd",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800004422.0,
+            1800008022.0,
+            null,
+            null,
+            1800004422.0
+          ],
+          [
+            12,
+            "H0380000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "4863983b5905add3c55eae26c147d7c7b9c6904143381560731b32dd66b0b2cf",
+            "fs,git",
+            "https://app.lan/api/mcp-bridge",
+            1800004422.0,
+            1802596422.0,
+            null,
+            null,
+            null
+          ],
+          [
+            13,
+            "H0440000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "54f721f759b0fa872801fa69e23f08f8c4bcf566bbd86902570b0c8f99fcab94",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800004422.0,
+            1800004722.0,
+            null,
+            1800004723.0,
+            null
+          ],
+          [
+            14,
+            "H0440000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "45217299612bafaa2f6c872249d528a874a2db59e8ae0815e896cc602e6c3708",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800004422.0,
+            1800090822.0,
+            1800004723.0,
+            null,
+            null
+          ],
+          [
+            15,
+            "H0440000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "access",
+            "816ef243d7dd3bf89b34f72b522845dff4f1b2db802a4f835d2ec3437108e9d9",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800004723.0,
+            1800005023.0,
+            null,
+            null,
+            null
+          ],
+          [
+            16,
+            "H0440000000000000000000000000000",
+            1,
+            "elpis-U035uuuuuuuuuuuuuuuuuuuu",
+            "refresh",
+            "48c475b96aa6f389d6f202cd3e29362229ba1e9d7d40b9b3ede002473fb73f56",
+            "git",
+            "https://app.lan/api/mcp-bridge",
+            1800004723.0,
+            1800090822.0,
+            null,
+            null,
+            null
+          ]
+        ]
+      }
+    },
+    {
+      "erreur": {
+        "error": "invalid_client",
+        "description": "A CIMD client is public (method none).",
         "status": 400
       },
       "telechargements": [
@@ -26054,7 +26054,7 @@
     {
       "erreur": {
         "error": "invalid_redirect_uri",
-        "description": "Redirections permises : http://127.0.0.1, http://localhost ou https://.",
+        "description": "Allowed redirections: http://127.0.0.1, http://localhost or https://.",
         "status": 400
       },
       "telechargements": [

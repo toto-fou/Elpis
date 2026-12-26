@@ -192,7 +192,7 @@ function ecartsSchema(schema: Schema, v: unknown, chemin = "$"): string[] {
   if (schema.anyOf)
     return schema.anyOf.some((s) => !ecartsSchema(s, v, chemin).length)
       ? []
-      : [`${chemin} : ${JSON.stringify(v)} hors de anyOf`];
+      : [`${chemin} : ${JSON.stringify(v)} outside anyOf`];
   if ("const" in schema && v !== schema.const) return [`${chemin} ≠ ${JSON.stringify(schema.const)}`];
   const types: Record<string, boolean> = {
     null: v === null,

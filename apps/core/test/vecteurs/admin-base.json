@@ -1122,7 +1122,7 @@
    }
   },
   {
-   "erreur": "entier attendu : 5.5"
+   "erreur": "integer expected: 5.5"
   },
   {
    "ok": {
@@ -1130,10 +1130,10 @@
    }
   },
   {
-   "erreur": "entier attendu : null"
+   "erreur": "integer expected: null"
   },
   {
-   "erreur": "entier attendu : null"
+   "erreur": "integer expected: null"
   },
   {
    "ok": {
@@ -1161,10 +1161,10 @@
    }
   },
   {
-   "erreur": "entier attendu : \"7_0\""
+   "erreur": "integer expected: \"7_0\""
   },
   {
-   "erreur": "entier attendu : \"٧\""
+   "erreur": "integer expected: \"٧\""
   },
   {
    "ok": {
@@ -1172,7 +1172,7 @@
    }
   },
   {
-   "erreur": "entier attendu : \"7.5\""
+   "erreur": "integer expected: \"7.5\""
   },
   {
    "ok": {
@@ -1180,10 +1180,10 @@
    }
   },
   {
-   "erreur": "entier attendu : \"oui\""
+   "erreur": "integer expected: \"oui\""
   },
   {
-   "erreur": "entier attendu : \"\""
+   "erreur": "integer expected: \"\""
   },
   {
    "ok": {
@@ -1191,13 +1191,13 @@
    }
   },
   {
-   "erreur": "entier attendu : \"nan\""
+   "erreur": "integer expected: \"nan\""
   },
   {
-   "erreur": "entier attendu : \"-inf\""
+   "erreur": "integer expected: \"-inf\""
   },
   {
-   "erreur": "entier attendu : \"7\""
+   "erreur": "integer expected: \"7\""
   },
   {
    "ok": null
@@ -1233,22 +1233,22 @@
    }
   },
   {
-   "erreur": "réel attendu : \"abc\""
+   "erreur": "decimal number expected: \"abc\""
   },
   {
-   "erreur": "réel attendu : \"1_5.2_5\""
+   "erreur": "decimal number expected: \"1_5.2_5\""
   },
   {
-   "erreur": "réel attendu : \"Infinity\""
+   "erreur": "decimal number expected: \"Infinity\""
   },
   {
-   "erreur": "réel attendu : \"nan\""
+   "erreur": "decimal number expected: \"nan\""
   },
   {
-   "erreur": "réel attendu : \"true\""
+   "erreur": "decimal number expected: \"true\""
   },
   {
-   "erreur": "réel attendu : \"1.5\""
+   "erreur": "decimal number expected: \"1.5\""
   },
   {
    "ok": null
@@ -1437,7 +1437,7 @@
   },
   {
    "erreur": "RangeError",
-   "message": "chemin SQLite manquant (sqlite:/chemin/app.db)"
+   "message": "SQLite path missing (sqlite:/path/app.db)"
   },
   {
    "ok": {
@@ -1575,23 +1575,23 @@
   },
   {
    "erreur": "RangeError",
-   "message": "cible illisible : \"postgres://u@h/\" (attendu sqlite:/… ou postgres://…)"
+   "message": "unreadable target: \"postgres://u@h/\" (expected sqlite:/… or postgres://…)"
   },
   {
    "erreur": "RangeError",
-   "message": "cible illisible : \"postgres:///b\" (attendu sqlite:/… ou postgres://…)"
+   "message": "unreadable target: \"postgres:///b\" (expected sqlite:/… or postgres://…)"
   },
   {
    "erreur": "RangeError",
-   "message": "cible illisible : \"mysql://u@h/b\" (attendu sqlite:/… ou postgres://…)"
+   "message": "unreadable target: \"mysql://u@h/b\" (expected sqlite:/… or postgres://…)"
   },
   {
    "erreur": "RangeError",
-   "message": "cible illisible : \"\" (attendu sqlite:/… ou postgres://…)"
+   "message": "unreadable target: \"\" (expected sqlite:/… or postgres://…)"
   },
   {
    "erreur": "RangeError",
-   "message": "cible illisible : \"\" (attendu sqlite:/… ou postgres://…)"
+   "message": "unreadable target: \"\" (expected sqlite:/… or postgres://…)"
   },
   {
    "ok": {
@@ -1853,7 +1853,7 @@
   },
   {
    "statut": 400,
-   "detail": "Hôte, base et utilisateur requis"
+   "detail": "Host, database and user required"
   },
   {
    "refuse": [
@@ -3052,7 +3052,8 @@
     "0029_vault_mcp",
     "0030_git_account_scope",
     "0031_remove_remote_code",
-    "0032_connexion_entreprise"
+    "0032_connexion_entreprise",
+    "0033_untitled_chats"
    ],
    "_fts": [
     "Un café noir"
@@ -3061,11 +3062,11 @@
   },
   "non_vide": {
    "erreur": "TransferError",
-   "message": "cible non vide (50 tables) : le transfert exige une base vierge"
+   "message": "target not empty (50 tables): the transfer requires an empty database"
   },
   "identiques": {
    "erreur": "TransferError",
-   "message": "source et cible identiques"
+   "message": "source and target are identical"
   },
   "partielle_check": {
    "ok": true,
@@ -3956,7 +3957,8 @@
     "0029_vault_mcp",
     "0030_git_account_scope",
     "0031_remove_remote_code",
-    "0032_connexion_entreprise"
+    "0032_connexion_entreprise",
+    "0033_untitled_chats"
    ],
    "_fts": [
     "Un café noir"
@@ -3965,7 +3967,7 @@
   },
   "source_pas_a_jour": {
    "erreur": "TransferError",
-   "message": "source pas à jour (migrations non appliquées : 0001_rename_toolbox_to_mcp, 0002_remove_dead_blocks, 0003_drop_agentic_tables, 0004_drop_agents_routines_tables, 0005_notifications_table) — démarrer l'application une fois"
+   "message": "source out of date (migrations not applied: 0001_rename_toolbox_to_mcp, 0002_remove_dead_blocks, 0003_drop_agentic_tables, 0004_drop_agents_routines_tables, 0005_notifications_table) — start the application once"
   }
  },
  "bascule": [
@@ -4326,8 +4328,8 @@
      "generation": 0,
      "version": "<version>",
      "size_bytes": "<taille>",
-     "migrations": 32,
-     "last_migration": "0032_connexion_entreprise",
+     "migrations": 33,
+     "last_migration": "0033_untitled_chats",
      "pending_migrations": [],
      "pool": null
     },
@@ -4366,7 +4368,7 @@
   {
    "statut": 400,
    "corps": {
-    "detail": "Corps JSON invalide."
+    "detail": "Invalid JSON body."
    },
    "config": "{}",
    "mots": {
@@ -4383,7 +4385,7 @@
       "loc": [
        "body"
       ],
-      "msg": "type invalide (objet attendu)",
+      "msg": "invalid type (object expected)",
       "input": null
      }
     ]
@@ -4404,7 +4406,7 @@
        "body",
        "backend"
       ],
-      "msg": "valeur non permise",
+      "msg": "value not allowed",
       "input": null
      },
      {
@@ -4413,7 +4415,7 @@
        "body",
        "host"
       ],
-      "msg": "champ requis",
+      "msg": "field required",
       "input": null
      },
      {
@@ -4422,7 +4424,7 @@
        "body",
        "name"
       ],
-      "msg": "champ requis",
+      "msg": "field required",
       "input": null
      },
      {
@@ -4431,7 +4433,7 @@
        "body",
        "user"
       ],
-      "msg": "champ requis",
+      "msg": "field required",
       "input": null
      }
     ]
@@ -4464,7 +4466,7 @@
        "body",
        "port"
       ],
-      "msg": "type invalide (nombre attendu)",
+      "msg": "invalid type (number expected)",
       "input": null
      }
     ]
@@ -4505,8 +4507,8 @@
      "generation": 0,
      "version": "<version>",
      "size_bytes": "<taille>",
-     "migrations": 32,
-     "last_migration": "0032_connexion_entreprise",
+     "migrations": 33,
+     "last_migration": "0033_untitled_chats",
      "pending_migrations": [],
      "pool": null
     },
@@ -4577,7 +4579,7 @@
        "body",
        "host"
       ],
-      "msg": "champ requis",
+      "msg": "field required",
       "input": null
      },
      {
@@ -4586,7 +4588,7 @@
        "body",
        "name"
       ],
-      "msg": "champ requis",
+      "msg": "field required",
       "input": null
      },
      {
@@ -4595,7 +4597,7 @@
        "body",
        "user"
       ],
-      "msg": "champ requis",
+      "msg": "field required",
       "input": null
      }
     ]
@@ -4609,7 +4611,7 @@
   {
    "statut": 409,
    "corps": {
-    "detail": "Moteur imposé par APP_DB_BACKEND : retirer la variable d'abord"
+    "detail": "Engine forced by APP_DB_BACKEND: remove the variable first"
    },
    "config": "{\n  \"database\": {\n    \"pending\": {\n      \"backend\": \"postgres\",\n      \"host\": \"h2\",\n      \"port\": 5432,\n      \"name\": \"b\",\n      \"user\": \"u\",\n      \"tls\": \"off\"\n    }\n  }\n}\n",
    "mots": {
@@ -4627,7 +4629,7 @@
        "body",
        "backend"
       ],
-      "msg": "valeur non permise",
+      "msg": "value not allowed",
       "input": null
      },
      {
@@ -4636,7 +4638,7 @@
        "body",
        "host"
       ],
-      "msg": "champ requis",
+      "msg": "field required",
       "input": null
      },
      {
@@ -4645,7 +4647,7 @@
        "body",
        "name"
       ],
-      "msg": "champ requis",
+      "msg": "field required",
       "input": null
      },
      {
@@ -4654,7 +4656,7 @@
        "body",
        "user"
       ],
-      "msg": "champ requis",
+      "msg": "field required",
       "input": null
      }
     ]
@@ -4668,7 +4670,7 @@
   {
    "statut": 409,
    "corps": {
-    "detail": "Déjà sur SQLite"
+    "detail": "Already on SQLite"
    },
    "config": "{\n  \"database\": {\n    \"pending\": {\n      \"backend\": \"postgres\",\n      \"host\": \"h2\",\n      \"port\": 5432,\n      \"name\": \"b\",\n      \"user\": \"u\",\n      \"tls\": \"off\"\n    }\n  }\n}\n",
    "mots": {
@@ -4695,7 +4697,8 @@
    "corps": {
     "state": "error",
     "kind": "migrate",
-    "step": "transfert",
+    "step": "transfer",
+    "subject": null,
     "progress": null,
     "report": null,
     "error": "<erreur>",
@@ -4719,8 +4722,8 @@
      "generation": 0,
      "version": "<version>",
      "size_bytes": "<taille>",
-     "migrations": 32,
-     "last_migration": "0032_connexion_entreprise",
+     "migrations": 33,
+     "last_migration": "0033_untitled_chats",
      "pending_migrations": [],
      "pool": null
     },
@@ -4738,7 +4741,8 @@
     "job": {
      "state": "error",
      "kind": "migrate",
-     "step": "transfert",
+     "step": "transfer",
+     "subject": null,
      "progress": null,
      "report": null,
      "error": "<erreur>",

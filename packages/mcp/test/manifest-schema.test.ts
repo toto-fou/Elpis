@@ -71,7 +71,7 @@ describe("what the file may hold: refused items, tolerated problems", () => {
       {
         errors: [],
         warnings: [
-          "ok : entry skipped — ok/url : Invalid input: expected string, received number; ok/enabled : Invalid input: expected boolean, received string",
+          "ok: entry skipped — ok/url: Invalid input: expected string, received number; ok/enabled: Invalid input: expected boolean, received string",
         ],
         servers: [],
       },
@@ -87,9 +87,9 @@ describe("what the file may hold: refused items, tolerated problems", () => {
       {
         errors: [],
         warnings: [
-          "mcpServers/nom invalide ! : name outside the published pattern",
-          'x/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")',
-          "x/x-elpis : unknown key ignored (extra, zzz)",
+          "mcpServers/nom invalide !: name outside the published pattern",
+          'x/x-elpis/role: ignored (Invalid option: expected one of "toolhost"|"app"|"external")',
+          "x/x-elpis: unknown key ignored (extra, zzz)",
         ],
         servers: ["nom invalide !", "x"],
       },
@@ -97,7 +97,7 @@ describe("what the file may hold: refused items, tolerated problems", () => {
     [
       "an unreadable fallback is left out whole",
       { mcpServers: { x: { url: "u", "x-elpis": { fallback: { command: "c", args: [true] } } } } },
-      { errors: [], warnings: ["x/x-elpis/fallback : ignored (Invalid input)"], servers: ["x"] },
+      { errors: [], warnings: ["x/x-elpis/fallback: ignored (Invalid input)"], servers: ["x"] },
     ],
     [
       "serve problems drop the leaf",
@@ -108,8 +108,8 @@ describe("what the file may hold: refused items, tolerated problems", () => {
       {
         errors: [],
         warnings: [
-          "toolHosts/m/serve/port : ignored (Too big: expected number to be <=65535)",
-          'toolHosts/m/serve/transports/1 : ignored (Invalid option: expected one of "http"|"streamable-http"|"sse")',
+          "toolHosts/m/serve/port: ignored (Too big: expected number to be <=65535)",
+          'toolHosts/m/serve/transports/1: ignored (Invalid option: expected one of "http"|"streamable-http"|"sse")',
         ],
         servers: ["x"],
       },
@@ -120,8 +120,8 @@ describe("what the file may hold: refused items, tolerated problems", () => {
       {
         errors: [],
         warnings: [
-          'placement/strategy : ignored (Invalid option: expected one of "single"|"by_user"|"by_family")',
-          "version : whole number written as text, read as a number",
+          'placement/strategy: ignored (Invalid option: expected one of "single"|"by_user"|"by_family")',
+          "version: whole number written as text, read as a number",
         ],
         servers: ["x"],
       },
@@ -129,13 +129,13 @@ describe("what the file may hold: refused items, tolerated problems", () => {
     [
       "a root key that is not an object",
       { mcpServers: [] },
-      { errors: ["mcpServers doit être un objet nom → serveur"], warnings: [], servers: [] },
+      { errors: ["mcpServers must be an object name → server"], warnings: [], servers: [] },
     ],
     [
       "both root keys",
       { mcpServers: {}, servers: {} },
       {
-        errors: ["(racine) : mcpServers and servers are both present, servers is ignored"],
+        errors: ["(root): mcpServers and servers are both present, servers is ignored"],
         warnings: [],
         servers: [],
       },
@@ -146,7 +146,7 @@ describe("what the file may hold: refused items, tolerated problems", () => {
       const m = load(manifest);
       expect({
         errors: m.errors,
-        warnings: m.warnings.filter((w) => !w.startsWith("aucune entrée role=toolhost")),
+        warnings: m.warnings.filter((w) => !w.startsWith("no role=toolhost entry")),
         servers: [...m.servers.keys()],
       }).toEqual(expected);
     });
@@ -242,8 +242,8 @@ describe("command line words", () => {
       env: { A: "1.25" },
     });
     expect(warnings).toEqual([
-      "n/args/1 : decimal number read as its text",
-      "n/env/A : decimal number read as its text",
+      "n/args/1: decimal number read as its text",
+      "n/env/A: decimal number read as its text",
     ]);
   });
 
@@ -302,7 +302,7 @@ describe("hosts: resolution and tombstones", () => {
       placement: { host: 5 },
     });
     expect(m.host()).toEqual({ url: "http://five" });
-    expect(m.warnings).toContain("placement/host : whole number read as its digits");
+    expect(m.warnings).toContain("placement/host: whole number read as its digits");
   });
 
   it("serve transports are read in lower case and under their known spelling", () => {
@@ -325,7 +325,7 @@ describe("hosts: resolution and tombstones", () => {
       own[" a "],
     );
     expect(m.warnings).toContain(
-      'placement/host : "zzz" is not declared in toolHosts or sandboxHosts, no other host takes its place',
+      'placement/host: "zzz" is not declared in toolHosts or sandboxHosts, no other host takes its place',
     );
   });
 

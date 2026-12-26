@@ -807,15 +807,15 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 200,
@@ -823,11 +823,11 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"before\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"before\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"before\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"before\"],\"msg\":\"invalid type (integer expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 200,
@@ -843,7 +843,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"query\",\"before\"],\"msg\":\"hors bornes\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"query\",\"before\"],\"msg\":\"out of bounds\",\"input\":null}]}"
   },
   {
    "statut": 200,
@@ -859,7 +859,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"notif_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"notif_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 200,
@@ -903,7 +903,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"notif_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"notif_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
   },
   {
    "statut": 200,

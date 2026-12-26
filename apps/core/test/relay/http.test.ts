@@ -77,7 +77,7 @@ function ouvrir(url: string, chemin: string, entetes: Record<string, string>): P
   });
 }
 
-const CORPS_400 = '{"detail":"chemin refusé"}';
+const CORPS_400 = '{"detail":"Path refused."}';
 
 let banc: Banc;
 let hote: FauxToolhost;
@@ -234,7 +234,7 @@ describe("relais HTTP : refus au format FastAPI", () => {
       entetes: { cookie, origin: "http://evil.example", "sec-fetch-site": "cross-site" },
     });
     expect(r.statut).toBe(403);
-    expect(JSON.parse(r.corps.toString())).toEqual({ detail: "Requête cross-site refusée." });
+    expect(JSON.parse(r.corps.toString())).toEqual({ detail: "Cross-site request refused." });
     expect(hote.requetes).toHaveLength(0);
   });
 
@@ -243,21 +243,18 @@ describe("relais HTTP : refus au format FastAPI", () => {
     let r = await brut(banc.url, "/api/sandbox/tree", { entetes: { cookie } });
     expect([r.statut, JSON.parse(r.corps.toString())]).toEqual([
       503,
-      { detail: "aucun hôte d'outils déclaré : mcp.json › sandboxHosts" },
+      { detail: "No tool host declared: mcp.json › sandboxHosts" },
     ]);
     banc.manifeste({ main: { url: hote.url, relay: true } });
     r = await brut(banc.url, "/api/sandbox/tree", { entetes: { cookie } });
-    expect([r.statut, r.corps.toString()]).toEqual([
-      503,
-      '{"detail":"hôte d\'outils sans jeton de service"}',
-    ]);
+    expect([r.statut, r.corps.toString()]).toEqual([503, '{"detail":"Tool host without a service token."}']);
     banc.manifeste({ main: { url: "http://127.0.0.1:1", token: JETON } });
     r = await brut(banc.url, "/api/sandbox/tree", { entetes: { cookie } });
     expect(r.statut).toBe(502);
     expect(JSON.parse(r.corps.toString())).toEqual({
-      detail: "L'hôte d'outils ne répond pas. Vérifiez qu'il tourne et que mcp.json pointe dessus.",
+      detail: "The tool host is not responding. Check that it is running and that mcp.json points to it.",
     });
-    expect(lignes.some((l) => l.includes("[sandbox-relay] hôte main injoignable"))).toBe(true);
+    expect(lignes.some((l) => l.includes("[sandbox-relay] host main unreachable"))).toBe(true);
   });
 
   it("CORS de l'app (cors_origins) : jamais sur les chemins relayés, préflight laissé au relais", async () => {
@@ -513,7 +510,7 @@ describe("relais HTTP : corps et réponses en flux", () => {
     res.on("error", () => undefined);
     await new Promise((fin) => res.on("close", fin));
     expect([res.statusCode, Buffer.concat(recu).toString(), res.complete]).toEqual([200, "debut", false]);
-    await attendreQue(() => lignes.some((l) => l.includes("flux amont interrompu")));
+    await attendreQue(() => lignes.some((l) => l.includes("upstream stream interrupted")));
   });
 
   it("navigateur parti pendant les lectures en base : rien ne part vers l'hôte", async () => {
@@ -666,13 +663,13 @@ describe("relais HTTP : aperçus et placement", () => {
         const x = await brut(banc.url, `/api/sandbox/pv/${faux}/a.css`, { entetes: { cookie } });
         expect([x.statut, x.corps.toString()], faux).toEqual([
           403,
-          '{"detail":"Aperçu expiré : rechargez-le"}',
+          '{"detail":"Preview expired: reload it"}',
         ]);
       }
       const nonAscii = await brut(banc.url, `/api/sandbox/pv/${jeton.slice(0, -1)}%C3%A9/a`);
       expect([nonAscii.statut, nonAscii.corps.toString()]).toEqual([
         403,
-        '{"detail":"Aperçu expiré : rechargez-le"}',
+        '{"detail":"Preview expired: reload it"}',
       ]);
       expect(hote.requetes).toHaveLength(3);
     } finally {
@@ -900,7 +897,7 @@ describe("relais HTTP : choix du bac à sable enregistré par main", () => {
     reponseHote = { statut: 200, corps: { ok: true, mode: "docker", network_profile_id: "bridge" } };
     await poster("/api/sandbox/me", chef);
     expect(await reglages(3)).toEqual({ forced_network_profile_id: "lan", network_profile_id: "bridge" });
-    expect(lignes.some((l) => l.includes('profil "bridge" de l\'hôte non enregistré (uid=3)'))).toBe(true);
+    expect(lignes.some((l) => l.includes('host network profile "bridge" not saved (uid=3)'))).toBe(true);
     await banc.base.base.run("UPDATE users SET settings_json = ? WHERE id = 3", [
       '{"forced_network_profile_id": "disparu", "network_profile_id": "lan"}',
     ]);
@@ -1026,9 +1023,9 @@ describe("relais HTTP : choix du bac à sable enregistré par main", () => {
     const r = await poster("/api/sandbox/me");
     expect([r.statut, JSON.parse(r.corps.toString())]).toEqual([
       502,
-      { detail: "L'hôte d'outils n'a pas fini de répondre." },
+      { detail: "The tool host did not finish responding." },
     ]);
     expect(await reglages(1)).toEqual({ network_profile_id: "bridge" });
-    expect(lignes.some((l) => l.includes("réponse amont interrompue"))).toBe(true);
+    expect(lignes.some((l) => l.includes("upstream response interrupted"))).toBe(true);
   });
 });

@@ -217,12 +217,12 @@ describe("account", () => {
 describe("notifications", () => {
   const failed = {
     id: "n2",
-    kind: "routine_error",
+    kind: "routine_failed",
     title: "Veille en échec",
     body: "Hors ligne",
     read_at: null,
   };
-  const done = { id: "n1", kind: "routine_ok", title: "Veille terminée", read_at: 1 };
+  const done = { id: "n1", kind: "routine_done", title: "Veille terminée", read_at: 1 };
 
   it("rows of the sidebar: the new ones said unread, two buttons each; all read, all cleared, older ones", async () => {
     const { all, set } = open({
@@ -231,6 +231,8 @@ describe("notifications", () => {
       notifHasMore: true,
       isNotifNew: (n: { id: string }) => n.id === failed.id,
       notifIcon: () => "ph-check-circle",
+      notifTitle: (n: { title: string }) => n.title,
+      notifBody: (n: { body?: string }) => n.body ?? "",
       notifTimeAgo: () => "1 h",
     });
     expect(texts(all(".elpis-notif-pop .elpis-rail-notif > span"))).toEqual([

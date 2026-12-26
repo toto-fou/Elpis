@@ -44,25 +44,25 @@ describe("parseParams", () => {
 
   it("applies the bounds of numbers and of text length", async () => {
     expect(await get(app, "/items/3?hours=0&q=abcdef", true)).toBe(
-      '422 too_small@query.hours "hors bornes" too_big@query.q "hors bornes"',
+      '422 too_small@query.hours "out of bounds" too_big@query.q "out of bounds"',
     );
-    expect(await get(app, "/items/3?hours=721", true)).toBe('422 too_big@query.hours "hors bornes"');
+    expect(await get(app, "/items/3?hours=721", true)).toBe('422 too_big@query.hours "out of bounds"');
   });
 
   it("lists path and query failures in one 422, path first", async () => {
     expect(await get(app, "/items/0?hours=x&fresh=maybe&before=inf", true)).toBe(
       "422 " +
         [
-          'too_small@path.id "hors bornes"',
-          'invalid_type@query.hours "type invalide (entier attendu)"',
-          'invalid_type@query.fresh "type invalide (booléen attendu)"',
-          'invalid_type@query.before "type invalide (nombre attendu)"',
+          'too_small@path.id "out of bounds"',
+          'invalid_type@query.hours "invalid type (integer expected)"',
+          'invalid_type@query.fresh "invalid type (boolean expected)"',
+          'invalid_type@query.before "invalid type (number expected)"',
         ].join(" "),
     );
   });
 
   it("reads -0 as 0 and an integer with leading zeros as its value", async () => {
-    expect(await get(app, "/items/007?hours=-0", true)).toBe('422 too_small@query.hours "hors bornes"');
+    expect(await get(app, "/items/007?hours=-0", true)).toBe('422 too_small@query.hours "out of bounds"');
     expect(await get(app, "/items/007?before=-0")).toBe(
       '200 {"path":{"id":7},"query":{"hours":24,"q":"","fresh":false,"before":0},"minusZero":false}',
     );

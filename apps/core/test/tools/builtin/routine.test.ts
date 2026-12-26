@@ -105,7 +105,7 @@ describe("routine_save", () => {
     expect(ligne.mcp_snapshot).toEqual([
       {
         type: "stdio",
-        name: "Outils Locaux",
+        name: "Local tools",
         command: BUILTIN_SENTINEL,
         filter_categories: ["browser", "fs"],
       },

@@ -998,7 +998,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Corps JSON invalide."
+     "detail": "Invalid JSON body."
     },
     "texte": null
    },
@@ -1018,7 +1018,7 @@
        "loc": [
         "body"
        ],
-       "msg": "type invalide (objet attendu)",
+       "msg": "invalid type (object expected)",
        "input": null
       }
      ]
@@ -1041,7 +1041,7 @@
        "loc": [
         "body"
        ],
-       "msg": "type invalide (objet attendu)",
+       "msg": "invalid type (object expected)",
        "input": null
       }
      ]
@@ -1065,7 +1065,7 @@
         "body",
         "enabled"
        ],
-       "msg": "type invalide (objet attendu)",
+       "msg": "invalid type (object expected)",
        "input": null
       }
      ]
@@ -1082,7 +1082,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Skin par défaut inconnu."
+     "detail": "Unknown default skin."
     },
     "texte": null
    },
@@ -1096,7 +1096,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Skin inconnu : inconnu."
+     "detail": "Unknown skin: inconnu."
     },
     "texte": null
    },
@@ -1110,7 +1110,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Skin par défaut inconnu."
+     "detail": "Unknown default skin."
     },
     "texte": null
    },
@@ -1132,7 +1132,7 @@
         "enabled",
         "elpis"
        ],
-       "msg": "type invalide (booléen attendu)",
+       "msg": "invalid type (boolean expected)",
        "input": null
       }
      ]
@@ -1156,7 +1156,7 @@
         "body",
         "file"
        ],
-       "msg": "champ requis",
+       "msg": "field required",
        "input": null
       }
      ]
@@ -1180,7 +1180,7 @@
         "body",
         "file"
        ],
-       "msg": "champ requis",
+       "msg": "field required",
        "input": null
       },
       {
@@ -1189,7 +1189,7 @@
         "body",
         "overwrite"
        ],
-       "msg": "type invalide (booléen attendu)",
+       "msg": "invalid type (boolean expected)",
        "input": null
       }
      ]
@@ -1213,7 +1213,7 @@
         "body",
         "overwrite"
        ],
-       "msg": "type invalide (booléen attendu)",
+       "msg": "invalid type (boolean expected)",
        "input": null
       }
      ]
@@ -1237,7 +1237,7 @@
         "body",
         "file"
        ],
-       "msg": "type invalide (objet attendu)",
+       "msg": "invalid type (object expected)",
        "input": null
       }
      ]
@@ -1254,7 +1254,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Ce fichier n'est pas une archive .zip."
+     "detail": "This file is not a .zip archive."
     },
     "texte": null
    },
@@ -1268,7 +1268,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Fichier vide."
+     "detail": "Empty file."
     },
     "texte": null
    },
@@ -1354,7 +1354,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Un skin « brume » existe déjà."
+     "detail": "A skin \"brume\" already exists."
     },
     "texte": null
    },
@@ -1557,7 +1557,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Corps JSON invalide."
+     "detail": "Invalid JSON body."
     },
     "texte": null
    },
@@ -1704,7 +1704,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Un skin « neige » existe déjà."
+     "detail": "A skin \"neige\" already exists."
     },
     "texte": null
    },
@@ -1866,7 +1866,7 @@
         "body",
         "tokens"
        ],
-       "msg": "champ requis",
+       "msg": "field required",
        "input": null
       }
      ]
@@ -1906,7 +1906,7 @@
        "loc": [
         "body"
        ],
-       "msg": "type invalide (objet attendu)",
+       "msg": "invalid type (object expected)",
        "input": null
       }
      ]
@@ -2046,7 +2046,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Skin importé inconnu."
+     "detail": "Unknown imported skin."
     },
     "texte": null
    },
@@ -2077,7 +2077,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Skin importé inconnu."
+     "detail": "Unknown imported skin."
     },
     "texte": null
    },
@@ -2108,7 +2108,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Skin importé inconnu."
+     "detail": "Unknown imported skin."
     },
     "texte": null
    },
@@ -2248,7 +2248,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Skin inconnu."
+     "detail": "Unknown skin."
     },
     "texte": null
    },
@@ -2378,7 +2378,7 @@
    },
    "corps": {
     "json": {
-     "detail": "C'est le skin par défaut : choisissez-en un autre d'abord."
+     "detail": "This is the default skin: choose another one first."
     },
     "texte": null
    },
@@ -2409,7 +2409,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Un skin intégré ne se supprime pas : désactivez-le."
+     "detail": "A built-in skin cannot be deleted: turn it off."
     },
     "texte": null
    },
@@ -2440,7 +2440,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Skin inconnu."
+     "detail": "Unknown skin."
     },
     "texte": null
    },
@@ -2858,7 +2858,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Skin importé inconnu."
+     "detail": "Unknown imported skin."
     },
     "texte": null
    },
@@ -2897,7 +2897,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Skin inconnu."
+     "detail": "Unknown skin."
     },
     "texte": null
    },
@@ -3668,7 +3668,7 @@
         "query",
         "hours"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -3690,7 +3690,7 @@
         "query",
         "hours"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -3818,7 +3818,7 @@
         "query",
         "hours"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -3840,7 +3840,7 @@
         "query",
         "hours"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -3862,7 +3862,7 @@
         "query",
         "hours"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -3884,7 +3884,7 @@
         "query",
         "hours"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -3906,7 +3906,7 @@
         "query",
         "hours"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -4177,7 +4177,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Genre d'exécution inconnu"
+     "detail": "Unknown run kind"
     },
     "texte": null
    }
@@ -4189,7 +4189,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Genre d'exécution inconnu"
+     "detail": "Unknown run kind"
     },
     "texte": null
    }
@@ -4473,7 +4473,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Statut inconnu"
+     "detail": "Unknown status"
     },
     "texte": null
    }
@@ -4485,7 +4485,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Statut inconnu"
+     "detail": "Unknown status"
     },
     "texte": null
    }
@@ -4527,7 +4527,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Statut inconnu"
+     "detail": "Unknown status"
     },
     "texte": null
    }
@@ -4662,7 +4662,7 @@
         "query",
         "user_id"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -4684,7 +4684,7 @@
         "query",
         "user_id"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -5066,7 +5066,7 @@
         "query",
         "limit"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -5360,7 +5360,7 @@
         "query",
         "hours"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       },
       {
@@ -5369,7 +5369,7 @@
         "query",
         "limit"
        ],
-       "msg": "type invalide (entier attendu)",
+       "msg": "invalid type (integer expected)",
        "input": null
       }
      ]
@@ -5420,7 +5420,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5432,7 +5432,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5444,7 +5444,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5456,7 +5456,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5468,7 +5468,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5480,7 +5480,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5492,7 +5492,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5504,7 +5504,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5516,7 +5516,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5528,7 +5528,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5540,7 +5540,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5552,7 +5552,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5564,7 +5564,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }
@@ -5576,7 +5576,7 @@
    },
    "corps": {
     "json": {
-     "detail": "Exécution introuvable"
+     "detail": "Run not found"
     },
     "texte": null
    }

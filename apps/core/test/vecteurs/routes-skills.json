@@ -721,7 +721,7 @@
     {
       "statut": 400,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"scope doit \u00eatre user, learned ou global\"}"
+      "corps": "{\"detail\":\"scope must be user, learned or global\"}"
     },
     {
       "statut": 200,
@@ -736,7 +736,7 @@
     {
       "statut": 404,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"Skill introuvable : inconnu\"}"
+      "corps": "{\"detail\":\"Skill not found: inconnu\"}"
     },
     {
       "statut": 200,
@@ -751,7 +751,7 @@
     {
       "statut": 400,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"scope doit \u00eatre user, learned ou global\"}"
+      "corps": "{\"detail\":\"scope must be user, learned or global\"}"
     },
     {
       "statut": 200,
@@ -771,7 +771,7 @@
     {
       "statut": 400,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"chemin invalide\"}"
+      "corps": "{\"detail\":\"invalid path\"}"
     },
     {
       "statut": 200,
@@ -786,17 +786,17 @@
     {
       "statut": 404,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"fichier introuvable : absent.txt\"}"
+      "corps": "{\"detail\":\"file not found: absent.txt\"}"
     },
     {
       "statut": 400,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"chemin invalide\"}"
+      "corps": "{\"detail\":\"invalid path\"}"
     },
     {
       "statut": 404,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"fichier introuvable : scripts\"}"
+      "corps": "{\"detail\":\"file not found: scripts\"}"
     },
     {
       "statut": 200,
@@ -806,7 +806,7 @@
     {
       "statut": 400,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"chemin hors du skill\"}"
+      "corps": "{\"detail\":\"path outside the skill\"}"
     },
     {
       "statut": 200,
@@ -821,22 +821,22 @@
     {
       "statut": 404,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"fichier introuvable\"}"
+      "corps": "{\"detail\":\"file not found\"}"
     },
     {
       "statut": 422,
       "miroir_bob": [],
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"id\"],\"msg\":\"champ requis\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"id\"],\"msg\":\"field required\",\"input\":null}]}"
     },
     {
       "statut": 404,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"skill introuvable : inconnu\"}"
+      "corps": "{\"detail\":\"skill not found: inconnu\"}"
     },
     {
       "statut": 400,
       "miroir_bob": [],
-      "corps": "{\"detail\":\"scope doit \u00eatre user, learned ou global\"}"
+      "corps": "{\"detail\":\"scope must be user, learned or global\"}"
     },
     {
       "statut": 200,
@@ -888,7 +888,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "{\"detail\":\"un skill 'mon-skill' existe d\u00e9j\u00e0 (user) \u2014 utilise PUT pour le mettre \u00e0 jour\"}"
+      "corps": "{\"detail\":\"a skill 'mon-skill' already exists (user) \u2014 use PUT to update it\"}"
     },
     {
       "statut": 400,
@@ -914,7 +914,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "{\"detail\":\"champ 'body' requis\"}"
+      "corps": "{\"detail\":\"field 'body' required\"}"
     },
     {
       "statut": 400,
@@ -940,7 +940,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "{\"detail\":\"champ 'name' requis\"}"
+      "corps": "{\"detail\":\"field 'name' required\"}"
     },
     {
       "statut": 422,
@@ -966,7 +966,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -992,7 +992,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+      "corps": "{\"detail\":\"Invalid JSON body.\"}"
     },
     {
       "statut": 403,
@@ -1044,7 +1044,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"scope\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"scope\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 200,
@@ -1174,7 +1174,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "{\"detail\":\"body requis (la proc\u00e9dure ne peut pas \u00eatre vide)\"}"
+      "corps": "{\"detail\":\"body required (the procedure cannot be empty)\"}"
     },
     {
       "statut": 400,
@@ -1220,7 +1220,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "{\"detail\":\"name introuvable : ajoute un frontmatter 'name:' ou un nom de fichier valide\"}"
+      "corps": "{\"detail\":\"name not found: add a 'name:' frontmatter or a valid file name\"}"
     },
     {
       "statut": 200,
@@ -1436,7 +1436,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"un skill 'importe' existe d\u00e9j\u00e0 (user) \u2014 choisis un nom libre\"}"
+      "corps": "{\"detail\":\"a skill 'importe' already exists (user) \u2014 choose a free name\"}"
     },
     {
       "statut": 200,
@@ -1684,7 +1684,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"champ 'name' requis\"}"
+      "corps": "{\"detail\":\"field 'name' required\"}"
     },
     {
       "statut": 200,
@@ -1792,7 +1792,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"skill introuvable : renomme\"}"
+      "corps": "{\"detail\":\"skill not found: renomme\"}"
     },
     {
       "statut": 403,
@@ -1900,7 +1900,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"scope doit \u00eatre user, learned ou global\"}"
+      "corps": "{\"detail\":\"scope must be user, learned or global\"}"
     },
     {
       "statut": 200,
@@ -2008,7 +2008,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"un skill global 'deploy' existe d\u00e9j\u00e0 \u2014 \u00e9dite-le directement ou choisis un autre name (les learned ne peuvent pas masquer un skill cur\u00e9)\"}"
+      "corps": "{\"detail\":\"a global skill 'deploy' already exists: edit it directly or choose another name (learned skills cannot shadow a curated skill)\"}"
     },
     {
       "statut": 200,
@@ -2224,7 +2224,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"champ 'name' requis\"}"
+      "corps": "{\"detail\":\"field 'name' required\"}"
     },
     {
       "statut": 200,
@@ -2332,7 +2332,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"skill learned introuvable : nouvelle-idee\"}"
+      "corps": "{\"detail\":\"learned skill not found: nouvelle-idee\"}"
     },
     {
       "statut": 409,
@@ -2386,7 +2386,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"un skill global 'conflit' existe d\u00e9j\u00e0 \u2014 r\u00e9sous le conflit \u00e0 la main\"}"
+      "corps": "{\"detail\":\"a global skill 'conflit' already exists \u2014 resolve the conflict by hand\"}"
     },
     {
       "statut": 200,
@@ -2626,7 +2626,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"skill existe d\u00e9j\u00e0 : rapport\",\"name\":\"rapport\",\"names\":[\"rapport\"],\"scope\":\"user\"}"
+      "corps": "{\"detail\":\"already in the skills: rapport\",\"name\":\"rapport\",\"names\":[\"rapport\"],\"scope\":\"user\"}"
     },
     {
       "statut": 200,
@@ -2848,7 +2848,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"fichier invalide : ce n'est pas une archive .zip\"}"
+      "corps": "{\"detail\":\"invalid file: not a .zip archive\"}"
     },
     {
       "statut": 400,
@@ -2926,7 +2926,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"fichier .zip vide\"}"
+      "corps": "{\"detail\":\"empty .zip file\"}"
     },
     {
       "statut": 422,
@@ -3004,7 +3004,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"champ requis\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"field required\",\"input\":null}]}"
     },
     {
       "statut": 422,
@@ -3082,7 +3082,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -3160,7 +3160,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"import vers 'learned' non support\u00e9 (scope: user|global)\"}"
+      "corps": "{\"detail\":\"import into 'learned' not supported (scope: user|global)\"}"
     },
     {
       "statut": 403,
@@ -3316,7 +3316,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"type invalide (bool\u00e9en attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"invalid type (boolean expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -3394,7 +3394,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"chemin d'archive dangereux (zip-slip) : ../evade/SKILL.md\"}"
+      "corps": "{\"detail\":\"dangerous archive path (zip-slip): ../evade/SKILL.md\"}"
     },
     {
       "statut": 200,
@@ -3660,7 +3660,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"skill existe d\u00e9j\u00e0 : dossier\",\"name\":\"dossier\",\"names\":[\"dossier\"],\"scope\":\"user\"}"
+      "corps": "{\"detail\":\"already in the skills: dossier\",\"name\":\"dossier\",\"names\":[\"dossier\"],\"scope\":\"user\"}"
     },
     {
       "statut": 400,
@@ -3754,7 +3754,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"chemin dangereux refus\u00e9 : dossier/../SKILL.md\"}"
+      "corps": "{\"detail\":\"dangerous path refused: dossier/../SKILL.md\"}"
     },
     {
       "statut": 400,
@@ -3848,7 +3848,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"upload invalide (files/paths d\u00e9pareill\u00e9s)\"}"
+      "corps": "{\"detail\":\"invalid upload (files/paths mismatched)\"}"
     },
     {
       "statut": 422,
@@ -3942,7 +3942,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"files\"],\"msg\":\"champ requis\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"files\"],\"msg\":\"field required\",\"input\":null}]}"
     },
     {
       "statut": 422,
@@ -4036,7 +4036,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"type invalide (bool\u00e9en attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"invalid type (boolean expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
@@ -4130,7 +4130,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"type invalide (bool\u00e9en attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"invalid type (boolean expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -4224,7 +4224,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":\"aucun fichier exploitable dans le dossier\"}"
+      "corps": "{\"detail\":\"no usable file in the folder\"}"
     },
     {
       "statut": 200,
@@ -4428,7 +4428,7 @@
           "0f375f6000526b66"
         ]
       ],
-      "corps": "{\"detail\":\"chemin dangereux refus\u00e9 : /absolu/SKILL.md\"}"
+      "corps": "{\"detail\":\"dangerous path refused: /absolu/SKILL.md\"}"
     },
     {
       "statut": 200,
@@ -4642,7 +4642,7 @@
           "0f375f6000526b66"
         ]
       ],
-      "corps": "{\"detail\":\"skill 'inconnu' introuvable\"}"
+      "corps": "{\"detail\":\"skill 'inconnu' not found\"}"
     },
     {
       "statut": 200,
@@ -4960,7 +4960,7 @@
           "0f375f6000526b66"
         ]
       ],
-      "corps": "{\"detail\":\"scope doit \u00eatre user, learned ou global\"}"
+      "corps": "{\"detail\":\"scope must be user, learned or global\"}"
     },
     {
       "statut": 200,

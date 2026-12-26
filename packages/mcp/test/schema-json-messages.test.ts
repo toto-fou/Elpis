@@ -108,13 +108,13 @@ describe("warnings of the tool-family list", () => {
     parseFamilies("Bogus,-zz, 'q',x\ny", (w) => warnings.push(w));
     parseFamilies("bogus", (w) => warnings.push(w));
     expect(warnings).toEqual([
-      'famille d\'outils inconnue ignorée : "bogus"',
-      "famille d'outils inconnue ignorée : \"'q'\"",
-      'famille d\'outils inconnue ignorée : "x\\ny"',
-      'famille d\'outils inconnue ignorée : "zz"',
-      "aucune famille connue dans \"Bogus,-zz, 'q',x\\ny\" → toutes les familles",
-      'famille d\'outils inconnue ignorée : "bogus"',
-      'aucune famille connue dans "bogus" → toutes les familles',
+      'unknown tool family ignored: "bogus"',
+      "unknown tool family ignored: \"'q'\"",
+      'unknown tool family ignored: "x\\ny"',
+      'unknown tool family ignored: "zz"',
+      "no known family in \"Bogus,-zz, 'q',x\\ny\" → all the families",
+      'unknown tool family ignored: "bogus"',
+      'no known family in "bogus" → all the families',
     ]);
   });
 });

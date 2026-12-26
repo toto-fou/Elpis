@@ -77,18 +77,18 @@ describe("image source d'une édition", () => {
     expect([vide.code, vide.status, vide.message]).toEqual([
       "invalid",
       400,
-      "Image source trop lourde (65 Mo au plus).",
+      "Source image too large (65 MB at most).",
     ]);
     const lourde = await erreur(prepareSource(new Uint8Array(UPLOAD_MAX_BYTES + 1), 64, 64));
-    expect(lourde.message).toBe("Image source trop lourde (65 Mo au plus).");
+    expect(lourde.message).toBe("Source image too large (65 MB at most).");
     const eps = await erreur(prepareSource(Buffer.from("%!PS-Adobe-3.0 EPSF-3.0\n"), 64, 64));
-    expect(eps.message).toBe("Image source : PNG, JPEG ou WEBP seulement.");
+    expect(eps.message).toBe("Source image: PNG, JPEG or WEBP only.");
     const tronquee = await erreur(prepareSource(png(10, 10, ROUGE).subarray(0, 30), 64, 64));
-    expect(tronquee.message).toBe("Image source illisible.");
+    expect(tronquee.message).toBe("Unreadable source image.");
     const corrompue = Buffer.from(png(10, 10, ROUGE));
     corrompue[40] = (corrompue[40] ?? 0) ^ 0xff;
     const illisible = await erreur(prepareSource(corrompue, 64, 64));
-    expect([illisible.code, illisible.message]).toEqual(["invalid", "Image source illisible."]);
+    expect([illisible.code, illisible.message]).toEqual(["invalid", "Unreadable source image."]);
     const ihdr = Buffer.alloc(13);
     ihdr.writeUInt32BE(7000, 0);
     ihdr.writeUInt32BE(7000, 4);
@@ -105,7 +105,7 @@ describe("image source d'une édition", () => {
       morceau("IHDR", ihdr),
       morceau("IDAT", Buffer.alloc(4)),
     ]);
-    expect((await erreur(prepareSource(geante, 64, 64))).message).toBe("Image source trop grande.");
+    expect((await erreur(prepareSource(geante, 64, 64))).message).toBe("Source image dimensions too large.");
   });
 });
 
@@ -196,7 +196,7 @@ describe("codec WebP (libwebp en WebAssembly, deploy/codecs/webp)", () => {
     corrompu.fill(0xff, 25);
     for (const piege of [corrompu, tronquer(SANS_PERTE, 40)]) {
       const refus = await erreur(prepareSource(piege, 24, 24));
-      expect([refus.code, refus.message]).toEqual(["invalid", "Image source illisible."]);
+      expect([refus.code, refus.message]).toEqual(["invalid", "Unreadable source image."]);
       expect(refus.detail).toContain("cannot decode WebP image");
       expect(await vignette(piege)).toBeNull();
     }

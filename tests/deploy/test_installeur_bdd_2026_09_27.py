@@ -43,8 +43,8 @@ def test_install_syntaxe():
 @pytest.mark.parametrize("mode", ["sqlite", "postgres-local", "external"])
 def test_install_choix_de_base(mode):
     r = _install("--db", mode)
-    assert r.returncode == 0 or "l'installation réelle s'arrêterait" in r.stderr, r.stderr   # sudo, paquets apt de cet hôte
-    assert re.search(rf"base de données\s+: {mode}\b", r.stdout), r.stdout
+    assert r.returncode == 0 or "the real installation would stop" in r.stderr, r.stderr   # sudo, paquets apt de cet hôte
+    assert re.search(rf"Database:\s+{mode}\b", r.stdout), r.stdout
 
 
 def test_install_alias_et_refus():
@@ -53,7 +53,7 @@ def test_install_alias_et_refus():
     assert r.returncode == 2 and "--db" in r.stderr
     for retire in ("mariadb", "mariadb-local", "mysql"):
         r = _install("--db", retire)
-        assert r.returncode == 2 and "n'est plus pris en charge" in r.stderr, r.stderr
+        assert r.returncode == 2 and "MariaDB/MySQL is no longer supported" in r.stderr, r.stderr
 
 
 # ── configure.py : étape base de données ─────────────────────────────────────
@@ -127,12 +127,12 @@ def test_mariadb_retire_refuse_sans_rien_ecrire(conf, capsys, actuel, demande):
     assert ei.value.code == 2
     assert cfg["database"] == {"backend": actuel, "host": "db.lan"}
     assert not conf._checks
-    assert "n'est plus pris en charge" in capsys.readouterr().err
+    assert "MariaDB/MySQL is no longer supported" in capsys.readouterr().err
 
 
 def test_check_db_refuse_mariadb(conf, capsys):
     assert conf.check_db(_args(db="mariadb")) == 2
-    assert "n'est plus pris en charge" in capsys.readouterr().out
+    assert "MariaDB/MySQL is no longer supported" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("args", [["--yes"], ["--yes", "--force"]])
@@ -165,7 +165,7 @@ def test_install_refuse_une_base_mariadb_avant_toute_etape(tmp_path, config, env
     r = subprocess.run(["bash", str(tmp_path / "install.sh"), "--dry-run", "--yes"], env=environ,
                        capture_output=True, text=True, timeout=60, cwd=str(tmp_path),
                        stdin=subprocess.DEVNULL)
-    assert r.returncode == 2 and "n'est plus pris en charge" in r.stderr, r.stderr
+    assert r.returncode == 2 and "MariaDB/MySQL is no longer supported" in r.stderr, r.stderr
     assert sorted(p.name for p in tmp_path.iterdir()) == ["config.json", "install.sh"]
 
 
@@ -191,7 +191,7 @@ def test_donnees_sqlite_existantes_proposees_au_transfert(conf, monkeypatch, tmp
 
 
 def test_connexion_impossible_non_interactive_garde_les_reglages(conf, monkeypatch):
-    monkeypatch.setattr(conf, "_db_check", lambda t: {"ok": False, "error": "refusé"})
+    monkeypatch.setattr(conf, "_db_check", lambda t: {"ok": False, "error": "refused"})
     cfg = {}
     assert conf.step_database(conf.Prompter(False), _args(db="postgres"), cfg) is None
     assert cfg["database"]["backend"] == "postgres"
@@ -300,7 +300,7 @@ def test_mcp_json_illisible_laisse_tel_quel(conf, tmp_path, capsys):
     p = tmp_path / "mcp.json"
     p.write_text("{pas du json")
     assert conf.migrate_sandbox_relay(p) is False and p.read_text() == "{pas du json"
-    assert "illisible" in capsys.readouterr().err
+    assert "unreadable" in capsys.readouterr().err
 
 
 def test_relay_migration_points_the_placement_at_the_host_it_adds(conf, tmp_path):
@@ -336,7 +336,7 @@ def test_entrees_app_servies_en_processus(conf, tmp_path, capsys):
     assert srv["elpis-memory"]["url"] == "http://10.0.0.9:8766/mcp/memory"
     assert srv["elpis-autre-port"]["url"] == "http://127.0.0.1:9000/mcp/x"
     assert srv["elpis-fs"]["url"].endswith(":8765/mcp/fs")
-    assert "en processus" in capsys.readouterr().out
+    assert "app tool families now served in-process by the core" in capsys.readouterr().out
     assert conf.migrate_app_entries(p) is False
 
 
@@ -350,7 +350,7 @@ def test_migrer_et_verifier_mcp_sans_question(conf, tmp_path, monkeypatch):
         "elpis-todo": {"type": "http", "url": "http://[::1]:8766/mcp/todo", "x-elpis": {"role": "app", "families": ["todo"]}},
         "elpis-x": {"type": "http", "url": "http://[::1/mcp", "x-elpis": {"role": "app", "families": ["x"]}}}}))
     avant = p.read_text()
-    assert conf.migrate_app_entries(p, ecrire=False) is True and p.read_text() == avant
+    assert conf.migrate_app_entries(p, write=False) is True and p.read_text() == avant
     assert conf.main(["--verifier-mcp"]) == 1
     (tmp_path / ".env").write_text("ELPIS_APPMCP=python\n")              # retour arrière retiré : sans effet
     assert conf.main(["--verifier-mcp"]) == 1
@@ -386,7 +386,7 @@ def _ancien_mcp(tmp_path, *retirees):
 def test_famille_manquante_ajoutee_sur_le_modele_de_l_hote(conf, tmp_path, capsys):
     p, exemple = _ancien_mcp(tmp_path, "elpis-office")
     avant = json.loads(p.read_text())["mcpServers"]
-    assert conf.migrate_missing_families(p, ecrire=False) == ["office"] and json.loads(p.read_text())["mcpServers"] == avant
+    assert conf.migrate_missing_families(p, write=False) == ["office"] and json.loads(p.read_text())["mcpServers"] == avant
     assert conf.migrate_missing_families(p) == ["office"]
     srv = json.loads(p.read_text())["mcpServers"]
     assert list(srv)[list(srv).index("elpis-git") + 1] == "elpis-office"
@@ -448,4 +448,4 @@ def test_migrer_et_verifier_les_familles_sans_question(conf, tmp_path, monkeypat
 def test_doctor_verifie_les_familles():
     texte = (REPO / "elpis").read_text(encoding="utf-8")
     assert re.search(r'^\s*check "[^"]*" "\./elpis configure" (app_cmd )?"\$PY" "\$ROOT/deploy/configure\.py" --verifier-familles-mcp$', texte, re.M)
-    assert re.search(r'^migrer_mcp\(\) \{ as_owner "\$PY" "\$ROOT/deploy/configure\.py" --migrer-mcp', texte, re.M)
+    assert re.search(r'^migrate_mcp\(\) \{ as_owner "\$PY" "\$ROOT/deploy/configure\.py" --migrer-mcp', texte, re.M)

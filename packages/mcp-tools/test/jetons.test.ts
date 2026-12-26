@@ -228,7 +228,7 @@ describe("vérificateur Bearer", () => {
     expect(creerVerificateur({ jetons: { service: "", clients: {}, familles: {} } })).toBeNull();
     expect(() =>
       creerVerificateur({ jetons: { service: "", clients: { a: "alice" }, familles: {} } }),
-    ).toThrow("LOCAL_MCP_CLIENT_TOKENS est posé sans LOCAL_MCP_TOKEN");
+    ).toThrow("LOCAL_MCP_CLIENT_TOKENS is set without LOCAL_MCP_TOKEN");
     expect(creerVerificateur({ jetons: { service: SERVICE, clients: {}, familles: {} } })).toBeInstanceOf(
       VerificateurJetons,
     );

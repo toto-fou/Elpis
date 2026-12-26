@@ -1763,19 +1763,19 @@
             "content": [
               {
                 "type": "text",
-                "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                "text": "[tool call fs_read] {\"path\":\"a\"}"
               },
               {
                 "type": "text",
-                "text": "[appel d'outil x] {}"
+                "text": "[tool call x] {}"
               },
               {
                 "type": "text",
-                "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
               },
               {
                 "type": "text",
-                "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                "text": "[tool call z] {\"deja\":\"objet\"}"
               }
             ]
           },
@@ -1784,11 +1784,11 @@
             "content": [
               {
                 "type": "text",
-                "text": "[résultat d'outil ]\ncontenu"
+                "text": "[tool result ]\ncontenu"
               },
               {
                 "type": "text",
-                "text": "[résultat d'outil ]\n{\"ok\":true}"
+                "text": "[tool result ]\n{\"ok\":true}"
               },
               {
                 "type": "text",
@@ -2105,7 +2105,7 @@
             "content": [
               {
                 "type": "text",
-                "text": "[résultat d'outil ]\nr"
+                "text": "[tool result ]\nr"
               },
               {
                 "type": "text",
@@ -2226,7 +2226,7 @@
               },
               {
                 "type": "text",
-                "text": "[appel d'outil n] {}"
+                "text": "[tool call n] {}"
               }
             ]
           },
@@ -2235,7 +2235,7 @@
             "content": [
               {
                 "type": "text",
-                "text": "[résultat d'outil n]\nnull"
+                "text": "[tool result n]\nnull"
               }
             ]
           }
@@ -2342,19 +2342,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -2363,11 +2363,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -2406,19 +2406,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -2427,11 +2427,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -2470,19 +2470,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -2491,11 +2491,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -2534,19 +2534,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -2555,11 +2555,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -2602,19 +2602,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -2623,11 +2623,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -2666,19 +2666,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -2687,11 +2687,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -2736,19 +2736,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -2757,11 +2757,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -2802,19 +2802,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -2823,11 +2823,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -2868,19 +2868,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -2889,11 +2889,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -2934,19 +2934,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -2955,11 +2955,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3004,19 +3004,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3025,11 +3025,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3070,19 +3070,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3091,11 +3091,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3136,19 +3136,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3157,11 +3157,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3202,19 +3202,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3223,11 +3223,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3268,19 +3268,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3289,11 +3289,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3334,19 +3334,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3355,11 +3355,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3404,19 +3404,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3425,11 +3425,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3470,19 +3470,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3491,11 +3491,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3540,19 +3540,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3561,11 +3561,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3606,19 +3606,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3627,11 +3627,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3672,19 +3672,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3693,11 +3693,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3738,19 +3738,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3759,11 +3759,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3808,19 +3808,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3829,11 +3829,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3874,19 +3874,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3895,11 +3895,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -3941,19 +3941,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -3962,11 +3962,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4008,19 +4008,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4029,11 +4029,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4075,19 +4075,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4096,11 +4096,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4142,19 +4142,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4163,11 +4163,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4213,19 +4213,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4234,11 +4234,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4280,19 +4280,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4301,11 +4301,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4346,19 +4346,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4367,11 +4367,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4412,19 +4412,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4433,11 +4433,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4478,19 +4478,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4499,11 +4499,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4544,19 +4544,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4565,11 +4565,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4614,19 +4614,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4635,11 +4635,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -4680,19 +4680,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -4701,11 +4701,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -9446,19 +9446,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -9467,11 +9467,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -9510,19 +9510,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -9531,11 +9531,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -9574,19 +9574,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -9595,11 +9595,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -9638,19 +9638,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -9659,11 +9659,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -9706,19 +9706,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -9727,11 +9727,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -9770,19 +9770,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -9791,11 +9791,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -9840,19 +9840,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -9861,11 +9861,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -9906,19 +9906,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -9927,11 +9927,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -9972,19 +9972,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -9993,11 +9993,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10038,19 +10038,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10059,11 +10059,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10104,19 +10104,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10125,11 +10125,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10170,19 +10170,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10191,11 +10191,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10236,19 +10236,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10257,11 +10257,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10302,19 +10302,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10323,11 +10323,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10368,19 +10368,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10389,11 +10389,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10434,19 +10434,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10455,11 +10455,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10504,19 +10504,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10525,11 +10525,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10570,19 +10570,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10591,11 +10591,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10640,19 +10640,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10661,11 +10661,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10706,19 +10706,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10727,11 +10727,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10772,19 +10772,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10793,11 +10793,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10838,19 +10838,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10859,11 +10859,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10904,19 +10904,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10925,11 +10925,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -10970,19 +10970,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -10991,11 +10991,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11037,19 +11037,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11058,11 +11058,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11104,19 +11104,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11125,11 +11125,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11171,19 +11171,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11192,11 +11192,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11238,19 +11238,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11259,11 +11259,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11305,19 +11305,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11326,11 +11326,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11372,19 +11372,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11393,11 +11393,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11438,19 +11438,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11459,11 +11459,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11504,19 +11504,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11525,11 +11525,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11570,19 +11570,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11591,11 +11591,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11636,19 +11636,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11657,11 +11657,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11706,19 +11706,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11727,11 +11727,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -11772,19 +11772,19 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                  "text": "[tool call fs_read] {\"path\":\"a\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil x] {}"
+                  "text": "[tool call x] {}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                  "text": "[tool call y] {\"_raw\":\"{pas du json\"}"
                 },
                 {
                   "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                  "text": "[tool call z] {\"deja\":\"objet\"}"
                 }
               ]
             },
@@ -11793,11 +11793,11 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
+                  "text": "[tool result ]\ncontenu"
                 },
                 {
                   "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                  "text": "[tool result ]\n{\"ok\":true}"
                 },
                 {
                   "type": "text",
@@ -17400,28 +17400,28 @@
       {
         "entree": null,
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (500) : erreur de flux",
+        "message": "provider error during stream (500): stream error",
         "statut": 500,
-        "corps": "{\"error\":{\"message\":\"erreur de flux\"}}"
+        "corps": "{\"error\":{\"message\":\"stream error\"}}"
       },
       {
         "entree": "",
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (500) : erreur de flux",
+        "message": "provider error during stream (500): stream error",
         "statut": 500,
-        "corps": "{\"error\":{\"message\":\"erreur de flux\"}}"
+        "corps": "{\"error\":{\"message\":\"stream error\"}}"
       },
       {
         "entree": "texte",
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (500) : texte",
+        "message": "provider error during stream (500): texte",
         "statut": 500,
         "corps": "{\"error\":{\"message\":\"texte\"}}"
       },
       {
         "entree": 3,
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (500) : 3",
+        "message": "provider error during stream (500): 3",
         "statut": 500,
         "corps": "{\"error\":{\"message\":\"3\"}}"
       },
@@ -17431,7 +17431,7 @@
           "message": "lent"
         },
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (429) : lent",
+        "message": "provider error during stream (429): lent",
         "statut": 429,
         "corps": "{\"error\":{\"code\":429,\"message\":\"lent\"}}"
       },
@@ -17440,7 +17440,7 @@
           "code": "503"
         },
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (503) : erreur de flux",
+        "message": "provider error during stream (503): stream error",
         "statut": 503,
         "corps": "{\"error\":{\"code\":\"503\"}}"
       },
@@ -17449,7 +17449,7 @@
           "code": "abc"
         },
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (500) : erreur de flux",
+        "message": "provider error during stream (500): stream error",
         "statut": 500,
         "corps": "{\"error\":{\"code\":\"abc\"}}"
       },
@@ -17458,7 +17458,7 @@
           "code": 200
         },
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (500) : erreur de flux",
+        "message": "provider error during stream (500): stream error",
         "statut": 500,
         "corps": "{\"error\":{\"code\":200}}"
       },
@@ -17468,7 +17468,7 @@
           "type": "rate_limit_error"
         },
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (429) : rate_limit_error",
+        "message": "provider error during stream (429): rate_limit_error",
         "statut": 429,
         "corps": "{\"error\":{\"code\":true,\"type\":\"rate_limit_error\"}}"
       },
@@ -17477,7 +17477,7 @@
           "type": "unavailable_error"
         },
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (503) : unavailable_error",
+        "message": "provider error during stream (503): unavailable_error",
         "statut": 503,
         "corps": "{\"error\":{\"type\":\"unavailable_error\"}}"
       },
@@ -17487,7 +17487,7 @@
           "code": "insufficient_quota"
         },
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (429) : inconnu",
+        "message": "provider error during stream (429): inconnu",
         "statut": 429,
         "corps": "{\"error\":{\"type\":\"inconnu\",\"code\":\"insufficient_quota\"}}"
       },
@@ -17496,7 +17496,7 @@
           "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
         },
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (500) : mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        "message": "provider error during stream (500): mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
         "statut": 500,
         "corps": "{\"error\":{\"message\":\"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm\"}}"
       },
@@ -17506,7 +17506,7 @@
           "type": "overloaded_error"
         },
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (529) : overloaded_error",
+        "message": "provider error during stream (529): overloaded_error",
         "statut": 529,
         "corps": "{\"error\":{\"code\":600,\"type\":\"overloaded_error\"}}"
       }
@@ -17724,7 +17724,7 @@
       ],
       "erreur": {
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (400) : the request exceeds the available context size",
+        "message": "provider error during stream (400): the request exceeds the available context size",
         "statut": 400,
         "corps": "{\"error\":{\"code\":400,\"message\":\"the request exceeds the available context size\",\"type\":\"exceed_context_size_error\"}}"
       },
@@ -17748,7 +17748,7 @@
       "lignes": ["error: pas du json"],
       "erreur": {
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (500) : pas du json",
+        "message": "provider error during stream (500): pas du json",
         "statut": 500,
         "corps": "{\"error\":{\"message\":\"pas du json\"}}"
       },
@@ -17772,7 +17772,7 @@
       "lignes": ["data: {\"error\": {\"code\": 429, \"message\": \"Rate limit\"}}"],
       "erreur": {
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (429) : Rate limit",
+        "message": "provider error during stream (429): Rate limit",
         "statut": 429,
         "corps": "{\"error\":{\"code\":429,\"message\":\"Rate limit\"}}"
       },
@@ -17815,7 +17815,7 @@
       "lignes": ["error: {\"error\": {\"type\": \"rate_limit_exceeded\", \"message\": \"quota\"}}"],
       "erreur": {
         "type": "ProviderError",
-        "message": "erreur du fournisseur en cours de flux (429) : quota",
+        "message": "provider error during stream (429): quota",
         "statut": 429,
         "corps": "{\"error\":{\"type\":\"rate_limit_exceeded\",\"message\":\"quota\"}}"
       },
@@ -18293,7 +18293,7 @@
           "models_sse": false,
           "autoload_param": true
         },
-        "description": "moteur non identifié (comportement historique)"
+        "description": "engine not identified (legacy behavior)"
       },
       {
         "connu": true,
@@ -18309,7 +18309,7 @@
           "models_sse": false,
           "autoload_param": false
         },
-        "description": "build b6120, mono-modèle"
+        "description": "build b6120, single-model"
       },
       {
         "connu": true,
@@ -18325,7 +18325,7 @@
           "models_sse": false,
           "autoload_param": true
         },
-        "description": "build b10545, mono-modèle"
+        "description": "build b10545, single-model"
       },
       {
         "connu": true,
@@ -18341,7 +18341,7 @@
           "models_sse": true,
           "autoload_param": true
         },
-        "description": "build b10545, routeur"
+        "description": "build b10545, router"
       },
       {
         "connu": true,
@@ -18357,7 +18357,7 @@
           "models_sse": false,
           "autoload_param": false
         },
-        "description": "build b10544, routeur"
+        "description": "build b10544, router"
       },
       {
         "connu": true,
@@ -18373,7 +18373,7 @@
           "models_sse": true,
           "autoload_param": true
         },
-        "description": "build b20000, routeur"
+        "description": "build b20000, router"
       }
     ],
     "bases": [

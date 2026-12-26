@@ -123,7 +123,7 @@ describe("client de l'agent (agent_client.py)", () => {
     for (const [p, b, s] of V.agent.rel_sous) expect(isUnder(p, b), String(p)).toBe(s);
     for (const c of V.agent.entree_valide) {
       const actual = essayer(() => {
-        const f = parseFrame(archiveItemSchema, c.entree, "trame JSON invalide");
+        const f = parseFrame(archiveItemSchema, c.entree, "invalid JSON frame");
         if (!("entry" in f)) throw new Error("not an entry");
         return checkEntry(f, c.max);
       });
@@ -228,7 +228,7 @@ describe("relais Git (git_relay.py)", () => {
 describe("écritures de l'éditeur (exec_bridge.py)", () => {
   it("agent_http et _validate_rel_path", () => {
     for (const [code, statut, detail] of V.ecritures.agent_http) {
-      const e = agentHttp(new AgentError(code, "m"), "Libellé");
+      const e = agentHttp(new AgentError(code, "m"), "Label");
       expect([e.statusCode, e.detail], code).toEqual([statut, detail]);
     }
     for (const [p, s] of V.ecritures.validate_rel_path) {

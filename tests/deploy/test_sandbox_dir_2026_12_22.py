@@ -39,11 +39,11 @@ def test_the_sandboxes_move_and_env_names_them(instance):
 
 
 @pytest.mark.parametrize("prepare, told", [
-    (lambda root, t: (t / "x").write_text("x", encoding="utf-8"), "contient déjà des fichiers"),
-    (lambda root, t: (root / ".env").write_text("APP_SANDBOX_DIR=/etc\n", encoding="utf-8"), "Dossier actuel des sandboxes /etc refusé"),
+    (lambda root, t: (t / "x").write_text("x", encoding="utf-8"), "it already holds files"),
+    (lambda root, t: (root / ".env").write_text("APP_SANDBOX_DIR=/etc\n", encoding="utf-8"), "Current sandboxes folder /etc refused"),
     (lambda root, t: (root / ".env").write_text("APP_OFFICE_CACHE_DIR=user_sandboxes/.office-cache\n", encoding="utf-8"),
-     "que le déplacement emporte"),
-    (lambda root, t: (root / "user_db/run/main.pid").write_text(str(os.getpid()), encoding="utf-8"), "tourne encore"),
+     "which the move takes along"),
+    (lambda root, t: (root / "user_db/run/main.pid").write_text(str(os.getpid()), encoding="utf-8"), "Elpis is still running"),
     (lambda root, t: (_sys(root) / "etc/systemd/system/elpis-main.service").write_text("[Service]\n", encoding="utf-8"),
      "sudo ./elpis sandbox-dir"),
 ])
@@ -59,7 +59,7 @@ def test_refused_before_anything_moves(instance, prepare, told):
 def test_never_into_the_code_nor_into_itself(instance, inside):
     root, target = instance
     r = _elpis(root, "sandbox-dir", str(root / inside))
-    assert r.returncode == 1 and "refusé" in r.stderr, r.stderr
+    assert r.returncode == 1 and "refused" in r.stderr, r.stderr
     assert _kept(root, root / inside)
 
 
@@ -75,7 +75,7 @@ def test_put_back_whole_when_env_cannot_be_written(instance, unwritable, env):
         r = _elpis(root, "sandbox-dir", str(target))
     finally:
         closed.chmod(0o755 if unwritable == "root" else 0o600)
-    assert r.returncode == 1 and "tout est remis" in r.stderr, r.stderr
+    assert r.returncode == 1 and "everything is put back into" in r.stderr, r.stderr
     assert _kept(root, target) and (root / "user_sandboxes/.office-cache/a.pdf").exists()
     assert [p.name for p in target.iterdir()] == ["lost+found"]
     assert (root / ".env").read_text(encoding="utf-8") == env if env else not (root / ".env").exists()
@@ -94,15 +94,15 @@ def test_the_lost_and_found_of_a_mount_point_stays(instance):
     root, target = instance
     (root / "user_sandboxes/lost+found").mkdir()
     r = _elpis(root, "sandbox-dir", str(target))
-    assert r.returncode == 0 and "laissé en place" in r.stderr, r.stderr
+    assert r.returncode == 0 and "left in place" in r.stderr, r.stderr
     assert [p.name for p in (root / "user_sandboxes").iterdir()] == ["lost+found"]
     assert (target / "alice/work/notes.md").exists()
 
 
 def _move_entry(src, folder):
-    """deplacer_entree of ./elpis with SRC on another disk than FOLDER (stat answers two devices)."""
-    body = re.search(r"^deplacer_entree\(\) \{.*?^\}", (REPO / "elpis").read_text(encoding="utf-8"), re.M | re.S)[0]
-    script = f'stat() {{ [ "$4" = "$SRC" ] && echo 1 || echo 2; }}\nwarn() {{ printf "%s\\n" "$*" >&2; }}\n{body}\ndeplacer_entree "$SRC" "$DIR"'
+    """move_entry of ./elpis with SRC on another disk than FOLDER (stat answers two devices)."""
+    body = re.search(r"^move_entry\(\) \{.*?^\}", (REPO / "elpis").read_text(encoding="utf-8"), re.M | re.S)[0]
+    script = f'stat() {{ [ "$4" = "$SRC" ] && echo 1 || echo 2; }}\nwarn() {{ printf "%s\\n" "$*" >&2; }}\n{body}\nmove_entry "$SRC" "$DIR"'
     return subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
                           env={"PATH": os.environ["PATH"], "SRC": str(src), "DIR": str(folder)})
 
@@ -122,7 +122,7 @@ def test_from_another_disk_a_source_not_fully_removed_keeps_the_whole_copy(tmp_p
         for p in (src / "u2/locked", folder / "bacs/u2/locked"):
             if p.exists():
                 p.chmod(0o755)
-    assert r.returncode == 0 and "pas entièrement effacé" in r.stderr, r.stderr
+    assert r.returncode == 0 and "but not entirely erased" in r.stderr, r.stderr
     assert [(folder / "bacs" / f).read_text(encoding="utf-8") for f in ("u1/f", "u2/locked/g")] == ["f", "g"]
 
 

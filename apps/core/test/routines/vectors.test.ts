@@ -6,7 +6,7 @@ import { HttpError } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { validateCron } from "../../src/routines/cron";
-import { MCP_SECRET_KEYS, routineNotificationTitle, stripMcpSecrets } from "../../src/routines/store";
+import { MCP_SECRET_KEYS, notificationSubject, stripMcpSecrets } from "../../src/routines/store";
 import {
   KEEP_MAX,
   normKeep,
@@ -31,7 +31,7 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/routines.json", import.me
   skills: Case<unknown, string[]>[];
   keep: Case<unknown, number>[];
   notify_on: Case<unknown, string>[];
-  titres: Case<[string | null, number, boolean], string>[];
+  titres: Case<[string | null, number], string>[];
   fichiers: Case<unknown, string[]>[];
   serveurs: Case<unknown, unknown>[];
   lignes: ({ entree: Record<string, unknown> } & ({ sortie: unknown } | { erreur: string }))[];
@@ -66,7 +66,7 @@ describe("normalisations du magasin", () => {
     expect(V.skills.map((c) => sanitizeSkills(c.entree))).toEqual(V.skills.map((c) => c.sortie));
     expect(V.keep.map((c) => normKeep(c.entree))).toEqual(V.keep.map((c) => c.sortie));
     expect(V.notify_on.map((c) => normNotifyOn(c.entree))).toEqual(V.notify_on.map((c) => c.sortie));
-    expect(V.titres.map((c) => routineNotificationTitle(c.entree[0], c.entree[1], c.entree[2]))).toEqual(
+    expect(V.titres.map((c) => notificationSubject(c.entree[0], c.entree[1]))).toEqual(
       V.titres.map((c) => c.sortie),
     );
   });

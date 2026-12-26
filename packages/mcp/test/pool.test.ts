@@ -210,31 +210,29 @@ describe("connexion et cache d'outils", () => {
     expect(c2).not.toBe(premier);
     await p.attendreFermetures();
     expect(premier.fermetures).toBe(1);
-    expect(
-      journal.some((l) => l.message.includes("Échec rafraîchissement outils 'srv': liste en panne")),
-    ).toBe(true);
+    expect(journal.some((l) => l.message.includes("Tool refresh failed 'srv': liste en panne"))).toBe(true);
   });
 
   it("poignée de main bornée : message (raison vide sur délai), client fermé", async () => {
     const p = pool({ delaiPoigneeS: 0.03 });
     const c = new FauxClient();
     c.surConnexion = (s) => jamais(s);
-    await expect(p.getOrConnect(CFG, () => c)).rejects.toThrow(/^Échec connexion MCP 'srv': $/);
+    await expect(p.getOrConnect(CFG, () => c)).rejects.toThrow(/^MCP connection to 'srv' failed: $/);
     expect(c.fermetures).toBe(1);
     expect(p.taille).toBe(0);
     const d = new FauxClient();
     d.surConnexion = () => Promise.reject(new Error("refusé"));
-    await expect(p.getOrConnect(CFG, () => d)).rejects.toThrow("Échec connexion MCP 'srv': refusé");
+    await expect(p.getOrConnect(CFG, () => d)).rejects.toThrow("MCP connection to 'srv' failed: refusé");
   });
 
   it("config sans client, pool fermé puis rouvert par reset", async () => {
     const p = pool();
-    await expect(p.getOrConnect(CFG, () => null)).rejects.toThrow("Config MCP invalide: srv");
+    await expect(p.getOrConnect(CFG, () => null)).rejects.toThrow("Invalid MCP config: srv");
     await expect(p.getOrConnect(CFG, null)).rejects.toThrow(
-      "resolve_client_fn requis pour créer une connexion MCP.",
+      "resolve_client_fn required to create an MCP connection.",
     );
     await p.closeAll();
-    await expect(p.getOrConnect(CFG, () => new FauxClient())).rejects.toThrow("MCPConnectionPool est fermé.");
+    await expect(p.getOrConnect(CFG, () => new FauxClient())).rejects.toThrow("MCPConnectionPool is closed.");
     await p.reset();
     await expect(p.getOrConnect(CFG, () => new FauxClient())).resolves.toHaveLength(2);
   });
@@ -294,7 +292,7 @@ describe("appels d'outils", () => {
     expect(c.appels).toHaveLength(1);
     expect(p.entree(CFG)?.healthy).toBe(true);
     expect(
-      journal.some((l) => l.message.includes("a échoué côté SERVEUR (McpError: MCP error -32603: boom)")),
+      journal.some((l) => l.message.includes("failed on the SERVER side (McpError: MCP error -32603: boom)")),
     ).toBe(true);
   });
 
@@ -313,9 +311,7 @@ describe("appels d'outils", () => {
     expect(b.appels).toHaveLength(1);
     await p.attendreFermetures();
     expect(a.fermetures).toBe(1);
-    expect(journal.some((l) => l.niveau === "warn" && l.message.includes("Tentative de reconnexion"))).toBe(
-      true,
-    );
+    expect(journal.some((l) => l.niveau === "warn" && l.message.includes("Trying to reconnect"))).toBe(true);
   });
 
   it("outil mutant : reconnexion mais jamais de rejeu après une rupture", async () => {
@@ -332,7 +328,9 @@ describe("appels d'outils", () => {
     expect(FauxClient.crees).toHaveLength(2);
     expect(FauxClient.crees[1]?.appels).toHaveLength(0);
     expect(p.entree(CFG)?.client).toBe(FauxClient.crees[1]);
-    expect(journal.some((l) => l.message.includes("'ecrire' NON rejoué après reconnexion"))).toBe(true);
+    expect(journal.some((l) => l.message.includes("'ecrire' NOT run again after the reconnection"))).toBe(
+      true,
+    );
   });
 
   it("session perdue (HTTP 404) : la requête n'a pas été exécutée, rejouée même pour un outil mutant", async () => {
@@ -392,7 +390,7 @@ describe("appels d'outils", () => {
     liberer();
     expect(await Promise.all(appels)).toEqual([result("lire"), result("lire")]);
     expect(crees).toBe(2);
-    expect(journal.some((l) => l.message.includes("a déjà été reconnecté par un autre appel"))).toBe(true);
+    expect(journal.some((l) => l.message.includes("was already reconnected by another call"))).toBe(true);
   });
 
   it("délai d'exécution : TimeoutError sans rejeu ; entrée corrélée gardée, transport sériel déclaré malsain", async () => {
@@ -444,9 +442,7 @@ describe("appels d'outils", () => {
     await attendre(5);
     const second = p.callTool(CFG, "lire", {}, { resolveClient: () => c, queueTimeoutS: 0.03 });
     await expect(second).rejects.toBeInstanceOf(McpFileSaturee);
-    await expect(second).rejects.toThrow(
-      "file d'attente d'outils saturée (> 0s) — l'appel n'a pas été exécuté",
-    );
+    await expect(second).rejects.toThrow("tool queue saturated (> 0s): the call was not executed");
     expect(c.appels).toHaveLength(1);
     liberer();
     expect(await premier).toEqual(result("fini"));
@@ -458,7 +454,7 @@ describe("appels d'outils", () => {
     c.surConnexion = (s) => jamais(s);
     await expect(
       p.callTool(CFG, "lire", {}, { resolveClient: () => c, queueTimeoutS: 0.03 }),
-    ).rejects.toThrow("(re)connexion à 'srv' trop longue (> 0s) — l'appel n'a pas été exécuté");
+    ).rejects.toThrow("(re)connection to 'srv' too long (> 0s): the call was not executed");
     expect(c.appels).toHaveLength(0);
   });
 
@@ -525,7 +521,7 @@ describe("fermeture, drainage et nettoyage", () => {
     await p.invalidate(CFG);
     expect(performance.now() - t0).toBeGreaterThanOrEqual(25);
     expect(c.fermetures).toBe(1);
-    expect(journal.some((l) => l.niveau === "warn" && l.message.includes("Fermeture forcée"))).toBe(true);
+    expect(journal.some((l) => l.niveau === "warn" && l.message.includes("Forced closing"))).toBe(true);
   });
 
   it("une annulation de l'appelant n'interrompt pas la fermeture détachée", async () => {

@@ -49,7 +49,7 @@ describe("config.json read for a rewrite", () => {
   it("a bare NaN or Infinity makes the file unreadable for a rewrite: the save is refused, the file kept", async () => {
     const text = '{"a": NaN, "b": [Infinity, -Infinity]}';
     await expect(rewrite(text, () => undefined)).rejects.toThrow(
-      "config.json est illisible : corrigez-le avant d'enregistrer.",
+      "config.json cannot be read: fix it before saving.",
     );
     expect(readFileSync(file, "utf8")).toBe(text);
     expect(lireConfigDisque()).toBeNull();
@@ -57,7 +57,7 @@ describe("config.json read for a rewrite", () => {
 
   it("a text that is not JSON: the rewrite is refused and the raw reader gives null", async () => {
     await expect(rewrite("{nope", () => undefined)).rejects.toThrow(
-      "config.json est illisible : corrigez-le avant d'enregistrer.",
+      "config.json cannot be read: fix it before saving.",
     );
     expect(readFileSync(file, "utf8")).toBe("{nope");
     expect(lireConfigDisque()).toBeNull();

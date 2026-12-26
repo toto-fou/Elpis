@@ -112,12 +112,12 @@ rows(CASES, "error line", "llamacpp", [
   [
     "nested error null",
     insert(4, 'error: {"error": null}'),
-    failsBeforeContent(streamFailure(500, "erreur de flux", '{"error":{"message":"erreur de flux"}}')),
+    failsBeforeContent(streamFailure(500, "stream error", '{"error":{"message":"stream error"}}')),
   ],
   [
     "empty",
     insert(4, "error:"),
-    failsBeforeContent(streamFailure(500, "erreur de flux", '{"error":{"message":"erreur de flux"}}')),
+    failsBeforeContent(streamFailure(500, "stream error", '{"error":{"message":"stream error"}}')),
   ],
   [
     "JSON array",
@@ -148,11 +148,11 @@ table(
     "empty array": SAME,
     array: failsBeforeContent(streamFailure(500, '[1,"a"]', '{"error":{"message":"[1,\\"a\\"]"}}')),
     "empty object": SAME,
-    object: failsBeforeContent(streamFailure(500, "erreur de flux", '{"error":{"a":1}}')),
+    object: failsBeforeContent(streamFailure(500, "stream error", '{"error":{"a":1}}')),
     // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
     "NaN literal": SAME,
     "own __proto__ key": failsBeforeContent(
-      streamFailure(500, "erreur de flux", '{"error":{"__proto__":{"a":1}}}'),
+      streamFailure(500, "stream error", '{"error":{"__proto__":{"a":1}}}'),
     ),
   },
 );

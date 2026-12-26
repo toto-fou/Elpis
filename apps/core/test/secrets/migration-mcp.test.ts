@@ -326,7 +326,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
     expect(await reglages(carol)).toEqual({ dark_mode: false });
     expect(r.avertissements.some((l) => l.includes("x1"))).toBe(true);
     expect(r.avertissements.join("\n")).toContain(
-      "chiffré auth illisible avec la clé de chiffrement actuelle",
+      "encrypted auth unreadable with the current encryption key",
     );
     expect([...r.infos, ...r.avertissements].join("\n")).not.toContain("jeton-f1");
   });
@@ -378,7 +378,9 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
     const r = await initDb(t.base, MAIN);
     expect(r.appliquees).toEqual([]);
     expect(r.echec?.name).toBe("0029_vault_mcp");
-    expect(r.echec?.message).toContain("clé du coffre indisponible");
+    expect(r.echec?.message).toContain(
+      "0029_vault_mcp: vault key unavailable (see ./elpis doctor); MCP secrets not migrated, migration replayed at the next startup (The vault key is unavailable on this server (see ./elpis doctor).)",
+    );
     expect(await tampon()).toBe(false);
     expect(await nombre()).toBe(0);
     expect(await reglages(alice)).toEqual(avant);
@@ -420,7 +422,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
       env: [],
     });
     expect(await resolvePersonal(t.base, carol, await reglages(carol), "k1", { confiance: true })).toBeNull();
-    expect(r.avertissements.join("\n")).toContain("clé de chiffrement indisponible");
+    expect(r.avertissements.join("\n")).toContain("encryption key unavailable");
     const deja = { ...r, appliquees: [] };
     await reprendreMcpAuDemarrage(t.base, deja, capte());
     expect(((await reglages(carol))["mcp_servers"] as Dict[])[0]).toMatchObject({

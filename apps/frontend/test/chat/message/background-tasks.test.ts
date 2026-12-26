@@ -247,7 +247,6 @@ describe("lancement d'une tâche de fond dans le fil", () => {
 });
 
 const REVEIL: ResumeReveil = {
-  summary: "serveur terminé, code 1, 42 s",
   events: [
     {
       job_id: ID,

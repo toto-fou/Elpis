@@ -147,9 +147,9 @@ describe("stored webhook filter against a delivery", () => {
     vi.spyOn(scheduler, "launchRun").mockResolvedValue(null);
     const app = await appTest({ familles: [createWebhooksFamily({ base: t.base, scheduler })] });
     const PASSES = [202, '{"ok":true,"skipped":true}'];
-    const EVENT = [202, `{"ok":true,"filtered":true,"reason":"event \\"push\\" hors filtre"}`];
-    const BRANCH = [202, '{"ok":true,"filtered":true,"reason":"branche hors filtre"}'];
-    const REPO = [202, '{"ok":true,"filtered":true,"reason":"dépôt hors filtre"}'];
+    const EVENT = [202, '{"ok":true,"filtered":true,"reason":"event \\"push\\" not in filter"}'];
+    const BRANCH = [202, '{"ok":true,"filtered":true,"reason":"branch not in filter"}'];
+    const REPO = [202, '{"ok":true,"filtered":true,"reason":"repository not in filter"}'];
     const forms: [unknown, unknown[]][] = [
       [{}, PASSES],
       [{ events: ["push"] }, PASSES],
@@ -238,7 +238,7 @@ describe("stored webhook filter column that is not a JSON object", () => {
       });
       expect([r.statusCode, r.body]).toEqual([
         202,
-        `{"ok":true,"filtered":true,"reason":"event \\"push\\" hors filtre"}`,
+        '{"ok":true,"filtered":true,"reason":"event \\"push\\" not in filter"}',
       ]);
       expect((await getRoutineInternal(t.base, rid))?.webhook_filter).toBeNull();
     } finally {
@@ -327,10 +327,7 @@ describe("figures of the loop written to the run", () => {
       [{ tool_limit_reached: "x" }, ["ok", 0, 0, 0, null]],
       [{ tool_limit_reached: 0 }, ["ok", 0, 0, 0, null]],
       [{ tool_limit_reached: null }, ["ok", 0, 0, 0, null]],
-      [
-        { ended_with_error: true },
-        ["error", 0, 0, 0, "génération interrompue (erreur LLM) — réponse partielle conservée"],
-      ],
+      [{ ended_with_error: true }, ["error", 0, 0, 0, "interrupted"]],
       [{ ended_with_error: 1 }, ["ok", 0, 0, 0, null]],
       [{ ended_with_error: "x" }, ["ok", 0, 0, 0, null]],
       [{ ended_with_error: 0 }, ["ok", 0, 0, 0, null]],

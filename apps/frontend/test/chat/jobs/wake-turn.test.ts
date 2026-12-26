@@ -82,7 +82,7 @@ describe("tour de réveil en direct", () => {
     expect(await b.runs.attachRun("c1", b.st)).toBe(true);
     const question = b.messages.value.find((m) => m.role === "user");
     expect(question?.origin).toBe("job_wake");
-    expect(question?.wake?.summary).toBe(REVEIL.summary);
+    expect(question?.wake).toEqual(REVEIL);
     expect(question?.content).toBe(TEXTE);
     expect(b.appliques).not.toContain("run_started");
   });
@@ -104,7 +104,7 @@ describe("tour de réveil en direct", () => {
 
   it("wake hors contrat : run_started entier écarté (jamais transmis à la vue), aucun résumé inventé", async () => {
     const flux =
-      ligne({ ...DEBUT, origin: "job_wake", wake: { summary: 3 } }) +
+      ligne({ ...DEBUT, origin: "job_wake", wake: { events: 3 } }) +
       ligne({ type: "run_end", status: "done" });
     const b = monter(flux);
     await b.runs.attachRun("c1", b.st);

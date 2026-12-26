@@ -112,7 +112,7 @@ describe("avecAuditCli", () => {
       );
       expect(code).toBe(0);
       expect(String(stderr.mock.calls[0]?.[0])).toMatch(
-        /journal de sécurité : .*absent, ligne cli\.backup non écrite/u,
+        /security log: .*missing, line cli\.backup not written/u,
       );
     } finally {
       stderr.mockRestore();

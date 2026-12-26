@@ -68,25 +68,25 @@ const NAMES: [string, string[]][] = [
   [
     "[a, b]",
     [
-      "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en tête/fin ni '--' consécutifs",
-      "name doit être identique au nom du dossier (« dossier »)",
+      "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+      'name must be the same as the folder\'s name ("dossier")',
     ],
   ],
   [
     "{a: b}",
     [
-      "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en tête/fin ni '--' consécutifs",
-      "name doit être identique au nom du dossier (« dossier »)",
+      "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+      'name must be the same as the folder\'s name ("dossier")',
     ],
   ],
   [
     "1.0",
     [
-      "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en tête/fin ni '--' consécutifs",
-      "name doit être identique au nom du dossier (« dossier »)",
+      "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+      'name must be the same as the folder\'s name ("dossier")',
     ],
   ],
-  ["yes", ["name doit être identique au nom du dossier (« dossier »)"]],
+  ["yes", ['name must be the same as the folder\'s name ("dossier")']],
   ["null", []],
 ];
 

@@ -305,7 +305,7 @@ describe("réveil d'une conversation", () => {
     const messages = chat?.["messages"] as Dict[];
     const reveil = messages.find((m) => m["origin"] === "job_wake");
     expect(reveil).toMatchObject({ role: "user", content: texte });
-    expect(reveil?.["wake"]).toMatchObject({ summary: "pytest terminé, code 1, 10 min 03 s", depth: 1 });
+    expect(reveil?.["wake"]).toMatchObject({ events: [{ label: "pytest", exit_code: 1 }], depth: 1 });
     expect(messages.at(-1)).toMatchObject({ role: "assistant", content: "Repris." });
     expect(reveils(b).map((d) => d["status"])).toEqual(["queued", "started", "done"]);
     expect(reveils(b, "started")[0]?.["run_id"]).toMatch(/^[0-9a-f]{16}$/u);

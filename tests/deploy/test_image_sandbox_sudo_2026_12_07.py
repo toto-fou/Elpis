@@ -54,7 +54,7 @@ def test_compte_sans_acces_image_presente_verifiee_par_sudo_sans_construction(tm
     assert rc == 0
     assert "sudo docker image inspect elpis/sandbox:1.8.1" in t
     assert not any(x.startswith(("build", "load")) for x in t)
-    assert "vérifiée par sudo" in sortie and "présente" in sortie
+    assert "sandbox image verified through sudo" in sortie and "present" in sortie
 
 
 def test_compte_avec_acces_image_presente_sans_sudo(tmp_path):
@@ -98,7 +98,7 @@ def test_offline_the_image_comes_from_the_package_and_is_never_built(tmp_path, i
         (package / "sandbox/elpis-sandbox-1.8.1.tar.gz").write_bytes(b"")
     rc, t, sortie = _lancer(tmp_path, acces=True, presente=False, archive=not in_package, paquet=str(package))
     assert (rc == 0) is in_package and [x for x in t if x.startswith(("load", "build"))] == (["load elpis-sandbox-1.8.1.tar.gz sudo=0"] if in_package else []), t
-    assert ("absente du paquet hors ligne" in sortie) is not in_package
+    assert ("missing from the offline package" in sortie) is not in_package
 
 
 def test_construction_echouee_par_sudo_rend_un_echec_sans_chown(tmp_path):
@@ -112,6 +112,6 @@ def test_construction_echouee_par_sudo_rend_un_echec_sans_chown(tmp_path):
 def test_docker_injoignable_meme_par_sudo_aucune_construction(tmp_path, uid):
     rc, t, sortie = _lancer(tmp_path, acces=False, demon=False, presente=True, uid=uid)
     assert rc == 1
-    assert "injoignable" in sortie
+    assert "unreachable" in sortie
     assert not any(x.startswith(("build", "load", "chown")) for x in t)
     assert ("sudo docker info" in t) == (uid != 0)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/index.ts — the `@elpis/web/test` entry: the console network view and the vendor table, for the core tests that check them against the server. */
+/** apps/frontend/test/index.ts — the `@elpis/web/test` entry: the console network view, for the core tests that check it against the server. */
 export {
   METADATA_RANGES,
   LOCAL_RANGES,
@@ -34,4 +34,3 @@ export type {
   RulesView,
   ViewRow,
 } from "../src/features/admin/network-view";
-export { VENDOR_NPM } from "../vendor.config.mjs";

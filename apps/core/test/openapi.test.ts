@@ -101,7 +101,7 @@ function poolSimule(retenir?: Promise<void>): PoolOutils & { appels: { nom: stri
         case "erreur":
           return { ...texte('{"ok": false, "error": "absent", "fix": "x"}'), isError: true };
         case "lent":
-          throw new DelaiDepasse("délai");
+          throw new DelaiDepasse("timeout");
         case "sature":
           throw new McpFileSaturee("file pleine");
         case "panne":
@@ -372,12 +372,12 @@ describe("/api/tokens/schema/:family", () => {
 
   it("famille hors politique, service absent, liste en cache 60 s, service injoignable", async () => {
     expect((await app.inject({ method: "GET", url: "/api/tokens/schema/git" })).statusCode).toBe(401);
-    expect((await lire("chart")).json()).toEqual({ detail: "Famille d'outils inconnue." });
+    expect((await lire("chart")).json()).toEqual({ detail: "Unknown tool family." });
     writeFileSync(join(dossier, "mcp.json"), JSON.stringify({ version: 1, mcpServers: {} }));
     forgetManifest();
     expect([(await lire("git")).statusCode, (await lire("git")).json()]).toEqual([
       503,
-      { detail: "Service d'outils partagé non configuré." },
+      { detail: "Shared tool service not configured." },
     ]);
     writeFileSync(
       join(dossier, "mcp.json"),
@@ -421,7 +421,7 @@ describe("/api/tokens/schema/:family", () => {
     expect(requetes.length).toBe(avant);
     serveur.closeAllConnections();
     await new Promise<void>((fin) => serveur.close(() => fin()));
-    expect((await lire("shell")).json()).toEqual({ detail: "Service d'outils injoignable." });
+    expect((await lire("shell")).json()).toEqual({ detail: "Tool service unreachable." });
     serveur = createServer();
   });
 });

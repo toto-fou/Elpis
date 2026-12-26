@@ -125,7 +125,7 @@
   },
   "evenements": [
     {
-      "text": "MCP: docx",
+      "phase": "tools",
       "type": "mode"
     },
     {
@@ -134,7 +134,7 @@
       "type": "queue_status"
     },
     {
-      "text": "Outils prêts…",
+      "phase": "tools",
       "type": "mode"
     },
     {

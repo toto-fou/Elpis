@@ -137,7 +137,7 @@ describe.each(MOTEURS)("stockage OAuth (%s)", (moteur) => {
     let config: unknown = {};
     const dns: Record<string, string[]> = {};
     let document: { corps?: string; erreur?: string } = {
-      erreur: "Document de client injoignable depuis ce serveur.",
+      erreur: "Client document unreachable from this server.",
     };
     let telechargements: [string, string][] = [];
     const dep: DependancesOAuth = {
@@ -251,7 +251,7 @@ describe.each(MOTEURS)("stockage OAuth (%s)", (moteur) => {
           r = await revokeGrant(t.base, kw["user_id"] as number, kw["grant_id"] as string, horloge);
         else if (nom === "list_clients") r = await listClients(t.base, horloge);
         else if (nom === "delete_client") r = await deleteClient(t.base, kw["client_id"] as string);
-        else throw new Error(`opération inconnue : ${nom}`);
+        else throw new Error(`unknown operation: ${nom}`);
         obtenu.resultat = JSON.parse(JSON.stringify(r)) as unknown;
       } catch (e) {
         if (!(e instanceof ErreurOAuth)) throw e;

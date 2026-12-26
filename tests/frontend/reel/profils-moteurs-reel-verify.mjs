@@ -28,7 +28,7 @@ try {
         try {
             const journal = () => core.journaux.main.join('');
             await pause(500);
-            v.ok(`${type} : sonde du démarrage journalisée (type, version, modèle, contexte)`, new RegExp(`\\[moteur\\] ${libelle} ${type === 'vllm' ? '0\\.31\\.0' : '0\\.5\\.21'} sur ${moteur.url.replace(/[.]/g, '\\.')}.*modèle ${moteur.options.modele.replace(/[/.]/g, '\\$&')}, contexte 8192 jetons`).test(journal()), journal().split('\n').filter((l) => l.includes('[moteur]')).join(' | ').slice(0, 400));
+            v.ok(`${type} : sonde du démarrage journalisée (type, version, modèle, contexte)`, new RegExp(`\\[engine\\] ${libelle} ${type === 'vllm' ? '0\\.31\\.0' : '0\\.5\\.21'} at ${moteur.url.replace(/[.]/g, '\\.')}.*model ${moteur.options.modele.replace(/[/.]/g, '\\$&')}, context 8192 tokens`).test(journal()), journal().split('\n').filter((l) => l.includes('[moteur]')).join(' | ').slice(0, 400));
             v.ok(`${type} : la clé n'apparaît dans aucun journal`, !journal().includes(CLE) && !core.journaux.admin.join('').includes(CLE));
             v.ok(`${type} : chaque appel au moteur porte la clé`, moteur.etat.requetes.length > 0 && moteur.etat.requetes.every((r) => r.autorisation === `Bearer ${CLE}`), JSON.stringify(moteur.etat.requetes.filter((r) => r.autorisation !== `Bearer ${CLE}`).map((r) => r.url)));
 
@@ -113,7 +113,7 @@ try {
             const bulles = await page.locator('.markdown-body').allInnerTexts().catch(() => []);
             v.ok(`${type} : réponse du moteur affichée dans le chat`, repondu, `${completions.length + (derniere ? 1 : 0)} complétion(s) ; bulles : ${JSON.stringify(bulles).slice(0, 300)}`);
             v.ok(`${type} : la complétion part avec la clé et le modèle servi`, !!derniere && derniere.autorisation === `Bearer ${CLE}` && derniere.corps && derniere.corps.model === moteur.options.modele);
-            if (type === 'vllm') v.ok('vllm : usage sans jetons en cache observé, option conseillée au journal', /\[moteur\].*jetons repris du cache non rapportés, ajoutez --enable-prompt-tokens-details/.test(journal()));
+            if (type === 'vllm') v.ok('vllm : usage sans jetons en cache observé, option conseillée au journal', /\[engine\].*tokens read from the cache not reported, add --enable-prompt-tokens-details/.test(journal()));
             v.ok(`${type} : aucune erreur de page`, erreurs.length === 0, erreurs.join(' | '));
             await ctx.close();
 

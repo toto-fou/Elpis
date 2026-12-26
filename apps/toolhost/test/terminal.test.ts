@@ -175,7 +175,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
           detail: {
             error: "container_not_ready",
             message:
-              "Le container Docker n'est pas démarré. Démarre-le dans tes paramètres ou utilise la modal d'init.",
+              "The Docker container is not started. Start it in your settings or with the init window.",
           },
         },
       ]);
@@ -215,14 +215,13 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
     const A_RELANCER = {
       detail: {
         error: "container_not_ready",
-        message:
-          "La sandbox doit être relancée avant d'ouvrir un terminal. Relancez-la depuis vos paramètres.",
+        message: "The sandbox must be restarted before a terminal can open. Restart it from your settings.",
       },
     };
     const SANS_REPONSE = {
       detail: {
         error: "container_not_ready",
-        message: "La sandbox ne répond pas pour l'instant. Réessayez dans un instant.",
+        message: "The sandbox does not answer for now. Try again in a moment.",
       },
     };
     const frapper = (): Promise<Response> =>
@@ -586,7 +585,7 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
           refus = e;
         }
       }
-      expect((refus as Error).message).toBe("terminal saturé");
+      expect((refus as Error).message).toBe("terminal saturated");
       expect(pty.ecrits).toEqual([]);
       const attendu = Buffer.concat(envoye);
       const recu: Buffer[] = [];
@@ -658,7 +657,7 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
         [63, "z", () => r.tuerTout()],
       ] as const)
         expect(((await pendant(uid, sid, arreter)) as Error).message).toBe(
-          "terminal fermé pendant sa création",
+          "terminal closed while it was created",
         );
       expect(((await pendant(64, "w", () => r.tuerSession(64, "autre"))) as { uid: number }).uid).toBe(64);
       expect(faux.crees).toHaveLength(2);
@@ -705,11 +704,14 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
       const c = await connecter(p, "/ws/terminal", entetes(40, "quota"));
       await accueil(c);
       occupation.octets = 5120 * 1024 * 1024 * 0.95;
-      await attendre(() => c.sortie().includes("Quota sandbox à 95 %"));
+      const notices = () => c.textes.filter((x) => (x as { type: string }).type === "quota");
+      await attendre(() => notices().length > 0);
       occupation.octets = 5120 * 1024 * 1024 + 1;
       expect(await c.fin).toBe(1000);
-      expect(c.sortie()).toContain("QUOTA SANDBOX DÉPASSÉ — session fermée");
-      expect(c.sortie().match(/Quota sandbox à/gu)).toHaveLength(1);
+      expect(notices()).toEqual([
+        { type: "quota", percent: 95, closed: false },
+        { type: "quota", percent: 100, closed: true },
+      ]);
       expect(c.textes.filter((x) => (x as { type: string }).type === "exit")).toEqual([]);
       expect(faux.crees[0]?.signaux).toEqual(["SIGKILL"]);
     } finally {
@@ -773,7 +775,7 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
       pty?.emettre(Buffer.from("l32\n"));
       await s.fin;
       expect(mesure).toBe(1);
-      expect(sortieSse(s.texte())).toContain("QUOTA DÉPASSÉ");
+      expect(s.texte()).toContain("event: quota\ndata: closed\n\n");
       expect(s.texte().endsWith("data: [EOF]\n\n")).toBe(true);
       expect(pty?.signaux).toEqual(["SIGKILL"]);
     } finally {

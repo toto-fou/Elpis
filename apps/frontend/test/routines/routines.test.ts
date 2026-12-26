@@ -215,7 +215,7 @@ describe("routines state", () => {
       cron_expr: "0 9 * * *",
       skills: ["deploy"],
       mcp_servers: [
-        { type: "stdio", name: "Outils Locaux", command: "DEFAULT_LOCAL_PYTHON", filter_categories: ["fs"] },
+        { type: "stdio", name: "Local tools", command: "DEFAULT_LOCAL_PYTHON", filter_categories: ["fs"] },
         { id: "s1", name: "Ext", type: "sse" },
       ],
     });

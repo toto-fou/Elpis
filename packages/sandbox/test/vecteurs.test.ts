@@ -284,7 +284,7 @@ describe("scénarios de cycle de vie (faux docker)", () => {
               finished_at: null,
               archive_path: null,
               error: status !== "loaded" ? "archive introuvable" : null,
-              progress_msg: status === "loading" ? "Chargement de l'image (612 MB)…" : "x",
+              progress_msg: status === "loading" ? "Loading the image (612 MB)…" : "x",
             };
           },
         },

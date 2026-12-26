@@ -142,17 +142,17 @@ describe("restore: member name → written place or refusal", () => {
         "user_skills/k/../SKILL.md",
       ],
       errors: [
-        "user_db/../evil: chemin hors du dossier cible",
-        "user_db/.: chemin hors du dossier cible",
-        "user_db/<R>/outside/abs.txt: chemin hors du dossier cible",
-        "user_db/to-outside/x.txt: chemin hors du dossier cible",
-        "user_db/file-link: chemin hors du dossier cible",
-        "user_db/dead-outside: chemin hors du dossier cible",
+        "user_db/../evil: path outside the target folder",
+        "user_db/.: path outside the target folder",
+        "user_db/<R>/outside/abs.txt: path outside the target folder",
+        "user_db/to-outside/x.txt: path outside the target folder",
+        "user_db/file-link: path outside the target folder",
+        "user_db/dead-outside: path outside the target folder",
         "user_db/secret.key/x: EEXIST: file already exists, mkdir '<R>/i/user_db/secret.key'",
         "user_db/secret.key/y/z: ENOTDIR: not a directory, mkdir '<R>/i/user_db/secret.key/y'",
-        "generated_images/../x: chemin hors du dossier cible",
-        "mcp_custom_servers/: 3 fichier(s) non restaurés (les serveurs MCP déposés n'existent plus dans Elpis)",
-        "user_skins/a/../../x: chemin hors du dossier cible",
+        "generated_images/../x: path outside the target folder",
+        "mcp_custom_servers/: 3 file(s) not restored (uploaded MCP servers no longer exist in Elpis)",
+        "user_skins/a/../../x: path outside the target folder",
       ],
       tree: [
         "f i/skills/SKILL.md skill",
@@ -207,9 +207,7 @@ describe("restore: member name → written place or refusal", () => {
     const apart = await restoreFromZip(archive(members), "full", folders(), base, journalMuet);
     expect([apart.restored, apart.errors]).toEqual([
       [],
-      [
-        "sandboxes/*/.elpis-browser/: 2 état(s) de session du navigateur non restauré(s) (un compte par service)",
-      ],
+      ["sandboxes/*/.elpis-browser/: 2 browser session state(s) not restored (one account per service)"],
     ]);
     vi.unstubAllEnvs();
     const together = await restoreFromZip(archive(members), "full", folders(), base, journalMuet);
@@ -237,7 +235,7 @@ describe("restore: member name → written place or refusal", () => {
       errors: [
         "user_db/memoire/../x: '..' component refused: \"../x\"",
         "user_db/memoire/alice/../../y: '..' component refused: \"alice/../../y\"",
-        "sandboxes/alice/../../x: nom non canonique, ignoré",
+        "sandboxes/alice/../../x: non-canonical name, ignored",
       ],
       tree: [
         "f i/memory/alice/MEMORY.md m",

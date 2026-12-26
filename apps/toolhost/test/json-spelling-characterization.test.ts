@@ -132,13 +132,13 @@ describe("file routes of the editor", () => {
     "NaN for a number",
     "an array",
   ];
-  const UNREADABLE = '400 "Corps JSON invalide."';
+  const UNREADABLE = '400 "Invalid JSON body."';
   const NOT_AN_OBJECT =
-    '422 [{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]';
+    '422 [{"type":"invalid_type","loc":["body"],"msg":"invalid type (object expected)","input":null}]';
   /** The 422 of the fields a body lacks (none named: the body itself). */
   const missing = (...fields: string[]): string =>
-    `422 ${JSON.stringify((fields.length ? fields : [""]).map((f) => ({ type: "invalid_type", loc: f ? ["body", f] : ["body"], msg: "champ requis", input: null })))}`;
-  const UNSUPPORTED = '415 {"code":"unsupported","message":"Format non pris en charge"}';
+    `422 ${JSON.stringify((fields.length ? fields : [""]).map((f) => ({ type: "invalid_type", loc: f ? ["body", f] : ["body"], msg: "field required", input: null })))}`;
+  const UNSUPPORTED = '415 {"code":"unsupported","message":"Format not supported"}';
 
   it("a request body, form by form: status and detail of each route", async () => {
     const SAVE = '{"path": "f.txt", "content": "new"}';
@@ -243,7 +243,7 @@ describe("file routes of the editor", () => {
     rows["quota"] = (await send("GET", "/api/sandbox/quota")).body;
     expect(seen.stats).toContain("été.txt");
     const conflictOf = (mtime: string) =>
-      `{"detail":{"code":"conflict","missing":false,"mtime":${mtime},"sha256":null,"message":"Le fichier a changé sur le disque"}}`;
+      `{"detail":{"code":"conflict","missing":false,"mtime":${mtime},"sha256":null,"message":"The file has changed on the disk"}}`;
     const staleOf = (mtime: string) => `{"path":"f.txt","new_mtime":${mtime},"size":5,"sha256":null}`;
     expect(rows).toEqual({
       "whole second": {
@@ -283,10 +283,10 @@ describe("host gate and MCP facade", () => {
       h.app.inject({ method: "POST", url: "/mcp/fs", headers: auth }),
     ]);
     expect(rows.map((r) => `${r.statusCode} ${r.body}`)).toEqual([
-      '401 {"detail":"jeton de service requis"}',
-      `401 {"detail":"enveloppe d'identité absente ou invalide"}`,
-      '403 {"error":"origine non autorisée"}',
-      `404 {"error":"famille d'outils inconnue : office/x"}`,
+      '401 {"detail":"service token required"}',
+      '401 {"detail":"identity envelope missing or invalid"}',
+      '403 {"error":"origin not allowed"}',
+      `404 {"error":"unknown tool family: office/x"}`,
       '503 {"detail":"MCP service unavailable: family not served by the tool host"}',
     ]);
   });
@@ -464,7 +464,7 @@ describe("snapshots", () => {
       ],
     ]);
     const unread = await play(host, { name: "create", flow: "create", body: "{pas du json" });
-    expect([unread.status, unread.raw]).toEqual([400, '{"detail":"Corps JSON invalide."}']);
+    expect([unread.status, unread.raw]).toEqual([400, '{"detail":"Invalid JSON body."}']);
   });
 });
 
@@ -535,7 +535,7 @@ describe("terminal sessions", () => {
         });
         got[`${url.split("/").at(-1) ?? ""}, ${label}`] = [r.statusCode, r.body];
       }
-    const BAD = [400, '{"detail":"Corps JSON invalide."}'];
+    const BAD = [400, '{"detail":"Invalid JSON body."}'];
     expect(got).toEqual({
       "a float written 1.0": [422, undefined],
       "a non-ASCII name": [200, "été"],

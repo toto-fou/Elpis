@@ -174,7 +174,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
     );
     expect(await p.text()).toContain(`src="/api/sandbox/pv/${tok}/~r/d/logo.png"`);
     const faux = await fetch(`${core}/api/sandbox/pv/7-1-${"0".repeat(32)}/data.json`);
-    expect([faux.status, await faux.json()]).toEqual([403, { detail: "Aperçu expiré : rechargez-le" }]);
+    expect([faux.status, await faux.json()]).toEqual([403, { detail: "Preview expired: reload it" }]);
   }, 30_000);
 
   it("pvs et preview : relayés jusqu'au serveur du conteneur, en-têtes réseau retirés ; preview sans session : 401", async () => {

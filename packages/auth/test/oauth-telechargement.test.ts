@@ -103,7 +103,7 @@ describe("téléchargement épinglé d'un document de client", () => {
   it("certificat d'une autorité inconnue : injoignable", async () => {
     setDefaultCACertificates(parDefaut);
     expect(await refus(`https://cimd.test:${port}/doc.json`)).toBe(
-      "Document de client injoignable depuis ce serveur.",
+      "Client document unreachable from this server.",
     );
   });
 
@@ -115,13 +115,11 @@ describe("téléchargement épinglé d'un document de client", () => {
     await telechargerEpingle(`https://cimd.test:${port}/a b/é.json`, "127.0.0.1");
     expect(vus.at(-1)?.chemin).toBe("/a%20b/%C3%A9.json");
     expect(await refus(`https://autre.test:${port}/doc.json`)).toBe(
-      "Document de client injoignable depuis ce serveur.",
+      "Client document unreachable from this server.",
     );
-    expect(await refus(`https://cimd.test:${port}/absent`)).toBe("Document de client introuvable.");
-    expect(await refus(`https://cimd.test:${port}/redirige`)).toBe("Document de client introuvable.");
-    expect(await refus(`https://cimd.test:${port}/gros`)).toBe("Document de client trop volumineux.");
-    expect(await refus(`https://cimd.test:1/doc.json`)).toBe(
-      "Document de client injoignable depuis ce serveur.",
-    );
+    expect(await refus(`https://cimd.test:${port}/absent`)).toBe("Client document not found.");
+    expect(await refus(`https://cimd.test:${port}/redirige`)).toBe("Client document not found.");
+    expect(await refus(`https://cimd.test:${port}/gros`)).toBe("Client document too large.");
+    expect(await refus(`https://cimd.test:1/doc.json`)).toBe("Client document unreachable from this server.");
   });
 });

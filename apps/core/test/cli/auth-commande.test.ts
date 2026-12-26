@@ -67,9 +67,9 @@ describe("auth status", () => {
     const s = sorties();
     expect(await commandeAuth(["status"], s, { env: env(), ouvrir })).toBe(0);
     const t = s.out.join("");
-    expect(t).toContain("Mot de passe local : tous les comptes");
-    expect(t).toContain("Fournisseurs : aucun");
-    expect(t).toContain("Administrateurs locaux actifs : 0");
+    expect(t).toContain("Local password: every account");
+    expect(t).toContain("Providers: none");
+    expect(t).toContain("Active local administrators: 0");
   });
 
   it("connexion sécurisée annoncée « au prochain démarrage » : cookie Secure ET HTTPS en service, `same_site: none` n'y suffit pas", async () => {
@@ -79,8 +79,8 @@ describe("auth status", () => {
       expect(await commandeAuth(["status"], s, { env: env(), ouvrir })).toBe(0);
       return s.out.join("");
     };
-    const oui = "Connexion sécurisée (https) : oui (au prochain démarrage)";
-    const non = "Connexion sécurisée (https) : non (au prochain démarrage)";
+    const oui = "Secure connection (https): yes (at the next start)";
+    const non = "Secure connection (https): no (at the next start)";
     expect(await dit({ https: { enabled: true }, session: { https_only: true } })).toContain(oui);
     expect(await dit({ session: { https_only: true } })).toContain(non);
     expect(await dit({ https: { enabled: false }, session: { same_site: "none" } })).toContain(non);
@@ -99,14 +99,12 @@ describe("auth status", () => {
     const s = sorties();
     expect(await commandeAuth(["status"], s, { env: env(), ouvrir })).toBe(0);
     const t = s.out.join("");
-    expect(t).toContain("administrateurs seulement");
-    expect(t).toContain("Administrateurs locaux actifs : 1");
-    expect(t).toMatch(
-      /Fournisseur autre {2}type oidc {2}activé oui {2}actif non \(inopérant\) {2}testé non/u,
-    );
-    expect(t).toMatch(/Fournisseur sso {2}type oidc {2}activé non {2}actif non {2}testé non/u);
-    expect(t).toMatch(/Fournisseur casse {2}réglages illisibles {2}activé oui {2}actif non \(inopérant\)/u);
-    expect(t).not.toMatch(/allumé|éteint/u);
+    expect(t).toContain("administrators only");
+    expect(t).toContain("Active local administrators: 1");
+    expect(t).toMatch(/Provider autre {2}type oidc {2}on yes {2}active no \(not working\) {2}tested no/u);
+    expect(t).toMatch(/Provider sso {2}type oidc {2}on no {2}active no {2}tested no/u);
+    expect(t).toMatch(/Provider casse {2}settings unreadable {2}on yes {2}active no \(not working\)/u);
+    expect(t).not.toMatch(/turned on|turned off/u);
   });
 
   it("usage : argument inconnu ou en trop, code 2", async () => {
@@ -182,7 +180,7 @@ describe("auth off", () => {
       os_user: "operateur",
     });
     expect(JSON.stringify(ligne)).not.toMatch(/secret|password/iu);
-    expect(s.out.join("")).toContain("Fournisseurs désactivés : 3");
+    expect(s.out.join("")).toContain("Providers turned off: 3");
   });
 
   it("rien d'activé : fichier inchangé, octet pour octet", async () => {
@@ -198,7 +196,7 @@ describe("auth off", () => {
     const s = sorties();
     expect(await commandeAuth(["off"], s, { env: env(), ouvrir })).toBe(0);
     expect(readFileSync(chemin(), "utf8")).toBe(avant);
-    expect(s.out.join("")).toContain("Rien à désactiver : aucun fournisseur activé");
+    expect(s.out.join("")).toContain("Nothing to turn off: no provider is on");
   });
 
   it("base en échec : fichier éteint, code 1 ; relancée, la commande coupe quand même les sessions, même d'un fournisseur sorti du fichier", async () => {
@@ -217,7 +215,7 @@ describe("auth off", () => {
     expect(
       await commandeAuth(["off"], s1, { env: env(), ouvrir: enPanne, maintenant: () => 1_900_000_000 }),
     ).toBe(1);
-    expect(s1.err.join("")).toContain("relancez");
+    expect(s1.err.join("")).toContain("run the command again");
     expect(JSON.stringify(lire())).toContain('"enabled":false');
     const min = async (): Promise<number> =>
       Number((await base.valeurs("SELECT session_min_ts FROM users WHERE id=?", [alice]))[0]?.[0]);
@@ -225,7 +223,7 @@ describe("auth off", () => {
     const s2 = sorties();
     expect(await commandeAuth(["off"], s2, { env: env(), ouvrir, maintenant: () => 1_900_000_000 })).toBe(0);
     expect(await min()).toBe(1_900_000_000);
-    expect(s2.out.join("")).toContain("Sessions coupées : 1");
+    expect(s2.out.join("")).toContain("Sessions cut: 1");
   });
 
   it("sans fichier ni section : rien n'est créé ; fichier illisible : refus, rien d'écrit", async () => {
@@ -236,7 +234,7 @@ describe("auth off", () => {
     const s = sorties();
     expect(await commandeAuth(["off"], s, { env: env(), ouvrir })).toBe(1);
     expect(readFileSync(chemin(), "utf8")).toBe("{ pas du json");
-    expect(s.err.join("")).toContain("illisible");
+    expect(s.err.join("")).toContain("cannot be read");
   });
 });
 
@@ -286,7 +284,7 @@ describe("auth reactivate", () => {
       previous_suspended_at: 1_800_000_000,
       os_user: "operateur",
     });
-    expect(s.out.join("")).toContain("Compte chef réactivé");
+    expect(s.out.join("")).toContain("Account chef reactivated");
   });
 
   it("compte inconnu ou non suspendu : code 1, une ligne d'échec au journal, rien n'est modifié", async () => {

@@ -48,11 +48,11 @@ describe("sous le groupe des données", () => {
     const autre = path.join(dossier, "autre");
     mkdirSync(autre, { mode: 0o700 });
     vi.stubEnv("APP_OFFICE_CACHE_DIR", autre);
-    expect(() => cacheRoot()).toThrow("Cache d'aperçu non sûr");
+    expect(() => cacheRoot()).toThrow("Unsafe preview cache");
     vi.restoreAllMocks();
     symlinkSync(autre, path.join(dossier, "lien"));
     vi.stubEnv("APP_OFFICE_CACHE_DIR", path.join(dossier, "lien"));
-    expect(() => cacheRoot()).toThrow("Cache d'aperçu non sûr");
+    expect(() => cacheRoot()).toThrow("Unsafe preview cache");
   });
 
   it("compagnons des sessions navigateur : dossier du groupe accepté (écrits et relus)", async () => {

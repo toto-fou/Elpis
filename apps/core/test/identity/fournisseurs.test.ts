@@ -89,14 +89,14 @@ describe.each(MOTEURS)("fournisseurs d'identité (%s)", (moteur) => {
     expect(await filtre(String(brutB["id"]))).toEqual([]);
     expect(await filtre("inconnu")).toEqual([]);
     expect(lignes.join("\n")).toContain(String(brutB["id"]));
-    expect(lignes.join("\n")).not.toContain(`${a} allumé mais écarté`);
+    expect(lignes.join("\n")).not.toContain(`${a} is on but set aside`);
   });
 
   it("cookie de session sans l'attribut Secure : plus aucun fournisseur actif, signalé au journal", async () => {
     const id = await pret();
     expect(await actifs(false)).toEqual([]);
     expect(lignes.join("\n")).toContain(
-      `fournisseur d'identité ${id} allumé mais écarté : cookie de session non sécurisé`,
+      `identity provider ${id} is on but set aside: session cookie not secure`,
     );
     expect(await actifs(true)).toEqual([id]);
   });
@@ -134,7 +134,7 @@ describe.each(MOTEURS)("fournisseurs d'identité (%s)", (moteur) => {
   it.each([
     ["éteint", { enabled: false }],
     ["aucun groupe requis", { required_groups: [] }],
-    ["réglages invalides (issuer en http)", { issuer: "http://idp.exemple.lan/realms/elpis" }],
+    ["invalid settings (issuer en http)", { issuer: "http://idp.exemple.lan/realms/elpis" }],
     ["clé inconnue", { verify_tls: false }],
     ["réglages changés à la main depuis le test (client_id)", { client_id: "autre" }],
     ["revendication de groupes changée à la main depuis le test", { groups_claim: "roles" }],
@@ -152,7 +152,7 @@ describe.each(MOTEURS)("fournisseurs d'identité (%s)", (moteur) => {
     for (let i = 0; i < 3; i++) expect(await actifs()).toEqual([]);
     const avert = lignes.filter((l) => l.includes(id));
     expect(avert).toHaveLength(1);
-    expect(avert[0]).toMatch(/écarté.*test/u);
+    expect(avert[0]).toMatch(/set aside.*test/u);
     expect(avert[0]).not.toMatch(/mdp/u);
   });
 

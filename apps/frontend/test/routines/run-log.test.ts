@@ -19,7 +19,7 @@ describe("journal des runs", () => {
   it("formate les durées par seuils", () => {
     expect(formatDuration(null)).toBe("—");
     expect(formatDuration(800)).toBe("800 ms");
-    expect(formatDuration(12_500)).toBe("12.5 s");
+    expect(formatDuration(12_500)).toBe("12,5 s");
     expect(formatDuration(42 * 60_000)).toBe("42 min");
     expect(formatDuration(125 * 60_000)).toBe("2 h 05");
   });

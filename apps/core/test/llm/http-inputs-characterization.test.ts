@@ -69,15 +69,15 @@ async function newConnector(label: string): Promise<number> {
   return (reply as { id: number }).id;
 }
 
-const UNREADABLE = [400, { detail: "Corps JSON invalide." }];
+const UNREADABLE = [400, { detail: "Invalid JSON body." }];
 const invalid = (loc: readonly (string | number)[], msg: string) => [
   422,
   { detail: [{ type: "invalid_type", loc: ["body", ...loc], msg, input: null }] },
 ];
-const REQUIRED_BODY = invalid([], "champ requis");
-const NOT_OBJECT = invalid([], "type invalide (objet attendu)");
-const TEXT = (field: string) => invalid([field], "type invalide (texte attendu)");
-const BOOLEAN = (field: string) => invalid([field], "type invalide (booléen attendu)");
+const REQUIRED_BODY = invalid([], "field required");
+const NOT_OBJECT = invalid([], "invalid type (object expected)");
+const TEXT = (field: string) => invalid([field], "invalid type (text expected)");
+const BOOLEAN = (field: string) => invalid([field], "invalid type (boolean expected)");
 
 describe("/api/llm request forms", () => {
   it("connector creation: body bytes and fields", async () => {
@@ -106,11 +106,18 @@ describe("/api/llm request forms", () => {
       nan: UNREADABLE,
       utf16: UNREADABLE,
       loneSurrogate: UNREADABLE,
-      providerAbsent: invalid(["provider_type"], "champ requis"),
+      providerAbsent: invalid(["provider_type"], "field required"),
       providerNull: TEXT("provider_type"),
-      providerUnknown: [400, { detail: expect.stringContaining("provider_type invalide") }],
-      keyAbsent: invalid(["api_key"], "champ requis"),
-      keyBlank: [400, { detail: "Clé API requise pour un connecteur cloud" }],
+      providerUnknown: [
+        400,
+        {
+          detail: expect.stringContaining(
+            "invalid provider_type (anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic)",
+          ),
+        },
+      ],
+      keyAbsent: invalid(["api_key"], "field required"),
+      keyBlank: [400, { detail: "API key required for a cloud connector" }],
       keyNumber: TEXT("api_key"),
       labelNumber: TEXT("label"),
     });
@@ -134,7 +141,7 @@ describe("/api/llm request forms", () => {
       truncated: UNREADABLE,
       notUtf8: UNREADABLE,
       nan: UNREADABLE,
-      emptyObject: [404, { detail: "Connecteur introuvable ou rien à modifier" }],
+      emptyObject: [404, { detail: "Connector not found or nothing to change" }],
       enabledZero: BOOLEAN("enabled"),
       enabledText: BOOLEAN("enabled"),
       keyNumber: TEXT("api_key"),
@@ -177,10 +184,10 @@ describe("/api/llm request forms", () => {
       truncated: UNREADABLE,
       notUtf8: UNREADABLE,
       nan: UNREADABLE,
-      pathAbsent: invalid(["model_path"], "champ requis"),
-      pathBlank: [400, { detail: "model_path requis" }],
+      pathAbsent: invalid(["model_path"], "field required"),
+      pathBlank: [400, { detail: "model_path required" }],
       pathNumber: TEXT("model_path"),
-      engineUnknown: [404, { detail: "Serveur introuvable" }],
+      engineUnknown: [404, { detail: "Server not found" }],
       engineNumber: TEXT("engine"),
     });
     expect(
@@ -190,9 +197,9 @@ describe("/api/llm request forms", () => {
         engineUnknown: '{"model_id":"m","engine":"nope","force":"yes"}',
       }),
     ).toEqual({
-      idAbsent: invalid(["model_id"], "champ requis"),
+      idAbsent: invalid(["model_id"], "field required"),
       idNumber: TEXT("model_id"),
-      engineUnknown: [404, { detail: "Serveur introuvable" }],
+      engineUnknown: [404, { detail: "Server not found" }],
     });
     expect(
       await outcomes("POST", "/api/llm/infill", {
@@ -203,8 +210,8 @@ describe("/api/llm request forms", () => {
       }),
     ).toEqual({
       absent: REQUIRED_BODY,
-      bothEmpty: [400, { detail: "input_prefix ou input_suffix requis" }],
-      none: [400, { detail: "input_prefix ou input_suffix requis" }],
+      bothEmpty: [400, { detail: "input_prefix or input_suffix required" }],
+      none: [400, { detail: "input_prefix or input_suffix required" }],
       modelNumber: TEXT("model"),
     });
   });

@@ -47,17 +47,17 @@ describe("backup secrets through the console", () => {
   it("a password with a line break: 400 with the sentence as detail; a lone surrogate: the unreadable-body 400", async () => {
     expect(await request("POST", "/api/admin/backup/remote/password", { password: "a\nb" })).toEqual({
       status: 400,
-      body: '{"detail":"Le mot de passe ne peut pas contenir de saut de ligne"}',
+      body: '{"detail":"The password cannot contain a line break"}',
     });
     const r = await request("POST", "/api/admin/backup/remote/password", { password: "pa\ud800ss" });
     expect(r.status).toBe(400);
-    expect(JSON.parse(r.body)).toEqual({ detail: "Corps JSON invalide." });
+    expect(JSON.parse(r.body)).toEqual({ detail: "Invalid JSON body." });
   });
 
   it("a key with a lone surrogate: the unreadable-body 400", async () => {
     expect(
       await request("POST", "/api/admin/backup/remote/key", { key: "-----BEGIN PRIVATE KEY-----\n\ud800" }),
-    ).toEqual({ status: 400, body: '{"detail":"Corps JSON invalide."}' });
+    ).toEqual({ status: 400, body: '{"detail":"Invalid JSON body."}' });
   });
 });
 
@@ -91,8 +91,8 @@ describe("tool host reply that is not an object", () => {
   const actor = { id: 1, username: "zoe" };
 
   it("health check and container list refuse it with the host sentence", async () => {
-    await expect(controleSante(actor, "image:1")).rejects.toThrow("réponse de l'hôte illisible");
-    await expect(listerConteneurs(actor)).rejects.toThrow("réponse de l'hôte illisible");
+    await expect(controleSante(actor, "image:1")).rejects.toThrow("unreadable host reply");
+    await expect(listerConteneurs(actor)).rejects.toThrow("unreadable host reply");
   });
 
   it("through the console: 500, plain text", async () => {
@@ -128,7 +128,7 @@ describe("backup of a file dated before 1980", () => {
     try {
       expect(await sauvegarde("db")).toMatchObject({
         state: "error",
-        error: "Sauvegarde impossible : ZIP does not support timestamps before 1980",
+        error: "The backup cannot be made: ZIP does not support timestamps before 1980",
         filename: null,
       });
       expect((await request("GET", "/api/admin/backup/job/archive")).status).toBe(404);
@@ -150,7 +150,7 @@ describe("backup of a file with an impossible date", () => {
     try {
       expect(await sauvegarde("db")).toMatchObject({
         state: "error",
-        error: "Sauvegarde impossible : un fichier porte une date hors bornes.",
+        error: "The backup cannot be made: a file has a date out of range.",
       });
       expect((await request("GET", "/api/admin/backup/job/archive")).status).toBe(404);
     } finally {

@@ -39,6 +39,6 @@ describe("corpsRelaye", () => {
     expect(s.readableEnded).toBe(false);
     s.destroy();
     await new Promise((fin) => flux.once("close", fin));
-    expect(flux.errored?.message).toBe("corps de la requête interrompu par le client");
+    expect(flux.errored?.message).toBe("request body interrupted by the client");
   });
 });

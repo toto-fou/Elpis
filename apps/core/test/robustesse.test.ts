@@ -90,7 +90,7 @@ describe("gardes et traitements", () => {
       nom: "a",
       routes: [{ ...route("/api/admin/users/reset", () => 1), processus: ["main", "admin"] }],
     };
-    await expect(appTest({ familles: [admin] })).rejects.toThrow(/ne se monte pas dans main/);
+    await expect(appTest({ familles: [admin] })).rejects.toThrow(/is never mounted in main/);
     const interne: Famille = { nom: "i", routes: [route("/api/admin/internal/restart-self", () => 1)] };
     const app = await appTest({ familles: [interne] });
     expect(app.elpis.routes).toHaveLength(1);

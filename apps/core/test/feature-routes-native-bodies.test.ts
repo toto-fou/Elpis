@@ -348,29 +348,29 @@ describe("every field the interface sends reaches the handler; an unknown key is
 
 describe("a wrong-typed field is the 422 the interface decodes, the input never echoed", () => {
   const rows: readonly (readonly [string, string, unknown, string, string])[] = [
-    ["POST", "/api/prompts", { content: 5 }, "content", "type invalide (texte attendu)"],
+    ["POST", "/api/prompts", { content: 5 }, "content", "invalid type (text expected)"],
     [
       "POST",
       "/api/prompts/share",
       { prompt_id: "1", user_ids: [2] },
       "prompt_id",
-      "type invalide (nombre attendu)",
+      "invalid type (number expected)",
     ],
-    ["POST", "/api/prompts/shared/delete-batch", { ids: "1" }, "ids", "type invalide (liste attendu)"],
-    ["POST", "/api/prompt-templates", { name: 5, content: "b" }, "name", "type invalide (texte attendu)"],
+    ["POST", "/api/prompts/shared/delete-batch", { ids: "1" }, "ids", "invalid type (list expected)"],
+    ["POST", "/api/prompt-templates", { name: 5, content: "b" }, "name", "invalid type (text expected)"],
     [
       "POST",
       "/api/git/connectors",
       { provider_type: "github", host: "h", token: 5 },
       "token",
-      "type invalide (texte attendu)",
+      "invalid type (text expected)",
     ],
-    ["PUT", "/api/git/connectors/1", { label: 5 }, "label", "type invalide (texte attendu)"],
-    ["POST", "/api/routines", { name: 5 }, "name", "type invalide (texte attendu)"],
-    ["PUT", "/api/routines/1", { enabled: "oui" }, "enabled", "type invalide (booléen attendu)"],
-    ["POST", "/api/routines/1/webhook/filter", { branch: 5 }, "branch", "type invalide (texte attendu)"],
-    ["POST", "/api/skills", { name: "a", body: 5 }, "body", "type invalide (texte attendu)"],
-    ["PUT", "/api/memory/state/user", { entries: "a" }, "entries", "type invalide (liste attendu)"],
+    ["PUT", "/api/git/connectors/1", { label: 5 }, "label", "invalid type (text expected)"],
+    ["POST", "/api/routines", { name: 5 }, "name", "invalid type (text expected)"],
+    ["PUT", "/api/routines/1", { enabled: "oui" }, "enabled", "invalid type (boolean expected)"],
+    ["POST", "/api/routines/1/webhook/filter", { branch: 5 }, "branch", "invalid type (text expected)"],
+    ["POST", "/api/skills", { name: "a", body: 5 }, "body", "invalid type (text expected)"],
+    ["PUT", "/api/memory/state/user", { entries: "a" }, "entries", "invalid type (list expected)"],
   ];
   it.each(rows)("%s %s", async (method, url, body, field, msg) => {
     const r = await call(method, url, ada, body);
@@ -422,7 +422,7 @@ describe("voice reply", () => {
       const auto = await speak(JSON.stringify({ text: "Encore.", auto: true }));
       expect([auto.statusCode, auto.json()]).toEqual([
         403,
-        { detail: "La réponse vocale est désactivée dans vos paramètres." },
+        { detail: "Voice reply is disabled in your settings." },
       ]);
       const wrong = await speak(JSON.stringify({ text: 5 }));
       expect([wrong.statusCode, wrong.json()]).toEqual([
@@ -432,7 +432,7 @@ describe("voice reply", () => {
             {
               type: "invalid_type",
               loc: ["body", "text"],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],

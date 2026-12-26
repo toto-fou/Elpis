@@ -504,7 +504,7 @@ describe.skipIf(!PYTHON)("famille shell : bac local et vrai agent", () => {
   });
 
   it("panne du bac : enveloppe executor unavailable, relevé fermé", async () => {
-    bac.exec = () => Promise.reject(new Error("Container elpis-sb-test n'a pas pu démarrer"));
+    bac.exec = () => Promise.reject(new Error("Container elpis-sb-test could not start"));
     const fins = { n: 0 };
     const { c, fermer } = await client({ fins });
     try {
@@ -513,7 +513,7 @@ describe.skipIf(!PYTHON)("famille shell : bac local et vrai agent", () => {
       expect(r).toMatchObject({
         error: "executor_unavailable",
         // décidé (harnais B-13) : panne du bac rendue en anglais
-        message: "executor unavailable: container elpis-sb-test could not start",
+        message: "executor unavailable: Container elpis-sb-test could not start",
         cmd: "ls",
       });
       expect(fins.n).toBe(1);

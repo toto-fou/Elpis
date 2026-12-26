@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/settings/aide-rendu.test.ts — guide de la fenêtre d'aide : découpe en sections, ancres, clips posés en lecteurs chargés à l'approche de l'écran, sommaire, recherche, liens et ouverture en contexte de la fenêtre. */
+/** apps/frontend/test/settings/help-render.test.ts — guide de la fenêtre d'aide : découpe en sections, ancres, clips posés en lecteurs chargés à l'approche de l'écran, sommaire, recherche, liens et ouverture en contexte de la fenêtre. */
 import fs from "node:fs";
 import path from "node:path";
 
+import { LANGUAGES, REFERENCE_LANGUAGE } from "@elpis/i18n";
 import { nextTick } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -19,14 +20,25 @@ import {
   targetHeading,
   findSection,
 } from "../../src/features/settings/help-render";
+import { CONSOLE_CHAPTERS, consoleChapter } from "../../src/features/admin/help";
+import { NAV_ADMIN } from "../../src/features/admin/registry";
 import type { MountedSection } from "../../src/features/settings/help-render";
 import { demonter, etat, monter } from "../chat/page/montage";
 
 const mouvement = await import("../../src/platform/motion");
 
 const RACINE = path.resolve(import.meta.dirname, "../../../..");
-const GUIDE = fs.readFileSync(path.join(RACINE, "docs/fr/user-guide.md"), "utf8");
-const CLIPS = path.join(RACINE, "docs/media/aide");
+/** The guides shipped: English at the root of docs/, each other language in its folder. */
+const guides = (name: string) =>
+  LANGUAGES.filter((l) => l.status !== "pseudo").flatMap(({ code }) => {
+    const file = path.join(RACINE, "docs", code === REFERENCE_LANGUAGE ? "" : code, name);
+    return fs.existsSync(file) ? [{ code, name, text: fs.readFileSync(file, "utf8") }] : [];
+  });
+const USER_GUIDES = guides("user-guide.md");
+const ADMIN_GUIDES = guides("admin-guide.md");
+const GUIDE = USER_GUIDES.find((g) => g.code === "fr")!.text;
+/** Links to a clip in the guide of a language, as Markdown readers follow them. */
+const clipsBase = (code: string): string => `${code === REFERENCE_LANGUAGE ? "" : "../"}media/help/${code}/`;
 const montees: MountedSection[] = [];
 
 const EXEMPLE = [
@@ -39,9 +51,9 @@ const EXEMPLE = [
   "# Au quotidien",
   "",
   "## Le chat",
-  "<!-- aide: chat -->",
+  "<!-- help: chat -->",
   "",
-  "[Démonstration : envoyer un message](../media/aide/chat-envoyer.webm)",
+  "[Démonstration : envoyer un message](../media/help/fr/chat-send.webm)",
   "",
   "Voir aussi [les routines](#les-routines), [la planification](#déclencheurs) et [les mentions](#mention-fichier).",
   "",
@@ -56,7 +68,7 @@ const EXEMPLE = [
   "---",
   "",
   "## Les routines",
-  "<!-- aide: routines -->",
+  "<!-- help: routines -->",
   "",
   "Une routine relance un prompt.",
   "",
@@ -161,7 +173,7 @@ describe("découpe du guide", () => {
   it("clé de contexte lue puis retirée, filet final retiré, bloc de code jamais coupé", () => {
     const [, chat, routines] = splitGuide(EXEMPLE.replace(/\n/g, "\r\n"));
     expect([chat!.key, routines!.key]).toEqual(["chat", "routines"]);
-    expect(chat!.md).not.toContain("aide:");
+    expect(chat!.md).not.toContain("help:");
     expect(chat!.md.startsWith("## Le chat")).toBe(true);
     expect(chat!.md.endsWith("```")).toBe(true);
     expect(chat!.md).toContain("## Pas un titre");
@@ -249,46 +261,74 @@ describe("découpe du guide", () => {
     }
     expect(splitGuide(pieges).map((x) => x.title)).toEqual(["A", "B"]);
   });
+});
 
-  it("le guide livré : ancres uniques, chaque lien interne mène à son titre, chaque écran a sa section", () => {
-    const s = splitGuide(GUIDE);
+describe.each([...USER_GUIDES, ...ADMIN_GUIDES])("guide livré ($name, $code)", ({ code, name, text }) => {
+  const cibles = [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((r) => r[1]!);
+
+  it("ancres uniques, chaque lien interne mène à son titre, chaque écran a sa section", () => {
+    const s = splitGuide(text);
     expect(s.length).toBeGreaterThan(10);
     expect(new Set(s.map((x) => x.id)).size).toBe(s.length);
     expect(s.every((x) => x.md.trim() && x.search === x.search.toLowerCase())).toBe(true);
-    const liens = [...GUIDE.matchAll(/\]\(#([^)\s]+)\)/g)].map((r) => decodeURIComponent(r[1]!));
+    const liens = cibles.filter((c) => c.startsWith("#")).map((c) => decodeURIComponent(c.slice(1)));
     expect(liens.filter((l) => !findSection(s, l))).toEqual([]);
-    const cles = [...Object.values(HELP_SECTIONS), "chat", "editeur"];
+    const cles =
+      name === "admin-guide.md"
+        ? Object.values(CONSOLE_CHAPTERS)
+        : [...Object.values(HELP_SECTIONS), "chat", "editor"];
     expect(cles.filter((c) => findSection(s, c)?.key !== c)).toEqual([]);
   });
 
-  it("le guide livré ne mène nulle part hors de lui : ancres, clips et adresses complètes seulement", () => {
-    const cibles = [...GUIDE.matchAll(/\]\(([^)\s]+)\)/g)].map((r) => r[1]!);
-    const admises = /^(?:#|https?:\/\/|mailto:|\.\.\/media\/aide\/[a-z0-9-]{1,64}\.webm$)/;
-    expect(cibles.filter((c) => !admises.test(c))).toEqual([]);
+  it("ne mène nulle part hors de lui : ancres, clips de sa langue et adresses complètes seulement", () => {
+    const base = clipsBase(code);
+    const clip = (c: string): boolean =>
+      c.startsWith(base) && /^[a-z0-9-]{1,64}\.webm$/.test(c.slice(base.length));
+    expect(cibles.filter((c) => !/^(?:#|https?:\/\/|mailto:)/.test(c) && !clip(c))).toEqual([]);
   });
 
-  it("le guide livré et le dossier des clips se répondent : aucun lien mort, aucun clip orphelin, chaque clip cité une fois", () => {
-    const cites = [...GUIDE.matchAll(/\]\(([^)\s]*\.webm)\)/g)].map((r) => r[1]!);
-    expect(cites.filter((c) => !/^\.\.\/media\/aide\/[a-z0-9-]{1,64}\.webm$/.test(c))).toEqual([]);
-    const noms = cites.map((c) => c.slice("../media/aide/".length));
-    expect(noms.filter((n, i) => noms.indexOf(n) !== i)).toEqual([]);
-    const livres = fs.existsSync(CLIPS) ? fs.readdirSync(CLIPS).filter((n) => n.endsWith(".webm")) : [];
-    expect(noms.filter((n) => !livres.includes(n))).toEqual([]);
-    expect(livres.filter((n) => !noms.includes(n))).toEqual([]);
-    expect(noms.length).toBeGreaterThan(0);
+  it("dit la même chose dans chaque langue : mêmes titres, mêmes écrans, mêmes clips, dans le même ordre", () => {
+    const plan = (g: string): string[] =>
+      g
+        .split("\n")
+        .flatMap((l) => /^#{1,6} /.exec(l) ?? /^<!-- help: .*/.exec(l) ?? /[a-z0-9-]+\.webm/.exec(l) ?? []);
+    const french = [...USER_GUIDES, ...ADMIN_GUIDES].find((g) => g.name === name && g.code === "fr")!;
+    expect(plan(text)).toEqual(plan(french.text));
   });
 });
 
+describe("the two guides together", () => {
+  it("every page of the console opens a chapter", () => {
+    expect(Object.keys(NAV_ADMIN.pages).filter((p) => !consoleChapter(p, ""))).toEqual([]);
+    expect([consoleChapter("logs", "technical"), consoleChapter("logs", "security")]).toEqual([
+      "admin-monitoring",
+      "admin-security-log",
+    ]);
+  });
+
+  it.each(USER_GUIDES)(
+    "clips folder ($code): no dead link, no orphan, each clip cited once",
+    ({ code, text }) => {
+      const admin = ADMIN_GUIDES.find((g) => g.code === code)!;
+      const cited = [...`${text}\n${admin.text}`.matchAll(/\]\(([^)\s]+\.webm)\)/g)].map((m) =>
+        m[1]!.slice(clipsBase(code).length),
+      );
+      const shipped = fs.readdirSync(path.join(RACINE, "docs/media/help", code));
+      expect(cited.sort()).toEqual(shipped.sort());
+    },
+  );
+});
+
 describe("clips d'une section", () => {
-  it("un lien seul dans son paragraphe vers media/aide devient un lecteur ; tout autre lien reste un lien", () => {
+  it("un lien seul dans son paragraphe vers media/help/<langue> devient un lecteur ; tout autre lien reste un lien", () => {
     observateurs();
     const corps = poser(
       [
-        "[Envoyer un message](../media/aide/chat-envoyer.webm)",
+        "[Envoyer un message](../media/help/fr/chat-send.webm)",
         "",
-        "Dans une phrase, [le clip](../media/aide/chat-envoyer.webm) reste un lien.",
+        "Dans une phrase, [le clip](../media/help/fr/chat-send.webm) reste un lien.",
         "",
-        "[Ailleurs](../autre/chat-envoyer.webm)",
+        "[Ailleurs](../autre/chat-send.webm)",
       ].join("\n"),
     );
     const figures = corps.querySelectorAll("figure.aide-clip");
@@ -300,7 +340,7 @@ describe("clips d'une section", () => {
       "none",
       null,
     ]);
-    expect(video.dataset["src"]).toBe("/api/help/media/chat-envoyer.webm");
+    expect(video.dataset["src"]).toBe("/api/help/media/fr/chat-send.webm");
     expect(figures[0]!.querySelector("figcaption")!.textContent).toBe("Envoyer un message");
     expect(figures[0]!.querySelector("button")!.getAttribute("aria-pressed")).toBe("false");
     // The stylesheet (css/bridge.css) names the frame and the play marker: these class names are not renamed.
@@ -321,12 +361,12 @@ describe("clips d'une section", () => {
     const signaux = observateurs();
     lecteurSimule();
     vi.spyOn(mouvement, "reducedMotion").mockReturnValue(false);
-    const corps = poser("[Envoyer](../media/aide/chat-envoyer.webm)");
+    const corps = poser("[Envoyer](../media/help/fr/chat-send.webm)");
     const figure = corps.querySelector<HTMLElement>("figure")!;
     const video = figure.querySelector("video")!;
     const [charger, voir] = signaux as [Signal, Signal];
     charger([entree(figure, 0.05)]);
-    expect(video.getAttribute("src")).toBe("/api/help/media/chat-envoyer.webm");
+    expect(video.getAttribute("src")).toBe("/api/help/media/fr/chat-send.webm");
     voir([entree(figure, 0.3)]);
     expect(video.paused).toBe(true);
     voir([entree(figure, 0.7)]);
@@ -343,7 +383,7 @@ describe("clips d'une section", () => {
     const signaux = observateurs();
     lecteurSimule();
     vi.spyOn(mouvement, "reducedMotion").mockReturnValue(false);
-    const corps = poser("[Envoyer](../media/aide/chat-envoyer.webm)");
+    const corps = poser("[Envoyer](../media/help/fr/chat-send.webm)");
     const figure = corps.querySelector<HTMLElement>("figure")!;
     signaux[1]!([entree(figure, 0.4, 200, 300)]);
     expect(figure.querySelector("video")!.paused).toBe(false);
@@ -353,7 +393,7 @@ describe("clips d'une section", () => {
     const signaux = observateurs();
     lecteurSimule();
     vi.spyOn(mouvement, "reducedMotion").mockReturnValue(true);
-    const corps = poser("[Envoyer](../media/aide/chat-envoyer.webm)");
+    const corps = poser("[Envoyer](../media/help/fr/chat-send.webm)");
     const figure = corps.querySelector<HTMLElement>("figure")!;
     const video = figure.querySelector("video")!;
     signaux[1]!([entree(figure, 1)]);
@@ -362,7 +402,7 @@ describe("clips d'une section", () => {
     expect([video.paused, figure.dataset["etat"], video.getAttribute("src")]).toEqual([
       false,
       "lecture",
-      "/api/help/media/chat-envoyer.webm",
+      "/api/help/media/fr/chat-send.webm",
     ]);
     figure.querySelector("button")!.click();
     expect([video.paused, figure.dataset["etat"], figure.dataset["arret"]]).toEqual([true, "pause", "1"]);
@@ -372,7 +412,7 @@ describe("clips d'une section", () => {
     const signaux = observateurs();
     lecteurSimule();
     vi.spyOn(mouvement, "reducedMotion").mockReturnValue(false);
-    const corps = poser("[Un](../media/aide/un.webm)\n\n[Deux](../media/aide/deux.webm)");
+    const corps = poser("[Un](../media/help/fr/un.webm)\n\n[Deux](../media/help/fr/deux.webm)");
     const [un, deux] = [...corps.querySelectorAll<HTMLElement>("figure")] as [HTMLElement, HTMLElement];
     signaux[1]!([entree(un, 1)]);
     un.querySelector("button")!.click();
@@ -386,7 +426,7 @@ describe("clips d'une section", () => {
     const signaux = observateurs();
     lecteurSimule();
     vi.spyOn(mouvement, "reducedMotion").mockReturnValue(false);
-    const corps = poser("[Envoyer](../media/aide/chat-envoyer.webm)");
+    const corps = poser("[Envoyer](../media/help/fr/chat-send.webm)");
     const figure = corps.querySelector<HTMLElement>("figure")!;
     const video = figure.querySelector("video")!;
     signaux[1]!([entree(figure, 1)]);

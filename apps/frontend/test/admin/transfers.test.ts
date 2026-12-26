@@ -87,7 +87,8 @@ describe("sauvegarde de la console : tâche suivie puis téléchargée", () => {
     scope: "db",
     state: "running",
     cancelling: false,
-    step: "user_db",
+    step: "user_db" as const,
+    account: null,
     files: 1234,
     bytes: 5 * 1024 * 1024,
     started_at: 1,
@@ -98,7 +99,7 @@ describe("sauvegarde de la console : tâche suivie puis téléchargée", () => {
     error: null,
     ...o,
   });
-  const finished = task({ state: "done", step: "fin de l'archive", filename: "backup_db_1.zip", size: 3 });
+  const finished = task({ state: "done", step: "end", filename: "backup_db_1.zip", size: 3 });
 
   /** Console on a fake server: `debut` answers the start, `etats` the successive polls. */
   function mount(start: Response, states: Record<string, unknown>[]) {
@@ -128,14 +129,14 @@ describe("sauvegarde de la console : tâche suivie puis téléchargée", () => {
   }
 
   it("lance, montre l'étape, les fichiers et les octets lus, puis télécharge l'archive avec l'en-tête", async () => {
-    const { t, appels, entetesArchive } = mount(json({ ok: true, job: task({ step: "" }) }), [
+    const { t, appels, entetesArchive } = mount(json({ ok: true, job: task({ step: null }) }), [
       task(),
       finished,
     ]);
     const end = t.downloadBackup("db");
     await vi.advanceTimersByTimeAsync(1000);
     expect(t.transferModal.value.waitLabel).toBe(
-      `Compression : user_db · ${(1234).toLocaleString("fr-FR")} fichiers · 5.0 Mo lus`,
+      `Compression : user_db · ${(1234).toLocaleString("fr-FR")} fichiers · 5,0 Mo lus`,
     );
     await vi.advanceTimersByTimeAsync(1000);
     await end;

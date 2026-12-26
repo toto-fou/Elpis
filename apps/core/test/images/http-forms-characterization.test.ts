@@ -86,13 +86,13 @@ describe("GET /api/images: query forms", () => {
       got[`thumb=${v}`] = await get(`/api/images/abc?thumb=${v}`);
     got["delete"] = await get("/api/images/abc", "DELETE");
     expect(got).toEqual({
-      "thumb=1": [404, { detail: "Image introuvable ou expirée." }],
-      "thumb=0": [404, { detail: "Image introuvable ou expirée." }],
+      "thumb=1": [404, { detail: "Image not found or expired." }],
+      "thumb=0": [404, { detail: "Image not found or expired." }],
       "thumb=yes": [422, [["invalid_type", "query.thumb"]]],
       "thumb=1.0": [422, [["invalid_type", "query.thumb"]]],
       "thumb= 1": [422, [["invalid_type", "query.thumb"]]],
       "thumb=": [422, [["invalid_type", "query.thumb"]]],
-      delete: [404, { detail: "Image introuvable ou expirée." }],
+      delete: [404, { detail: "Image not found or expired." }],
     });
   });
 });

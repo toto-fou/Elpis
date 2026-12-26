@@ -102,7 +102,7 @@ describe("garde interne", () => {
       const r = await appel(a, "127.0.0.1", authorization ? { authorization } : {});
       expect([r.statusCode, r.json(), r.headers["www-authenticate"]], authorization).toEqual([
         401,
-        { detail: "jeton interne requis" },
+        { detail: "internal token required" },
         "Bearer",
       ]);
     }
@@ -127,7 +127,7 @@ describe("garde interne", () => {
   it("sans secret de session : 503, jamais un jeton dérivé d'une clé vide", async () => {
     const a = await monter("");
     const r = await appel(a, "127.0.0.1", { authorization: "Bearer " });
-    expect([r.statusCode, r.json()]).toEqual([503, { detail: "aucun jeton interne configuré" }]);
+    expect([r.statusCode, r.json()]).toEqual([503, { detail: "no internal token configured" }]);
   });
 
   it("aucune trace du jeton dans les journaux, acceptée comme refusée", async () => {
@@ -137,7 +137,7 @@ describe("garde interne", () => {
     await appel(a, "127.0.0.1", { authorization: `Bearer ${jeton}` });
     await appel(a, "10.0.0.2", { authorization: `Bearer ${jeton}` });
     await appel(a, "127.0.0.1", { authorization: `Bearer ${JETON_TOOLHOST}` });
-    expect(lignes.some((l) => l.includes("[interne]"))).toBe(true);
+    expect(lignes.some((l) => l.includes("[internal]"))).toBe(true);
     for (const secret of [jeton, JETON_TOOLHOST, "secret-partage"]) {
       expect(lignes.filter((l) => l.includes(secret))).toEqual([]);
     }

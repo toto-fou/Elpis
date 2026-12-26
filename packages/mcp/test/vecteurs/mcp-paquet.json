@@ -12,27 +12,27 @@
       {"raw":"all,-desktop","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser"]},"warnings":[]},
       {"raw":"-desktop","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser"]},"warnings":[]},
       {"raw":"-desktop,-browser","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo"]},"warnings":[]},
-      {"raw":"filesystem","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \"filesystem\"","aucune famille connue dans \"filesystem\" \u2192 toutes les familles"]},
-      {"raw":"filesystem,all","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \"filesystem\""]},
-      {"raw":"fs,inconnue","out":{"valeur":["fs"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \"inconnue\""]},
-      {"raw":"-inconnue","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \"inconnue\""]},
-      {"raw":"- fs","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \" fs\""]},
-      {"raw":"all,-all","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \"all\""]},
+      {"raw":"filesystem","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["unknown tool family ignored: \"filesystem\"","no known family in \"filesystem\" \u2192 all the families"]},
+      {"raw":"filesystem,all","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["unknown tool family ignored: \"filesystem\""]},
+      {"raw":"fs,inconnue","out":{"valeur":["fs"]},"warnings":["unknown tool family ignored: \"inconnue\""]},
+      {"raw":"-inconnue","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["unknown tool family ignored: \"inconnue\""]},
+      {"raw":"- fs","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["unknown tool family ignored: \" fs\""]},
+      {"raw":"all,-all","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["unknown tool family ignored: \"all\""]},
       {"raw":"skill_run","out":{"valeur":["skill_run"]},"warnings":[]},
       {"raw":"SKILL_RUN","out":{"valeur":["skill_run"]},"warnings":[]},
       {"raw":"git,","out":{"valeur":["git"]},"warnings":[]},
       {"raw":",,,","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":[]},
       {"raw":"Fs","out":{"valeur":["fs"]},"warnings":[]},
-      {"raw":"\u00e9","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \"\u00e9\"","aucune famille connue dans \"\u00e9\" \u2192 toutes les familles"]},
+      {"raw":"\u00e9","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["unknown tool family ignored: \"\u00e9\"","no known family in \"\u00e9\" \u2192 all the families"]},
       {"raw":"fs\u00a0","out":{"valeur":["fs"]},"warnings":[]},
       {"raw":"\u2003git","out":{"valeur":["git"]},"warnings":[]},
       {"raw":"todo,-todo","out":{"valeur":[]},"warnings":[]},
       {"raw":"all,fs","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":[]},
-      {"raw":"zeta,alpha,-beta,-aa","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \"zeta\"","famille d'outils inconnue ignor\u00e9e : \"alpha\"","famille d'outils inconnue ignor\u00e9e : \"aa\"","famille d'outils inconnue ignor\u00e9e : \"beta\"","aucune famille connue dans \"zeta,alpha,-beta,-aa\" \u2192 toutes les familles"]},
+      {"raw":"zeta,alpha,-beta,-aa","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["unknown tool family ignored: \"zeta\"","unknown tool family ignored: \"alpha\"","unknown tool family ignored: \"aa\"","unknown tool family ignored: \"beta\"","no known family in \"zeta,alpha,-beta,-aa\" \u2192 all the families"]},
       {"raw":"fs,-fs,git","out":{"valeur":["git"]},"warnings":[]},
-      {"raw":"-","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \"\""]},
-      {"raw":"--fs","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \"-fs\""]},
-      {"raw":"xxx\ud83d\ude00","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["famille d'outils inconnue ignor\u00e9e : \"xxx\ud83d\ude00\"","aucune famille connue dans \"xxx\ud83d\ude00\" \u2192 toutes les familles"]},
+      {"raw":"-","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["unknown tool family ignored: \"\""]},
+      {"raw":"--fs","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["unknown tool family ignored: \"-fs\""]},
+      {"raw":"xxx\ud83d\ude00","out":{"valeur":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]},"warnings":["unknown tool family ignored: \"xxx\ud83d\ude00\"","no known family in \"xxx\ud83d\ude00\" \u2192 all the families"]},
       {"raw":"browser,desktop,office","out":{"valeur":["office","browser","desktop"]},"warnings":[]}
     ],
     "is_family_name": [
@@ -73,7 +73,7 @@
       {"token":"dlg_AAAAAAAAAA.BBBBBBBBBB","out":null}
     ],
     "sans_cle": null,
-    "signature_sans_cle": {"erreur":"MissingServiceTokenError","message":"jeton de service absent : impossible de signer"}
+    "signature_sans_cle": {"erreur":"MissingServiceTokenError","message":"service token missing: signing impossible"}
   },
   "cles": {
     "configs": [
@@ -359,11 +359,11 @@
       {"new":[{"id":"a","type":"http","url":"https://a/mcp","auth_mode":"","auth_secret":"tape","auth_user":"u"}],"allow_stdio":true,"out":{"valeur":[{"entree":{"id":"a","type":"http","url":"https://a/mcp","auth_mode":"","auth_user":"","name":""},"valeur":{"auth":"","headers":[],"env":[]}}]}},
       {"new":[{"id":"loc","name":"Loc","type":"stdio","command":"npx loc"}],"allow_stdio":false,"out":{"valeur":[{"entree":{"id":"loc","name":"Loc","type":"stdio","command":"npx loc"},"valeur":null}]}},
       {"new":[{"id":"loc","name":"Loc","type":"stdio","command":"npx loc"}],"allow_stdio":true,"out":{"valeur":[{"entree":{"id":"loc","name":"Loc","type":"stdio","command":"npx loc"},"valeur":null}]}},
-      {"new":[{"id":"loc","name":"Loc","type":"stdio","command":"npx autre"}],"allow_stdio":false,"out":{"erreur":"StdioRefused","message":"Serveur MCP de type commande locale : non pris en charge. Utilisez une adresse HTTP (streamable) ou SSE."}},
-      {"new":[{"id":"loc","name":"Loc","type":"stdio","command":"npx autre"}],"allow_stdio":true,"out":{"erreur":"StdioRefused","message":"Serveur MCP de type commande locale : non pris en charge. Utilisez une adresse HTTP (streamable) ou SSE."}},
-      {"new":[{"id":"neuf","name":"N","type":"stdio","command":"rm -rf /"}],"allow_stdio":false,"out":{"erreur":"StdioRefused","message":"Serveur MCP de type commande locale : non pris en charge. Utilisez une adresse HTTP (streamable) ou SSE."}},
-      {"new":[{"id":"neuf","name":"N","type":"stdio","command":"rm -rf /"}],"allow_stdio":true,"out":{"erreur":"StdioRefused","message":"Serveur MCP de type commande locale : non pris en charge. Utilisez une adresse HTTP (streamable) ou SSE."}},
-      {"new":[{"id":"neuf","name":"N","type":"http","url":"http://interne/mcp"}],"allow_stdio":false,"out":{"erreur":"UrlNotAllowed","message":"Adresse de serveur MCP refus\u00e9e (blocked_ip (127.0.0.1)) : les adresses internes (machine locale, r\u00e9seau priv\u00e9) sont r\u00e9serv\u00e9es aux serveurs publi\u00e9s par un administrateur."}},
+      {"new":[{"id":"loc","name":"Loc","type":"stdio","command":"npx autre"}],"allow_stdio":false,"out":{"erreur":"StdioRefused","message":"MCP server of the local command type: not supported. Use an HTTP (streamable) or SSE address."}},
+      {"new":[{"id":"loc","name":"Loc","type":"stdio","command":"npx autre"}],"allow_stdio":true,"out":{"erreur":"StdioRefused","message":"MCP server of the local command type: not supported. Use an HTTP (streamable) or SSE address."}},
+      {"new":[{"id":"neuf","name":"N","type":"stdio","command":"rm -rf /"}],"allow_stdio":false,"out":{"erreur":"StdioRefused","message":"MCP server of the local command type: not supported. Use an HTTP (streamable) or SSE address."}},
+      {"new":[{"id":"neuf","name":"N","type":"stdio","command":"rm -rf /"}],"allow_stdio":true,"out":{"erreur":"StdioRefused","message":"MCP server of the local command type: not supported. Use an HTTP (streamable) or SSE address."}},
+      {"new":[{"id":"neuf","name":"N","type":"http","url":"http://interne/mcp"}],"allow_stdio":false,"out":{"erreur":"UrlNotAllowed","message":"MCP server address refused (blocked_ip (127.0.0.1)): internal addresses (local machine, private network) are reserved for the servers published by an administrator."}},
       {"new":[{"id":"neuf","name":"N","type":"http","url":"http://interne/mcp"}],"allow_stdio":true,"out":{"valeur":[{"entree":{"id":"neuf","name":"N","type":"http","url":"http://interne/mcp","auth_mode":"","auth_user":""},"valeur":{"auth":"","headers":[],"env":[]}}]}},
       {"new":[{"id":"a","name":"A","type":"http","url":"https://a/mcp"},{"id":"neuf2","url":"https://n/mcp"}],"allow_stdio":false,"out":{"valeur":[{"entree":{"id":"a","name":"A","type":"http","url":"https://a/mcp","auth_mode":"","auth_user":""},"valeur":{"auth":"","headers":[],"env":[]}},{"entree":{"id":"neuf2","url":"https://n/mcp","type":"sse","auth_mode":"","name":"","auth_user":""},"valeur":{"auth":"","headers":[],"env":[]}}]}},
       {"new":[{"id":"a","name":"A","type":"http","url":"https://a/mcp"},{"id":"neuf2","url":"https://n/mcp"}],"allow_stdio":true,"out":{"valeur":[{"entree":{"id":"a","name":"A","type":"http","url":"https://a/mcp","auth_mode":"","auth_user":""},"valeur":{"auth":"","headers":[],"env":[]}},{"entree":{"id":"neuf2","url":"https://n/mcp","type":"sse","auth_mode":"","name":"","auth_user":""},"valeur":{"auth":"","headers":[],"env":[]}}]}},
@@ -386,9 +386,9 @@
       {"raw":null,"out":null},
       {"raw":"x","out":null},
       {"raw":{"command":"autre"},"out":null},
-      {"raw":{"command":"DEFAULT_LOCAL_PYTHON"},"out":{"type":"stdio","name":"Outils Locaux","command":"DEFAULT_LOCAL_PYTHON"}},
+      {"raw":{"command":"DEFAULT_LOCAL_PYTHON"},"out":{"type":"stdio","name":"Local tools","command":"DEFAULT_LOCAL_PYTHON"}},
       {"raw":{"command":"DEFAULT_LOCAL_PYTHON","name":"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9","type":"sse","url":"http://x","filter_categories":["fs",5,null,"c0","c1","c2","c3","c4","c5","c6","c7","c8","c9","c10","c11","c12","c13","c14","c15","c16","c17","c18","c19","c20","c21","c22","c23","c24","c25","c26","c27","c28","c29","c30","c31","c32","c33","c34","c35","c36","c37","c38","c39","c40","c41","c42","c43","c44","c45","c46","c47","c48","c49","c50","c51","c52","c53","c54","c55","c56","c57","c58","c59","c60","c61","c62","c63","c64","c65","c66","c67","c68","c69"]},"out":{"type":"stdio","name":"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9","command":"DEFAULT_LOCAL_PYTHON","filter_categories":["fs","c0","c1","c2","c3","c4","c5","c6","c7","c8","c9","c10","c11","c12","c13","c14","c15","c16","c17","c18","c19","c20","c21","c22","c23","c24","c25","c26","c27","c28","c29","c30","c31","c32","c33","c34","c35","c36","c37","c38","c39","c40","c41","c42","c43","c44","c45","c46","c47","c48","c49","c50","c51","c52","c53","c54","c55","c56","c57","c58","c59","c60","c61","c62"]}},
-      {"raw":{"command":"DEFAULT_LOCAL_PYTHON","name":"","filter_categories":"fs"},"out":{"type":"stdio","name":"Outils Locaux","command":"DEFAULT_LOCAL_PYTHON"}}
+      {"raw":{"command":"DEFAULT_LOCAL_PYTHON","name":"","filter_categories":"fs"},"out":{"type":"stdio","name":"Local tools","command":"DEFAULT_LOCAL_PYTHON"}}
     ],
     "resolutions": [
       {"id":"s1","allow_stdio":false,"out":{"valeur":{"id":"s1","name":"Jenkins","type":"http","url":"https://ci.exemple.fr/mcp","auth_mode":"bearer","auth_user":"","headers":{"X-Team":"a"},"authorization":"Bearer jeton-clair"}}},
@@ -410,13 +410,13 @@
       {"ligne":{"id":3,"name":"Ancienne base","type":"sse","url":"https://p/sse","command":null,"auth_mode":"header","auth_user":"X-Cl\u00e9","auth_enc":"s","key_scheme":"plain"},"out":{"valeur":{"id":"shared:3","name":"Ancienne base","type":"sse","url":"https://p/sse","command":""}}}
     ],
     "avertissements": [
-      "[mcp] headers : nom enregistr\u00e9 refus\u00e9 par la validation, paire ignor\u00e9e : \"X-K\\n\"",
-      "[mcp] env : nom enregistr\u00e9 refus\u00e9 par la validation, paire ignor\u00e9e : \"BAD NAME\"",
-      "[mcp] env : nom enregistr\u00e9 refus\u00e9 par la validation, paire ignor\u00e9e : \"TRAIL\\n\"",
-      "[mcp] env : nom enregistr\u00e9 refus\u00e9 par la validation, paire ignor\u00e9e : \"\u00c9T\u00c9\"",
-      "[mcp] headers : nom enregistr\u00e9 refus\u00e9 par la validation, paire ignor\u00e9e : \"X-Cl\u00e9\"",
-      "[mcp] headers : nom enregistr\u00e9 refus\u00e9 par la validation, paire ignor\u00e9e : \"Host\"",
-      "[mcp] env : nom enregistr\u00e9 refus\u00e9 par la validation, paire ignor\u00e9e : \"PYTHONPATH\""
+      "[mcp] headers: saved name refused by the validation, pair ignored: \"X-K\\n\"",
+      "[mcp] env: saved name refused by the validation, pair ignored: \"BAD NAME\"",
+      "[mcp] env: saved name refused by the validation, pair ignored: \"TRAIL\\n\"",
+      "[mcp] env: saved name refused by the validation, pair ignored: \"\u00c9T\u00c9\"",
+      "[mcp] headers: saved name refused by the validation, pair ignored: \"X-Cl\u00e9\"",
+      "[mcp] headers: saved name refused by the validation, pair ignored: \"Host\"",
+      "[mcp] env: saved name refused by the validation, pair ignored: \"PYTHONPATH\""
     ]
   },
   "registre": {

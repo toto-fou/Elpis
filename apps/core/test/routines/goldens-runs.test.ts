@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { createUser } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
+import type { RoutineRunReason } from "@elpis/contracts";
 import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -75,7 +76,7 @@ async function finish(base: Base, c: Dict): Promise<boolean> {
   if (c["statut"] === "error")
     return markRunError(base, run, { ...report, error: String(c["erreur"] ?? "") });
   if (c["statut"] === "skipped")
-    return markRunSkipped(base, run, { reason: String(c["raison"] ?? ""), durationMs: duration });
+    return markRunSkipped(base, run, { reason: c["raison"] as RoutineRunReason, durationMs: duration });
   return markRunCancelled(base, run, duration);
 }
 
@@ -117,7 +118,7 @@ async function replay(base: Base, inputs: Dict): Promise<Dict[]> {
     else if (name === "ignorer")
       returned = await insertSkippedRun(base, routine(), account(), {
         trigger: String(c["declencheur"]),
-        reason: String(c["raison"]),
+        reason: c["raison"] as RoutineRunReason,
       });
     else if (name === "battement") returned = await heartbeatRun(base, Number(c["run"]));
     else if (name === "terminer") returned = await finish(base, c);
@@ -129,7 +130,7 @@ async function replay(base: Base, inputs: Dict): Promise<Dict[]> {
         routine(),
         c["frais_s"] === undefined ? null : Number(c["frais_s"]),
       );
-    else throw new Error(`opération inconnue : ${name}`);
+    else throw new Error(`unknown operation: ${name}`);
     steps.push({ a: o.a, op: name, rendu: returned, table: await snapshotTable(base, names) });
   }
   return steps;

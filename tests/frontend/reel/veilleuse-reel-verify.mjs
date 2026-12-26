@@ -97,7 +97,7 @@ try {
 
     const skins = await api.req('GET', '/api/skins');
     const entree = (skins.skins ?? skins).find?.((s) => s.id === 'veilleuse');
-    v.ok('registre : Veilleuse proposé', !!entree && entree.label === 'Veilleuse', JSON.stringify(entree));
+    v.ok('registre : Veilleuse proposé', !!entree && entree.label === 'Night light', JSON.stringify(entree));
 
     const ctx = await contexteConnecte(nav, core.urlMain, core.comptes.user, { viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();

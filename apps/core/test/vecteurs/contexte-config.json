@@ -1860,7 +1860,7 @@
       "validate_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated lists 6 category(ies) (accent, autre, browser, git, nombre, vide) but gating by keywords is NOT wired: no category will be hidden. Setting without effect: use the switches of the Tools panel, or tools.<name>.enabled=false to remove a tool."
         ]
       ],
       "load": {
@@ -1869,7 +1869,7 @@
       "load_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated lists 6 category(ies) (accent, autre, browser, git, nombre, vide) but gating by keywords is NOT wired: no category will be hidden. Setting without effect: use the switches of the Tools panel, or tools.<name>.enabled=false to remove a tool."
         ]
       ]
     },
@@ -3872,7 +3872,7 @@
       "validate_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 2 catégorie(s) (git, zz_inconnue) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated lists 2 category(ies) (git, zz_inconnue) but gating by keywords is NOT wired: no category will be hidden. Setting without effect: use the switches of the Tools panel, or tools.<name>.enabled=false to remove a tool."
         ]
       ],
       "load": {
@@ -3881,7 +3881,7 @@
       "load_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 2 catégorie(s) (git, zz_inconnue) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated lists 2 category(ies) (git, zz_inconnue) but gating by keywords is NOT wired: no category will be hidden. Setting without effect: use the switches of the Tools panel, or tools.<name>.enabled=false to remove a tool."
         ]
       ]
     },
@@ -5521,11 +5521,11 @@
       "validate_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated lists 6 category(ies) (accent, autre, browser, git, nombre, vide) but gating by keywords is NOT wired: no category will be hidden. Setting without effect: use the switches of the Tools panel, or tools.<name>.enabled=false to remove a tool."
         ],
         [
           "WARNING",
-          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : accent, autre, browser, nombre, vide (connues : fs, git, task)"
+          "[context_config] tool_gating.gated: category(ies) unknown to the registry: accent, autre, browser, nombre, vide (known: fs, git, task)"
         ]
       ],
       "load": {
@@ -5534,11 +5534,11 @@
       "load_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated lists 6 category(ies) (accent, autre, browser, git, nombre, vide) but gating by keywords is NOT wired: no category will be hidden. Setting without effect: use the switches of the Tools panel, or tools.<name>.enabled=false to remove a tool."
         ],
         [
           "WARNING",
-          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : accent, autre, browser, nombre, vide (connues : fs, git, task)"
+          "[context_config] tool_gating.gated: category(ies) unknown to the registry: accent, autre, browser, nombre, vide (known: fs, git, task)"
         ]
       ]
     },
@@ -5723,11 +5723,11 @@
       "validate_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 2 catégorie(s) (git, zz_inconnue) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated lists 2 category(ies) (git, zz_inconnue) but gating by keywords is NOT wired: no category will be hidden. Setting without effect: use the switches of the Tools panel, or tools.<name>.enabled=false to remove a tool."
         ],
         [
           "WARNING",
-          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : zz_inconnue (connues : fs, git, task)"
+          "[context_config] tool_gating.gated: category(ies) unknown to the registry: zz_inconnue (known: fs, git, task)"
         ]
       ],
       "load": {
@@ -5736,11 +5736,11 @@
       "load_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 2 catégorie(s) (git, zz_inconnue) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated lists 2 category(ies) (git, zz_inconnue) but gating by keywords is NOT wired: no category will be hidden. Setting without effect: use the switches of the Tools panel, or tools.<name>.enabled=false to remove a tool."
         ],
         [
           "WARNING",
-          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : zz_inconnue (connues : fs, git, task)"
+          "[context_config] tool_gating.gated: category(ies) unknown to the registry: zz_inconnue (known: fs, git, task)"
         ]
       ]
     },

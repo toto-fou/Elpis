@@ -196,7 +196,7 @@ describe("routes de redémarrage (vecteurs)", () => {
       annulerRechargement();
     }
     const sansJeton = await app.inject({ method: "POST", url: "/api/admin/internal/restart-self" });
-    expect([sansJeton.statusCode, sansJeton.json()]).toEqual([401, { detail: "jeton interne requis" }]);
+    expect([sansJeton.statusCode, sansJeton.json()]).toEqual([401, { detail: "internal token required" }]);
     const mauvais = await app.inject({
       method: "POST",
       url: "/api/admin/internal/restart-self",
@@ -218,7 +218,7 @@ describe("routes de redémarrage (vecteurs)", () => {
         type: "log",
         level: "INFO",
         category: "app",
-        message: "[CACHE] Invalidation globale demandée par admin",
+        message: "[CACHE] Global invalidation requested by admin",
         logger: "system_events",
       },
     ]);
@@ -255,14 +255,11 @@ describe("cache/invalidate : panne de l'invalidation", () => {
     });
     try {
       const r = await app.inject({ method: "POST", url: "/api/admin/cache/invalidate" });
-      expect([r.statusCode, r.json()]).toEqual([
-        500,
-        { detail: "Erreur invalidation cache : plus de cache" },
-      ]);
+      expect([r.statusCode, r.json()]).toEqual([500, { detail: "Cache invalidation error: plus de cache" }]);
       echec = false;
       const r2 = await app.inject({ method: "POST", url: "/api/admin/cache/invalidate" });
       expect(r2.json()).toEqual({ ok: true, cleared: { x: 1 } });
-      expect(notes.map((n) => n["message"])).toEqual(["[CACHE] Invalidation globale demandée par user_99"]);
+      expect(notes.map((n) => n["message"])).toEqual(["[CACHE] Global invalidation requested by user_99"]);
     } finally {
       await app.close();
       await t.fermer();
@@ -299,7 +296,7 @@ describe("rechargement par le cycle de vie", () => {
     expect(n).toBe(0);
     lignesJournal.length = 0;
     planifierRechargement(new CycleDeVie(journalMuet), journalMuet, 5);
-    await attendreQue(() => lignesJournal.some((l) => l.includes("rechargement impossible")));
+    await attendreQue(() => lignesJournal.some((l) => l.includes("reload impossible")));
   });
 
   it("générations en cours : verrous « gen » du chat (count_held) ; drain = arrêt gracieux de main.ts", async () => {
@@ -315,7 +312,7 @@ describe("rechargement par le cycle de vie", () => {
       lignesJournal.length = 0;
       planifierRechargement(new CycleDeVie(journalMuet), journalMuet, 10_000);
       await attendreQue(() =>
-        lignesJournal.some((l) => l.includes("3 génération(s) en cours") && l.includes("300 s")),
+        lignesJournal.some((l) => l.includes("3 generation(s) running") && l.includes("300 s")),
       );
     } finally {
       for (const j of [...jetons, autre]) verrousChat.release(j);
@@ -455,17 +452,17 @@ describe("rechargement par le cycle de vie", () => {
         jetonMain: () => "j",
       };
       main.file = [[200, "{}"]];
-      expect(await redemarrerMainPuisSoi(dep, "Bascule", "database")).toBe(true);
+      expect(await redemarrerMainPuisSoi(dep, "database")).toBe(true);
       expect(main.recues).toEqual([["POST", "/api/admin/internal/restart-self", "Bearer j"]]);
-      expect(diffusions).toEqual([{ type: "restart", message: "Bascule", started_at: expect.any(Number) }]);
+      expect(diffusions).toEqual([{ type: "restart", reason: "database", started_at: expect.any(Number) }]);
       annulerRechargement();
       main.file = [[503, "non"]];
-      expect(await redemarrerMainPuisSoi(dep, "Bascule", "database")).toBe(false);
+      expect(await redemarrerMainPuisSoi(dep, "database")).toBe(false);
       annulerRechargement();
       await main.fermer();
       lignesJournal.length = 0;
-      expect(await redemarrerMainPuisSoi(dep, "Bascule", "database")).toBe(false);
-      expect(lignesJournal.some((l) => l.includes("[database] redémarrage de main impossible"))).toBe(true);
+      expect(await redemarrerMainPuisSoi(dep, "database")).toBe(false);
+      expect(lignesJournal.some((l) => l.includes("[database] main not restarted"))).toBe(true);
     } finally {
       annulerRechargement();
       if (avant === undefined) delete process.env["MAIN_INTERNAL_URL"];

@@ -508,7 +508,7 @@ describe("sonde du modèle et montage", () => {
       });
       expect([r.statusCode, r.json()]).toEqual([
         503,
-        { detail: "Clé du coffre indisponible sur ce serveur (./elpis doctor)." },
+        { detail: "Vault key unavailable on this server (./elpis doctor)." },
       ]);
       expect(await t.base.get("SELECT COUNT(*) AS n FROM vault_secrets")).toEqual({ n: 0 });
       coffreDeTest();

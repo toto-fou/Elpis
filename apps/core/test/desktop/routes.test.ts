@@ -160,7 +160,7 @@ describe("desktop routes", () => {
   it("refuses an unreadable or ill-typed body without changing the active target", async () => {
     await call("POST", "/api/desktop/active-target", "bob", '{"target": "vm1"}');
     const unreadable = await call("POST", "/api/desktop/active-target", "bob", "not json");
-    expect([unreadable.statusCode, unreadable.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
+    expect([unreadable.statusCode, unreadable.json()]).toEqual([400, { detail: "Invalid JSON body." }]);
     expect((await call("POST", "/api/desktop/active-target", "bob", '{"target": 5}')).statusCode).toBe(422);
     expect((await call("POST", "/api/desktop/active-target", "bob", "[1]")).statusCode).toBe(422);
     expect((await call("GET", "/api/desktop/active-target", "bob")).json()).toEqual({ target: "vm1" });

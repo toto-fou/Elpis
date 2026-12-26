@@ -115,7 +115,7 @@ describe("saturation et sentinelle (test_system_events_queue_full)", () => {
     const file = [...bus.clients.keys()][0] as FileAttente<ElementSysteme>;
     recus.push(...file.contenu().map((e) => (typeof e === "string" ? e : JSON.stringify(e))));
     expect(recus.join("\n")).toContain("APRES-SATURATION");
-    expect(recus.join("\n")).toContain("client saturé");
+    expect(recus.join("\n")).toContain("client saturated");
     await flux.return();
     expect(bus.clients.size).toBe(0);
   });

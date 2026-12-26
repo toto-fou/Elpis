@@ -14,7 +14,7 @@ import {
   watchDoneSchema,
 } from "../../src/files/agent-frames-schema";
 import { agentHttp } from "../../src/files/ecritures";
-import { AGENT_OUTDATED, agentErrorText } from "../../src/mcp/english";
+import { AGENT_OUTDATED, agentErrorText } from "../../src/mcp/agent-errors";
 import { errAgent } from "../../src/mcp/fs/acces";
 import { agentRefusal } from "../../src/office/previews/source";
 

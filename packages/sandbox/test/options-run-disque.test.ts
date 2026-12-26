@@ -80,7 +80,7 @@ describe("verifierMontages", () => {
     disque.liens.set("/data/vers-etc", "/etc");
     const r = await checkMounts([montage("/data/vers-etc")]);
     expect(r.args).toEqual([]);
-    expect(r.refused).toEqual(["/data/vers-etc → /mnt/x (dossier système de l'hôte)"]);
+    expect(r.refused).toEqual(["/data/vers-etc → /mnt/x (system folder of the host)"]);
   });
 
   it("cible faite de caractères que Docker lirait comme des champs (virgule, égal) : écartée", async () => {
@@ -88,7 +88,7 @@ describe("verifierMontages", () => {
     disque.liens.set("/data/piege", "/data/a,source=/");
     const r = await checkMounts([montage("/data/piege")]);
     expect(r.args).toEqual([]);
-    expect(r.refused[0]).toContain("lettres, chiffres");
+    expect(r.refused[0]).toContain("letters, digits");
   });
 
   it("source absente, ou qui n'est pas un dossier (fichier, socket) : écartée", async () => {
@@ -96,8 +96,8 @@ describe("verifierMontages", () => {
     const r = await checkMounts([montage("/data/absent"), montage("/data/fichier")]);
     expect(r.args).toEqual([]);
     expect(r.refused).toEqual([
-      "/data/absent → /mnt/x (source absente, illisible ou sans réponse)",
-      "/data/fichier → /mnt/x (source : un dossier attendu)",
+      "/data/absent → /mnt/x (source missing, unreadable or not answering)",
+      "/data/fichier → /mnt/x (source: a folder expected)",
     ]);
   });
 
@@ -111,7 +111,7 @@ describe("verifierMontages", () => {
     const r = await checkMounts([montage("/data/partage")]);
     expect(r.args).toEqual([]);
     expect(r.refused).toEqual([
-      "/data/partage → /mnt/x (un dossier parent de la source est modifiable par un autre compte que root)",
+      "/data/partage → /mnt/x (a parent folder of the source can be changed by an account other than root)",
     ]);
   });
 
@@ -129,7 +129,7 @@ describe("verifierMontages", () => {
       restaurer = overrideConfig({ [cle]: valeur });
       const r = await checkMounts([montage("/data/partage")]);
       expect(r.args).toEqual([]);
-      expect(r.refused).toEqual(["/data/partage → /mnt/x (données d'Elpis)"]);
+      expect(r.refused).toEqual(["/data/partage → /mnt/x (Elpis data)"]);
     });
   });
 
@@ -140,7 +140,7 @@ describe("verifierMontages", () => {
     try {
       const debut = performance.now();
       const r = await checkMounts([montage("/data/partage")]);
-      expect(r.refused).toEqual(["/data/partage → /mnt/x (source absente, illisible ou sans réponse)"]);
+      expect(r.refused).toEqual(["/data/partage → /mnt/x (source missing, unreadable or not answering)"]);
       expect(performance.now() - debut).toBeLessThan(2000);
     } finally {
       sourceSettings.timeoutMs = avant;

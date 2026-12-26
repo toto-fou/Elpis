@@ -139,7 +139,7 @@ describe.each(MOTEURS)("routes et envoi rejoués (%s)", (moteur) => {
     for (const [i, [fonction, args]] of V.operations.entries()) {
       vi.setSystemTime((2_000_000_000 + 10 * i) * 1000);
       const f = operations[fonction];
-      if (!f) throw new Error(`opération inconnue : ${fonction}`);
+      if (!f) throw new Error(`unknown operation: ${fonction}`);
       const resultat = await f([V.ids[args[0] as string], ...args.slice(1)]);
       expect(JSON.parse(JSON.stringify(resultat ?? null)), `magasin ${i} : ${fonction}`).toEqual(
         V.magasin[i],

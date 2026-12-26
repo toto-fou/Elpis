@@ -163,7 +163,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)(
       expect(vu).not.toMatch(/ca_inconnue|certificate|self.signed|UNABLE_TO|tls/iu);
       expect(vu).not.toContain(b.idp.issuer);
       expect(lignesJournal.join("\n")).toMatch(
-        /WARNING \[identite\] connexion SSO sso : départ impossible \(discovery:ca_inconnue\)/u,
+        /WARNING \[identite\] SSO sign-in sso: cannot start \(discovery:ca_inconnue\)/u,
       );
     });
   },

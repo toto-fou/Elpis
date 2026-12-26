@@ -62,12 +62,12 @@ function push(length: string): AsyncIterable<Uint8Array> {
 
 // prettier-ignore
 const PKT_LENGTHS: [length: string, outcome: string][] = [
-  ["0066", "relayed"], ["zzzz", "400 Relais Git : push mal formé"], ["    ", "400 Relais Git : push mal formé"],
-  ["-065", "400 Relais Git : push mal formé"], ["0064", "403 Relais Git : push vers refs/heads/mai hors de l'opération autorisée"],
+  ["0066", "relayed"], ["zzzz", "400 Git relay: malformed push"], ["    ", "400 Git relay: malformed push"],
+  ["-065", "400 Git relay: malformed push"], ["0064", "403 Git relay: push to refs/heads/mai is outside the authorized operation"],
   // behaviour change: four hex digits as git reads them; blanks, a sign, `0x` or `_` make the push malformed, and so does a length one short whose line end then starts the next length
-  ["0065", "400 Relais Git : push mal formé"], [" 066", "400 Relais Git : push mal formé"], ["066 ", "400 Relais Git : push mal formé"],
-  ["+066", "400 Relais Git : push mal formé"], ["\t066", "400 Relais Git : push mal formé"], ["0x66", "400 Relais Git : push mal formé"],
-  ["0X66", "400 Relais Git : push mal formé"], ["0_66", "400 Relais Git : push mal formé"],
+  ["0065", "400 Git relay: malformed push"], [" 066", "400 Git relay: malformed push"], ["066 ", "400 Git relay: malformed push"],
+  ["+066", "400 Git relay: malformed push"], ["\t066", "400 Git relay: malformed push"], ["0x66", "400 Git relay: malformed push"],
+  ["0X66", "400 Git relay: malformed push"], ["0_66", "400 Git relay: malformed push"],
 ];
 
 /** `git remote get-url` answered with `stdout` by a fake agent. */
@@ -191,11 +191,11 @@ describe("the editor's replace, line by line", () => {
       800_000, 4_800_000,
     ]);
     expect(remplacement({ kind: "file" }, Buffer.from("a".repeat(1_000_000)), r("\u{1F600}".repeat(3)))).toBe(
-      "résultat trop gros",
+      "result too large",
     );
     expect(
       remplacement({ kind: "file" }, Buffer.from("a".repeat(1_400_000)), r(`${"\u{1F600}".repeat(3)}a`)),
-    ).toBe("résultat trop gros");
+    ).toBe("result too large");
   });
 });
 
@@ -254,10 +254,10 @@ describe("texts that quote a value", () => {
     const p = path.join(folder, "toolhost.json");
     writeFileSync(p, JSON.stringify({ families: ["fs", "pirate", "l'autre", 'dit "x"'] }));
     try {
-      expect(loadConfig(p, {}).warnings.filter((w) => w.startsWith("famille"))).toEqual([
-        `famille inconnue ignorée : "dit \\"x\\""`,
-        `famille inconnue ignorée : "l'autre"`,
-        `famille inconnue ignorée : "pirate"`,
+      expect(loadConfig(p, {}).warnings.filter((w) => w.startsWith("unknown family"))).toEqual([
+        'unknown family ignored: "dit \\"x\\""',
+        'unknown family ignored: "l\'autre"',
+        'unknown family ignored: "pirate"',
       ]);
     } finally {
       forgetManifest();

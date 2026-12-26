@@ -169,7 +169,7 @@ function actual(bytes: Buffer): Expected | { kind: "other throw"; error: unknown
     const body = readJsonBody({ corpsBrut: bytes });
     return body.present ? { kind: "value", value: body.value } : { kind: "absent" };
   } catch (e) {
-    if (e instanceof HttpError && e.statusCode === 400 && e.detail === "Corps JSON invalide.")
+    if (e instanceof HttpError && e.statusCode === 400 && e.detail === "Invalid JSON body.")
       return { kind: "refused" };
     if (e instanceof ErreurValidation) return { kind: "tooDeep" };
     return { kind: "other throw", error: e };
@@ -233,7 +233,7 @@ describe("readJsonBody on 10,000 seeded bodies", () => {
       statuses[key] = (statuses[key] ?? 0) + 1;
       const refused = oracle(bytes).kind === "refused";
       if ((res.statusCode === 400) !== refused) wrong.push(`${bytes.toString("hex").slice(0, 80)} → ${key}`);
-      if (res.statusCode === 400 && res.json<{ detail: unknown }>().detail !== "Corps JSON invalide.")
+      if (res.statusCode === 400 && res.json<{ detail: unknown }>().detail !== "Invalid JSON body.")
         wrong.push(`${key} ${res.body}`);
     }
     expect(wrong.slice(0, 5)).toEqual([]);

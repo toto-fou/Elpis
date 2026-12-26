@@ -57,7 +57,7 @@ async function wrongType(c: Call, loc: (string | number)[], expected: string): P
   expect(o.status).toBe(422);
   expect(schemaErreur422.safeParse(o.json).success).toBe(true);
   expect(o.json).toEqual({
-    detail: [{ type: "invalid_type", loc, msg: `type invalide (${expected} attendu)`, input: null }],
+    detail: [{ type: "invalid_type", loc, msg: `invalid type (${expected} expected)`, input: null }],
   });
 }
 
@@ -255,41 +255,41 @@ describe("what the console sends reaches the handler; an unknown key is dropped"
 
 describe("a wrong-typed field is the 422 the interface decodes, the value never echoed", () => {
   it.each([
-    ["/api/admin/users/new", "POST", { username: "eve", password: 12345678 }, ["body", "password"], "texte"],
+    ["/api/admin/users/new", "POST", { username: "eve", password: 12345678 }, ["body", "password"], "text"],
     [
       "/api/admin/reset-password",
       "POST",
       { target_id: "4", new_password: "x" },
       ["body", "target_id"],
-      "nombre",
+      "number",
     ],
-    ["/api/admin/users/4/sandbox-quota", "POST", { quota_mb: "5" }, ["body", "quota_mb"], "nombre"],
+    ["/api/admin/users/4/sandbox-quota", "POST", { quota_mb: "5" }, ["body", "quota_mb"], "number"],
     [
       "/api/admin/users/4/llm-access",
       "PUT",
       { can_manage_models: "oui" },
       ["body", "can_manage_models"],
-      "booléen",
+      "boolean",
     ],
-    ["/api/admin/users/4/groups", "PUT", { group_ids: "12" }, ["body", "group_ids"], "liste"],
-    ["/api/admin/groups", "POST", { name: 5 }, ["body", "name"], "texte"],
-    ["/api/admin/auth/providers/sso/secret", "PUT", { secret: 12 }, ["body", "secret"], "texte"],
-    ["/api/admin/users/4/identity/detach", "POST", { new_password: 5 }, ["body", "new_password"], "texte"],
+    ["/api/admin/users/4/groups", "PUT", { group_ids: "12" }, ["body", "group_ids"], "list"],
+    ["/api/admin/groups", "POST", { name: 5 }, ["body", "name"], "text"],
+    ["/api/admin/auth/providers/sso/secret", "PUT", { secret: 12 }, ["body", "secret"], "text"],
+    ["/api/admin/users/4/identity/detach", "POST", { new_password: 5 }, ["body", "new_password"], "text"],
     [
       "/api/admin/agents",
       "POST",
       { agents: { user_browser_session_allowed: "no" } },
       ["body", "agents", "user_browser_session_allowed"],
-      "booléen",
+      "boolean",
     ],
     [
       "/api/admin/database/save",
       "POST",
       { backend: "postgres", host: 5, name: "n", user: "u" },
       ["body", "host"],
-      "texte",
+      "text",
     ],
-    ["/api/admin/skins", "PUT", { default: 5 }, ["body", "default"], "texte"],
+    ["/api/admin/skins", "PUT", { default: 5 }, ["body", "default"], "text"],
   ] as const)("%s", async (url, method, body, loc, expected) => {
     await wrongType(json(method, url, body), [...loc], expected);
   });
@@ -307,7 +307,7 @@ describe("a wrong-typed field is the 422 the interface decodes, the value never 
   it("a cleared sub-agent number keeps its own 400", async () => {
     expect(await send(json("POST", "/api/admin/agents", { agents: { max_tasks_per_turn: "" } }))).toEqual([
       400,
-      { detail: "agents.max_tasks_per_turn doit être un entier" },
+      { detail: "agents.max_tasks_per_turn must be an integer" },
     ]);
   });
 });
@@ -316,7 +316,7 @@ describe("console parameters", () => {
   it("delete_sandbox is a boolean word; any other text is a 422 before anything is deleted", async () => {
     expect(
       await send({ method: "DELETE", url: "/api/admin/users/9999?delete_sandbox=yes", as: "admin" }),
-    ).toEqual([404, { detail: "Utilisateur introuvable" }]);
+    ).toEqual([404, { detail: "User not found" }]);
     expect(
       await send({ method: "DELETE", url: "/api/admin/users/9999?delete_sandbox=%20true", as: "admin" }),
     ).toEqual([
@@ -326,7 +326,7 @@ describe("console parameters", () => {
           {
             type: "invalid_type",
             loc: ["query", "delete_sandbox"],
-            msg: "type invalide (booléen attendu)",
+            msg: "invalid type (boolean expected)",
             input: null,
           },
         ],
@@ -344,7 +344,7 @@ describe("console parameters", () => {
           {
             type: "invalid_type",
             loc: ["path", "prelink_id"],
-            msg: "type invalide (entier attendu)",
+            msg: "invalid type (integer expected)",
             input: null,
           },
         ],

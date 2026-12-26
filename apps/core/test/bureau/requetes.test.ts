@@ -114,11 +114,11 @@ describe("requêtes sur le fil", () => {
     const ferme = await portFerme();
     expect(
       (await detect(PNG_1x1, { endpoint: `http://127.0.0.1:${ferme}/x`, nativeW: 1, nativeH: 1 })).erreur,
-    ).toBe("endpoint injoignable (ConnectionError)");
+    ).toBe("endpoint unreachable (ConnectionError)");
     const m = await moteur();
     m.file("POST /v1/chat/completions", [{ delai: true }]);
     const lent = await readText(PNG_1x1, { endpoint: m.url, timeout: 0.2 });
-    expect(lent).toEqual({ texte: null, erreur: "endpoint LLM injoignable (ReadTimeout)" });
+    expect(lent).toEqual({ texte: null, erreur: "LLM endpoint unreachable (ReadTimeout)" });
     m.route("POST /tronque", (_req, rep) => {
       rep.writeHead(200, { "content-length": "100", "content-type": "application/json" });
       rep.write('{"elements"');
@@ -126,10 +126,10 @@ describe("requêtes sur le fil", () => {
     });
     expect(
       (await detect(PNG_1x1, { endpoint: `${m.url}/tronque`, nativeW: 1, nativeH: 1, timeout: 5 })).erreur,
-    ).toBe("endpoint injoignable (ChunkedEncodingError)");
+    ).toBe("endpoint unreachable (ChunkedEncodingError)");
     m.file("POST /html", [{ texte: "<html>", entetes: { "content-type": "text/html" } }]);
     expect((await detect(PNG_1x1, { endpoint: `${m.url}/html`, nativeW: 1, nativeH: 1 })).erreur).toBe(
-      "réponse non-JSON de l'endpoint",
+      "non-JSON response from the endpoint",
     );
   });
 
@@ -177,7 +177,7 @@ describe("requêtes sur le fil", () => {
     m.file("POST /v1/chat/completions", [
       { texte: chat("lu"), entetes: { "content-type": "application/json" } },
     ]);
-    expect((await readText(PNG_1x1, { endpoint: m.url })).erreur).toBe("endpoint LLM injoignable (SSLError)");
+    expect((await readText(PNG_1x1, { endpoint: m.url })).erreur).toBe("LLM endpoint unreachable (SSLError)");
     const dossier = mkdtempSync(join(tmpdir(), "elpis-ca-"));
     onTestFinished(() => rmSync(dossier, { recursive: true, force: true }));
     writeFileSync(join(dossier, "ca.pem"), CA_TEST);

@@ -3,7 +3,7 @@
     {"entree":{"service":"svc-0123456789abcdef","clients":{},"familles":{}},"table":{"svc-0123456789abcdef":{"client_id":"elpis-app","scopes":["local-tools"],"trusted_meta":true}},"erreur":null},
     {"entree":{"service":"svc-0123456789abcdef","clients":{"cli-a":"alice","cli-b":"bob","svc-0123456789abcdef":"x","":"y","cli-c":""},"familles":{"cli-a":["git","fs"],"cli-b":[]}},"table":{"svc-0123456789abcdef":{"client_id":"elpis-app","scopes":["local-tools"],"trusted_meta":true},"cli-a":{"client_id":"ext:alice","scopes":["local-tools"],"username":"alice","trusted_meta":false,"families":["git","fs"]},"cli-b":{"client_id":"ext:bob","scopes":["local-tools"],"username":"bob","trusted_meta":false}},"erreur":null},
     {"entree":{"service":"","clients":{},"familles":{}},"table":{},"erreur":null},
-    {"entree":{"service":"","clients":{"cli-a":"alice"},"familles":{}},"table":{"cli-a":{"client_id":"ext:alice","scopes":["local-tools"],"username":"alice","trusted_meta":false}},"erreur":"LOCAL_MCP_CLIENT_TOKENS est pos\u00e9 sans LOCAL_MCP_TOKEN : l'app elle-m\u00eame serait rejet\u00e9e (401). Posez aussi le jeton de service."}
+    {"entree":{"service":"","clients":{"cli-a":"alice"},"familles":{}},"table":{"cli-a":{"client_id":"ext:alice","scopes":["local-tools"],"username":"alice","trusted_meta":false}},"erreur":"LOCAL_MCP_CLIENT_TOKENS is set without LOCAL_MCP_TOKEN: the application itself would be rejected (401). Set the service token too."}
   ],
   "delegations": [
     {"entree":{"sub":"alice","uid":3,"kind":"tools","families":["git","fs"]},"client_id":"tools:alice","scopes":["local-tools"],"claims":{"username":"alice","trusted_meta":false,"client_kind":"tools","delegated":true,"scopes":["local-tools"],"user_id":3,"families":["git","fs"]}},

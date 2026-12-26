@@ -250,7 +250,7 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
     for (const [i, [nom, args, kw, chat]] of V.operations.entries()) {
       vi.setSystemTime((1_900_000_000 + 10 * i) * 1000);
       const operation = operations[nom];
-      if (!operation) throw new Error(`opération inconnue : ${nom}`);
+      if (!operation) throw new Error(`unknown operation: ${nom}`);
       let obtenu: (typeof V.magasin)[number];
       try {
         obtenu = { resultat: (await operation(args as Args, kw)) ?? null };

@@ -92,7 +92,7 @@ const END_REASONING: readonly [string, number, string, boolean][] = [
   ["status 204", 204, "", false],
 ];
 
-const PREFIX = "erreur du fournisseur en cours de flux";
+const PREFIX = "provider error during stream";
 
 /** Error event value → status, message text after the prefix, body of the provider error. */
 const STREAM_ERRORS: readonly [string, unknown, number, string, string][] = [
@@ -100,37 +100,37 @@ const STREAM_ERRORS: readonly [string, unknown, number, string, string][] = [
   ["message a number", { message: 5 }, 500, "5", '{"error":{"message":5}}'],
   ["message empty, type text", { message: "", type: "t" }, 500, "t", '{"error":{"message":"","type":"t"}}'],
   ["type a number", { type: 5 }, 500, "5", '{"error":{"type":5}}'],
-  ["code a fraction", { code: 429.5 }, 500, "erreur de flux", '{"error":{"code":429.5}}'],
+  ["code a fraction", { code: 429.5 }, 500, "stream error", '{"error":{"code":429.5}}'],
   [
     "code in Arabic-Indic digits",
     { code: "\u0664\u0662\u0669" },
     500,
-    "erreur de flux",
+    "stream error",
     '{"error":{"code":"٤٢٩"}}',
   ],
-  ["code a superscript digit", { code: "\u00b2" }, 500, "erreur de flux", '{"error":{"code":"²"}}'],
-  ["code text with a leading space", { code: " 429" }, 500, "erreur de flux", '{"error":{"code":" 429"}}'],
-  ["code below 400", { code: 399 }, 500, "erreur de flux", '{"error":{"code":399}}'],
-  ["code text above 599", { code: "600" }, 500, "erreur de flux", '{"error":{"code":"600"}}'],
+  ["code a superscript digit", { code: "\u00b2" }, 500, "stream error", '{"error":{"code":"²"}}'],
+  ["code text with a leading space", { code: " 429" }, 500, "stream error", '{"error":{"code":" 429"}}'],
+  ["code below 400", { code: 399 }, 500, "stream error", '{"error":{"code":399}}'],
+  ["code text above 599", { code: "600" }, 500, "stream error", '{"error":{"code":"600"}}'],
   [
     "code a 400-digit text",
     { code: `1${"0".repeat(400)}` },
     500,
-    "erreur de flux",
+    "stream error",
     `{"error":{"code":"1${"0".repeat(400)}"}}`,
   ],
   [
     "every field null",
     { code: null, type: null, message: null },
     500,
-    "erreur de flux",
+    "stream error",
     '{"error":{"code":null,"type":null,"message":null}}',
   ],
   [
     "code an error type",
     { code: "rate_limit_exceeded" },
     429,
-    "erreur de flux",
+    "stream error",
     '{"error":{"code":"rate_limit_exceeded"}}',
   ],
   [
@@ -142,7 +142,7 @@ const STREAM_ERRORS: readonly [string, unknown, number, string, string][] = [
   ],
   ["a list", [1, 2], 500, "[1,2]", '{"error":{"message":"[1,2]"}}'],
   ["true", true, 500, "true", '{"error":{"message":"true"}}'],
-  ["an empty object", {}, 500, "erreur de flux", '{"error":{}}'],
+  ["an empty object", {}, 500, "stream error", '{"error":{}}'],
 ];
 
 describe("llama-server control replies today", () => {
@@ -180,7 +180,7 @@ describe("stream error events today", () => {
         body: error.response.text,
       }).toEqual({
         status,
-        message: `${PREFIX} (${status}) : ${text}`,
+        message: `${PREFIX} (${status}): ${text}`,
         body,
       });
     });

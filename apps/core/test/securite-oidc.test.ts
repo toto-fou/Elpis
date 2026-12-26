@@ -622,7 +622,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("connexion par SSO OIDC (%s)"
     it("an unreadable body: 400 `Corps JSON invalide.`, no flow", async () => {
       for (const corps of ["{cassé", '{"target":NaN}']) {
         const r = (await b.demarrer({ corps })).reponse;
-        expect([r.statusCode, r.json()], corps).toEqual([400, { detail: "Corps JSON invalide." }]);
+        expect([r.statusCode, r.json()], corps).toEqual([400, { detail: "Invalid JSON body." }]);
       }
       expect(await lignes("SELECT COUNT(*) FROM auth_flows")).toEqual([[0]]);
     });

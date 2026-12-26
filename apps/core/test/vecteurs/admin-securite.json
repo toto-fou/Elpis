@@ -779,7 +779,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Utilisateur introuvable\"}",
+   "corps": "{\"detail\":\"User not found\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -790,7 +790,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"user_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"user_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -930,7 +930,7 @@
   },
   {
    "statut": 409,
-   "corps": "{\"detail\":\"Caddy n'écoute pas sur le(s) port(s) :443, :8443 — installez/démarrez le reverse proxy (deploy/caddy/install_caddy.sh) avant d'activer le HTTPS.\"}",
+   "corps": "{\"detail\":\"Caddy is not listening on port(s) :443, :8443 — install/start the reverse proxy (deploy/caddy/install_caddy.sh) before enabling HTTPS.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -947,7 +947,7 @@
   },
   {
    "statut": 409,
-   "corps": "{\"detail\":\"Caddy n'écoute pas sur le(s) port(s) :8443 — installez/démarrez le reverse proxy (deploy/caddy/install_caddy.sh) avant d'activer le HTTPS.\"}",
+   "corps": "{\"detail\":\"Caddy is not listening on port(s) :8443 — install/start the reverse proxy (deploy/caddy/install_caddy.sh) before enabling HTTPS.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -995,7 +995,7 @@
    "evenements": [
     [
      "restart",
-     "Le serveur redémarre pour changer de mode d'accès (HTTPS). Reconnexion automatique..."
+     "https_on"
     ],
     [
      "recharger",
@@ -1018,7 +1018,7 @@
   },
   {
    "statut": 409,
-   "corps": "{\"detail\":\"HTTPS actif : l'application écoute déjà en local derrière Caddy.\"}",
+   "corps": "{\"detail\":\"HTTPS is on: the application already listens locally behind Caddy.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1078,7 +1078,7 @@
    "evenements": [
     [
      "restart",
-     "Le serveur redémarre pour changer de mode d'accès (HTTP direct). Reconnexion automatique..."
+     "https_off"
     ],
     [
      "recharger",
@@ -1090,7 +1090,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1121,7 +1121,7 @@
    "evenements": [
     [
      "restart",
-     "Le serveur redémarre pour changer de mode d'accès (HTTP direct). Reconnexion automatique..."
+     "https_off"
     ],
     [
      "recharger",
@@ -1153,7 +1153,7 @@
    "evenements": [
     [
      "restart",
-     "Le serveur redémarre pour changer d'écoute (réseau local). Reconnexion automatique..."
+     "listen_lan"
     ],
     [
      "recharger",
@@ -1165,7 +1165,7 @@
   },
   {
    "statut": 409,
-   "corps": "{\"detail\":\"Passer en écoute locale depuis le réseau vous couperait l'accès : faites-le depuis le serveur (http://127.0.0.1:8002/admin) ou ./elpis configure --listen local.\"}",
+   "corps": "{\"detail\":\"Switching to local listening from the network would cut off your access: do it from the server (http://127.0.0.1:8002/admin) or with ./elpis configure --listen local.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1176,7 +1176,7 @@
   },
   {
    "statut": 409,
-   "corps": "{\"detail\":\"Passer en écoute locale depuis le réseau vous couperait l'accès : faites-le depuis le serveur (http://127.0.0.1:8002/admin) ou ./elpis configure --listen local.\"}",
+   "corps": "{\"detail\":\"Switching to local listening from the network would cut off your access: do it from the server (http://127.0.0.1:8002/admin) or with ./elpis configure --listen local.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1207,7 +1207,7 @@
    "evenements": [
     [
      "restart",
-     "Le serveur redémarre pour changer d'écoute (ce serveur seulement). Reconnexion automatique..."
+     "listen_local"
     ],
     [
      "recharger",
@@ -1219,7 +1219,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"listen\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"listen\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1230,7 +1230,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"listen\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"listen\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1241,7 +1241,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1252,7 +1252,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"listen\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"listen\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1308,7 +1308,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1502,7 +1502,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"external_model\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"external_model\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1525,7 +1525,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1536,7 +1536,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1569,7 +1569,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"type\"],\"msg\":\"champ requis\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"type\"],\"msg\":\"field required\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1591,7 +1591,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Syntaxe JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON syntax.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1602,7 +1602,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Le contenu doit être un objet JSON.\"}",
+   "corps": "{\"detail\":\"The content must be a JSON object.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1613,7 +1613,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1624,7 +1624,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"type\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"type\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1895,7 +1895,7 @@
   },
   {
    "statut": 409,
-   "corps": "{\"detail\":\"Modifié ailleurs entre-temps.\",\"conflicts\":[{\"path\":\"metrics.scrape_token\",\"current\":\"nouveau\",\"absent\":false}]}",
+   "corps": "{\"detail\":\"Changed elsewhere in the meantime.\",\"conflicts\":[{\"path\":\"metrics.scrape_token\",\"current\":\"nouveau\",\"absent\":false}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1935,7 +1935,7 @@
   },
   {
    "statut": 409,
-   "corps": "{\"detail\":\"Modifié ailleurs entre-temps.\",\"conflicts\":[{\"path\":\"maintenance.daily_digest_enabled\",\"current\":true}]}",
+   "corps": "{\"detail\":\"Changed elsewhere in the meantime.\",\"conflicts\":[{\"path\":\"maintenance.daily_digest_enabled\",\"current\":true}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2004,7 +2004,7 @@
   },
   {
    "statut": 409,
-   "corps": "{\"detail\":\"Modifié ailleurs entre-temps.\",\"conflicts\":[{\"path\":\"security.session.max_age_sec\",\"current\":7200,\"absent\":false}]}",
+   "corps": "{\"detail\":\"Changed elsewhere in the meantime.\",\"conflicts\":[{\"path\":\"security.session.max_age_sec\",\"current\":7200,\"absent\":false}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2077,7 +2077,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Réglé par un autre écran : security.https.enabled, database, security.\",\"paths\":[\"security.https.enabled\",\"database\",\"security\"]}",
+   "corps": "{\"detail\":\"Set by another screen: security.https.enabled, database, security.\",\"paths\":[\"security.https.enabled\",\"database\",\"security\"]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2117,7 +2117,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Chemin de réglage invalide : \\\"a..b\\\"\"}",
+   "corps": "{\"detail\":\"Invalid setting path: \\\"a..b\\\"\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2128,7 +2128,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Chemin de réglage invalide : \\\"a b\\\"\"}",
+   "corps": "{\"detail\":\"Invalid setting path: \\\"a b\\\"\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2139,7 +2139,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"changes\",0,\"path\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"changes\",0,\"path\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2150,7 +2150,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Chemin de réglage invalide : \\\"a.b.c.d.e.f.g.h.i\\\"\"}",
+   "corps": "{\"detail\":\"Invalid setting path: \\\"a.b.c.d.e.f.g.h.i\\\"\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2161,7 +2161,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Valeur manquante pour a.\"}",
+   "corps": "{\"detail\":\"Missing value for a.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2172,7 +2172,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Valeur manquante pour a.\"}",
+   "corps": "{\"detail\":\"Missing value for a.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2183,7 +2183,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"changes\",0],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"changes\",0],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2194,7 +2194,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Aucune modification à enregistrer.\"}",
+   "corps": "{\"detail\":\"No change to save.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2205,7 +2205,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"changes\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"changes\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2216,7 +2216,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Trop de modifications en une fois.\"}",
+   "corps": "{\"detail\":\"Too many changes at once.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2227,7 +2227,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2323,7 +2323,7 @@
   },
   {
    "statut": 500,
-   "corps": "{\"detail\":\"config.json est illisible : corrigez-le avant d'enregistrer.\"}",
+   "corps": "{\"detail\":\"config.json cannot be read: fix it before saving.\"}",
    "entetes": {
     "content-type": "application/json"
    },

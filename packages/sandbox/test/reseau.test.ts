@@ -152,9 +152,7 @@ describe("création du réseau des bacs", () => {
     const { sb, cli } = bac("open", [{ motif: ["network", "inspect"], out: sortie }, ...CREATION]);
     const e = await sb.ensureRunning().catch((x: unknown) => x);
     expect(e).toBeInstanceOf(ExecError);
-    expect((e as Error).message).toBe(
-      "Le réseau de la sandbox est indisponible. Demandez à votre administrateur.",
-    );
+    expect((e as Error).message).toBe("The sandbox network is unavailable. Ask your administrator.");
     expect(reseaux(cli).every((a) => a[1] === "inspect")).toBe(true);
     expect(lancements(cli)).toEqual([]);
   });
@@ -199,7 +197,7 @@ describe("création du réseau des bacs", () => {
       { motif: ["network", "inspect"], out: "bridge|false|true|br-elpis-sb\n" },
       ...CREATION,
     ]);
-    await expect(sb.ensureRunning()).rejects.toThrow("Le réseau de la sandbox est indisponible.");
+    await expect(sb.ensureRunning()).rejects.toThrow("The sandbox network is unavailable.");
     expect(lancements(cli)).toEqual([]);
   });
 
@@ -209,7 +207,7 @@ describe("création du réseau des bacs", () => {
       { motif: ["network", "create"], rc: 1, err: "pool overlaps with other one on this address space" },
       ...CREATION,
     ]);
-    await expect(sb.ensureRunning()).rejects.toThrow("Le réseau de la sandbox est indisponible.");
+    await expect(sb.ensureRunning()).rejects.toThrow("The sandbox network is unavailable.");
     expect(lancements(cli)).toEqual([]);
   });
 

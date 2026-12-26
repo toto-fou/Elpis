@@ -1206,7 +1206,7 @@
       [
         4,
         "m2",
-        "Nouveau chat",
+        "",
         ["a", "b"],
         300
       ],
@@ -1971,7 +1971,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"plan_mode\"],\"msg\":\"type invalide (booléen attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"plan_mode\"],\"msg\":\"invalid type (boolean expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -1981,14 +1981,14 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"{c2}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000040,\"archived\":false,\"project_id\":null},{\"id\":\"{c1}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000020,\"archived\":false,\"project_id\":null},{\"id\":\"{c0}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000010,\"archived\":false,\"project_id\":null}]}",
+      "corps": "{\"items\":[{\"id\":\"{c2}\",\"title\":\"\",\"updated_at\":1800000040,\"archived\":false,\"project_id\":null},{\"id\":\"{c1}\",\"title\":\"\",\"updated_at\":1800000020,\"archived\":false,\"project_id\":null},{\"id\":\"{c0}\",\"title\":\"\",\"updated_at\":1800000010,\"archived\":false,\"project_id\":null}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"{c1}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000020,\"archived\":false,\"project_id\":null,\"messages\":[],\"tools\":null,\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
+      "corps": "{\"id\":\"{c1}\",\"title\":\"\",\"updated_at\":1800000020,\"archived\":false,\"project_id\":null,\"messages\":[],\"tools\":null,\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
       "entetes": {
         "cache-control": "no-cache, no-store, must-revalidate",
         "pragma": "no-cache",
@@ -2012,17 +2012,17 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+      "corps": "{\"detail\":\"Invalid JSON body.\"}",
       "entetes": {}
     },
     {
@@ -2032,12 +2032,12 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"tools\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"tools\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"tools\",1],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"tools\",1],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2052,7 +2052,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"plan_mode\"],\"msg\":\"type invalide (booléen attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"plan_mode\"],\"msg\":\"invalid type (boolean expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2105,7 +2105,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+      "corps": "{\"detail\":\"Invalid JSON body.\"}",
       "entetes": {}
     },
     {
@@ -2143,7 +2143,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"messages\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"messages\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2168,12 +2168,12 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"q\"],\"msg\":\"champ requis\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"q\"],\"msg\":\"field required\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"archived\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"archived\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2210,7 +2210,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2237,7 +2237,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"{c5}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000500,\"archived\":false,\"project_id\":null},{\"id\":\"{c4}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000490,\"archived\":false,\"project_id\":null},{\"id\":\"{c3}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000480,\"archived\":false,\"project_id\":null},{\"id\":\"{c1}\",\"title\":\"Titre posé\",\"updated_at\":1800000310,\"archived\":false,\"project_id\":null}]}",
+      "corps": "{\"items\":[{\"id\":\"{c5}\",\"title\":\"\",\"updated_at\":1800000500,\"archived\":false,\"project_id\":null},{\"id\":\"{c4}\",\"title\":\"\",\"updated_at\":1800000490,\"archived\":false,\"project_id\":null},{\"id\":\"{c3}\",\"title\":\"\",\"updated_at\":1800000480,\"archived\":false,\"project_id\":null},{\"id\":\"{c1}\",\"title\":\"Titre posé\",\"updated_at\":1800000310,\"archived\":false,\"project_id\":null}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
@@ -2249,7 +2249,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2291,7 +2291,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2306,37 +2306,37 @@
     },
     {
       "statut": 403,
-      "corps": "{\"detail\":\"Destinataire(s) hors de votre périmètre : [4, 9, 8, 7, 6]\"}",
+      "corps": "{\"detail\":\"Recipient(s) outside your scope: [4, 9, 8, 7, 6]\"}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Données manquantes\"}",
+      "corps": "{\"detail\":\"Missing data\"}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",0],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",0],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",0],\"msg\":\"type invalide (nombre attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",1],\"msg\":\"type invalide (entier attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",2],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",0],\"msg\":\"invalid type (number expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",1],\"msg\":\"invalid type (integer expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",2],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Trop de destinataires (max 500)\"}",
+      "corps": "{\"detail\":\"Too many recipients (max 500)\"}",
       "entetes": {}
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Prompt introuvable\"}",
+      "corps": "{\"detail\":\"Prompt not found\"}",
       "entetes": {}
     },
     {
@@ -2346,7 +2346,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Destinataire(s) introuvable(s) : [99]\"}",
+      "corps": "{\"detail\":\"Recipient(s) not found: [99]\"}",
       "entetes": {}
     },
     {
@@ -2366,7 +2366,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"prompt_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"prompt_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2376,12 +2376,12 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Prompt partagé introuvable\"}",
+      "corps": "{\"detail\":\"Shared prompt not found\"}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",1],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",1],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2406,7 +2406,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"prompt_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"prompt_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2426,37 +2426,37 @@
     },
     {
       "statut": 409,
-      "corps": "{\"detail\":\"Un template s'appelle déjà « resume ».\"}",
+      "corps": "{\"detail\":\"A template named 'resume' already exists.\"}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.\"}",
+      "corps": "{\"detail\":\"Invalid shortcut: lowercase letters, digits, - and _ (40 characters at most), no spaces.\"}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Contenu requis.\"}",
+      "corps": "{\"detail\":\"Content required.\"}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Contenu trop long (20000 caractères au plus).\"}",
+      "corps": "{\"detail\":\"Content too long (20000 characters at most).\"}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+      "corps": "{\"detail\":\"Invalid JSON body.\"}",
       "entetes": {}
     },
     {
       "statut": 409,
-      "corps": "{\"detail\":\"Un template s'appelle déjà « sans-titre ».\"}",
+      "corps": "{\"detail\":\"A template named 'sans-titre' already exists.\"}",
       "entetes": {}
     },
     {
@@ -2466,12 +2466,12 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Template introuvable.\"}",
+      "corps": "{\"detail\":\"Template not found.\"}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"template_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"template_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2486,22 +2486,22 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Template introuvable.\"}",
+      "corps": "{\"detail\":\"Template not found.\"}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"invalid type (text expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"invalid type (text expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2537,7 +2537,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\"],\"msg\":\"hors bornes\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\"],\"msg\":\"out of bounds\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2601,7 +2601,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "entetes": {}
     }
   ],
@@ -2640,7 +2640,7 @@
     {
       "resultat": true,
       "ligne": {
-        "title": "Nouveau chat",
+        "title": "",
         "meta_json": "{}",
         "messages_json": "[\"a\",\"b\"]",
         "updated_at": 300
@@ -2861,12 +2861,12 @@
   "refus": {
     "4": {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+      "corps": "{\"detail\":\"Invalid JSON body.\"}",
       "suite": {}
     },
     "28": {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"messages\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"messages\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
       "suite": {
         "messages": ["a", "b", "c"],
         "title": "Titre posé"
@@ -2874,50 +2874,50 @@
     },
     "45": {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",2],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",2],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "suite": {
         "ids": ["{c0}", "nope", "5"]
       }
     },
     "52": {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",2],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",2],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "suite": {
         "ids": ["{c2}", "x", "None"]
       }
     },
     "105": {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",0],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",0],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "suite": {
         "ids": ["1.0"]
       }
     },
     "106": {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",0],\"msg\":\"type invalide (texte attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",1],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",0],\"msg\":\"invalid type (text expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",1],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "suite": {
         "ids": ["1e+16", "18446744073709551617"]
       }
     },
     "111": {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+      "corps": "{\"detail\":\"Invalid JSON body.\"}",
       "suite": "<<{\"messages\": [{\"role\": \"user\", \"content\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\", \"v\": null}]}>>"
     },
     "113": {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "suite": "<<{\"title\": \"5\", \"messages\": [{\"role\": \"user\", \"content\": \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"}]}>>"
     },
     "115": {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "suite": "<<{\"title\": \"1\", \"messages\": [{\"role\": \"user\", \"content\": \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"}]}>>"
     },
     "117": {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
       "suite": "<<{\"title\": \"1.0\", \"messages\": [{\"role\": \"user\", \"content\": \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"}]}>>"
     }
   }

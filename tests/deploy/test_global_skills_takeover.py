@@ -35,7 +35,7 @@ def test_missing_library_gets_learned_drafts_and_admin_skills_old_shipped_files_
     assert (library / "mine/SKILL.md").read_text(encoding="utf-8") == "m"
     assert _tree(old) == ["README.md", "apparence/", "apparence/SKILL.md", "creer-un-skill/", "creer-un-skill/SKILL.md",
                           "learned/", "learned/.gitkeep"]
-    assert f"Laissés dans {old} (livrés par les versions précédentes, à retirer) : README.md, apparence, creer-un-skill." in r.stdout
+    assert f"[elpis] Left in {old} (shipped by earlier versions, remove them): README.md, apparence, creer-un-skill." in r.stdout
 
 
 def test_name_taken_in_the_library_is_left_and_reported_never_overwritten(tmp_path):
@@ -46,7 +46,7 @@ def test_name_taken_in_the_library_is_left_and_reported_never_overwritten(tmp_pa
     (library / "learned/note.md").write_text("kept note", encoding="utf-8")
     r = _droits("global-skills", str(old), str(library))
     assert r.returncode == 1, r.stdout + r.stderr
-    assert f"{old}/mine laissé : {library}/mine existe déjà (à fusionner à la main)." in r.stdout
+    assert f"{old}/mine left in place: {library}/mine already exists (merge them by hand)." in r.stdout
     assert (library / "mine/SKILL.md").read_text(encoding="utf-8") == "kept"
     assert (library / "learned/note.md").read_text(encoding="utf-8") == "kept note"
     assert (old / "mine/SKILL.md").read_text(encoding="utf-8") == "m" and (old / "learned/note.md").exists()
@@ -62,14 +62,14 @@ def test_links_are_left_and_never_followed(tmp_path):
     (old / "learned").symlink_to(outside)
     r = _droits("global-skills", str(old), str(library))
     assert r.returncode == 1, r.stdout + r.stderr
-    assert f"{old}/linked laissé (lien ou fichier spécial)" in r.stdout
-    assert f"{old}/learned laissé (lien ou fichier, pas un dossier)" in r.stdout
+    assert f"{old}/linked left in place (link or special file)" in r.stdout
+    assert f"{old}/learned left in place (a link or file, not a folder)" in r.stdout
     assert (old / "linked").is_symlink() and (old / "learned").is_symlink() and _tree(library) == []
     assert _tree(outside) == ["secret/", "secret/SKILL.md"]
     linked_root = tmp_path / "linked-root"
     linked_root.symlink_to(old)
     r = _droits("global-skills", str(linked_root), str(library))
-    assert r.returncode == 1 and "lien symbolique" in r.stderr, r.stdout + r.stderr
+    assert r.returncode == 1 and "symbolic link" in r.stderr, r.stdout + r.stderr
 
 
 def test_only_towards_the_default_library_custom_skills_dir_left_alone(tmp_path):
@@ -78,7 +78,7 @@ def test_only_towards_the_default_library_custom_skills_dir_left_alone(tmp_path)
     text = (REPO / "elpis").read_text(encoding="utf-8").splitlines()
     start = next(i for i, line in enumerate(text) if line.startswith("adopt_global_skills() {"))
     end = next(i for i in range(start + 1, len(text)) if text[i] == "}")
-    script = "\n".join([f'poser_droits() {{ printf "%s\\n" "$*" >> "{log}"; }}', 'warn() { :; }', *text[start:end + 1],
+    script = "\n".join([f'apply_permissions() {{ printf "%s\\n" "$*" >> "{log}"; }}', 'warn() { :; }', *text[start:end + 1],
                         f'ROOT="{root}"; DATA_DIR="$ROOT"', f'adopt_global_skills "{tmp_path}/custom"', 'adopt_global_skills ""',
                         f'adopt_global_skills "{root}/user_db/global_skills/"'])
     subprocess.run(["bash", "-c", script], check=True, timeout=60, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
@@ -110,9 +110,9 @@ def test_prompt_edits_copied_to_the_override_folder_never_overwritten_nor_follow
     assert (overrides / "FRAGMENT_WEB.md").read_text(encoding="utf-8") == "old edit\n"
     assert (overrides / "VISION_READ.md").read_text(encoding="utf-8") == "console\n"
     assert oct((overrides / "CHATBOT_SYSTEM.md").stat().st_mode & 0o777) == "0o644"
-    assert f"{old}/AX_MEMORY_HEADER.md laissé (lien ou fichier spécial)" in r.stdout
-    assert f"{shipped}/VISION_READ.md laissé : {overrides}/VISION_READ.md existe déjà" in r.stdout
-    assert "Prompt modifié repris" in r.stdout and (tmp_path / "outside.md").read_text(encoding="utf-8") == "secret\n"
+    assert f"{old}/AX_MEMORY_HEADER.md left in place (link or special file)" in r.stdout
+    assert f"{shipped}/VISION_READ.md left in place: {overrides}/VISION_READ.md already exists" in r.stdout
+    assert "[elpis] Edited prompt taken over" in r.stdout and (tmp_path / "outside.md").read_text(encoding="utf-8") == "secret\n"
 
 
 def test_an_old_shipped_prompt_is_not_taken_for_a_console_edit(tmp_path):

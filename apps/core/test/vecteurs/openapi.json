@@ -2520,7 +2520,7 @@
   "validations": [
    [
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"path\" is a required property"
     }
    ],
@@ -2541,7 +2541,7 @@
    ],
    [
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "Additional properties are not allowed (\"z\" was unexpected)"
     },
     {
@@ -2577,43 +2577,43 @@
    [],
    [
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"a\" is a required property"
     },
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"b\" is a required property"
     },
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"c\" is a required property"
     },
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"d\" is a required property"
     },
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"e\" is a required property"
     },
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"f\" is a required property"
     },
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"g\" is a required property"
     },
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"h\" is a required property"
     },
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"i\" is a required property"
     },
     {
-     "path": "(racine)",
+     "path": "(root)",
      "message": "\"j\" is a required property"
     }
    ]
@@ -2715,14 +2715,14 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Famille d'outils inconnue.\"}",
+   "corps": "{\"detail\":\"Unknown tool family.\"}",
    "entetes": {
     "content-type": "application/json"
    }
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Famille d'outils inconnue.\"}",
+   "corps": "{\"detail\":\"Unknown tool family.\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -2743,7 +2743,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Outil inconnu.\"}",
+   "corps": "{\"detail\":\"Unknown tool.\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -2758,21 +2758,21 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":\"Arguments do not match the tool's schema.\",\"errors\":[{\"path\":\"(racine)\",\"message\":\"\\\"path\\\" is a required property\"}]}",
+   "corps": "{\"detail\":\"Arguments do not match the tool's schema.\",\"errors\":[{\"path\":\"(root)\",\"message\":\"\\\"path\\\" is a required property\"}]}",
    "entetes": {
     "content-type": "application/json"
    }
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    }
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -2793,7 +2793,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -2886,7 +2886,7 @@
   },
   {
    "statut": 413,
-   "corps": "{\"detail\":\"Corps trop volumineux.\"}",
+   "corps": "{\"detail\":\"Body too large.\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -2901,14 +2901,14 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Outil inconnu.\"}",
+   "corps": "{\"detail\":\"Unknown tool.\"}",
    "entetes": {
     "content-type": "application/json"
    }
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    }
@@ -2932,7 +2932,7 @@
   null,
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Famille d'outils inconnue.\"}",
+   "corps": "{\"detail\":\"Unknown tool family.\"}",
    "entetes": {
     "content-type": "application/json"
    }

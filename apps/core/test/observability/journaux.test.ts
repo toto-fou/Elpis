@@ -317,15 +317,15 @@ describe("descripteur gardé et copie des journaux du process", () => {
       .slice(1)
       .map((l) => JSON.parse(l) as Kw);
     expect(recs.map((r) => [r["message"], r["extras"]])).toEqual([
-      ["[relais] hôte h1 injoignable (http://h1:8090/api/sandbox/pvs/<jeton>/8080/a.js)", undefined],
+      ["[relais] hôte h1 injoignable (http://h1:8090/api/sandbox/pvs/<token>/8080/a.js)", undefined],
       [
-        "GET /api/sandbox/pv/<jeton>/index.html → 200",
-        { path: "/api/sandbox/pv/<jeton>/x", imbrique: { url: "/api/sandbox/pvs/<jeton>/1/" } },
+        "GET /api/sandbox/pv/<token>/index.html → 200",
+        { path: "/api/sandbox/pv/<token>/x", imbrique: { url: "/api/sandbox/pvs/<token>/1/" } },
       ],
       ["GET /api/sandbox/files/list → 200", undefined],
     ]);
     expect(historique).toEqual([
-      "WARNING [relais] hôte h1 injoignable (http://h1:8090/api/sandbox/pvs/<jeton>/8080/a.js)",
+      "WARNING [relais] hôte h1 injoignable (http://h1:8090/api/sandbox/pvs/<token>/8080/a.js)",
     ]);
   });
 

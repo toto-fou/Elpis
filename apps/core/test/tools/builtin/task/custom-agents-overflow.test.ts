@@ -32,14 +32,14 @@ describe("custom_agents with an infinite max_iters (the text Infinity)", () => {
   it("answers the unreadable-body 400", async () => {
     expect(
       await put('{"custom_agents": [{"name": "agent-a", "prompt": "p", "max_iters": Infinity}]}'),
-    ).toEqual({ statut: 400, corps: '{"detail":"Corps JSON invalide."}' });
+    ).toEqual({ statut: 400, corps: '{"detail":"Invalid JSON body."}' });
   });
 
   it("a list that is not one is the body schema's 422", async () => {
     expect(await put('{"custom_agents": "x"}')).toEqual({
       statut: 422,
       corps:
-        '{"detail":[{"type":"invalid_type","loc":["body","custom_agents"],"msg":"type invalide (liste attendu)","input":null}]}',
+        '{"detail":[{"type":"invalid_type","loc":["body","custom_agents"],"msg":"invalid type (list expected)","input":null}]}',
     });
   });
 });

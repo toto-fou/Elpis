@@ -130,10 +130,10 @@ describe("the protections of the remote backup read from an unreadable value", (
 describe("an unreadable text key makes the remote configuration invalid, never a default", () => {
   const ok = { connector: "sftp", host: "h", user: "u", remote_path: "/r" };
   it.each([
-    ["connector", 5, "Connecteur invalide"],
-    ["scope", 1, "Scope invalide"],
-    ["known_hosts", ["a"], "Chemin known_hosts invalide"],
-    ["key_path", { a: 1 }, "Chemin de clé invalide"],
+    ["connector", 5, "Invalid connector"],
+    ["scope", 1, "Invalid scope"],
+    ["known_hosts", ["a"], "Invalid known_hosts path"],
+    ["key_path", { a: 1 }, "Invalid key path"],
   ])("%s", (key, value, message) => {
     expect(validateRemoteConfig(normalizeRemoteConfig({ ...ok, [key]: value }))).toEqual([false, message]);
     expect(validateRemoteConfig(normalizeRemoteConfig(ok))).toEqual([true, ""]);

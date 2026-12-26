@@ -339,7 +339,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Exécution introuvable\"}",
+      "corps": "{\"detail\":\"Run not found\"}",
       "entetes": {
         "content-type": "application/json",
         "content-disposition": null,
@@ -357,7 +357,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Exécution introuvable\"}",
+      "corps": "{\"detail\":\"Run not found\"}",
       "entetes": {
         "content-type": "application/json",
         "content-disposition": null,
@@ -366,7 +366,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Exécution introuvable\"}",
+      "corps": "{\"detail\":\"Run not found\"}",
       "entetes": {
         "content-type": "application/json",
         "content-disposition": null,
@@ -402,7 +402,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Exécution introuvable\"}",
+      "corps": "{\"detail\":\"Run not found\"}",
       "entetes": {
         "content-type": "application/json",
         "content-disposition": null,
@@ -438,7 +438,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Exécution introuvable\"}",
+      "corps": "{\"detail\":\"Run not found\"}",
       "entetes": {
         "content-type": "application/json",
         "content-disposition": null,
@@ -447,7 +447,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Exécution introuvable\"}",
+      "corps": "{\"detail\":\"Run not found\"}",
       "entetes": {
         "content-type": "application/json",
         "content-disposition": null,
@@ -456,7 +456,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Exécution introuvable\"}",
+      "corps": "{\"detail\":\"Run not found\"}",
       "entetes": {
         "content-type": "application/json",
         "content-disposition": null,
@@ -497,8 +497,8 @@
     "ſecret=***",
     "toKen=***",
     "apİ_key=***",
-    "-----PRIVATE KEY (masquée)----- fin",
-    "-----PRIVATE KEY (masquée)-----",
+    "-----PRIVATE KEY (masked)----- fin",
+    "-----PRIVATE KEY (masked)-----",
     "texte sans secret",
     "***",
     "évt_abcdefghijklmnop",

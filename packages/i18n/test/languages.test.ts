@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   DEFAULT_INSTANCE_LANGUAGE,
@@ -13,10 +13,23 @@ import {
   offeredLanguages,
   readLanguageConfig,
   REFERENCE_LANGUAGE,
-  resolveLanguage,
 } from "../src";
+import type * as Registry from "../src";
 
 const codes = (raw: unknown): string[] => offeredLanguages(readLanguageConfig(raw)).map((l) => l.code);
+const STABLE = LANGUAGES.filter((l) => l.status === "stable").map((l) => l.code);
+
+/** The package read with one more language, in progress (Klingon: no one will add it). */
+async function withKlingon(): Promise<typeof Registry> {
+  const klingon = { ...LANGUAGES[1], code: "tlh", name: "tlhIngan Hol", intl: "tlh", status: "preview" };
+  vi.resetModules();
+  vi.doMock("../languages.json", () => ({ default: [...LANGUAGES, klingon] }));
+  onTestFinished(() => {
+    vi.doUnmock("../languages.json");
+    vi.resetModules();
+  });
+  return import("../src");
+}
 
 describe("registry", () => {
   it("unique codes, valid Intl locales, known statuses, the reference and the default present", () => {
@@ -51,7 +64,7 @@ describe("instance settings", () => {
 
   it("no section: the default language, no preview, only the finished languages offered", () => {
     expect(readLanguageConfig(undefined)).toEqual({ default_language: "fr", preview: false });
-    expect(codes(undefined)).toEqual(["fr"]);
+    expect(codes(undefined)).toEqual(STABLE);
   });
 
   it("unknown values dropped, the default always offered, preview only when true", () => {
@@ -59,23 +72,27 @@ describe("instance settings", () => {
       default_language: "en",
       preview: false,
     });
-    expect(codes({ default_language: "en" })).toEqual(["fr", "en"]);
     expect(readLanguageConfig({ default_language: "en-XA" }).default_language).toBe("fr");
     expect(readLanguageConfig({ default_language: "xx" }).default_language).toBe("fr");
     expect(readLanguageConfig([]).default_language).toBe("fr");
   });
 
-  it("the preview adds the languages in progress, never the pseudo-language", () => {
-    expect(codes({ preview: true })).toEqual(["fr", "en"]);
+  it("the languages in progress are offered with the preview, or as the instance's own; never the pseudo-language", async () => {
+    const i18n = await withKlingon();
+    const offered = (raw: unknown): string[] =>
+      i18n.offeredLanguages(i18n.readLanguageConfig(raw)).map((l) => l.code);
+    expect(offered(undefined)).toEqual(STABLE);
+    expect(offered({ default_language: "tlh" })).toEqual([...STABLE, "tlh"]);
+    expect(offered({ preview: true })).toEqual([...STABLE, "tlh"]);
   });
 
-  it("language kept: the choice when offered, otherwise the instance's", () => {
-    const off = readLanguageConfig(undefined);
-    const preview = readLanguageConfig({ preview: true });
-    expect(resolveLanguage("en", off)).toBe("fr");
-    expect(resolveLanguage("en", preview)).toBe("en");
-    expect(resolveLanguage("", preview)).toBe("fr");
-    expect(resolveLanguage(null, preview)).toBe("fr");
-    expect(resolveLanguage("xx", preview)).toBe("fr");
+  it("language kept: the choice when offered, otherwise the instance's", async () => {
+    const i18n = await withKlingon();
+    const off = i18n.readLanguageConfig(undefined);
+    const preview = i18n.readLanguageConfig({ preview: true });
+    expect(i18n.resolveLanguage("en", off)).toBe("en");
+    expect(i18n.resolveLanguage("tlh", off)).toBe("fr");
+    expect(i18n.resolveLanguage("tlh", preview)).toBe("tlh");
+    for (const choice of ["", null, "xx", "en-XA"]) expect(i18n.resolveLanguage(choice, preview)).toBe("fr");
   });
 });

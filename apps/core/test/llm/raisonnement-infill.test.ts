@@ -119,8 +119,8 @@ describe("complétion FIM /infill", () => {
     s.texte("POST /infill", "non", 404);
     expect(await m.infill.llmInfill("a", "b")).toEqual({
       ok: false,
-      error: "Endpoint /infill non disponible.",
-      hint: "Vérifiez que le modèle supporte FIM (Fill-In-the-Middle).",
+      error: "Endpoint /infill not available.",
+      hint: "Check that the model supports FIM (Fill-In-the-Middle).",
     });
   });
 

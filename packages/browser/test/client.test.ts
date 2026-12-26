@@ -407,7 +407,7 @@ describe("transport contre un faux service navigateur", () => {
   });
 
   it("aucun client sans propriétaire", () => {
-    expect(() => new BrowserClient({ owner: "", service: service() })).toThrow("sans propriétaire");
+    expect(() => new BrowserClient({ owner: "", service: service() })).toThrow("without an owner");
   });
 });
 

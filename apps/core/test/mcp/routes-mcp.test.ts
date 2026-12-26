@@ -47,7 +47,7 @@ const ADMIN = 1;
 const BOB = 2;
 const NON_ADMIN = { detail: "Admin required" };
 const NOT_OBJECT = {
-  detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
+  detail: [{ type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null }],
 };
 let dossier: string;
 const envAvant = {
@@ -280,7 +280,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
         {
           name: "read_file",
           description: "Lire un fichier",
-          _meta: { category: { name: "fs", label: "Fichiers" } },
+          _meta: { category: { name: "fs", label: "Files" } },
           annotations: { title: "Lire", readOnlyHint: true },
         },
         { name: "todowrite", _meta: { category: { name: "task", hidden: true } } },
@@ -292,7 +292,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
     expect(r.categories.map((c) => c["name"])).toEqual(["fs"]);
     const fs = r.categories[0] ?? {};
     expect(Object.keys(fs).at(-1)).toBe("tools");
-    expect(fs).toMatchObject({ label: "Fichiers", default_on: false });
+    expect(fs).toMatchObject({ label: "Files", default_on: false });
     expect(fs["tools"]).toMatchObject([{ name: "read_file", description: "Lire un fichier" }]);
     expect((await appel(BOB, "GET", "/api/mcp/manifest-servers")).json()).toEqual({
       ok: true,
@@ -311,14 +311,14 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
     });
     const publier = (corps: unknown) => appel(ADMIN, "POST", "/api/mcp/shared-servers", corps);
     expect((await publier([1])).json()).toEqual(NOT_OBJECT);
-    expect((await publier({ url: "http://intra/mcp" })).json()).toEqual({ detail: "Nom requis" });
+    expect((await publier({ url: "http://intra/mcp" })).json()).toEqual({ detail: "Name required" });
     expect((await publier({ name: "Local", type: "stdio", command: "npx srv" })).json()).toEqual({
       detail: STDIO_REFUSE,
     });
     expect(
       (await publier({ name: "X", type: "http", url: "u", headers: [{ name: "Host", value: "h" }] })).json(),
     ).toEqual({
-      detail: "Nom refusé (réservé ou mal formé) : Host",
+      detail: "Name refused (reserved or malformed): Host",
     });
     expect(evenements).toEqual([]);
     const cree = await publier({
@@ -376,9 +376,9 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
 
     const modifier = (id: string, corps: unknown) =>
       appel(ADMIN, "PUT", `/api/mcp/shared-servers/${id}`, corps);
-    expect((await modifier("abc", {})).json()).toEqual({ detail: "Identifiant invalide" });
+    expect((await modifier("abc", {})).json()).toEqual({ detail: "Invalid id" });
     expect((await modifier("shared:9", { name: "N", type: "http", url: "u" })).json()).toEqual({
-      detail: "Serveur introuvable",
+      detail: "Server not found",
     });
     expect((await modifier("shared:1", { name: "N", type: "stdio", command: "c" })).json()).toEqual({
       detail: STDIO_REFUSE,
@@ -407,10 +407,10 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
     });
 
     const retirer = (id: string) => appel(ADMIN, "DELETE", `/api/mcp/shared-servers/${id}`);
-    expect((await retirer("x")).json()).toEqual({ detail: "Identifiant invalide" });
+    expect((await retirer("x")).json()).toEqual({ detail: "Invalid id" });
     expect((await retirer("shared:1")).json()).toEqual({ ok: true });
     expect(evenements[2]).toMatchObject({ type: "partage", avant: { url: "http://intra.lan:9001/mcp" } });
-    expect((await retirer("shared:1")).json()).toEqual({ detail: "Serveur introuvable" });
+    expect((await retirer("shared:1")).json()).toEqual({ detail: "Server not found" });
     expect(evenements).toHaveLength(3);
     expect(await t.base.get("SELECT id FROM vault_secrets WHERE id=?", [sid])).toBeUndefined();
   });
@@ -470,9 +470,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
         expect([stdio.statusCode, stdio.json()]).toEqual([400, { detail: STDIO_REFUSE }]);
       }
       const refus = (motif: string) => ({
-        detail:
-          `Adresse de serveur MCP refusée (${motif}) : les adresses internes (machine locale, ` +
-          "réseau privé) sont réservées aux serveurs publiés par un administrateur.",
+        detail: `MCP server address refused (${motif}): internal addresses (local machine, private network) are reserved for the servers published by an administrator.`,
       });
       const local = await tester(BOB, { name: "P", type: "http", url: `${mcp.base}/mcp` });
       expect([local.statusCode, local.json()]).toEqual([403, refus("blocked_ip (127.0.0.1)")]);
@@ -493,7 +491,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
     it("headers or variables that are not a list of pairs: a 422 naming the field, after the rights check; an empty list passes", async () => {
       const refus = (champ: string) => ({
         detail: [
-          { type: "invalid_type", loc: ["body", champ], msg: "type invalide (liste attendu)", input: null },
+          { type: "invalid_type", loc: ["body", champ], msg: "invalid type (list expected)", input: null },
         ],
       });
       const base = {
@@ -622,7 +620,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
         const r = await tester(ADMIN, { shared: true, name: "B", type: "http", url: `${bavard.url}/mcp` });
         expect(r.json()).toEqual({
           ok: false,
-          error: "Refus de (adresse masquée) ((adresse masquée), (adresse masquée))",
+          error: "Refus de (address hidden) ((address hidden), (address hidden))",
         });
         const perso = await tester(ADMIN, { name: "B", type: "http", url: `${bavard.url}/mcp` });
         expect(perso.json<{ error: string }>().error).toBe(

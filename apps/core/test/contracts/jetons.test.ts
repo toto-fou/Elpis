@@ -32,6 +32,12 @@ describe("contrats REST : jetons (core réel)", () => {
       }),
     );
     expect(cree.token).toMatch(/^ept_/u);
+    // Without a name: that of the interface's language.
+    const unnamed = schemaReponseJetonCree.parse(
+      await core.appeler("POST", "/api/tokens", { cookie, corps: { name: " ", families: ["fs"], days: 5 } }),
+    );
+    expect(unnamed.item.name).toBe("outils");
+    await core.appeler("DELETE", `/api/tokens/${unnamed.item.id}`, { cookie });
     await core.appeler("POST", "/api/tokens", {
       cookie,
       corps: { kind: "tools", name: "cli", families: ["git"], days: "" },

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/platform/i18n.test.ts — the interface language: French under the tests, a switch without reloading (lang, dir, cookie), the pseudo-language, an unknown code. */
-import { LANGUAGE_COOKIE, PSEUDO_CLOSE, PSEUDO_OPEN } from "@elpis/i18n";
+import { LANGUAGE_COOKIE, LANGUAGES, PSEUDO_CLOSE, PSEUDO_OPEN } from "@elpis/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -38,6 +38,12 @@ describe("t()", () => {
     expect(document.cookie).toContain(`${LANGUAGE_COOKIE}=en`);
   });
 
+  it("a number with decimals is written as the language does", async () => {
+    expect(t("common:crop.percent", { value: 33.3 })).toBe("33,3 %");
+    await changeLanguage("en");
+    expect(t("common:crop.percent", { value: 33.3 })).toBe("33.3%");
+  });
+
   it("the pseudo-language marks every text and keeps the parameters", async () => {
     await changeLanguage("en-XA");
     const text = t("settings:help.clip_play", { caption: "Agents" });
@@ -73,14 +79,13 @@ describe("which language is shown", () => {
   });
 
   it("the account's choice wins, an empty one follows the instance, a choice not offered is ignored", async () => {
-    setLanguageConfig({ default_language: "fr", preview: true });
+    setLanguageConfig({ default_language: "fr", preview: false });
     setAccountChoice("en");
     await vi.waitFor(() => expect(activeLanguage.value).toBe("en"));
     setAccountChoice("");
     await vi.waitFor(() => expect(activeLanguage.value).toBe("fr"));
-    setLanguageConfig({ default_language: "fr", preview: false });
-    expect(languagesOffered.value.map((l) => l.code)).toEqual(["fr"]);
-    setAccountChoice("en");
+    expect(languagesOffered.value).toEqual(LANGUAGES.filter((l) => l.status === "stable"));
+    setAccountChoice("en-XA");
     await Promise.resolve();
     expect(activeLanguage.value).toBe("fr");
     setAccountChoice("");

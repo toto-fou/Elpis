@@ -944,163 +944,163 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+      "corps": "{\"detail\":\"Invalid JSON body.\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"champ requis\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"field required\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Nom requis\"}"
+      "corps": "{\"detail\":\"Name required\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"champ requis\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"field required\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Champ cron \u00ab minute \u00bb hors plage [0-59] : 61\"}"
+      "corps": "{\"detail\":\"Cron field \\\"minute\\\" out of range [0-59]: 61\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"cron\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"cron\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"cron\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"cron\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)\"}"
+      "corps": "{\"detail\":\"Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)\"}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Champ cron \u00ab minute \u00bb : pas (step) doit \u00eatre \u2265 1\"}"
+      "corps": "{\"detail\":\"Cron field \\\"minute\\\": step must be >= 1\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"mcp_servers\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"mcp_servers\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"active_mcp_servers\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"active_mcp_servers\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"trigger_after_id invalide\"}"
+      "corps": "{\"detail\":\"Invalid trigger_after_id\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"valeur invalide\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"invalid value\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+      "corps": "{\"detail\":\"Invalid JSON body.\"}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+      "corps": "{\"detail\":\"Invalid JSON body.\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine amont introuvable\"}"
+      "corps": "{\"detail\":\"Upstream routine not found\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"valeur invalide\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"invalid value\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"trigger_after_id invalide\"}"
+      "corps": "{\"detail\":\"Invalid trigger_after_id\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"hors bornes\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"out of bounds\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"trigger_after_id invalide\"}"
+      "corps": "{\"detail\":\"Invalid trigger_after_id\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"hors bornes\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"out of bounds\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"trigger_after_on invalide (ok | error | always)\"}"
+      "corps": "{\"detail\":\"Invalid trigger_after_on (ok | error | always)\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"trigger_after_on\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"trigger_after_on\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"runs_keep\"],\"msg\":\"valeur invalide\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"runs_keep\"],\"msg\":\"invalid value\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"runs_keep\"],\"msg\":\"valeur invalide\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"runs_keep\"],\"msg\":\"invalid value\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"runs_keep : entier attendu\"}"
+      "corps": "{\"detail\":\"runs_keep: integer expected\"}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"runs_keep : entre 0 (tous) et 500\"}"
+      "corps": "{\"detail\":\"runs_keep: between 0 (all) and 500\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"runs_keep\"],\"msg\":\"valeur invalide\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"runs_keep\"],\"msg\":\"invalid value\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"notify_keep : entre 0 (tous) et 500\"}"
+      "corps": "{\"detail\":\"notify_keep: between 0 (all) and 500\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"notify_keep\"],\"msg\":\"hors bornes\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"notify_keep\"],\"msg\":\"out of bounds\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"notify_keep : entre 0 (tous) et 500\"}"
+      "corps": "{\"detail\":\"notify_keep: between 0 (all) and 500\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"notify_on\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"notify_on\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"notify_on invalide (all | error | none)\"}"
+      "corps": "{\"detail\":\"Invalid notify_on (all | error | none)\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"model\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"model\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"model trop long (max 200 caract\u00e8res)\"}"
+      "corps": "{\"detail\":\"model too long (max 200 characters)\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"system_prompt\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"system_prompt\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"connector_id invalide\"}"
+      "corps": "{\"detail\":\"Invalid connector_id\"}"
     },
     {
       "statut": 400,
@@ -1112,35 +1112,35 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"task_prompt\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"task_prompt\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 403,
-      "corps": "{\"detail\":\"Ce serveur ne vous est pas ouvert.\"}"
+      "corps": "{\"detail\":\"This server is not open to you.\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"skills\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"skills\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"skills : identifiants (strings) non vides attendus\"}"
+      "corps": "{\"detail\":\"skills: non-empty string identifiers expected\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"skills\",0],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"skills\",0],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"skills : identifiant trop long\"}"
+      "corps": "{\"detail\":\"skills: identifier too long\"}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"skills : maximum 12 skills par routine\"}"
+      "corps": "{\"detail\":\"skills: at most 12 skills per routine\"}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Skill introuvable : brouillon, perso, inconnu\"}"
+      "corps": "{\"detail\":\"Skill not found: brouillon, perso, inconnu\"}"
     },
     {
       "statut": 200,
@@ -1156,7 +1156,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine amont introuvable\"}"
+      "corps": "{\"detail\":\"Upstream routine not found\"}"
     },
     {
       "statut": 200,
@@ -1168,51 +1168,51 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":3,\"owner_user_id\":1,\"name\":\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"\",\"mcp_snapshot\":[],\"skills\":[],\"thinking_mode\":false,\"enabled\":false,\"created_at\":1900000550.25,\"updated_at\":1900000550.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":12,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0,\"waiting_count\":0},{\"id\":2,\"owner_user_id\":1,\"name\":\"Aval\",\"cron_expr\":\"*/15 * * * *\",\"model\":\"qwen-y\",\"system_prompt\":\"Sys\",\"task_prompt\":\"\",\"mcp_snapshot\":[{\"id\":\"a\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":false,\"created_at\":1900000540.25,\"updated_at\":1900000540.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":1,\"trigger_after_on\":\"always\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0,\"waiting_count\":0},{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"0 9 * * 1-5\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"type\":\"stdio\",\"name\":\"Outils\",\"command\":\"DEFAULT_LOCAL_PYTHON\",\"filter_categories\":[\"fs\",\"web\"]},{\"id\":\"srv-1\",\"shared\":true,\"name\":\"Partag\u00e9\",\"type\":\"streamable-http-\"},{\"manifest\":\"github\",\"filter_categories\":[\"a\"]},{\"url\":\"http://h/sse\",\"name\":\"Ancien\"},{\"name\":\"Nom seul\"},{\"id\":\"12.0\",\"name\":\"['liste']\"},{\"type\":\"stdio\",\"name\":\"Outils Locaux\",\"command\":\"DEFAULT_LOCAL_PYTHON\"}],\"skills\":[\"deploy\",\"pkg/child\",\"child\",\"pkg\"],\"thinking_mode\":true,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000530.25,\"last_fire_minute\":null,\"runs_keep\":7,\"notify_on\":\"error\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0,\"waiting_count\":0}],\"slots\":2,\"wait_max_minutes\":15,\"allowed\":true,\"public_webhooks\":true,\"builtin_engine\":\"llama.cpp\"}"
+      "corps": "{\"items\":[{\"id\":3,\"owner_user_id\":1,\"name\":\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"\",\"mcp_snapshot\":[],\"skills\":[],\"thinking_mode\":false,\"enabled\":false,\"created_at\":1900000550.25,\"updated_at\":1900000550.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":12,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0,\"waiting_count\":0},{\"id\":2,\"owner_user_id\":1,\"name\":\"Aval\",\"cron_expr\":\"*/15 * * * *\",\"model\":\"qwen-y\",\"system_prompt\":\"Sys\",\"task_prompt\":\"\",\"mcp_snapshot\":[{\"id\":\"a\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":false,\"created_at\":1900000540.25,\"updated_at\":1900000540.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":1,\"trigger_after_on\":\"always\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0,\"waiting_count\":0},{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"0 9 * * 1-5\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"type\":\"stdio\",\"name\":\"Outils\",\"command\":\"DEFAULT_LOCAL_PYTHON\",\"filter_categories\":[\"fs\",\"web\"]},{\"id\":\"srv-1\",\"shared\":true,\"name\":\"Partag\u00e9\",\"type\":\"streamable-http-\"},{\"manifest\":\"github\",\"filter_categories\":[\"a\"]},{\"url\":\"http://h/sse\",\"name\":\"Ancien\"},{\"name\":\"Nom seul\"},{\"id\":\"12.0\",\"name\":\"['liste']\"},{\"type\":\"stdio\",\"name\":\"Local tools\",\"command\":\"DEFAULT_LOCAL_PYTHON\"}],\"skills\":[\"deploy\",\"pkg/child\",\"child\",\"pkg\"],\"thinking_mode\":true,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000530.25,\"last_fire_minute\":null,\"runs_keep\":7,\"notify_on\":\"error\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0,\"waiting_count\":0}],\"slots\":2,\"wait_max_minutes\":15,\"allowed\":true,\"public_webhooks\":true,\"builtin_engine\":\"llama.cpp\"}"
     },
     {
       "statut": 200,
-      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"0 9 * * 1-5\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"type\":\"stdio\",\"name\":\"Outils\",\"command\":\"DEFAULT_LOCAL_PYTHON\",\"filter_categories\":[\"fs\",\"web\"]},{\"id\":\"srv-1\",\"shared\":true,\"name\":\"Partag\u00e9\",\"type\":\"streamable-http-\"},{\"manifest\":\"github\",\"filter_categories\":[\"a\"]},{\"url\":\"http://h/sse\",\"name\":\"Ancien\"},{\"name\":\"Nom seul\"},{\"id\":\"12.0\",\"name\":\"['liste']\"},{\"type\":\"stdio\",\"name\":\"Outils Locaux\",\"command\":\"DEFAULT_LOCAL_PYTHON\"}],\"skills\":[\"deploy\",\"pkg/child\",\"child\",\"pkg\"],\"thinking_mode\":true,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000530.25,\"last_fire_minute\":null,\"runs_keep\":7,\"notify_on\":\"error\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":false}"
+      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"0 9 * * 1-5\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"type\":\"stdio\",\"name\":\"Outils\",\"command\":\"DEFAULT_LOCAL_PYTHON\",\"filter_categories\":[\"fs\",\"web\"]},{\"id\":\"srv-1\",\"shared\":true,\"name\":\"Partag\u00e9\",\"type\":\"streamable-http-\"},{\"manifest\":\"github\",\"filter_categories\":[\"a\"]},{\"url\":\"http://h/sse\",\"name\":\"Ancien\"},{\"name\":\"Nom seul\"},{\"id\":\"12.0\",\"name\":\"['liste']\"},{\"type\":\"stdio\",\"name\":\"Local tools\",\"command\":\"DEFAULT_LOCAL_PYTHON\"}],\"skills\":[\"deploy\",\"pkg/child\",\"child\",\"pkg\"],\"thinking_mode\":true,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000530.25,\"last_fire_minute\":null,\"runs_keep\":7,\"notify_on\":\"error\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":false}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"hors bornes\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"out of bounds\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"hors bornes\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"out of bounds\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+      "corps": "{\"detail\":\"Invalid JSON body.\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Nom requis\"}"
+      "corps": "{\"detail\":\"Name required\"}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Une routine ne peut pas s'encha\u00eener apr\u00e8s elle-m\u00eame\"}"
+      "corps": "{\"detail\":\"A routine cannot be chained after itself\"}"
     },
     {
       "statut": 200,
@@ -1236,11 +1236,11 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 200,
@@ -1248,11 +1248,11 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Skill introuvable : perso\"}"
+      "corps": "{\"detail\":\"Skill not found: perso\"}"
     },
     {
       "statut": 403,
-      "corps": "{\"detail\":\"Ce serveur ne vous est pas ouvert.\"}"
+      "corps": "{\"detail\":\"This server is not open to you.\"}"
     },
     {
       "statut": 400,
@@ -1264,7 +1264,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)\"}"
+      "corps": "{\"detail\":\"Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)\"}"
     },
     {
       "statut": 200,
@@ -1280,7 +1280,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 200,
@@ -1288,15 +1288,15 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Routine d\u00e9sactiv\u00e9e \u2014 r\u00e9activez-la pour l'ex\u00e9cuter\"}"
+      "corps": "{\"detail\":\"Routine disabled: enable it to run it\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 200,
@@ -1304,7 +1304,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":false,\"skipped\":true,\"reason\":\"a run of this routine is already running or waiting\"}"
+      "corps": "{\"ok\":false,\"skipped\":true,\"reason\":\"already_active\"}"
     },
     {
       "statut": 200,
@@ -1316,7 +1316,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":false,\"skipped\":true,\"reason\":\"no free slot: the account's concurrent runs are all busy\"}"
+      "corps": "{\"ok\":false,\"skipped\":true,\"reason\":\"no_slot\"}"
     },
     {
       "statut": 200,
@@ -1324,15 +1324,15 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"a run of this routine is already running or waiting\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]},{\"id\":1,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"running\",\"trigger\":\"manual\",\"started_at\":1900000920.25,\"ended_at\":null,\"duration_ms\":null,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":null,\"tool_limit_reached\":0,\"worker_boot_id\":\"b0071d0000000001\",\"heartbeat_at\":1900000920.25,\"files\":[]}]}"
+      "corps": "{\"items\":[{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"already_active\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]},{\"id\":1,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"running\",\"trigger\":\"manual\",\"started_at\":1900000920.25,\"ended_at\":null,\"duration_ms\":null,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":null,\"tool_limit_reached\":0,\"worker_boot_id\":\"b0071d0000000001\",\"heartbeat_at\":1900000920.25,\"files\":[]}]}"
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"a run of this routine is already running or waiting\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]}]}"
+      "corps": "{\"items\":[{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"already_active\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]}]}"
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"a run of this routine is already running or waiting\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]},{\"id\":1,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"running\",\"trigger\":\"manual\",\"started_at\":1900000920.25,\"ended_at\":null,\"duration_ms\":null,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":null,\"tool_limit_reached\":0,\"worker_boot_id\":\"b0071d0000000001\",\"heartbeat_at\":1900000920.25,\"files\":[]}]}"
+      "corps": "{\"items\":[{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"already_active\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]},{\"id\":1,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"running\",\"trigger\":\"manual\",\"started_at\":1900000920.25,\"ended_at\":null,\"duration_ms\":null,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":null,\"tool_limit_reached\":0,\"worker_boot_id\":\"b0071d0000000001\",\"heartbeat_at\":1900000920.25,\"files\":[]}]}"
     },
     {
       "statut": 200,
@@ -1340,19 +1340,19 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"query\",\"offset\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"invalid type (integer expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"query\",\"offset\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"query\",\"limit\"],\"msg\":\"hors bornes\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"query\",\"limit\"],\"msg\":\"out of bounds\",\"input\":null}]}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 200,
@@ -1360,23 +1360,23 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Run introuvable\"}"
+      "corps": "{\"detail\":\"Run not found\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Run introuvable\"}"
+      "corps": "{\"detail\":\"Run not found\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Run introuvable\"}"
+      "corps": "{\"detail\":\"Run not found\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"run_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"run_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 200,
@@ -1384,7 +1384,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"a run of this routine is already running or waiting\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]},{\"id\":1,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"running\",\"trigger\":\"manual\",\"started_at\":1900000920.25,\"ended_at\":null,\"duration_ms\":null,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":null,\"tool_limit_reached\":0,\"worker_boot_id\":\"b0071d0000000001\",\"heartbeat_at\":1900000920.25,\"files\":[]}]}"
+      "corps": "{\"items\":[{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"already_active\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]},{\"id\":1,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"running\",\"trigger\":\"manual\",\"started_at\":1900000920.25,\"ended_at\":null,\"duration_ms\":null,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":null,\"tool_limit_reached\":0,\"worker_boot_id\":\"b0071d0000000001\",\"heartbeat_at\":1900000920.25,\"files\":[]}]}"
     },
     {
       "statut": 0,
@@ -1408,7 +1408,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":5,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"running\",\"trigger\":\"manual\",\"started_at\":1900001580.25,\"ended_at\":null,\"duration_ms\":null,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":null,\"tool_limit_reached\":0,\"worker_boot_id\":\"b0071d0000000001\",\"heartbeat_at\":1900001580.25,\"files\":[]},{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"a run of this routine is already running or waiting\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]}]}"
+      "corps": "{\"items\":[{\"id\":5,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"running\",\"trigger\":\"manual\",\"started_at\":1900001580.25,\"ended_at\":null,\"duration_ms\":null,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":null,\"tool_limit_reached\":0,\"worker_boot_id\":\"b0071d0000000001\",\"heartbeat_at\":1900001580.25,\"files\":[]},{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"already_active\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]}]}"
     },
     {
       "statut": 200,
@@ -1416,11 +1416,11 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 200,
@@ -1428,31 +1428,31 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+      "corps": "{\"detail\":\"Invalid JSON body.\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"events\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"events\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"event invalide : 'a b' (minuscules, chiffres, . _ : - ; 64 car. max)\"}"
+      "corps": "{\"detail\":\"invalid event: 'a b' (lowercase, digits, . _ : - ; 64 chars max)\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"events\",0],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"events\",0],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"event invalide : 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' (minuscules, chiffres, . _ : - ; 64 car. max)\"}"
+      "corps": "{\"detail\":\"invalid event: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' (lowercase, digits, . _ : - ; 64 chars max)\"}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"trop d'events (max 16)\"}"
+      "corps": "{\"detail\":\"too many events (max 16)\"}"
     },
     {
       "statut": 200,
@@ -1472,7 +1472,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 200,
@@ -1484,7 +1484,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 200,
@@ -1496,15 +1496,15 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
+      "corps": "{\"detail\":\"Routine not found\"}"
     },
     {
       "statut": 200,

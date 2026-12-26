@@ -67,7 +67,7 @@ async function membres(chemin: string): Promise<string[]> {
 
 const sansTravail: WorkPort = {
   backUp: (_u, arcroot, _z, skipped) => {
-    skipped.push(`${arcroot} — agent_unavailable: absent : /work non sauvegardé`);
+    skipped.push(`${arcroot} — agent_unavailable: absent: /work not backed up`);
     return Promise.resolve(false);
   },
   restore: () => Promise.resolve(),
@@ -133,14 +133,12 @@ describe("./elpis backup", () => {
     expect(readdirSync(partage)).toEqual(avant);
   });
 
-  it("/work d'un compte manquant : code 3, archive « _incomplet », avertissements sur stderr", async () => {
+  it("/work d'un compte manquant : code 3, archive « _incomplete », avertissements sur stderr", async () => {
     const r = await lancer(["sandboxes", "--dest", join(racine, "b3")], sansTravail);
     expect(r.code).toBe(3);
-    expect(r.sortie.trim()).toMatch(/backup_sandboxes_\d+_incomplet\.zip$/u);
+    expect(r.sortie.trim()).toMatch(/backup_sandboxes_\d+_incomplete\.zip$/u);
     expect(r.erreur).toBe(
-      "Fichiers ignorés (illisibles depuis l'hôte) :\n" +
-        `sandboxes/alice/work — agent_unavailable: absent : /work non sauvegardé\n` +
-        "sauvegarde incomplète : des données n'ont pas pu être lues (liste ci-dessus)\n",
+      "Skipped files (unreadable from the host):\nsandboxes/alice/work — agent_unavailable: absent: /work not backed up\nincomplete backup: some data could not be read (listed above)\n",
     );
   });
 
@@ -151,7 +149,7 @@ describe("./elpis backup", () => {
       const avant = await base.valeurs("SELECT COUNT(*) FROM metric_events");
       const r = await lancer(["db", "--dest", join(vide, "b")]);
       expect(r.code).toBe(1);
-      expect(r.erreur).toBe("sauvegarde incomplète : la base n'y est pas\n");
+      expect(r.erreur).toBe("incomplete backup: the database is not in it\n");
       expect(await base.valeurs("SELECT COUNT(*) FROM metric_events")).toEqual(avant);
       expect(existsSync(join(vide, "absente.db"))).toBe(false);
     } finally {
@@ -181,7 +179,7 @@ describe("./elpis backup", () => {
       const r = await lancer(["db", "--dest", join(racine, "bl")]);
       expect(r.code).toBe(0);
       expect(await membres(r.sortie.trim())).toEqual(["db/app.db", "user_db/cle.txt", "backup-warnings.txt"]);
-      expect(r.erreur).toContain(`${R}/user_db/vers-dehors — lien symbolique, non suivi`);
+      expect(r.erreur).toContain(`${R}/user_db/vers-dehors — symbolic link, not followed`);
     } finally {
       unlinkSync(join(R, "user_db", "vers-dehors"));
     }
@@ -321,10 +319,10 @@ describe("flux de l'hôte d'outils", () => {
     ]);
     expect(r.contenus).toEqual(["abcd", "x"]);
     expect(r.skipped).toEqual([
-      "w/sous/b.bin — incomplet (1/3 octets)",
+      "w/sous/b.bin — incomplete (1/3 bytes)",
       "w/lien — link",
-      "w — 2 autre(s) entrée(s) omise(s)",
-      "w — sauvegarde tronquée (5000000 entrées au plus)",
+      "w — 2 other entry(ies) omitted",
+      "w — backup truncated (5000000 entries at most)",
     ]);
     expect(hote.requetes.map((q) => [q.methode, q.url, q.identite?.username])).toEqual([
       ["POST", "/api/internal/sandbox/backup-work", "alice"],
@@ -362,15 +360,15 @@ describe("flux de l'hôte d'outils", () => {
     servir([trame("D", Buffer.from("x")), trame("J", { fin: {} })]);
     const r = await lire(join(d, "t.zip"));
     expect(r.ok).toBe(false);
-    expect(r.skipped).toEqual(["w — bad_response: octets hors d'une entrée : /work non sauvegardé"]);
+    expect(r.skipped).toEqual(["w — bad_response: bytes outside an entry: /work not backed up"]);
   });
 
   it("refus de l'agent en route : raison consignée, /work non sauvegardé", async () => {
-    servir([trame("J", { error: "container_down", message: "conteneur arrêté" })]);
+    servir([trame("J", { error: "container_down", message: "conteneur stopped" })]);
     const r = await lire(join(d, "t.zip"));
     expect([r.ok, r.skipped]).toEqual([
       false,
-      ["w — container_down: conteneur arrêté : /work non sauvegardé"],
+      ["w — container_down: conteneur stopped: /work not backed up"],
     ]);
   });
 
@@ -392,7 +390,7 @@ describe("flux de l'hôte d'outils", () => {
   it("flux coupé avant le bilan : /work non sauvegardé", async () => {
     servir([trame("J", { entry: "a.txt", size: 1, mtime_ns: 0, mode: 0o644 }), trame("D", Buffer.from("x"))]);
     const r = await lire(join(d, "t.zip"));
-    expect([r.ok, r.skipped]).toEqual([false, ["w — bad_response: flux interrompu : /work non sauvegardé"]]);
+    expect([r.ok, r.skipped]).toEqual([false, ["w — bad_response: stream interrupted: /work not backed up"]]);
   });
 
   it("refus HTTP de l'hôte : son détail, sans mécanisme interne", async () => {
@@ -403,7 +401,7 @@ describe("flux de l'hôte d'outils", () => {
     const r = await lire(join(d, "t.zip"));
     expect([r.ok, r.skipped]).toEqual([
       false,
-      ["w — hôte d'outils : Sauvegarde indisponible : /work non sauvegardé"],
+      ["w — tool host: Sauvegarde indisponible: /work not backed up"],
     ]);
   });
 

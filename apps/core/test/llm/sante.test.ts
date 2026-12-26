@@ -390,7 +390,7 @@ describe("santé du serveur", () => {
     });
     await expect(m.cible.useLlmTarget(cible, () => m.sante.verifyLlmAvailability())).rejects.toMatchObject({
       name: "ConnectError",
-      message: `Connecteur LLM injoignable (${mort.slice(7)}). Vérifiez l'URL du connecteur et le réseau.`,
+      message: `LLM connector unreachable (${mort.slice(7)}). Check the connector URL and the network.`,
     });
     const sansBase = new m.cible.LlmTarget({ isDefault: false, providerType: "openai", baseUrl: " " });
     await m.cible.useLlmTarget(sansBase, () => m.sante.verifyLlmAvailability());

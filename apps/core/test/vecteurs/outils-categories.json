@@ -31,7 +31,7 @@
         "_meta": {
           "category": {
             "name": "fs",
-            "label": "Fichiers",
+            "label": "Files",
             "icon": "ph-folder",
             "color": "orange"
           },
@@ -46,7 +46,7 @@
         "fs",
         {
           "name": "fs",
-          "label": "Fichiers",
+          "label": "Files",
           "icon": "ph-folder",
           "color": "orange"
         }
@@ -534,7 +534,7 @@
       "expedie": null,
       "descripteur": {
         "name": "fs",
-        "label": "Fichiers",
+        "label": "Files",
         "icon": "ph-folder",
         "color": "orange",
         "hidden": false,
@@ -546,7 +546,7 @@
       "expedie": {},
       "descripteur": {
         "name": "fs",
-        "label": "Fichiers",
+        "label": "Files",
         "icon": "ph-folder",
         "color": "orange",
         "hidden": false,
@@ -573,7 +573,7 @@
       "expedie": null,
       "descripteur": {
         "name": "task",
-        "label": "Tâches",
+        "label": "Tasks",
         "icon": "ph-list-checks",
         "color": "emerald",
         "hidden": true,
@@ -587,7 +587,7 @@
       },
       "descripteur": {
         "name": "task",
-        "label": "Tâches",
+        "label": "Tasks",
         "icon": "ph-list-checks",
         "color": "emerald",
         "hidden": false,
@@ -601,7 +601,7 @@
       },
       "descripteur": {
         "name": "task",
-        "label": "Tâches",
+        "label": "Tasks",
         "icon": "ph-list-checks",
         "color": "emerald",
         "hidden": false,
@@ -646,7 +646,7 @@
       },
       "descripteur": {
         "name": "memory",
-        "label": "Mémoire",
+        "label": "Memory",
         "icon": "ph-brain",
         "color": "",
         "hidden": false,
@@ -1273,7 +1273,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -1288,7 +1288,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   },
@@ -1308,7 +1308,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -1344,7 +1344,7 @@
                 "_meta": {
                   "category": {
                     "name": "memory",
-                    "label": "Mémoire",
+                    "label": "Memory",
                     "icon": "ph-brain",
                     "color": "amber",
                     "hidden": true
@@ -1386,7 +1386,7 @@
                 "_meta": {
                   "category": {
                     "name": "task",
-                    "label": "Tâches",
+                    "label": "Tasks",
                     "icon": "ph-list-checks",
                     "color": "emerald",
                     "hidden": true
@@ -1409,7 +1409,7 @@
                 "_meta": {
                   "category": {
                     "name": "browser",
-                    "label": "Navigateur",
+                    "label": "Browser",
                     "icon": "ph-globe",
                     "color": "sky"
                   },
@@ -1457,7 +1457,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -1479,7 +1479,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -1499,7 +1499,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -1509,7 +1509,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -1530,7 +1530,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -1638,7 +1638,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -1660,7 +1660,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -1680,7 +1680,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -1690,7 +1690,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -1711,7 +1711,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -1818,7 +1818,7 @@
           "categories": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -1829,7 +1829,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -1840,7 +1840,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -1889,7 +1889,7 @@
           "categories_toutes": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -1900,7 +1900,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -1911,7 +1911,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -1936,7 +1936,7 @@
             },
             {
               "name": "memory",
-              "label": "Mémoire",
+              "label": "Memory",
               "icon": "ph-brain",
               "color": "amber",
               "hidden": true,
@@ -1969,7 +1969,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "ph-list-checks",
               "color": "emerald",
               "hidden": true,
@@ -3032,7 +3032,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -3047,7 +3047,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   },
@@ -3067,7 +3067,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -3103,7 +3103,7 @@
                 "_meta": {
                   "category": {
                     "name": "memory",
-                    "label": "Mémoire",
+                    "label": "Memory",
                     "icon": "ph-brain",
                     "color": "amber",
                     "hidden": true
@@ -3145,7 +3145,7 @@
                 "_meta": {
                   "category": {
                     "name": "task",
-                    "label": "Tâches",
+                    "label": "Tasks",
                     "icon": "ph-list-checks",
                     "color": "emerald",
                     "hidden": true
@@ -3168,7 +3168,7 @@
                 "_meta": {
                   "category": {
                     "name": "browser",
-                    "label": "Navigateur",
+                    "label": "Browser",
                     "icon": "ph-globe",
                     "color": "sky"
                   },
@@ -3216,7 +3216,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -3238,7 +3238,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -3258,7 +3258,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -3268,7 +3268,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -3289,7 +3289,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -3397,7 +3397,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -3419,7 +3419,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -3439,7 +3439,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -3449,7 +3449,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -3470,7 +3470,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -3577,7 +3577,7 @@
           "categories": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -3588,7 +3588,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -3599,7 +3599,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -3648,7 +3648,7 @@
           "categories_toutes": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -3659,7 +3659,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -3670,7 +3670,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -3695,7 +3695,7 @@
             },
             {
               "name": "memory",
-              "label": "Mémoire",
+              "label": "Memory",
               "icon": "ph-brain",
               "color": "amber",
               "hidden": true,
@@ -3728,7 +3728,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "ph-list-checks",
               "color": "emerald",
               "hidden": true,
@@ -4787,7 +4787,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -4802,7 +4802,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   },
@@ -4822,7 +4822,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -4856,7 +4856,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -4923,7 +4923,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -4989,7 +4989,7 @@
           "categories": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -5015,7 +5015,7 @@
           "categories_toutes": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -5533,7 +5533,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -5548,7 +5548,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   },
@@ -5568,7 +5568,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -5604,7 +5604,7 @@
                 "_meta": {
                   "category": {
                     "name": "memory",
-                    "label": "Mémoire",
+                    "label": "Memory",
                     "icon": "ph-brain",
                     "color": "amber",
                     "hidden": true
@@ -5622,7 +5622,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -5644,7 +5644,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -5708,7 +5708,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -5730,7 +5730,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -5793,7 +5793,7 @@
           "categories": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -5819,7 +5819,7 @@
           "categories_toutes": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -5832,7 +5832,7 @@
             },
             {
               "name": "memory",
-              "label": "Mémoire",
+              "label": "Memory",
               "icon": "ph-brain",
               "color": "amber",
               "hidden": true,
@@ -6375,7 +6375,7 @@
                 "_meta": {
                   "category": {
                     "name": "task",
-                    "label": "Tâches",
+                    "label": "Tasks",
                     "icon": "ph-list-checks",
                     "color": "emerald",
                     "hidden": true
@@ -6398,7 +6398,7 @@
                 "_meta": {
                   "category": {
                     "name": "browser",
-                    "label": "Navigateur",
+                    "label": "Browser",
                     "icon": "ph-globe",
                     "color": "sky"
                   },
@@ -6446,7 +6446,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -6468,7 +6468,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -6488,7 +6488,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -6498,7 +6498,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -6519,7 +6519,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -6627,7 +6627,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -6649,7 +6649,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -6669,7 +6669,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -6679,7 +6679,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -6700,7 +6700,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -6807,7 +6807,7 @@
           "categories": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -6818,7 +6818,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -6829,7 +6829,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -6878,7 +6878,7 @@
           "categories_toutes": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -6889,7 +6889,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -6900,7 +6900,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -6925,7 +6925,7 @@
             },
             {
               "name": "memory",
-              "label": "Mémoire",
+              "label": "Memory",
               "icon": "ph-brain",
               "color": "amber",
               "hidden": true,
@@ -6958,7 +6958,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "ph-list-checks",
               "color": "emerald",
               "hidden": true,
@@ -7539,7 +7539,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -7561,7 +7561,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -7582,7 +7582,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -7602,7 +7602,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -7612,7 +7612,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -7633,7 +7633,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -7743,7 +7743,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -7764,7 +7764,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -7784,7 +7784,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -7794,7 +7794,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -7815,7 +7815,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -7924,7 +7924,7 @@
           "categories": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -7935,7 +7935,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -7946,7 +7946,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -7994,7 +7994,7 @@
           "categories_toutes": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -8005,7 +8005,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -8016,7 +8016,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -8040,7 +8040,7 @@
             },
             {
               "name": "memory",
-              "label": "Mémoire",
+              "label": "Memory",
               "icon": "ph-brain",
               "color": "amber",
               "hidden": true,
@@ -8073,7 +8073,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "ph-list-checks",
               "color": "emerald",
               "hidden": true,
@@ -8659,7 +8659,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -8674,7 +8674,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   },
@@ -8694,7 +8694,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -8707,7 +8707,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -8753,7 +8753,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -8798,7 +8798,7 @@
           "categories": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -8813,7 +8813,7 @@
           "categories_toutes": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -9296,7 +9296,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -9342,7 +9342,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -9387,7 +9387,7 @@
           "categories": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -9402,7 +9402,7 @@
           "categories_toutes": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -9892,7 +9892,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -9938,7 +9938,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -9983,7 +9983,7 @@
           "categories": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -9998,7 +9998,7 @@
           "categories_toutes": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -10490,7 +10490,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -10505,7 +10505,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   },
@@ -10525,7 +10525,7 @@
                 "_meta": {
                   "category": {
                     "name": "fs",
-                    "label": "Fichiers",
+                    "label": "Files",
                     "icon": "ph-folder",
                     "color": "orange"
                   }
@@ -10561,7 +10561,7 @@
                 "_meta": {
                   "category": {
                     "name": "memory",
-                    "label": "Mémoire",
+                    "label": "Memory",
                     "icon": "ph-brain",
                     "color": "amber",
                     "hidden": true
@@ -10603,7 +10603,7 @@
                 "_meta": {
                   "category": {
                     "name": "task",
-                    "label": "Tâches",
+                    "label": "Tasks",
                     "icon": "ph-list-checks",
                     "color": "emerald",
                     "hidden": true
@@ -10626,7 +10626,7 @@
                 "_meta": {
                   "category": {
                     "name": "browser",
-                    "label": "Navigateur",
+                    "label": "Browser",
                     "icon": "ph-globe",
                     "color": "sky"
                   },
@@ -10674,7 +10674,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -10696,7 +10696,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -10716,7 +10716,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -10726,7 +10726,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -10747,7 +10747,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -10855,7 +10855,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -10877,7 +10877,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -10897,7 +10897,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -10907,7 +10907,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -10928,7 +10928,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -11035,7 +11035,7 @@
           "categories": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -11046,7 +11046,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -11057,7 +11057,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -11106,7 +11106,7 @@
           "categories_toutes": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -11117,7 +11117,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -11128,7 +11128,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -11153,7 +11153,7 @@
             },
             {
               "name": "memory",
-              "label": "Mémoire",
+              "label": "Memory",
               "icon": "ph-brain",
               "color": "amber",
               "hidden": true,
@@ -11186,7 +11186,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "ph-list-checks",
               "color": "emerald",
               "hidden": true,
@@ -11773,7 +11773,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -11793,7 +11793,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -11813,7 +11813,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -11823,7 +11823,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -11844,7 +11844,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -11954,7 +11954,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -11974,7 +11974,7 @@
               },
               "memory": {
                 "name": "memory",
-                "label": "Mémoire",
+                "label": "Memory",
                 "icon": "ph-brain",
                 "color": "amber",
                 "hidden": true,
@@ -11994,7 +11994,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "ph-list-checks",
                 "color": "emerald",
                 "hidden": true,
@@ -12004,7 +12004,7 @@
               },
               "browser": {
                 "name": "browser",
-                "label": "Navigateur",
+                "label": "Browser",
                 "icon": "ph-globe",
                 "color": "sky",
                 "hidden": false,
@@ -12025,7 +12025,7 @@
               },
               "chart": {
                 "name": "chart",
-                "label": "Graphiques",
+                "label": "Charts",
                 "icon": "ph-chart-bar",
                 "color": "emerald",
                 "hidden": false,
@@ -12134,7 +12134,7 @@
           "categories": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -12145,7 +12145,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -12156,7 +12156,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -12203,7 +12203,7 @@
           "categories_toutes": [
             {
               "name": "browser",
-              "label": "Navigateur",
+              "label": "Browser",
               "icon": "ph-globe",
               "color": "sky",
               "hidden": false,
@@ -12214,7 +12214,7 @@
             },
             {
               "name": "chart",
-              "label": "Graphiques",
+              "label": "Charts",
               "icon": "ph-chart-bar",
               "color": "emerald",
               "hidden": false,
@@ -12225,7 +12225,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -12248,7 +12248,7 @@
             },
             {
               "name": "memory",
-              "label": "Mémoire",
+              "label": "Memory",
               "icon": "ph-brain",
               "color": "amber",
               "hidden": true,
@@ -12281,7 +12281,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "ph-list-checks",
               "color": "emerald",
               "hidden": true,
@@ -12889,7 +12889,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -12922,7 +12922,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -12954,7 +12954,7 @@
           "categories": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -12978,7 +12978,7 @@
           "categories_toutes": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -14151,7 +14151,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -14208,7 +14208,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -14286,7 +14286,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -14323,7 +14323,7 @@
             },
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -14869,7 +14869,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -14904,7 +14904,7 @@
             "descriptors": {
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -14938,7 +14938,7 @@
           "categories": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -14953,7 +14953,7 @@
           "categories_toutes": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -15435,7 +15435,7 @@
         {
           "etape": [
             "cache",
-            "{\"descriptors\": {\"git\": {\"name\": \"git\", \"label\": \"Git\", \"icon\": \"ph-git-branch\", \"color\": \"slate\", \"hidden\": false, \"tools\": [\"git_commit\", \"git_query\"]}, \"task\": {\"name\": \"task\", \"label\": \"T\\u00e2ches\", \"icon\": \"i\", \"color\": \"c\", \"hidden\": true, \"tools\": [\"todowrite\"]}}, \"tool_to_category\": {\"git_commit\": \"git\", \"git_query\": \"git\", \"todowrite\": \"task\"}, \"tool_policy\": {\"git_query\": {\"serial\": false}, \"todowrite\": {\"deny_for\": [\"subagent\"]}}}"
+            "{\"descriptors\": {\"git\": {\"name\": \"git\", \"label\": \"Git\", \"icon\": \"ph-git-branch\", \"color\": \"slate\", \"hidden\": false, \"tools\": [\"git_commit\", \"git_query\"]}, \"task\": {\"name\": \"task\", \"label\": \"Tasks\", \"icon\": \"i\", \"color\": \"c\", \"hidden\": true, \"tools\": [\"todowrite\"]}}, \"tool_to_category\": {\"git_commit\": \"git\", \"git_query\": \"git\", \"todowrite\": \"task\"}, \"tool_policy\": {\"git_query\": {\"serial\": false}, \"todowrite\": {\"deny_for\": [\"subagent\"]}}}"
           ],
           "registre": {
             "descriptors": {
@@ -15452,7 +15452,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "i",
                 "color": "c",
                 "hidden": true,
@@ -15508,7 +15508,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "i",
               "color": "c",
               "hidden": true,
@@ -16006,7 +16006,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "i",
                 "color": "c",
                 "hidden": true,
@@ -16040,7 +16040,7 @@
         {
           "etape": [
             "cache",
-            "{\"descriptors\": {\"git\": {\"name\": \"git\", \"label\": \"Git\", \"icon\": \"ph-git-branch\", \"color\": \"slate\", \"hidden\": false, \"tools\": [\"git_commit\", \"git_query\"]}, \"task\": {\"name\": \"task\", \"label\": \"T\\u00e2ches\", \"icon\": \"i\", \"color\": \"c\", \"hidden\": true, \"tools\": [\"todowrite\"]}}, \"tool_to_category\": {\"git_commit\": \"git\", \"git_query\": \"git\", \"todowrite\": \"task\"}, \"tool_policy\": {\"git_query\": {\"serial\": false}, \"todowrite\": {\"deny_for\": [\"subagent\"]}}}"
+            "{\"descriptors\": {\"git\": {\"name\": \"git\", \"label\": \"Git\", \"icon\": \"ph-git-branch\", \"color\": \"slate\", \"hidden\": false, \"tools\": [\"git_commit\", \"git_query\"]}, \"task\": {\"name\": \"task\", \"label\": \"Tasks\", \"icon\": \"i\", \"color\": \"c\", \"hidden\": true, \"tools\": [\"todowrite\"]}}, \"tool_to_category\": {\"git_commit\": \"git\", \"git_query\": \"git\", \"todowrite\": \"task\"}, \"tool_policy\": {\"git_query\": {\"serial\": false}, \"todowrite\": {\"deny_for\": [\"subagent\"]}}}"
           ],
           "registre": {
             "descriptors": {
@@ -16057,7 +16057,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "i",
                 "color": "c",
                 "hidden": true,
@@ -16113,7 +16113,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "i",
               "color": "c",
               "hidden": true,
@@ -16611,7 +16611,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "i",
                 "color": "c",
                 "hidden": true,
@@ -16668,7 +16668,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "i",
                 "color": "c",
                 "hidden": true,
@@ -16678,7 +16678,7 @@
               },
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -16724,7 +16724,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "i",
                 "color": "c",
                 "hidden": true,
@@ -16734,7 +16734,7 @@
               },
               "fs": {
                 "name": "fs",
-                "label": "Fichiers",
+                "label": "Files",
                 "icon": "ph-folder",
                 "color": "orange",
                 "hidden": false,
@@ -16768,7 +16768,7 @@
           "categories": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -16793,7 +16793,7 @@
           "categories_toutes": [
             {
               "name": "fs",
-              "label": "Fichiers",
+              "label": "Files",
               "icon": "ph-folder",
               "color": "orange",
               "hidden": false,
@@ -16816,7 +16816,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "i",
               "color": "c",
               "hidden": true,
@@ -19695,7 +19695,7 @@
         {
           "etape": [
             "cache",
-            "{\"descriptors\": {\"git\": {\"name\": \"git\", \"label\": \"Git\", \"icon\": \"ph-git-branch\", \"color\": \"slate\", \"hidden\": false, \"tools\": [\"git_commit\", \"git_query\"]}, \"task\": {\"name\": \"task\", \"label\": \"T\\u00e2ches\", \"icon\": \"i\", \"color\": \"c\", \"hidden\": true, \"tools\": [\"todowrite\"]}}, \"tool_to_category\": {\"git_commit\": \"git\", \"git_query\": \"git\", \"todowrite\": \"task\"}, \"tool_policy\": {\"git_query\": {\"serial\": false}, \"todowrite\": {\"deny_for\": [\"subagent\"]}}, \"source\": \"static\"}"
+            "{\"descriptors\": {\"git\": {\"name\": \"git\", \"label\": \"Git\", \"icon\": \"ph-git-branch\", \"color\": \"slate\", \"hidden\": false, \"tools\": [\"git_commit\", \"git_query\"]}, \"task\": {\"name\": \"task\", \"label\": \"Tasks\", \"icon\": \"i\", \"color\": \"c\", \"hidden\": true, \"tools\": [\"todowrite\"]}}, \"tool_to_category\": {\"git_commit\": \"git\", \"git_query\": \"git\", \"todowrite\": \"task\"}, \"tool_policy\": {\"git_query\": {\"serial\": false}, \"todowrite\": {\"deny_for\": [\"subagent\"]}}, \"source\": \"static\"}"
           ],
           "registre": {
             "descriptors": {
@@ -19712,7 +19712,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "i",
                 "color": "c",
                 "hidden": true,
@@ -19768,7 +19768,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "i",
               "color": "c",
               "hidden": true,
@@ -20266,7 +20266,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "i",
                 "color": "c",
                 "hidden": true,
@@ -20296,7 +20296,7 @@
         {
           "etape": [
             "cache",
-            "{\"descriptors\": {\"git\": {\"name\": \"git\", \"label\": \"Git\", \"icon\": \"ph-git-branch\", \"color\": \"slate\", \"hidden\": false, \"tools\": [\"git_commit\", \"git_query\"]}, \"task\": {\"name\": \"task\", \"label\": \"T\\u00e2ches\", \"icon\": \"i\", \"color\": \"c\", \"hidden\": true, \"tools\": [\"todowrite\"]}}, \"tool_to_category\": {\"git_commit\": \"git\", \"git_query\": \"git\", \"todowrite\": \"task\"}, \"tool_policy\": {}}"
+            "{\"descriptors\": {\"git\": {\"name\": \"git\", \"label\": \"Git\", \"icon\": \"ph-git-branch\", \"color\": \"slate\", \"hidden\": false, \"tools\": [\"git_commit\", \"git_query\"]}, \"task\": {\"name\": \"task\", \"label\": \"Tasks\", \"icon\": \"i\", \"color\": \"c\", \"hidden\": true, \"tools\": [\"todowrite\"]}}, \"tool_to_category\": {\"git_commit\": \"git\", \"git_query\": \"git\", \"todowrite\": \"task\"}, \"tool_policy\": {}}"
           ],
           "registre": {
             "descriptors": {
@@ -20313,7 +20313,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "i",
                 "color": "c",
                 "hidden": true,
@@ -20360,7 +20360,7 @@
             },
             {
               "name": "task",
-              "label": "Tâches",
+              "label": "Tasks",
               "icon": "i",
               "color": "c",
               "hidden": true,
@@ -20864,7 +20864,7 @@
               },
               "task": {
                 "name": "task",
-                "label": "Tâches",
+                "label": "Tasks",
                 "icon": "i",
                 "color": "c",
                 "hidden": true,

@@ -401,7 +401,7 @@ describe.each(ENGINES)("tool host internal API (%s)", (engine) => {
       expect([r.statusCode, r.headers["www-authenticate"], r.json()], value).toEqual([
         401,
         "Bearer",
-        { detail: "jeton de service requis" },
+        { detail: "service token required" },
       ]);
     }
   });

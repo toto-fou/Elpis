@@ -55,9 +55,9 @@ describe("Python-shaped errors", () => {
     const avant = lignesJournal.length;
     const r = await app.inject({ method: "GET", url: "/hors-bornes?token=secret-x" });
     expect(r.statusCode).toBe(400);
-    expect(r.json()).toEqual({ detail: "Paramètre hors bornes." });
+    expect(r.json()).toEqual({ detail: "Parameter out of bounds." });
     const journal = lignesJournal.slice(avant).join("\n");
-    expect(journal).toContain("[400] paramètre hors bornes sur /hors-bornes");
+    expect(journal).toContain("[400] parameter out of bounds on /hors-bornes");
     expect(journal).toContain('OverflowError("Python int too large to convert to SQLite INTEGER")');
     expect(journal).not.toContain("secret-x");
   });
@@ -87,11 +87,11 @@ describe("corps des requêtes", () => {
     expect(r.statusCode).toBe(400);
     expect(r.json()).toEqual({
       detail:
-        "Corps JSON invalide : Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+        "Invalid JSON body: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
     });
     const vide = await app.inject({ method: "POST", url: "/json", headers: J });
     expect(vide.json()).toEqual({
-      detail: "Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
+      detail: "Invalid JSON body: Expecting value: line 1 column 1 (char 0)",
     });
   });
 
@@ -103,7 +103,7 @@ describe("corps des requêtes", () => {
       payload: '--B\r\nContent-Disposition: form-data; name="a"\r\n\r\nb\r\n--B--\r\n',
     });
     expect(r.statusCode).toBe(400);
-    expect(r.json<{ detail: string }>().detail).toMatch(/^Corps JSON invalide/u);
+    expect(r.json<{ detail: string }>().detail).toMatch(/^Invalid JSON body/u);
   });
 
   it("décodage de json.loads : BOM, UTF-16, NaN ; UTF-8 invalide ⇒ panne 500", async () => {
@@ -268,6 +268,6 @@ describe("validation (422 de Pydantic)", () => {
     expect((texte.json() as { detail: { type: string }[] }).detail[0]?.type).toBe("int_parsing");
     const enorme = await app.inject({ method: "GET", url: "/routines/99999999999999999999" });
     expect(enorme.statusCode).toBe(400);
-    expect(enorme.json()).toEqual({ detail: "Paramètre hors bornes." });
+    expect(enorme.json()).toEqual({ detail: "Parameter out of bounds." });
   });
 });

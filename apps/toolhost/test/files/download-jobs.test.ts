@@ -107,7 +107,7 @@ describe.skipIf(!PYTHON)("sandbox downloads in place (real Python agent)", () =>
   it("refusals come before any byte; three jobs at most wait for their fetch", async () => {
     expect((await call("POST", "/api/sandbox/download/job", { paths: [] })).statusCode).toBe(422);
     const vide = await call("POST", "/api/sandbox/download/job", { paths: ["absent"] });
-    expect([vide.statusCode, vide.json()]).toEqual([404, { detail: "Aucun fichier à télécharger." }]);
+    expect([vide.statusCode, vide.json()]).toEqual([404, { detail: "No file to download." }]);
     expect((await call("POST", "/api/sandbox/download/job", { paths: ["../x"] })).statusCode).toBe(403);
     writeFileSync(path.join(W, "f"), "f");
     const waiting = [await start(["f"]), await start(["f"]), await start(["f"])];

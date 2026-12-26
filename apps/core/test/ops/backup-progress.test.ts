@@ -68,12 +68,12 @@ describe("progress and abort", () => {
     const etapes: BackupProgress[] = [];
     await makeBackupZip(base, "full", { onProgress: (p) => void etapes.push(p), includeAudit: false });
     expect([...new Set(etapes.map((p) => p.step))]).toEqual([
-      "base de données",
+      "database",
       "user_db",
-      "bacs",
-      "apparences",
-      "compétences",
-      "fin de l'archive",
+      "sandboxes",
+      "skins",
+      "skills",
+      "end",
     ]);
     const fin = etapes.at(-1) as BackupProgress;
     expect(fin.files).toBe(4);
@@ -108,11 +108,11 @@ describe("progress and abort", () => {
       });
       expect(code).toBe(0);
       const lignes = erreur.split(terminal ? "\r\x1b[K" : "\n").filter(Boolean);
-      expect(lignes[0]).toMatch(/^Sauvegarde : base de données — 0 fichier\(s\), 0 o lus \(\d+ s\)/u);
+      expect(lignes[0]).toMatch(/^Backup: database, files 0, 0 B read \(\d+ s\)/u);
       expect(lignes.at(-1)).toMatch(
         terminal
-          ? /^Sauvegarde : fin de l'archive — 4 fichier\(s\), .* lus \(\d+ s\)\n$/u
-          : /^Sauvegarde : fin de l'archive/u,
+          ? /^Backup: end of the archive, files 4, .* read \(\d+ s\)\n$/u
+          : /^Backup: end of the archive/u,
       );
     }
   });

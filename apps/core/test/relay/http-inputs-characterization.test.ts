@@ -91,7 +91,7 @@ const BODY_FORMS = {
   notUtf8: Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]),
 } as const;
 
-const UNREADABLE = [400, { detail: "Corps JSON invalide." }];
+const UNREADABLE = [400, { detail: "Invalid JSON body." }];
 const failed = (type: string, loc: string) => [422, [[type, loc]]];
 const NO_BODY = failed("invalid_type", "body");
 
@@ -114,7 +114,7 @@ describe("internal relay routes: request forms", () => {
       notUtf8: UNREADABLE,
       tokenNumber: failed("invalid_type", "body.token"),
       tokenNull: failed("invalid_type", "body.token"),
-      tokenBlank: [400, { detail: "token requis" }],
+      tokenBlank: [400, { detail: "token required" }],
       tokenUnknown: [200, { ok: false }],
     });
   });
@@ -253,7 +253,7 @@ describe("internal relay routes: request forms", () => {
       truncated: UNREADABLE,
       notUtf8: UNREADABLE,
       dataNumber: failed("invalid_type", "body.data_b64"),
-      dataMalformed: [400, { detail: "data_b64 requis" }],
+      dataMalformed: [400, { detail: "data_b64 required" }],
       dataEmpty: [200, { ok: true, created: 0 }],
     });
   });

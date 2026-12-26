@@ -80,7 +80,7 @@ describe("Anthropic messages without tools: tool results that are no text", () =
         role: "user",
         content: [
           { type: "text", text: "q" },
-          { type: "text", text: '[résultat d\'outil t]\n{"ok":true,"v":"é","f":2.5}' },
+          { type: "text", text: '[tool result t]\n{"ok":true,"v":"é","f":2.5}' },
         ],
       },
     ]);

@@ -2724,7 +2724,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -2810,7 +2810,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -3048,7 +3048,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 14 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 14 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -3161,7 +3161,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 900,
           "target_reached": false,
           "zone_tokens": 2276,
@@ -3228,7 +3228,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -3314,7 +3314,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 360,
           "target_reached": false,
           "zone_tokens": 2851,
@@ -4258,7 +4258,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -4344,7 +4344,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -5308,7 +5308,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 11 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file vieux.py (12 chars, ok)\n- edit_file f0.py (217 chars, ÉCHEC)\n- write_file f5.py (67 chars, statut inconnu)\n- write_file f7.py (218 chars, ÉCHEC)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 11 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file vieux.py (12 chars, ok)\n- edit_file f0.py (217 chars, ERROR)\n- write_file f5.py (67 chars, unknown status)\n- write_file f7.py (218 chars, ERROR)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -5373,7 +5373,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file vieux.py (12 chars, ok)\n- edit_file f0.py (217 chars, ÉCHEC)\n- write_file f5.py (67 chars, statut inconnu)\n- write_file f7.py (218 chars, ÉCHEC)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file vieux.py (12 chars, ok)\n- edit_file f0.py (217 chars, ERROR)\n- write_file f5.py (67 chars, unknown status)\n- write_file f7.py (218 chars, ERROR)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -5436,7 +5436,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -5522,7 +5522,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -5580,7 +5580,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -5666,7 +5666,7 @@
           "model_used": "modele-resume",
           "path": "external_model",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -5744,7 +5744,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -5830,7 +5830,7 @@
           "model_used": "dedie",
           "path": "endpoint",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -6631,7 +6631,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ÉCHEC)\n- edit_file f2.py (251 chars, ÉCHEC)\n- write_file f3.py (320 chars, statut inconnu)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ÉCHEC)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ERROR)\n- edit_file f2.py (251 chars, ERROR)\n- write_file f3.py (320 chars, unknown status)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ERROR)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -6717,7 +6717,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ÉCHEC)\n- edit_file f2.py (251 chars, ÉCHEC)\n- write_file f3.py (320 chars, statut inconnu)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ÉCHEC)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ERROR)\n- edit_file f2.py (251 chars, ERROR)\n- write_file f3.py (320 chars, unknown status)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ERROR)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -6778,7 +6778,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 10 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- edit_file f0.py (266 chars, ÉCHEC)\n- write_file f2.py (233 chars, statut inconnu)\n- write_file f4.py (59 chars, statut inconnu)\n- edit_file f6.py (307 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 10 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- edit_file f0.py (266 chars, ERROR)\n- write_file f2.py (233 chars, unknown status)\n- write_file f4.py (59 chars, unknown status)\n- edit_file f6.py (307 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -6864,7 +6864,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- edit_file f0.py (266 chars, ÉCHEC)\n- write_file f2.py (233 chars, statut inconnu)\n- write_file f4.py (59 chars, statut inconnu)\n- edit_file f6.py (307 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- edit_file f0.py (266 chars, ERROR)\n- write_file f2.py (233 chars, unknown status)\n- write_file f4.py (59 chars, unknown status)\n- edit_file f6.py (307 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -6925,11 +6925,11 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 10 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (267 chars, statut inconnu)\n- edit_file f2.py (181 chars, statut inconnu)\n- write_file f4.py (332 chars, ÉCHEC)\n- edit_file f5.py (259 chars, statut inconnu)\n- edit_file f7.py (38 chars, ok)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 10 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (267 chars, unknown status)\n- edit_file f2.py (181 chars, unknown status)\n- write_file f4.py (332 chars, ERROR)\n- edit_file f5.py (259 chars, unknown status)\n- edit_file f7.py (38 chars, ok)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
-            "content": "Mission : détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail d\n…[8053 chars omitted — mission épinglée]…\nil détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail",
+            "content": "Mission : détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail dé\n…[8051 chars omitted — pinned mission]…\nail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail détail",
             "_ephemeral": true,
             "_task_anchor": true
           },
@@ -7011,7 +7011,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (267 chars, statut inconnu)\n- edit_file f2.py (181 chars, statut inconnu)\n- write_file f4.py (332 chars, ÉCHEC)\n- edit_file f5.py (259 chars, statut inconnu)\n- edit_file f7.py (38 chars, ok)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (267 chars, unknown status)\n- edit_file f2.py (181 chars, unknown status)\n- write_file f4.py (332 chars, ERROR)\n- edit_file f5.py (259 chars, unknown status)\n- edit_file f7.py (38 chars, ok)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -7072,7 +7072,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 15 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ÉCHEC)\n- edit_file f2.py (251 chars, ÉCHEC)\n- write_file f3.py (320 chars, statut inconnu)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ÉCHEC)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 15 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ERROR)\n- edit_file f2.py (251 chars, ERROR)\n- write_file f3.py (320 chars, unknown status)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ERROR)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -7158,7 +7158,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ÉCHEC)\n- edit_file f2.py (251 chars, ÉCHEC)\n- write_file f3.py (320 chars, statut inconnu)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ÉCHEC)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ERROR)\n- edit_file f2.py (251 chars, ERROR)\n- write_file f3.py (320 chars, unknown status)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ERROR)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -7221,7 +7221,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 18 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n- edit_file f11.py (238 chars, ok)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 18 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n- edit_file f11.py (238 chars, ok)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -7269,7 +7269,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n- edit_file f11.py (238 chars, ok)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n- edit_file f11.py (238 chars, ok)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -7664,7 +7664,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSION_META v=1 round=1 covered_turns=16]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSION_META v=1 round=1 covered_turns=16]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -7750,7 +7750,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -7762,7 +7762,7 @@
             "covered_turns": 16,
             "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
             "turns_compressed": 16,
-            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           }
         },
         "journal": {
@@ -7982,7 +7982,7 @@
               "covered_turns": 16,
               "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
               "turns_compressed": 16,
-              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
             },
             {
               "type": "compression_done",
@@ -8004,7 +8004,7 @@
                 "model_used": "modele-resume",
                 "path": "self",
                 "duration_ms": 0,
-                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
                 "target_after_tokens": 0,
                 "target_reached": true,
                 "zone_tokens": 0,
@@ -8016,7 +8016,7 @@
                   "covered_turns": 16,
                   "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
                   "turns_compressed": 16,
-                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
                 }
               }
             }
@@ -9128,7 +9128,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSION_META v=1 round=1 covered_turns=15]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 15 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSION_META v=1 round=1 covered_turns=15]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 15 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -9212,7 +9212,7 @@
           "model_used": "modele-resume",
           "path": "external_model",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 720,
           "target_reached": false,
           "zone_tokens": 2724,
@@ -9224,7 +9224,7 @@
             "covered_turns": 15,
             "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
             "turns_compressed": 15,
-            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           }
         },
         "journal": {
@@ -9267,7 +9267,7 @@
               "covered_turns": 15,
               "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
               "turns_compressed": 15,
-              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
             },
             {
               "type": "compression_done",
@@ -9289,7 +9289,7 @@
                 "model_used": "modele-resume",
                 "path": "external_model",
                 "duration_ms": 0,
-                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
                 "target_after_tokens": 720,
                 "target_reached": false,
                 "zone_tokens": 2724,
@@ -9301,7 +9301,7 @@
                   "covered_turns": 15,
                   "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
                   "turns_compressed": 15,
-                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
                 }
               }
             }
@@ -9349,7 +9349,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSION_META v=1 round=2 covered_turns=20]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 20 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSION_META v=1 round=2 covered_turns=20]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 20 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -9435,7 +9435,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 30000,
           "target_reached": true,
           "zone_tokens": 0,
@@ -9447,7 +9447,7 @@
             "covered_turns": 20,
             "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
             "turns_compressed": 16,
-            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           }
         },
         "journal": {
@@ -9490,7 +9490,7 @@
               "covered_turns": 20,
               "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
               "turns_compressed": 16,
-              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
             },
             {
               "type": "compression_done",
@@ -9512,7 +9512,7 @@
                 "model_used": "modele-resume",
                 "path": "self",
                 "duration_ms": 0,
-                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
                 "target_after_tokens": 30000,
                 "target_reached": true,
                 "zone_tokens": 0,
@@ -9524,7 +9524,7 @@
                   "covered_turns": 20,
                   "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
                   "turns_compressed": 16,
-                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
                 }
               }
             }
@@ -10262,7 +10262,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSION_META v=1 round=41 covered_turns=21]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 21 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSION_META v=1 round=41 covered_turns=21]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 21 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -10348,7 +10348,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -10360,7 +10360,7 @@
             "covered_turns": 21,
             "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
             "turns_compressed": 16,
-            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           }
         },
         "journal": {
@@ -10403,7 +10403,7 @@
               "covered_turns": 21,
               "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
               "turns_compressed": 16,
-              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
             },
             {
               "type": "compression_done",
@@ -10425,7 +10425,7 @@
                 "model_used": "modele-resume",
                 "path": "self",
                 "duration_ms": 0,
-                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
                 "target_after_tokens": 0,
                 "target_reached": true,
                 "zone_tokens": 0,
@@ -10437,7 +10437,7 @@
                   "covered_turns": 21,
                   "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
                   "turns_compressed": 16,
-                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
                 }
               }
             }
@@ -10490,7 +10490,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSION_META v=1 round=1 covered_turns=16]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSION_META v=1 round=1 covered_turns=16]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -10576,7 +10576,7 @@
           "model_used": "dedie",
           "path": "endpoint",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -10588,7 +10588,7 @@
             "covered_turns": 16,
             "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
             "turns_compressed": 16,
-            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           }
         },
         "journal": {
@@ -10620,7 +10620,7 @@
               "covered_turns": 16,
               "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
               "turns_compressed": 16,
-              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
             },
             {
               "type": "compression_done",
@@ -10642,7 +10642,7 @@
                 "model_used": "dedie",
                 "path": "endpoint",
                 "duration_ms": 0,
-                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
                 "target_after_tokens": 0,
                 "target_reached": true,
                 "zone_tokens": 0,
@@ -10654,7 +10654,7 @@
                   "covered_turns": 16,
                   "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
                   "turns_compressed": 16,
-                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
                 }
               }
             }
@@ -10713,7 +10713,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSION_META v=1 round=1 covered_turns=16]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSION_META v=1 round=1 covered_turns=16]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -10799,7 +10799,7 @@
           "model_used": "modele-resume",
           "path": "external_model",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -10811,7 +10811,7 @@
             "covered_turns": 16,
             "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
             "turns_compressed": 16,
-            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           }
         },
         "journal": {
@@ -10854,7 +10854,7 @@
               "covered_turns": 16,
               "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
               "turns_compressed": 16,
-              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
             },
             {
               "type": "compression_done",
@@ -10876,7 +10876,7 @@
                 "model_used": "modele-resume",
                 "path": "external_model",
                 "duration_ms": 0,
-                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
                 "target_after_tokens": 0,
                 "target_reached": true,
                 "zone_tokens": 0,
@@ -10888,7 +10888,7 @@
                   "covered_turns": 16,
                   "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
                   "turns_compressed": 16,
-                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
                 }
               }
             }
@@ -10926,7 +10926,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSION_META v=1 round=1 covered_turns=16]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSION_META v=1 round=1 covered_turns=16]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -11012,7 +11012,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -11024,7 +11024,7 @@
             "covered_turns": 16,
             "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
             "turns_compressed": 16,
-            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           }
         },
         "journal": {
@@ -11067,7 +11067,7 @@
               "covered_turns": 16,
               "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
               "turns_compressed": 16,
-              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
             },
             {
               "type": "compression_done",
@@ -11089,7 +11089,7 @@
                 "model_used": "modele-resume",
                 "path": "self",
                 "duration_ms": 0,
-                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
                 "target_after_tokens": 0,
                 "target_reached": true,
                 "zone_tokens": 0,
@@ -11101,7 +11101,7 @@
                   "covered_turns": 16,
                   "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
                   "turns_compressed": 16,
-                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
                 }
               }
             }
@@ -12156,7 +12156,7 @@
         ],
         "stats": {
           "compressed": false,
-          "reason": "llm_error: summariser reply: the body is not an object",
+          "reason": "llm_error: summarizer reply: the body is not an object",
           "path": "endpoint"
         },
         "journal": {
@@ -12521,7 +12521,7 @@
         ],
         "stats": {
           "compressed": false,
-          "reason": "llm_error: summariser reply: the message is not an object",
+          "reason": "llm_error: summarizer reply: the message is not an object",
           "path": "endpoint"
         },
         "journal": {
@@ -12888,7 +12888,7 @@
         ],
         "stats": {
           "compressed": false,
-          "reason": "llm_error: summariser reply: the content is not text",
+          "reason": "llm_error: summarizer reply: the content is not text",
           "path": "endpoint"
         },
         "journal": {
@@ -13251,7 +13251,7 @@
         ],
         "stats": {
           "compressed": false,
-          "reason": "llm_error: summariser reply: the choices are not a list",
+          "reason": "llm_error: summarizer reply: the choices are not a list",
           "path": "endpoint"
         },
         "journal": {
@@ -13304,7 +13304,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -13390,7 +13390,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -13452,7 +13452,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSION_META v=1 round=1 covered_turns=16]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSION_META v=1 round=1 covered_turns=16]\n[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -13538,7 +13538,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -13550,7 +13550,7 @@
             "covered_turns": 16,
             "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
             "turns_compressed": 16,
-            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           }
         },
         "journal": {
@@ -13593,7 +13593,7 @@
               "covered_turns": 16,
               "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
               "turns_compressed": 16,
-              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+              "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
             },
             {
               "type": "compression_done",
@@ -13615,7 +13615,7 @@
                 "model_used": "modele-resume",
                 "path": "self",
                 "duration_ms": 0,
-                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+                "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
                 "target_after_tokens": 0,
                 "target_reached": true,
                 "zone_tokens": 0,
@@ -13627,7 +13627,7 @@
                   "covered_turns": 16,
                   "summary_xml": "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport",
                   "turns_compressed": 16,
-                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+                  "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
                 }
               }
             }
@@ -13664,7 +13664,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 15 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ÉCHEC)\n- edit_file f2.py (251 chars, ÉCHEC)\n- write_file f3.py (320 chars, statut inconnu)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ÉCHEC)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 15 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ERROR)\n- edit_file f2.py (251 chars, ERROR)\n- write_file f3.py (320 chars, unknown status)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ERROR)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -13755,7 +13755,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ÉCHEC)\n- edit_file f2.py (251 chars, ÉCHEC)\n- write_file f3.py (320 chars, statut inconnu)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ÉCHEC)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f1.py (289 chars, ERROR)\n- edit_file f2.py (251 chars, ERROR)\n- write_file f3.py (320 chars, unknown status)\n- write_file f5.py (308 chars, ok)\n- edit_file f14.py (173 chars, ERROR)\n[/ARTIFACTS]",
           "target_after_tokens": 0,
           "target_reached": true,
           "zone_tokens": 0,
@@ -13816,7 +13816,7 @@
           },
           {
             "role": "system",
-            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]"
+            "content": "[COMPRESSED_SUMMARY_V1]\n## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 16 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\n\n[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]"
           },
           {
             "role": "user",
@@ -13902,7 +13902,7 @@
           "model_used": "modele-resume",
           "path": "self",
           "duration_ms": 0,
-          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, statut inconnu)\n- edit_file f6.py (277 chars, statut inconnu)\n- write_file f7.py (143 chars, ÉCHEC)\n- edit_file f8.py (323 chars, ÉCHEC)\n- edit_file f9.py (102 chars, statut inconnu)\n- write_file f10.py (92 chars, statut inconnu)\n[/ARTIFACTS]",
+          "ledger_block": "[ARTIFACTS v=1]\n- write_file f0.py (60 chars, unknown status)\n- edit_file f6.py (277 chars, unknown status)\n- write_file f7.py (143 chars, ERROR)\n- edit_file f8.py (323 chars, ERROR)\n- edit_file f9.py (102 chars, unknown status)\n- write_file f10.py (92 chars, unknown status)\n[/ARTIFACTS]",
           "target_after_tokens": 2937,
           "target_reached": true,
           "zone_tokens": 2851,

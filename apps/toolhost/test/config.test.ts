@@ -27,8 +27,8 @@ describe("configuration", () => {
       writeFileSync(p, JSON.stringify({ bind: { port: 0, inconnu: 1 }, families: ["fs", "pirate"] }));
       const tc = loadConfig(p, {});
       expect(tc.source).toBe("file");
-      expect(tc.warnings.filter((w) => w.startsWith("schéma : "))).toHaveLength(3);
-      expect(tc.warnings).toContain('famille inconnue ignorée : "pirate"');
+      expect(tc.warnings.filter((w) => w.startsWith("schema: "))).toHaveLength(3);
+      expect(tc.warnings).toContain('unknown family ignored: "pirate"');
     } finally {
       nettoyer();
     }
@@ -39,19 +39,19 @@ describe("configuration", () => {
     try {
       const p = path.join(d, "toolhost.json");
       const obsoletes = (tc: { warnings: string[] }): string[] =>
-        tc.warnings.filter((w) => w.includes("elpis-tools n'existe plus"));
+        tc.warnings.filter((w) => w.includes("elpis-tools no longer exists"));
       writeFileSync(p, JSON.stringify({ mcp_upstream: " http://127.0.0.1:8766/ ", mcp_upstream_sse: "" }));
       const tc = loadConfig(p, {});
       expect(obsoletes(tc)).toEqual([
-        "mcp_upstream ignoré : elpis-tools n'existe plus, les familles sont servies par l'hôte",
+        "mcp_upstream ignored: elpis-tools no longer exists, the families are served by the host",
       ]);
       expect(tc).not.toHaveProperty("mcp_upstream");
       expect(tc).not.toHaveProperty("mcp_upstream_sse");
       expect(
         obsoletes(loadConfig(p, { TOOLHOST_MCP_UPSTREAM: "", TOOLHOST_MCP_UPSTREAM_SSE: "http://b:1/sse" })),
       ).toEqual([
-        "mcp_upstream ignoré : elpis-tools n'existe plus, les familles sont servies par l'hôte",
-        "mcp_upstream_sse ignoré : elpis-tools n'existe plus, les familles sont servies par l'hôte",
+        "mcp_upstream ignored: elpis-tools no longer exists, the families are served by the host",
+        "mcp_upstream_sse ignored: elpis-tools no longer exists, the families are served by the host",
       ]);
       writeFileSync(p, JSON.stringify({ mcp_upstream: "", mcp_upstream_sse: null }));
       expect(obsoletes(loadConfig(p, {}))).toEqual([]);
@@ -75,7 +75,7 @@ describe("configuration", () => {
         expect(loadConfig(p, {}).identity_max_skew_s, String(skew)).toBe(attendu);
       }
       expect(loadConfig(p, { LOCAL_MCP_TOKEN: "jéton" }).warnings).toContain(
-        "jeton de service non ASCII : aucune requête ne peut le présenter, API fermée",
+        "service token not ASCII: no request can present it, API closed",
       );
     } finally {
       nettoyer();

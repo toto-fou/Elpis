@@ -387,7 +387,7 @@ describe("configMatches : inspection en échec", () => {
   });
 });
 
-const A_RELANCER = "La sandbox doit être relancée. Si le problème persiste, demandez à votre administrateur.";
+const A_RELANCER = "The sandbox must be restarted. If the problem persists, ask your administrator.";
 const SANS = 'false\nnull\n["no-new-privileges:false"]\n';
 const NET_SANS_GAIN = 'false\n["NET_ADMIN"]\n["no-new-privileges:false"]\n';
 const NET_AVEC_GAIN = 'false\n["NET_ADMIN"]\n["no-new-privileges:true"]\n';
@@ -557,7 +557,7 @@ describe("garde de l'entrée du conteneur", () => {
   it("inspection des options illisible : conteneur durci recréé, ouvert gardé mais relu plus tard", async () => {
     const regles: Regle[] = [
       { motif: ["~ExitCode"], out: "0|false" },
-      { motif: ["~elpis.netcfg"], rc: 1, err: "délai" },
+      { motif: ["~elpis.netcfg"], rc: 1, err: "timeout" },
     ];
     for (const [profil, recree] of [
       ["lan", true],
@@ -612,8 +612,8 @@ describe("garde de l'entrée du conteneur", () => {
 
     it("profil filtré : refus avec le texte de la recréation reportée, jamais de docker start", async () => {
       const { sb, cli } = bacPerime("lan");
-      await expect(sb.ensureRunningLocked(arrete)).rejects.toThrow("absente");
-      expect(sb.deferredRecreation).toContain("absente");
+      await expect(sb.ensureRunningLocked(arrete)).rejects.toThrow("missing");
+      expect(sb.deferredRecreation).toContain("missing");
       expect(cli.appels.filter((a) => a[0] === "start")).toEqual([]);
     });
 
@@ -646,7 +646,7 @@ describe("garde de l'entrée du conteneur", () => {
           progress_msg: "x",
         }),
       });
-      await expect(sb2.ensureRunning()).rejects.toThrow("absente");
+      await expect(sb2.ensureRunning()).rejects.toThrow("missing");
       expect(racines(r)).toEqual([]);
       expect(sb).toBeDefined();
     });
@@ -864,7 +864,7 @@ describe("lot 2 : script de démarrage, étiquette elpis.entry, filtre réseau",
 });
 
 describe("lot 2 bis : script de démarrage illisible, reconfiguration, profils", () => {
-  const SOBRE = "La sandbox ne peut pas démarrer. Demandez à votre administrateur.";
+  const SOBRE = "The sandbox cannot start. Ask your administrator.";
 
   it("script manquant : ExecError sobre (sans chemin) de buildRunArgs et de configMatches", async () => {
     const { sb } = bacEnMarche("isolated");
@@ -1083,7 +1083,7 @@ describe("sudo refusé : conteneurs durcis", () => {
     expect(isEntryAllowed(gain, "10001:10001", true)).toBe(true);
     expect(isEntryAllowed(gain, "0:0", true)).toBe(false);
     expect(isEntryAllowed(NET_SANS_GAIN, "10001:10001", true)).toBe(false);
-    expect(isEntryAllowed("illisible", "10001:10001", true)).toBe(false);
+    expect(isEntryAllowed("unreadable", "10001:10001", true)).toBe(false);
   });
 
   it("entrées du compte : sans no-new-privileges refusées quand sudo l'est, acceptées sinon", async () => {

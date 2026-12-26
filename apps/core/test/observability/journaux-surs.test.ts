@@ -63,8 +63,8 @@ describe("journal du process (stderr)", () => {
     expect(physiques.length).toBeGreaterThan(2);
     for (const l of physiques) expect(Buffer.byteLength(l)).toBeLessThan(8192);
     expect(lignes[0]?.split("\n")).toHaveLength(1);
-    expect(lignes[0]?.match(/…\[tronqué \d+\]/gu)).toHaveLength(2);
-    expect(lignes[1]?.split("\n")[1]).toMatch(/^ {4}Error: \\u0085.*…\[tronqué \d+\]$/u);
+    expect(lignes[0]?.match(/…\[truncated \d+\]/gu)).toHaveLength(2);
+    expect(lignes[1]?.split("\n")[1]).toMatch(/^ {4}Error: \\u0085.*…\[truncated \d+\]$/u);
   });
 });
 
@@ -77,7 +77,7 @@ describe("journal du process : pile d'erreur", () => {
     const physiques = (lignes[0] ?? "").split("\n");
     const total = (e.stack ?? "").split("\n").length;
     expect(physiques).toHaveLength(1 + 101);
-    expect(physiques.at(-1)).toBe(`    …[${total - 100} lignes]`);
+    expect(physiques.at(-1)).toBe(`    …[${total - 100} lines]`);
     const bizarre = new Error("y");
     Object.defineProperty(bizarre, "stack", { value: 42 });
     j.error("échec :", bizarre);

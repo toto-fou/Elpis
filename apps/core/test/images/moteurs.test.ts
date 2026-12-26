@@ -55,7 +55,7 @@ describe("sd-server", () => {
       stop.signal,
     );
     const e = await erreur(p);
-    expect([e.code, e.message, e.retryable]).toEqual(["cancelled", "Génération annulée.", true]);
+    expect([e.code, e.message, e.retryable]).toEqual(["cancelled", "Generation canceled.", true]);
     expect(suivi).toEqual([["queued", 3]]);
     expect(m.sur("/sdcpp/v1/jobs/j9/cancel")).toHaveLength(1);
     const apres = m.requetes.findIndex((r) => r.chemin.endsWith("/cancel"));
@@ -88,7 +88,7 @@ describe("sd-server", () => {
         sansSuivi,
       ),
     );
-    expect([e.code, e.message, e.status]).toEqual(["engine", "Moteur d'images en erreur (HTTP 500).", 500]);
+    expect([e.code, e.message, e.status]).toEqual(["engine", "Image engine error (HTTP 500).", 500]);
     expect(m.sur("/sdcpp/v1/jobs/j1/cancel")).toHaveLength(1);
   });
 
@@ -96,9 +96,7 @@ describe("sd-server", () => {
     const port = await portFerme();
     const e = await erreur(new SdcppProvider(`http://127.0.0.1:${port}`).capabilities());
     expect(e.code).toBe("unavailable");
-    expect(e.message).toBe(
-      "Moteur d'images injoignable. Vérifiez Administration › Modèles et services › Images.",
-    );
+    expect(e.message).toBe("Image engine unreachable. Check Administration › Models & services › Images.");
     expect(e.detail).toContain(`127.0.0.1:${port}`);
   });
 
@@ -111,7 +109,7 @@ describe("sd-server", () => {
       rep.end("{}");
     });
     const e = await erreur(new SdcppProvider(m.url).capabilities());
-    expect([e.code, e.message]).toEqual(["too_large", "Réponse du moteur trop volumineuse."]);
+    expect([e.code, e.message]).toEqual(["too_large", "Engine reply too large."]);
   });
 });
 
@@ -182,7 +180,7 @@ describe("TLS : PKI interne", () => {
     );
     expect([illisible.code, illisible.message]).toEqual([
       "unavailable",
-      "Autorité de certification illisible. Vérifiez Administration › Modèles et services › Images.",
+      "Certificate authority unreadable. Check Administration › Models & services › Images.",
     ]);
   });
 

@@ -66,13 +66,13 @@ describe("exécution", () => {
       { backend: "sqlite", path: chemin },
       {
         garde: () => {
-          throw new ErreurOperation("base de données basculée : ce processus doit être rechargé");
+          throw new ErreurOperation("database switched: this process must be reloaded");
         },
       },
     );
     const p = autre.all("SELECT 1");
-    await expect(p).rejects.toThrow("basculée");
-    await expect(autre.transaction(async () => 1)).rejects.toThrow("basculée");
+    await expect(p).rejects.toThrow("switched");
+    await expect(autre.transaction(async () => 1)).rejects.toThrow("switched");
     await autre.fermer();
   });
 });

@@ -178,7 +178,7 @@ describe("validations sans équivalent dans l'enregistrement", () => {
       const tooLong = await post({ name: "A", system_prompt: "é".repeat(200_001) });
       expect([tooLong.statusCode, tooLong.json()]).toEqual([
         400,
-        { detail: "system_prompt trop long (max 200000 caractères)" },
+        { detail: "system_prompt too long (max 200000 characters)" },
       ]);
     } finally {
       await bench.close();

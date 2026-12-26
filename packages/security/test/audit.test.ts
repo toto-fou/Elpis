@@ -358,7 +358,7 @@ describe("robustesse et réglages", () => {
       chmodSync(cles, 0o700);
     }
     expect(readFileSync(join(dossier, "a", "audit-1970-01-01.jsonl"), "utf8")).not.toContain("hmac");
-    const refus = journal.filter(([, m]) => m?.includes("illisible (EACCES)"));
+    const refus = journal.filter(([, m]) => m?.includes("unreadable (EACCES)"));
     expect(refus).toHaveLength(1);
     expect(refus[0]?.[0]).toBe("WARNING");
     configureAudit({ auditDir: join(dossier, "b"), hmacKeyPath: join(dossier, "absente") });

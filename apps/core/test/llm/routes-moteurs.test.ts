@@ -199,7 +199,7 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
     const charge = await appel(app, ADMIN, "POST", "/api/llm/models/load", { model_path: "autre" });
     expect(charge.json()).toEqual({
       ok: false,
-      error: "vLLM ne charge ni ne décharge de modèle : le modèle est choisi au lancement du serveur.",
+      error: "vLLM does not load or unload models: the model is chosen when the server starts.",
     });
     const decharge = await appel(app, ADMIN, "POST", "/api/llm/models/unload", {
       model_id: vllm.options.modele,

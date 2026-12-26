@@ -67,7 +67,7 @@ const WRONG: Readonly<Record<string, [method: "POST" | "PUT", url: string, body:
     "POST",
     "/api/jobs/stop",
     '{"all":"yes"}',
-    { type: "invalid_type", loc: ["body", "all"], msg: "type invalide (booléen attendu)", input: null },
+    { type: "invalid_type", loc: ["body", "all"], msg: "invalid type (boolean expected)", input: null },
   ],
   wake: [
     "PUT",
@@ -76,7 +76,7 @@ const WRONG: Readonly<Record<string, [method: "POST" | "PUT", url: string, body:
     {
       type: "invalid_type",
       loc: ["body", "wake_disabled"],
-      msg: "type invalide (booléen attendu)",
+      msg: "invalid type (boolean expected)",
       input: null,
     },
   ],
@@ -84,25 +84,25 @@ const WRONG: Readonly<Record<string, [method: "POST" | "PUT", url: string, body:
     "POST",
     "/api/internal/jobs",
     '{"chat_id":"c1","command":"ls","wake":"yes"}',
-    { type: "invalid_type", loc: ["body", "wake"], msg: "type invalide (booléen attendu)", input: null },
+    { type: "invalid_type", loc: ["body", "wake"], msg: "invalid type (boolean expected)", input: null },
   ],
   state: [
     "POST",
     "/api/internal/jobs/state",
     '{"job_id":"j-1","state":"running","pid":"99"}',
-    { type: "invalid_type", loc: ["body", "pid"], msg: "type invalide (nombre attendu)", input: null },
+    { type: "invalid_type", loc: ["body", "pid"], msg: "invalid type (number expected)", input: null },
   ],
   delivered: [
     "POST",
     "/api/internal/jobs/delivered",
     '{"job_id":1}',
-    { type: "invalid_type", loc: ["body", "job_id"], msg: "type invalide (texte attendu)", input: null },
+    { type: "invalid_type", loc: ["body", "job_id"], msg: "invalid type (text expected)", input: null },
   ],
   events: [
     "POST",
     "/api/internal/jobs/events",
     '{"events":[],"last_seq":"3"}',
-    { type: "invalid_type", loc: ["body", "last_seq"], msg: "type invalide (nombre attendu)", input: null },
+    { type: "invalid_type", loc: ["body", "last_seq"], msg: "invalid type (number expected)", input: null },
   ],
 };
 
@@ -128,11 +128,11 @@ describe("jobs write routes on the native HTTP layer", () => {
       for (const unreadable of ['{"x":', '{"x":NaN}', '{"x":"\\ud800"}'])
         expect(await send(method, url, unreadable), `${name} ${unreadable}`).toEqual({
           status: 400,
-          json: { detail: "Corps JSON invalide." },
+          json: { detail: "Invalid JSON body." },
         });
       expect(await send(method, url), name).toEqual({
         status: 422,
-        json: { detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }] },
+        json: { detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }] },
       });
     }
   });

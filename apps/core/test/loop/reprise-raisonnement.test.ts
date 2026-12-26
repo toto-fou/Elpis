@@ -196,9 +196,9 @@ describe("comportements des tests pytest", () => {
     expect(shouldAutoResume({ ...base, hadToolCalls: true })[1]).toContain("tool_calls");
     const [ok, pourquoi] = shouldAutoResume({ ...base, partial: true });
     expect(ok).toBe(true);
-    expect(pourquoi).toContain("coupure transport");
+    expect(pourquoi).toContain("transport cut");
     expect(shouldAutoResume({ ...base, ctxSize: 10_000, windowTokens: 8_500 })[1]).toContain(
-      "fenêtre d'inférence",
+      "inference window",
     );
     expect(shouldAutoResume({ ...base, ctxSize: 10_000, windowTokens: 5_500 })[0]).toBe(true);
     expect(
@@ -212,28 +212,25 @@ describe("comportements des tests pytest", () => {
   it("plafonds : max 2, max 0 (désactivée), budget total de 1 000 tokens", async () => {
     const M = await avecPlafonds({ LLAMA_THINK_RESUME_MAX: 2, LLAMA_THINK_RESUME_TOTAL_TOKENS: 1000 });
     const base = { finish: "length", content: "", thinking: "pensées…" };
-    expect(M.shouldAutoResume({ ...base, resumesDone: 2 })).toEqual([
-      false,
-      "plafond de reprises atteint (2/2)",
-    ]);
+    expect(M.shouldAutoResume({ ...base, resumesDone: 2 })).toEqual([false, "resume cap reached (2/2)"]);
     expect(M.shouldAutoResume({ ...base, resumesDone: 1 })[0]).toBe(true);
-    expect(M.shouldAutoResume({ ...base, thinkTokensDone: 1000 })[1]).toContain("budget total");
+    expect(M.shouldAutoResume({ ...base, thinkTokensDone: 1000 })[1]).toContain("total thinking budget");
     expect(M.shouldAutoResume({ ...base, thinkTokensDone: 999 })[0]).toBe(true);
     const Z = await avecPlafonds({ LLAMA_THINK_RESUME_MAX: 0 });
-    expect(Z.shouldAutoResume(base)[1]).toContain("désactivée");
+    expect(Z.shouldAutoResume(base)[1]).toContain("disabled");
   });
 
   it("reprise de la prose : natif exigé, appels d'outil, fenêtre pleine, prose trop longue, plafond", () => {
     const base = { finish: "length", content: "Voici le début", nativeOk: true };
-    expect(shouldAutoResumeContent({ ...base, nativeOk: false })[1]).toContain("natif");
+    expect(shouldAutoResumeContent({ ...base, nativeOk: false })[1]).toContain("native");
     const [ok, pourquoi] = shouldAutoResumeContent(base);
     expect(ok).toBe(true);
     expect(pourquoi).toContain("1/");
     expect(shouldAutoResumeContent({ ...base, hadToolCalls: true })[1]).toContain("tool_calls");
-    expect(shouldAutoResumeContent({ ...base, ctxSize: 8192, windowTokens: 8000 })[1]).toContain("fenêtre");
+    expect(shouldAutoResumeContent({ ...base, ctxSize: 8192, windowTokens: 8000 })[1]).toContain("window");
     expect(
       shouldAutoResumeContent({ ...base, content: "x".repeat(MAX_RESUME_CONTENT_CHARS + 1) })[1],
-    ).toContain("trop longue");
+    ).toContain("too long");
     expect(shouldAutoResumeContent({ ...base, resumesDone: 4 })[0]).toBe(false);
     expect(buildContentResumeTail("début de réponse")).toEqual([
       [{ role: "assistant", content: "début de réponse" }],

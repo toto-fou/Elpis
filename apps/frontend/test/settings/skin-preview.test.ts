@@ -133,7 +133,7 @@ describe("ApercuSkin", () => {
         if (url !== "/api/skins/perso") return json({ content: MAQUETTE });
         corps.push(String(init?.body));
         return n++ === 0
-          ? json({ detail: "L'habillage « a-b » existe déjà." }, 409)
+          ? json({ detail: { code: "skin_exists", message: "Skin 'a-b' already exists." } }, 409)
           : json({ ok: true, remplace: true, skin: SKIN, rapport: RAPPORT });
       }),
     );

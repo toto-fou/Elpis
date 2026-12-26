@@ -216,10 +216,7 @@ describe("temporary files and capped copy", () => {
         headers: { ...c.entetes, "x-dossier": dossier },
         payload: corps(c),
       });
-      expect([r.statusCode, r.json()]).toEqual([
-        413,
-        { detail: "Fichier trop volumineux (plafond : 5 Mo)." },
-      ]);
+      expect([r.statusCode, r.json()]).toEqual([413, { detail: "File too large (cap: 5 MB)." }]);
       expect(existsSync(join(dossier, "copie.bin"))).toBe(false);
     } finally {
       rmSync(dossier, { recursive: true, force: true });

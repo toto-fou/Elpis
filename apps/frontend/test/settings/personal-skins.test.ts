@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/settings/skins-perso.test.ts — client des habillages personnels : analyse du bloc, pastilles sûres, vérification, import (409, 400, 403), message de correction, composition de l'aperçu. */
+/** apps/frontend/test/settings/personal-skins.test.ts — client des habillages personnels : analyse du bloc, pastilles sûres, vérification, import (409, 400, 403), message de correction, composition de l'aperçu. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -104,12 +104,12 @@ describe("importSkin", () => {
     expect(JSON.parse(String(appels[0]?.init?.body)).overwrite).toBeUndefined();
   });
   it("409 existe déjà -> existe ; autre 409, 400 et 403 -> refus", async () => {
-    brancher(() => json({ detail: "L'habillage « x » existe déjà." }, 409));
+    brancher(() => json({ detail: { code: "skin_exists", message: "Skin 'x' already exists." } }, 409));
     expect(await importSkin(CORPS)).toEqual({ type: "existe" });
-    brancher(() => json({ detail: "Plafond de 10 habillages atteint." }, 409));
+    brancher(() => json({ detail: "Limit of 10 skins reached." }, 409));
     expect(await importSkin(CORPS)).toEqual({
       type: "refus",
-      message: "Plafond de 10 habillages atteint.",
+      message: "Limit of 10 skins reached.",
     });
     brancher(() => json({ detail: { ...RAPPORT, ok: false, erreurs: ["a", "b"] } }, 400));
     expect(await importSkin(CORPS)).toEqual({ type: "refus", message: "a b" });
@@ -177,18 +177,14 @@ describe("correctionMessage et composePreview", () => {
     expect(m).toContain("« Mon style »");
     expect(m).toContain("COMPLET");
     expect(m).toContain("- Contraste insuffisant");
-    expect(m).toContain("--text-900 / --surface (sombre) : 2.1:1, 4.5:1 exigé");
+    expect(m).toContain("--text-900 / --surface (sombre) : 2,1:1, 4,5:1 exigé");
     expect(m).not.toContain("--accent / --surface");
   });
   it("libellé tronqué à 40, clés inconnues comptées sans être recopiées", () => {
     const m = correctionMessage({ ...CORPS, label: "N".repeat(80) } as CorpsPerso, {
       ...RAPPORT,
       ok: false,
-      erreurs: [
-        "Clé « zzsecret » inconnue.",
-        "Jetons clairs : jeton « --evil » hors de la liste admise.",
-        "Autre",
-      ],
+      erreurs: ['Unknown key "zzsecret".', 'Light tokens: token "--evil" not in the allowed list.', "Autre"],
     });
     expect(m).toContain("«" + " " + "N".repeat(39) + "…");
     expect(m).not.toContain("zzsecret");

@@ -18,12 +18,12 @@ from tests.deploy.test_installeur_racine_2026_11_22 import _fonctions_install
 pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="lancé en root")
 
 REPO = Path(__file__).resolve().parents[2]
-FICHIERS = ("install.sh", "elpis", "deploy/node/node.env", "deploy/prerequis-apt.sh",
-            "deploy/prerequis-apt.txt", "deploy/droits.py")
+FICHIERS = ("install.sh", "elpis", "deploy/node/node.env", "deploy/apt-prerequisites.sh",
+            "deploy/apt-prerequisites.txt", "deploy/droits.py")
 SANS = ("--skip-system", "--no-sandbox", "--no-browser", "--no-caddy")
-ARRET = "Un compte par service impossible d'ici"
-MODE = "Où et comment installer Elpis ?"
-LANCER = "Lancer l'installation ?"
+ARRET = "One account per service is impossible from here"
+MODE = "Where and how to install Elpis?"
+LANCER = "Start the installation?"
 
 
 def _depot(dossier: Path) -> Path:
@@ -94,9 +94,9 @@ def test_service_dans_un_dossier_ferme_arrete_et_propose_standard(tmp_path):
     maison.chmod(0o700)
     r = _install(racine, "--dry-run", "--service")
     assert r.returncode == 1, r.stdout + r.stderr
-    assert f"{ARRET} : {maison} n'est pas accessible aux comptes des services" in r.stderr, r.stderr
-    assert "relancez avec --standard au lieu de --service (mêmes options) : le dépôt est alors déplacé dans /opt/elpis" in r.stderr
-    assert "./install.sh --start (sans service)" in r.stderr and "ELPIS_COMPTE_UNIQUE" not in r.stderr
+    assert f"{ARRET}: {maison} is not accessible to the service accounts" in r.stderr, r.stderr
+    assert "rerun with --standard instead of --service (same options): the repository is then moved to /opt/elpis" in r.stderr
+    assert "./install.sh --start (no service)" in r.stderr and "ELPIS_COMPTE_UNIQUE" not in r.stderr
 
 
 # --standard, dossier fermé : pas d'arrêt, le dépôt serait déplacé (essai à blanc) ; le récapitulatif dit le dossier.
@@ -106,8 +106,8 @@ def test_standard_dans_un_dossier_ferme_deplacerait_le_depot(tmp_path):
     maison.chmod(0o700)
     r = _install(racine, "--dry-run", "--standard", ELPIS_DOSSIER_INSTALL="/srv/essai-elpis")
     assert ARRET not in r.stdout + r.stderr, r.stdout + r.stderr
-    assert f"Installation standard : le dépôt serait déplacé de {racine} vers /srv/essai-elpis" in r.stdout
-    assert f"dossier           : {racine}" in r.stdout and "démarrage         : service" in r.stdout
+    assert f"Standard installation: the repository would be moved from {racine} to /srv/essai-elpis" in r.stdout
+    assert f"Folder:            {racine}" in r.stdout and "Start:             service" in r.stdout
 
 
 # Dépôt lui-même fermé (clone sous umask 077) : le déplacer ne servirait à rien, la commande l'ouvre aux autres comptes.
@@ -117,7 +117,7 @@ def test_depot_lui_meme_ferme_rendu_lisible(tmp_path, option):
     racine.chmod(0o700)
     r = _install(racine, "--dry-run", option)
     assert r.returncode == 1 and f"chmod -R o+rX '{racine}' && cd '{racine}' && ./install.sh" in r.stderr, r.stderr
-    assert "Installation standard :" not in r.stdout + r.stderr
+    assert "Standard installation:" not in r.stdout + r.stderr
 
 
 # Dossiers traversables mais code illisible (clone sous umask 077 dans un /opt/elpis 0755) : ouvert aux autres comptes lui aussi.
@@ -132,7 +132,7 @@ def test_code_illisible_rendu_lisible(tmp_ouvert):
 @pytest.mark.parametrize("option", ["--service", "--standard"])
 def test_depot_ouvert_sur_place(tmp_ouvert, option):
     r = _install(_depot(tmp_ouvert), "--dry-run", option)
-    assert ARRET not in r.stdout + r.stderr and "Installation standard :" not in r.stdout + r.stderr, r.stdout + r.stderr
+    assert ARRET not in r.stdout + r.stderr and "Standard installation:" not in r.stdout + r.stderr, r.stdout + r.stderr
 
 
 # Pas d'arrêt hors d'une première installation en services : lancement sans service, configuration en place.
@@ -154,21 +154,21 @@ def test_installation_reelle_arretee_avant_toute_installation(tmp_path):
     maison.chmod(0o700)
     r = _install(racine, "--service", PATH=_faux_sudo(tmp_path))
     sortie = r.stdout + r.stderr   # journal de l'installation : les deux flux passent par son filtre
-    assert r.returncode == 1 and ARRET in sortie and "--standard au lieu de --service" in sortie, sortie
+    assert r.returncode == 1 and ARRET in sortie and "--standard instead of --service" in sortie, sortie
     assert not (racine / "venv").exists() and not (racine / "node").exists()
     texte = (REPO / "install.sh").read_text(encoding="utf-8")
     assert "ELPIS_COMPTE_UNIQUE" not in texte and "ELPIS_COMPTES=repli" not in texte
 
 
 def _deplacer(tmp_path: Path, cible: Path | str, journal: str = "", deplace: int = 0, args: str = "") -> subprocess.CompletedProcess:
-    """vers_dossier_standard seule (root, sans sudo), appelée de l'intérieur du dépôt ; un install.sh d'essai au bout dit ses arguments, sa relance, son journal (rouvert ou non), son dossier d'appel."""
-    corps = _fonctions_install(tmp_path, "_propre", "info", "bits_autres", "cible_install", "refus_cible", "vers_dossier_standard")
+    """move_to_standard_dir seule (root, sans sudo), appelée de l'intérieur du dépôt ; un install.sh d'essai au bout dit ses arguments, sa relance, son journal (rouvert ou non), son dossier d'appel."""
+    corps = _fonctions_install(tmp_path, "_clean", "info", "other_bits", "install_target", "target_refusal", "move_to_standard_dir")
     racine = tmp_path / "maison/elpis"
     defaut = f'--standard "un argument" --caddy-cert "{racine}/certs/a.pem" "{racine}x"'
     lancer = (f'{corps}\ndie() {{ printf "%s\\n" "$*" >&2; exit 1; }}\ncleanup() {{ echo nettoyé; }}\ntrap "echo piège" EXIT\n'
-              f'ROOT="{racine}"; APPEL="{racine}/logs"; AS_ROOT=1; JOURNAL_INSTALL="{journal}"; DEPLACE={deplace}; ferme=/x\n'
+              f'ROOT="{racine}"; CALL_DIR="{racine}/logs"; AS_ROOT=1; INSTALL_LOG="{journal}"; MOVED={deplace}; closed=/x\n'
               f'OFFLINE_DIR="{tmp_path}/paquet"; CADDY_CERT="{tmp_path}/certs/c.pem"; CADDY_KEY="{tmp_path}/certs/c.key"\n'
-              f'ARGS_INSTALL=({args or defaut})\nvers_dossier_standard')
+              f'INSTALL_ARGS=({args or defaut})\nmove_to_standard_dir')
     return subprocess.run(["bash", "-c", lancer], capture_output=True, text=True, timeout=60,
                           env=_env(ELPIS_DOSSIER_INSTALL=str(cible)))
 
@@ -211,7 +211,7 @@ def test_certificat_relatif_normalise(tmp_path):
     racine = _depot(tmp_path / "maison")
     r = subprocess.run(["bash", str(racine / "install.sh"), "--dry-run", "--caddy-cert", "../absent.pem"], capture_output=True,
                        text=True, timeout=60, cwd=racine, stdin=subprocess.DEVNULL, env=_env())
-    assert r.returncode == 2 and f"--caddy-cert : {tmp_path / 'maison/absent.pem'} introuvable." in r.stderr, r.stderr
+    assert r.returncode == 2 and f"--caddy-cert: {tmp_path / 'maison/absent.pem'} not found." in r.stderr, r.stderr
 
 
 # Dossier refusé avant tout déplacement : occupé, relatif, dans le dépôt, sous un dossier fermé aux comptes des services ; venv/ retiré ensuite.
@@ -221,10 +221,10 @@ def test_cible_refusee_avant_le_deplacement(tmp_path, tmp_ouvert, cas):
     cible = {"occupee": tmp_ouvert / "opt/elpis", "relative": "opt/elpis", "dans_le_depot": racine / "sous",
              "parent_ferme": tmp_path / "ferme/elpis", "lien_vers_ferme": tmp_ouvert / "lien/elpis",
              "modifiable_par_tous": tmp_ouvert / "ecrit/elpis"}[cas]
-    attendu = {"occupee": f"{cible} existe déjà et n'est pas un dossier vide", "relative": "opt/elpis n'est pas un chemin absolu",
-               "dans_le_depot": f"{cible} est dans le dépôt", "parent_ferme": "n'est pas traversable par les comptes des services",
-               "lien_vers_ferme": "n'est pas traversable par les comptes des services",
-               "modifiable_par_tous": f"{tmp_ouvert / 'ecrit'} est modifiable par tous les comptes"}[cas]
+    attendu = {"occupee": f"{cible} already exists and is not an empty folder", "relative": "opt/elpis is not an absolute path",
+               "dans_le_depot": f"{cible} is inside the repository", "parent_ferme": "cannot be traversed by the service accounts",
+               "lien_vers_ferme": "cannot be traversed by the service accounts",
+               "modifiable_par_tous": f"{tmp_ouvert / 'ecrit'} is writable by all accounts"}[cas]
     if cas == "occupee":
         (tmp_ouvert / "opt/elpis/autre").mkdir(parents=True)
     if cas == "lien_vers_ferme":
@@ -234,7 +234,7 @@ def test_cible_refusee_avant_le_deplacement(tmp_path, tmp_ouvert, cas):
         (tmp_ouvert / "ecrit").mkdir()
         (tmp_ouvert / "ecrit").chmod(0o777)
     r = _deplacer(tmp_path, cible)
-    assert r.returncode == 1 and "Installation standard : " in r.stderr and attendu in r.stderr, r.stderr
+    assert r.returncode == 1 and "Standard installation: " in r.stderr and attendu in r.stderr, r.stderr
     assert racine.is_dir() and (racine / "install.sh").is_file() and not (tmp_path / "ferme").exists()
     assert not (tmp_path / "loin/elpis").exists()
 
@@ -254,14 +254,14 @@ def test_journal_rouvert_apres_un_changement_de_disque(tmp_ouvert, rouvrir):
     r = _install(_depot(tmp_ouvert), "--dry-run", "--standard", ELPIS_INSTALL_RELANCE="1", ELPIS_JOURNAL_HERITE=str(journal),
                  ELPIS_JOURNAL_ROUVRIR=rouvrir)
     # Code de sortie selon l'hôte (sudo attendu pour les services) : seul le journal compte ici.
-    assert ("dossier           :" in journal.read_text(encoding="utf-8")) if rouvrir == "1" else not journal.exists(), r.stdout + r.stderr
+    assert ("Folder:            " in journal.read_text(encoding="utf-8")) if rouvrir == "1" else not journal.exists(), r.stdout + r.stderr
 
 
 # --standard avec --start ou --no-start, dans un sens ou dans l'autre : refus d'emblée.
 @pytest.mark.parametrize("ordre", [("--standard", "--start"), ("--no-start", "--standard")])
 def test_standard_et_start_s_excluent(tmp_ouvert, ordre):
     r = _install(_depot(tmp_ouvert), "--dry-run", *ordre)
-    assert r.returncode == 2 and "--standard ne va pas avec --start ni --no-start." in r.stderr, r.stderr
+    assert r.returncode == 2 and "--standard cannot be combined with --start or --no-start." in r.stderr, r.stderr
 
 
 # Essai à blanc : le dossier occupé est signalé comme l'installation réelle le refuserait.
@@ -271,8 +271,8 @@ def test_essai_a_blanc_dossier_occupe(tmp_path, tmp_ouvert):
     maison.chmod(0o700)
     (tmp_ouvert / "opt/elpis/autre").mkdir(parents=True)
     r = _install(racine, "--dry-run", "--standard", ELPIS_DOSSIER_INSTALL=str(tmp_ouvert / "opt/elpis"))
-    assert r.returncode == 1 and "existe déjà et n'est pas un dossier vide ; rien ne serait installé" in r.stderr, r.stderr
-    assert "serait déplacé" not in r.stdout
+    assert r.returncode == 1 and "already exists and is not an empty folder; nothing would be installed" in r.stderr, r.stderr
+    assert "the repository would be moved from" not in r.stdout
 
 
 # Assistant en lignes, démarrage pas choisi : la question du mode d'abord. Standard : dépôt déplacé, relancé de là ; essai : sur place.
@@ -289,16 +289,16 @@ def test_question_du_mode_avant_tout(tmp_path, tmp_ouvert, choix):
                             [(MODE, touche), (LANCER, b"n\r")])
     assert code == 0 and ecran.count(MODE) == 1, ecran[-3000:]
     if choix == "standard":
-        assert f"Installation standard : dépôt déplacé de {racine} vers {cible}" in ecran and not racine.exists(), ecran[-3000:]
-        assert f"dossier           : {cible}" in ecran and "démarrage         : service" in ecran, ecran[-3000:]
+        assert f"Standard installation: repository moved from {racine} to {cible}" in ecran and not racine.exists(), ecran[-3000:]
+        assert f"Folder:            {cible}" in ecran and "Start:             service" in ecran, ecran[-3000:]
     else:
-        assert racine.is_dir() and not cible.exists() and "Installation standard :" not in ecran, ecran[-3000:]
-        assert f"dossier           : {racine}" in ecran and "démarrage         : start" in ecran, ecran[-3000:]
+        assert racine.is_dir() and not cible.exists() and "Standard installation:" not in ecran, ecran[-3000:]
+        assert f"Folder:            {racine}" in ecran and "Start:             start" in ecran, ecran[-3000:]
 
 
 # Relancé après le déplacement, dossier de l'installation standard encore fermé aux comptes des services : arrêt net, pas de second déplacement.
 def test_pas_de_second_deplacement(tmp_path, tmp_ouvert):
     racine, cible = _depot_d_essai(tmp_path), tmp_ouvert / "opt/elpis"
     r = _deplacer(tmp_path, cible, deplace=1)
-    assert r.returncode == 1 and f"Installation standard : {cible} n'est pas accessible aux comptes des services (/x)" in r.stderr, r.stderr
+    assert r.returncode == 1 and f"Standard installation: {cible} is not accessible to the service accounts (/x)" in r.stderr, r.stderr
     assert racine.is_dir() and not cible.exists()

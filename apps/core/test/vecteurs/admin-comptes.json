@@ -1098,7 +1098,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Nom requis\"}",
+   "corps": "{\"detail\":\"Name required\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1109,7 +1109,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1120,7 +1120,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1131,7 +1131,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1142,7 +1142,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1205,7 +1205,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Groupe introuvable\"}",
+   "corps": "{\"detail\":\"Group not found\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1216,7 +1216,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"group_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"group_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1227,7 +1227,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Nom requis\"}",
+   "corps": "{\"detail\":\"Name required\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1238,7 +1238,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\",1],\"msg\":\"type invalide (nombre attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\",2],\"msg\":\"type invalide (entier attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\",3],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\",1],\"msg\":\"invalid type (number expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\",2],\"msg\":\"invalid type (integer expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\",3],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1276,7 +1276,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1317,7 +1317,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\",1],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\",1],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1328,7 +1328,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1339,7 +1339,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Groupe introuvable : 99\"}",
+   "corps": "{\"detail\":\"Group not found: 99\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1350,7 +1350,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Compte introuvable\"}",
+   "corps": "{\"detail\":\"Account not found\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1361,7 +1361,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\",0],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\",0],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1372,7 +1372,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1383,7 +1383,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1394,7 +1394,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"group_ids\",0],\"msg\":\"hors bornes\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"group_ids\",0],\"msg\":\"out of bounds\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1405,7 +1405,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\"],\"msg\":\"champ requis\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"group_ids\"],\"msg\":\"field required\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1466,7 +1466,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1526,7 +1526,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Serveurs inconnus : conn:9\"}",
+   "corps": "{\"detail\":\"Unknown servers: conn:9\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1537,7 +1537,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"can_manage_models\"],\"msg\":\"type invalide (booléen attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"can_manage_models\"],\"msg\":\"invalid type (boolean expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1548,7 +1548,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1559,7 +1559,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1570,7 +1570,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Groupe introuvable\"}",
+   "corps": "{\"detail\":\"Group not found\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1630,7 +1630,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"engine_keys\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"engine_keys\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1677,7 +1677,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Utilisateur introuvable\"}",
+   "corps": "{\"detail\":\"User not found\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1699,7 +1699,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"quota_mb\"],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"quota_mb\"],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1710,7 +1710,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"quota_mb\"],\"msg\":\"champ requis\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"quota_mb\"],\"msg\":\"field required\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1743,7 +1743,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"quota_mb\"],\"msg\":\"hors bornes\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"quota_mb\"],\"msg\":\"out of bounds\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1754,7 +1754,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"quota_mb\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"quota_mb\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1787,7 +1787,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"quota_mb\"],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"quota_mb\"],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1798,7 +1798,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1809,7 +1809,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1854,7 +1854,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Profil réseau 'inconnu' introuvable. Disponibles : ['isolated', 'web']\"}",
+   "corps": "{\"detail\":\"Network profile 'inconnu' not found. Available: ['isolated', 'web']\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1891,7 +1891,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"User 99 introuvable\"}",
+   "corps": "{\"detail\":\"User 99 not found\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1936,7 +1936,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1973,7 +1973,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"profile_id\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"profile_id\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2016,7 +2016,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Machine inconnue : vm-99\"}",
+   "corps": "{\"detail\":\"Unknown machine: vm-99\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2027,7 +2027,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"targets\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"targets\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2038,7 +2038,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"targets\",0],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"targets\",0],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2049,7 +2049,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2060,7 +2060,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Utilisateur introuvable\"}",
+   "corps": "{\"detail\":\"User not found\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2182,7 +2182,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"L'utilisateur existe déjà\"}",
+   "corps": "{\"detail\":\"User already exists\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2193,7 +2193,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"username invalide : seuls les caractères A-Z a-z 0-9 _ - sont autorisés (pas d'espace ni d'accent — ils créeraient une collision de dossier avec un autre compte).\"}",
+   "corps": "{\"detail\":\"invalid username: only the characters A-Z a-z 0-9 _ - are allowed (no space nor accent, they would make the folder collide with another account's).\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2226,7 +2226,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Données invalides\"}",
+   "corps": "{\"detail\":\"Invalid data\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2237,7 +2237,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"role\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"role\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2248,7 +2248,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"username\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"password\"],\"msg\":\"champ requis\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"username\"],\"msg\":\"invalid type (text expected)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"password\"],\"msg\":\"field required\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2307,7 +2307,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"role\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"role\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2342,7 +2342,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Impossible de retirer vos propres droits admin\"}",
+   "corps": "{\"detail\":\"Cannot remove your own admin rights\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2353,7 +2353,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"role\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"role\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2364,7 +2364,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"role\"],\"msg\":\"valeur non permise\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"role\"],\"msg\":\"value not allowed\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2430,7 +2430,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"new_password\"],\"msg\":\"champ requis\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"new_password\"],\"msg\":\"field required\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2441,7 +2441,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"target_id\"],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"target_id\"],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2452,7 +2452,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"target_id\"],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"target_id\"],\"msg\":\"invalid type (number expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2463,7 +2463,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"new_password\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"new_password\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2474,7 +2474,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"new_password\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"new_password\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2569,7 +2569,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Utilisateur introuvable\"}",
+   "corps": "{\"detail\":\"User not found\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2661,7 +2661,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Client introuvable.\"}",
+   "corps": "{\"detail\":\"Client not found.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2672,7 +2672,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"client_id\"],\"msg\":\"champ requis\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"client_id\"],\"msg\":\"field required\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2739,7 +2739,7 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Vous ne pouvez pas vous supprimer vous-même.\"}",
+   "corps": "{\"detail\":\"You cannot delete yourself.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2775,7 +2775,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Utilisateur introuvable\"}",
+   "corps": "{\"detail\":\"User not found\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2845,7 +2845,7 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"sandbox_deleted\":false,\"sandbox_error\":\"Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.\"}",
+   "corps": "{\"ok\":true,\"sandbox_deleted\":false,\"sandbox_error\":\"The sandbox folder could not be deleted: the detail is in the server log.\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2870,7 +2870,7 @@
   },
   {
    "statut": 404,
-   "corps": "{\"detail\":\"Utilisateur introuvable\"}",
+   "corps": "{\"detail\":\"User not found\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -2883,7 +2883,7 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"target_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"target_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
    "entetes": {
     "content-type": "application/json"
    },

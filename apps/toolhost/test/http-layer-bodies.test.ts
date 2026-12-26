@@ -268,14 +268,14 @@ describe("routes on fakes: what reaches the handler, what a wrong type gives", (
   });
 
   it.each([
-    ["POST", "/api/sandbox/save", { path: 5, content: "x" }, "path", "texte"],
-    ["POST", "/api/sandbox/upload-precheck", { total_bytes: "5" }, "total_bytes", "nombre"],
-    ["POST", "/api/sandbox/grep", { query: "x", regex: "yes" }, "regex", "booléen"],
-    ["POST", "/api/sandbox/download/job", { paths: "a" }, "paths", "liste"],
-    ["POST", "/api/terminal/resize", { rows: "30" }, "rows", "nombre"],
-    ["POST", "/api/sandbox/me", { mode: 5 }, "mode", "texte"],
-    ["POST", "/api/internal/jobs/watch", { since_seq: true }, "since_seq", "nombre"],
-    ["POST", "/api/internal/sandbox/restore", { stamp: "5" }, "stamp", "nombre"],
+    ["POST", "/api/sandbox/save", { path: 5, content: "x" }, "path", "text"],
+    ["POST", "/api/sandbox/upload-precheck", { total_bytes: "5" }, "total_bytes", "number"],
+    ["POST", "/api/sandbox/grep", { query: "x", regex: "yes" }, "regex", "boolean"],
+    ["POST", "/api/sandbox/download/job", { paths: "a" }, "paths", "list"],
+    ["POST", "/api/terminal/resize", { rows: "30" }, "rows", "number"],
+    ["POST", "/api/sandbox/me", { mode: 5 }, "mode", "text"],
+    ["POST", "/api/internal/jobs/watch", { since_seq: true }, "since_seq", "number"],
+    ["POST", "/api/internal/sandbox/restore", { stamp: "5" }, "stamp", "number"],
   ] as const)(
     "%s %s: a wrong type is a 422 the interface decodes",
     async (method, url, body, field, name) => {
@@ -283,7 +283,7 @@ describe("routes on fakes: what reaches the handler, what a wrong type gives", (
       expect(status).toBe(422);
       expect(schemaErreur422.safeParse({ detail }).success).toBe(true);
       expect(detail).toEqual([
-        { type: "invalid_type", loc: ["body", field], msg: `type invalide (${name} attendu)`, input: null },
+        { type: "invalid_type", loc: ["body", field], msg: `invalid type (${name} expected)`, input: null },
       ]);
     },
   );

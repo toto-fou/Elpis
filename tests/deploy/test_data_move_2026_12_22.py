@@ -59,10 +59,10 @@ def test_the_data_and_the_paths_of_config_json_follow(instance):
 
 
 @pytest.mark.parametrize("prepare, told", [
-    (lambda root: (root / ".env").write_text(f"APP_SANDBOX_DIR={root}/user_sandboxes/\n", encoding="utf-8"), "relatif au dossier des données"),
-    (lambda root: (root / ".env").write_text("APP_DB_PATH=data/app.db\n", encoding="utf-8"), "chemin relatif hors des dossiers"),
-    (lambda root: ((root.parent / "skins").mkdir(), (root / "user_skins").symlink_to(root.parent / "skins")), "est un lien"),
-    (lambda root: (root / "user_db/run/main.pid").write_text(str(os.getpid()), encoding="utf-8"), "tourne encore"),
+    (lambda root: (root / ".env").write_text(f"APP_SANDBOX_DIR={root}/user_sandboxes/\n", encoding="utf-8"), "write this path relative to the data folder"),
+    (lambda root: (root / ".env").write_text("APP_DB_PATH=data/app.db\n", encoding="utf-8"), "names a relative path outside the folders the move takes along"),
+    (lambda root: ((root.parent / "skins").mkdir(), (root / "user_skins").symlink_to(root.parent / "skins")), "is a link"),
+    (lambda root: (root / "user_db/run/main.pid").write_text(str(os.getpid()), encoding="utf-8"), "Elpis is still running"),
     (lambda root: (_sys(root) / "etc/systemd/system/elpis-main.service").write_text("[Service]\n", encoding="utf-8"), "service install"),
 ])
 def test_refused_before_anything_moves(instance, prepare, told):
@@ -74,8 +74,8 @@ def test_refused_before_anything_moves(instance, prepare, told):
 
 
 @pytest.mark.parametrize("prepare, told", [
-    (lambda root, data: (root / ".env").write_text("APP_DB_PATH=data/app.db\n", encoding="utf-8"), "chemin relatif hors des dossiers"),
-    (lambda root, data: ((data / "user_db").mkdir(parents=True), (data / "user_db/app.db").write_text("other", encoding="utf-8")), "contient déjà des fichiers"),
+    (lambda root, data: (root / ".env").write_text("APP_DB_PATH=data/app.db\n", encoding="utf-8"), "relative path outside the folders"),
+    (lambda root, data: ((data / "user_db").mkdir(parents=True), (data / "user_db/app.db").write_text("other", encoding="utf-8")), "already holds files"),
 ])
 def test_service_install_refuses_before_stopping_the_services(instance, prepare, told):
     root, data = instance
@@ -90,6 +90,6 @@ def test_put_back_whole_when_config_json_cannot_follow(instance):
     root, data = instance
     (root / "config.json").write_text("{", encoding="utf-8")
     r = _elpis(root, "data-dir", str(data))
-    assert r.returncode == 1 and "tout est remis" in r.stderr, r.stderr
+    assert r.returncode == 1 and "everything is put back into" in r.stderr, r.stderr
     assert all((root / f).is_dir() for f in FOLDERS) and (root / "user_sandboxes/alice/work/notes.md").exists()
     assert not any((data / f).exists() for f in FOLDERS) and not (root / ".env").exists()

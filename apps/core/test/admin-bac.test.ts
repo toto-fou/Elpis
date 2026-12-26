@@ -91,9 +91,7 @@ describe("suppression du bac mis de côté", () => {
     chmodSync(join(travail, "verrou"), 0o500);
     const [supprime, erreur] = await supprimerBac();
     expect(supprime).toBe(false);
-    expect(erreur).toBe(
-      "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.",
-    );
+    expect(erreur).toBe("The sandbox folder could not be deleted: the detail is in the server log.");
     expect(gardes()).toHaveLength(1);
     expect(existsSync(join(dossier, "sb", "bob"))).toBe(false);
     chmodSync(join(dossier, "sb", gardes()[0] as string, "work", "verrou"), 0o700);
@@ -107,9 +105,7 @@ describe("suppression du bac mis de côté", () => {
     symlinkSync(ailleurs, join(dossier, "sb", "bob", "work"));
     const [supprime, erreur] = await supprimerBac();
     expect(supprime).toBe(false);
-    expect(erreur).toBe(
-      "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.",
-    );
+    expect(erreur).toBe("The sandbox folder could not be deleted: the detail is in the server log.");
     expect(existsSync(join(ailleurs, "garde"))).toBe(true);
   });
 
@@ -146,7 +142,7 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
     const appels: string[] = [];
     const noter = (quoi: string, hote: SandboxHost): void => {
       appels.push(`${quoi} ${hote.id}`);
-      if (echec === `${quoi} ${hote.id}`) throw new Error(`hôte d'outils ${hote.id} : refus`);
+      if (echec === `${quoi} ${hote.id}`) throw new Error(`tool host ${hote.id}: refus`);
     };
     return [
       {
@@ -218,7 +214,7 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
 
   it("refus de l'hôte distant : le bac de cette machine est remis par son hôte, l'erreur remonte", async () => {
     const [port, appels] = pilote(LOIN, "mettre loin");
-    await expect(mettreBacDeCoteDuCompte(2, "bob", port)).rejects.toThrow("hôte d'outils loin : refus");
+    await expect(mettreBacDeCoteDuCompte(2, "bob", port)).rejects.toThrow("tool host loin: refus");
     expect(appels).toEqual(["mettre main", "mettre loin", "remettre main"]);
   });
 
@@ -227,7 +223,7 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
     const mis = await mettreBacDeCoteDuCompte(2, "bob", port);
     expect(await mis.supprimer()).toEqual([
       false,
-      "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.",
+      "The sandbox folder could not be deleted: the detail is in the server log.",
     ]);
     expect(existsSync(join(dossier, "sb", "bob", "work", "f"))).toBe(true);
   });

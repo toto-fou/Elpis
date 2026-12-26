@@ -366,7 +366,7 @@ describe("sous le verrou d'écriture, l'inventaire vient du disque (51dd654)", (
     await cacheChaud();
     await ecritAilleurs(sous(globale, "learned"), "bilan");
     await ecritAilleurs(globale, "outils/bilan");
-    await expect(promoteLearnedSkill("bilan")).rejects.toThrow(/existe déjà/u);
+    await expect(promoteLearnedSkill("bilan")).rejects.toThrow(/already exists/u);
     await ecritAilleurs(sous(globale, "learned"), "resume");
     expect(await promoteLearnedSkill("resume")).toBe(sous(globale, "resume"));
     expect((await stat(sous(globale, "resume/SKILL.md"))).isFile()).toBe(true);

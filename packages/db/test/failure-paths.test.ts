@@ -152,7 +152,7 @@ describe("ouvrirSceauImages", () => {
 
   it("a decrypted seal that is not JSON is reported as unreadable, not thrown", () => {
     const r = ouvrirSceauImages("token", fernetOf("not json"));
-    expect(r).toEqual({ motif: "illisible avec la clé de chiffrement actuelle", cleAbsente: false });
+    expect(r).toEqual({ motif: "unreadable with the current encryption key", cleAbsente: false });
   });
 });
 

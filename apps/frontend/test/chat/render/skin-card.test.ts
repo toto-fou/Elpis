@@ -101,7 +101,7 @@ describe("carte elpis-skin", () => {
     window.addEventListener(SKIN_CORRECTION_EVENT, ecoute);
     bouton(a, "Demander une correction").click();
     window.removeEventListener(SKIN_CORRECTION_EVENT, ecoute);
-    expect(String(textes[0])).toContain("--text-900 / --surface (clair) : 2:1, 4.5:1 exigé");
+    expect(String(textes[0])).toContain("--text-900 / --surface (clair) : 2:1, 4,5:1 exigé");
   });
 
   it("bloc illisible : « Demander une correction » propose un texte, rien n'est envoyé", () => {
@@ -151,7 +151,8 @@ describe("carte elpis-skin", () => {
   });
 
   it("409 existe déjà : propose Remplacer, qui renvoie overwrite", async () => {
-    importer = () => json({ detail: "L'habillage « mon-style » existe déjà." }, 409);
+    importer = () =>
+      json({ detail: { code: "skin_exists", message: 'A skin "mon-style" already exists.' } }, 409);
     const a = corps(BLOC.replace("mon-style", "style-409"));
     enrichBlocks(a);
     await attendre();

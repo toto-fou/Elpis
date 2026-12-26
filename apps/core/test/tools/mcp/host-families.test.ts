@@ -26,7 +26,7 @@ type Dict = Record<string, unknown>;
 
 const SENTINEL: McpConfig = {
   type: "stdio",
-  name: "Outils Locaux",
+  name: "Local tools",
   command: "DEFAULT_LOCAL_PYTHON",
   manifest: "elpis-tools",
 };
@@ -185,14 +185,14 @@ describe("tool host entry with several families", () => {
     expect((client as McpPerFamilyClient).incomplet()).toBe(true);
     expect(
       lines.filter((l) =>
-        l.includes("famille(s) desktop de 'elpis-tools' injoignable(s), outils retirés : HTTP 503"),
+        l.includes("families of 'elpis-tools' unreachable, tools removed: desktop (HTTP 503"),
       ),
     ).toHaveLength(1);
     const owners = new Map(MERGED.map((t) => [String(t["name"]), SENTINEL]));
     const refusal = JSON.parse(
       await runMcpTool(owners, "desktop_session", {}, { timeoutS: 5, pool: p }),
     ) as Dict;
-    expect(refusal["error"]).toContain("famille(s) desktop de 'elpis-tools' injoignable(s)");
+    expect(refusal["error"]).toContain("family(ies) desktop of 'elpis-tools' unreachable");
     expect(
       JSON.parse(
         await runMcpTool(owners, TOOL["git"] ?? "", args("git"), {
@@ -215,12 +215,12 @@ describe("tool host entry with several families", () => {
     host.down.add("desktop");
     await client.listerOutils(new AbortController().signal);
     expect(
-      lines.filter((l) => l.includes("famille(s) desktop de 'elpis-tools' injoignable(s)")),
+      lines.filter((l) => l.includes("families of 'elpis-tools' unreachable, tools removed: desktop")),
     ).toHaveLength(2);
 
     for (const f of FAMILY_NAMES) host.down.add(f);
     await expect(pool().getOrConnect(SENTINEL, resolveMcpClient)).rejects.toThrow(
-      "Échec connexion MCP 'Outils Locaux'",
+      "MCP connection to 'Local tools' failed",
     );
   });
 
@@ -240,9 +240,7 @@ describe("tool host entry with several families", () => {
     expect(tools).toEqual(MERGED.filter((t) => !String(t["name"]).startsWith("pw_")));
     expect(
       lines.some((l) =>
-        l.includes(
-          "famille(s) browser de 'elpis-tools' injoignable(s), outils retirés : pas de réponse en 1 s",
-        ),
+        l.includes("families of 'elpis-tools' unreachable, tools removed: browser (no answer within 1 s"),
       ),
     ).toBe(true);
   });
@@ -268,7 +266,7 @@ describe("tool host entry with several families", () => {
     expect(output(await long)).toMatchObject({ famille: "desktop", compte: "bob" });
     expect(p.entree(SENTINEL)).toBe(entry);
     expect(entry?.healthy).toBe(true);
-    expect(lines.some((l) => l.includes("connexion à la famille 'fs' de 'elpis-tools' coupée"))).toBe(true);
+    expect(lines.some((l) => l.includes("connection to family 'fs' of 'elpis-tools' cut"))).toBe(true);
   });
 
   it("a family that goes down on the way: a readable error for it, the others served, the entry kept; an abort during the refresh breaks nothing", async () => {

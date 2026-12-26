@@ -76,7 +76,7 @@ describe("./elpis db", () => {
     const ko = await db(["check", "x"]);
     expect(ko).toEqual({
       code: 1,
-      sortie: `{"ok":false,"error":"cible illisible : \\"x\\" (attendu sqlite:/… ou postgres://…)"}\n`,
+      sortie: '{"ok":false,"error":"unreadable target: \\"x\\" (expected sqlite:/… or postgres://…)"}\n',
       erreur: "",
     });
   });
@@ -99,7 +99,7 @@ describe("./elpis db", () => {
     const refus = await db(["transfer", "--to", `sqlite:${cible}`]);
     expect(refus.code).toBe(2);
     expect(refus.sortie).toBe("");
-    expect(refus.erreur).toMatch(/^\nrefusé : .+\n$/u);
+    expect(refus.erreur).toMatch(/^\nrefused: .+\n$/u);
   });
 
   it("use sqlite : section database réécrite, rien d'autre ; avertissement si APP_DB_BACKEND", async () => {
@@ -112,8 +112,7 @@ describe("./elpis db", () => {
     expect(r.code).toBe(0);
     expect(retenu).toEqual([{ backend: "sqlite" }]);
     expect(r.sortie).toBe(
-      "database.backend = sqlite — redémarrer l'application.\n" +
-        "attention : APP_DB_BACKEND est posé dans l'environnement et prime sur config.json.\n",
+      "database.backend = sqlite: restart the application.\nwarning: APP_DB_BACKEND is set in the environment and takes precedence over config.json.\n",
     );
     expect(readFileSync(join(racine, "config.json"), "utf-8")).toBe(
       '{\n  "database": {\n    "backend": "sqlite",\n    "host": "h",\n    "generation": 3\n  },\n  "autre": [\n    "é"\n  ]\n}\n',
@@ -130,7 +129,7 @@ describe("./elpis db", () => {
       // Retenu avant les contrôles : le refus est écrit en échec.
       expect(retenu).toEqual([["cli.db.use", { backend: "sqlite" }]]);
       expect(r.erreur).toMatch(
-        /^refusé : .*MariaDB.* \(--force : repartir quand même sur le fichier SQLite\)\n$/su,
+        /^refused: .*MariaDB.* \(--force: start again from the SQLite file anyway\)\n$/su,
       );
       expect((await db(["use", "sqlite", "--force"])).code).toBe(0);
     } finally {
@@ -182,7 +181,7 @@ describe.skipIf(!PG_DE_TEST)("./elpis db sur PostgreSQL", () => {
         },
       });
       expect(r.code).toBe(0);
-      expect(invites).toEqual([`Mot de passe de ${cible.user}@${cible.host} : `]);
+      expect(invites).toEqual([`Password of ${cible.user}@${cible.host}: `]);
       const fichier = join(racine, "user_db", ".db_password");
       expect(readFileSync(fichier, "utf-8")).toBe(cible.password);
       expect(statSync(fichier).mode & 0o777).toBe(0o600);

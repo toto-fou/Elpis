@@ -412,7 +412,7 @@ export function splice(base: Base, at: number, count: number, ...added: unknown[
 /** A provider error event, with the status, text and body the taxonomy reads. */
 export const streamFailure = (status: number, text: string, body: string): Failure => ({
   name: "ProviderError",
-  message: `erreur du fournisseur en cours de flux (${status}) : ${text}`,
+  message: `provider error during stream (${status}): ${text}`,
   status,
   body,
 });
@@ -655,7 +655,7 @@ export function describeReplays(title: string, cases: readonly Case[]): void {
       installHook(null);
       now.mockRestore();
     }
-    const slot = logs.map((l) => /SLOT=(.*) assigné/u.exec(l)?.[1]).find((s) => s !== undefined) ?? null;
+    const slot = logs.map((l) => /SLOT=(.*) assigned/u.exec(l)?.[1]).find((s) => s !== undefined) ?? null;
     return {
       result: {
         content: sink.content(),

@@ -510,11 +510,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -642,11 +642,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -664,11 +664,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -686,11 +686,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -708,11 +708,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -730,11 +730,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -752,11 +752,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -774,11 +774,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -796,11 +796,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -818,11 +818,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -840,11 +840,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -862,11 +862,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -877,28 +877,6 @@
       0,
       1,
       0,
-      0,
-      0,
-      0,
-      1
-     ],
-     [
-      true,
-      "reprise 1/6 \u2014 apr\u00e8s coupure transport"
-     ],
-     [
-      false,
-      "aucune prose \u00e0 continuer"
-     ]
-    ],
-    [
-     [
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
       0,
       0,
       0,
@@ -906,11 +884,33 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 1/6 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
+     ]
+    ],
+    [
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      true,
+      "resume 2/6"
+     ],
+     [
+      false,
+      "no prose to continue"
      ]
     ],
     [
@@ -928,11 +928,11 @@
      ],
      [
       true,
-      "reprise 3/6"
+      "resume 3/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -950,11 +950,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -972,11 +972,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (6/6)"
+      "resume cap reached (6/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -994,11 +994,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/6)"
+      "resume cap reached (7/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1016,11 +1016,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1038,11 +1038,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1060,11 +1060,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1082,11 +1082,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131072/131072 tk)"
+      "total thinking budget reached (131072/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1104,11 +1104,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/131072 tk)"
+      "total thinking budget reached (200000/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1126,11 +1126,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1148,11 +1148,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1170,11 +1170,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1192,11 +1192,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1214,11 +1214,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1236,11 +1236,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1258,11 +1258,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1280,11 +1280,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1302,11 +1302,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1324,11 +1324,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1346,11 +1346,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1368,11 +1368,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1390,11 +1390,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1412,11 +1412,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1434,11 +1434,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1456,11 +1456,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1896,11 +1896,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1918,11 +1918,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -1940,11 +1940,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -1962,11 +1962,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -1984,11 +1984,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2006,11 +2006,11 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 2/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2028,11 +2028,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2050,11 +2050,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/6)"
+      "resume cap reached (7/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2072,11 +2072,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 3/4"
+      "prose resume 3/4"
      ]
     ],
     [
@@ -2094,11 +2094,11 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 2/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2116,11 +2116,11 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 2/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2138,11 +2138,11 @@
      ],
      [
       true,
-      "reprise 3/6"
+      "resume 3/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2160,11 +2160,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2182,11 +2182,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "plafond de reprises atteint (7/4)"
+      "resume cap reached (7/4)"
      ]
     ],
     [
@@ -2204,11 +2204,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2226,11 +2226,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2248,11 +2248,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2270,11 +2270,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2292,11 +2292,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2314,11 +2314,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2336,11 +2336,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2358,11 +2358,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2380,11 +2380,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2402,11 +2402,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2424,11 +2424,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2446,11 +2446,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2468,11 +2468,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2490,11 +2490,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2512,11 +2512,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2534,11 +2534,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2556,11 +2556,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2578,11 +2578,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2600,11 +2600,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2622,11 +2622,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -2644,11 +2644,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2666,11 +2666,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2688,11 +2688,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2710,11 +2710,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2732,11 +2732,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2754,11 +2754,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2776,11 +2776,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2798,11 +2798,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2820,11 +2820,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2842,11 +2842,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2864,11 +2864,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2886,11 +2886,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2908,11 +2908,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2930,11 +2930,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2952,11 +2952,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2974,11 +2974,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -2996,11 +2996,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3018,11 +3018,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3040,11 +3040,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3062,11 +3062,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3084,11 +3084,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3106,11 +3106,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3128,11 +3128,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3150,11 +3150,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3172,11 +3172,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3194,11 +3194,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3216,11 +3216,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3238,11 +3238,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3260,11 +3260,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3282,11 +3282,11 @@
      ],
      [
       true,
-      "reprise 1/6 \u2014 apr\u00e8s coupure transport"
+      "resume 1/6 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3304,11 +3304,11 @@
      ],
      [
       true,
-      "reprise 1/6 \u2014 apr\u00e8s coupure transport"
+      "resume 1/6 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3326,11 +3326,11 @@
      ],
      [
       true,
-      "reprise 1/6 \u2014 apr\u00e8s coupure transport"
+      "resume 1/6 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3348,11 +3348,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3370,11 +3370,11 @@
      ],
      [
       true,
-      "reprise 3/6"
+      "resume 3/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3392,11 +3392,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3414,11 +3414,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (6/6)"
+      "resume cap reached (6/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3436,11 +3436,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/6)"
+      "resume cap reached (7/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3458,11 +3458,11 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 2/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3480,11 +3480,11 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 2/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3502,11 +3502,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3524,11 +3524,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3546,11 +3546,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/6)"
+      "resume cap reached (7/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3568,11 +3568,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3590,11 +3590,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131072/131072 tk)"
+      "total thinking budget reached (131072/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3612,11 +3612,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3634,11 +3634,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3656,11 +3656,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3678,11 +3678,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3700,11 +3700,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131072/131072 tk)"
+      "total thinking budget reached (131072/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3722,11 +3722,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131072/131072 tk)"
+      "total thinking budget reached (131072/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3744,11 +3744,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/131072 tk)"
+      "total thinking budget reached (200000/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3766,11 +3766,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/131072 tk)"
+      "total thinking budget reached (200000/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3788,11 +3788,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/131072 tk)"
+      "total thinking budget reached (200000/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3810,11 +3810,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3832,11 +3832,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3854,11 +3854,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3876,11 +3876,11 @@
      ],
      [
       false,
-      "fen\u00eatre d'inf\u00e9rence pleine (30719 + 2048 \u2265 n_ctx=10000)"
+      "inference window full (30719 + 2048 \u2265 n_ctx=10000)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3898,11 +3898,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -3920,11 +3920,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -4030,11 +4030,11 @@
      ],
      [
       false,
-      "fen\u00eatre d'inf\u00e9rence pleine (30720 + 2048 \u2265 n_ctx=4096)"
+      "inference window full (30720 + 2048 \u2265 n_ctx=4096)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -4118,11 +4118,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -4272,11 +4272,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -4778,11 +4778,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "plafond de reprises atteint (7/4)"
+      "resume cap reached (7/4)"
      ]
     ],
     [
@@ -4822,11 +4822,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "canal natif continue_final_message indisponible \u2014 pas de reprise de prose par consigne (risque de redite)"
+      "native continue_final_message channel unavailable \u2014 no prose resume by instruction (risk of repetition)"
      ]
     ],
     [
@@ -4998,11 +4998,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -5152,11 +5152,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131072/131072 tk)"
+      "total thinking budget reached (131072/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -5394,11 +5394,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -5856,11 +5856,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -5900,11 +5900,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -5966,11 +5966,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "canal natif continue_final_message indisponible \u2014 pas de reprise de prose par consigne (risque de redite)"
+      "native continue_final_message channel unavailable \u2014 no prose resume by instruction (risk of repetition)"
      ]
     ],
     [
@@ -6450,11 +6450,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -6648,11 +6648,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -6758,11 +6758,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -6978,11 +6978,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -7088,11 +7088,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -7132,11 +7132,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "canal natif continue_final_message indisponible \u2014 pas de reprise de prose par consigne (risque de redite)"
+      "native continue_final_message channel unavailable \u2014 no prose resume by instruction (risk of repetition)"
      ]
     ],
     [
@@ -7154,11 +7154,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -7198,11 +7198,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -7242,11 +7242,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -7330,11 +7330,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "canal natif continue_final_message indisponible \u2014 pas de reprise de prose par consigne (risque de redite)"
+      "native continue_final_message channel unavailable \u2014 no prose resume by instruction (risk of repetition)"
      ]
     ],
     [
@@ -7374,11 +7374,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -7572,11 +7572,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "canal natif continue_final_message indisponible \u2014 pas de reprise de prose par consigne (risque de redite)"
+      "native continue_final_message channel unavailable \u2014 no prose resume by instruction (risk of repetition)"
      ]
     ],
     [
@@ -7638,11 +7638,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -7682,11 +7682,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -7770,11 +7770,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -7946,11 +7946,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "plafond de reprises atteint (7/4)"
+      "resume cap reached (7/4)"
      ]
     ],
     [
@@ -7968,11 +7968,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -8232,11 +8232,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -8496,11 +8496,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -8914,11 +8914,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -8958,11 +8958,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -9156,11 +9156,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -9288,11 +9288,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -9508,11 +9508,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "canal natif continue_final_message indisponible \u2014 pas de reprise de prose par consigne (risque de redite)"
+      "native continue_final_message channel unavailable \u2014 no prose resume by instruction (risk of repetition)"
      ]
     ],
     [
@@ -9574,11 +9574,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -9860,11 +9860,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -9938,402 +9938,6 @@
       5,
       2,
       3,
-      0,
-      1,
-      2,
-      3,
-      1,
-      7,
-      1
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      0,
-      2,
-      2,
-      1,
-      1,
-      0,
-      3,
-      1,
-      10,
-      0
-     ],
-     [
-      false,
-      "contenu visible pr\u00e9sent"
-     ],
-     [
-      false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
-     ]
-    ],
-    [
-     [
-      3,
-      4,
-      3,
-      0,
-      1,
-      2,
-      3,
-      3,
-      0,
-      0
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      5,
-      1,
-      5,
-      0,
-      1,
-      5,
-      5,
-      1,
-      5,
-      1
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      2,
-      3,
-      5,
-      1,
-      1,
-      4,
-      4,
-      2,
-      4,
-      0
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      1,
-      0,
-      2,
-      1,
-      0,
-      3,
-      5,
-      5,
-      1,
-      0
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      5,
-      2,
-      1,
-      1,
-      1,
-      2,
-      1,
-      0,
-      3,
-      0
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      3,
-      0,
-      1,
-      1,
-      0,
-      2,
-      0,
-      5,
-      9,
-      1
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      5,
-      0,
-      4,
-      0,
-      1,
-      3,
-      0,
-      2,
-      10,
-      1
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      2,
-      4,
-      4,
-      1,
-      0,
-      2,
-      0,
-      2,
-      9,
-      0
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      2,
-      1,
-      4,
-      1,
-      1,
-      3,
-      1,
-      4,
-      7,
-      1
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      5,
-      2,
-      2,
-      1,
-      1,
-      1,
-      3,
-      0,
-      2,
-      1
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      1,
-      4,
-      2,
-      0,
-      0,
-      0,
-      1,
-      0,
-      4,
-      0
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      5,
-      0,
-      5,
-      0,
-      1,
-      3,
-      4,
-      4,
-      10,
-      0
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      3,
-      4,
-      3,
-      1,
-      0,
-      0,
-      2,
-      5,
-      7,
-      0
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      3,
-      2,
-      5,
-      0,
-      0,
-      5,
-      4,
-      4,
-      0,
-      1
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      2,
-      4,
-      3,
-      1,
-      0,
-      3,
-      5,
-      2,
-      6,
-      1
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      4,
-      4,
-      4,
-      0,
-      0,
-      2,
-      5,
-      0,
-      6,
-      1
-     ],
-     [
-      false,
-      "finish!=length"
-     ],
-     [
-      false,
-      "finish!=length"
-     ]
-    ],
-    [
-     [
-      2,
-      5,
-      4,
       0,
       1,
       2,
@@ -10353,6 +9957,402 @@
     ],
     [
      [
+      0,
+      2,
+      2,
+      1,
+      1,
+      0,
+      3,
+      1,
+      10,
+      0
+     ],
+     [
+      false,
+      "visible content present"
+     ],
+     [
+      false,
+      "tool_calls present (mid-sequence resume not allowed)"
+     ]
+    ],
+    [
+     [
+      3,
+      4,
+      3,
+      0,
+      1,
+      2,
+      3,
+      3,
+      0,
+      0
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      5,
+      1,
+      5,
+      0,
+      1,
+      5,
+      5,
+      1,
+      5,
+      1
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      2,
+      3,
+      5,
+      1,
+      1,
+      4,
+      4,
+      2,
+      4,
+      0
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      1,
+      0,
+      2,
+      1,
+      0,
+      3,
+      5,
+      5,
+      1,
+      0
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      5,
+      2,
+      1,
+      1,
+      1,
+      2,
+      1,
+      0,
+      3,
+      0
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      3,
+      0,
+      1,
+      1,
+      0,
+      2,
+      0,
+      5,
+      9,
+      1
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      5,
+      0,
+      4,
+      0,
+      1,
+      3,
+      0,
+      2,
+      10,
+      1
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      2,
+      4,
+      4,
+      1,
+      0,
+      2,
+      0,
+      2,
+      9,
+      0
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      2,
+      1,
+      4,
+      1,
+      1,
+      3,
+      1,
+      4,
+      7,
+      1
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      5,
+      2,
+      2,
+      1,
+      1,
+      1,
+      3,
+      0,
+      2,
+      1
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      1,
+      4,
+      2,
+      0,
+      0,
+      0,
+      1,
+      0,
+      4,
+      0
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      5,
+      0,
+      5,
+      0,
+      1,
+      3,
+      4,
+      4,
+      10,
+      0
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      3,
+      4,
+      3,
+      1,
+      0,
+      0,
+      2,
+      5,
+      7,
+      0
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      3,
+      2,
+      5,
+      0,
+      0,
+      5,
+      4,
+      4,
+      0,
+      1
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      2,
+      4,
+      3,
+      1,
+      0,
+      3,
+      5,
+      2,
+      6,
+      1
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      4,
+      4,
+      4,
+      0,
+      0,
+      2,
+      5,
+      0,
+      6,
+      1
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
+      2,
+      5,
+      4,
+      0,
+      1,
+      2,
+      3,
+      1,
+      7,
+      1
+     ],
+     [
+      false,
+      "finish!=length"
+     ],
+     [
+      false,
+      "finish!=length"
+     ]
+    ],
+    [
+     [
       2,
       2,
       1,
@@ -10454,11 +10454,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -11070,11 +11070,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -11180,11 +11180,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -11466,11 +11466,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 3/4"
+      "prose resume 3/4"
      ]
     ],
     [
@@ -11510,11 +11510,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -11598,11 +11598,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/6)"
+      "resume cap reached (7/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -11620,11 +11620,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -11686,11 +11686,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -11708,11 +11708,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 2/4"
+      "prose resume 2/4"
      ]
     ],
     [
@@ -11774,11 +11774,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -11796,11 +11796,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -11840,11 +11840,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 3/4"
+      "prose resume 3/4"
      ]
     ],
     [
@@ -11994,11 +11994,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -12170,11 +12170,11 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 2/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -12302,11 +12302,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -12324,11 +12324,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -12654,11 +12654,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -12830,11 +12830,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13072,11 +13072,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13233,11 +13233,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13365,11 +13365,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13387,11 +13387,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -13409,11 +13409,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13431,11 +13431,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13453,11 +13453,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -13475,11 +13475,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13497,11 +13497,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13519,11 +13519,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13541,11 +13541,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13563,11 +13563,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13585,11 +13585,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13607,11 +13607,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13629,11 +13629,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13651,11 +13651,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13673,11 +13673,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13695,11 +13695,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13717,11 +13717,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13739,11 +13739,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13761,11 +13761,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13783,11 +13783,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13805,11 +13805,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13827,11 +13827,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13849,11 +13849,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13871,11 +13871,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13893,11 +13893,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13915,11 +13915,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13937,11 +13937,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13959,11 +13959,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -13981,11 +13981,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14003,11 +14003,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14025,11 +14025,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14047,11 +14047,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14069,11 +14069,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14091,11 +14091,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14113,11 +14113,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14135,11 +14135,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14157,11 +14157,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14179,11 +14179,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14333,11 +14333,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14355,11 +14355,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14377,11 +14377,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14399,11 +14399,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14421,11 +14421,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14443,11 +14443,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14465,11 +14465,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14487,11 +14487,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14509,11 +14509,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14531,11 +14531,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14553,11 +14553,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14575,11 +14575,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14597,11 +14597,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14619,11 +14619,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14641,11 +14641,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14663,11 +14663,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14685,11 +14685,11 @@
      ],
      [
       false,
-      "auto-reprise d\u00e9sactiv\u00e9e (think_resume_max=0)"
+      "auto-resume disabled (think_resume_max=0)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14839,11 +14839,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14861,11 +14861,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -14927,11 +14927,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -15037,11 +15037,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -15235,11 +15235,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -15301,11 +15301,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -15565,11 +15565,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -15792,11 +15792,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -15924,11 +15924,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -15946,11 +15946,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -15968,11 +15968,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -15990,11 +15990,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16012,11 +16012,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -16034,11 +16034,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16056,11 +16056,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16078,11 +16078,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16100,11 +16100,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16122,11 +16122,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16144,11 +16144,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16166,11 +16166,11 @@
      ],
      [
       true,
-      "reprise 1/1 \u2014 apr\u00e8s coupure transport"
+      "resume 1/1 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16188,11 +16188,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (1/1)"
+      "resume cap reached (1/1)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16210,11 +16210,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (2/1)"
+      "resume cap reached (2/1)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16232,11 +16232,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (5/1)"
+      "resume cap reached (5/1)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16254,11 +16254,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (6/1)"
+      "resume cap reached (6/1)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16276,11 +16276,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/1)"
+      "resume cap reached (7/1)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16298,11 +16298,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16320,11 +16320,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16342,11 +16342,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16364,11 +16364,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131072/131072 tk)"
+      "total thinking budget reached (131072/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16386,11 +16386,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/131072 tk)"
+      "total thinking budget reached (200000/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16408,11 +16408,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16430,11 +16430,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16452,11 +16452,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16474,11 +16474,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16496,11 +16496,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16518,11 +16518,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16540,11 +16540,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16562,11 +16562,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16584,11 +16584,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16606,11 +16606,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16628,11 +16628,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16650,11 +16650,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16672,11 +16672,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16694,11 +16694,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16716,11 +16716,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16738,11 +16738,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16892,11 +16892,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/131072 tk)"
+      "total thinking budget reached (200000/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16914,11 +16914,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16936,11 +16936,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16958,11 +16958,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -16980,11 +16980,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -17002,11 +17002,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -17024,11 +17024,11 @@
      ],
      [
       true,
-      "reprise 1/1"
+      "resume 1/1"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -17046,11 +17046,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -17068,11 +17068,11 @@
      ],
      [
       true,
-      "reprise 1/1 \u2014 apr\u00e8s coupure transport"
+      "resume 1/1 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -17090,11 +17090,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (5/1)"
+      "resume cap reached (5/1)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -17112,11 +17112,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (1/1)"
+      "resume cap reached (1/1)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -17134,11 +17134,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/131072 tk)"
+      "total thinking budget reached (200000/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -17310,11 +17310,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -17530,11 +17530,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/1)"
+      "resume cap reached (7/1)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -17574,11 +17574,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -17860,11 +17860,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (1/1)"
+      "resume cap reached (1/1)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18212,11 +18212,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -18264,11 +18264,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18396,11 +18396,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18418,11 +18418,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -18440,11 +18440,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18462,11 +18462,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18484,11 +18484,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -18506,11 +18506,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18528,11 +18528,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18550,11 +18550,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18572,11 +18572,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18594,11 +18594,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18616,11 +18616,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18631,28 +18631,6 @@
       0,
       1,
       0,
-      0,
-      0,
-      0,
-      1
-     ],
-     [
-      true,
-      "reprise 1/2 \u2014 apr\u00e8s coupure transport"
-     ],
-     [
-      false,
-      "aucune prose \u00e0 continuer"
-     ]
-    ],
-    [
-     [
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
       0,
       0,
       0,
@@ -18660,11 +18638,33 @@
      ],
      [
       true,
-      "reprise 2/2"
+      "resume 1/2 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
+     ]
+    ],
+    [
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      true,
+      "resume 2/2"
+     ],
+     [
+      false,
+      "no prose to continue"
      ]
     ],
     [
@@ -18682,11 +18682,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (2/2)"
+      "resume cap reached (2/2)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18704,11 +18704,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (5/2)"
+      "resume cap reached (5/2)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18726,11 +18726,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (6/2)"
+      "resume cap reached (6/2)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18748,11 +18748,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/2)"
+      "resume cap reached (7/2)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18770,11 +18770,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18792,11 +18792,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (1000/1000 tk)"
+      "total thinking budget reached (1000/1000 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18814,11 +18814,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131071/1000 tk)"
+      "total thinking budget reached (131071/1000 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18836,11 +18836,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131072/1000 tk)"
+      "total thinking budget reached (131072/1000 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18858,11 +18858,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/1000 tk)"
+      "total thinking budget reached (200000/1000 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18880,11 +18880,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18902,11 +18902,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18924,11 +18924,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18946,11 +18946,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18968,11 +18968,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -18990,11 +18990,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19012,11 +19012,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19034,11 +19034,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19056,11 +19056,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19078,11 +19078,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19100,11 +19100,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19122,11 +19122,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19144,11 +19144,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19166,11 +19166,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19188,11 +19188,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19210,11 +19210,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19342,11 +19342,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19364,11 +19364,11 @@
      ],
      [
       true,
-      "reprise 2/2"
+      "resume 2/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19386,11 +19386,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19408,11 +19408,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -19430,11 +19430,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19452,11 +19452,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19474,11 +19474,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19496,11 +19496,11 @@
      ],
      [
       true,
-      "reprise 1/2 \u2014 apr\u00e8s coupure transport"
+      "resume 1/2 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19518,11 +19518,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (2/2)"
+      "resume cap reached (2/2)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19540,11 +19540,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/2)"
+      "resume cap reached (7/2)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19562,11 +19562,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/1000 tk)"
+      "total thinking budget reached (200000/1000 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19584,11 +19584,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (1000/1000 tk)"
+      "total thinking budget reached (1000/1000 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19606,11 +19606,11 @@
      ],
      [
       true,
-      "reprise 1/2"
+      "resume 1/2"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -19628,11 +19628,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "plafond de reprises atteint (6/4)"
+      "resume cap reached (6/4)"
      ]
     ],
     [
@@ -20024,11 +20024,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -20046,11 +20046,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -20244,11 +20244,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -20288,11 +20288,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -20354,11 +20354,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -20574,11 +20574,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 3/4"
+      "prose resume 3/4"
      ]
     ],
     [
@@ -20684,11 +20684,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (5/2)"
+      "resume cap reached (5/2)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -20706,11 +20706,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -20823,11 +20823,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -20955,11 +20955,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -20977,11 +20977,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -20999,11 +20999,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21021,11 +21021,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21043,11 +21043,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -21065,11 +21065,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21087,11 +21087,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21109,11 +21109,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21131,11 +21131,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21153,11 +21153,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21175,11 +21175,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21190,28 +21190,6 @@
       0,
       1,
       0,
-      0,
-      0,
-      0,
-      1
-     ],
-     [
-      true,
-      "reprise 1/6 \u2014 apr\u00e8s coupure transport"
-     ],
-     [
-      false,
-      "aucune prose \u00e0 continuer"
-     ]
-    ],
-    [
-     [
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
       0,
       0,
       0,
@@ -21219,11 +21197,33 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 1/6 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
+     ]
+    ],
+    [
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      true,
+      "resume 2/6"
+     ],
+     [
+      false,
+      "no prose to continue"
      ]
     ],
     [
@@ -21241,11 +21241,11 @@
      ],
      [
       true,
-      "reprise 3/6"
+      "resume 3/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21263,11 +21263,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21285,11 +21285,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (6/6)"
+      "resume cap reached (6/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21307,11 +21307,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/6)"
+      "resume cap reached (7/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21329,11 +21329,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21351,11 +21351,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21373,11 +21373,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21395,11 +21395,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21417,11 +21417,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21439,11 +21439,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21461,11 +21461,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21483,11 +21483,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21505,11 +21505,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21527,11 +21527,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21549,11 +21549,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21571,11 +21571,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21593,11 +21593,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21615,11 +21615,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21637,11 +21637,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21659,11 +21659,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21681,11 +21681,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21703,11 +21703,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21725,11 +21725,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21747,11 +21747,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21769,11 +21769,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21813,11 +21813,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 2/4"
+      "prose resume 2/4"
      ]
     ],
     [
@@ -21835,11 +21835,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/4"
+      "prose resume 1/4"
      ]
     ],
     [
@@ -21857,11 +21857,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21879,11 +21879,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21901,11 +21901,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21923,11 +21923,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21945,11 +21945,11 @@
      ],
      [
       true,
-      "reprise 3/6"
+      "resume 3/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21967,11 +21967,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -21989,11 +21989,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22011,11 +22011,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22033,11 +22033,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22055,11 +22055,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22077,11 +22077,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22143,11 +22143,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22165,11 +22165,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22319,11 +22319,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22363,11 +22363,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22385,11 +22385,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22803,11 +22803,11 @@
      ],
      [
       true,
-      "reprise 3/6"
+      "resume 3/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22825,11 +22825,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -22847,11 +22847,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -22891,11 +22891,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ]
     ],
     [
@@ -23089,11 +23089,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23206,11 +23206,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23338,11 +23338,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23360,11 +23360,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "reprise de contenu d\u00e9sactiv\u00e9e (content_resume_max=0)"
+      "content resume disabled (content_resume_max=0)"
      ]
     ],
     [
@@ -23382,11 +23382,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23404,11 +23404,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23426,11 +23426,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "reprise de contenu d\u00e9sactiv\u00e9e (content_resume_max=0)"
+      "content resume disabled (content_resume_max=0)"
      ]
     ],
     [
@@ -23448,11 +23448,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23470,11 +23470,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23492,11 +23492,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23514,11 +23514,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23536,11 +23536,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23558,11 +23558,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23573,28 +23573,6 @@
       0,
       1,
       0,
-      0,
-      0,
-      0,
-      1
-     ],
-     [
-      true,
-      "reprise 1/6 \u2014 apr\u00e8s coupure transport"
-     ],
-     [
-      false,
-      "aucune prose \u00e0 continuer"
-     ]
-    ],
-    [
-     [
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
       0,
       0,
       0,
@@ -23602,11 +23580,33 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 1/6 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
+     ]
+    ],
+    [
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      true,
+      "resume 2/6"
+     ],
+     [
+      false,
+      "no prose to continue"
      ]
     ],
     [
@@ -23624,11 +23624,11 @@
      ],
      [
       true,
-      "reprise 3/6"
+      "resume 3/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23646,11 +23646,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23668,11 +23668,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (6/6)"
+      "resume cap reached (6/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23690,11 +23690,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/6)"
+      "resume cap reached (7/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23712,11 +23712,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23734,11 +23734,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23756,11 +23756,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23778,11 +23778,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131072/131072 tk)"
+      "total thinking budget reached (131072/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23800,11 +23800,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/131072 tk)"
+      "total thinking budget reached (200000/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23822,11 +23822,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23844,11 +23844,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23866,11 +23866,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23888,11 +23888,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23910,11 +23910,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23932,11 +23932,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23954,11 +23954,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23976,11 +23976,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -23998,11 +23998,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24020,11 +24020,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24042,11 +24042,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24064,11 +24064,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24086,11 +24086,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24108,11 +24108,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24130,11 +24130,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24152,11 +24152,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24240,11 +24240,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24262,11 +24262,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "reprise de contenu d\u00e9sactiv\u00e9e (content_resume_max=0)"
+      "content resume disabled (content_resume_max=0)"
      ]
     ],
     [
@@ -24284,11 +24284,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "reprise de contenu d\u00e9sactiv\u00e9e (content_resume_max=0)"
+      "content resume disabled (content_resume_max=0)"
      ]
     ],
     [
@@ -24306,11 +24306,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24328,11 +24328,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24350,11 +24350,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24372,11 +24372,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24394,11 +24394,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24416,11 +24416,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24438,11 +24438,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (6/6)"
+      "resume cap reached (6/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24460,11 +24460,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24482,11 +24482,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131072/131072 tk)"
+      "total thinking budget reached (131072/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24504,11 +24504,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24526,11 +24526,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "canal natif continue_final_message indisponible \u2014 pas de reprise de prose par consigne (risque de redite)"
+      "native continue_final_message channel unavailable \u2014 no prose resume by instruction (risk of repetition)"
      ]
     ],
     [
@@ -24548,11 +24548,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "canal natif continue_final_message indisponible \u2014 pas de reprise de prose par consigne (risque de redite)"
+      "native continue_final_message channel unavailable \u2014 no prose resume by instruction (risk of repetition)"
      ]
     ],
     [
@@ -24636,11 +24636,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -24834,11 +24834,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25472,11 +25472,11 @@
      ],
      [
       true,
-      "reprise 2/6 \u2014 apr\u00e8s coupure transport"
+      "resume 2/6 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25567,11 +25567,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25699,11 +25699,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25721,11 +25721,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/1"
+      "prose resume 1/1"
      ]
     ],
     [
@@ -25743,11 +25743,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25765,11 +25765,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25787,11 +25787,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/1"
+      "prose resume 1/1"
      ]
     ],
     [
@@ -25809,11 +25809,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25831,11 +25831,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25853,11 +25853,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25875,11 +25875,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25897,11 +25897,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25919,11 +25919,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -25934,28 +25934,6 @@
       0,
       1,
       0,
-      0,
-      0,
-      0,
-      1
-     ],
-     [
-      true,
-      "reprise 1/6 \u2014 apr\u00e8s coupure transport"
-     ],
-     [
-      false,
-      "aucune prose \u00e0 continuer"
-     ]
-    ],
-    [
-     [
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
       0,
       0,
       0,
@@ -25963,11 +25941,33 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 1/6 \u2014 after transport cut"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
+     ]
+    ],
+    [
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      true,
+      "resume 2/6"
+     ],
+     [
+      false,
+      "no prose to continue"
      ]
     ],
     [
@@ -25985,11 +25985,11 @@
      ],
      [
       true,
-      "reprise 3/6"
+      "resume 3/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26007,11 +26007,11 @@
      ],
      [
       true,
-      "reprise 6/6"
+      "resume 6/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26029,11 +26029,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (6/6)"
+      "resume cap reached (6/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26051,11 +26051,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/6)"
+      "resume cap reached (7/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26073,11 +26073,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26095,11 +26095,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26117,11 +26117,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26139,11 +26139,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (131072/131072 tk)"
+      "total thinking budget reached (131072/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26161,11 +26161,11 @@
      ],
      [
       false,
-      "budget total de thinking atteint (200000/131072 tk)"
+      "total thinking budget reached (200000/131072 tk)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26183,11 +26183,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26205,11 +26205,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26227,11 +26227,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26249,11 +26249,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26271,11 +26271,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26293,11 +26293,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26315,11 +26315,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26337,11 +26337,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26359,11 +26359,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26381,11 +26381,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26403,11 +26403,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26425,11 +26425,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26447,11 +26447,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26469,11 +26469,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26491,11 +26491,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26513,11 +26513,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26579,11 +26579,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/1"
+      "prose resume 1/1"
      ]
     ],
     [
@@ -26601,11 +26601,11 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 2/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26623,11 +26623,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       true,
-      "reprise de prose 1/1"
+      "prose resume 1/1"
      ]
     ],
     [
@@ -26645,11 +26645,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26667,11 +26667,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26689,11 +26689,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26711,11 +26711,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26733,11 +26733,11 @@
      ],
      [
       true,
-      "reprise 2/6"
+      "resume 2/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26755,11 +26755,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (7/6)"
+      "resume cap reached (7/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26777,11 +26777,11 @@
      ],
      [
       true,
-      "reprise 3/6"
+      "resume 3/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26799,11 +26799,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26821,11 +26821,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26843,11 +26843,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26865,11 +26865,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26887,11 +26887,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26909,11 +26909,11 @@
      ],
      [
       true,
-      "reprise 1/6"
+      "resume 1/6"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26931,11 +26931,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -26975,11 +26975,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -27107,11 +27107,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -27239,11 +27239,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -27261,11 +27261,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -27327,11 +27327,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -27349,11 +27349,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -27393,11 +27393,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -27613,11 +27613,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -27679,11 +27679,11 @@
      ],
      [
       false,
-      "contenu visible pr\u00e9sent"
+      "visible content present"
      ],
      [
       false,
-      "plafond de reprises atteint (1/1)"
+      "resume cap reached (1/1)"
      ]
     ],
     [
@@ -27789,11 +27789,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -27833,11 +27833,11 @@
      ],
      [
       false,
-      "plafond de reprises atteint (6/6)"
+      "resume cap reached (6/6)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -27855,11 +27855,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -28053,11 +28053,11 @@
      ],
      [
       false,
-      "aucun raisonnement accumul\u00e9"
+      "no reasoning accumulated"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -28075,11 +28075,11 @@
      ],
      [
       false,
-      "tool_calls pr\u00e9sents (reprise mi-s\u00e9quence interdite)"
+      "tool_calls present (mid-sequence resume not allowed)"
      ],
      [
       false,
-      "aucune prose \u00e0 continuer"
+      "no prose to continue"
      ]
     ],
     [
@@ -28117,7 +28117,7 @@
    ],
    "decision": [
     true,
-    "reprise de prose 1/4"
+    "prose resume 1/4"
    ]
   },
   {
@@ -28129,7 +28129,7 @@
    ],
    "decision": [
     false,
-    "prose trop longue pour \u00eatre renvoy\u00e9e intacte (200001 > 200000 chars)"
+    "prose too long to send back intact (200001 > 200000 chars)"
    ]
   },
   {
@@ -28141,7 +28141,7 @@
    ],
    "decision": [
     false,
-    "prose trop longue pour \u00eatre renvoy\u00e9e intacte (400000 > 200000 chars)"
+    "prose too long to send back intact (400000 > 200000 chars)"
    ]
   },
   {
@@ -28153,7 +28153,7 @@
    ],
    "decision": [
     false,
-    "prose trop longue pour \u00eatre renvoy\u00e9e intacte (400002 > 200000 chars)"
+    "prose too long to send back intact (400002 > 200000 chars)"
    ]
   },
   {
@@ -28169,7 +28169,7 @@
    ],
    "decision": [
     false,
-    "prose trop longue pour \u00eatre renvoy\u00e9e intacte (300000 > 200000 chars)"
+    "prose too long to send back intact (300000 > 200000 chars)"
    ]
   }
  ],

@@ -109,7 +109,7 @@ const REFUSALS: Refusal[] = [
   ["clone: an address the relay cannot read", "POST", "clone", { url: REPO_URL }, { net: { [CLONE]: new RelayRefused("malformed_url", "Malformed repository URL") }, stat: { r: [{ path: "r", kind: "missing" }] } }, 400, "Malformed repository URL"],
   ["show-file: absent at that commit", "GET", "show-file", { hash: "HEAD", path: "g" }, { git: { "show --end-of-options HEAD:g": { rc: 128, err: "fatal: no such path" } } }, 404, "fatal: no such path"],
   ["show-file: a hash that git would read as an option", "GET", "show-file", { hash: "-x", path: "a" }, {}, 400, "Invalid hash"],
-  ["restore-commit: state not readable", "POST", "restore-commit", { hash: "0123456789abcdef" }, { git: { "rev-parse HEAD": { out: "cafe\n" }, "status --porcelain=v1 -uall": { rc: 128, err: "broken\n" } } }, 500, "Could not check the state of the working tree; restore cancelled: broken"],
+  ["restore-commit: state not readable", "POST", "restore-commit", { hash: "0123456789abcdef" }, { git: { "rev-parse HEAD": { out: "cafe\n" }, "status --porcelain=v1 -uall": { rc: 128, err: "broken\n" } } }, 500, "Could not check the state of the working tree; restore canceled: broken"],
   ["init: refused by git", "POST", "init", {}, { git: { "init -b main": { rc: 1, err: " refused \n" } } }, 500, "refused"],
   ["init: outside the sandbox", "POST", "init", { dir: "../x" }, {}, 403, "Path outside the sandbox"],
 ];

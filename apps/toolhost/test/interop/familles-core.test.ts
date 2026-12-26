@@ -18,7 +18,7 @@ import type { HoteTest } from "../aides";
 
 const SENTINELLE: McpConfig = {
   type: "stdio",
-  name: "Outils Locaux",
+  name: "Local tools",
   command: "DEFAULT_LOCAL_PYTHON",
   manifest: "elpis-tools",
 };

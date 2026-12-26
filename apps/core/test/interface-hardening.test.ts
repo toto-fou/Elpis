@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/interface-hardening.test.ts — outbound links, types, normalised cache, encoded redirect, vendor bundles loaded on demand. */
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+/** apps/core/test/interface-hardening.test.ts — outbound links, types, normalized cache, encoded redirect. */
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -18,9 +9,7 @@ import type { FastifyInstance } from "fastify";
 import { creerApp } from "../src/app";
 import { Pages } from "../src/web/pages";
 import { servirStatique, typeStatique } from "../src/web/statiques";
-import { VENDOR_NPM } from "@elpis/web/test";
 import { appTest, journalMuet } from "./aides";
-import { serverTexts } from "../src/web/page-language";
 
 /** Sources and tooling of `@elpis/web` (folders, and the .ts/.mts/.json files of its root), refused by servirStatique. */
 const UNSERVED_WEB = new Set(["src", "test", "node_modules"]);
@@ -109,7 +98,7 @@ describe("static files", () => {
 describe("pages", () => {
   it("a safe BUILD_ID is taken literally; CRLF is read as \\n", () => {
     writeFileSync(join(frontend, "p.html"), '<head></head>\r\n<script src="static/x.js?v=1"></script>\r');
-    const html = new Pages(frontend, "B-1.2_x", serverTexts).rendre("p.html", "fr");
+    const html = new Pages(frontend, "B-1.2_x").rendre("p.html", "fr");
     expect(html).toContain('x.js?v=B-1.2_x"');
     expect(html).not.toContain("\r");
   });
@@ -121,20 +110,12 @@ describe("pages", () => {
       '<head></head><script src="static/x.js?v=1"></script><link href="static/vendor/absent.css">',
     );
     for (const bad of ['1"><script>alert(1)</script>', "B$$'", "\\g<0>", "a b", "é"]) {
-      const html = new Pages(frontend, bad, serverTexts).rendre("worse/p.html", "fr");
+      const html = new Pages(frontend, bad).rendre("worse/p.html", "fr");
       expect(html, bad).toMatch(/x\.js\?v=\d+-[0-9a-f]{6}"/);
       expect(html, bad).toMatch(/absent\.css\?v=\d+-[0-9a-f]{6}"/);
       expect(html, bad).not.toContain(bad);
       expect(html.match(/<script/g)?.length, bad).toBe(1);
     }
-  });
-
-  it("bundles loaded on demand: exactly the groups of apps/frontend/src/platform/vendor.ts", () => {
-    const ts = readFileSync(join(process.cwd(), "apps", "frontend", "src", "platform", "vendor.ts"), "utf-8");
-    const start = ts.indexOf("const GROUPS");
-    const end = ts.indexOf("const pending", start);
-    const inTs = new Set([...ts.slice(start, end).matchAll(/"(vendor\/[^"]+)"/g)].map((m) => m[1]));
-    expect(inTs).toEqual(new Set(Object.keys(VENDOR_NPM)));
   });
 });
 

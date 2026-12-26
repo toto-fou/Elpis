@@ -264,7 +264,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("preuve du titulaire au retou
     const vide = await prouver({ password: "" }, cookie);
     expect([vide.statusCode, vide.json()]).toEqual([
       422,
-      { detail: [{ type: "too_small", loc: ["body", "password"], msg: "hors bornes", input: null }] },
+      { detail: [{ type: "too_small", loc: ["body", "password"], msg: "out of bounds", input: null }] },
     ]);
     expect((await prouver({}, cookie)).statusCode).toBe(422);
     const long = await prouver({ password: "x".repeat(1025) }, cookie);

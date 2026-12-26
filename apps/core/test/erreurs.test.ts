@@ -106,8 +106,8 @@ describe("erreurs HTTP", () => {
       400,
     );
     const journal = lignesJournal.slice(avant).join("\n");
-    expect(journal).toContain("500 sur GET /panne");
-    expect(journal).toContain("chemin inutilisable sur /nom-trop-long");
+    expect(journal).toContain("500 on GET /panne");
+    expect(journal).toContain("unusable path on /nom-trop-long");
     expect(journal).not.toContain("secret-abc");
     expect(journal).not.toContain("secret-def");
     expect(journal).not.toContain("token=");
@@ -116,7 +116,7 @@ describe("erreurs HTTP", () => {
   it("errno d'entrée invalide : 400 sans chemin dans la réponse", async () => {
     const r = await app.inject({ method: "GET", url: "/nom-trop-long" });
     expect(r.statusCode).toBe(400);
-    expect(r.json()).toEqual({ detail: "Chemin ou nom de fichier invalide." });
+    expect(r.json()).toEqual({ detail: "Invalid path or file name." });
   });
 
   it("an error named OverflowError but untyped (the desktop regex engine's) stays a 500", async () => {

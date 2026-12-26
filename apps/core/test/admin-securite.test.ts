@@ -103,7 +103,7 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
             return null;
           },
           diffuser: async (m) => {
-            evenements.push([m["type"], m["message"]]);
+            evenements.push([m["type"], m["message"] ?? m["reason"]]);
             return true;
           },
           cycleVie: {
@@ -243,7 +243,7 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
         payload: JSON.stringify(corps ?? {}),
         remoteAddress: "127.0.0.1",
       });
-    const illisible = { detail: "config.json est illisible : corrigez-le avant d'enregistrer." };
+    const illisible = { detail: "config.json cannot be read: fix it before saving." };
     for (const [u, corps] of [
       ["/api/admin/security/sessions/revoke-all", {}],
       ["/api/admin/security/https", { enabled: false }],
@@ -291,7 +291,7 @@ describe("sonde de Caddy et redémarrage", () => {
     const diffusions: unknown[] = [];
     const ok = await redemarrerApp(
       { journal: journalMuet, diffuser: async (m) => diffusions.push(m), maintenant: () => 1 },
-      "message",
+      "https_on",
     );
     expect([ok, diffusions]).toEqual([false, []]);
   });

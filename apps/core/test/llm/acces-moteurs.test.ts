@@ -264,19 +264,19 @@ describe.each(MOTEURS)("politiques en base (%s)", (moteur) => {
     await setPolicy(base, "user", id("alice"), { engine_keys: null, can_manage_models: null });
     expect(await base.valeurs("SELECT COUNT(*) AS n FROM llm_engine_policies")).toEqual([[0]]);
     await expect(setPolicy(base, "role", 1, { engine_keys: [], can_manage_models: null })).rejects.toThrow(
-      'principal_type invalide : "role"',
+      'invalid principal_type: "role"',
     );
     await expect(setPolicy(base, "user", 2, { engine_keys: [], can_manage_models: 1 })).rejects.toThrow(
-      "can_manage_models doit être null ou un booléen",
+      "can_manage_models must be null or a boolean",
     );
   });
 
   it("normalisation : clés invalides puis serveurs inconnus (personnels compris), triés", async () => {
-    await expect(normalizeEngineKeys(base, ["builtin", "conn:abc"])).rejects.toThrow("invalides");
+    await expect(normalizeEngineKeys(base, ["builtin", "conn:abc"])).rejects.toThrow("Invalid server keys");
     await expect(
       normalizeEngineKeys(base, [connectorKey(id("s1")), "conn:9999", "conn:10000"]),
-    ).rejects.toThrow("Serveurs inconnus : conn:10000, conn:9999");
-    await expect(normalizeEngineKeys(base, [connectorKey(id("p_bob"))])).rejects.toThrow("inconnus");
+    ).rejects.toThrow("Unknown servers: conn:10000, conn:9999");
+    await expect(normalizeEngineKeys(base, [connectorKey(id("p_bob"))])).rejects.toThrow("Unknown servers");
     await expect(normalizeEngineKeys(base, "builtin")).rejects.toBeInstanceOf(ValeurInvalide);
     expect(await normalizeEngineKeys(base, ["*", `conn:0${id("s2")}`, "*"])).toEqual([
       "*",
@@ -411,7 +411,7 @@ describe.each(MOTEURS)("politiques en base (%s)", (moteur) => {
     expect(await canManageModels(base, id("alice"))).toBe(false);
     await expect(canUseEngine(base, id("alice"), "builtin")).rejects.toThrow(PolitiquesIllisibles);
     await expect(canUseEngine(base, id("alice"), "builtin")).rejects.toThrow(
-      "contrôle d'accès au moteur impossible : politiques illisibles",
+      "engine access check failed: policies unreadable",
     );
     expect(await effectiveEngineKeys(base, id("admin"))).toEqual(new Set());
     expect(await effectiveEngineKeys(base, id("admin"), { isAdmin: true })).toBeNull();
@@ -424,7 +424,7 @@ describe.each(MOTEURS)("politiques en base (%s)", (moteur) => {
     await base.exec("ALTER TABLE llm_connectors RENAME TO llm_connectors_cachee");
     try {
       await expect(canUseEngine(base, id("alice"), cle)).rejects.toThrow(
-        `contrôle d'accès au moteur impossible : connecteur ${id("s1")} illisible`,
+        `engine access check failed: connector ${id("s1")} unreadable`,
       );
     } finally {
       await base.exec("ALTER TABLE llm_connectors_cachee RENAME TO llm_connectors");

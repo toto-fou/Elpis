@@ -43,4 +43,7 @@ it("the sidebar lists the newest conversations first, without the older ones of 
   expect(root.chatHistory.map((c) => c.id)).toEqual(["old-project", "old"]);
   Object.assign(root, { chatSearch: "  " });
   expect(root.chatHistory).toHaveLength(101);
+  // A chat without a title is found under the name the list gives it.
+  Object.assign(root, { chats: [...chats, { ...chat("untitled", 1), title: "" }], chatSearch: "nouveau" });
+  expect(root.chatHistory.map((c) => c.id)).toEqual(["untitled"]);
 });

@@ -116,7 +116,7 @@ sys.exit(subprocess.run([ici(c.replace("$$", "$")) for c in cmd], env=env, cwd=c
 '''
 
 # Mode des clés remises par systemd : systemd 257 annoncé (l'arborescence factice ne lit jamais le systemd de la machine).
-CREDS = TALONS + "version_systemd() { echo 257; }\n"
+CREDS = TALONS + "systemd_version() { echo 257; }\n"
 VAULT = base64.b64encode(bytes(range(32))).decode() + "\n"
 FERNET = base64.urlsafe_b64encode(bytes(range(1, 33))).decode()
 SESSION = "ELPIS_" + "b" * 64
@@ -182,7 +182,7 @@ def _lignes(depot: Path, nom: str) -> list[str]:
 def _print(depot: Path, version: str = "257", **env: str) -> dict[str, str]:
     """Unités rendues par « service print » sous ce compte, systemd VERSION annoncé, magasin de l'arborescence factice."""
     node = _executable(depot / "faux-node", '#!/bin/sh\n[ "$1" = -v ] && { echo v24.21.0; exit 0; }\nexit 0\n')
-    r = _harnais(depot, "dossier_ferme() { return 1; }\ncmd_service print", talons=f"version_systemd() {{ echo {version}; }}\n",
+    r = _harnais(depot, "closed_directory() { return 1; }\ncmd_service print", talons=f"systemd_version() {{ echo {version}; }}\n",
                  ELPIS_USER=MOI, ELPIS_NODE=str(node), **_faux(depot), **env)
     assert r.returncode == 0, r.stderr
     return {m[1]: m[2] for m in re.finditer(r"^### (\S+)\n(.*?)(?=^### |\Z)", r.stdout, re.S | re.M)}
@@ -216,10 +216,10 @@ def test_cle_du_journal_absente_signalee_au_rendu(depot):
     m = _poser(depot, vault_key=VAULT, audit_key=JOURNAL)
     (m / "audit.key").unlink()
     node = _executable(depot / "faux-node", '#!/bin/sh\n[ "$1" = -v ] && { echo v24.21.0; exit 0; }\nexit 0\n')
-    r = _harnais(depot, "dossier_ferme() { return 1; }\ncmd_service print", talons="version_systemd() { echo 257; }\n",
+    r = _harnais(depot, "closed_directory() { return 1; }\ncmd_service print", talons="systemd_version() { echo 257; }\n",
                  ELPIS_USER=MOI, ELPIS_NODE=str(node), **_faux(depot))
     assert r.returncode == 0, r.stderr
-    assert "sans la clé audit.key" in r.stderr and JOURNAL not in r.stderr
+    assert "without credential audit.key" in r.stderr and JOURNAL not in r.stderr
     assert "LoadCredentialEncrypted=audit.key" not in r.stdout
 
 
@@ -232,7 +232,7 @@ def test_sans_cles_systemd_unites_du_bloc5(depot):
 # Rangement : chaque source du bloc 5 chiffrée par un tube, relue, puis retirée ; second passage sans rien changer.
 def test_sources_du_bloc5_chiffrees_puis_retirees(depot):
     src = _sources(depot)
-    corps = 'BASE_DONNEES="$ROOT/user_db"; cles_vers_systemd "$MOI" ""; echo "rc=$?"'
+    corps = 'DB_DIR="$ROOT/user_db"; credentials_to_systemd "$MOI" ""; echo "rc=$?"'
     r = _harnais(depot, corps, CREDS, **_faux(depot))
     assert "rc=0" in r.stdout, r.stdout + r.stderr
     m = _magasin(depot)
@@ -245,12 +245,12 @@ def test_sources_du_bloc5_chiffrees_puis_retirees(depot):
     assert len(chiffres) == 4 and all(re.fullmatch(rf"encrypt --name=(\S+) --with-key=auto --tpm2-pcrs= - {re.escape(str(m))}/\.\1\.[0-9a-f]{{16}}", l)
                                       for l in chiffres), chiffres
     assert all(v.strip() not in "\n".join(trace) for v in (VAULT, FERNET, SESSION, JOURNAL))
-    assert "Copie hors de la machine (support hors ligne) : sudo sh -c 'umask 077; systemd-creds decrypt --name=vault.key" in r.stdout
+    assert "Copy off this machine (offline medium): sudo sh -c 'umask 077; systemd-creds decrypt --name=vault.key" in r.stdout
     avant = {p.name: p.stat().st_ctime_ns for p in m.iterdir()}
     (_sys(depot) / "creds.trace").unlink()
     r = _harnais(depot, corps, CREDS, **_faux(depot))
     assert "rc=0" in r.stdout and not [l for l in _lignes(depot, "creds.trace") if l.startswith("encrypt")]
-    assert {p.name: p.stat().st_ctime_ns for p in m.iterdir()} == avant and "Copie" not in r.stdout
+    assert {p.name: p.stat().st_ctime_ns for p in m.iterdir()} == avant and "Copy off" not in r.stdout
 
 
 def test_sources_liens_et_autres_comptes_refusees(depot):
@@ -259,10 +259,10 @@ def test_sources_liens_et_autres_comptes_refusees(depot):
     cible.write_text("hôte", encoding="utf-8")
     src["encryption.key"].unlink()
     src["encryption.key"].symlink_to(cible)
-    r = _harnais(depot, 'BASE_DONNEES="$ROOT/user_db"; cles_vers_systemd personne-ici ""; echo "rc=$?"', CREDS, **_faux(depot))
+    r = _harnais(depot, 'DB_DIR="$ROOT/user_db"; credentials_to_systemd personne-ici ""; echo "rc=$?"', CREDS, **_faux(depot))
     assert "rc=1" in r.stdout, r.stdout + r.stderr
-    assert f"{src['session.secret']} ignoré (à {MOI}, en 640, 1 lien(s)" in r.stderr
-    assert f"{src['encryption.key']} : lien ou fichier spécial : ignoré" in r.stderr
+    assert f"{src['session.secret']} ignored (owned by {MOI}, mode 640, 1 link(s)" in r.stderr
+    assert f"{src['encryption.key']}: link or special file: ignored" in r.stderr
     assert cible.read_text(encoding="utf-8") == "hôte" and src["encryption.key"].is_symlink()
     assert src["vault.key"].read_text(encoding="utf-8") == VAULT and src["session.secret"].exists()
     # Ni reprise ni clé neuve à la place d'une source refusée : rien ne remplace en silence la clé de l'opérateur.
@@ -274,32 +274,32 @@ def test_cle_de_repli_seule_devient_la_cle(depot):
     repli = depot / "user_db/.vault.key"
     repli.write_text(VAULT, encoding="utf-8")
     repli.chmod(0o600)
-    r = _harnais(depot, 'BASE_DONNEES="$ROOT/user_db"; cles_vers_systemd "$MOI" ""', CREDS, **_faux(depot))
+    r = _harnais(depot, 'DB_DIR="$ROOT/user_db"; credentials_to_systemd "$MOI" ""', CREDS, **_faux(depot))
     assert _clair(_magasin(depot) / "vault.key") == VAULT and not repli.exists(), r.stderr
     # Avec /etc/elpis/vault.key, la clé de repli reste, pour vault rekey --from.
     (_magasin(depot) / "vault.key").unlink()
     repli.write_text("autre", encoding="utf-8")
     _sources(depot)
-    _harnais(depot, 'BASE_DONNEES="$ROOT/user_db"; cles_vers_systemd "$MOI" ""', CREDS, **_faux(depot))
+    _harnais(depot, 'DB_DIR="$ROOT/user_db"; credentials_to_systemd "$MOI" ""', CREDS, **_faux(depot))
     assert _clair(_magasin(depot) / "vault.key") == VAULT and repli.read_text(encoding="utf-8") == "autre"
 
 
 def test_source_differente_d_une_cle_en_service_laissee(depot):
     _poser(depot, vault_key="clé en service\n")
     src = _sources(depot)
-    r = _harnais(depot, 'BASE_DONNEES="$ROOT/user_db"; cles_vers_systemd "$MOI" ""; echo "rc=$?"', CREDS, **_faux(depot))
-    assert "rc=1" in r.stdout and "diffère de la clé vault.key en service" in r.stderr
+    r = _harnais(depot, 'DB_DIR="$ROOT/user_db"; credentials_to_systemd "$MOI" ""; echo "rc=$?"', CREDS, **_faux(depot))
+    assert "rc=1" in r.stdout and "differs from key vault.key in use" in r.stderr
     assert src["vault.key"].exists() and _clair(_magasin(depot) / "vault.key") == "clé en service\n"
     # Clé illisible (TPM changé) : la source la remplace.
     (_magasin(depot) / "vault.key").write_bytes(_chiffre("autre.nom", "x"))
-    r = _harnais(depot, 'BASE_DONNEES="$ROOT/user_db"; cles_vers_systemd "$MOI" ""; echo "rc=$?"', CREDS, **_faux(depot))
-    assert "rc=0" in r.stdout and "illisible par systemd-creds" in r.stderr
+    r = _harnais(depot, 'DB_DIR="$ROOT/user_db"; credentials_to_systemd "$MOI" ""; echo "rc=$?"', CREDS, **_faux(depot))
+    assert "rc=0" in r.stdout and "unreadable by systemd-creds" in r.stderr
     assert _clair(_magasin(depot) / "vault.key") == VAULT and not src["vault.key"].exists()
 
 
 def test_echec_de_relecture_garde_la_source(depot):
     src = _sources(depot)
-    r = _harnais(depot, 'BASE_DONNEES="$ROOT/user_db"; cles_vers_systemd "$MOI" ""; echo "rc=$?"', CREDS,
+    r = _harnais(depot, 'DB_DIR="$ROOT/user_db"; credentials_to_systemd "$MOI" ""; echo "rc=$?"', CREDS,
                  **{**_faux(depot), "FAUX_CREDS_ECHEC": "decrypt"})
     assert "rc=1" in r.stdout and all(p.exists() for p in src.values())
     assert [p.name for p in _magasin(depot).iterdir()] == []
@@ -307,7 +307,7 @@ def test_echec_de_relecture_garde_la_source(depot):
 
 def test_cles_scellees_sans_pcr_et_systemd_sans_l_option(depot):
     _sources(depot)
-    corps = 'BASE_DONNEES="$ROOT/user_db"; cles_vers_systemd "$MOI" ""; echo "rc=$?"'
+    corps = 'DB_DIR="$ROOT/user_db"; credentials_to_systemd "$MOI" ""; echo "rc=$?"'
     r = _harnais(depot, corps, CREDS, **_faux(depot))
     chiffrements = [l for l in _lignes(depot, "creds.trace") if l.startswith("encrypt ")]
     assert "rc=0" in r.stdout and chiffrements and all(" --tpm2-pcrs= " in l for l in chiffrements), r.stderr
@@ -322,11 +322,11 @@ def test_echec_passager_de_systemd_creds_ne_remplace_rien(depot):
     _poser(depot, vault_key="clé en service\n")
     src = _sources(depot)
     faux = {**_faux(depot), "FAUX_CREDS_ECHEC": "occupe"}
-    r = _harnais(depot, 'BASE_DONNEES="$ROOT/user_db"; cles_vers_systemd "$MOI" ""; echo "rc=$?"', CREDS, **faux)
-    assert "rc=1" in r.stdout and "Device or resource busy" in r.stderr and "illisible" not in r.stderr, r.stderr
+    r = _harnais(depot, 'DB_DIR="$ROOT/user_db"; credentials_to_systemd "$MOI" ""; echo "rc=$?"', CREDS, **faux)
+    assert "rc=1" in r.stdout and "Device or resource busy" in r.stderr and "unreadable" not in r.stderr, r.stderr
     assert src["vault.key"].read_text(encoding="utf-8") == VAULT and (_magasin(depot) / "vault.key").read_bytes() == _chiffre(
         "vault.key", "clé en service\n")
-    r = _harnais(depot, f'poser_droits cle-etat "{_magasin(depot)}" vault.key', CREDS, **faux)
+    r = _harnais(depot, f'apply_permissions cle-etat "{_magasin(depot)}" vault.key', CREDS, **faux)
     assert r.stdout.split() == ["vault.key", "erreur"]
 
 
@@ -353,7 +353,7 @@ def test_jeton_du_rag_en_service_remplace_le_fichier_au_retrait(depot):
     (db / ".rag_service_token").write_text("autre-jeton\n", encoding="utf-8")
     (db / ".rag_service_token").chmod(0o600)
     r = _harnais(depot, 'MOI="$MOI"\ncmd_service remove', CREDS, **_faux(depot))
-    assert r.returncode == 0 and "remplacé par elle" in r.stderr, r.stdout + r.stderr
+    assert r.returncode == 0 and "replaced by it" in r.stderr, r.stdout + r.stderr
     assert (db / ".rag_service_token").read_text(encoding="utf-8") == "jeton-en-service\n" and not _magasin(depot).exists()
 
 
@@ -375,9 +375,9 @@ def test_retrait_des_services_rend_les_cles_a_l_operateur(depot):
     _poser(depot, vault_key=VAULT, encryption_key=FERNET, session_secret=SESSION, audit_key=JOURNAL)
     db = depot / "user_db"
     (db / ".session_secret").write_text("différent", encoding="utf-8")
-    corps = 'cles_au_retrait; echo "rc=$?"'
+    corps = 'return_credentials_on_remove; echo "rc=$?"'
     r = _harnais(depot, corps, CREDS, **_faux(depot))
-    assert "rc=1" in r.stdout and "diffère de la clé session.secret : laissés tous deux" in r.stderr
+    assert "rc=1" in r.stdout and "differs from key session.secret: both left in place" in r.stderr
     assert sorted(p.name for p in _magasin(depot).iterdir()) == ["session.secret"]
     (db / ".session_secret").unlink()
     r = _harnais(depot, corps, CREDS, **_faux(depot))
@@ -386,14 +386,14 @@ def test_retrait_des_services_rend_les_cles_a_l_operateur(depot):
         db / ".encryption_key": "600", db / ".session_secret": "600", _sys(depot) / "etc/elpis/vault.key": "440"}
     assert (db / ".session_secret").read_text(encoding="utf-8") == SESSION
     assert "rc=0" in _harnais(depot, corps, CREDS, **_faux(depot)).stdout
-    assert "cles_au_retrait" in (REPO / "elpis").read_text(encoding="utf-8").split("remove)", 1)[1].split(";;", 1)[0]
+    assert "return_credentials_on_remove" in (REPO / "elpis").read_text(encoding="utf-8").split("remove)", 1)[1].split(";;", 1)[0]
 
 
 def test_systemd_trop_ancien_garde_les_fichiers_du_bloc5(depot):
     _unite_bloc4(depot)
     _etat(depot)
     src = _sources(depot)
-    r = _harnais(depot, INSTALLE_SEPARE, TALONS + "version_systemd() { echo 249; }\n", **_faux(depot))
+    r = _harnais(depot, INSTALLE_SEPARE, TALONS + "systemd_version() { echo 249; }\n", **_faux(depot))
     assert r.returncode == 0, r.stdout + r.stderr
     assert all(p.exists() for p in src.values()) and not _magasin(depot).exists()
     assert not _lignes(depot, "creds.trace") and not _lignes(depot, "run.trace")
@@ -475,20 +475,20 @@ def test_ancienne_cle_remise_par_systemd_au_rekey(depot):
     (depot / "apps/core/dist/exploitation.mjs").write_text("", encoding="utf-8")
     node = _executable(depot / "faux-node", '#!/bin/sh\n[ "$1" = -v ] && { echo v24.21.0; exit 0; }\n'
                        'shift; echo "args=$*"; cat "$4"\n')
-    talons = CREDS + f'need_exploitation() {{ :; }}\nnode_bin() {{ echo "{node}"; }}\n'
+    talons = CREDS + f'need_ops() {{ :; }}\nnode_bin() {{ echo "{node}"; }}\n'
     r = _harnais(depot, 'cmd_vault rekey --from user_db/.vault.key; echo "rc=$?"', talons, **_faux(depot))
     assert "ancienne-cle" in r.stdout and "rc=0" in r.stdout, r.stdout + r.stderr
     (appel,) = [json.loads(l) for l in _lignes(depot, "run.trace")]
     argv = appel["argv"]
     unite = next(a[7:] for a in argv if a.startswith("--unit="))
-    assert any(re.fullmatch(rf"LoadCredential=vault-ancienne\.key:{re.escape(str(_sys(depot)))}/run/elpis-cli\.\w+/vault-ancienne\.key", a)
+    assert any(re.fullmatch(rf"LoadCredential=vault-previous\.key:{re.escape(str(_sys(depot)))}/run/elpis-cli\.\w+/vault-previous\.key", a)
                for a in argv)
-    assert f"/run/credentials/{unite}.service/vault-ancienne.key" in argv and str(ancienne) not in argv
+    assert f"/run/credentials/{unite}.service/vault-previous.key" in argv and str(ancienne) not in argv
     assert ancienne.read_text(encoding="utf-8") == "ancienne-cle\n"
     # Ancienne clé d'un autre compte que root ou l'opérateur : refusée, rien n'est lancé.
     (_sys(depot) / "run.trace").unlink()
     r = _harnais(depot, 'cmd_vault rekey --from user_db/.vault.key; echo "rc=$?"', talons, SUDO_USER="personne-ici", **_faux(depot))
-    assert "rc=2" in r.stdout and f"{ancienne} ignoré" in r.stderr and not _lignes(depot, "run.trace")
+    assert "rc=2" in r.stdout and f"{ancienne} ignored" in r.stderr and not _lignes(depot, "run.trace")
 
 
 
@@ -501,38 +501,38 @@ def test_cles_du_journal_remises_par_systemd_a_la_verification(depot):
         f.chmod(0o600)
     node = _executable(depot / "faux-node", '#!/bin/sh\n[ "$1" = -v ] && { echo v24.21.0; exit 0; }\n'
                        'shift; echo "args=$*"; cat "$4" "$6"\n')
-    talons = CREDS + f'need_exploitation() {{ :; }}\nnode_bin() {{ echo "{node}"; }}\n'
+    talons = CREDS + f'need_ops() {{ :; }}\nnode_bin() {{ echo "{node}"; }}\n'
     r = _harnais(depot, f'cmd_audit verify --key user_db/copie.key --key {autre} --host h; echo "rc=$?"', talons, **_faux(depot))
     assert "cle-copie\ncle-autre\nrc=0" in r.stdout, r.stdout + r.stderr
     (appel,) = [json.loads(l) for l in _lignes(depot, "run.trace")]
     argv = appel["argv"]
     unite = next(a[7:] for a in argv if a.startswith("--unit="))
     for n in (1, 2):
-        assert any(re.fullmatch(rf"LoadCredential=audit-cle-{n}\.key:{re.escape(str(_sys(depot)))}/run/elpis-cli\.\w+/audit-cle-{n}\.key", a)
+        assert any(re.fullmatch(rf"LoadCredential=audit-key-{n}\.key:{re.escape(str(_sys(depot)))}/run/elpis-cli\.\w+/audit-key-{n}\.key", a)
                    for a in argv), argv
-        assert f"/run/credentials/{unite}.service/audit-cle-{n}.key" in argv
+        assert f"/run/credentials/{unite}.service/audit-key-{n}.key" in argv
     assert str(copie) not in " ".join(argv) and str(autre) not in " ".join(argv) and argv[-2:] == ["--host", "h"]
     # Clé à deux liens : refusée, rien n'est lancé.
     (_sys(depot) / "run.trace").unlink()
     os.link(autre, depot.parent / "lien.key")
     r = _harnais(depot, f'cmd_audit verify --key {autre}; echo "rc=$?"', talons, **_faux(depot))
-    assert "rc=2" in r.stdout and f"{autre} ignoré" in r.stderr and not _lignes(depot, "run.trace")
+    assert "rc=2" in r.stdout and f"{autre} ignored" in r.stderr and not _lignes(depot, "run.trace")
 
 
 def test_mot_de_passe_de_la_base_remis_par_l_environnement_de_la_console(depot):
     _unite(depot, "main", "elpis-main", "separes")
     node = _executable(depot / "faux-node", '#!/bin/sh\n[ "$1" = -v ] && { echo v24.21.0; exit 0; }\n'
                        'shift; echo "args=$* mdp=$DB_MDP"\n')
-    talons = CREDS + f'need_exploitation() {{ :; }}\nnode_bin() {{ echo "{node}"; }}\n'
+    talons = CREDS + f'need_ops() {{ :; }}\nnode_bin() {{ echo "{node}"; }}\n'
     mdp = "mot de passe $(secret)"
     r = _harnais(depot, 'cmd_db --password-env DB_MDP check postgres://elpis@db/elpis; echo "rc=$?"', talons, DB_MDP=mdp,
                  **_faux(depot))
     assert f"args=db --password-env DB_MDP check postgres://elpis@db/elpis mdp={mdp}\nrc=0" in r.stdout, r.stdout + r.stderr
     (appel,) = [json.loads(l) for l in _lignes(depot, "run.trace")]
-    assert "mot de passe" not in " ".join(appel["argv"]) and 'DB_MDP="mot de passe \\$(secret)"' in appel["env"]
+    assert "the password passed through the environment" not in " ".join(appel["argv"]) and 'DB_MDP="mot de passe \\$(secret)"' in appel["env"]
     marque = depot / "marque"
-    for args, attendu in ((f"--password-env 'A[$(touch {marque})]'", "refusé"), ("--password-env=minuscule", "refusé"),
-                          ("--password-env ABSENTE", "ABSENTE absente de l'environnement de root")):
+    for args, attendu in ((f"--password-env 'A[$(touch {marque})]'", "refused"), ("--password-env=minuscule", "refused"),
+                          ("--password-env ABSENTE", "ABSENTE is missing from root's environment")):
         (_sys(depot) / "run.trace").unlink(missing_ok=True)
         r = _harnais(depot, f"cmd_db {args} check x", talons, **_faux(depot))
         assert r.returncode != 0 and attendu in r.stderr and not _lignes(depot, "run.trace"), (args, r.stderr)
@@ -548,13 +548,13 @@ def test_commandes_de_l_operateur_demandent_sudo(depot):
     (_sys(depot) / "etc/systemd/system/elpis-main.service").write_text(
         '[Service]\nUser=elpis-main\nEnvironment="ELPIS_COMPTES=separes"\nLoadCredentialEncrypted=vault.key:/x/vault.key\n'
         'LoadCredentialEncrypted=audit.key:/x/audit.key\n', encoding="utf-8")
-    talons = CREDS + "need_exploitation() { :; }\ncore_cmd() { echo \"core $*\"; }\n"
-    for corps, attendu in (("cmd_vault status", "lancez sudo ./elpis vault status"),
-                           ("cmd_secret ls", "lancez sudo ./elpis secret ls"),
-                           ("cmd_audit verify --from 2026-01-01", "lancez sudo ./elpis audit verify --from 2026-01-01"),
-                           ("cmd_audit verify --key /srv/copie.key", "lancez sudo ./elpis audit verify --key /srv/copie.key"),
-                           ("cmd_db info", "lancez sudo ./elpis db info"),
-                           ("cmd_auth status", "lancez sudo ./elpis auth status")):
+    talons = CREDS + "need_ops() { :; }\ncore_cmd() { echo \"core $*\"; }\n"
+    for corps, attendu in (("cmd_vault status", "run sudo ./elpis vault status"),
+                           ("cmd_secret ls", "run sudo ./elpis secret ls"),
+                           ("cmd_audit verify --from 2026-01-01", "run sudo ./elpis audit verify --from 2026-01-01"),
+                           ("cmd_audit verify --key /srv/copie.key", "run sudo ./elpis audit verify --key /srv/copie.key"),
+                           ("cmd_db info", "run sudo ./elpis db info"),
+                           ("cmd_auth status", "run sudo ./elpis auth status")):
         r = _harnais(depot, corps, talons, FAUX_UID="1000")
         assert r.returncode != 0 and attendu in r.stderr and "core " not in r.stdout, (corps, r.stderr)
     # Sous root, et sous le compte de la console (sudo ./elpis configure, dans son unité), rien n'est refusé.
@@ -586,22 +586,22 @@ def test_operateur_sans_code_sur_la_configuration_des_services(racine):
             f'[Service]\nUser=elpis-{s}\nEnvironment="ELPIS_COMPTES=separes"\n{cle}', encoding="utf-8")
     _executable(racine / "faux-node", FAUX_NODE_REPLI)
     env = {"ELPIS_PREFIXE_SYSTEME": str(systeme), "REPLI": str(racine / "user_db")}
-    for args, attendu in ((("db", "info"), "lancez sudo ./elpis db info"),
-                          (("audit", "verify", "--key", "/srv/copie.key"), "lancez sudo ./elpis audit verify --key /srv/copie.key"),
-                          (("vault", "status"), "lancez sudo ./elpis vault status"),
-                          (("secret", "ls"), "lancez sudo ./elpis secret ls"),
-                          (("auth", "status"), "lancez sudo ./elpis auth status"),
-                          (("configure", "--check-db", "--db-password", "s3cret"), "lancez sudo ./elpis configure (mêmes options)"),
-                          (("start",), "(sudo systemctl start elpis.target), jamais à la main."),
-                          (("restart",), "(sudo systemctl restart elpis.target), jamais à la main.")):
+    for args, attendu in ((("db", "info"), "run sudo ./elpis db info"),
+                          (("audit", "verify", "--key", "/srv/copie.key"), "run sudo ./elpis audit verify --key /srv/copie.key"),
+                          (("vault", "status"), "run sudo ./elpis vault status"),
+                          (("secret", "ls"), "run sudo ./elpis secret ls"),
+                          (("auth", "status"), "run sudo ./elpis auth status"),
+                          (("configure", "--check-db", "--db-password", "s3cret"), "run sudo ./elpis configure (same options)."),
+                          (("start",), "(sudo systemctl start elpis.target), never by hand."),
+                          (("restart",), "(sudo systemctl restart elpis.target), never by hand.")):
         r, trace = _lt._elpis(racine, *args, **env)
         assert r.returncode != 0 and attendu in r.stderr and "s3cret" not in r.stdout + r.stderr, (args, r.stderr)
         assert not [l for l in trace if l.startswith(("node ", "python "))], (args, trace)
     r, trace = _lt._elpis(racine, "doctor", **env)
     sortie = r.stdout + r.stderr
-    for saute in ("verrous de fichiers : non vérifiés", "base de données et serveur LLM : non vérifiés",
-                  "coffre (Secrets) : secrets non vérifiés", "SSO OpenID Connect : non vérifié"):
-        assert f"{saute} par ce compte (configuration et clés des services : sudo ./elpis doctor)" in sortie, (saute, sortie)
+    for saute in ("file locks: not verified", "database and LLM server: not verified",
+                  "Secrets vault: secrets not verified", "OpenID Connect SSO: not verified"):
+        assert f"{saute} by this account (services configuration and keys: sudo ./elpis doctor)" in sortie, (saute, sortie)
     appels = [l for l in trace if l.startswith("node ")]
     assert any(l.endswith("exploitation.mjs natif | APP_SERVICE=") for l in appels), appels
     assert any("toolhost/dist/main.mjs --natif | APP_SERVICE=toolhost" in l for l in appels), appels
@@ -612,12 +612,12 @@ def test_upgrade_de_l_operateur_finit_par_sudo_doctor(depot):
     for s in ("main", "admin", "toolhost"):
         _unite(depot, s, f"elpis-{s}", "separes")
     _executable(depot / "deploy/node/installer.sh", "#!/bin/sh\nexit 0\n")
-    talons = TALONS + ('git() { :; }\nensure_sandbox_image() { :; }\nmigrer_mcp() { :; }\nsystemd_installed() { return 0; }\n'
+    talons = TALONS + ('git() { :; }\nensure_sandbox_image() { :; }\nmigrate_mcp() { :; }\nsystemd_installed() { return 0; }\n'
                        'wait_port() { return 0; }\nnode_ok() { return 0; }\nsudo() { echo "sudo $*"; }\n'
-                       'core_cmd() { echo "APPEL-CORE $*"; }\ncmd_doctor() { echo "doctor sans sudo"; }\nPY=/bin/true\n')
+                       'core_cmd() { echo "CALL_DIR-CORE $*"; }\ncmd_doctor() { echo "doctor sans sudo"; }\nPY=/bin/true\n')
     r = _harnais(depot, "cmd_upgrade --no-backup", talons, FAUX_UID="1000", ELPIS_NODE="/bin/true")
     assert r.returncode == 0 and f"sudo {depot}/elpis doctor" in r.stdout, r.stdout + r.stderr
-    assert "APPEL-CORE" not in r.stdout and "doctor sans sudo" not in r.stdout
+    assert "CALL_DIR-CORE" not in r.stdout and "doctor sans sudo" not in r.stdout
 
 
 # vault setup et audit setup : clé créée en mémoire et chiffrée, aucun fichier en clair, commande de copie affichée.
@@ -631,8 +631,8 @@ def _setup(depot: Path) -> str:
     node = _executable(depot / "faux-node", '#!/bin/sh\n[ "$1" = -v ] && { echo v24.21.0; exit 0; }\n'
                        '[ "$2 $3" = "vault check-key" ] && { cat > /dev/null; echo "kid 0123abcd"; }\nexit 0\n')
     # audit setup réel (celui de TALONS retiré), sous un compte ordinaire qui tient lieu de root (jamais l'opérateur) : droits contrôlés par leur mode seul.
-    talons = CREDS.replace('audit_setup() { trace audit_setup "$1" "$MODE_COMPTES"; mkdir -p "$SYS_PREFIXE/etc/elpis"; }\n', "")
-    return talons + f'node_bin() {{ echo "{node}"; }}\naudit_deplacer() {{ :; }}\noperateur_separe() {{ return 1; }}\n'
+    talons = CREDS.replace('audit_setup() { trace audit_setup "$1" "$ACCOUNT_MODE"; mkdir -p "$SYS_PREFIX/etc/elpis"; }\n', "")
+    return talons + f'node_bin() {{ echo "{node}"; }}\naudit_move() {{ :; }}\nseparate_operator() {{ return 1; }}\n'
 
 
 def test_setup_sans_fichier_en_clair(depot):
@@ -642,23 +642,23 @@ def test_setup_sans_fichier_en_clair(depot):
     assert r.returncode == 0, r.stdout + r.stderr
     etc = _sys(depot) / "etc/elpis"
     assert not (etc / "vault.key").exists() and re.fullmatch(r"[A-Za-z0-9+/]{43}=\n", _clair(_magasin(depot) / "vault.key"))
-    assert "kid 0123abcd" in r.stdout and f"sudo sh -c 'umask 077; systemd-creds decrypt --name=vault.key {_magasin(depot)}/vault.key FICHIER'" in r.stdout
+    assert "kid 0123abcd" in r.stdout and f"sudo sh -c 'umask 077; systemd-creds decrypt --name=vault.key {_magasin(depot)}/vault.key FILE'" in r.stdout
     assert [l for l in _lignes(depot, "creds.trace") if l.startswith("encrypt")][0].startswith("encrypt --name=vault.key --with-key=auto --tpm2-pcrs= - ")
     r = _harnais(depot, "cmd_audit setup", talons, FAUX_UID="1000", **_faux(depot))
     assert r.returncode == 0, r.stdout + r.stderr
     assert not (etc / "audit.key").exists() and re.fullmatch(r"[0-9a-f]{64}", _clair(_magasin(depot) / "audit.key"))
-    assert f"sudo sh -c 'umask 077; systemd-creds decrypt --name=audit.key {_magasin(depot)}/audit.key FICHIER'" in r.stdout
+    assert f"sudo sh -c 'umask 077; systemd-creds decrypt --name=audit.key {_magasin(depot)}/audit.key FILE'" in r.stdout
     assert sorted(p.name for p in _magasin(depot).iterdir()) == ["audit.key", "vault.key"]
     # Une clé en clair d'avant est validée, chiffrée, puis retirée ; ouverte en écriture à d'autres, elle est refusée et rien n'est créé.
     (_magasin(depot) / "vault.key").unlink()
     (etc / "vault.key").write_text(VAULT, encoding="utf-8")
     (etc / "vault.key").chmod(0o664)
     r = _harnais(depot, "cmd_vault setup", talons, FAUX_UID="1000", **_faux(depot))
-    assert r.returncode != 0 and "en 664" in r.stderr and not (_magasin(depot) / "vault.key").exists()
+    assert r.returncode != 0 and "mode 664" in r.stderr and not (_magasin(depot) / "vault.key").exists()
     (etc / "vault.key").chmod(0o600)
     # Unités qui lisent encore le fichier : chiffré mais gardé ; une fois qu'elles reçoivent la clé, retiré.
     r = _harnais(depot, "cmd_vault setup", talons, FAUX_UID="1000", **_faux(depot))
-    assert r.returncode == 0 and "gardé : des unités le lisent encore" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "kept: units still read it" in r.stdout, r.stdout + r.stderr
     assert _clair(_magasin(depot) / "vault.key") == VAULT and (etc / "vault.key").read_text(encoding="utf-8") == VAULT
     (etc / "audit.key").write_text(JOURNAL, encoding="utf-8")
     (etc / "audit.key").chmod(0o440)
@@ -681,11 +681,11 @@ def test_config_json_range_en_deux_temps(depot):
     (depot / "config.json").write_text(json.dumps(valeurs), encoding="utf-8")
     (depot / "config.json").chmod(0o600)
     (_sys(depot) / "etc/elpis").mkdir(parents=True)
-    corps = (f'PY="{sys.executable}"; MODE_COMPTES=separes; BASE_DONNEES="$ROOT/user_db"; magasin_cles\n'
-             'ranger_secrets; echo "rc=$?"')
-    talons = CREDS.replace('ranger_secrets() { trace ranger_secrets "$@"; }\n', "")
+    corps = (f'PY="{sys.executable}"; ACCOUNT_MODE=separes; DB_DIR="$ROOT/user_db"; ensure_keystore\n'
+             'stash_secrets; echo "rc=$?"')
+    talons = CREDS.replace('stash_secrets() { trace stash_secrets "$@"; }\n', "")
     r = _harnais(depot, corps, talons, **{**_faux(depot), "FAUX_CREDS_ECHEC": "encrypt"})
-    assert "rc=1" in r.stdout and "pas tous écrits" in r.stderr, r.stdout + r.stderr
+    assert "rc=1" in r.stdout and "not all written" in r.stderr, r.stdout + r.stderr
     assert json.loads((depot / "config.json").read_text(encoding="utf-8")) == valeurs
     r = _harnais(depot, corps, talons, **_faux(depot))
     assert "rc=0" in r.stdout, r.stdout + r.stderr
@@ -697,15 +697,15 @@ def test_config_json_range_en_deux_temps(depot):
     (depot / "config.json").write_text(json.dumps(autres), encoding="utf-8")
     r = _harnais(depot, corps, talons, **_faux(depot))
     assert "rc=1" in r.stdout and json.loads((depot / "config.json").read_text(encoding="utf-8")) == autres, r.stderr
-    assert "app.session_secret de config.json : diffère de la clé en service" in r.stderr
-    assert "app.encryption_key de config.json refusé (pas une clé Fernet)" in r.stderr
+    assert "app.session_secret in config.json: differs from the key in use" in r.stderr
+    assert "app.encryption_key from config.json refused (not a Fernet key)" in r.stderr
     assert _clair(_magasin(depot) / "session.secret") == "s" * 48 + "\n"
     # Too short: left in config.json, never put in the store, even when the store lacks the key.
     (_magasin(depot) / "session.secret").unlink()
     court = {"app": {"session_secret": "court"}}
     (depot / "config.json").write_text(json.dumps(court), encoding="utf-8")
     r = _harnais(depot, corps, talons, **_faux(depot))
-    assert "moins de 40 caractères" in r.stderr and json.loads((depot / "config.json").read_text(encoding="utf-8")) == court, r.stderr
+    assert "under 40 characters" in r.stderr and json.loads((depot / "config.json").read_text(encoding="utf-8")) == court, r.stderr
     assert not (_magasin(depot) / "session.secret").exists()
 
 
@@ -719,17 +719,17 @@ def test_doctor_des_cles_remises_par_systemd(depot):
     _poser(depot, vault_key=VAULT, encryption_key=FERNET, session_secret=SESSION)
     (_magasin(depot) / "audit.key").write_bytes(_chiffre("autre", "x"))
     (depot / "user_db/.encryption_key").write_text(FERNET, encoding="utf-8")
-    corps = 'bad=0; chemins_separes; doctor_cles_systemd; echo "bad=$bad"'
+    corps = 'bad=0; separate_paths; doctor_credentials; echo "bad=$bad"'
     r = _harnais(depot, corps, CREDS, **_faux(depot))
     sortie = r.stdout + r.stderr
-    assert "clés de la plateforme remises par systemd 257" in sortie
-    assert "clé audit.key illisible par systemd-creds" in sortie and "unité toolhost : clé vault.key remise à tort" in sortie
-    assert "unité main sans la clé vault.key" in sortie and f"clé en clair restée : {depot}/user_db/.encryption_key" in sortie
+    assert "platform keys delivered by systemd 257" in sortie
+    assert "key audit.key unreadable by systemd-creds" in sortie and "unit toolhost: key vault.key handed over wrongly" in sortie
+    assert "unit main without key vault.key" in sortie and f"plaintext key left behind: {depot}/user_db/.encryption_key" in sortie
     # Clé illisible 1, main et la console sans leurs 4 clés, l'hôte d'outils 2 (clé à tort, clé du journal absente), copie en clair 1.
     assert re.search(r"bad=([0-9]+)", r.stdout)[1] == str(1 + 4 + 4 + 2 + 1), sortie
-    r = _harnais(depot, corps, TALONS + "version_systemd() { echo 249; }\n", **_faux(depot))
+    r = _harnais(depot, corps, TALONS + "systemd_version() { echo 249; }\n", **_faux(depot))
     # systemd trop ancien (Ubuntu 22.04 : 249) : avertissement, pas un problème compté.
-    assert "systemd 249 : 250 ou plus et systemd-creds" in r.stderr and "bad=0" in r.stdout
+    assert "systemd 249: 250 or later and systemd-creds" in r.stderr and "bad=0" in r.stdout
 
 
 # deploy/configure.py --ranger-secrets en deux temps : --garder ne retire rien ; --retirer n'ôte que les clés données, si elles n'ont pas changé.
@@ -762,7 +762,7 @@ def test_ranger_secrets_en_deux_temps(conf, tmp_path, monkeypatch, capfd):
     change["app"]["encryption_key"] = "cle-neuve"
     (tmp_path / "config.json").write_text(json.dumps(change), encoding="utf-8")
     code = _retirer(conf, monkeypatch, sortie.encode(), "app.session_secret", "app.encryption_key")
-    assert code == 1 and "app.encryption_key a changé depuis son rangement" in capfd.readouterr().err
+    assert code == 1 and "app.encryption_key changed since it was stashed" in capfd.readouterr().err
     assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"app": {"name": "x", "encryption_key": "cle-neuve"}}
     assert json.loads(bak.read_text(encoding="utf-8")) == {"app": {"name": "x"}}
     (tmp_path / "config.json").write_text(json.dumps({"app": {"session_secret": "changeme", "encryption_key": "k"}}), encoding="utf-8")
@@ -801,7 +801,7 @@ def test_unites_du_journal_exigent_la_cle(depot, cas):
 def test_demarrage_manuel_exige_la_cle_du_journal(depot):
     audit = _sys(depot) / "var/lib/elpis/audit"
     audit.mkdir(parents=True, exist_ok=True)
-    r = _harnais(depot, 'SPEC_ENV=(); env_journaux main; printf "%s\\n" "${SPEC_ENV[@]}"', ELPIS_USER=MOI)
+    r = _harnais(depot, 'SPEC_ENV=(); env_log_dirs main; printf "%s\\n" "${SPEC_ENV[@]}"', ELPIS_USER=MOI)
     assert "ELPIS_AUDIT_KEY_REQUIRED=1" in r.stdout.splitlines(), r.stderr
     assert any(l.startswith("ELPIS_AUDIT_KEY_PATH=") for l in r.stdout.splitlines())
 
@@ -809,14 +809,14 @@ def test_demarrage_manuel_exige_la_cle_du_journal(depot):
 # Commandes de root sous le compte de la console (env_console) : la clé du journal y est exigée aussi.
 def test_commandes_de_la_console_exigent_la_cle_du_journal(depot):
     (_sys(depot) / "var/lib/elpis/audit").mkdir(parents=True, exist_ok=True)
-    r = _harnais(depot, "env_console", ELPIS_USER=MOI)
+    r = _harnais(depot, "console_env", ELPIS_USER=MOI)
     assert "ELPIS_AUDIT_KEY_REQUIRED=1" in r.stdout.splitlines(), r.stderr
 
 
 # Un chemin de clé déjà donné (.env) l'emporte sur celui du système au démarrage manuel.
 def test_demarrage_manuel_garde_le_chemin_de_cle_de_l_environnement(depot):
     (_sys(depot) / "var/lib/elpis/audit").mkdir(parents=True, exist_ok=True)
-    r = _harnais(depot, 'SPEC_ENV=(); env_journaux main; printf "%s\\n" "${SPEC_ENV[@]}"', ELPIS_USER=MOI,
+    r = _harnais(depot, 'SPEC_ENV=(); env_log_dirs main; printf "%s\\n" "${SPEC_ENV[@]}"', ELPIS_USER=MOI,
                  ELPIS_AUDIT_KEY_PATH="/chemin/de/env/audit.key")
     assert "ELPIS_AUDIT_KEY_REQUIRED=1" in r.stdout.splitlines(), r.stderr
     assert not any(l.startswith("ELPIS_AUDIT_KEY_PATH=") for l in r.stdout.splitlines())

@@ -77,7 +77,7 @@ describe("text with a lone surrogate", () => {
       headers: { "content-type": "application/json" },
       payload: '{"chat_id": "c-surrogate", "messages": [{"role": "user", "content": "q\\ud800"}]}',
     });
-    expect([r.statusCode, r.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
+    expect([r.statusCode, r.json()]).toEqual([400, { detail: "Invalid JSON body." }]);
     expect(await listChats(t.base, 1, 0)).toEqual([]);
   });
 

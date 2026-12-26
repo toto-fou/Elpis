@@ -5,7 +5,7 @@
    "sortie": {
     "http": [
      400,
-     "URL requise pour un serveur SSE/HTTP"
+     "URL required for an SSE/HTTP server"
     ]
    }
   },
@@ -38,7 +38,7 @@
    "sortie": {
     "http": [
      400,
-     "type doit être 'sse' ou 'http'"
+     "type must be 'sse' or 'http'"
     ]
    }
   },
@@ -49,7 +49,7 @@
    "sortie": {
     "http": [
      400,
-     "Serveur MCP de type commande locale : non pris en charge. Utilisez une adresse HTTP (streamable) ou SSE."
+     "MCP server of the local command type: not supported. Use an HTTP (streamable) or SSE address."
     ]
    }
   },
@@ -61,7 +61,7 @@
    "sortie": {
     "http": [
      400,
-     "Serveur MCP de type commande locale : non pris en charge. Utilisez une adresse HTTP (streamable) ou SSE."
+     "MCP server of the local command type: not supported. Use an HTTP (streamable) or SSE address."
     ]
    }
   },
@@ -116,7 +116,7 @@
    "sortie": {
     "http": [
      400,
-     "auth_mode doit être '', 'basic', 'bearer', 'raw' ou 'header'"
+     "auth_mode must be '', 'basic', 'bearer', 'raw' or 'header'"
     ]
    }
   },
@@ -151,7 +151,7 @@
    "sortie": {
     "http": [
      400,
-     "Nom d'en-tête invalide : Bad Header"
+     "Invalid header name: Bad Header"
     ]
    }
   },
@@ -191,7 +191,7 @@
    "sortie": {
     "http": [
      400,
-     "Nom refusé (réservé ou mal formé) : Host"
+     "Name refused (reserved or malformed): Host"
     ]
    }
   },
@@ -209,7 +209,7 @@
    "sortie": {
     "http": [
      400,
-     "Nom refusé (réservé ou mal formé) : PYTHONPATH"
+     "Name refused (reserved or malformed): PYTHONPATH"
     ]
    }
   },

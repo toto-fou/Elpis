@@ -81,7 +81,7 @@ describe("section ouverte selon l'écran", () => {
     expect(Object.keys(HELP_SECTIONS).sort()).toEqual(["agents", "projects", "routines"]);
     expect(helpKey("routines", true, true)).toBe("routines");
     expect(helpKey("inconnue", false, true)).toBe("");
-    expect(helpKey("chat", true, true)).toBe("editeur");
+    expect(helpKey("chat", true, true)).toBe("editor");
     expect(helpKey("chat", false, true)).toBe("chat");
     expect(helpKey("chat", false, false)).toBe("");
   });

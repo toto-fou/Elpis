@@ -58,7 +58,15 @@ const domain = (page: string, extra: Record<string, unknown> = {}): Record<strin
   overviewAttention: 2,
   settings: { assistant_name: "Elpis" },
   user: { username: "alice", role: "admin" },
-  APP_SKINS: [],
+  APP_SKINS: [
+    {
+      id: "veilleuse",
+      label: "Night light",
+      desc: "Evening work",
+      builtin: true,
+      sw: ["#111", "#222", "#333"],
+    },
+  ],
   mainAppUrl: "/",
   adminMeOpen: true,
   severalLanguages: false,

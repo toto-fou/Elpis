@@ -161,7 +161,7 @@ describe("écriture sous le verrou des routes", () => {
     const store = path.join(r, "user_skills", "alice");
     const erreur = await saveUserSkill(store, "vide", "d", "").catch((e: unknown) => e);
     expect(erreur).toBeInstanceOf(SkillSaveError);
-    expect((erreur as SkillSaveError).message).toBe("body requis (la procédure ne peut pas être vide)");
+    expect((erreur as SkillSaveError).message).toBe("body required: the procedure itself");
     const res = await creer("vide", appel("alice"), { body: "  " });
     expect(res).toMatchObject({
       error: "skill_save_rejected",

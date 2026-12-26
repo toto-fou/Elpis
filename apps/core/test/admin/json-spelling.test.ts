@@ -98,14 +98,14 @@ describe("config.json written by the console", () => {
       "/api/admin/config-file",
       JSON.stringify({ type: "main", content: '{"x": NaN}' }),
     );
-    expect([nan.statusCode, nan.body]).toEqual([400, '{"detail":"Syntaxe JSON invalide."}']);
+    expect([nan.statusCode, nan.body]).toEqual([400, '{"detail":"Invalid JSON syntax."}']);
     expect(readFileSync(file, "utf-8")).toBe("{}");
     const broken = await send(
       "POST",
       "/api/admin/config-file",
       JSON.stringify({ type: "main", content: "{ x" }),
     );
-    expect([broken.statusCode, broken.body]).toEqual([400, '{"detail":"Syntaxe JSON invalide."}']);
+    expect([broken.statusCode, broken.body]).toEqual([400, '{"detail":"Invalid JSON syntax."}']);
   });
 
   it("field change: stored and sent numbers read and written as plain JSON numbers, a final newline", async () => {

@@ -48,6 +48,21 @@ describe("contrats REST : configuration d'instance (console, core réel)", () =>
     await core.appeler("GET", "/api/admin/compression-config");
   });
 
+  it("help: the administration guide for administrators and moderators, refused to an ordinary account and without a session; the user guide is not served here", async () => {
+    for (const staff of [cookie, cookieModerateur])
+      expect(await core.appeler("GET", "/api/admin/help", { cookie: staff })).toMatchObject({
+        content: expect.stringContaining("# Administration"),
+      });
+    for (const [url, options, status] of [
+      ["/api/admin/help", { cookie: cookieLou }, 403],
+      ["/api/admin/help", {}, 401],
+      ["/api/help/readme", { cookie }, 404],
+    ] as const) {
+      const headers = "cookie" in options ? { cookie: options.cookie } : {};
+      expect((await core.app.inject({ method: "GET", url, headers })).statusCode).toBe(status);
+    }
+  });
+
   it("fichier config.json : lecture, écriture, JSON invalide, type inconnu", async () => {
     await core.appeler("GET", "/api/admin/config-file?type=main", { cookie });
     expect(

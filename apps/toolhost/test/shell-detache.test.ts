@@ -288,7 +288,7 @@ describe("execute_shell(on_timeout)", () => {
     const vrai = agent.jobsStart.bind(agent);
     agent.jobsStart = async (o) => {
       await vrai(o);
-      throw new AgentError("timeout", "agent muet : ReadTimeout");
+      throw new AgentError("timeout", "silent agent: ReadTimeout");
     };
     const avant = lances.length;
     const c = await client();
@@ -306,7 +306,7 @@ describe("execute_shell(on_timeout)", () => {
   it("lancement incertain (agent muet, fiche illisible) : `launch_unconfirmed`, ni repli synchrone ni échec posé, la veille tranche", async () => {
     Object.assign(reglagesVeille, { attenteS: 1 });
     agent.jobsStart = async () => {
-      throw new AgentError("timeout", "agent muet : ReadTimeout");
+      throw new AgentError("timeout", "silent agent: ReadTimeout");
     };
     agent.jobsStatus = async () => {
       throw new AgentError("transport", "ReadError: socket fermée");

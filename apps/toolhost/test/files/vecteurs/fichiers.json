@@ -1391,7 +1391,7 @@
         "max": 10,
         "sortie": {
           "code": "bad_response",
-          "message": "valeur d'entrée invalide"
+          "message": "invalid entry value"
         }
       },
       {
@@ -1405,7 +1405,7 @@
         "max": 10,
         "sortie": {
           "code": "bad_response",
-          "message": "trame JSON invalide"
+          "message": "invalid JSON frame"
         }
       },
       {
@@ -1438,7 +1438,7 @@
         "max": 0,
         "sortie": {
           "code": "bad_response",
-          "message": "trame JSON invalide"
+          "message": "invalid JSON frame"
         }
       },
       {
@@ -1452,7 +1452,7 @@
         "max": 0,
         "sortie": {
           "code": "bad_response",
-          "message": "nom d'entrée invalide"
+          "message": "invalid entry name"
         }
       },
       {
@@ -1466,7 +1466,7 @@
         "max": 0,
         "sortie": {
           "code": "bad_response",
-          "message": "nom d'entrée invalide"
+          "message": "invalid entry name"
         }
       },
       {
@@ -1480,7 +1480,7 @@
         "max": 0,
         "sortie": {
           "code": "bad_response",
-          "message": "trame JSON invalide"
+          "message": "invalid JSON frame"
         }
       },
       {
@@ -1494,7 +1494,7 @@
         "max": 0,
         "sortie": {
           "code": "bad_response",
-          "message": "nom d'entrée invalide"
+          "message": "invalid entry name"
         }
       },
       {
@@ -1527,7 +1527,7 @@
         "max": 0,
         "sortie": {
           "code": "bad_response",
-          "message": "valeur d'entrée invalide"
+          "message": "invalid entry value"
         }
       },
       {
@@ -1541,7 +1541,7 @@
         "max": 0,
         "sortie": {
           "code": "bad_response",
-          "message": "valeur d'entrée invalide"
+          "message": "invalid entry value"
         }
       },
       {
@@ -1574,7 +1574,7 @@
         "max": 0,
         "sortie": {
           "code": "bad_response",
-          "message": "valeur d'entrée invalide"
+          "message": "invalid entry value"
         }
       }
     ],
@@ -1689,7 +1689,7 @@
         "ligne_max": 1000,
         "sortie": {
           "code": "bad_response",
-          "message": "ligne NDJSON trop longue"
+          "message": "NDJSON line too long"
         }
       },
       {
@@ -1729,7 +1729,7 @@
         "ligne_max": 100,
         "sortie": {
           "code": "bad_response",
-          "message": "ligne NDJSON invalide"
+          "message": "invalid NDJSON line"
         }
       },
       {
@@ -1740,7 +1740,7 @@
         "ligne_max": 100,
         "sortie": {
           "code": "bad_response",
-          "message": "ligne NDJSON invalide"
+          "message": "invalid NDJSON line"
         }
       },
       {
@@ -1751,7 +1751,7 @@
         "ligne_max": 100,
         "sortie": {
           "code": "too_large",
-          "message": "réponse de plus de 30 octets"
+          "message": "response over 30 bytes"
         }
       },
       {
@@ -1794,7 +1794,7 @@
         "ligne_max": 100,
         "sortie": {
           "code": "bad_response",
-          "message": "ligne NDJSON invalide"
+          "message": "invalid NDJSON line"
         }
       },
       {
@@ -1805,7 +1805,7 @@
         "ligne_max": 40,
         "sortie": {
           "code": "bad_response",
-          "message": "ligne NDJSON trop longue"
+          "message": "NDJSON line too long"
         }
       },
       {
@@ -1933,7 +1933,7 @@
         "maxi": 5,
         "sortie": {
           "code": "too_large",
-          "message": "archive de plus de 5 octets"
+          "message": "archive over 5 bytes"
         }
       },
       {
@@ -1943,7 +1943,7 @@
         "maxi": 100,
         "sortie": {
           "code": "bad_response",
-          "message": "trame invalide"
+          "message": "invalid frame"
         }
       },
       {
@@ -1953,7 +1953,7 @@
         "maxi": 100,
         "sortie": {
           "code": "bad_response",
-          "message": "trame tronquée"
+          "message": "truncated frame"
         }
       },
       {
@@ -1963,7 +1963,7 @@
         "maxi": 1073741824,
         "sortie": {
           "code": "bad_response",
-          "message": "trame invalide"
+          "message": "invalid frame"
         }
       },
       {
@@ -1973,7 +1973,7 @@
         "maxi": 1073741824,
         "sortie": {
           "code": "bad_response",
-          "message": "trame invalide"
+          "message": "invalid frame"
         }
       },
       {
@@ -1983,7 +1983,7 @@
         "maxi": 100,
         "sortie": {
           "code": "bad_response",
-          "message": "trame tronquée"
+          "message": "truncated frame"
         }
       },
       {
@@ -4347,7 +4347,7 @@
         ],
         "sortie": {
           "statut": 403,
-          "message": "Relais Git : push vers refs/heads/main hors de l'opération autorisée"
+          "message": "Git relay: push to refs/heads/main is outside the authorized operation"
         }
       },
       {
@@ -4359,7 +4359,7 @@
         ],
         "sortie": {
           "statut": 403,
-          "message": "Relais Git : suppression de refs/heads/x refusée"
+          "message": "Git relay: deletion of refs/heads/x refused"
         }
       },
       {
@@ -4382,7 +4382,7 @@
         ],
         "sortie": {
           "statut": 400,
-          "message": "Relais Git : corps de push tronqué"
+          "message": "Git relay: truncated push body"
         }
       },
       {
@@ -4392,7 +4392,7 @@
         "permises": [],
         "sortie": {
           "statut": 400,
-          "message": "Relais Git : corps de push tronqué"
+          "message": "Git relay: truncated push body"
         }
       },
       {
@@ -4402,7 +4402,7 @@
         "permises": [],
         "sortie": {
           "statut": 400,
-          "message": "Relais Git : push mal formé"
+          "message": "Git relay: malformed push"
         }
       },
       {
@@ -4412,7 +4412,7 @@
         "permises": [],
         "sortie": {
           "statut": 400,
-          "message": "Relais Git : push mal formé"
+          "message": "Git relay: malformed push"
         }
       },
       {
@@ -4422,7 +4422,7 @@
         "permises": [],
         "sortie": {
           "statut": 400,
-          "message": "Relais Git : push mal formé"
+          "message": "Git relay: malformed push"
         }
       },
       {
@@ -4432,7 +4432,7 @@
         "permises": [],
         "sortie": {
           "statut": 400,
-          "message": "Relais Git : push signé ou mal formé, non relayé"
+          "message": "Git relay: signed or malformed push, not relayed"
         }
       },
       {
@@ -4442,7 +4442,7 @@
         "permises": [],
         "sortie": {
           "statut": 403,
-          "message": "Relais Git : push vers refs/heads/� hors de l'opération autorisée"
+          "message": "Git relay: push to refs/heads/� is outside the authorized operation"
         }
       },
       {
@@ -4476,7 +4476,7 @@
         "permises": [],
         "sortie": {
           "statut": 400,
-          "message": "Relais Git : push mal formé"
+          "message": "Git relay: malformed push"
         }
       }
     ]
@@ -4486,19 +4486,19 @@
       [
         "not_found",
         404,
-        "Introuvable"
+        "Not found"
       ],
       [
         "exists",
         409,
-        "Un élément porte déjà ce nom"
+        "An item already has this name"
       ],
       [
         "is_dir",
         409,
         {
           "code": "is_dir",
-          "message": "Un dossier porte ce nom"
+          "message": "A folder has this name"
         }
       ],
       [
@@ -4506,7 +4506,7 @@
         409,
         {
           "code": "not_dir",
-          "message": "Un élément du chemin est un fichier, pas un dossier"
+          "message": "An item of the path is a file, not a folder"
         }
       ],
       [
@@ -4514,121 +4514,121 @@
         409,
         {
           "code": "not_file",
-          "message": "Ce chemin n'est pas un fichier ordinaire"
+          "message": "This path is not a regular file"
         }
       ],
       [
         "outside_root",
         403,
-        "Lien symbolique hors sandbox : écriture refusée"
+        "Symbolic link outside the sandbox: writing refused"
       ],
       [
         "inside",
         400,
-        "Impossible de copier ou déplacer un dossier dans lui-même"
+        "A folder cannot be copied or moved into itself"
       ],
       [
         "denied",
         403,
-        "Accès refusé dans la sandbox"
+        "Access denied in the sandbox"
       ],
       [
         "read_only",
         403,
-        "Emplacement en lecture seule"
+        "Read-only location"
       ],
       [
         "no_space",
         507,
-        "Espace disque de la sandbox épuisé"
+        "No disk space left in the sandbox"
       ],
       [
         "too_large",
         413,
-        "Contenu trop volumineux"
+        "Content too large"
       ],
       [
         "bad_path",
         400,
-        "Chemin invalide"
+        "Invalid path"
       ],
       [
         "name_too_long",
         400,
-        "Nom trop long"
+        "Name too long"
       ],
       [
         "invalid",
         400,
-        "Nom ou chemin invalide"
+        "Invalid name or path"
       ],
       [
         "loop",
         400,
-        "Trop de liens symboliques imbriqués"
+        "Too many nested symbolic links"
       ],
       [
         "bad_regex",
         400,
-        "Expression régulière invalide"
+        "Invalid regular expression"
       ],
       [
         "bad_request",
         400,
-        "Requête invalide"
+        "Invalid request"
       ],
       [
         "not_empty",
         409,
-        "Dossier non vide"
+        "Folder not empty"
       ],
       [
         "cross_device",
         409,
-        "Déplacement impossible entre deux volumes"
+        "Cannot move between two volumes"
       ],
       [
         "changed",
         412,
         {
           "code": "conflict",
-          "message": "Le fichier a changé sur le disque"
+          "message": "The file has changed on the disk"
         }
       ],
       [
         "agent_unavailable",
         503,
-        "Environnement sandbox arrêté — nouvelle tentative dans quelques instants."
+        "Sandbox environment stopped: try again in a few moments."
       ],
       [
         "container_down",
         503,
-        "Environnement sandbox arrêté — nouvelle tentative dans quelques instants."
+        "Sandbox environment stopped: try again in a few moments."
       ],
       [
         "transport",
         503,
-        "Environnement sandbox arrêté — nouvelle tentative dans quelques instants."
+        "Sandbox environment stopped: try again in a few moments."
       ],
       [
         "bad_response",
         502,
-        "Libellé : réponse invalide de l'environnement sandbox"
+        "Label: invalid response from the sandbox environment"
       ],
       [
         "timeout",
         504,
-        "Libellé : délai dépassé"
+        "Label: timed out"
       ],
       [
         "quoi",
         500,
-        "Libellé : quoi"
+        "Label: quoi"
       ],
       [
         "internal",
         500,
-        "Libellé : internal"
+        "Label: internal"
       ]
     ],
     "validate_rel_path": [
@@ -4636,28 +4636,28 @@
         "",
         {
           "statut": 400,
-          "detail": "Chemin requis"
+          "detail": "Path required"
         }
       ],
       [
         " ",
         {
           "statut": 400,
-          "detail": "Chemin requis"
+          "detail": "Path required"
         }
       ],
       [
         "/work",
         {
           "statut": 400,
-          "detail": "Chemin requis"
+          "detail": "Path required"
         }
       ],
       [
         " /work/ ",
         {
           "statut": 400,
-          "detail": "Chemin requis"
+          "detail": "Path required"
         }
       ],
       [
@@ -4682,42 +4682,42 @@
         "/etc",
         {
           "statut": 400,
-          "detail": "Chemin absolu refusé — utiliser un chemin relatif"
+          "detail": "Absolute path refused: use a relative path"
         }
       ],
       [
         "\\x",
         {
           "statut": 400,
-          "detail": "Chemin absolu refusé — utiliser un chemin relatif"
+          "detail": "Absolute path refused: use a relative path"
         }
       ],
       [
         "a/../b",
         {
           "statut": 403,
-          "detail": "Chemin avec '..' refusé"
+          "detail": "Path with '..' refused"
         }
       ],
       [
         "a\\..\\b",
         {
           "statut": 403,
-          "detail": "Chemin avec '..' refusé"
+          "detail": "Path with '..' refused"
         }
       ],
       [
         "..",
         {
           "statut": 403,
-          "detail": "Chemin avec '..' refusé"
+          "detail": "Path with '..' refused"
         }
       ],
       [
         "work/..",
         {
           "statut": 403,
-          "detail": "Chemin avec '..' refusé"
+          "detail": "Path with '..' refused"
         }
       ],
       [

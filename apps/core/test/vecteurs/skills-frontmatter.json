@@ -895,7 +895,7 @@
       },
       "corps": "body\n",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)"
+        "name must be the same as the folder's name (\"dossier\")"
       ]
     },
     {
@@ -905,8 +905,8 @@
       },
       "corps": "body",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -916,8 +916,8 @@
       },
       "corps": "body",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -925,7 +925,7 @@
       "frontmatter": {},
       "corps": "  ---\nname: x\n---\nbody",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -933,7 +933,7 @@
       "frontmatter": {},
       "corps": "no frontmatter\n---\nname: x\n---\n",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -941,7 +941,7 @@
       "frontmatter": {},
       "corps": "---\nname: x\n",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -951,8 +951,8 @@
       },
       "corps": "",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -960,7 +960,7 @@
       "frontmatter": {},
       "corps": "---",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -968,7 +968,7 @@
       "frontmatter": {},
       "corps": "------\nname: x\n---\nbody",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -978,8 +978,8 @@
       },
       "corps": "body",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -989,8 +989,8 @@
       },
       "corps": "body\r\n",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1000,8 +1000,8 @@
       },
       "corps": "body",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1009,7 +1009,7 @@
       "frontmatter": {},
       "corps": "---\u0085name: x\n---\nbody",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1017,7 +1017,7 @@
       "frontmatter": {},
       "corps": "---\u2028name: x\n---\nbody",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1027,8 +1027,8 @@
       },
       "corps": "body\n---\nmore: y\n---\nend",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1038,8 +1038,8 @@
       },
       "corps": "body",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1047,7 +1047,7 @@
       "frontmatter": {},
       "corps": "\ufeff---\nname: x\n---\nbody",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1055,7 +1055,7 @@
       "frontmatter": {},
       "corps": "\u00a0---\nname: x\n---\nbody",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1065,8 +1065,8 @@
       },
       "corps": "---\nbody",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1076,7 +1076,7 @@
       },
       "corps": "body",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1084,7 +1084,7 @@
       "frontmatter": {},
       "corps": "body",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1097,7 +1097,7 @@
       },
       "corps": "body\n",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1107,8 +1107,8 @@
       },
       "corps": "  indented body",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1124,9 +1124,9 @@
       },
       "corps": "B",
       "validation": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1136,8 +1136,8 @@
       },
       "corps": "body",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1147,8 +1147,8 @@
       },
       "corps": "body",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1158,8 +1158,8 @@
       },
       "corps": "body",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1169,8 +1169,8 @@
       },
       "corps": "\u0085body",
       "validation": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab dossier \u00bb)",
-        "description : requise (non vide)"
+        "name must be the same as the folder's name (\"dossier\")",
+        "description: required (not empty)"
       ]
     },
     {
@@ -1178,7 +1178,7 @@
       "frontmatter": {},
       "corps": "",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1186,7 +1186,7 @@
       "frontmatter": {},
       "corps": "\n",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1196,7 +1196,7 @@
       },
       "corps": "",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1204,7 +1204,7 @@
       "frontmatter": {},
       "corps": "x\n---\nname: x\n---\nbody",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1212,7 +1212,7 @@
       "frontmatter": {},
       "corps": "body",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -1220,7 +1220,7 @@
       "frontmatter": {},
       "corps": "",
       "validation": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     }
   ],
@@ -1239,198 +1239,198 @@
       "nom": "pdf-processing",
       "dossier": "autre",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "pdf-processing",
       "dossier": "",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "PDF",
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "PDF",
       "dossier": "PDF",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "PDF",
       "dossier": "autre",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "PDF",
       "dossier": "",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "pdf--x",
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "pdf--x",
       "dossier": "pdf--x",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "pdf--x",
       "dossier": "autre",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "pdf--x",
       "dossier": "",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "-pdf",
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "-pdf",
       "dossier": "-pdf",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "-pdf",
       "dossier": "autre",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "-pdf",
       "dossier": "",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "pdf-",
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "pdf-",
       "dossier": "pdf-",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "pdf-",
       "dossier": "autre",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "pdf-",
       "dossier": "",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "claude-x",
       "dossier": null,
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)"
+        "name: reserved word not allowed (anthropic / claude)"
       ]
     },
     {
       "nom": "claude-x",
       "dossier": "claude-x",
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)"
+        "name: reserved word not allowed (anthropic / claude)"
       ]
     },
     {
       "nom": "claude-x",
       "dossier": "autre",
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: reserved word not allowed (anthropic / claude)",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "claude-x",
       "dossier": "",
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: reserved word not allowed (anthropic / claude)",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "my-ANTHROPIC",
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name: reserved word not allowed (anthropic / claude)"
       ]
     },
     {
       "nom": "my-ANTHROPIC",
       "dossier": "my-ANTHROPIC",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name: reserved word not allowed (anthropic / claude)"
       ]
     },
     {
       "nom": "my-ANTHROPIC",
       "dossier": "autre",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name: reserved word not allowed (anthropic / claude)",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "my-ANTHROPIC",
       "dossier": "",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name: reserved word not allowed (anthropic / claude)",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
@@ -1447,98 +1447,98 @@
       "nom": "foo",
       "dossier": "autre",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "foo",
       "dossier": "",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "",
       "dossier": null,
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": "",
       "dossier": "",
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": "",
       "dossier": "autre",
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": "",
       "dossier": "",
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": "   ",
       "dossier": null,
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": "   ",
       "dossier": "   ",
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": "   ",
       "dossier": "autre",
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": "   ",
       "dossier": "",
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": null,
       "dossier": null,
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": null,
       "dossier": null,
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": null,
       "dossier": "autre",
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
       "nom": null,
       "dossier": "",
       "erreurs": [
-        "name : requis"
+        "name: required"
       ]
     },
     {
@@ -1555,210 +1555,210 @@
       "nom": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "dossier": "autre",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "dossier": "",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "dossier": null,
       "erreurs": [
-        "name : 65 > 64 caract\u00e8res"
+        "name: 65 > 64 characters"
       ]
     },
     {
       "nom": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "dossier": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "erreurs": [
-        "name : 65 > 64 caract\u00e8res"
+        "name: 65 > 64 characters"
       ]
     },
     {
       "nom": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "dossier": "autre",
       "erreurs": [
-        "name : 65 > 64 caract\u00e8res",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: 65 > 64 characters",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "dossier": "",
       "erreurs": [
-        "name : 65 > 64 caract\u00e8res",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: 65 > 64 characters",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "dossier": null,
       "erreurs": [
-        "name : 66 > 64 caract\u00e8res",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: 66 > 64 characters",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "dossier": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "erreurs": [
-        "name : 66 > 64 caract\u00e8res",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: 66 > 64 characters",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "dossier": "autre",
       "erreurs": [
-        "name : 66 > 64 caract\u00e8res",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: 66 > 64 characters",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "dossier": "",
       "erreurs": [
-        "name : 66 > 64 caract\u00e8res",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: 66 > 64 characters",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
       "dossier": null,
       "erreurs": [
-        "name : 65 > 64 caract\u00e8res",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: 65 > 64 characters",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
       "dossier": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
       "erreurs": [
-        "name : 65 > 64 caract\u00e8res",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: 65 > 64 characters",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
       "dossier": "autre",
       "erreurs": [
-        "name : 65 > 64 caract\u00e8res",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: 65 > 64 characters",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
       "dossier": "",
       "erreurs": [
-        "name : 65 > 64 caract\u00e8res",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: 65 > 64 characters",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "<tag>",
       "dossier": null,
       "erreurs": [
-        "name : pas de chevrons/tags XML",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: no angle brackets/XML tags",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "<tag>",
       "dossier": "<tag>",
       "erreurs": [
-        "name : pas de chevrons/tags XML",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: no angle brackets/XML tags",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "<tag>",
       "dossier": "autre",
       "erreurs": [
-        "name : pas de chevrons/tags XML",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: no angle brackets/XML tags",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "<tag>",
       "dossier": "",
       "erreurs": [
-        "name : pas de chevrons/tags XML",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: no angle brackets/XML tags",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "a<b",
       "dossier": null,
       "erreurs": [
-        "name : pas de chevrons/tags XML",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: no angle brackets/XML tags",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "a<b",
       "dossier": "a<b",
       "erreurs": [
-        "name : pas de chevrons/tags XML",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: no angle brackets/XML tags",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "a<b",
       "dossier": "autre",
       "erreurs": [
-        "name : pas de chevrons/tags XML",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: no angle brackets/XML tags",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "a<b",
       "dossier": "",
       "erreurs": [
-        "name : pas de chevrons/tags XML",
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: no angle brackets/XML tags",
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "name with spaces",
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "name with spaces",
       "dossier": "name with spaces",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "name with spaces",
       "dossier": "autre",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "name with spaces",
       "dossier": "",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
@@ -1770,21 +1770,21 @@
       "nom": " trimmed ",
       "dossier": " trimmed ",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab  trimmed  \u00bb)"
+        "name must be the same as the folder's name (\" trimmed \")"
       ]
     },
     {
       "nom": " trimmed ",
       "dossier": "autre",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": " trimmed ",
       "dossier": "",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
@@ -1801,14 +1801,14 @@
       "nom": "x1-2-3",
       "dossier": "autre",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "x1-2-3",
       "dossier": "",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
@@ -1825,164 +1825,164 @@
       "nom": "1",
       "dossier": "autre",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "1",
       "dossier": "",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "-",
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "-",
       "dossier": "-",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "-",
       "dossier": "autre",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "-",
       "dossier": "",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "a_b",
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "a_b",
       "dossier": "a_b",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "a_b",
       "dossier": "autre",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "a_b",
       "dossier": "",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "claudette",
       "dossier": null,
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)"
+        "name: reserved word not allowed (anthropic / claude)"
       ]
     },
     {
       "nom": "claudette",
       "dossier": "claudette",
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)"
+        "name: reserved word not allowed (anthropic / claude)"
       ]
     },
     {
       "nom": "claudette",
       "dossier": "autre",
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: reserved word not allowed (anthropic / claude)",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "claudette",
       "dossier": "",
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: reserved word not allowed (anthropic / claude)",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "\uff23\uff2c\uff21\uff35\uff24\uff25",
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "\uff23\uff2c\uff21\uff35\uff24\uff25",
       "dossier": "\uff23\uff2c\uff21\uff35\uff24\uff25",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
       "nom": "\uff23\uff2c\uff21\uff35\uff24\uff25",
       "dossier": "autre",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "\uff23\uff2c\uff21\uff35\uff24\uff25",
       "dossier": "",
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
       "nom": "anthropicx",
       "dossier": null,
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)"
+        "name: reserved word not allowed (anthropic / claude)"
       ]
     },
     {
       "nom": "anthropicx",
       "dossier": "anthropicx",
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)"
+        "name: reserved word not allowed (anthropic / claude)"
       ]
     },
     {
       "nom": "anthropicx",
       "dossier": "autre",
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)",
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name: reserved word not allowed (anthropic / claude)",
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "anthropicx",
       "dossier": "",
       "erreurs": [
-        "name : mot r\u00e9serv\u00e9 interdit (anthropic / claude)",
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name: reserved word not allowed (anthropic / claude)",
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
@@ -1994,21 +1994,21 @@
       "nom": "a\n",
       "dossier": "a\n",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab a\n \u00bb)"
+        "name must be the same as the folder's name (\"a\n\")"
       ]
     },
     {
       "nom": "a\n",
       "dossier": "autre",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "a\n",
       "dossier": "",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name must be the same as the folder's name (\"\")"
       ]
     },
     {
@@ -2020,21 +2020,21 @@
       "nom": "pdf\u00a0",
       "dossier": "pdf\u00a0",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab pdf\u00a0 \u00bb)"
+        "name must be the same as the folder's name (\"pdf\u00a0\")"
       ]
     },
     {
       "nom": "pdf\u00a0",
       "dossier": "autre",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
+        "name must be the same as the folder's name (\"autre\")"
       ]
     },
     {
       "nom": "pdf\u00a0",
       "dossier": "",
       "erreurs": [
-        "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
+        "name must be the same as the folder's name (\"\")"
       ]
     }
   ],
@@ -2046,19 +2046,19 @@
     {
       "description": "",
       "erreurs": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
       "description": "   ",
       "erreurs": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
       "description": null,
       "erreurs": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -2068,37 +2068,37 @@
     {
       "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
       "erreurs": [
-        "description : 1025 > 1024 caract\u00e8res"
+        "description: 1025 > 1024 characters"
       ]
     },
     {
       "description": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "erreurs": [
-        "description : 2050 > 1024 caract\u00e8res"
+        "description: 2050 > 1024 characters"
       ]
     },
     {
       "description": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "erreurs": [
-        "description : 2048 > 1024 caract\u00e8res"
+        "description: 2048 > 1024 characters"
       ]
     },
     {
       "description": "<b>",
       "erreurs": [
-        "description : pas de chevrons/tags XML"
+        "description: no angle brackets/XML tags"
       ]
     },
     {
       "description": "a > b",
       "erreurs": [
-        "description : pas de chevrons/tags XML"
+        "description: no angle brackets/XML tags"
       ]
     },
     {
       "description": "  <  ",
       "erreurs": [
-        "description : pas de chevrons/tags XML"
+        "description: no angle brackets/XML tags"
       ]
     },
     {
@@ -2108,7 +2108,7 @@
     {
       "description": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
       "erreurs": [
-        "description : 1025 > 1024 caract\u00e8res"
+        "description: 1025 > 1024 characters"
       ]
     }
   ],
@@ -2117,15 +2117,15 @@
       "frontmatter": {},
       "dossier": null,
       "erreurs": [
-        "name : requis",
-        "description : requise (non vide)"
+        "name: required",
+        "description: required (not empty)"
       ]
     },
     {
       "frontmatter": {},
       "dossier": "dir-name",
       "erreurs": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -2163,7 +2163,7 @@
       },
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
@@ -2180,7 +2180,7 @@
       },
       "dossier": "dir-name",
       "erreurs": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {
@@ -2190,8 +2190,8 @@
       },
       "dossier": null,
       "erreurs": [
-        "name : requis",
-        "description : requise (non vide)"
+        "name: required",
+        "description: required (not empty)"
       ]
     },
     {
@@ -2201,7 +2201,7 @@
       },
       "dossier": "c",
       "erreurs": [
-        "compatibility : > 500 caract\u00e8res"
+        "compatibility: > 500 characters"
       ]
     },
     {
@@ -2336,7 +2336,7 @@
       },
       "dossier": "c",
       "erreurs": [
-        "compatibility : > 500 caract\u00e8res"
+        "compatibility: > 500 characters"
       ]
     },
     {
@@ -2346,7 +2346,7 @@
       },
       "dossier": "c",
       "erreurs": [
-        "compatibility : > 500 caract\u00e8res"
+        "compatibility: > 500 characters"
       ]
     },
     {
@@ -2364,7 +2364,7 @@
       },
       "dossier": "x",
       "erreurs": [
-        "description : pas de chevrons/tags XML"
+        "description: no angle brackets/XML tags"
       ]
     },
     {
@@ -2374,7 +2374,7 @@
       },
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
@@ -2388,7 +2388,7 @@
       },
       "dossier": null,
       "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+        "name: lowercase a-z, digits and '-' only, without a leading/trailing '-' nor consecutive '--'"
       ]
     },
     {
@@ -2398,7 +2398,7 @@
       },
       "dossier": "zero",
       "erreurs": [
-        "description : requise (non vide)"
+        "description: required (not empty)"
       ]
     },
     {

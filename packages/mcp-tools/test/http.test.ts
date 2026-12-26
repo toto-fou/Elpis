@@ -113,11 +113,11 @@ describe("portes avant le transport", () => {
     const r = await envoyer("POST", "/mcp/Inconnue/", J, INIT);
     expect([r.statut, r.texte, r.entetes.get("content-type")]).toEqual([
       404,
-      '{"error":"famille d\'outils inconnue : inconnue"}',
+      '{"error":"unknown tool family: inconnue"}',
       "application/json; charset=utf-8",
     ]);
     const o = await envoyer("POST", "/mcp/todo", { ...J, ...A, origin: "https://evil.example" }, INIT);
-    expect([o.statut, o.texte]).toEqual([403, '{"error":"origine non autorisée"}']);
+    expect([o.statut, o.texte]).toEqual([403, '{"error":"origin not allowed"}']);
     expect((await envoyer("POST", "/mcp/todo", { ...J, ...A, origin: "null" }, INIT)).statut).toBe(403);
     vi.stubEnv("LOCAL_MCP_ALLOWED_ORIGINS", "https://ok.example");
     try {

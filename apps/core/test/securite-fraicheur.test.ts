@@ -359,9 +359,9 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
       expect(await p.launchRun(r, { trigger: "webhook", context: "x" })).toBeNull();
       expect(await p.launchRun(r, { trigger: "chain" })).toBeNull();
       expect(await runs(id)).toEqual([
-        ["skipped", "compte à reconnecter"],
-        ["skipped", "compte à reconnecter"],
-        ["skipped", "compte à reconnecter"],
+        ["skipped", "account_recheck"],
+        ["skipped", "account_recheck"],
+        ["skipped", "account_recheck"],
       ]);
       expect(await notifications(uid)).toBe(1);
       expect(lancees).toEqual([]);
@@ -415,7 +415,7 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
             })
           ).json();
         expect(await livrer()).toMatchObject({ skipped: true });
-        expect(await runs(id)).toEqual([["skipped", "compte à reconnecter"]]);
+        expect(await runs(id)).toEqual([["skipped", "account_recheck"]]);
         expect(await notifications(uid)).toBe(1);
         await verifier(uid, Math.floor(Date.now() / 1000));
         expect(await livrer()).toHaveProperty("run_id");

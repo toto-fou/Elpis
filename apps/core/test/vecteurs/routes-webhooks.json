@@ -951,7 +951,7 @@
   "reponses": [
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 202,
@@ -1087,15 +1087,15 @@
     },
     {
       "statut": 202,
-      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"event \\\"issues\\\" hors filtre\"}"
+      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"event \\\"issues\\\" not in filter\"}"
     },
     {
       "statut": 202,
-      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"branche hors filtre\"}"
+      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"branch not in filter\"}"
     },
     {
       "statut": 202,
-      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"d\u00e9p\u00f4t hors filtre\"}"
+      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"repository not in filter\"}"
     },
     {
       "statut": 202,
@@ -1107,15 +1107,15 @@
     },
     {
       "statut": 202,
-      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"event \\\"\\\" hors filtre\"}"
+      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"event \\\"\\\" not in filter\"}"
     },
     {
       "statut": 202,
-      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"d\u00e9p\u00f4t hors filtre\"}"
+      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"repository not in filter\"}"
     },
     {
       "statut": 202,
-      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"d\u00e9p\u00f4t hors filtre\"}"
+      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"repository not in filter\"}"
     },
     {
       "statut": 202,
@@ -1127,7 +1127,7 @@
     },
     {
       "statut": 202,
-      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"event \\\"build\\\" hors filtre\"}"
+      "corps": "{\"ok\":true,\"filtered\":true,\"reason\":\"event \\\"build\\\" not in filter\"}"
     },
     {
       "statut": 202,
@@ -1163,19 +1163,19 @@
     },
     {
       "statut": 503,
-      "corps": "{\"ok\":false,\"error\":\"lancement temporairement impossible, retentez\"}"
+      "corps": "{\"ok\":false,\"error\":\"launch temporarily impossible, retry\"}"
     },
     {
       "statut": 503,
-      "corps": "{\"ok\":false,\"error\":\"lancement temporairement impossible, retentez\"}"
+      "corps": "{\"ok\":false,\"error\":\"launch temporarily impossible, retry\"}"
     },
     {
       "statut": 503,
-      "corps": "{\"ok\":false,\"error\":\"lancement temporairement impossible, retentez\"}"
+      "corps": "{\"ok\":false,\"error\":\"launch temporarily impossible, retry\"}"
     },
     {
       "statut": 413,
-      "corps": "{\"ok\":false,\"error\":\"payload trop volumineux\"}"
+      "corps": "{\"ok\":false,\"error\":\"payload too large\"}"
     },
     {
       "statut": 202,
@@ -1195,7 +1195,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 202,

@@ -33,11 +33,20 @@ describe("pseudo-language", () => {
 describe("server texts", () => {
   const texts = createServerTranslator(join(import.meta.dirname, "..", "locales"));
 
-  it("each language from its catalogue, the pseudo-language from English, English for an unknown code", () => {
+  it("each language from its catalogue, English for the pseudo-language and an unknown code", () => {
     expect(texts("fr")("boot:diagnostic.actions")).toBe("Actions à tenter :");
     expect(texts("en")("boot:diagnostic.actions")).toBe("Things to try:");
-    expect(texts("en-XA")("boot:diagnostic.actions")).toMatch(/^\[Ţĥíñĝš ţó ţŕý:~+\]$/u);
-    expect(texts("xx")("boot:diagnostic.actions")).toBe("Things to try:");
+    for (const code of ["en-XA", "xx"]) expect(texts(code)("boot:diagnostic.actions")).toBe("Things to try:");
+  });
+
+  it("a number with decimals takes the marks of the language, every digit kept; a whole number and a text stay as given", () => {
+    const written = (code: string, value: number | string): string =>
+      texts(code)("common:crop.percent", { value });
+    expect(written("fr", 12.345678)).toBe("12,345678 %");
+    expect(written("en", 12.345678)).toBe("12.345678%");
+    expect(written("fr", 1234.5)).toMatch(/^1\s234,5 %$/u);
+    expect(written("fr", 8443)).toBe("8443 %");
+    expect(written("fr", "0.4.18")).toBe("0.4.18 %");
   });
 
   it("a catalogue that does not parse stops the start", () => {

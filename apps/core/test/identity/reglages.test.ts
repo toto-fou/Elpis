@@ -92,7 +92,7 @@ describe("lecteur tolérant", () => {
     expect(r.providers).toEqual([]);
     expect(r.invalides).toEqual([{ id: "sso", label: "SSO", enabled: false }]);
     expect(refus(() => validerFournisseur({ ...oidcValide(), preset: "keycloak" }))).toBe(
-      "400 Champ « fournisseur.preset » : champ inconnu.",
+      '400 Field "provider.preset": unknown field.',
     );
   });
 
@@ -214,7 +214,9 @@ describe("validateur strict (une valeur fausse par champ sensible)", () => {
   });
 
   it("création : toujours éteint ; sixième fournisseur géré par la route, doublon d'id par la route", () => {
-    expect(refus(() => validerCreation({ ...oidcValide(), enabled: true }))).toMatch(/^400 .*éteint/u);
+    expect(refus(() => validerCreation({ ...oidcValide(), enabled: true }))).toMatch(
+      /^400 .*created disabled/u,
+    );
     expect(validerCreation({ ...oidcValide(), enabled: false }).enabled).toBe(false);
     expect(refus(() => validerCreation("x"))).toMatch(/^400 /u);
     expect(refus(() => validerCreation({ id: "a" }))).toMatch(/^400 .*type/u);
@@ -222,9 +224,9 @@ describe("validateur strict (une valeur fausse par champ sensible)", () => {
 
   it("modification : id, type et activation ne bougent pas ; objets imbriqués fusionnés", () => {
     const actuel = validerFournisseur(oidcValide());
-    expect(refus(() => validerModification({ id: "autre" }, actuel))).toMatch(/identifiant/u);
+    expect(refus(() => validerModification({ id: "autre" }, actuel))).toMatch(/id cannot be changed/u);
     expect(refus(() => validerModification({ type: "ldap" }, actuel))).toMatch(/type/u);
-    expect(refus(() => validerModification({ enabled: true }, actuel))).toMatch(/Activer/u);
+    expect(refus(() => validerModification({ enabled: true }, actuel))).toMatch(/Activation/u);
     const m = validerModification({ logout: { backchannel: true }, label: " Autre " }, actuel);
     expect(m.logout).toEqual({ rp_initiated: false, backchannel: true });
     expect(m.label).toBe("Autre");

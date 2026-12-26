@@ -15,6 +15,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { exportZip, importZip, saveFromEditor, setState } from "../src/appearance/ecritures";
+import { inLanguage, serverTexts } from "../src/language";
 import { listSkins, renderEditeur, skinDetail, viderCachesSkins } from "../src/appearance/skins";
 import { creerFamilleApparence } from "../src/appearance/routes";
 import { appTest } from "./aides";
@@ -82,10 +83,10 @@ describe("feuille d'éditeur d'un skin", () => {
       importZip(
         paquet({ "skin.json": JSON_SKIN, "editeur.css": ".a { background: url(https://x.test/a.png); }" }),
       ),
-    ).rejects.toThrow(/^editeur\.css : url\(\) refusée/);
+    ).rejects.toThrow(/^editeur\.css: url\(\) refused/);
     await expect(
       importZip(paquet({ "skin.json": JSON_SKIN, "editeur.css": '@import "https://x.test/a.css";' })),
-    ).rejects.toThrow(/^editeur\.css : @import interdit/);
+    ).rejects.toThrow(/^editeur\.css: @import not allowed/);
     expect(entree("brume")).toBeUndefined();
   });
 
@@ -123,12 +124,26 @@ describe("feuille d'éditeur d'un skin", () => {
     }
   });
 
+  it("the copy of a built-in skin is named and described in the language of who exports it", () => {
+    const manifest = (lang: string, id: string): unknown => {
+      const zf = new ArchiveZip(inLanguage(lang, () => exportZip(id)[1]));
+      const member = zf.membres.find((m) => m.nom.endsWith("/skin.json"));
+      return member && JSON.parse(zf.lire(member).toString("utf-8"));
+    };
+    expect(manifest("fr", "veilleuse")).toMatchObject({ label: "Veilleuse perso" });
+    expect(manifest("en", "veilleuse")).toMatchObject({ label: "Night light custom" });
+    expect(manifest("en", "alize")).toMatchObject({
+      label: "Alizé custom",
+      description: serverTexts("en")("content:skins.alize.desc"),
+    });
+  });
+
   it("console : création, mise à jour, corps sans le champ, retrait", async () => {
     const base = { id: "brume", label: "Brume", swatch: ["#111111", "#eeeeee", "#0088ff"], tokens: {} };
     await saveFromEditor({ ...base, editeur_css: FEUILLE });
     expect(renderEditeur("brume")).toContain(".elpis-skin-brume");
     await expect(saveFromEditor({ ...base, update: true, editeur_css: "@import 'x';" })).rejects.toThrow(
-      /^editeur\.css : /,
+      /^editeur\.css: /,
     );
     expect(renderEditeur("brume")).toContain(".elpis-skin-brume");
     await saveFromEditor({ ...base, update: true });
@@ -136,7 +151,9 @@ describe("feuille d'éditeur d'un skin", () => {
     await saveFromEditor({ ...base, update: true, editeur_css: "  " });
     expect(renderEditeur("brume")).toBeNull();
     expect(entree("brume")?.["editor_css_url"]).toBeUndefined();
-    await expect(saveFromEditor({ ...base, update: true, editeur_css: 3 })).rejects.toThrow("texte attendu");
+    await expect(saveFromEditor({ ...base, update: true, editeur_css: 3 })).rejects.toThrow(
+      "Editor CSS: text expected.",
+    );
   });
 });
 

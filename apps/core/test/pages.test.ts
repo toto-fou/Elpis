@@ -19,7 +19,7 @@ import {
   POLITIQUE_CSP,
 } from "../src/web/pages";
 import { empreinteFichier } from "../src/web/statiques";
-import { pageLanguage, serverTexts } from "../src/web/page-language";
+import { inLanguage, pageLanguage, serverTexts } from "../src/language";
 
 const vecteurs = JSON.parse(readFileSync(new URL("./vecteurs/pages.json", import.meta.url), "utf-8")) as {
   fichiers: Record<string, string>;
@@ -48,7 +48,7 @@ describe("vecteurs de l'assemblage", () => {
   for (const c of vecteurs.cas) {
     it(c.nom, () => {
       const lus: string[] = [];
-      expect(new PagesTemoin(frontend, "BUILD-42", serverTexts).assembler(c.page, lus)).toBe(c.sortie);
+      expect(new PagesTemoin(frontend, "BUILD-42").assembler(c.page, lus)).toBe(c.sortie);
       expect(lus.map((p) => relative(racine, p))).toEqual(c.lus);
     });
   }
@@ -58,7 +58,7 @@ describe("rendu en cache", () => {
   it("relit la page quand elle change sur le disque, sinon sert le cache ; plus aucun @include assemblé", () => {
     const page = join(frontend, "index.html");
     writeFileSync(page, '<head><link href="static/css/x.css?v=1"></head><!-- @include includes/a.html -->');
-    const pages = new Pages(frontend, "B1", serverTexts);
+    const pages = new Pages(frontend, "B1");
     const premier = pages.rendre("index.html", "fr");
     expect(premier).toContain('x.css?v=B1"');
     expect(premier).toContain("<!-- @include includes/a.html -->");
@@ -71,7 +71,7 @@ describe("rendu en cache", () => {
   it("empreinte : stable, propre au fichier, celle que /static/ sert immuable, BUILD_ID si absent", () => {
     mkdirSync(join(frontend, "vendor"), { recursive: true });
     writeFileSync(join(frontend, "vendor/a.js"), "a");
-    const pages = new Pages(frontend, "B2", serverTexts);
+    const pages = new Pages(frontend, "B2");
     const fp = pages.empreinte("vendor/a.js");
     expect(fp).toMatch(/^[0-9a-f]{10}$/);
     expect(pages.empreinte("vendor/a.js")).toBe(fp);
@@ -84,7 +84,7 @@ describe("rendu en cache", () => {
     const feuille = join(frontend, "css/vive.css");
     writeFileSync(feuille, "a{}");
     writeFileSync(join(frontend, "vive.html"), '<head><link href="static/css/vive.css?v=1"></head>');
-    const pages = new Pages(frontend, "B5", serverTexts);
+    const pages = new Pages(frontend, "B5");
     const avant = pages.rendre("vive.html", "fr");
     expect(avant).toContain(`vive.css?v=${empreinteFichier(statSync(feuille))}"`);
     writeFileSync(feuille, "a{color:red}");
@@ -133,10 +133,10 @@ describe("entrées Vite (@entree)", () => {
       join(frontend, "entree.html"),
       '<head><!-- @entree main --><link rel="stylesheet" href="static/css/s.css?v=1"></head><!-- @entree ../x -->',
     );
-    const pages = new Pages(frontend, "B3", serverTexts);
+    const pages = new Pages(frontend, "B3");
     rmSync(join(frontend, "dist"), { recursive: true, force: true });
     const sans = pages.rendre("entree.html", "fr");
-    expect(sans).toContain("<!-- @entree: main absente du build -->");
+    expect(sans).toContain("<!-- @entree: main missing from the build -->");
     expect(sans).toContain('<!-- @entree: invalid name "../x" -->');
     expect(sans).not.toContain("static/dist/");
     expect(sans).not.toContain("<script");
@@ -152,9 +152,7 @@ describe("entrées Vite (@entree)", () => {
   });
 
   it("@habillage : le script autorisé par la CSP, tel quel, une fois par marqueur", () => {
-    const html = new Pages(frontend, "B5", serverTexts).assembler(
-      "<head><!-- @habillage --></head><body></body>",
-    );
+    const html = new Pages(frontend, "B5").assembler("<head><!-- @habillage --></head><body></body>");
     expect(html).toBe(`<head><script>${SCRIPT_HABILLAGE}</script></head><body></body>`);
     expect(SCRIPT_HABILLAGE).not.toMatch(/<\/script|`|\$\{/i);
   });
@@ -163,8 +161,8 @@ describe("entrées Vite (@entree)", () => {
     const chemin = join(frontend, MANIFESTE_WEB);
     mkdirSync(dirname(chemin), { recursive: true });
     writeFileSync(chemin, "{");
-    const html = new Pages(frontend, "B4", serverTexts).assembler("<head></head><!-- @entree main -->");
-    expect(html).toContain("<!-- @entree: main absente du build -->");
+    const html = new Pages(frontend, "B4").assembler("<head></head><!-- @entree main -->");
+    expect(html).toContain("<!-- @entree: main missing from the build -->");
   });
 });
 
@@ -221,18 +219,18 @@ describe("page language", () => {
   it("the browser's last language when the instance offers it, otherwise the instance's", () => {
     expect(pageLanguage(undefined)).toBe("fr");
     expect(pageLanguage("a=1; elpis_lang=fr")).toBe("fr");
-    // English is in progress: offered only with the preview on.
-    expect(pageLanguage("elpis_lang=en")).toBe("fr");
-    expect(pageLanguage("elpis_lang=xx")).toBe("fr");
+    expect(pageLanguage("elpis_lang=en")).toBe("en");
+    // The pseudo-language of the tests is never offered.
+    for (const other of ["en-XA", "xx"]) expect(pageLanguage(`elpis_lang=${other}`)).toBe("fr");
   });
 
   it("the page of an unconfigured console address is written in the page's language, its markup kept", () => {
-    const fr = adminSeparatedPage(serverTexts("fr"));
+    const fr = inLanguage("fr", adminSeparatedPage);
     expect(fr).toContain("<h2>Console d&#x27;administration</h2>");
     expect(fr).toContain(
       "<p>Configurez la variable d&#x27;environnement <code>ADMIN_PUBLIC_URL</code> (ex\u00a0: <code>http://votre-host:8002/admin</code>) pour activer la redirection automatique.</p>",
     );
-    const en = adminSeparatedPage(serverTexts("en"));
+    const en = inLanguage("en", adminSeparatedPage);
     expect(en).toContain("<h2>Admin console</h2>");
     expect(en).toContain(
       "Set the <code>ADMIN_PUBLIC_URL</code> environment variable (for example <code>http://your-host:8002/admin</code>)",
@@ -243,7 +241,7 @@ describe("page language", () => {
   it("one page per language, each kept until the page changes", () => {
     const dossier = mkdtempSync(join(tmpdir(), "elpis-pages-lang-"));
     writeFileSync(join(dossier, "l.html"), page);
-    const pages = new Pages(dossier, "B6", serverTexts);
+    const pages = new Pages(dossier, "B6");
     const fr = pages.rendre("l.html", "fr");
     expect(pages.rendre("l.html", "en")).toContain('lang="en"');
     expect(pages.rendre("l.html", "fr")).toBe(fr);

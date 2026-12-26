@@ -59,7 +59,7 @@ venv/bin/ruff check . && venv/bin/mypy         # lint and types (pyproject.toml)
 - A `swallow` that swallows an `ImportError`, `NameError` or `AttributeError` makes
   the test fail.
 - A test does not read the source to look for text in it: it checks a
-  behaviour (except the accepted static guards: Tailwind, transitions,
+  behavior (except the accepted static guards: Tailwind, transitions,
   Python boundary).
 - To substitute a dependency: patch the module that **reads** the name.
 - No Python test requires Docker (simulated) or a database server.
@@ -78,7 +78,7 @@ The rules for changing them and for adding a tool action are in
   and compare the output value for value (format: `tests/goldens/README.md`, in French).
 - Recordings of pure or deterministic functions
   (`packages/.../test/vecteurs/*.json`, `apps/core/test/vecteurs/*.json`): plain
-  JSON in the same form, replayed by the neighbouring test with `toEqual`.
+  JSON in the same form, replayed by the neighboring test with `toEqual`.
 - A file that changes is rewritten from the repository root (a test started from a
   sub-folder skips `vitest.config.mts` and its environment settings): the
   diff is read before it is kept. A reorganization of the code must change
@@ -99,8 +99,8 @@ The rules for changing them and for adding a tool action are in
   `PERF_PORT=8940 node tests/frontend/tailwind-verify.mjs`.
 - Invariants checked by named tests: main/admin separation
   (`apps/core/test/separation-processus.test.ts`), token authority
-  (`apps/core/test/context/tokens-autorite.test.ts`), cancellation outside
+  (`apps/core/test/context/token-counting.test.ts`), cancellation outside
   events (`apps/core/test/turn/annulation-hors-evenements.test.ts`), stream
   order (`apps/core/test/turn/goldens-flux-route.test.ts`,
-  `readme-flux.test.ts`), live settings (`packages/config/test/reglages-vifs.test.ts`),
-  `/work` never touched from the host (`vitest.garde-travail.mts`).
+  `readme-flux.test.ts`), live settings (`packages/config/test/live-settings.test.ts`),
+  `/work` never touched from the host (`vitest.work-guard.mts`).

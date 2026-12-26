@@ -258,12 +258,12 @@ describe("usage, timings and progress", () => {
 describe("error events", () => {
   it.each<[string, unknown, number, string]>([
     ["a status code", { code: 429, message: "lent" }, 429, "lent"],
-    ["a status code as digit text", { code: "503" }, 503, "erreur de flux"],
-    ["a code in other digits", { code: "٤٠٠" }, 500, "erreur de flux"],
+    ["a status code as digit text", { code: "503" }, 503, "stream error"],
+    ["a code in other digits", { code: "٤٠٠" }, 500, "stream error"],
     ["an error type", { type: "rate_limit_exceeded", message: "quota" }, 429, "quota"],
     ["a message that is not text", { message: { a: 1 } }, 500, '{"a":1}'],
     ["a text", "pas du json", 500, "pas du json"],
-    ["nothing", null, 500, "erreur de flux"],
+    ["nothing", null, 500, "stream error"],
   ])("%s", (_name, event, status, text) => {
     const e = readStreamError(event);
     expect([e.status, e.text]).toEqual([status, text]);

@@ -68,31 +68,31 @@
       },
       {
         "nom": "jeandupont",
-        "erreur": "username en collision de dossier avec le compte existant \u00ab jean dupont \u00bb (m\u00eame forme canonique)."
+        "erreur": "the username's folder collides with the existing account \"jean dupont\" (same canonical form)."
       },
       {
         "nom": "Jos",
-        "erreur": "username en collision de dossier avec le compte existant \u00ab Jos\u00e9 \u00bb (m\u00eame forme canonique)."
+        "erreur": "the username's folder collides with the existing account \"Jos\u00e9\" (same canonical form)."
       },
       {
         "nom": "jean dupont",
-        "erreur": "username invalide : seuls les caract\u00e8res A-Z a-z 0-9 _ - sont autoris\u00e9s (pas d'espace ni d'accent \u2014 ils cr\u00e9eraient une collision de dossier avec un autre compte)."
+        "erreur": "invalid username: only the characters A-Z a-z 0-9 _ - are allowed (no space nor accent, they would make the folder collide with another account's)."
       },
       {
         "nom": "",
-        "erreur": "username vide"
+        "erreur": "empty username"
       },
       {
         "nom": "  ",
-        "erreur": "username vide"
+        "erreur": "empty username"
       },
       {
         "nom": "a b",
-        "erreur": "username invalide : seuls les caract\u00e8res A-Z a-z 0-9 _ - sont autoris\u00e9s (pas d'espace ni d'accent \u2014 ils cr\u00e9eraient une collision de dossier avec un autre compte)."
+        "erreur": "invalid username: only the characters A-Z a-z 0-9 _ - are allowed (no space nor accent, they would make the folder collide with another account's)."
       },
       {
         "nom": "\u00e9",
-        "erreur": "username invalide : seuls les caract\u00e8res A-Z a-z 0-9 _ - sont autoris\u00e9s (pas d'espace ni d'accent \u2014 ils cr\u00e9eraient une collision de dossier avec un autre compte)."
+        "erreur": "invalid username: only the characters A-Z a-z 0-9 _ - are allowed (no space nor accent, they would make the folder collide with another account's)."
       },
       {
         "nom": "x-y_z",
@@ -108,11 +108,11 @@
       },
       {
         "nom": "a.b",
-        "erreur": "username invalide : seuls les caract\u00e8res A-Z a-z 0-9 _ - sont autoris\u00e9s (pas d'espace ni d'accent \u2014 ils cr\u00e9eraient une collision de dossier avec un autre compte)."
+        "erreur": "invalid username: only the characters A-Z a-z 0-9 _ - are allowed (no space nor accent, they would make the folder collide with another account's)."
       },
       {
         "nom": "a/b",
-        "erreur": "username invalide : seuls les caract\u00e8res A-Z a-z 0-9 _ - sont autoris\u00e9s (pas d'espace ni d'accent \u2014 ils cr\u00e9eraient une collision de dossier avec un autre compte)."
+        "erreur": "invalid username: only the characters A-Z a-z 0-9 _ - are allowed (no space nor accent, they would make the folder collide with another account's)."
       },
       {
         "nom": "A_1-",
@@ -120,7 +120,7 @@
       },
       {
         "nom": "\t",
-        "erreur": "username vide"
+        "erreur": "empty username"
       },
       {
         "nom": "jean-dupont",
@@ -132,7 +132,7 @@
       },
       {
         "nom": "\u0661",
-        "erreur": "username invalide : seuls les caract\u00e8res A-Z a-z 0-9 _ - sont autoris\u00e9s (pas d'espace ni d'accent \u2014 ils cr\u00e9eraient une collision de dossier avec un autre compte)."
+        "erreur": "invalid username: only the characters A-Z a-z 0-9 _ - are allowed (no space nor accent, they would make the folder collide with another account's)."
       },
       {
         "nom": "xyz",

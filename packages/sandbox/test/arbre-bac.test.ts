@@ -69,7 +69,7 @@ vi.mock("node:fs", async (importOriginal) => {
   };
 });
 
-const DEMARRAGE_IMPOSSIBLE = "La sandbox ne peut pas démarrer. Demandez à votre administrateur.";
+const DEMARRAGE_IMPOSSIBLE = "The sandbox cannot start. Ask your administrator.";
 let tmp = "";
 let nettoyer: () => void = () => undefined;
 let avertis: string[] = [];
@@ -138,8 +138,8 @@ describe("dossierAgentPret", () => {
     expect(espions.chmod).not.toHaveBeenCalled();
     expect(mode(d)).toBe(0o777);
     expect(avertis).toHaveLength(1);
-    expect(avertis[0]).toContain(`${d} en 0777 au lieu de 1707`);
-    expect(avertis[0]).toContain("relancez sudo ./elpis service install");
+    expect(avertis[0]).toContain(`${d} in 0777 instead of 1707`);
+    expect(avertis[0]).toContain("run sudo ./elpis service install again");
   });
 
   it("lien à la place du dossier : refus sobre, sa cible intacte, détail au journal", () => {
@@ -152,7 +152,7 @@ describe("dossierAgentPret", () => {
     expect(() => prepareAgentFolder(d)).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
     expect(espions.chmod).not.toHaveBeenCalled();
     expect(mode(cible)).toBe(0o700);
-    expect(avertis.at(-1)).toContain("relancez sudo ./elpis service install");
+    expect(avertis.at(-1)).toContain("run sudo ./elpis service install again");
   });
 
   it("UID des entrées changé : verrou, sockets et config git d'un autre compte retirés sans suivre de lien, le reste gardé", () => {
@@ -197,7 +197,7 @@ describe("exigerMontagesSurs", () => {
 
   const refuse = (): string => {
     expect(() => requireSafeMounts(path.join(P, "work"), S)).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
-    expect(avertis.at(-1)).toContain("relancez sudo ./elpis service install");
+    expect(avertis.at(-1)).toContain("run sudo ./elpis service install again");
     return avertis.at(-1) ?? "";
   };
 
@@ -213,14 +213,14 @@ describe("exigerMontagesSurs", () => {
       [P, 0o2757],
     ] as const) {
       chmodSync(d, m);
-      expect(refuse()).toContain("modifiable par un autre compte");
+      expect(refuse()).toContain("can be changed by another account");
       chmodSync(d, 0o2750);
     }
   });
 
   it("dossier du compte à un autre compte : refusé", () => {
     vi.spyOn(process, "geteuid").mockReturnValue((process.geteuid?.() ?? 0) + 1);
-    if (statSync(P).uid !== 0) expect(refuse()).toContain("modifiable par un autre compte");
+    if (statSync(P).uid !== 0) expect(refuse()).toContain("can be changed by another account");
   });
 
   it("lien à la place du dossier du compte, de /work, du dossier de l'agent ou du relais : refusé", () => {
@@ -230,7 +230,7 @@ describe("exigerMontagesSurs", () => {
       const garde = `${d}.garde`;
       renameSync(d, garde);
       symlinkSync(ailleurs, d);
-      expect(refuse()).toContain("lien ou entrée inattendue");
+      expect(refuse()).toContain("unexpected link or entry");
       unlinkSync(d);
       renameSync(garde, d);
     }
@@ -245,11 +245,11 @@ describe("exigerMontagesSurs", () => {
     const resolu = path.join(S, "bob", "work");
     requireSafeMounts(resolu, S, "bob");
     expect(() => requireSafeMounts(resolu, S, "carol")).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
-    expect(avertis.at(-1)).toContain("lien ou entrée inattendue");
+    expect(avertis.at(-1)).toContain("unexpected link or entry");
     unlinkSync(path.join(S, "carol"));
     mkdirSync(path.join(S, "carol"));
     expect(() => requireSafeMounts(resolu, S, "carol")).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
-    expect(avertis.at(-1)).toContain(`${S}/carol n'est pas ${S}/bob`);
+    expect(avertis.at(-1)).toContain(`${S}/carol is not ${S}/bob`);
   });
 
   it("/work hors de `<S>/<compte>/work` : refusé ; compte unique : aucun contrôle", () => {
@@ -257,7 +257,7 @@ describe("exigerMontagesSurs", () => {
     expect(() => requireSafeMounts(path.join(tmp, "autre", "work"), S)).toThrow(
       new ExecError(DEMARRAGE_IMPOSSIBLE),
     );
-    expect(avertis.at(-1)).toContain("hors de");
+    expect(avertis.at(-1)).toContain(" outside ");
     vi.unstubAllEnvs();
     symlinkSync(path.join(tmp, "ailleurs-absent"), path.join(S, "lien"));
     requireSafeMounts(path.join(S, "lien", "work"), S);
@@ -350,7 +350,7 @@ describe("conteneur d'un compte, un compte par service", () => {
     const { sb, cli } = bac(travail);
     await expect(sb.ensureRunningLocked(ARRETE)).rejects.toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
     expect([appels(cli, "start"), appels(cli, "run"), appels(cli, "rm")]).toEqual([[], [], []]);
-    expect(avertis.join("\n")).toContain("relancez sudo ./elpis service install");
+    expect(avertis.join("\n")).toContain("run sudo ./elpis service install again");
   });
 
   it("conteneur en marche monté ailleurs, arbre refusé : rien retiré, montage jamais tenu pour vérifié", async () => {
@@ -403,7 +403,7 @@ describe("conteneur d'un compte, un compte par service", () => {
     await sb.ensureRunning();
     expect(sb.deferredRecreation).not.toBe("");
     expect(cli.appels.filter((a) => a[0] === "exec" && a.includes("0:0"))).toEqual([]);
-    expect(avertis.join("\n")).toContain("étape root écartée");
+    expect(avertis.join("\n")).toContain("root step left out");
   });
 
   it("conteneur arrêté : verrou et sockets d'un autre UID retirés avant docker start", async () => {
@@ -525,7 +525,7 @@ describe("conteneur d'un compte, un compte par service", () => {
       if (args.includes("pkill")) etat.monte = path.join(S, "bob", "work");
       return avant?.(args) ?? null;
     };
-    await expect(sb.purge()).rejects.toThrow("/work ne monte pas");
+    await expect(sb.purge()).rejects.toThrow("/work does not mount");
     expect(cli.appels.some((a) => a.includes("find"))).toBe(false);
   });
 

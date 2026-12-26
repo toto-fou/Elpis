@@ -126,7 +126,7 @@ describe("contrôles du doctor", () => {
     const s = { sortie: (t: string) => void sortie.push(t), erreur: () => undefined };
     expect(fsLocal(["/srv/elpis/data"], s, "/dev/sda1 / ext4 rw 0 0\n")).toBe(0);
     expect(fsLocal(["/srv/elpis/data", "/srv/x"], s, "srv:/e /srv/elpis nfs4 rw 0 0\n")).toBe(1);
-    expect(sortie).toEqual(["disques locaux\n", "/srv/elpis/data sur nfs4\n"]);
+    expect(sortie).toEqual(["local disks\n", "/srv/elpis/data on nfs4\n"]);
   });
 
   it("dossiers de données : base, bacs, mémoire, skills, historique, exécution", () => {

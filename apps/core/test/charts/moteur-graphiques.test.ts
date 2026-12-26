@@ -2,6 +2,7 @@
 /** apps/core/test/charts/moteur-graphiques.test.ts — the 30 chart types, their refusals and the loop guard replayed from the recording; tooltips escaped. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { inLanguage } from "../../src/language";
 import { reinitialiserRefus, runChart } from "../../src/charts/moteur/index";
 import { expectRecorded, playChart, recording } from "./replay";
 import type { ChartCall, Row } from "./replay";
@@ -51,7 +52,8 @@ describe("the 30 chart types replayed from the recording", () => {
       ligne: `l${i}`,
       ...Object.fromEntries(colonnes.map((c, j) => [c, (i * j) % 17])),
     }));
-    const [res, option] = runChart({ type: "heatmap", data });
+    // As in a turn, which sets its language: outside one, each text would read config.json again.
+    const [res, option] = inLanguage("fr", () => runChart({ type: "heatmap", data }));
     expect(res["ok"]).toBe(true);
     expect((option?.["series"] as { data: unknown[] }[])[0]?.data).toHaveLength(200_000);
   });
@@ -89,7 +91,7 @@ describe("Gantt tooltips escaped (XSS fix)", () => {
     expect(formatters).toHaveLength(hostiles.length);
     for (const f of formatters) expect(f.replaceAll("<br/>", "")).not.toMatch(/[<>"']/);
     expect(formatters[0]).toBe("&lt;img src=x onerror=alert(1)&gt;<br/>5 janv. → 16 janv. (12 j)");
-    expect(formatters[2]).toBe("a&amp;b &quot;c&quot; &#39;d&#39; {b}<br/>5 mars → 16 mars (12 j)");
+    expect(formatters[2]).toBe("a&amp;b &quot;c&quot; &#x27;d&#x27; {b}<br/>5 mars → 16 mars (12 j)");
     const recorded = (V["graphiques"] as Row[]).find((e) => e.name === "gantt balises dans le nom");
     expect(JSON.stringify(recorded?.output)).toContain("&lt;img src=x onerror=alert(1)&gt;<br/>5 janv.");
   });

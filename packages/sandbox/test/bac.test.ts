@@ -265,7 +265,7 @@ describe("verrou de cycle de vie par compte", () => {
       const vu = await sousVerrouDeCycle(9, async () => existsSync(chemin));
       expect(vu).toBe(true);
       expect(performance.now() - t0).toBeGreaterThanOrEqual(290);
-      expect(avertis.join("\n")).toContain("verrou de cycle de vie inter-process non obtenu (user_id=9)");
+      expect(avertis.join("\n")).toContain("inter-process lifecycle lock not obtained (user_id=9)");
     } finally {
       reglagesCycle.delaiMs = delai;
       await autre.rendre();
@@ -502,7 +502,7 @@ describe("chargeur d'image (_image_loader.py)", () => {
   it("déjà présente : loaded sans docker load", async () => {
     fauxDocker({ charge: true });
     const s = await ensureImageLoaded("elpis/sandbox:9");
-    expect([s.status, s.progress_msg]).toEqual(["loaded", "Image déjà présente"]);
+    expect([s.status, s.progress_msg]).toEqual(["loaded", "Image already present"]);
     expect(await ensureImageLoaded("elpis/sandbox:9")).toBe(s);
   });
 
@@ -516,7 +516,7 @@ describe("chargeur d'image (_image_loader.py)", () => {
       status: "not_found",
       image: "elpis/sandbox:9",
       archive_path: null,
-      progress_msg: "Archive introuvable",
+      progress_msg: "Archive not found",
       error: s.error,
     });
   });
@@ -527,14 +527,10 @@ describe("chargeur d'image (_image_loader.py)", () => {
     writeFileSync(archive, Buffer.alloc(3 * 1024 * 1024));
     vi.stubEnv("ELPIS_SANDBOX_IMAGE_TAR", archive);
     const [a, b] = await Promise.all([ensureImageLoaded("img:1"), ensureImageLoaded("img:1")]);
-    expect([a.status, b.status, a.progress_msg]).toEqual([
-      "loading",
-      "loading",
-      "Chargement de l'image (3 MB)…",
-    ]);
+    expect([a.status, b.status, a.progress_msg]).toEqual(["loading", "loading", "Loading the image (3 MB)…"]);
     expect(Object.keys(imageStateDict(getImageLoadState()))).toContain("elapsed_s");
     const fin = await ensureImageLoaded("img:1", { blocking: true });
-    expect([fin.status, fin.progress_msg]).toEqual(["loaded", "Image chargée"]);
+    expect([fin.status, fin.progress_msg]).toEqual(["loaded", "Image loaded"]);
     expect(typeof imageStateDict(fin)["duration_s"]).toBe("number");
     const loads = readFileSync(path.join(tmp, "appels.log"), "utf-8")
       .split("\n")
@@ -548,7 +544,7 @@ describe("chargeur d'image (_image_loader.py)", () => {
     writeFileSync(archive, "x");
     vi.stubEnv("ELPIS_SANDBOX_IMAGE_TAR", archive);
     const s = await ensureImageLoaded("img:2", { blocking: true });
-    expect([s.status, s.error]).toEqual(["error", "docker load échec : erreur de chargement"]);
+    expect([s.status, s.error]).toEqual(["error", "docker load failed: erreur de chargement"]);
     const perime = loadSettings.staleS;
     loadSettings.staleS = -1;
     try {

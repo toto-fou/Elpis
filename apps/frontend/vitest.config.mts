@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/vitest.config.mts — projet Vitest « web » : modules et SFC du frontend sous happy-dom (Q11). */
+/** apps/frontend/vitest.config.mts — Vitest project "web": modules and components of the interface under happy-dom. */
 import { defineProject, mergeConfig } from "vitest/config";
 
 import vite from "./vite.config.mts";
@@ -13,7 +13,7 @@ export default mergeConfig(
       include: ["test/**/*.test.ts"],
       environment: "happy-dom",
       setupFiles: ["test/preparation-dom.ts"],
-      // Aucun serveur sous les tests : une iframe (aperçu du chat, de l'éditeur) ne charge pas sa page.
+      // No server under the tests: an iframe (preview of the chat, of the editor) does not load its page.
       environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
     },
   }),

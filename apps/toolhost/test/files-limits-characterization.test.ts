@@ -13,19 +13,19 @@ const SMILE = "\u{1F600}";
 // prettier-ignore
 const ROWS: [route: string, body: Record<string, unknown>, outcome: number | string][] = [
   ["grep", { query: "a".repeat(1000) }, 200],
-  ["grep", { query: "a".repeat(1001) }, "Query trop longue (max 1000 caractères)"],
+  ["grep", { query: "a".repeat(1001) }, "Query too long (max 1000 characters)"],
   // behaviour change: limits count UTF-16 units (a character beyond U+FFFF counts 2)
-  ["grep", { query: SMILE.repeat(600) }, "Query trop longue (max 1000 caractères)"],
+  ["grep", { query: SMILE.repeat(600) }, "Query too long (max 1000 characters)"],
   ["grep", { query: SMILE.repeat(500) }, 200],
-  ["grep", { query: SMILE.repeat(1001) }, "Query trop longue (max 1000 caractères)"],
+  ["grep", { query: SMILE.repeat(1001) }, "Query too long (max 1000 characters)"],
   ["grep", { query: "a", glob: "a".repeat(200) }, 200],
-  ["grep", { query: "a", glob: "a".repeat(201) }, "glob invalide"],
-  ["grep", { query: "a", glob: SMILE.repeat(150) }, "glob invalide"],
-  ["replace", { query: SMILE.repeat(600), replacement: "x" }, "Query trop longue (max 1000 caractères)"],
-  ["replace", { query: "a".repeat(1001), replacement: "x" }, "Query trop longue (max 1000 caractères)"],
+  ["grep", { query: "a", glob: "a".repeat(201) }, "invalid glob"],
+  ["grep", { query: "a", glob: SMILE.repeat(150) }, "invalid glob"],
+  ["replace", { query: SMILE.repeat(600), replacement: "x" }, "Query too long (max 1000 characters)"],
+  ["replace", { query: "a".repeat(1001), replacement: "x" }, "Query too long (max 1000 characters)"],
   ["replace", { query: "a", replacement: "x".repeat(10000) }, 200],
-  ["replace", { query: "a", replacement: "x".repeat(10001) }, "Texte de remplacement trop long (10 000 caractères max)"],
-  ["replace", { query: "a", replacement: SMILE.repeat(6000) }, "Texte de remplacement trop long (10 000 caractères max)"],
+  ["replace", { query: "a", replacement: "x".repeat(10001) }, "Replacement text too long (10,000 characters max)"],
+  ["replace", { query: "a", replacement: SMILE.repeat(6000) }, "Replacement text too long (10,000 characters max)"],
 ];
 
 describe.skipIf(!PYTHON)("search and replace limits (sandbox agent without container)", () => {

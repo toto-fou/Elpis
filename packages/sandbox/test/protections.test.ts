@@ -305,8 +305,8 @@ describe("plagesRefusees", () => {
   it("hôte : la boucle (diffusion comprise), l'IPv6 et les diffusions IPv6 ne comptent pas ; aucune IPv4 : erreur", async () => {
     await expect(
       plagesRefusees(["host"], async () => machine(["127.0.0.1", "::1", "2001:db8::7"])),
-    ).rejects.toThrow("aucune adresse IPv4 de la machine relevée");
-    await expect(plagesRefusees(["host"], async () => machine([]))).rejects.toThrow("aucune adresse IPv4");
+    ).rejects.toThrow("no IPv4 address found for the machine");
+    await expect(plagesRefusees(["host"], async () => machine([]))).rejects.toThrow("no IPv4 address");
     const r = await plagesRefusees(["host"], async () =>
       machine(["10.0.0.5"], ["2001:db8::ffff", "10.0.0.255", "127.255.255.255"]),
     );
@@ -497,13 +497,13 @@ describe("docker run et conteneur d'un profil protégé", () => {
 
   it("création : machine illisible ou sans IPv4, refus sobre sans conteneur lancé", async () => {
     for (const mach of [
-      () => Promise.reject(new Error("/proc illisible : secret-interne")),
+      () => Promise.reject(new Error("/proc unreadable: secret-interne")),
       async () => machine(["127.0.0.1"]),
     ]) {
       const { sb, cli } = bacDe("garde", mach);
       const e = await sb.ensureRunning().catch((x: unknown) => x);
       expect(e).toBeInstanceOf(ExecError);
-      expect((e as Error).message).toBe("La sandbox ne peut pas démarrer. Demandez à votre administrateur.");
+      expect((e as Error).message).toBe("The sandbox cannot start. Ask your administrator.");
       expect(cli.appels.some((a) => a[0] === "run")).toBe(false);
     }
   });
@@ -546,7 +546,7 @@ describe("docker run et conteneur d'un profil protégé", () => {
   it("machine illisible : jamais à jour, un conteneur durci est recréé", async () => {
     const base = bacDe("garde");
     const plages = await plagesDe(base.sb, MACHINE_A);
-    const { sb } = bacDe("garde", () => Promise.reject(new Error("illisible")), reglesPour(base.sb, plages));
+    const { sb } = bacDe("garde", () => Promise.reject(new Error("unreadable")), reglesPour(base.sb, plages));
     const avertis: string[] = [];
     brancherJournal((d) => ({ ...journalStderr(d), warn: (...a: unknown[]) => avertis.push(a.join(" ")) }));
     try {

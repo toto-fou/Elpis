@@ -2,6 +2,7 @@
 """tests/deploy/test_installeur_moteurs_2026_10_19.py — installeur des moteurs locaux : quatre types (llama.cpp, vLLM, SGLang, générique), port par défaut du type, clé API écrite mais jamais affichée, refus 401, configuration ancienne intacte, conseils de lancement."""
 from __future__ import annotations
 
+import functools
 import importlib.util
 import json
 import os
@@ -110,7 +111,8 @@ def test_alias_et_types_identiques_au_core(conf):
 
 def test_drapeaux_conseilles_identiques_aux_profils_du_core(conf):
     src = (REPO / "apps/core/src/llm/profils.ts").read_text(encoding="utf-8")
-    sujets = {"réflexion": "reflexion", "outils": "outils", "jetons en cache": "jetonsEnCache", "métriques": "metriques"}
+    catalog = json.loads((REPO / "packages/i18n/locales/en/server.json").read_text(encoding="utf-8"))
+    sujets = {"reasoning": "reflexion", "tools": "outils", "cached tokens": "jetonsEnCache", "metrics": "metriques"}
     for moteur, libelle in (("llamacpp", "llama.cpp"), ("vllm", "vLLM"), ("sglang", "SGLang")):
         profil = src.split(f'libelle: "{libelle}"', 1)[1]
         assert int(re.search(r"portParDefaut: (\d+)", profil)[1]) == conf.LLM_PORTS[moteur], moteur
@@ -118,7 +120,8 @@ def test_drapeaux_conseilles_identiques_aux_profils_du_core(conf):
             continue
         drapeaux = re.search(r"drapeaux: \{(.*?)\n    \}", profil, re.S)[1]
         for sujet, opt, detail in conf.LAUNCH_FLAGS[moteur]:
-            ts = re.search(rf"{sujets[sujet]}:\s*\"([^\"]*)\"", drapeaux)[1]
+            key = re.search(rf"{sujets[sujet]}:\s*\"server:([^\"]*)\"", drapeaux)[1]
+            ts = functools.reduce(dict.__getitem__, key.split("."), catalog)
             assert re.findall(r"--[a-z][a-z-]+", opt + detail) == re.findall(r"--[a-z][a-z-]+", ts), (moteur, sujet)
         assert [s for s, _o, _d in conf.LAUNCH_FLAGS[moteur]] == list(sujets)
     assert conf.launch_advice("llamacpp") == conf.launch_advice("generic") == []
@@ -155,7 +158,7 @@ def test_configuration_ancienne_intacte(conf, monkeypatch, llama):
     # Même chemin que l'assistant : ses réponses, réappliquées telles quelles.
     st = {"engine": conf.canon_engine(llama.get("engine")), "llm_url": conf.llm_base(llama),
           "llm_api_key": llama.get("api_key", ""), "llm_model_final": "m", "https": "off", "listen": "local",
-          "admin_user": "admin"}
+          "admin_user": "admin", "language": "fr"}
     out = W.build_outputs(st, "configure", True)
     argv = out["configure"]["argv"]
     for k, v in out["configure"]["env"].items():
@@ -178,7 +181,7 @@ def test_cle_ecrite_jamais_affichee(conf, moteur, monkeypatch, capsys):
     assert llama["api_key"] == CLE and llama["model"] == "Qwen/Qwen3-8B" and llama["url"] == moteur
     assert f"Bearer {CLE}" in _Moteur.entetes, "sonde GET /v1/models avec la clé"
     sortie = capsys.readouterr()
-    assert CLE not in sortie.out + sortie.err and "clé API définie" in sortie.out
+    assert CLE not in sortie.out + sortie.err and "— API key set" in sortie.out
     conf.write_json(conf.CONFIG, cfg)
     assert stat.S_IMODE(conf.CONFIG.stat().st_mode) == 0o600
     assert json.loads(conf.CONFIG.read_text())["llama"]["api_key"] == CLE
@@ -192,18 +195,18 @@ def test_cle_ecrite_jamais_affichee(conf, moteur, monkeypatch, capsys):
 def test_cle_saisie_masquee_en_lignes(conf, monkeypatch):
     saisies = iter(["", "http://gpu:8000", "", ""])         # type, adresse, autre essai, modèle
     monkeypatch.setattr("builtins.input", lambda _q: next(saisies, ""))
-    monkeypatch.setattr(conf.getpass, "getpass", lambda q: CLE if "Clé API" in q else "")
+    monkeypatch.setattr(conf.getpass, "getpass", lambda q: CLE if "API key" in q else "")
     conf.list_models = lambda base, headers=None: ([], "Connection refused")
     cfg = {"llama": {"engine": "vllm"}}
     conf.step_llm(conf.Prompter(True), conf.build_parser().parse_args([]), cfg)
     assert cfg["llama"]["api_key"] == CLE
-    monkeypatch.setattr(conf.getpass, "getpass", lambda q: "-" if "inchangée" in q else "")
+    monkeypatch.setattr(conf.getpass, "getpass", lambda q: "-" if "unchanged" in q else "")
     saisies = iter([""] * 5)
     conf.step_llm(conf.Prompter(True), conf.build_parser().parse_args([]), cfg)
     assert cfg["llama"]["api_key"] == "", "« - » retire la clé"
 
 
-@pytest.mark.parametrize("cle,attendu", [("mauvaise", "clé refusée (HTTP 401)"), ("", "clé API demandée (HTTP 401)")])
+@pytest.mark.parametrize("cle,attendu", [("mauvaise", "API key rejected (HTTP 401)"), ("", "API key required (HTTP 401)")])
 def test_401_message_clair(conf, moteur, monkeypatch, capsys, cle, attendu):
     assert conf.list_models(moteur, conf.llm_headers(cle)) == ([], attendu)
     if cle:
@@ -223,22 +226,22 @@ def test_check_llm_cle_par_l_environnement(moteur, tmp_path):
     r = _configure("--check-llm", "--engine", "vllm", "--llm-url", moteur + "/v1/chat/completions",
                    env={"ELPIS_CFG_LLM_API_KEY": CLE})
     assert r.returncode == 0, r.stdout + r.stderr
-    assert r.stdout.strip() == f"vLLM sur {moteur} : 1 modèle(s) (Qwen/Qwen3-8B), clé API envoyée"
+    assert r.stdout.strip() == f"vLLM at {moteur}: 1 model(s) (Qwen/Qwen3-8B), API key sent"
     r = _configure("--check-llm", "--engine", "sglang", "--llm-url", moteur,
                    env={"ELPIS_CFG_LLM_API_KEY": "mauvaise-cle-91b2"})
-    assert r.returncode == 1 and "clé refusée (HTTP 401) — renseignez llama.api_key" in r.stdout
+    assert r.returncode == 1 and "API key rejected (HTTP 401) — set llama.api_key" in r.stdout
     assert "mauvaise-cle-91b2" not in r.stdout + r.stderr
     # Réponses de l'assistant : la clé arrive par leur bloc env, jamais par la ligne de commande.
     ans = tmp_path / "a.json"
     ans.write_text(json.dumps({"configure": {"argv": ["--yes", "--engine", "vllm", "--llm-url", moteur],
                                              "env": {"ELPIS_CFG_LLM_API_KEY": CLE}}}))
     r = _configure("--answers", str(ans), "--check-llm")
-    assert r.returncode == 0 and "clé API envoyée" in r.stdout and CLE not in r.stdout
+    assert r.returncode == 0 and "API key sent" in r.stdout and CLE not in r.stdout
 
 
 def test_check_llm_unreachable():
     r = _configure("--check-llm", "--engine", "vllm", "--llm-url", "http://127.0.0.1:1")
-    assert r.returncode == 1 and r.stdout.startswith("vLLM sur http://127.0.0.1:1 : ")
+    assert r.returncode == 1 and r.stdout.startswith("vLLM at http://127.0.0.1:1: ")
 
 
 def test_conseils_de_lancement(tmp_path):
@@ -343,7 +346,7 @@ def test_assistant_reprend_la_cle_sans_l_afficher(depot, tmp_path):
     wiz.page_i = wiz.pages.index(llm)
     ecran = "\n".join(wiz.frame(100, 40))
     resume = json.dumps(W.summary(st, ctx), ensure_ascii=False)
-    assert CLE not in ecran and CLE not in resume and "définie (masquée)" in resume
+    assert CLE not in ecran and CLE not in resume and "set (hidden)" in resume
     out = W.build_outputs(W.finalize(st), "configure", True)
     assert out["configure"]["env"]["ELPIS_CFG_LLM_API_KEY"] == CLE
     assert CLE not in json.dumps(out["configure"]["argv"]) and CLE not in json.dumps(out["install"])
@@ -363,15 +366,15 @@ def test_assistant_sonde_avec_la_cle_et_401(depot, moteur):
     st.update(engine="vllm", llm_url=moteur, llm_api_key="")
     W.probe_models("llm")(st, wiz)
     wiz.tasks["llm"].join(10)
-    assert note(st) == "✗ Clé API demandée (HTTP 401) : saisissez la valeur de --api-key du serveur."
+    assert note(st) == "✗ API key required (HTTP 401): enter the value of the server's --api-key."
     st["llm_api_key"] = "mauvaise"
     W.probe_models("llm")(st, wiz)
     wiz.tasks["llm"].join(10)
-    assert note(st).startswith("✗ Clé refusée (HTTP 401)")
+    assert note(st).startswith("✗ API key rejected (HTTP 401)")
     st["llm_api_key"] = CLE
     _champ(llm, "llm_api_key").on_commit(st, wiz)
     wiz.tasks["llm"].join(10)
-    assert note(st) == f"✓ {moteur} répond : 1 modèle(s)." and st["llm_model"] == "Qwen/Qwen3-8B"
+    assert note(st) == f"✓ {moteur} responds: 1 model." and st["llm_model"] == "Qwen/Qwen3-8B"
     assert _Moteur.entetes[-1] == f"Bearer {CLE}"
 
 
@@ -387,14 +390,14 @@ def test_assistant_cle_par_l_environnement_ou_l_option(depot, monkeypatch):
 
 def test_install_masque_les_secrets_et_rappelle_les_drapeaux():
     src = (REPO / "install.sh").read_text(encoding="utf-8")
-    fonction = re.search(r"^args_masques\(\) \{.*?^\}", src, re.S | re.M)[0]
-    r = subprocess.run(["bash", "-c", fonction + '\nargs_masques "$@"', "_", "--llm-url", "http://h:8000",
+    fonction = re.search(r"^masked_args\(\) \{.*?^\}", src, re.S | re.M)[0]
+    r = subprocess.run(["bash", "-c", fonction + '\nmasked_args "$@"', "_", "--llm-url", "http://h:8000",
                         "--llm-api-key", CLE, f"--cloud-api-key={CLE}", "--admin-password", CLE, "--yes"],
                        capture_output=True, text=True, check=True)
     assert r.stdout == ("--llm-url http://h:8000 --llm-api-key ******** --cloud-api-key=******** "
                         "--admin-password ******** --yes")
-    assert '$(args_masques "$@")' in src and "$*" not in src.split("# ── Journal", 1)[1].split("exec >", 1)[0]
-    assert re.search(r'^conseils="\$\(bash "\$ROOT/elpis" configure --conseils-moteur', src, re.M)
+    assert '$(masked_args "$@")' in src and "$*" not in src.split("# ── Log", 1)[1].split("exec >", 1)[0]
+    assert re.search(r'^advice="\$\(bash "\$ROOT/elpis" configure --conseils-moteur', src, re.M)
     r = subprocess.run(["bash", str(REPO / "install.sh"), "--dry-run", "--yes", "--", "--llm-api-key", CLE],
                        capture_output=True, text=True, timeout=60, cwd=str(REPO), stdin=subprocess.DEVNULL)
     assert CLE not in r.stdout + r.stderr and "./elpis configure --yes --llm-api-key ********" in r.stdout
@@ -411,7 +414,7 @@ def racine_doctor(tmp_path):
     for d in ("deploy/node", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "user_db/run", "logs"):
         (r / d).mkdir(parents=True)
     for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh",
-              "deploy/prerequis-apt.sh", "deploy/prerequis-apt.txt", "deploy/configure.py"):
+              "deploy/apt-prerequisites.sh", "deploy/apt-prerequisites.txt", "deploy/configure.py"):
         shutil.copy2(REPO / f, r / f)
     _executable(r / "venv/bin/python", FAUX_PY)
     (r / "config.json").write_text("{}", encoding="utf-8")
@@ -425,36 +428,36 @@ def test_doctor_serveur_llm_cle_et_conseils(racine_doctor, moteur):
     r, trace = _elpis(racine_doctor, "doctor", LLAMA_URL_TS=moteur + "/v1/chat/completions",
                       LLAMA_ENGINE_TS="vllm", LLAMA_API_KEY_TS=CLE)
     sortie = r.stdout + r.stderr
-    assert f"serveur LLM : vLLM sur {moteur} : 1 modèle(s) (Qwen/Qwen3-8B), clé API envoyée" in sortie, sortie
+    assert f"LLM server: vLLM at {moteur}: 1 model(s) (Qwen/Qwen3-8B), API key sent" in sortie, sortie
     assert "--enable-prompt-tokens-details" in r.stdout and "--reasoning-parser" in r.stdout and "--api-key" in r.stdout
-    assert "sonde du moteur par le core : main arrêté" in r.stdout
+    assert "Engine probe by the core: main is stopped" in r.stdout
     assert f"Bearer {CLE}" in _Moteur.entetes
     assert CLE not in sortie and not [ligne for ligne in trace if CLE in ligne], "clé affichée ou sur une ligne de commande"
 
 
 def test_doctor_cle_refusee(racine_doctor, moteur):
     r, _ = _elpis(racine_doctor, "doctor", LLAMA_URL_TS=moteur, LLAMA_ENGINE_TS="sglang", LLAMA_API_KEY_TS="mauvaise-cle-91b2")
-    assert (f"serveur LLM : NON (SGLang sur {moteur} : clé refusée (HTTP 401) — renseignez llama.api_key avec la "
-            "valeur de --api-key du serveur ; ./elpis configure)") in r.stderr, r.stderr
+    assert (f"LLM server: NO (SGLang at {moteur}: API key rejected (HTTP 401) — set llama.api_key to the "
+            "value of the server's --api-key; ./elpis configure)") in r.stderr, r.stderr
     assert "--enable-metrics" in r.stdout and "mauvaise-cle-91b2" not in r.stdout + r.stderr
 
 
 def test_doctor_llama_cpp_sans_conseils(racine_doctor, moteur):
     _Moteur.cle = ""
     r, _ = _elpis(racine_doctor, "doctor", LLAMA_URL_TS=moteur + "/v1/chat/completions")
-    assert f"serveur LLM : llama.cpp sur {moteur} : 1 modèle(s) (Qwen/Qwen3-8B)\n" in r.stdout
-    assert "drapeaux de lancement conseillés" not in r.stdout
+    assert f"LLM server: llama.cpp at {moteur}: 1 model(s) (Qwen/Qwen3-8B)\n" in r.stdout
+    assert "recommended launch flags" not in r.stdout
 
 
 def test_doctor_sonde_du_core_depuis_le_journal(racine_doctor):
     (racine_doctor / "logs/main.log").write_text("\n".join([
-        "2026-10-19T08:00:00.000Z INFO [llm] [moteur] vLLM injoignable sur http://gpu:8000",
-        "2026-10-19T08:00:00.001Z WARNING [llm] [moteur] vLLM ne répond pas sur http://gpu:8000/health : vérifiez llama.url",
+        "2026-10-19T08:00:00.000Z INFO [llm] [engine] vLLM unreachable at http://gpu:8000",
+        "2026-10-19T08:00:00.001Z WARNING [llm] [engine] vLLM does not answer at http://gpu:8000/health: check llama.url",
         "2026-10-19T09:00:00.000Z INFO [requete] GET /api/health 200",
-        "2026-10-19T09:00:01.000Z INFO [llm] [moteur] vLLM 0.31.0 sur http://gpu:8000, modèle Qwen/Qwen3-8B, contexte "
-        "8192 jetons, métriques oui, tokenisation exacte oui, concurrence gérée par le moteur",
-        "2026-10-19T09:05:00.000Z WARNING [llm] [moteur] vLLM (builtin) : jetons repris du cache non rapportés, "
-        "ajoutez --enable-prompt-tokens-details",
+        "2026-10-19T09:00:01.000Z INFO [llm] [engine] vLLM 0.31.0 at http://gpu:8000, model Qwen/Qwen3-8B, context "
+        "8192 tokens, metrics yes, exact tokenization yes, concurrency managed by the engine",
+        "2026-10-19T09:05:00.000Z WARNING [llm] [engine] vLLM (builtin): tokens read from the cache not reported, "
+        "add --enable-prompt-tokens-details",
     ]) + "\n", encoding="utf-8")
     vivant = subprocess.Popen(["sleep", "120"])
     try:
@@ -463,10 +466,10 @@ def test_doctor_sonde_du_core_depuis_le_journal(racine_doctor):
     finally:
         vivant.kill()
         vivant.wait()
-    assert ("sonde du moteur par le core (2026-10-19T09:00:01.000Z) : vLLM 0.31.0 sur http://gpu:8000, modèle "
-            "Qwen/Qwen3-8B, contexte 8192 jetons") in r.stdout, r.stdout
-    assert "vLLM (builtin) : jetons repris du cache non rapportés, ajoutez --enable-prompt-tokens-details" in r.stderr
-    assert "injoignable sur http://gpu:8000" not in r.stdout + r.stderr, "bloc du démarrage précédent écarté"
+    assert ("Engine probe by the core (2026-10-19T09:00:01.000Z): vLLM 0.31.0 at http://gpu:8000, model "
+            "Qwen/Qwen3-8B, context 8192 tokens") in r.stdout, r.stdout
+    assert "vLLM (builtin): tokens read from the cache not reported, add --enable-prompt-tokens-details" in r.stderr
+    assert "unreachable at http://gpu:8000" not in r.stdout + r.stderr, "bloc du démarrage précédent écarté"
     (racine_doctor / "logs/main.log").write_text("2026-10-19T09:00:00.000Z INFO [requete] GET /\n", encoding="utf-8")
     vivant = subprocess.Popen(["sleep", "120"])
     try:
@@ -475,7 +478,7 @@ def test_doctor_sonde_du_core_depuis_le_journal(racine_doctor):
     finally:
         vivant.kill()
         vivant.wait()
-    assert "sonde du moteur par le core : aucune ligne [moteur] dans le journal de main" in r.stdout
+    assert "Engine probe by the core: no [engine] line in the main log" in r.stdout
 
 
 def test_assistant_dans_un_terminal_vllm_et_cle(tmp_path):
@@ -483,7 +486,8 @@ def test_assistant_dans_un_terminal_vllm_et_cle(tmp_path):
     from tests.deploy.test_installeur_assistant_2026_09_27 import _assistant_vierge, _drive
     out = tmp_path / "a.json"
     cle = "zq9x7kw4"
-    keys = [b" ", b"\r", b"3", b"\r",         # navigateur décoché ; sandbox « Aucune »
+    keys = [b"\r",                            # Interface language (default)
+            b" ", b"\r", b"3", b"\r",         # navigateur décoché ; sandbox « Aucune »
             b"\r",                            # SQLite
             b"2", b"\r", b"\r",               # vLLM ; adresse proposée gardée
             cle.encode(), b"\r",              # clé du serveur

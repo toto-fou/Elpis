@@ -4,7 +4,7 @@ import { OfficePackage } from "@elpis/office";
 import { erreurAgent } from "@elpis/sandbox";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AGENT_OUTDATED } from "../../src/mcp/english";
+import { AGENT_OUTDATED } from "../../src/mcp/agent-errors";
 import { sha256 } from "../../src/mcp/fs/acces";
 import { Space } from "../../src/mcp/space";
 import { engine } from "../../src/office/engine/pool";

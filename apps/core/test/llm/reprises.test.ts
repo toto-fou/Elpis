@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { t } from "../../src/language";
 import { FauxServeur } from "./faux-serveur";
 import { moteurFrais, urlLlama } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
@@ -128,7 +129,9 @@ function sansCles<T extends object>(o: T, cles: string[]): Description {
 
 describe("enregistrements", () => {
   it("messages par famille", () => {
-    expect(m.reprises.KIND_MESSAGES).toEqual(V.messages_famille);
+    const kinds = Object.keys(V.messages_famille).filter((kind) => kind !== "unknown");
+    expect(Object.keys(m.reprises.KIND_TEXTS).sort()).toEqual(kinds.sort());
+    for (const kind of kinds) expect(t(m.reprises.KIND_TEXTS[kind]!)).toBe(V.messages_famille[kind]);
   });
 
   it("erreurs HTTP : fatale, chargement, famille, message, message du fournisseur, détail, corps", () => {

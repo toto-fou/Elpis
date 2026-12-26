@@ -89,7 +89,7 @@ describe.each(MOTEURS)("%s", (moteur) => {
         "CREATE TABLE ax_credentials (site TEXT PRIMARY KEY, username TEXT, password TEXT, last_ok REAL, use_count INTEGER)",
       );
       await t.base.run("INSERT INTO ax_credentials(site, username, password) VALUES ('s', 'u', 'p')");
-      await expect(initDb(t.base)).rejects.toThrow("ax_credentials sans owner");
+      await expect(initDb(t.base)).rejects.toThrow("ax_credentials without owner");
       expect(await t.base.get("SELECT COUNT(*) AS n FROM ax_credentials")).toEqual({ n: 1 });
     },
   );
@@ -162,11 +162,12 @@ describe("registre des migrations", () => {
       "0030_git_account_scope",
       "0031_remove_remote_code",
       "0032_connexion_entreprise",
+      "0033_untitled_chats",
     ]);
     expect(migrationRegistry(["0027_essai"]).at(-1)).toBe("0027_essai");
-    expect(() => migrationRegistry(["0001_avant"])).toThrow(/mal numérotée/u);
-    expect(() => migrationRegistry(["0028_b", "0027_a"])).toThrow(/mal numérotée/u);
-    expect(() => migrationRegistry(["0027_essai", "0027_essai"])).toThrow(/mal numérotée|double/u);
+    expect(() => migrationRegistry(["0001_avant"])).toThrow(/with a wrong number/u);
+    expect(() => migrationRegistry(["0028_b", "0027_a"])).toThrow(/with a wrong number/u);
+    expect(() => migrationRegistry(["0027_essai", "0027_essai"])).toThrow(/with a wrong number|duplicate/u);
   });
 });
 
@@ -210,7 +211,7 @@ describe("base Python réelle (SQLite, init_db() de la version Python)", () => {
 
   it("sans sa dernière migration : refusée avec la marche à suivre", async () => {
     await t.base.run("DELETE FROM schema_migrations WHERE name = ?", [python.migrations.at(-1) ?? ""]);
-    await expect(initDb(t.base)).rejects.toThrow(/version Python finale.*relancer Elpis/u);
+    await expect(initDb(t.base)).rejects.toThrow(/final Python version.*start Elpis/u);
   });
 });
 

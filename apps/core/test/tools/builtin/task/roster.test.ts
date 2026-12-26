@@ -12,9 +12,9 @@ import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 
 import type { Dict } from "@elpis/common";
 
-import { CustomAgentsError } from "../../../../src/erreur-bilingue";
 import { installerTokenHex } from "../../../../src/loop/ports";
 import type { AgentSpec } from "../../../../src/tools/builtin/task";
+import { CustomAgentsError } from "../../../../src/tools/builtin/task/roster";
 import {
   agentsRoster,
   buildDefinition,

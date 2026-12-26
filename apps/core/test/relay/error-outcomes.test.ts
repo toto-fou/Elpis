@@ -81,7 +81,7 @@ describe("a preview token whose signature is not in the canonical form", () => {
         method: "GET",
         url: `/api/sandbox/pv/${token.slice(0, -1)}${tail}/a.css`,
       });
-      expect([r.statusCode, r.body]).toEqual([403, '{"detail":"Aperçu expiré : rechargez-le"}']);
+      expect([r.statusCode, r.body]).toEqual([403, '{"detail":"Preview expired: reload it"}']);
     }
     expect(host.requetes).toHaveLength(0);
   });

@@ -20,8 +20,8 @@ export default defineConfig({
     maxWorkers: 2,
     // A missing snapshot file fails the test; only `-u` writes one (vitest 5 would otherwise write it silently outside CI).
     update: "none",
-    globalSetup: ["./vitest.mise-en-place.mts"],
-    setupFiles: ["./vitest.data-folders.mts", "./vitest.garde-travail.mts"],
+    globalSetup: ["./vitest.global-setup.mts"],
+    setupFiles: ["./vitest.data-folders.mts", "./vitest.work-guard.mts"],
     // Skill tests see only the skills they write: no shipped library unless a test points APP_SHIPPED_SKILLS_DIR at one.
     env: { APP_SHIPPED_SKILLS_DIR: path.join(import.meta.dirname, "apps/core/test/no-shipped-skills") },
     testTimeout: 20_000,

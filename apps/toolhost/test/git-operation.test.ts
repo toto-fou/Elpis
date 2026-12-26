@@ -763,7 +763,7 @@ describe.skipIf(!PYTHON)("restoring a commit", { timeout: 60_000 }, () => {
     chmodSync(path.join(p, name), mode);
     const r = await post("restore-commit", { hash: target, force: true });
     chmodSync(path.join(p, name), 0o700);
-    expect([r.status, String(r.body["detail"]).includes("restore cancelled")]).toEqual([500, true]);
+    expect([r.status, String(r.body["detail"]).includes("restore canceled")]).toEqual([500, true]);
     expect([head(), read("f.txt"), read("secret.txt")]).toEqual([last, "my work\n", "secret\n"]);
   });
 

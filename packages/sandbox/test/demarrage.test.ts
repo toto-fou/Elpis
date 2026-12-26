@@ -189,8 +189,8 @@ describe("demarrage.sh : ensemble de règles IPv4 (iptables-restore)", () => {
     expect(rc).toBe(0);
     expect(regles).toEqual([...ENTETE, ...dns("9.9.9.9"), "-A OUTPUT -d 10.0.0.5 -j ACCEPT", ...FIN]);
     for (const m of mauvaises) {
-      expect(err).toContain(`destination ignorée : ${m}`);
-      expect(err).toContain(`résolveur ignoré : ${m}`);
+      expect(err).toContain(`destination ignored: ${m}`);
+      expect(err).toContain(`resolver ignored: ${m}`);
     }
   });
 
@@ -211,7 +211,7 @@ describe("demarrage.sh : ensemble de règles IPv4 (iptables-restore)", () => {
     expect(destinations(regles)).toEqual([
       "-A OUTPUT -d 10.0.0.5 -p tcp -m multiport --dports 443,80 -j ACCEPT",
     ]);
-    for (const p of ["0", "70000", "443x", "-1", "123456"]) expect(err).toContain(`port ignoré : ${p}`);
+    for (const p of ["0", "70000", "443x", "-1", "123456"]) expect(err).toContain(`port ignored: ${p}`);
   });
 
   it("ports demandés mais aucun valide : aucune destination, les résolveurs restent", () => {
@@ -225,7 +225,7 @@ describe("demarrage.sh : ensemble de règles IPv4 (iptables-restore)", () => {
     expect(rc).toBe(0);
     expect(destinations(regles)).toEqual([]);
     expect(regles).toEqual([...ENTETE, ...dns("9.9.9.9"), ...FIN]);
-    expect(err).toContain("aucun port valide : aucune destination ouverte");
+    expect(err).toContain("no valid port: no destination opened");
   });
 
   it("sans mode explicite, une liste non vide vaut liste blanche", () => {
@@ -250,7 +250,7 @@ describe("demarrage.sh : IPv6", () => {
     const { rc, appels, err } = jouer(liste({ STUB_ECHEC: "ip6tables" }));
     expect(rc).toBe(65);
     expect(appels.some((a) => a.startsWith("setpriv") || a === "iptables-restore")).toBe(false);
-    expect(err).toContain("IPv6 non filtrable");
+    expect(err).toContain("IPv6 cannot be filtered");
   });
 
   it("ip6tables en échec, noyau sans IPv6 : règles IPv4 posées, aucun autre appel ip6tables, setpriv atteint", () => {
@@ -283,7 +283,7 @@ describe("demarrage.sh : sans filtre, mode inconnu, échecs", () => {
     const { rc, appels, err } = jouer({ ELPIS_NET_MODE: "autre", ELPIS_ALLOWLIST: "10.0.0.5" });
     expect(rc).toBe(64);
     expect(appels).toEqual([]);
-    expect(err).toContain("mode réseau inconnu : autre");
+    expect(err).toContain("unknown network mode: autre");
   });
 
   it("iptables -P OUTPUT DROP en échec : sortie non nulle, rien d'autre, setpriv jamais atteint", () => {
@@ -400,7 +400,7 @@ describe("demarrage.sh : mode blocklist (profil ouvert protégé)", () => {
       ...V6,
       SETPRIV,
     ]);
-    expect(err).toContain("protections appliquées");
+    expect(err).toContain("protections applied");
   });
 
   it("résolveurs : acceptés avant les refus ; la liste blanche et ses ports sont sans effet", () => {
@@ -429,7 +429,7 @@ describe("demarrage.sh : mode blocklist (profil ouvert protégé)", () => {
         appels.some((a) => a === "iptables-restore" || a.startsWith("setpriv")),
         mauvaise,
       ).toBe(false);
-      expect(err).toContain("plage refusée illisible");
+      expect(err).toContain("unreadable refused range");
     }
   });
 
@@ -445,7 +445,7 @@ describe("demarrage.sh : mode blocklist (profil ouvert protégé)", () => {
       const { rc, appels, err } = jouer(env);
       expect(rc).toBe(65);
       expect(appels.some((a) => a === "iptables-restore" || a.startsWith("setpriv"))).toBe(false);
-      expect(err).toContain("liste de refus vide");
+      expect(err).toContain("empty refusal list");
     }
   });
 

@@ -57,7 +57,7 @@ beforeEach(async () => {
       vues.push(o);
       await o.onEvent?.({ type: "tool_history_partial", tool_history: [] });
       await o.onEvent?.({ type: "prune_state", keys: ["c1|9|abc|abc"] });
-      throw new CancelledError("User cancelled");
+      throw new CancelledError("User canceled");
     },
   });
 });

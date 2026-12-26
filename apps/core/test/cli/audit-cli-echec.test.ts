@@ -39,7 +39,7 @@ describe("avecAuditCli", () => {
       { env: { ELPIS_AUDIT_DIR: dossier }, osUser: "tester" },
     );
     expect(code).toBe(0);
-    expect(ecrit.join("")).toContain("vault.key.rekeyed non écrite");
+    expect(ecrit.join("")).toContain("vault.key.rekeyed not written");
     expect(ecrit.join("")).not.toContain("disk full");
   });
 });

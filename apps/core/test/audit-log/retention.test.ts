@@ -236,7 +236,7 @@ describe("purgerJournalSecurite", () => {
     invalidateConfigCache();
     expect(await lus()).toMatchObject({
       statut: "error",
-      erreur: expect.stringContaining("illisible") as unknown,
+      erreur: expect.stringContaining("retention period unreadable in security.audit") as unknown,
     });
     writeFileSync(
       join(dossier, "config.json"),
@@ -343,7 +343,7 @@ describe("purgerJournalSecurite", () => {
     rmSync(ecrits, { recursive: true, force: true });
     writeFileSync(ecrits, "");
     const r = await purger();
-    expect(r).toMatchObject({ statut: "error", supprimes: 0, erreur: "audit.purge non écrit" });
+    expect(r).toMatchObject({ statut: "error", supprimes: 0, erreur: "audit.purge not written" });
     expect(presents()).toEqual([true, true]);
   });
 });

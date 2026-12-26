@@ -39,8 +39,8 @@ function rapport(fields: Partial<RapportMoteur> = {}): RapportMoteur {
     chargement: false,
     cle_api: true,
     adresses: [
-      { role: "santé", chemin: "/health", statut: 200, ok: true },
-      { role: "métriques", chemin: "/metrics", statut: 404, ok: false },
+      { role: "health", chemin: "/health", statut: 200, ok: true },
+      { role: "metrics", chemin: "/metrics", statut: 404, ok: false },
     ],
     charge: null,
     conseils: [

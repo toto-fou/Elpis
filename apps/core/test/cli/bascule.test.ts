@@ -177,7 +177,7 @@ describe("échecs pendant le transfert : la source reste intacte, la cible est v
       startJob("sqlite", { backend: "sqlite" } as Cible & Dict, { journal: journalMuet, recharger: () => 0 }),
     ).toEqual({
       ok: false,
-      error: "une bascule est déjà en cours",
+      error: "a switch is already running",
     });
     writeFileSync(cheminDrapeau(), JSON.stringify({ generation: 1, since: 0 }));
     expect(maintenanceActive()).toBe(true);
@@ -187,7 +187,7 @@ describe("échecs pendant le transfert : la source reste intacte, la cible est v
     );
     expect(jobStatus()).toMatchObject({
       state: "error",
-      error: "bascule interrompue : le process qui la menait s'est arrêté ; la base active n'a pas changé",
+      error: "switch interrupted: the process that ran it has stopped; the active database has not changed",
     });
     expect(maintenanceActive()).toBe(false);
     writeFileSync(
@@ -235,7 +235,7 @@ describe("attente des générations de main avant la copie", () => {
     });
     const fin = await attendreFin();
     expect(vues).toEqual([2, 1, 0]);
-    expect(etapes).toEqual(["préparation", "attente de 2 génération(s)", "attente de 1 génération(s)"]);
+    expect(etapes).toEqual(["preparing", "waiting", "waiting"]);
     expect(fin["state"]).toBe("done");
   });
 });
@@ -270,7 +270,7 @@ describe("503 de maintenance (MaintenanceASGI)", () => {
         503,
         "30",
         "application/json; charset=utf-8",
-        '{"detail":"Base de données en cours de bascule — réessayer dans un instant."}',
+        '{"detail":"The database is being switched: try again in a moment."}',
       ]);
       for (const m of ["PUT", "PATCH", "DELETE"] as const)
         expect((await app.inject({ method: m, url: "/api/chats" })).statusCode).toBe(503);

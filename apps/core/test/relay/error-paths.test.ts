@@ -63,7 +63,11 @@ describe("host manifest", () => {
     manifeste("{ not json");
     expect(lireHotes().hotes.size).toBe(0);
     expect(await sandboxHostFor(null, false)).toBeNull();
-    expect(error).toHaveBeenCalledWith(expect.stringContaining("illisible"));
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining(
+        ".json unreadable: Expected property name or '}' in JSON at position 2 (line 1 column 3): falling back to the former configuration",
+      ),
+    );
   });
 });
 

@@ -34,7 +34,7 @@ def test_hote_ts_relance_sur_75_sans_elpis_tools():
 def test_installation_pose_node_le_bundle_et_l_unite_et_retire_elpis_tools():
     script = (DEPLOY / "install_toolhost.sh").read_text(encoding="utf-8")
     assert 'bash deploy/node/installer.sh node "${o[@]}"' in script
-    assert 'bash deploy/node/installer.sh hote "${o[@]}"' in script
+    assert 'bash deploy/node/installer.sh toolhost "${o[@]}"' in script
     assert "systemctl enable elpis-toolhost.service" in script
     assert "systemctl disable --now elpis-tools.service" in script and "rm -f /etc/systemd/system/elpis-tools.service" in script
     assert subprocess.run(["bash", "-n", str(DEPLOY / "install_toolhost.sh")], timeout=30).returncode == 0
@@ -61,7 +61,7 @@ def test_unites_distantes_valides_pour_systemd(tmp_path):
 def test_copie_du_depot_garde_la_configuration_de_la_machine(tmp_path):
     """Relancé depuis une autre copie : toolhost.json, Caddyfile.toolhost, node/ et données restent ; le reste suit le dépôt."""
     script = (DEPLOY / "install_toolhost.sh").read_text(encoding="utf-8")
-    fonction = re.search(r"^copier_depot\(\) \{\n.*?^\}\n", script, re.S | re.M)
+    fonction = re.search(r"^copy_repo\(\) \{\n.*?^\}\n", script, re.S | re.M)
     assert fonction is not None
     src, dest = tmp_path / "src", tmp_path / "dest"
     fichiers_src = {"deploy/a.txt": "neuf", "deploy/toolhost/toolhost.json": "modèle imbriqué", "toolhost.example.json": "{}"}
@@ -72,7 +72,7 @@ def test_copie_du_depot_garde_la_configuration_de_la_machine(tmp_path):
         for rel, texte in fichiers.items():
             (racine / rel).parent.mkdir(parents=True, exist_ok=True)
             (racine / rel).write_text(texte, encoding="utf-8")
-    r = subprocess.run(["bash", "-c", f'set -euo pipefail\n{fonction[0]}copier_depot "$1" "$2"', "copie", str(src), str(dest)],
+    r = subprocess.run(["bash", "-c", f'set -euo pipefail\n{fonction[0]}copy_repo "$1" "$2"', "copie", str(src), str(dest)],
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     lus = {p.relative_to(dest).as_posix(): p.read_text(encoding="utf-8") for p in dest.rglob("*") if p.is_file()}

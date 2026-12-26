@@ -41,7 +41,7 @@ def test_1_noms_a_fins_de_ligne_sur_une_seule_ligne(depot, tmp_path):
     (d / f"x\n{CLE_SSH}").write_text("x", encoding="utf-8")
     os.link(d / f"x\n{CLE_SSH}", tmp_path / "second")
     r = subprocess.run([*DROITS, "arbre", str(d), "-", "g+rw", "-"], capture_output=True, text=True, timeout=60)
-    assert "plusieurs liens physiques" in r.stderr and not [l for l in r.stderr.splitlines() if l.startswith("ssh-ed25519")]
+    assert "several hard links" in r.stderr and not [l for l in r.stderr.splitlines() if l.startswith("ssh-ed25519")]
 
 
 # 2 — enfants de root sous un compte : ni son terminal (TIOCSTI, /dev/tty) ni ses descripteurs ; ptrace limité ; sortie du core non crue.
@@ -72,13 +72,13 @@ def test_2_enfants_de_root_sans_son_terminal(depot, tmp_path):
     _executable(faux / "runuser", SONDE)
     enfant = _executable(tmp_path / "enfant", ENFANT)
     texte = (depot / "elpis").read_text(encoding="utf-8")
-    talons = ('id() { [ "$*" = -u ] && echo 0 || command id "$@"; }\ncharger_env_sur() { ENV_CHARGE=1; }\n'
+    talons = ('id() { [ "$*" = -u ] && echo 0 || command id "$@"; }\nload_env_safe() { ENV_LOADED=1; }\n'
               # PATH construit par env_console : le runuser factice d'abord (le vrai demande root).
-              f'eval "$(declare -f env_console | sed \'1s/^env_console/env_console_vrai/\')"\n'
-              f'env_console() {{ env_console_vrai | sed "s#^PATH=#PATH={faux}:#"; }}\n')
+              f'eval "$(declare -f console_env | sed \'1s/^console_env/env_console_vrai/\')"\n'
+              f'console_env() {{ env_console_vrai | sed "s#^PATH=#PATH={faux}:#"; }}\n')
     attendu = {"entree:autre", "sortie:autre", "tty:aucun"}
-    for i, corps in enumerate((f'app_console --env "VU=$VU" "{enfant}"', f'en_compte {MOI} "{enfant}"',
-                               f'chemin_refuse {MOI} x "{enfant}"; compte_lit {MOI} "{enfant}"')):
+    for i, corps in enumerate((f'app_console --env "VU=$VU" "{enfant}"', f'as_account {MOI} "{enfant}"',
+                               f'path_denied {MOI} x "{enfant}"; account_can_read {MOI} "{enfant}"')):
         vu = tmp_path / f"vu{i}"
         h = depot / f"harnais-{i}"
         h.write_text(texte[:texte.rindex('\ncase "${1:-}" in\n')] + "\n" + talons + "\n" + corps + "\n", encoding="utf-8")
@@ -112,13 +112,13 @@ def test_2_ptrace_limite_aux_descendants(depot):
     (yama / "ptrace_scope").write_text("2\n", encoding="utf-8")
     assert _harnais(depot, INSTALLE_SEPARE).returncode == 0 and not conf.exists()
     conf.write_text("kernel.yama.ptrace_scope = 1\n", encoding="utf-8")
-    r = _harnais(depot, "unit_dir=$SYS_PREFIXE/etc/systemd/system; ptrace_restreint retire")
+    r = _harnais(depot, "unit_dir=$SYS_PREFIX/etc/systemd/system; restrict_ptrace retire")
     assert not conf.exists(), r.stderr
     (yama / "ptrace_scope").write_text("0\n", encoding="utf-8")
     _unite(depot, "main", "elpis-main", "separes")
-    r = _harnais(depot, "bad=0; doctor_comptes; echo bad=$bad", talons=TALONS + "chemins_separes() { CHEMINS_FIXES=(x=y); }\n"
-                 "avertir_chemins_config() { :; }\n")
-    assert "ptrace non limité" in r.stderr, r.stderr
+    r = _harnais(depot, "bad=0; doctor_accounts; echo bad=$bad", talons=TALONS + "separate_paths() { FIXED_PATHS=(x=y); }\n"
+                 "warn_config_paths() { :; }\n")
+    assert "ptrace not restricted" in r.stderr, r.stderr
 
 
 FAUX_NODE_UNITE = r'''#!/bin/bash
@@ -136,7 +136,7 @@ def test_2_unite_de_la_base_hors_de_la_liste_refusee(depot):
            "ELPIS_NODE": str(node)}
     r = subprocess.run(["bash", str(depot / "elpis"), "service", "print"], env=env, capture_output=True, text=True,
                        timeout=120, cwd=str(depot), stdin=subprocess.DEVNULL)
-    assert r.returncode != 0 and "debug-shell" not in r.stdout and "Unité de la base" in r.stderr, r.stdout + r.stderr
+    assert r.returncode != 0 and "debug-shell" not in r.stdout and "Database unit" in r.stderr, r.stdout + r.stderr
 
 
 # 4 — lectures de root hors de app_console : config.json mené vers une FIFO ou /dev/zero, conseils du moteur.
@@ -175,15 +175,15 @@ def test_4_fichier_pid_fifo_sans_attente_sous_root(depot):
 # 5 — mineurs : motifs en locale C, commande d'unité absolue, signal jamais au groupe sous root, flux filtrés, base SQLite des services.
 def test_5_motifs_en_locale_c_et_commande_absolue(depot):
     texte = (REPO / "elpis").read_text(encoding="utf-8")
-    assert [l for l in texte.splitlines() if "=~" in l] == ["motif() { local LC_ALL=C; [[ $1 =~ $2 ]]; }"]
-    r = _harnais(depot, "motif 'é' '^[A-Za-z]$' && echo oui || echo non; motif 'Ａ' '^[A-Za-z]+$' && echo oui || echo non",
+    assert [l for l in texte.splitlines() if "=~" in l] == ["regex_match() { local LC_ALL=C; [[ $1 =~ $2 ]]; }"]
+    r = _harnais(depot, "regex_match 'é' '^[A-Za-z]$' && echo oui || echo non; regex_match 'Ａ' '^[A-Za-z]+$' && echo oui || echo non",
                  talons="", LANG="C.UTF-8", LC_ALL="C.UTF-8")
     assert r.stdout.split() == ["non", "non"]
     fonctions = _fonctions_elpis(*FONCTIONS_RENDU)
     talons = """
 info() { printf '[elpis] %s\\n' "$*"; }; warn() { printf '[warn ] %s\\n' "$*" >&2; }; die() { printf '[err  ] %s\\n' "$*" >&2; exit 1; }
 """ + TALONS_RENDU + """
-charger_chemins_separes() { DB_FICHIER=/srv/donnees/app.db; }
+load_separate_paths() { DB_FILE=/srv/donnees/app.db; }
 svc_spec() { SPEC_DIR="$ROOT"; SPEC_CMD=(+/bin/sh -c id); SPEC_ENV=(); }; SERVICES=(main)
 """
     sortie = depot.parent / "unites-plus"
@@ -191,7 +191,7 @@ svc_spec() { SPEC_DIR="$ROOT"; SPEC_CMD=(+/bin/sh -c id); SPEC_ENV=(); }; SERVIC
     r = subprocess.run(["bash", "-c", f"set -uo pipefail\nROOT={depot}; DATA_DIR=$ROOT; RUN_DIR=$ROOT/user_db/run; LOG_DIR=$ROOT/logs; UNIT_PREFIX=elpis\n"
                         + fonctions + talons + f'_render_units "{sortie}" {MOI}'], capture_output=True, text=True, timeout=60,
                        env={"PATH": os.environ["PATH"], "LANG": "C.UTF-8"}, cwd=str(depot))
-    assert r.returncode != 0 and "chemin absolu attendu" in r.stderr and list(sortie.iterdir()) == [], r.stderr
+    assert r.returncode != 0 and "absolute path expected" in r.stderr and list(sortie.iterdir()) == [], r.stderr
 
 
 def _fonctions_elpis(*noms: str) -> str:
@@ -207,8 +207,8 @@ def _fonctions_elpis(*noms: str) -> str:
 
 def test_5_signal_jamais_au_groupe_sous_root_et_flux_filtres(depot):
     talons = 'kill() { echo "kill $*"; }\nid() { [ "$*" = -u ] && echo "${FAUX_UID:-0}" || command id "$@"; }'
-    assert _harnais(depot, "signaler TERM 4242", talons=talons).stdout.strip() == "kill -s TERM 4242"
-    assert _harnais(depot, "signaler TERM 4242", talons=talons, FAUX_UID="1000").stdout.strip() == "kill -s TERM -- -4242"
+    assert _harnais(depot, "send_signal TERM 4242", talons=talons).stdout.strip() == "kill -s TERM 4242"
+    assert _harnais(depot, "send_signal TERM 4242", talons=talons, FAUX_UID="1000").stdout.strip() == "kill -s TERM -- -4242"
     (depot / "logs/main.log").write_text("ligne \x1b[1;32mverte\x1b[0m \x1b]52;c;QQ==\x07\x1b[2Jfin\x7f\n", encoding="utf-8")
     r = _harnais(depot, "cmd_logs main", talons='systemd_active() { return 1; }\nid() { [ "$*" = -u ] && echo 0 || command id "$@"; }')
     assert "ligne \x1b[1;32mverte\x1b[0m fin?" in r.stdout and "]52" not in r.stdout and "\x1b[2J" not in r.stdout, r.stdout

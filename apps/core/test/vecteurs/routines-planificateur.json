@@ -767,7 +767,7 @@
         [
           "journal",
           "INFO",
-          "[ROUTINES] 2 run(s) orphelin(s) r\u00e9concili\u00e9(s)"
+          "[ROUTINES] 2 orphaned run(s) reconciled"
         ],
         [
           "lister"
@@ -872,7 +872,7 @@
         [
           "journal",
           "INFO",
-          "[ROUTINES] 1 run(s) orphelin(s) r\u00e9concili\u00e9(s)"
+          "[ROUTINES] 1 orphaned run(s) reconciled"
         ],
         [
           "lister"
@@ -1058,7 +1058,7 @@
         [
           "journal",
           "INFO",
-          "[ROUTINES] 3 run(s) orphelin(s) r\u00e9concili\u00e9(s)"
+          "[ROUTINES] 3 orphaned run(s) reconciled"
         ],
         [
           "lister"
@@ -1156,7 +1156,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] 1 minute(s) non \u00e9valu\u00e9e(s) entre 2026-06-12T10:05 et 2026-06-12T10:07"
+          "[ROUTINES] 1 minute(s) not evaluated between 2026-06-12T10:05 and 2026-06-12T10:07"
         ],
         [
           "lister"
@@ -1279,7 +1279,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] 3 minute(s) non \u00e9valu\u00e9e(s) entre 2026-06-12T09:59 et 2026-06-12T10:03"
+          "[ROUTINES] 3 minute(s) not evaluated between 2026-06-12T09:59 and 2026-06-12T10:03"
         ],
         [
           "lister"
@@ -1341,7 +1341,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] 1 minute(s) non \u00e9valu\u00e9e(s) entre 2026-06-12T10:04 et 2026-06-12T10:06"
+          "[ROUTINES] 1 minute(s) not evaluated between 2026-06-12T10:04 and 2026-06-12T10:06"
         ],
         [
           "lister"
@@ -1383,7 +1383,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] 1 minute(s) non \u00e9valu\u00e9e(s) entre 2026-06-12T10:06 et 2026-06-12T10:08"
+          "[ROUTINES] 1 minute(s) not evaluated between 2026-06-12T10:06 and 2026-06-12T10:08"
         ],
         [
           "lister"
@@ -1421,7 +1421,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] 60 minute(s) non \u00e9valu\u00e9e(s) entre 2026-06-12T10:08 et 2026-06-12T11:09"
+          "[ROUTINES] 60 minute(s) not evaluated between 2026-06-12T10:08 and 2026-06-12T11:09"
         ],
         [
           "lister"
@@ -1696,7 +1696,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] reconcile \u00e9chou\u00e9 : base verrouill\u00e9e"
+          "[ROUTINES] reconcile failed: base verrouill\u00e9e"
         ],
         [
           "lister"
@@ -1728,7 +1728,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] list_enabled_routines \u00e9chou\u00e9 : lecture impossible"
+          "[ROUTINES] list_enabled_routines failed: lecture impossible"
         ],
         [
           "dormir",
@@ -1757,7 +1757,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] erreur de boucle : \u00e9valuation cass\u00e9e"
+          "[ROUTINES] loop error: \u00e9valuation cass\u00e9e"
         ],
         [
           "dormir",
@@ -1798,7 +1798,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] reconcile \u00e9chou\u00e9 : base verrouill\u00e9e"
+          "[ROUTINES] reconcile failed: base verrouill\u00e9e"
         ],
         [
           "lister"
@@ -1830,7 +1830,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] list_enabled_routines \u00e9chou\u00e9 : lecture impossible"
+          "[ROUTINES] list_enabled_routines failed: lecture impossible"
         ],
         [
           "dormir",
@@ -1909,7 +1909,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] 60 minute(s) non \u00e9valu\u00e9e(s) entre 2026-03-29T01:59 et 2026-03-29T03:00"
+          "[ROUTINES] 60 minute(s) not evaluated between 2026-03-29T01:59 and 2026-03-29T03:00"
         ],
         [
           "lister"
@@ -2380,7 +2380,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] 58 minute(s) non \u00e9valu\u00e9e(s) entre 2026-10-25T02:07 et 2026-10-25T03:06"
+          "[ROUTINES] 58 minute(s) not evaluated between 2026-10-25T02:07 and 2026-10-25T03:06"
         ],
         [
           "lister"
@@ -2499,7 +2499,7 @@
         [
           "journal",
           "WARNING",
-          "[ROUTINES] 1 minute(s) non \u00e9valu\u00e9e(s) entre 2026-06-12T10:00 et 2026-06-12T10:02"
+          "[ROUTINES] 1 minute(s) not evaluated between 2026-06-12T10:00 and 2026-06-12T10:02"
         ],
         [
           "lister"

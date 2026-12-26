@@ -392,8 +392,8 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
       brancherJournal(null);
     }
     expect(e.code).toBe("agent_outdated");
-    expect(lines.some((l) => l.startsWith("[sandbox]") && l.includes("agent du bac périmé"))).toBe(true);
-    expect(lines.some((l) => l.includes("sandbox agent out of date"))).toBe(true);
+    expect(lines.some((l) => l.startsWith("[sandbox]") && l.includes("outdated sandbox agent"))).toBe(true);
+    expect(lines.some((l) => l.includes("[files] sandbox agent out of date"))).toBe(true);
   }, 30_000);
 
   it("arrêt demandé par un client qui raccroche aussitôt : l'agent s'arrête quand même", async () => {
@@ -484,7 +484,7 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
     await c.stat(["x"]);
     agentSettings.totalTimeoutS = 0.5;
     const e = await refus(c.git("", ["-c", "alias.dort=!sleep 3", "dort"], { timeoutS: 10 }));
-    expect([e.code, e.message]).toEqual(["timeout", "opération de plus de 0 s"]);
+    expect([e.code, e.message]).toEqual(["timeout", "operation over 0 s"]);
   });
 
   it("socket supprimé entre deux appels : agent relancé", async () => {

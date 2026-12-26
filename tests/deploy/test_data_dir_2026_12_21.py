@@ -50,7 +50,7 @@ def test_the_folder_is_created_and_kept(moved):
         r = _elpis(root, "data-dir", *args)
         assert (r.returncode, r.stdout) == (0, f"{data}\n"), r.stderr
     r = _elpis(root, "data-dir", str(root.parent / "other"))
-    assert r.returncode == 1 and "déjà choisi" in r.stderr and not (root.parent / "other").exists()
+    assert r.returncode == 1 and "already chosen" in r.stderr and not (root.parent / "other").exists()
 
 
 def test_without_the_setting_the_code_folder(depot):
@@ -60,7 +60,7 @@ def test_without_the_setting_the_code_folder(depot):
 @pytest.mark.parametrize("path", ["relative", "/", "/etc/elpis-data", "/var/log/elpis-data", "/home", "/srv/a b", "/srv/../etc", "{root}/user_db/data", "{parent}"])
 def test_refused_paths(fresh, path):
     r = _elpis(fresh, "data-dir", path.format(root=fresh, parent=fresh.parent))
-    assert r.returncode == 1 and "refusé" in r.stderr and not (fresh / ".env").exists()
+    assert r.returncode == 1 and "refused" in r.stderr and not (fresh / ".env").exists()
 
 
 def test_only_an_empty_folder_the_security_journal_aside(fresh):
@@ -73,7 +73,7 @@ def test_only_an_empty_folder_the_security_journal_aside(fresh):
         create(data / name)
         for args in ((), ("--dry-run",)):
             r = _elpis(fresh, "data-dir", str(data), *args)
-            assert r.returncode == 1 and "contient déjà des fichiers" in r.stderr and not (fresh / ".env").exists()
+            assert r.returncode == 1 and "it already holds files" in r.stderr and not (fresh / ".env").exists()
         (data / name).unlink()
     assert _elpis(fresh, "data-dir", str(data)).returncode == 0
 
@@ -91,8 +91,8 @@ def test_never_an_empty_instance(depot):
     """Missing folder, folder without data (disk not mounted, data left in the code folder) or link: every command stops, configure included."""
     data = _sys(depot) / "var/lib/elpis"
     (depot / ".env").write_text(f'ELPIS_DATA_DIR="{data}"\n', encoding="utf-8")
-    for prepare, message in ((lambda: None, "absent"), (data.mkdir, "aucune donnée ici"),
-                             (lambda: (data.rmdir(), data.symlink_to(depot.parent)), "passe par un lien")):
+    for prepare, message in ((lambda: None, "missing"), (data.mkdir, "no data here"),
+                             (lambda: (data.rmdir(), data.symlink_to(depot.parent)), "or a path that goes through a link")):
         prepare()
         for command in ("status", "stop", "configure"):
             r = _elpis(depot, command)
@@ -159,22 +159,22 @@ def test_configure_follows_the_setting(moved, monkeypatch):
     spec = importlib.util.spec_from_file_location("configure_data_dir", REPO / "deploy/configure.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert mod.DB_PASSWORD_FILE == data / "user_db/.db_password" and mod.chemin_base({}) == data / "user_db/app.db"
+    assert mod.DB_PASSWORD_FILE == data / "user_db/.db_password" and mod.db_path({}) == data / "user_db/app.db"
 
 
 def test_installer_gives_the_data_back_to_the_operator_only(tmp_path):
-    """chown_depot: code and state folders; never the rest of the data folder (security journal), nor the inside of the sandboxes."""
+    """chown_repo: code and state folders; never the rest of the data folder (security journal), nor the inside of the sandboxes."""
     root, data = tmp_path / "code", tmp_path / "data"
     for d in ("apps", *(f"../data/{s}" for s in STATE), "../data/audit", "../data/user_sandboxes/alice/work"):
         (root / d).mkdir(parents=True, exist_ok=True)
     text = (REPO / "install.sh").read_text(encoding="utf-8")
-    body = re.search(r"^chown_depot\(\) \{.*?^\}", text, re.S | re.M)[0]
+    body = re.search(r"^chown_repo\(\) \{.*?^\}", text, re.S | re.M)[0]
     fake = tmp_path / "bin/chown"
     fake.parent.mkdir()
     fake.write_text('#!/bin/sh\n[ "$1" != -h ] || shift\nshift\nfor f; do echo "$f"; done >> "$TRACE"\n', encoding="utf-8")
     fake.chmod(0o755)
     trace = tmp_path / "trace"
-    subprocess.run(["bash", "-c", f"unites_separees() {{ return 1; }}\n{body}\nchown_depot"], check=True,
+    subprocess.run(["bash", "-c", f"separate_units_installed() {{ return 1; }}\n{body}\nchown_repo"], check=True,
                    env={"PATH": f"{fake.parent}:{os.environ['PATH']}", "TRACE": str(trace), "ROOT": str(root), "DATA_DIR": str(data), "APP_USER": MOI})
     seen = {os.path.relpath(line, tmp_path) for line in trace.read_text(encoding="utf-8").splitlines()}
     assert {"code/apps", *(f"data/{s}" for s in STATE), "data/user_sandboxes/alice"} <= seen
@@ -184,7 +184,7 @@ def test_installer_gives_the_data_back_to_the_operator_only(tmp_path):
 def test_installer_plan_names_the_folder(fresh):
     shutil.copy2(REPO / "install.sh", fresh / "install.sh")
     data = _sys(fresh) / "var/lib/elpis"
-    for option, expected in ((f"--data-dir={data}/", f"dossier des données : {data}"), ("--data-dir=/etc/x", "Dossier des données refusé"), ("--data-dir=", "attend un dossier")):
+    for option, expected in ((f"--data-dir={data}/", f"data folder: {data}"), ("--data-dir=/etc/x", "Data folder refused"), ("--data-dir=", "--data-dir expects a folder")):
         r = subprocess.run(["bash", str(fresh / "install.sh"), "--dry-run", "--yes", option], capture_output=True, text=True, timeout=60, env=_env(fresh), stdin=subprocess.DEVNULL)
         assert expected in r.stdout + r.stderr, r.stderr
     assert not data.exists() and not (fresh / ".env").exists()
@@ -197,8 +197,8 @@ def test_the_installer_log_leaves_no_data_folder_in_the_code(tmp_path, asked, en
     if logs:
         (tmp_path / "logs").mkdir()
     text = (REPO / "install.sh").read_text(encoding="utf-8")
-    body = "\n".join(re.search(rf"^{name}\(\) \{{.*?\}}$", text, re.M | (re.S if name == "journal_install" else 0))[0] for name in ("env_pose", "data_elsewhere", "journal_install"))
-    r = subprocess.run(["bash", "-c", f"unites_separees() {{ return 1; }}\n{body}\njournal_install"], capture_output=True, text=True, timeout=60,
+    body = "\n".join(re.search(rf"^{name}\(\) \{{.*?\}}$", text, re.M | (re.S if name == "install_log_path" else 0))[0] for name in ("env_sets", "data_elsewhere", "install_log_path"))
+    r = subprocess.run(["bash", "-c", f"separate_units_installed() {{ return 1; }}\n{body}\ninstall_log_path"], capture_output=True, text=True, timeout=60,
                        env={"PATH": os.environ["PATH"], "ROOT": str(tmp_path), "NEW_DATA_DIR": asked})
     assert r.stdout.strip() == str(tmp_path / expected), r.stderr
     assert (tmp_path / "logs").exists() == logs

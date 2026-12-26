@@ -479,17 +479,17 @@
  "reponses": [
   {
    "statut": 401,
-   "corps": "{\"detail\":\"jeton de service requis\"}",
+   "corps": "{\"detail\":\"service token required\"}",
    "www": "Bearer"
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"jeton de service requis\"}",
+   "corps": "{\"detail\":\"service token required\"}",
    "www": "Bearer"
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"jeton de service requis\"}",
+   "corps": "{\"detail\":\"service token required\"}",
    "www": "Bearer"
   },
   {
@@ -504,32 +504,32 @@
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"jeton de service requis\"}",
+   "corps": "{\"detail\":\"service token required\"}",
    "www": "Bearer"
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"jeton de service requis\"}",
+   "corps": "{\"detail\":\"service token required\"}",
    "www": "Bearer"
   },
   {
    "statut": 503,
-   "corps": "{\"detail\":\"aucun jeton de service configuré\"}",
+   "corps": "{\"detail\":\"no service token configured\"}",
    "www": null
   },
   {
    "statut": 503,
-   "corps": "{\"detail\":\"aucun jeton de service configuré\"}",
+   "corps": "{\"detail\":\"no service token configured\"}",
    "www": null
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"username requis\"}",
+   "corps": "{\"detail\":\"username required\"}",
    "www": null
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"username requis\"}",
+   "corps": "{\"detail\":\"username required\"}",
    "www": null
   },
   {
@@ -579,42 +579,42 @@
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"token\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"token\"],\"msg\":\"invalid type (text expected)\",\"input\":null}]}",
    "www": null
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"token requis\"}",
+   "corps": "{\"detail\":\"token required\"}",
    "www": null
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"token\"],\"msg\":\"champ requis\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"token\"],\"msg\":\"field required\",\"input\":null}]}",
    "www": null
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"champ requis\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"field required\",\"input\":null}]}",
    "www": null
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+   "corps": "{\"detail\":\"Invalid JSON body.\"}",
    "www": null
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "www": null
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "www": null
   },
   {
    "statut": 422,
-   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
+   "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
    "www": null
   },
   {
@@ -669,7 +669,7 @@
   },
   {
    "statut": 401,
-   "corps": "{\"detail\":\"jeton de service requis\"}",
+   "corps": "{\"detail\":\"service token required\"}",
    "www": "Bearer"
   },
   {
@@ -694,7 +694,7 @@
   },
   {
    "statut": 503,
-   "corps": "{\"detail\":\"aucun jeton de service configuré\"}",
+   "corps": "{\"detail\":\"no service token configured\"}",
    "www": null
   }
  ]

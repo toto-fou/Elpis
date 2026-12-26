@@ -193,7 +193,7 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
       path.join("enc", "webp_enc.wasm"),
     ]);
     expect(fait.sources).toEqual(
-      expect.arrayContaining(["deploy/codecs/webp/SHA256SUMS", "deploy/codecs/webp/construire.sh"]),
+      expect.arrayContaining(["deploy/codecs/webp/SHA256SUMS", "deploy/codecs/webp/build.sh"]),
     );
   });
 
@@ -240,9 +240,9 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
   }, 60_000);
 
   it("base absente : les migrations attendront le premier démarrage, sans créer de fichier", () => {
-    expect(exploitation(dist, instance, "migrations")).toEqual({
+    expect(exploitation(dist, instance, "schema")).toEqual({
       code: 0,
-      sortie: "base absente : créée au premier démarrage",
+      sortie: "database missing: created at first startup",
     });
     expect(existsSync(path.join(instance, "user_db", "app.db"))).toBe(false);
   });
@@ -255,9 +255,9 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
       p.enfant.kill("SIGTERM");
     }
     expect(await p.fin).toBe(0);
-    expect(p.journal()).toContain("process main à l'écoute");
-    expect(p.journal()).toContain("SIGTERM reçu : arrêt gracieux (jusqu'à 300 s)");
-    expect(p.journal()).toContain("arrêt terminé");
+    expect(p.journal()).toContain("process main listening");
+    expect(p.journal()).toContain("SIGTERM received: graceful shutdown (up to 300 s)");
+    expect(p.journal()).toContain("shutdown complete");
   }, 120_000);
 
   it("SIGHUP (redémarrage demandé) : arrêt gracieux avec le code de redémarrage, pas 0", async () => {
@@ -268,13 +268,13 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
       p.enfant.kill("SIGHUP");
     }
     expect(await p.fin).toBe(CODE_SORTIE_REDEMARRAGE);
-    expect(p.journal()).toContain("SIGHUP reçu : arrêt gracieux (jusqu'à 300 s)");
-    expect(p.journal()).toContain("arrêt terminé");
+    expect(p.journal()).toContain("SIGHUP received: graceful shutdown (up to 300 s)");
+    expect(p.journal()).toContain("shutdown complete");
   }, 120_000);
 
   it("sous relance.sh : un redémarrage demandé relance le core, un arrêt demandé ne le relance plus", async () => {
     const p = await demarrer(dist, instance, "main", true);
-    const demarrages = (): number => p.journal().split("process main à l'écoute").length - 1;
+    const demarrages = (): number => p.journal().split("process main listening").length - 1;
     const attendreDemarrages = async (n: number): Promise<void> => {
       const limite = Date.now() + 90_000;
       while (demarrages() < n) {
@@ -289,14 +289,14 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
       p.enfant.kill("SIGHUP");
       await attendreDemarrages(2);
       expect(await sante(p)).toEqual({ status: "ok" });
-      expect(p.journal()).toContain("[relance]");
+      expect(p.journal()).toContain("[relaunch]");
       expect(p.enfant.exitCode).toBeNull();
       p.enfant.kill("SIGTERM");
       expect(await p.fin).toBe(0);
       await new Promise((ok) => setTimeout(ok, 1_500));
       expect(demarrages()).toBe(2);
-      expect(p.journal().split("SIGTERM reçu : arrêt gracieux").length - 1).toBe(1);
-      expect(p.journal()).not.toContain("pendant l'arrêt");
+      expect(p.journal().split("SIGTERM received: graceful shutdown").length - 1).toBe(1);
+      expect(p.journal()).not.toContain("received during shutdown");
       await expect(fetch(`http://127.0.0.1:${p.port}/api/health`)).rejects.toThrow();
     } finally {
       if (p.enfant.exitCode === null) p.enfant.kill("SIGTERM");
@@ -312,7 +312,7 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
       p.enfant.kill("SIGTERM");
     }
     expect(await p.fin).toBe(0);
-    expect(p.journal()).toContain("process admin à l'écoute");
+    expect(p.journal()).toContain("process admin listening");
   }, 120_000);
 
   it("commandes d'exploitation : module natif, migrations, empreinte, usage", () => {
@@ -321,12 +321,17 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
     expect(natif.sortie).toMatch(
       new RegExp(`^better-sqlite3 13\\.1\\.1, SQLite 3\\.\\d+\\.\\d+ \\(${CIBLE}, Node v24\\.`),
     );
-    const migrations = exploitation(dist, instance, "migrations");
-    expect(migrations.code).toBe(0);
-    expect(migrations.sortie).toMatch(/^à jour \(\d+ migrations, dernière \d{4}_\w+\)$/);
+    const schema = exploitation(dist, instance, "schema");
+    expect(schema.code).toBe(0);
+    expect(schema.sortie).toMatch(/^up to date \(\d+ migrations, last \d{4}_\w+\)$/);
+    // The word of a launcher up to 0.4.18, which looks for “à jour” in the answer.
+    expect(exploitation(dist, instance, "migrations")).toEqual({
+      code: 0,
+      sortie: schema.sortie.replace("up to date", "à jour"),
+    });
     expect(exploitation(dist, instance, "empreinte")).toEqual({
       code: 0,
-      sortie: `à jour des sources (${fait.empreinte.slice(0, 12)})`,
+      sortie: `up to date with the sources (${fait.empreinte.slice(0, 12)})`,
     });
     expect(exploitation(dist, instance, "autre").code).toBe(2);
   });
@@ -353,15 +358,15 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
       encoding: "utf-8",
     });
     expect(r.status, r.stderr).toBe(0);
-    const sortie = exploitation(dist, ancienne, "migrations");
+    const sortie = exploitation(dist, ancienne, "schema");
     expect(sortie.code).toBe(2);
-    expect(sortie.sortie).toMatch(/^base antérieure à la version Python finale \(absentes : 0001_\w+/);
+    expect(sortie.sortie).toMatch(/^database older than the final Python version \(missing: 0001_\w+/);
   });
 
   it("le remplacement est atomique : une construction refusée après esbuild laisse le bundle en place", async () => {
     const avant = readFileSync(path.join(dist, "main.mjs"));
-    await expect(construire(dist, [CIBLE], { licences: [] })).rejects.toThrow(/licence hors politique/);
-    await expect(construire(dist, ["win32-x64"])).rejects.toThrow(/cibles/);
+    await expect(construire(dist, [CIBLE], { licences: [] })).rejects.toThrow(/license outside the policy/);
+    await expect(construire(dist, ["win32-x64"])).rejects.toThrow(/targets/);
     expect(readFileSync(path.join(dist, "main.mjs")).equals(avant)).toBe(true);
     expect(
       readdirSync(dossier).filter((n) => n.includes(".construction-") || n.includes(".ancien-")),

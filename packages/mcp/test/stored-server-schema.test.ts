@@ -153,9 +153,9 @@ describe("stored list, item by item", () => {
     ]);
     expect(list.map((e) => e.id)).toEqual(["a", "c"]);
     expect(journal.filter((l) => l.niveau === "warn").map((l) => l.message)).toEqual([
-      "mcp_servers/1 : entry skipped — secret_id : expected a positive whole number",
-      "mcp_servers/2 : entry skipped (not an object)",
-      "mcp_servers/3 : entry skipped (not an object)",
+      "mcp_servers/1: entry skipped — secret_id: expected a positive whole number",
+      "mcp_servers/2: entry skipped (not an object)",
+      "mcp_servers/3: entry skipped (not an object)",
     ]);
   });
 

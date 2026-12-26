@@ -39,7 +39,7 @@ async function wrongType(c: Call, loc: (string | number)[], expected: string): P
   expect(o.status).toBe(422);
   expect(schemaErreur422.safeParse(o.json).success).toBe(true);
   expect(o.json).toEqual({
-    detail: [{ type: "invalid_type", loc, msg: `type invalide (${expected} attendu)`, input: null }],
+    detail: [{ type: "invalid_type", loc, msg: `invalid type (${expected} expected)`, input: null }],
   });
 }
 
@@ -163,7 +163,7 @@ describe("a wrong-typed field is the 422 the interface decodes, the value never 
     await wrongType(
       json("POST", "/api/login-lite", { username: "alice", password: 12345 }),
       ["body", "password"],
-      "texte",
+      "text",
     );
   });
 
@@ -171,7 +171,7 @@ describe("a wrong-typed field is the 422 the interface decodes, the value never 
     await wrongType(
       json("POST", "/api/users/change-password", { old_password: ["x"], new_password: "Bob-pass-2" }, "bob"),
       ["body", "old_password"],
-      "texte",
+      "text",
     );
   });
 
@@ -179,16 +179,16 @@ describe("a wrong-typed field is the 422 the interface decodes, the value never 
     await wrongType(
       json("PUT", "/api/settings", { dark_mode: "yes" }, "bob"),
       ["body", "dark_mode"],
-      "booléen",
+      "boolean",
     );
   });
 
   it("account config", async () => {
-    await wrongType(json("PUT", "/api/config", { config: "x" }, "bob"), ["body", "config"], "objet");
+    await wrongType(json("PUT", "/api/config", { config: "x" }, "bob"), ["body", "config"], "object");
   });
 
   it("token creation", async () => {
-    await wrongType(json("POST", "/api/tokens", { families: "fs" }, "alice"), ["body", "families"], "liste");
+    await wrongType(json("POST", "/api/tokens", { families: "fs" }, "alice"), ["body", "families"], "list");
   });
 });
 
@@ -203,11 +203,11 @@ describe("absent and unreadable bodies", () => {
     const absent = await call(h, h.main, { method, url, body: "", as });
     expect([absent.status, absent.json]).toEqual([
       422,
-      { detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }] },
+      { detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }] },
     ]);
     for (const unreadable of ['{"a":', '{"a": NaN}', '{"a": "\\ud800"}']) {
       const o = await call(h, h.main, { method, url, body: unreadable, as });
-      expect([o.status, o.json]).toEqual([400, { detail: "Corps JSON invalide." }]);
+      expect([o.status, o.json]).toEqual([400, { detail: "Invalid JSON body." }]);
     }
   });
 });
@@ -224,7 +224,7 @@ describe("token path parameters", () => {
         {
           type: "invalid_type",
           loc: ["path", "token_id"],
-          msg: "type invalide (entier attendu)",
+          msg: "invalid type (integer expected)",
           input: null,
         },
       ],
@@ -235,7 +235,7 @@ describe("token path parameters", () => {
       "%2B5": notInteger,
       "%205": notInteger,
       "99999999999999999999": {
-        detail: [{ type: "too_big", loc: ["path", "token_id"], msg: "hors bornes", input: null }],
+        detail: [{ type: "too_big", loc: ["path", "token_id"], msg: "out of bounds", input: null }],
       },
     });
   });

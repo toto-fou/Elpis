@@ -206,7 +206,7 @@ describe("console network view: same constants and ranges as @elpis/sandbox", ()
       diffusions: [ip("127.255.255.255")],
     };
     await expect(plagesRefusees(["host"], () => Promise.resolve(loopback))).rejects.toThrow(
-      /aucune adresse/u,
+      /no IPv4 address/u,
     );
     const { adresses, diffusions } = releveHote(loopback);
     expect(refusedRanges(["host"], { addresses: adresses, broadcasts: diffusions })).toBeNull();

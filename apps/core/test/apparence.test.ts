@@ -112,7 +112,9 @@ describe("manifest refusals", () => {
   const base = { id: "brume", label: "Brume", swatch: ["#1", "#2", "#3"] };
   it("the first refused token in object order is the one named", () => {
     const light = { "--a": "}", "--b": "url(x)" };
-    expect(() => normalizeManifest({ ...base, tokens: { light } })).toThrow("Jetons clairs --a");
+    expect(() => normalizeManifest({ ...base, tokens: { light } })).toThrow(
+      "Light tokens --a: character not allowed (; { } < > \\).",
+    );
   });
 });
 
@@ -161,7 +163,7 @@ describe("validations pures (vecteurs)", () => {
     const { donnees, has_css } = astralCase;
     const label = (donnees as { label: string }).label;
     expect(normalizeManifest(donnees, { hasCss: has_css }).label).toBe(label);
-    expect(() => validateManifest(donnees, { hasCss: has_css })).toThrow("Nom : 40 caractères au plus.");
+    expect(() => validateManifest(donnees, { hasCss: has_css })).toThrow("Name: 40 characters at most.");
     const dossier = mkdtempSync(join(tmpdir(), "elpis-skin-stocke-"));
     const restaurer = overrideConfig({ SKINS_DIR: dossier });
     try {
@@ -379,7 +381,7 @@ describe("scénario du moteur et routes /api/skins (vecteurs)", () => {
             save_from_editor: (p) => saveFromEditor(p),
           };
           const f = fonctions[nom];
-          if (!f) throw new Error(`opération inconnue : ${nom}`);
+          if (!f) throw new Error(`unknown operation: ${nom}`);
           vu = await capturer(() => f(...args));
         }
       }
@@ -447,7 +449,9 @@ describe("état, verrou de config.json et replis", () => {
 
   it("config.json illisible : refus lisible, fichier inchangé", async () => {
     writeFileSync(config, "{ pas du json");
-    await expect(setState({ kiki: true })).rejects.toThrow("config.json est illisible");
+    await expect(setState({ kiki: true })).rejects.toThrow(
+      "config.json cannot be read: fix it before saving.",
+    );
     expect(readFileSync(config, "utf-8")).toBe("{ pas du json");
   });
 

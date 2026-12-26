@@ -60,10 +60,10 @@ describe("réglages de connexion", () => {
       expect(() => dbSettings()).toThrow(retiredBackendMessage(retire));
     }
     expect(retiredBackendMessage("mariadb")).toContain(
-      'moteur de base "mariadb" (config.json › database.backend',
+      'database engine "mariadb" (config.json › database.backend',
     );
     surcharger({ DB_BACKEND: "oracle" });
-    expect(() => dbSettings()).toThrow('moteur serveur inconnu : "oracle"');
+    expect(() => dbSettings()).toThrow('unknown server engine: "oracle"');
   });
 });
 
@@ -84,7 +84,7 @@ describe("garde de génération", () => {
     writeFileSync(configJson, JSON.stringify({ database: { generation: 0 } }));
     invalidateConfigCache();
     t = 5_000;
-    expect(() => garde()).toThrow(/basculée/);
+    expect(() => garde()).toThrow(/database switched/);
   });
 
   it("le drapeau de bascule publié compte aussi", () => {

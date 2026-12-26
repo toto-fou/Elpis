@@ -120,12 +120,12 @@ describe("habillage personnel : injections et grammaire", () => {
   });
   it("refuse une clé hors liste, un jeton non préfixé et des clés interdites", () => {
     expect(verifierSkinPerso(avec("light", { "--toast-bg": "#000000" })).erreurs.join()).toContain(
-      "hors de la liste",
+      "Light tokens: token ",
     );
     expect(verifierSkinPerso(avec("light", { color: "#000000" })).ok).toBe(false);
     for (const cle of ["css", "brand", "mascot", "assets"]) {
       const m = { ...base(), [cle]: cle === "css" ? "skin.css" : {} };
-      expect(verifierSkinPerso(m).erreurs.join()).toContain("interdite");
+      expect(verifierSkinPerso(m).erreurs.join()).toContain("not allowed");
     }
     expect(verifierSkinPerso({ ...base(), autre: 1 }).ok).toBe(false);
   });
@@ -154,8 +154,8 @@ describe("habillage personnel : requis, alpha, contraste", () => {
     delete (m["tokens"] as { light: Record<string, string> }).light["--surface"];
     delete (m["tokens"] as { dark: Record<string, string> }).dark["--rail-text"];
     const e = verifierSkinPerso(m).erreurs.join("\n");
-    expect(e).toContain("clairs requis manquants : --surface");
-    expect(e).toContain("sombres requis manquants : --rail-text");
+    expect(e).toContain("Missing required light tokens: --surface");
+    expect(e).toContain("Missing required dark tokens: --rail-text");
   });
   it("refuse le jeu sombre absent hors darkBase", () => {
     const m = base();
@@ -165,7 +165,7 @@ describe("habillage personnel : requis, alpha, contraste", () => {
   it("refuse l'alpha sur un fond ou un texte du cœur, l'admet sur une bordure", () => {
     expect(
       verifierSkinPerso(avec("light", { "--surface": "rgba(255,255,255,0.9)" })).erreurs.join(),
-    ).toContain("transparence");
+    ).toContain("transparency");
     expect(verifierSkinPerso(avec("light", { "--text-900": "#0f172acc" })).ok).toBe(false);
     expect(verifierSkinPerso(avec("light", { "--border": "rgba(0, 0, 0, 0.1)" })).ok).toBe(true);
   });
@@ -230,12 +230,14 @@ describe("habillage personnel : darkBase et taille", () => {
   it("ignore un jeu sombre superflu avec avertissement", () => {
     const r = verifierSkinPerso({ ...base(), darkBase: true, tokens: { light: SOMBRE, dark: CLAIR } });
     expect(r.ok).toBe(true);
-    expect(r.avertissements.join()).toContain("ignoré");
+    expect(r.avertissements.join()).toContain(
+      "darkBase: the dark set is ignored, the light set serves both modes.",
+    );
   });
   it("refuse un manifeste de plus de 16 Ko", () => {
     const r = verifierSkinPerso({ ...base(), desc: "é".repeat(MAX_PERSO_OCTETS) });
     expect(r.ok).toBe(false);
-    expect(r.erreurs.join()).toContain("16 Ko");
+    expect(r.erreurs.join()).toContain("16 KB");
   });
   it("refuse un nom de plus de 40 caractères", () => {
     expect(verifierSkinPerso({ ...base(), label: "x".repeat(41) }).ok).toBe(false);
@@ -311,12 +313,12 @@ describe("habillage personnel : injections et grammaire", () => {
   });
   it("refuse une clé hors liste, un jeton non préfixé et des clés interdites", () => {
     expect(verifierSkinPerso(avec("light", { "--toast-bg": "#000000" })).erreurs.join()).toContain(
-      "hors de la liste",
+      "Light tokens: token ",
     );
     expect(verifierSkinPerso(avec("light", { color: "#000000" })).ok).toBe(false);
     for (const cle of ["css", "brand", "mascot", "assets"]) {
       const m = { ...base(), [cle]: cle === "css" ? "skin.css" : {} };
-      expect(verifierSkinPerso(m).erreurs.join()).toContain("interdite");
+      expect(verifierSkinPerso(m).erreurs.join()).toContain("not allowed");
     }
     expect(verifierSkinPerso({ ...base(), autre: 1 }).ok).toBe(false);
   });
@@ -345,8 +347,8 @@ describe("habillage personnel : requis, alpha, contraste", () => {
     delete (m["tokens"] as { light: Record<string, string> }).light["--surface"];
     delete (m["tokens"] as { dark: Record<string, string> }).dark["--rail-text"];
     const e = verifierSkinPerso(m).erreurs.join("\n");
-    expect(e).toContain("clairs requis manquants : --surface");
-    expect(e).toContain("sombres requis manquants : --rail-text");
+    expect(e).toContain("Missing required light tokens: --surface");
+    expect(e).toContain("Missing required dark tokens: --rail-text");
   });
   it("refuse le jeu sombre absent hors darkBase", () => {
     const m = base();
@@ -356,7 +358,7 @@ describe("habillage personnel : requis, alpha, contraste", () => {
   it("refuse l'alpha sur un fond ou un texte du cœur, l'admet sur une bordure", () => {
     expect(
       verifierSkinPerso(avec("light", { "--surface": "rgba(255,255,255,0.9)" })).erreurs.join(),
-    ).toContain("transparence");
+    ).toContain("transparency");
     expect(verifierSkinPerso(avec("light", { "--text-900": "#0f172acc" })).ok).toBe(false);
     expect(verifierSkinPerso(avec("light", { "--border": "rgba(0, 0, 0, 0.1)" })).ok).toBe(true);
   });
@@ -421,12 +423,14 @@ describe("habillage personnel : darkBase et taille", () => {
   it("ignore un jeu sombre superflu avec avertissement", () => {
     const r = verifierSkinPerso({ ...base(), darkBase: true, tokens: { light: SOMBRE, dark: CLAIR } });
     expect(r.ok).toBe(true);
-    expect(r.avertissements.join()).toContain("ignoré");
+    expect(r.avertissements.join()).toContain(
+      "darkBase: the dark set is ignored, the light set serves both modes.",
+    );
   });
   it("refuse un manifeste de plus de 16 Ko", () => {
     const r = verifierSkinPerso({ ...base(), desc: "é".repeat(MAX_PERSO_OCTETS) });
     expect(r.ok).toBe(false);
-    expect(r.erreurs.join()).toContain("16 Ko");
+    expect(r.erreurs.join()).toContain("16 KB");
   });
   it("refuse un nom de plus de 40 caractères", () => {
     expect(verifierSkinPerso({ ...base(), label: "x".repeat(41) }).ok).toBe(false);
@@ -472,7 +476,7 @@ describe("habillage personnel : casse des fonctions de couleur", () => {
   it("RGBA(0,0,0,0) en surface est refusé pour transparence", () => {
     const r = verifierSkinPerso(avec("light", { "--surface": "RGBA(0,0,0,0)" }));
     expect(r.ok).toBe(false);
-    expect(r.erreurs.join()).toContain("transparence");
+    expect(r.erreurs.join()).toContain("transparency");
   });
   it("les valeurs sont stockées en minuscules", () => {
     const { manifeste, rapport } = evaluerSkinPerso(
@@ -593,7 +597,7 @@ describe("habillage personnel : propriété de la feuille générée", () => {
       if (!css) continue;
       feuilles++;
       for (const ligne of css.split("\n")) {
-        if (ligne === "" || ligne === "}" || ligne.startsWith("/* Habillage personnel « prop »")) continue;
+        if (ligne === "" || ligne === "}" || ligne.startsWith('/* Personal skin "prop"')) continue;
         if (ligne === "body.elpis-skin-perso {" || ligne === "body.elpis-skin-perso.elpis-app-dark {")
           continue;
         const m = /^ {4}(--[a-z0-9-]+): ([^;]+);$/.exec(ligne);

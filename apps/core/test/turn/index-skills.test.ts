@@ -65,7 +65,7 @@ afterAll(async () => {
 
 const local = (cats: string[]): Dict => ({
   type: "stdio",
-  name: "Outils Locaux",
+  name: "Local tools",
   command: "DEFAULT_LOCAL_PYTHON",
   filter_categories: cats,
 });

@@ -10,14 +10,14 @@ describe("MCP client URL helpers", () => {
       "https://exemple.org:8443/mcp?…",
     );
     for (const url of ["http://[::1", "http://a]b/", "http://[::1]x/"])
-      expect(urlWithoutSecrets(url), url).toBe("(url illisible)");
+      expect(urlWithoutSecrets(url), url).toBe("(unreadable URL)");
   });
 
   it("masquerAdresse hides the address of a shared server in a message, also when the URL does not read", () => {
     expect(maskAddress("échec sur https://exemple.org:8443/mcp", "https://exemple.org:8443/mcp")).toBe(
-      "échec sur (adresse masquée)",
+      "échec sur (address hidden)",
     );
-    expect(maskAddress("échec sur http://[::1", "http://[::1")).toBe("échec sur (adresse masquée)");
+    expect(maskAddress("échec sur http://[::1", "http://[::1")).toBe("échec sur (address hidden)");
   });
 
   it("serviceJoignable answers false for an address that does not read", async () => {

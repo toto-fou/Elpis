@@ -6,9 +6,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { DelaiDepasse, McpFileSaturee, forgetManifest, PoolMcp } from "@elpis/mcp";
+import { BUILTIN_SENTINEL, DelaiDepasse, McpFileSaturee, forgetManifest, PoolMcp } from "@elpis/mcp";
 import type { McpConfig, OptionsAppel } from "@elpis/mcp";
 
+import { inLanguage } from "../../src/language";
 import { applyMemoryGate, collectMcpTools, expandBuiltinConfigs } from "../../src/tools/catalogue";
 import type { OutilIntegre } from "../../src/tools/catalogue";
 import { ingestTools, resetRegistry } from "../../src/tools/categories";
@@ -81,8 +82,8 @@ class FauxPool {
     });
     if (this.leve === "timeout") throw new DelaiDepasse();
     if (this.leve === "sature")
-      throw new McpFileSaturee("file d'attente d'outils saturée (> 120s) — l'appel n'a pas été exécuté");
-    if (this.leve === "runtime") throw erreurDeServeur("Échec connexion MCP 'x': boum");
+      throw new McpFileSaturee("tool queue saturated (> 120s): the call was not executed");
+    if (this.leve === "runtime") throw erreurDeServeur("MCP connection failed 'x': boum");
     if (this.leve === "mcp") {
       const e = erreurDeServeur("MCP error -32602: Invalid params: champ 'path' manquant", "McpError");
       throw Object.assign(e, { code: -32602 });
@@ -152,6 +153,25 @@ describe("collecte des outils d'un tour", () => {
     });
   }
 
+  it("the built-in server goes by the name of the interface in a message to the person", async () => {
+    monde(MANIFESTES["plusieurs"] as Dict, V["registre"] as unknown[]);
+    const pool = new PoolMcp({ rejouable: () => true, parallelisme: () => 4, ttlOutilsS: () => 360 });
+    const builtin = {
+      type: "sse",
+      name: "Local tools",
+      command: BUILTIN_SENTINEL,
+      url: "http://127.0.0.1:9",
+    };
+    const failure = (lang: string): Promise<string> =>
+      inLanguage(lang, () => collectMcpTools([builtin], null, () => undefined, { pool })).then(
+        () => "",
+        (e: unknown) => String(e),
+      );
+    expect(await failure("fr")).toContain("serveurs MCP : Outils locaux.");
+    expect(await failure("en")).toContain("Local tools");
+    await pool.closeAll();
+  });
+
   it("serveur stdio d'un compte : refus explicite rendu à l'utilisateur, jamais un abandon silencieux", async () => {
     monde(MANIFESTES["plusieurs"] as Dict, V["registre"] as unknown[]);
     const pool = new PoolMcp({ rejouable: () => true, parallelisme: () => 4, ttlOutilsS: () => 360 });
@@ -163,9 +183,7 @@ describe("collecte des outils d'un tour", () => {
     expect(evenements).toEqual([
       {
         type: "warning",
-        text:
-          "Serveur d'outils « perso » injoignable — ses outils sont absents de ce tour. Serveur MCP « perso » de type commande " +
-          "locale : non pris en charge. Remplacez-le par une adresse HTTP (streamable) ou SSE.",
+        text: 'Serveur d\'outils « perso » injoignable — ses outils sont absents de ce tour. MCP server "perso" is a local command, which is not supported. Replace it with an HTTP (streamable) or SSE address.',
       },
     ]);
     const integres = {
@@ -186,7 +204,7 @@ describe("collecte des outils d'un tour", () => {
       getOrConnect: (cfg: McpConfig) =>
         Promise.reject(
           erreurDeServeur(
-            `Échec connexion MCP '${String(cfg["name"])}': MCP HTTP ${String(cfg["url"])} (intra.lan:9000, intra.lan)`,
+            `MCP connection failed '${String(cfg["name"])}': MCP HTTP ${String(cfg["url"])} (intra.lan:9000, intra.lan)`,
           ),
         ),
     } as unknown as PoolMcp;
@@ -206,13 +224,13 @@ describe("collecte des outils d'un tour", () => {
       {
         type: "warning",
         text:
-          `Serveur d'outils « Intranet » ${absents} Échec connexion MCP 'Intranet': MCP HTTP (adresse masquée) ` +
-          "((adresse masquée), (adresse masquée))",
+          `Serveur d'outils « Intranet » ${absents} MCP connection failed 'Intranet': MCP HTTP (address hidden) ` +
+          "((address hidden), (address hidden))",
       },
       {
         type: "warning",
         text:
-          `Serveur d'outils « Perso » ${absents} Échec connexion MCP 'Perso': MCP HTTP http://intra.lan:9000/mcp ` +
+          `Serveur d'outils « Perso » ${absents} MCP connection failed 'Perso': MCP HTTP http://intra.lan:9000/mcp ` +
           "(intra.lan:9000, intra.lan)",
       },
     ]);
@@ -226,13 +244,13 @@ describe("collecte des outils d'un tour", () => {
         url,
       ),
     ).toBe(
-      "a (adresse masquée) b (adresse masquée) c (adresse masquée) d (adresse masquée). e intra.lanx f sous.intra.lan g",
+      "a (address hidden) b (address hidden) c (address hidden) d (address hidden). e intra.lanx f sous.intra.lan g",
     );
     expect(maskAddress("connect ECONNREFUSED 10.1.2.3:9000 ; 10.1.2.34", "http://10.1.2.3:9000/mcp")).toBe(
-      "connect ECONNREFUSED (adresse masquée) ; 10.1.2.34",
+      "connect ECONNREFUSED (address hidden) ; 10.1.2.34",
     );
     expect(maskAddress("connect ECONNREFUSED ::1:9000", "http://[::1]:9000/mcp")).toBe(
-      "connect ECONNREFUSED (adresse masquée):9000",
+      "connect ECONNREFUSED (address hidden):9000",
     );
     expect(maskAddress("rien à voir", "")).toBe("rien à voir");
     expect(maskAddress("rien à voir", null)).toBe("rien à voir");

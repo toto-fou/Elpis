@@ -23,7 +23,7 @@ def racine(tmp_ouvert):
     for d in ("deploy/node", "deploy/toolhost", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "user_db/run"):
         (r / d).mkdir(parents=True)
     for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh",
-              "deploy/prerequis-apt.sh", "deploy/prerequis-apt.txt"):
+              "deploy/apt-prerequisites.sh", "deploy/apt-prerequisites.txt"):
         shutil.copy2(REPO / f, r / f)
     shutil.copytree(REPO / "deploy/systemd", r / "deploy/systemd")
     (r / "venv/bin/python").symlink_to(sys.executable)
@@ -129,7 +129,7 @@ def test_sans_bundle_de_l_hote_pas_d_unite_de_l_hote(racine):
     (racine / "apps/toolhost/dist/main.mjs").unlink()
     r = _elpis(racine, "service", "print", node=_faux_node(racine))
     assert r.returncode == 0, r.stderr
-    assert "toolhost non installé" in r.stderr and "tools non installé" not in r.stderr
+    assert "toolhost not installed" in r.stderr and "tools not installed" not in r.stderr
     assert "elpis-toolhost.service" not in set(_unites(r.stdout))
 
 
@@ -143,13 +143,13 @@ def test_doctor_et_status_sans_elpis_tools(racine):
     """Le doctor affiche les familles servies par l'hôte d'outils et signale les réglages obsolètes ; status n'a plus de ligne tools."""
     (racine / ".env").write_text("ELPIS_TOOLS_PORT=9917\n", encoding="utf-8")
     r = _elpis(racine, "doctor", node=_node_natives(racine), timeout=300)
-    assert "hôte d'outils : familles servies browser,fs (toolhost.json › families)" in r.stdout
+    assert "tool host: families served browser,fs (toolhost.json › families)" in r.stdout
     assert "elpis-tools" not in r.stdout + r.stderr and "9917" not in r.stdout + r.stderr
     assert not re.search(r"^\s+tools\s", _elpis(racine, "status", node=_faux_node(racine)).stdout, re.M)
     (racine / "toolhost.json").write_text('{"mcp_upstream": "http://127.0.0.1:8767/mcp"}', encoding="utf-8")
     r = _elpis(racine, "doctor", node=_node_natives(racine, ""), timeout=300)
-    assert "hôte d'outils : familles servies aucune" in r.stdout
-    assert "familles_natives / mcp_upstream sont obsolètes" in r.stderr
+    assert "tool host: families served none" in r.stdout
+    assert "familles_natives / mcp_upstream are obsolete" in r.stderr
 
 
 @pytest.mark.parametrize("env_fichier,attendu", [
@@ -265,14 +265,14 @@ def test_gabarit_a_repere_inconnu_refuse(racine):
     gabarit.write_text(gabarit.read_text(encoding="utf-8") + "Environment=X=@INCONNU@\n", encoding="utf-8")
     r = _elpis(racine, "service", "print", node=_faux_node(racine))
     assert r.returncode != 0
-    assert "@INCONNU@ sans valeur" in r.stderr and "Gabarit d'unité invalide" in r.stderr
+    assert "@INCONNU@ has no value" in r.stderr and "Invalid unit template" in r.stderr
 
 
 @pytest.mark.parametrize("commande", [("start",), ("service", "print"), ("restart",)])
 def test_sans_bundle_rien_ne_demarre(racine, commande):
     (racine / "apps/core/dist/main.mjs").unlink()
     r = _elpis(racine, *commande, node=_faux_node(racine))
-    assert r.returncode != 0 and "Core non construit" in r.stderr, r.stderr
+    assert r.returncode != 0 and "Core not built" in r.stderr, r.stderr
     assert list((racine / "user_db/run").glob("*.pid")) == []
 
 
@@ -304,7 +304,7 @@ def test_stop_laisse_le_core_finir_au_dela_de_20_s(racine, tmp_path):
         r = _elpis(racine, "stop", node=_faux_node(racine), timeout=120)
         assert r.returncode == 0, r.stderr
         assert fini.read_text() == "ok" and time.monotonic() - debut >= 22
-        assert "Le core finit ses requêtes en cours" in r.stdout
+        assert "The core is finishing its current requests" in r.stdout
         assert not (racine / "user_db/run/main.pid").exists()
     finally:
         try:
@@ -361,9 +361,9 @@ def test_doctor_verifie_les_autorites_de_confiance(racine, reglage, libelle, val
     (racine / "ca" / "f690af4c.0").write_text("-----BEGIN CERTIFICATE-----\n", encoding="utf-8")
     (racine / ".env").write_text(reglage.format(racine=racine) + "\n", encoding="utf-8")
     sortie = _elpis(racine, "doctor", node=_faux_node(racine), timeout=300)
-    lignes = [ligne for ligne in (sortie.stdout + sortie.stderr).splitlines() if "autorités de confiance" in ligne]
-    assert len(lignes) == 1 and f"autorités de confiance ({libelle.format(racine=racine)})" in lignes[0], lignes
-    assert (" : NON" not in lignes[0]) is valide
+    lignes = [ligne for ligne in (sortie.stdout + sortie.stderr).splitlines() if "trust authorities" in ligne]
+    assert len(lignes) == 1 and f"trust authorities ({libelle.format(racine=racine)})" in lignes[0], lignes
+    assert (": NO" not in lignes[0]) is valide
 
 
 @pytest.mark.parametrize("cas", ["livre", "autre", "ailleurs"])
@@ -374,19 +374,19 @@ def test_doctor_verifie_l_empreinte_du_runtime(racine, cas):
         (racine / "node/bin").mkdir(parents=True)
         node = _executable(racine / "node/bin/node", '#!/bin/sh\n[ "$1" = -v ] && { echo v24.21.0; exit 0; }\nexit 0\n')
     if cas == "livre":
-        empreinte = subprocess.run(["bash", "-c", f'. "{racine}/deploy/node/runtime.sh"; runtime_empreinte "{racine}/node"'],
+        empreinte = subprocess.run(["bash", "-c", f'. "{racine}/deploy/node/runtime.sh"; runtime_fingerprint "{racine}/node"'],
                                    capture_output=True, text=True, check=True).stdout.strip()
         env = racine / "deploy/node/node.env"
         env.write_text(re.sub(r"^(NODE_RUNTIME_SHA256_\w+)=.*$", rf"\g<1>={empreinte}",
                               env.read_text(encoding="utf-8"), flags=re.M), encoding="utf-8")
     r = _elpis(racine, "doctor", node=node, timeout=300)
-    lignes = [ligne for ligne in (r.stdout + r.stderr).splitlines() if "runtime Node.js" in ligne]
+    lignes = [ligne for ligne in (r.stdout + r.stderr).splitlines() if "Node.js runtime" in ligne]
     assert len(lignes) == 1, lignes
     if cas == "ailleurs":
-        assert "empreinte non vérifiée" in lignes[0]
+        assert "fingerprint not verified" in lignes[0]
     else:
-        assert "runtime Node.js livré (node/, sans npm, empreinte" in lignes[0]
-        assert (" : NON" in lignes[0]) is (cas == "autre"), lignes[0]
+        assert "bundled Node.js runtime (node/, without npm, fingerprint" in lignes[0]
+        assert (": NO" in lignes[0]) is (cas == "autre"), lignes[0]
 
 
 def test_status_sans_service_navigateur_sur_l_hote(racine, tmp_path):
@@ -407,7 +407,7 @@ def test_status_sans_service_navigateur_sur_l_hote(racine, tmp_path):
 
 def test_logs_browser_demande_le_compte(racine):
     r = _elpis(racine, "logs", "browser", node=_faux_node(racine))
-    assert r.returncode == 1 and "./elpis logs browser COMPTE" in r.stderr, r.stdout + r.stderr
+    assert r.returncode == 1 and "./elpis logs browser ACCOUNT" in r.stderr, r.stdout + r.stderr
 
 
 def test_doctor_navigateur_dans_la_sandbox_seulement(racine):
@@ -416,8 +416,8 @@ def test_doctor_navigateur_dans_la_sandbox_seulement(racine):
     (racine / "config.json").write_text('{"browser": {"mode": "central", "sandbox_users": ["bob"]}}', encoding="utf-8")
     r = _elpis(racine, "doctor", node=_faux_node(racine), timeout=300)
     sortie = r.stdout + r.stderr
-    assert "navigateur dans le bac : autorité du relais" in sortie, sortie
-    assert "service navigateur (monté dans la sandbox de chaque compte)" in sortie, sortie
+    assert "sandbox browser: relay authority" in sortie, sortie
+    assert "browser service (mounted in each account's sandbox)" in sortie, sortie
     for central in ("jeton du service navigateur", "service navigateur (/health)", "jeton exigé", "service central",
                     "données du service central"):
         assert central not in sortie, central
@@ -444,11 +444,11 @@ esac
 
 
 @pytest.mark.parametrize("commande,core,main,admin,code,attendu", [
-    ("start", "vivant", "ok", "ok", 0, "main et admin répondent (/api/health)."),
-    ("start-proxy", "vivant", "ok", "ok", 0, "main et admin répondent (/api/health)."),
-    ("restart", "vivant", "ok", "ok", 0, "main et admin répondent (/api/health)."),
-    ("start", "vivant", "ok", "non", 1, "admin ne répond pas sur /api/health (port 8002) après 3 s."),
-    ("restart", "plante", "non", "non", 1, "main s'est arrêté sans répondre sur /api/health (port 8001)."),
+    ("start", "vivant", "ok", "ok", 0, "main and admin answer (/api/health)."),
+    ("start-proxy", "vivant", "ok", "ok", 0, "main and admin answer (/api/health)."),
+    ("restart", "vivant", "ok", "ok", 0, "main and admin answer (/api/health)."),
+    ("start", "vivant", "ok", "non", 1, "admin does not answer on /api/health (port 8002) after 3 s."),
+    ("restart", "plante", "non", "non", 1, "main stopped without answering on /api/health (port 8001)."),
 ])
 def test_start_attend_la_sante_de_main_et_admin(racine, tmp_path, commande, core, main, admin, code, attendu):
     bin_ = tmp_path / "faux-bin"
@@ -471,7 +471,7 @@ def test_start_attend_la_sante_de_main_et_admin(racine, tmp_path, commande, core
     assert r.returncode == code and attendu in sortie, sortie
     if code:
         trace = "erreur fatale au démarrage de main" if core == "plante" else "core admin en route"
-        assert trace in sortie and "Fin de son journal" in sortie
+        assert trace in sortie and "End of its log" in sortie
     assert time.monotonic() - debut < 60
 
 
@@ -492,16 +492,16 @@ def test_doctor_interroge_le_core(racine):
     (racine / "apps/core/dist").symlink_to(DIST)
     r = _elpis(racine, "doctor", node=_node_du_core(), timeout=300)
     sortie = r.stdout + r.stderr
-    assert re.search(r"Node\.js du core v24\.\d+\.\d+ \(", sortie), sortie
-    assert re.search(r"module natif du core : better-sqlite3 \d+\.\d+\.\d+, SQLite", sortie), sortie
-    assert "bundle du core : NON (construit pour d'autres sources" in sortie
+    assert re.search(r"core Node\.js v24\.\d+\.\d+ \(", sortie), sortie
+    assert re.search(r"core native module: better-sqlite3 \d+\.\d+\.\d+, SQLite", sortie), sortie
+    assert "core bundle: NO (built for other sources" in sortie
     # « db info » (core) ouvre la base avant ce contrôle, comme le faisait la version Python : fichier vide, base neuve.
     # Bundle construit avant la commande db (dist plus ancien que les sources) : base non ouverte, donc absente.
-    assert "base de données joignable" in sortie
-    if "base de données joignable : NON" in sortie:
-        assert "base vue par le core : base absente : créée au premier démarrage" in sortie
+    assert "database reachable" in sortie
+    if "database reachable: NO" in sortie:
+        assert "database missing: created at first startup" in sortie
     else:
-        assert "base vue par le core : base neuve : schéma créé au premier démarrage" in sortie
+        assert "fresh database: schema created at first startup" in sortie
 
 
 RELANCE = REPO / "deploy" / "node" / "relance.sh"
@@ -571,8 +571,8 @@ def test_relance_seulement_sur_le_code_de_redemarrage(tmp_path, codes, attendu, 
         sortie, _ = w.communicate(timeout=60)
         assert w.returncode == attendu, sortie
         assert _evenements(trace) == ["demarrage"] * lancements
-        assert sortie.count("demande son redémarrage") == lancements - 1
-        assert sortie.count("pas de relance") == 1
+        assert sortie.count("asks for a restart") == lancements - 1
+        assert sortie.count("no relaunch") == 1
     finally:
         _fin(w)
 
@@ -669,7 +669,7 @@ def test_arret_pendant_la_pause_de_relance(tmp_path):
 def test_start_sans_relance_sh_refuse(racine):
     (racine / "deploy/node/relance.sh").unlink()
     r = _elpis(racine, "start", node=_faux_node(racine))
-    assert r.returncode != 0 and "relance.sh absent" in r.stderr, r.stderr
+    assert r.returncode != 0 and "deploy/node/relance.sh is missing" in r.stderr, r.stderr
     assert list((racine / "user_db/run").glob("*.pid")) == []
 
 

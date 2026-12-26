@@ -87,12 +87,12 @@ describe("configuration des familles natives", () => {
     const schema = JSON.parse(
       readFileSync(new URL("../../../docs/schemas/toolhost.schema.json", import.meta.url), "utf-8"),
     ) as { properties: { familles_natives: { description: string } } };
-    expect(schema.properties.familles_natives.description).toMatch(/^Obsolète/u);
+    expect(schema.properties.familles_natives.description).toMatch(/^Obsolete/u);
     const dossier = mkdtempSync(path.join(tmpdir(), "elpis-natives-"));
     try {
       const fichier = path.join(dossier, "toolhost.json");
       const ignore =
-        "familles_natives ignoré : toute famille portée en TypeScript de families est servie par l'hôte (retirez une famille de families pour ne pas la servir)";
+        "familles_natives ignored: every family of families that is written in TypeScript is served by the host (remove a family from families to stop serving it)";
       for (const valeur of [["todo", "Desktop ", "x"], [], "desktop"]) {
         writeFileSync(
           fichier,
@@ -132,9 +132,9 @@ describe("configuration des familles natives", () => {
     ouverts.push(h);
     expect(h.composition.native).toBeNull();
     const journal = lignesJournal.join("\n");
-    expect(journal).toContain("famille native fs sans implémentation TS : ignorée");
-    expect(journal).toContain("famille native git hors de families : ignorée");
-    expect(journal).toContain("famille todo non servie par l'hôte d'outils : ignorée");
+    expect(journal).toContain("native family fs without a TS implementation: ignored");
+    expect(journal).toContain("native family git outside families: ignored");
+    expect(journal).toContain("family todo not served by the tool host: ignored");
     const r = await h.app.inject({
       method: "POST",
       url: "/mcp/fs",

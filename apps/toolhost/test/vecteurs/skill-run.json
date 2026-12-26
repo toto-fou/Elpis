@@ -3938,7 +3938,7 @@
     "name": "pkg",
     "script": "scripts/run.py"
    },
-   "pont_erreur": "Container elpis-sb-alice n'a pas pu démarrer",
+   "pont_erreur": "Container elpis-sb-alice could not start",
    "arbre": "base",
    "meta": {
     "username": "alice"
@@ -3946,7 +3946,7 @@
    "sortie": {
     "ok": false,
     "error": "skill_run_failed",
-    "message": "execution failed: container elpis-sb-alice could not start",
+    "message": "execution failed: Container elpis-sb-alice could not start",
     "fix": null,
     "next_action": null,
     "retryable": true

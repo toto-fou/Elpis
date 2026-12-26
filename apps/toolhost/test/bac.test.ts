@@ -201,7 +201,7 @@ describe("/api/sandbox/me", () => {
       "lan",
       true,
       false,
-      { error: "daemon injoignable" },
+      { error: "daemon unreachable" },
     ]);
     expect(r.daemon_info).toBe("Cannot connect to the Docker daemon");
     const r2 = (
@@ -216,28 +216,27 @@ describe("/api/sandbox/me", () => {
     expect([r403.statusCode, r403.json()]).toEqual([
       403,
       {
-        detail:
-          'Votre profil réseau est imposé par l\'administrateur ("isolated") et ne peut pas être changé ici.',
+        detail: 'Your network profile is set by the administrator ("isolated") and cannot be changed here.',
       },
     ]);
     const r400 = await requete("POST", "/api/sandbox/me", { network_profile_id: "zzz" });
     expect([r400.statusCode, r400.json()]).toEqual([
       400,
-      { detail: 'Profil réseau "zzz" introuvable. Disponibles : ["isolated","web","lan"]' },
+      { detail: 'Network profile "zzz" not found. Available: ["isolated","web","lan"]' },
     ]);
     const rMode = await requete("POST", "/api/sandbox/me", { mode: { a: [1, true] } });
     expect([rMode.statusCode, rMode.json()]).toEqual([
       422,
       {
         detail: [
-          { type: "invalid_type", loc: ["body", "mode"], msg: "type invalide (texte attendu)", input: null },
+          { type: "invalid_type", loc: ["body", "mode"], msg: "invalid type (text expected)", input: null },
         ],
       },
     ]);
     const rText = await requete("POST", "/api/sandbox/me", { mode: "folder2" });
-    expect(rText.json()).toEqual({ detail: "mode doit être 'docker' (reçu \"folder2\")" });
+    expect(rText.json()).toEqual({ detail: "mode must be 'docker' (received \"folder2\")" });
     const unreadable = await requete("POST", "/api/sandbox/me", "{pas du json");
-    expect([unreadable.statusCode, unreadable.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
+    expect([unreadable.statusCode, unreadable.json()]).toEqual([400, { detail: "Invalid JSON body." }]);
     expect((await requete("POST", "/api/sandbox/me", [1])).statusCode).toBe(422);
   });
 
@@ -246,7 +245,7 @@ describe("/api/sandbox/me", () => {
     const r503 = await requete("POST", "/api/sandbox/me", { network_profile_id: "web" }, sans);
     expect([r503.statusCode, r503.json()]).toEqual([
       503,
-      { detail: "Imposition du profil réseau non transmise par l'application : réessayez dans un instant." },
+      { detail: "Forced network profile not transmitted by the application: try again in a moment." },
     ]);
     expect(
       (await requete("POST", "/api/sandbox/me", { network_profile_id: "isolated" }, sans)).statusCode,
@@ -277,7 +276,7 @@ describe("/api/sandbox/me", () => {
           status: "loaded",
           image: "elpis/sandbox:1.8.1",
           archive_path: null,
-          progress_msg: "Image déjà présente",
+          progress_msg: "Image already present",
         },
         container: { running: true, container_name: "elpis-sb-hugo", profile_id: "web" },
       },
@@ -305,7 +304,7 @@ describe("/api/sandbox/me", () => {
     docker.poser("run-ko");
     const r = await requete("POST", "/api/sandbox/me", { network_profile_id: "isolated" });
     expect(r.json().bootstrap.container).toEqual({
-      error: "La sandbox ne peut pas démarrer. Demandez à votre administrateur.",
+      error: "The sandbox cannot start. Ask your administrator.",
     });
     expect(docker.appels().filter((a) => a.startsWith("ps -a"))).toEqual([
       "ps -a --filter label=elpis.user_id=7 --filter status=exited --filter status=dead --filter status=created --format {{.ID}}",
@@ -316,7 +315,7 @@ describe("/api/sandbox/me", () => {
     const r400 = await requete("POST", "/api/sandbox/me/restart");
     expect([r400.statusCode, r400.json().detail]).toEqual([
       400,
-      "Pas de container à redémarrer. Démarre-le d'abord dans tes paramètres.",
+      "No container to restart. Start it first in your settings.",
     ]);
     await requete("GET", "/api/sandbox/me");
     const ok = await requete("POST", "/api/sandbox/me/restart");
@@ -409,7 +408,7 @@ describe("/api/internal/sandbox/restore et /discard (bac mis de côté sous l'ho
         const r = await requete("POST", "/api/internal/sandbox/discard", { stamp: 4321 }, FAUX);
         expect(r.statusCode).toBe(502);
         expect(r.body).not.toContain(tmp);
-        expect(r.body).toContain("Demandez à votre administrateur");
+        expect(r.body).toContain("Ask your administrator");
       } finally {
         chmodSync(sb, 0o700);
       }
@@ -473,7 +472,7 @@ describe("/api/internal/sandbox/purge-work (/work d'un bac mis de côté vidé p
     docker.poser("run-ko");
     const r = await requete("POST", "/api/internal/sandbox/purge-work", { stamp: 1234 }, FAUX);
     expect(r.statusCode).toBe(502);
-    expect(String(r.json().detail)).toContain("La sandbox ne peut pas démarrer.");
+    expect(String(r.json().detail)).toContain("The sandbox cannot start.");
   });
 });
 
@@ -584,7 +583,7 @@ describe("/api/sandbox/snapshots", () => {
     const l = await requete("GET", "/api/sandbox/snapshots");
     expect([l.json().items, l.json().last_restore_incomplete]).toEqual([[], {}]);
     const r = lignes((await requete("POST", `/api/sandbox/snapshots/${id}/restore`)).body);
-    expect(r.at(-1)).toEqual({ event: "error", message: "Snapshot introuvable" });
+    expect(r.at(-1)).toEqual({ event: "error", message: "Snapshot not found" });
     expect(agentAppels.filter((a) => a.startsWith("extract"))).toEqual([]);
     const c = lignes((await requete("POST", "/api/sandbox/snapshots/create")).body);
     const neuf = String((c.at(-1)?.["snapshot"] as Dict)["id"]);
@@ -606,7 +605,7 @@ describe("/api/sandbox/snapshots", () => {
       const l = await requete("GET", "/api/sandbox/snapshots");
       expect([l.statusCode, l.json()]).toEqual([
         403,
-        { detail: "Instantanés indisponibles. Demandez à votre administrateur." },
+        { detail: "Snapshots unavailable. Ask your administrator." },
       ]);
       expect(readdirSync(path.join(racine, "autre"))).toEqual(["a.json"]);
     } finally {
@@ -642,7 +641,7 @@ describe("/api/sandbox/snapshots", () => {
     expect(r.at(-1)).toEqual({
       event: "error",
       message:
-        "Archive refusée : un fichier dépasse le cap par membre (1024 Mo ; SNAPSHOT_MAX_MEMBER_MB pour ajuster)",
+        "Archive refused: a file exceeds the cap per member (1024 MB; SNAPSHOT_MAX_MEMBER_MB to adjust)",
     });
     expect(existsSync(path.join(tmp, "sb", "_snapshots", "hugo", ".elpis_restore_incomplete"))).toBe(false);
     // F4.2b: an agent older than the host sends the user to restart the sandbox, then to the administrator.
@@ -656,7 +655,7 @@ describe("/api/sandbox/snapshots", () => {
     const sans = lignes((await requete("POST", "/api/sandbox/snapshots/create")).body);
     expect(sans.at(-1)).toEqual({
       event: "error",
-      message: "Environnement sandbox indisponible — réessayez dans un instant.",
+      message: "Sandbox environment unavailable: try again in a moment.",
     });
   });
 

@@ -11,7 +11,11 @@ import { Notes } from "../../src/input/fields";
 const theme = readTheme("", new Notes());
 const drawn = (inside: string, notes = new Notes()): Mark[] => {
   const plot: Plotter = () => ({ svg: `<svg width="400" height="244">${inside}</svg>` });
-  return marksIn({ width: 400, height: 200 }, {}, { name: "!1", theme, scale: 1, plot, notes });
+  return marksIn(
+    { width: 400, height: 200 },
+    {},
+    { name: "!1", theme, scale: 1, plot, language: "en-US", notes },
+  );
 };
 const outlines = (inside: string): Outline[] =>
   drawn(inside).filter((mark): mark is Outline => mark.form === "outline");
@@ -21,6 +25,27 @@ const shapeOf = (path: string, look = 'fill="#1F5FAE"'): Outline | undefined =>
   outlines(`${CORNERS}<path d="${path}" ${look}/>`)[2];
 
 describe("a chart drawn as shapes", () => {
+  it("is asked for in the language of the file", () => {
+    const asked: string[] = [];
+    const plot: Plotter = ({ language }) => {
+      asked.push(language);
+      return { error: "no root" };
+    };
+    marksIn(
+      { width: 400, height: 200 },
+      {},
+      {
+        name: "!1",
+        theme,
+        scale: 1,
+        plot,
+        language: "de-DE",
+        notes: new Notes(),
+      },
+    );
+    expect(asked).toEqual(["de-DE"]);
+  });
+
   it("is told when it shows nothing", () => {
     const notes = new Notes();
     expect(drawn("", notes)).toEqual([]);

@@ -124,8 +124,8 @@ def racine(tmp_ouvert):
     r = tmp_ouvert / "elpis"
     for d in ("deploy/node", "deploy/toolhost", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "user_db/run"):
         (r / d).mkdir(parents=True)
-    for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh", "deploy/prerequis-apt.sh",
-              "deploy/prerequis-apt.txt"):
+    for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh", "deploy/apt-prerequisites.sh",
+              "deploy/apt-prerequisites.txt"):
         shutil.copy2(REPO / f, r / f)
     shutil.copytree(REPO / "deploy/systemd", r / "deploy/systemd")
     (r / "venv/bin/python").symlink_to(sys.executable)
@@ -172,7 +172,7 @@ def test_env_valeurs_entre_guillemets_et_commentaires_de_fin(racine, ligne, atte
     r = _elpis(racine, "service", "print")
     if "$" in attendu:
         # Lu tel quel, jamais développé ; un « $ » n'entre dans aucune unité.
-        assert r.returncode != 0 and f"« {attendu} » refusé pour une unité systemd" in r.stderr
+        assert r.returncode != 0 and f"'{attendu}' refused for a systemd unit" in r.stderr
     else:
         assert f'Environment="APP_SANDBOX_DIR={attendu}"' in r.stdout.splitlines()
 

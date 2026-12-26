@@ -139,7 +139,7 @@ describe("POST /api/saved/chats/new: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null },
+            { type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null },
           ],
         },
         null,
@@ -148,16 +148,16 @@ describe("POST /api/saved/chats/new: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null },
+            { type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null },
           ],
         },
         null,
       ],
-      invalid: [400, { detail: "Corps JSON invalide." }, null],
-      notUtf8: [400, { detail: "Corps JSON invalide." }, null],
-      utf16: [400, { detail: "Corps JSON invalide." }, null],
-      nan: [400, { detail: "Corps JSON invalide." }, null],
-      loneSurrogate: [400, { detail: "Corps JSON invalide." }, null],
+      invalid: [400, { detail: "Invalid JSON body." }, null],
+      notUtf8: [400, { detail: "Invalid JSON body." }, null],
+      utf16: [400, { detail: "Invalid JSON body." }, null],
+      nan: [400, { detail: "Invalid JSON body." }, null],
+      loneSurrogate: [400, { detail: "Invalid JSON body." }, null],
       textPlain: [200, { id: "<id>" }, true],
       planTrue: [200, { id: "<id>" }, true],
       planText: [
@@ -167,7 +167,7 @@ describe("POST /api/saved/chats/new: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "plan_mode"],
-              msg: "type invalide (booléen attendu)",
+              msg: "invalid type (boolean expected)",
               input: null,
             },
           ],
@@ -181,7 +181,7 @@ describe("POST /api/saved/chats/new: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "plan_mode"],
-              msg: "type invalide (booléen attendu)",
+              msg: "invalid type (boolean expected)",
               input: null,
             },
           ],
@@ -225,19 +225,19 @@ describe("saved chat writes: body forms", () => {
       renameOk: [200, { ok: true }],
       renameAbsent: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }] },
       ],
       renameNull: [
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null },
+            { type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null },
           ],
         },
       ],
       renameEmptyObject: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body", "title"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["body", "title"], msg: "field required", input: null }] },
       ],
       renameNumber: [
         422,
@@ -246,7 +246,7 @@ describe("saved chat writes: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "title"],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
@@ -259,7 +259,7 @@ describe("saved chat writes: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "title"],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
@@ -269,14 +269,14 @@ describe("saved chat writes: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null },
+            { type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null },
           ],
         },
       ],
-      renameInvalid: [400, { detail: "Corps JSON invalide." }],
-      renameNan: [400, { detail: "Corps JSON invalide." }],
-      renameLoneSurrogate: [400, { detail: "Corps JSON invalide." }],
-      renameNotUtf8: [400, { detail: "Corps JSON invalide." }],
+      renameInvalid: [400, { detail: "Invalid JSON body." }],
+      renameNan: [400, { detail: "Invalid JSON body." }],
+      renameLoneSurrogate: [400, { detail: "Invalid JSON body." }],
+      renameNotUtf8: [400, { detail: "Invalid JSON body." }],
       toolsOk: [200, { ok: true }],
       toolsText: [
         422,
@@ -285,7 +285,7 @@ describe("saved chat writes: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "tools"],
-              msg: "type invalide (liste attendu)",
+              msg: "invalid type (list expected)",
               input: null,
             },
           ],
@@ -298,7 +298,7 @@ describe("saved chat writes: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "tools", 1],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
@@ -306,11 +306,11 @@ describe("saved chat writes: body forms", () => {
       ],
       toolsMissing: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body", "tools"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["body", "tools"], msg: "field required", input: null }] },
       ],
       toolsAbsent: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }] },
       ],
       toolsUnknownChat: [404, { detail: "chat not found" }],
       planOk: [200, { ok: true, plan_mode: false }],
@@ -321,7 +321,7 @@ describe("saved chat writes: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "plan_mode"],
-              msg: "type invalide (booléen attendu)",
+              msg: "invalid type (boolean expected)",
               input: null,
             },
           ],
@@ -329,11 +329,13 @@ describe("saved chat writes: body forms", () => {
       ],
       planMissing: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body", "plan_mode"], msg: "champ requis", input: null }] },
+        {
+          detail: [{ type: "invalid_type", loc: ["body", "plan_mode"], msg: "field required", input: null }],
+        },
       ],
       planAbsent: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }] },
       ],
       planUnknownChat: [404, { detail: "chat not found" }],
     });
@@ -395,7 +397,7 @@ describe("saved chat writes: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "title"],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
@@ -432,7 +434,7 @@ describe("saved chat writes: body forms", () => {
       ],
       missing: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body", "messages"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["body", "messages"], msg: "field required", input: null }] },
         "Titre",
         [
           {
@@ -448,7 +450,7 @@ describe("saved chat writes: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "messages"],
-              msg: "type invalide (liste attendu)",
+              msg: "invalid type (list expected)",
               input: null,
             },
           ],
@@ -468,7 +470,7 @@ describe("saved chat writes: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "messages"],
-              msg: "type invalide (liste attendu)",
+              msg: "invalid type (list expected)",
               input: null,
             },
           ],
@@ -500,7 +502,7 @@ describe("saved chat writes: body forms", () => {
       ],
       loneSurrogate: [
         400,
-        { detail: "Corps JSON invalide." },
+        { detail: "Invalid JSON body." },
         "Titre",
         [
           {
@@ -511,7 +513,7 @@ describe("saved chat writes: body forms", () => {
       ],
       absent: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }] },
         "Titre",
         [
           {
@@ -522,7 +524,7 @@ describe("saved chat writes: body forms", () => {
       ],
       invalid: [
         400,
-        { detail: "Corps JSON invalide." },
+        { detail: "Invalid JSON body." },
         "Titre",
         [
           {
@@ -566,13 +568,13 @@ describe("saved chat writes: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "ids", 0],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
             {
               type: "invalid_type",
               loc: ["body", "ids", 1],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
@@ -582,17 +584,17 @@ describe("saved chat writes: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body", "ids"], msg: "type invalide (liste attendu)", input: null },
+            { type: "invalid_type", loc: ["body", "ids"], msg: "invalid type (list expected)", input: null },
           ],
         },
       ],
       archiveMissing: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body", "ids"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["body", "ids"], msg: "field required", input: null }] },
       ],
       archiveAbsent: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }] },
       ],
       deleteNumbers: [
         422,
@@ -601,7 +603,7 @@ describe("saved chat writes: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "ids", 0],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
@@ -611,7 +613,7 @@ describe("saved chat writes: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body", "ids"], msg: "type invalide (liste attendu)", input: null },
+            { type: "invalid_type", loc: ["body", "ids"], msg: "invalid type (list expected)", input: null },
           ],
         },
       ],
@@ -649,7 +651,7 @@ describe("saved chat lists: query forms", () => {
             {
               type: "invalid_type",
               loc: ["query", "archived"],
-              msg: "type invalide (entier attendu)",
+              msg: "invalid type (integer expected)",
               input: null,
             },
           ],
@@ -662,7 +664,7 @@ describe("saved chat lists: query forms", () => {
             {
               type: "invalid_type",
               loc: ["query", "archived"],
-              msg: "type invalide (entier attendu)",
+              msg: "invalid type (integer expected)",
               input: null,
             },
           ],
@@ -675,7 +677,7 @@ describe("saved chat lists: query forms", () => {
             {
               type: "invalid_type",
               loc: ["query", "archived"],
-              msg: "type invalide (entier attendu)",
+              msg: "invalid type (integer expected)",
               input: null,
             },
           ],
@@ -688,7 +690,7 @@ describe("saved chat lists: query forms", () => {
             {
               type: "invalid_type",
               loc: ["query", "archived"],
-              msg: "type invalide (entier attendu)",
+              msg: "invalid type (integer expected)",
               input: null,
             },
           ],
@@ -701,7 +703,7 @@ describe("saved chat lists: query forms", () => {
             {
               type: "invalid_type",
               loc: ["query", "archived"],
-              msg: "type invalide (entier attendu)",
+              msg: "invalid type (integer expected)",
               input: null,
             },
           ],
@@ -714,7 +716,7 @@ describe("saved chat lists: query forms", () => {
             {
               type: "invalid_type",
               loc: ["query", "archived"],
-              msg: "type invalide (entier attendu)",
+              msg: "invalid type (integer expected)",
               input: null,
             },
           ],
@@ -722,12 +724,12 @@ describe("saved chat lists: query forms", () => {
       ],
       "archived=9007199254740993": [
         422,
-        { detail: [{ type: "too_big", loc: ["query", "archived"], msg: "hors bornes", input: null }] },
+        { detail: [{ type: "too_big", loc: ["query", "archived"], msg: "out of bounds", input: null }] },
       ],
       repeated: [200, { items: [{ id: "c", title: "Titre", archived: false, project_id: null }] }],
       searchNoQ: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["query", "q"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["query", "q"], msg: "field required", input: null }] },
       ],
       searchEmptyQ: [200, { items: [] }],
       searchTitle: [200, { items: [{ id: "c", title: "Titre", archived: false, project_id: null }] }],
@@ -738,7 +740,7 @@ describe("saved chat lists: query forms", () => {
             {
               type: "invalid_type",
               loc: ["query", "deep"],
-              msg: "type invalide (entier attendu)",
+              msg: "invalid type (integer expected)",
               input: null,
             },
           ],
@@ -789,28 +791,28 @@ describe("run control: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "chat_id"],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
         },
       ],
       cancelEmpty: [200, { status: "cancelled" }],
-      cancelInvalid: [400, { detail: "Corps JSON invalide." }],
+      cancelInvalid: [400, { detail: "Invalid JSON body." }],
       cancelList: [
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null },
+            { type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null },
           ],
         },
       ],
       cancelTextPlain: [200, { status: "cancelled" }],
       taskAbsent: [
         422,
-        { detail: [{ type: "invalid_type", loc: ["body"], msg: "champ requis", input: null }] },
+        { detail: [{ type: "invalid_type", loc: ["body"], msg: "field required", input: null }] },
       ],
-      taskEmpty: [400, { detail: "child_id requis" }],
+      taskEmpty: [400, { detail: "child_id required" }],
       taskOk: [200, { status: "cancelled", active: false }],
       taskNumber: [
         422,
@@ -819,13 +821,13 @@ describe("run control: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "child_id"],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
         },
       ],
-      taskInvalid: [400, { detail: "Corps JSON invalide." }],
+      taskInvalid: [400, { detail: "Invalid JSON body." }],
       reasoningAbsent: [200, { ok: false, reason: "no_chat" }],
       reasoningEmpty: [200, { ok: false, reason: "no_chat" }],
       reasoningUnknown: [404, { detail: "chat_not_found" }],
@@ -836,7 +838,7 @@ describe("run control: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "chat_id"],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
@@ -877,7 +879,7 @@ describe("run control: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null },
+            { type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null },
           ],
         },
       ],
@@ -885,12 +887,12 @@ describe("run control: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null },
+            { type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null },
           ],
         },
       ],
-      compressInvalid: [400, { detail: "Corps JSON invalide." }],
-      compressNan: [400, { detail: "Corps JSON invalide." }],
+      compressInvalid: [400, { detail: "Invalid JSON body." }],
+      compressNan: [400, { detail: "Invalid JSON body." }],
       status: [200, { generation_running: false, run_id: null, resumable: false }],
     });
   });
@@ -931,7 +933,7 @@ describe("manual compression: body forms", () => {
             {
               type: "invalid_type",
               loc: ["body", "model"],
-              msg: "type invalide (texte attendu)",
+              msg: "invalid type (text expected)",
               input: null,
             },
           ],
@@ -941,12 +943,12 @@ describe("manual compression: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null },
+            { type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null },
           ],
         },
       ],
-      invalid: [400, { detail: "Corps JSON invalide." }],
-      nan: [400, { detail: "Corps JSON invalide." }],
+      invalid: [400, { detail: "Invalid JSON body." }],
+      nan: [400, { detail: "Invalid JSON body." }],
       'connector=""': [200, { ok: true, compressed: false }],
       'connector="0"': [200, { ok: true, compressed: false }],
       "connector=0": [200, { ok: true, compressed: false }],
@@ -954,7 +956,7 @@ describe("manual compression: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_union", loc: ["body", "connector_id"], msg: "valeur invalide", input: null },
+            { type: "invalid_union", loc: ["body", "connector_id"], msg: "invalid value", input: null },
           ],
         },
       ],
@@ -962,7 +964,7 @@ describe("manual compression: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_format", loc: ["body", "connector_id"], msg: "valeur invalide", input: null },
+            { type: "invalid_format", loc: ["body", "connector_id"], msg: "invalid value", input: null },
           ],
         },
       ],
@@ -1000,7 +1002,7 @@ describe("manual compression: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_format", loc: ["body", "connector_id"], msg: "valeur invalide", input: null },
+            { type: "invalid_format", loc: ["body", "connector_id"], msg: "invalid value", input: null },
           ],
         },
       ],
@@ -1008,7 +1010,7 @@ describe("manual compression: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_union", loc: ["body", "connector_id"], msg: "valeur invalide", input: null },
+            { type: "invalid_union", loc: ["body", "connector_id"], msg: "invalid value", input: null },
           ],
         },
       ],
@@ -1016,7 +1018,7 @@ describe("manual compression: body forms", () => {
         422,
         {
           detail: [
-            { type: "invalid_union", loc: ["body", "connector_id"], msg: "valeur invalide", input: null },
+            { type: "invalid_union", loc: ["body", "connector_id"], msg: "invalid value", input: null },
           ],
         },
       ],

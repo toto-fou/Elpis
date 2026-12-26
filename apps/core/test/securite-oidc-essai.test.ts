@@ -67,7 +67,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur OIDC", () => {
       client_auth: "ok",
       secret: "ok",
     });
-    expect(r.steps.find((e) => e.id === "jwks")?.detail).toContain("1 clé(s) de signature ES256");
+    expect(r.steps.find((e) => e.id === "jwks")?.detail).toContain("1 clé de signature ES256");
   });
 
   it("algorithme réglé non annoncé : échec ; signatures symétriques ou nulles annoncées : avertissement", async () => {
@@ -202,13 +202,13 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur OIDC", () => {
       const piege = await tester({ id_token_alg: "RS384" });
       expect(piege.par["jwks"]).toBe("fail");
       expect(detail(piege)).toBe(
-        "L'algorithme réglé (RS384) n'est ni annoncé par le fournisseur ni porté par une de ses clés. Annoncés par le fournisseur : RS256. Clés publiées : 1 RSA sans algorithme. Choisissez dans « Signature du jeton (id_token_signed_response_alg) », section 6, celui du client chez le fournisseur.",
+        "L'algorithme réglé (RS384) n'est ni annoncé par le fournisseur ni porté par une de ses clés. Annoncés par le fournisseur : RS256. Clés publiées : 1 RSA sans algorithme. Choisissez dans Signature du jeton (Options avancées) celui du client chez le fournisseur.",
       );
       expect(detail(piege)).not.toMatch(/RS384 lisible|<b>/u);
       const defaut = await tester({ id_token_alg: "RS256" });
       expect(defaut.par["jwks"]).toBe("ok");
       expect(detail(defaut)).toContain(
-        "Aucune clé ne déclare son algorithme : 1 clé(s) RSA utilisable(s) en RS256",
+        "Aucune clé ne déclare son algorithme : 1 clé RSA utilisable en RS256",
       );
       idp.decouverte = { id_token_signing_alg_values_supported: ["RS256", "RS384"] };
       const douteux = await tester({ id_token_alg: "RS384" });
@@ -225,7 +225,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur OIDC", () => {
       const porte = await tester({ id_token_alg: "RS384" });
       expect(porte.par).toMatchObject({ jwks: "ok", algorithms: "fail" });
       expect(detail(porte)).toBe(
-        "1 clé(s) de signature RS384 lisible(s). Annoncés par le fournisseur : RS256. Clés publiées : 1 RS384, 1 RS256.",
+        "1 clé de signature RS384 lisible. Annoncés par le fournisseur : RS256. Clés publiées : 1 RS384, 1 RS256.",
       );
     } finally {
       idp.jeuDeCles = null;

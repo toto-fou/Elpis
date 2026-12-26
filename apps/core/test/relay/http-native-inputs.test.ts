@@ -127,13 +127,13 @@ describe("internal relay routes on the native HTTP layer", () => {
     expect(schemaErreur422.safeParse(r.body).success).toBe(true);
     expect(r.body).toEqual({
       detail: [
-        { type: "invalid_type", loc: ["body", "token"], msg: "type invalide (texte attendu)", input: null },
+        { type: "invalid_type", loc: ["body", "token"], msg: "invalid type (text expected)", input: null },
       ],
     });
     for (const unreadable of ['{"target":', '{"target":NaN}', '{"target":"\\ud800"}'])
       expect(await send("POST", "/api/internal/desktop/anchor", unreadable)).toEqual({
         status: 400,
-        body: { detail: "Corps JSON invalide." },
+        body: { detail: "Invalid JSON body." },
       });
   });
 
@@ -148,14 +148,14 @@ describe("internal relay routes on the native HTTP layer", () => {
             {
               type: "invalid_type",
               loc: ["query", "user_id"],
-              msg: "type invalide (entier attendu)",
+              msg: "invalid type (integer expected)",
               input: null,
             },
           ],
         },
       });
     expect((await quota("9007199254740993")).body).toEqual({
-      detail: [{ type: "too_big", loc: ["query", "user_id"], msg: "hors bornes", input: null }],
+      detail: [{ type: "too_big", loc: ["query", "user_id"], msg: "out of bounds", input: null }],
     });
   });
 });

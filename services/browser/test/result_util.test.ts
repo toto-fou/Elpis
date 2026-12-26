@@ -140,6 +140,11 @@ test("codeErreur : codes fixes sans donnée, code propre gardé, browser_error s
     "navigation_failed",
   );
   assert.equal(errorCode('No <option> matching "Option 99". Available: "Option 1"(1)'), "option_not_found");
+  assert.equal(errorCode('Unknown action type: "focus"'), "unknown_action");
+  assert.equal(
+    errorCode("Action 'press' is not compatible with the official Playwright API. Use selector=."),
+    "unknown_action",
+  );
   assert.equal(errorCode("Cannot read properties of undefined (reading 'buffer')"), "internal_error");
   assert.equal(
     errorCode("locator.click: Timeout 2500ms exceeded.\nCall log:\n\x1b[2m  - waiting\x1b[22m"),
@@ -185,8 +190,8 @@ test("normaliserErreur : code ajouté aux erreurs qui n'en ont pas, sauf envelop
     error: "x",
     code: "ref_expired",
   });
-  assert.deepEqual(normalizeError({ error: "Session introuvable." }, 404), {
-    error: "Session introuvable.",
+  assert.deepEqual(normalizeError({ error: "Session not found." }, 404), {
+    error: "Session not found.",
   });
   assert.deepEqual(normalizeError({ error: "Session expired (page crash)." }, 410), {
     error: "Session expired (page crash).",

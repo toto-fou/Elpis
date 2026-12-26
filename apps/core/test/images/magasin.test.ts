@@ -271,7 +271,7 @@ describe.each(MOTEURS)("magasin rejoué (%s)", (moteur) => {
     };
     for (const [i, [nom, compte, args]] of M.operations_cas.entries()) {
       const f = operations[nom];
-      if (!f) throw new Error(`opération inconnue : ${nom}`);
+      if (!f) throw new Error(`unknown operation: ${nom}`);
       let obtenu: Issue;
       try {
         obtenu = { resultat: rendu(nom, await f(compte === null ? null : (ids[compte] ?? 0), args)) };

@@ -157,20 +157,20 @@ group("old HTTP layer: replies", () => {
 const EXPECTED_BODY_FORMS: Record<string, string[]> = {
   object: ['200 object ["n"]', '200 object ["n"]', '200 object ["n"]'],
   empty: [
-    "400 Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
-    "400 Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
+    "400 Invalid JSON body: Expecting value: line 1 column 1 (char 0)",
+    "400 Invalid JSON body: Expecting value: line 1 column 1 (char 0)",
     "422 missing@body",
   ],
   "white space only": [
-    "400 Corps JSON invalide : Expecting value: line 2 column 1 (char 3)",
-    "400 Corps JSON invalide : Expecting value: line 2 column 1 (char 3)",
+    "400 Invalid JSON body: Expecting value: line 2 column 1 (char 3)",
+    "400 Invalid JSON body: Expecting value: line 2 column 1 (char 3)",
     "422 json_invalid@body.3",
   ],
   null: ["200 null", "200 null", "422 missing@body"],
   array: ["200 array 0", "200 array 0", "422 model_attributes_type@body"],
   "invalid JSON": [
-    "400 Corps JSON invalide : Expecting value: line 1 column 6 (char 5)",
-    "400 Corps JSON invalide : Expecting value: line 1 column 6 (char 5)",
+    "400 Invalid JSON body: Expecting value: line 1 column 6 (char 5)",
+    "400 Invalid JSON body: Expecting value: line 1 column 6 (char 5)",
     "422 json_invalid@body.5",
   ],
   "not UTF-8": [
@@ -182,7 +182,7 @@ const EXPECTED_BODY_FORMS: Record<string, string[]> = {
   "UTF-16 without BOM": ['200 object ["n"]', '200 object ["n"]', '200 object ["n"]'],
   "UTF-8 BOM": ['200 object ["n"]', '200 object ["n"]', '200 object ["n"]'],
   NaN: ['200 object ["n"]', '200 object ["n"]', "500 text Internal Server Error"],
-  Infinity: ['200 object ["n"]', '200 object ["n"]', "400 Paramètre hors bornes."],
+  Infinity: ['200 object ["n"]', '200 object ["n"]', "400 Parameter out of bounds."],
   "lone surrogate value": ['200 object ["n","s"]', '200 object ["n","s"]', '200 object ["n"]'],
   "lone surrogate key": ['200 object ["n","\\udc00"]', '200 object ["n","\\udc00"]', '200 object ["n"]'],
   "surrogate pair": ['200 object ["n","s"]', '200 object ["n","s"]', '200 object ["n"]'],
@@ -244,7 +244,7 @@ const EXPECTED_FIELDS: Record<string, string[]> = {
   ],
   "unsafe integer": [
     "200 bigint 9007199254740993",
-    "400 Paramètre hors bornes.",
+    "400 Parameter out of bounds.",
     "200 number 9007199254740992",
     "422 string_type@body.v",
     "422 bool_parsing@body.v",
@@ -276,7 +276,7 @@ const EXPECTED_QUERY: Record<string, string[]> = {
   "007": ["200 number 7", "200 number 7", '200 string "007"', "422 bool_parsing@query.v"],
   "1e3": ["422 int_parsing@query.v", "200 number 1000", '200 string "1e3"', "422 bool_parsing@query.v"],
   "unsafe integer": [
-    "400 Paramètre hors bornes.",
+    "400 Parameter out of bounds.",
     "200 number 9007199254740992",
     '200 string "9007199254740993"',
     "422 bool_parsing@query.v",
@@ -324,7 +324,7 @@ const EXPECTED_PATH: Record<string, string[]> = {
   "5.0": ["200 number 5", '200 string "5.0"'],
   "1_000": ["200 number 1000", '200 string "1_000"'],
   "-5": ["200 number -5", '200 string "-5"'],
-  "unsafe integer": ["400 Paramètre hors bornes.", '200 string "9007199254740993"'],
+  "unsafe integer": ["400 Parameter out of bounds.", '200 string "9007199254740993"'],
   abc: ["422 int_parsing@path.v", '200 string "abc"'],
   true: ["422 int_parsing@path.v", '200 string "true"'],
 };

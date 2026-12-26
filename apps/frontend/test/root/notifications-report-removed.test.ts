@@ -20,7 +20,7 @@ const ANCIENNE: Notification = {
 
 describe("notification d'un rapport quotidien retiré", () => {
   it("icône d'une notification ordinaire", () => {
-    expect(notifIcon(ANCIENNE.kind)).toBe(notifIcon("routine_ok"));
+    expect(notifIcon(ANCIENNE.kind)).toBe(notifIcon("routine_done"));
   });
 
   it("un clic la marque lue, sans navigation ni toast", async () => {

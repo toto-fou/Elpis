@@ -29,7 +29,7 @@ const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as 
 const T0 = 1_700_000_000;
 const ERREURS: Readonly<Record<string, [() => Error, string]>> = {
   annulation: [() => new CancelledError(), "CancelledError"],
-  delai: [() => Object.assign(new Error("délai"), { name: "TimeoutError" }), "TimeoutError"],
+  delai: [() => Object.assign(new Error("timeout"), { name: "TimeoutError" }), "TimeoutError"],
   erreur: [() => new Error("panne"), "Error"],
 };
 

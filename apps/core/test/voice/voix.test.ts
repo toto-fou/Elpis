@@ -392,7 +392,7 @@ describe("voix : créneaux, débit et gardes", () => {
       const r = await app.inject({ method: "POST", url: "/api/voice/speak", payload: { text: "Bonjour." } });
       expect([r.statusCode, r.json()]).toEqual([
         503,
-        { detail: "Moteur de synthèse occupé : réessayez dans un instant." },
+        { detail: "Synthesis engine busy: try again in a moment." },
       ]);
       expect(appels).toEqual([]);
     } finally {
@@ -452,7 +452,7 @@ describe("voix : client (délais, vérification TLS, panne)", () => {
     const cfg = { ...configVoix(configFileOf({})).stt, endpoint_url: lan.url };
     await expect(transcribe(silenceWav(), cfg, 1000)).rejects.toMatchObject({
       statut: 502,
-      message: "Moteur vocal injoignable.",
+      message: "Voice engine unreachable.",
     });
     lan.reponses = [{ statut: 200, octets: "UklGRg==" }];
     lan.vues.length = 0;
@@ -467,7 +467,7 @@ describe("voix : client (délais, vérification TLS, panne)", () => {
       const cfg = { ...configVoix(configFileOf({})).stt, endpoint_url: adresse };
       await expect(transcribe(silenceWav(), cfg, 1000), adresse).rejects.toMatchObject({
         statut: 502,
-        message: "Moteur vocal injoignable.",
+        message: "Voice engine unreachable.",
       });
     }
   });
@@ -488,6 +488,6 @@ describe("voix : client (délais, vérification TLS, panne)", () => {
     } finally {
       installerClientVoix(null);
     }
-    expect(() => clientVoix()).toThrow("client du moteur vocal non branché");
+    expect(() => clientVoix()).toThrow("voice engine client not wired");
   });
 });

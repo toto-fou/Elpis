@@ -20,9 +20,9 @@ MOI = getpass.getuser()
 GROUPE = grp.getgrgid(os.getgid()).gr_name
 DOCKER = any(g.gr_name == "docker" for g in grp.getgrall())
 
-# Base de comptes factice (group, passwd de $SYS_PREFIXE/etc) et commandes système simulées, tracées dans $FAUX/trace.
+# Base de comptes factice (group, passwd de $SYS_PREFIX/etc) et commandes système simulées, tracées dans $FAUX/trace.
 TALONS = r"""
-FAUX="$SYS_PREFIXE/etc"
+FAUX="$SYS_PREFIX/etc"
 trace() { printf '%s\n' "$*" >> "$FAUX/trace"; }
 getent() { [ -f "$FAUX/$1" ] || return 2; if [ $# -ge 2 ]; then grep -E "^$2:" "$FAUX/$1"; else cat "$FAUX/$1"; fi; }
 _groupe_de_gid() { awk -F: -v g="$1" '$3 == g { print $1 }' "$FAUX/group"; }
@@ -70,18 +70,18 @@ install() { trace install "$@"; }; sudo() { :; }; docker() { :; }
 load_runtime() { SANDBOX_DIR="$ROOT/user_sandboxes"; CHART_DIR="$ROOT/user_db/run/charts"; NODE=/bin/true; }
 need_core() { :; }
 # Données gardées dans le code : service install n'y déplace rien ici (déplacement : test_data_move_2026_12_22).
-deplacer_donnees() { :; }; move_allowed() { :; }
+move_data() { :; }; move_allowed() { :; }
 node_bin() { echo /bin/true; }
 _render_units() {
-    trace render "$MODE_COMPTES" "$2"; chemins_separes; UNITS_WANTS=(); BASE_DONNEES="$ROOT/user_db"; ECRITURES=""
-    printf '[Service]\nUser=elpis-main\nEnvironment="ELPIS_COMPTES=separes"\n' > "$SYS_PREFIXE/etc/systemd/system/elpis-main.service"
+    trace render "$ACCOUNT_MODE" "$2"; separate_paths; UNITS_WANTS=(); DB_DIR="$ROOT/user_db"; WRITE_PATHS=""
+    printf '[Service]\nUser=elpis-main\nEnvironment="ELPIS_COMPTES=separes"\n' > "$SYS_PREFIX/etc/systemd/system/elpis-main.service"
 }
-audit_setup() { trace audit_setup "$1" "$MODE_COMPTES"; mkdir -p "$SYS_PREFIXE/etc/elpis"; }
-ranger_secrets() { trace ranger_secrets "$@"; }
-cmd_stop() { trace cmd_stop "$COMPTES_ARRET"; }
-# Dossiers créés ici appartiennent au compte des essais : il tient le rôle de root pour dossier_sur.
-eval "$(declare -f dossier_sur | sed '1s/^dossier_sur/dossier_sur_vrai/')"
-dossier_sur() { dossier_sur_vrai "$1" "$2" "$3" "$4" "${5:-} $MOI"; }
+audit_setup() { trace audit_setup "$1" "$ACCOUNT_MODE"; mkdir -p "$SYS_PREFIX/etc/elpis"; }
+stash_secrets() { trace stash_secrets "$@"; }
+cmd_stop() { trace cmd_stop "$STOP_ACCOUNTS"; }
+# Dossiers créés ici appartiennent au compte des essais : il tient le rôle de root pour safe_directory.
+eval "$(declare -f safe_directory | sed '1s/^safe_directory/dossier_sur_vrai/')"
+safe_directory() { dossier_sur_vrai "$1" "$2" "$3" "$4" "${5:-} $MOI"; }
 """
 
 
@@ -90,8 +90,8 @@ def depot(tmp_ouvert):
     r = tmp_ouvert / "elpis"
     for d in ("deploy/node", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "user_db/run", "logs"):
         (r / d).mkdir(parents=True)
-    for f in ("elpis", ".env.example", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh", "deploy/prerequis-apt.sh",
-              "deploy/prerequis-apt.txt", "deploy/droits.py"):
+    for f in ("elpis", ".env.example", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh", "deploy/apt-prerequisites.sh",
+              "deploy/apt-prerequisites.txt", "deploy/droits.py"):
         shutil.copy2(REPO / f, r / f)
     shutil.copytree(REPO / "deploy/systemd", r / "deploy/systemd")
     (r / "venv/bin/python").symlink_to(sys.executable)
@@ -184,7 +184,7 @@ def _etat(depot: Path) -> None:
     (depot / "backups/backup_complet.zip").chmod(0o660)
 
 
-INSTALLE_SEPARE = 'dossier_ferme() { return 1; }\nMOI="$MOI"\ncmd_service install'
+INSTALLE_SEPARE = 'closed_directory() { return 1; }\nMOI="$MOI"\ncmd_service install'
 
 
 def test_installation_separee_comptes_groupes_et_droits(depot):
@@ -205,7 +205,7 @@ def test_installation_separee_comptes_groupes_et_droits(depot):
     assert f"render separes {MOI}" in t and "audit_setup elpis-main separes" in t
     assert any(l.startswith("runuser -u elpis-main -- test -r ") for l in t)
     assert "systemctl restart elpis.target" in t
-    assert "un compte par service (opérateur" in r.stdout
+    assert "one per service (elpis-main, elpis-admin, elpis-toolhost); operator " in r.stdout
     db = depot / "user_db"
     attendus = {"user_db": "2771", "user_db/app.db": "660", "user_db/.session_secret": "640", "user_db/.vault.key": "640",
                 "user_db/.local_mcp_token": "640", "user_db/.db_password": "640", "user_db/.backup_ssh_key": "640",
@@ -220,7 +220,7 @@ def test_installation_separee_comptes_groupes_et_droits(depot):
     conf = _sys(depot) / "etc/elpis/config"
     assert (depot / "config.json").is_symlink() and os.readlink(depot / "config.json") == str(conf / "config.json")
     assert _mode(conf) == "2750" and _mode(conf / "config.json") == "640"
-    assert "ranger_secrets" in t
+    assert "stash_secrets" in t
     secret = (db / ".session_secret").read_text(encoding="utf-8")
     assert re.fullmatch(r"ELPIS_[0-9a-f]{64}", secret), secret
     assert _mode(_sys(depot) / "var/lib/elpis-toolhost") == "700"
@@ -237,7 +237,7 @@ def test_memory_readable_by_the_console_never_written_by_its_group(depot, folder
     (memory / "MEMORY.md").chmod(0o600)
     (memory / ".journal.jsonl").write_text("{}", encoding="utf-8")
     (memory / ".journal.jsonl").chmod(0o664)
-    folders = ('eval "$(declare -f _render_units | sed \'s/ECRITURES=""/ECRITURES="$(_chemins_hors_depot "$BASE_DONNEES")"/\')"\n')
+    folders = ('eval "$(declare -f _render_units | sed \'s/WRITE_PATHS=""/WRITE_PATHS="$(_paths_outside_repo "$DB_DIR")"/\')"\n')
     r = _harnais(depot, folders + INSTALLE_SEPARE, **{k: v.format(parent=depot.parent) for k, v in env.items()})
     assert r.returncode == 0, r.stdout + r.stderr
     assert [_mode(memory / f) for f in ("MEMORY.md", ".journal.jsonl")] == ["640", "640"], r.stderr
@@ -264,7 +264,7 @@ def test_racine_fermee_refusee_sans_repli(depot):
     depot.parent.chmod(0o700)
     r = _harnais(depot, 'MOI="$MOI"\ncmd_service install')
     assert r.returncode != 0
-    assert "Un compte par service impossible" in r.stderr and "/opt/elpis" in r.stderr
+    assert "One account per service is not possible" in r.stderr and "/opt/elpis" in r.stderr
     assert not [l for l in _trace(depot) if l.startswith(("render", "useradd", "groupadd", "usermod"))]
 
 
@@ -274,7 +274,7 @@ def test_code_illisible_par_les_comptes_refuse(depot, inactif):
     _unite_bloc4(depot)
     r = _harnais(depot, INSTALLE_SEPARE, FAUX_REFUS=str(depot / "elpis"), FAUX_INACTIF=inactif)
     assert r.returncode != 0
-    assert f"Un compte par service impossible : {depot}/elpis n'est pas accessible aux comptes des services" in r.stderr
+    assert f"One account per service is not possible: {depot}/elpis is not accessible to the service accounts" in r.stderr
     t = _trace(depot)
     assert not [l for l in t if l.startswith(("render", "gpasswd", "usermod -aG"))], t
     assert ("systemctl start elpis.target" in t) is (not inactif), t
@@ -290,7 +290,7 @@ def test_dossier_de_l_env_sous_un_dossier_ferme_refuse(depot):
     ferme.chmod(0o700)
     r = _harnais(depot, 'MOI="$MOI"\ncmd_service install')
     assert r.returncode != 0
-    assert f"Un compte par service impossible : {ferme} n'est pas accessible aux comptes des services" in r.stderr, r.stdout + r.stderr
+    assert f"One account per service is not possible: {ferme} is not accessible to the service accounts" in r.stderr, r.stdout + r.stderr
     t = _trace(depot)
     assert not [l for l in t if l.startswith(("render", "gpasswd", "usermod -aG"))] and "systemctl start elpis.target" in t, t
 
@@ -303,7 +303,7 @@ def test_apercu_signale_un_dossier_de_l_env_ferme(depot):
     (depot / ".env").chmod(0o600)
     ferme.chmod(0o700)
     r = _apercu(depot)
-    assert r.returncode == 0 and f"{ferme} n'est pas accessible aux comptes des services : sudo ./elpis service install refusera" in r.stderr, \
+    assert r.returncode == 0 and f"{ferme} is not accessible to the service accounts: sudo ./elpis service install will refuse" in r.stderr, \
         r.stdout + r.stderr
 
 
@@ -312,7 +312,7 @@ def test_apercu_sans_demarrer_les_services(depot):
     _unite_bloc4(depot)
     depot.parent.chmod(0o700)
     r = _harnais(depot, 'MOI="$MOI"\ncmd_service print')
-    assert r.returncode == 0 and "service install refusera" in r.stderr, r.stdout + r.stderr
+    assert r.returncode == 0 and "/elpis service install will refuse" in r.stderr, r.stdout + r.stderr
     assert not [l for l in _trace(depot) if l.startswith("systemctl")], _trace(depot)
 
 
@@ -322,7 +322,7 @@ def test_valeurs_des_unites_refusees_avant_tout_arret(depot):
     (depot / ".env").write_text("APP_MEMORY_DIR=user_sandboxes/memoire\n", encoding="utf-8")
     (depot / ".env").chmod(0o600)
     r = _harnais(depot, INSTALLE_SEPARE)
-    assert r.returncode != 0 and "est dans le dossier des sandboxes" in r.stderr, r.stdout + r.stderr
+    assert r.returncode != 0 and "is inside the sandboxes folder" in r.stderr, r.stdout + r.stderr
     assert not [l for l in _trace(depot) if l.startswith("systemctl")], _trace(depot)
 
 
@@ -331,7 +331,7 @@ def test_dossier_des_bacs_apres_le_passage_a_un_compte_par_service(depot):
     _unite_bloc4(depot)
     (depot / "user_sandboxes/alice").mkdir(parents=True)
     r = _harnais(depot, f'cmd_sandbox_dir "{depot.parent}/bacs"')
-    assert r.returncode != 0 and "sudo ./elpis service install d'abord" in r.stderr, r.stdout + r.stderr
+    assert r.returncode != 0 and "sudo ./elpis service install first" in r.stderr, r.stdout + r.stderr
     assert (depot / "user_sandboxes/alice").is_dir() and not (depot.parent / "bacs").exists()
 
 
@@ -344,7 +344,7 @@ def test_dossier_des_bacs_sous_un_dossier_ferme_refuse(depot, cible, autre):
     (ferme / "skills").mkdir(parents=True)
     ferme.chmod(0o700)
     r = _harnais(depot, f'cmd_sandbox_dir "{depot.parent / cible}"', APP_SKILLS_DIR=str(depot.parent / autre) if autre else "")
-    assert r.returncode != 0 and f"{ferme} ne laisse pas passer les comptes des services" in r.stderr, r.stdout + r.stderr
+    assert r.returncode != 0 and f"{ferme} does not let the service accounts through" in r.stderr, r.stdout + r.stderr
     assert (depot / "user_sandboxes/alice").is_dir() and not (depot.parent / cible / "alice").exists()
     assert not [l for l in _trace(depot) if l.startswith("systemctl")], _trace(depot)
 
@@ -362,7 +362,7 @@ def test_config_deja_rangee_puis_fichier_remis_a_sa_place(depot):
     (depot / "config.json").write_text('{"modifie": true}', encoding="utf-8")
     r = _harnais(depot, INSTALLE_SEPARE)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "a remplacé son lien (modifié en place, il l'emporte)" in r.stderr
+    assert "replaced its link (edited in place, it wins)" in r.stderr
     assert (depot / "config.json").is_symlink() and (conf / "config.json").read_text() == '{"modifie": true}'
 
 
@@ -399,9 +399,9 @@ def test_secrets_de_config_ecrits_par_root_sans_lien_suivi(depot):
     (depot / "config.json.bak").write_text('{"app": {"session_secret": "ancien"}}', encoding="utf-8")
     journal, cible = depot.parent / "journal", depot.parent / "cible"
     cible.write_text("hôte", encoding="utf-8")
-    corps = (f'PY="{sys.executable}"; MODE_COMPTES=separes; BASE_DONNEES="$ROOT/user_db"\n'
-             'ranger_secrets; echo "rc=$?"')
-    talons = TALONS.replace('ranger_secrets() { trace ranger_secrets "$@"; }\n', "")
+    corps = (f'PY="{sys.executable}"; ACCOUNT_MODE=separes; DB_DIR="$ROOT/user_db"\n'
+             'stash_secrets; echo "rc=$?"')
+    talons = TALONS.replace('stash_secrets() { trace stash_secrets "$@"; }\n', "")
     # Sous la console (app_console), seul l'environnement construit passe : .env compris.
     (depot / ".env").write_text(f"JOURNAL={journal}\n", encoding="utf-8")
     (depot / ".env").chmod(0o600)
@@ -420,7 +420,7 @@ def test_secrets_de_config_ecrits_par_root_sans_lien_suivi(depot):
     (db / ".encryption_key").symlink_to(cible)
     journal.unlink()
     r = _harnais(depot, corps, talons)
-    assert "rc=1" in r.stdout and "secrets laissés dans config.json" in r.stderr and not journal.exists()
+    assert "rc=1" in r.stdout and "secrets left in config.json" in r.stderr and not journal.exists()
     assert cible.read_text(encoding="utf-8") == "hôte"
     (db / ".encryption_key").unlink()
     (depot / ".env").write_text(f"JOURNAL={journal}\nCODE=2\n", encoding="utf-8")
@@ -431,8 +431,8 @@ def test_secrets_de_config_ecrits_par_root_sans_lien_suivi(depot):
 def test_lien_de_config_illisible_message_clair(depot):
     (depot / "config.json").unlink()
     (depot / "config.json").symlink_to(depot.parent / "absent/config.json")
-    r = _harnais(depot, "charger_instance", talons="")
-    assert r.returncode != 0 and "config.json illisible pour ce compte" in r.stderr and "elpis-donnees" in r.stderr
+    r = _harnais(depot, "load_instance", talons="")
+    assert r.returncode != 0 and "config.json is unreadable for this account" in r.stderr and "elpis-donnees" in r.stderr
 
 
 def test_dossier_ferme_premier_dossier_sans_traversee(tmp_path):
@@ -441,7 +441,7 @@ def test_dossier_ferme_premier_dossier_sans_traversee(tmp_path):
     ferme.chmod(0o700)
     (ferme / "ouvert").chmod(0o755)
     try:
-        r = _harnais_simple(f'dossier_ferme "{ferme}/ouvert"; echo "rc=$?"; dossier_ferme /usr/bin; echo "rc=$?"')
+        r = _harnais_simple(f'closed_directory "{ferme}/ouvert"; echo "rc=$?"; closed_directory /usr/bin; echo "rc=$?"')
     finally:
         ferme.chmod(0o755)
     assert r.stdout.splitlines() == [str(ferme), "rc=0", "rc=1"]
@@ -474,7 +474,7 @@ def test_groupe_propre_a_plusieurs_comptes(depot, comptes, membres, primaire, at
     if primaire:
         with (etc / "passwd").open("a", encoding="utf-8") as f:
             f.write(f"{primaire}:x:1500:984::/nonexistent:/usr/sbin/nologin\n")
-    r = _harnais(depot, f'groupe_propre elpis-cle "{comptes}"; echo "rc=$?"')
+    r = _harnais(depot, f'group_exclusive elpis-cle "{comptes}"; echo "rc=$?"')
     assert f"rc={attendu}" in r.stdout, r.stdout + r.stderr
 
 
@@ -484,36 +484,36 @@ def _unite(depot: Path, service: str, compte: str, mode: str | None) -> None:
 
 
 def test_comptes_et_mode_des_unites_installees(depot):
-    r = _harnais(depot, 'echo "[$(compte_services)] [$(mode_installe)]"')
+    r = _harnais(depot, 'echo "[$(service_accounts)] [$(installed_mode)]"')
     assert "[] []" in r.stdout
     for s in ("main", "admin", "toolhost"):
         _unite(depot, s, f"elpis-{s}", "separes")
-    r = _harnais(depot, 'echo "[$(compte_services)] [$(mode_installe)]"')
+    r = _harnais(depot, 'echo "[$(service_accounts)] [$(installed_mode)]"')
     assert "[elpis-main elpis-admin elpis-toolhost] [separes]" in r.stdout
     _unite_bloc4(depot)
-    r = _harnais(depot, 'echo "[$(mode_installe)] [$(compte_services)]"')
-    assert f"[ancien] [{MOI}" in r.stdout
+    r = _harnais(depot, 'echo "[$(installed_mode)] [$(service_accounts)]"')
+    assert f"[legacy] [{MOI}" in r.stdout
 
 
 @pytest.mark.parametrize("mode,niveau,texte,bad", [
-    ("separes", "[ ok  ]", "comptes des services : un par service (elpis-main, elpis-admin, elpis-toolhost)", None),
-    ("unique", "[warn ]", "un seul compte (unités d'une version précédente) : sudo ./elpis service install", 1),
+    ("separes", "[ ok  ]", "service accounts: one per service (elpis-main, elpis-admin, elpis-toolhost)", None),
+    ("unique", "[warn ]", "a single account (units from an earlier version): sudo ./elpis service install", 1),
 ])
 def test_doctor_mode_des_comptes(depot, mode, niveau, texte, bad):
     _unite(depot, "main", "elpis-main" if mode == "separes" else MOI, mode)
-    r = _harnais(depot, 'core_cmd() { :; }; bad=0; doctor_comptes; echo "bad=$bad"', talons="")
+    r = _harnais(depot, 'core_cmd() { :; }; bad=0; doctor_accounts; echo "bad=$bad"', talons="")
     sortie = r.stdout + r.stderr
     assert any(niveau in l and texte in l for l in sortie.splitlines()), sortie
     if bad is not None:
         assert f"bad={bad}" in r.stdout
     else:
-        assert "droits : " in r.stderr and "attendu 2771 root elpis-donnees" in r.stderr
+        assert "permissions: " in r.stderr and "expected 2771 root elpis-donnees" in r.stderr
 
 
 def test_doctor_unites_d_une_version_precedente_dossier_ferme(depot):
     _unite(depot, "main", MOI, "repli")
     depot.parent.chmod(0o700)
-    r = _harnais(depot, 'core_cmd() { :; }; bad=0; doctor_comptes; echo "bad=$bad"', talons="")
+    r = _harnais(depot, 'core_cmd() { :; }; bad=0; doctor_accounts; echo "bad=$bad"', talons="")
     assert "/opt/elpis" in r.stdout + r.stderr and "bad=1" in r.stdout, r.stdout + r.stderr
 
 
@@ -524,7 +524,7 @@ def test_dossier_env_ferme_dossiers_au_dessus(depot):
     (hors / "prive/bacs").mkdir(parents=True)
     (hors / "prive/bacs").chmod(0o750)
     env = {"APP_SANDBOX_DIR": f"{hors}/prive/bacs", "APP_DB_PATH": f"{hors}/app.db", "APP_SKILLS_DIR": f"{hors}/absent/skills"}
-    corps = 'GROUPE_DONNEES="$(id -gn)"; r="$(dossier_env_ferme)"; echo "rc=$? [$r]"'
+    corps = 'DATA_GROUP="$(id -gn)"; r="$(closed_env_directory)"; echo "rc=$? [$r]"'
     assert "rc=1 []" in _harnais(depot, corps, talons="", **env).stdout
     (hors / "prive").chmod(0o750)
     assert "rc=1 []" in _harnais(depot, corps, talons="", **env).stdout
@@ -541,16 +541,16 @@ def test_doctor_dossier_de_l_env_ferme_et_session_sans_le_groupe(depot):
 
     def doctor(session: str) -> tuple[str, int]:
         talon = 'id() { case "${1:-}" in -nG) echo "$MOI elpis-donnees" ;; -Gn) echo "$MOI ' + session + '" ;; *) command id "$@" ;; esac; }\n'
-        r = _harnais(depot, talon + 'core_cmd() { :; }; bad=0; doctor_comptes; echo "bad=$bad"', talons="",
+        r = _harnais(depot, talon + 'core_cmd() { :; }; bad=0; doctor_accounts; echo "bad=$bad"', talons="",
                      APP_SANDBOX_DIR=f"{ferme}/bacs")
         return r.stdout + r.stderr, int(re.search(r"bad=(\d+)", r.stdout).group(1))
 
     sortie, bad = doctor("elpis-donnees")
     sortie_sans, bad_sans = doctor("")
-    assert "pas encore pris par cette session" in sortie_sans and "pas encore pris" not in sortie and bad_sans == bad, sortie_sans
+    assert "not yet taken by this session" in sortie_sans and "not yet taken" not in sortie and bad_sans == bad, sortie_sans
     ferme.chmod(0o700)
     sortie_ferme, bad_ferme = doctor("elpis-donnees")
-    assert f"dossier {ferme} fermé aux comptes des services" in sortie_ferme and bad_ferme == bad + 1, sortie_ferme
+    assert f"folder {ferme} closed to the service accounts" in sortie_ferme and bad_ferme == bad + 1, sortie_ferme
 
 
 # config.json, lien dans un dossier que ce compte n'ouvre pas : sous un compte par service, sauté (sudo ./elpis doctor le vérifie) ; sans unités,
@@ -564,11 +564,11 @@ def test_doctor_config_illisible_pour_ce_compte(depot, mode, dossier, niveau, ba
     (depot / "config.json").symlink_to(conf / "config.json")
     conf.chmod(dossier)
     try:
-        r = _harnais(depot, f'MODE_COMPTES={mode}\ncheck() {{ echo "check $1"; }}; bad=0; doctor_config; echo "bad=$bad"', talons="")
+        r = _harnais(depot, f'ACCOUNT_MODE={mode}\ncheck() {{ echo "check $1"; }}; bad=0; doctor_config; echo "bad=$bad"', talons="")
     finally:
         conf.chmod(0o755)
     sortie = r.stdout + r.stderr
-    assert any(niveau in l and "config.json : " in l for l in sortie.splitlines()) and f"bad={bad}" in r.stdout, sortie
+    assert any(niveau in l and "config.json: " in l for l in sortie.splitlines()) and f"bad={bad}" in r.stdout, sortie
 
 
 def test_doctor_cles_du_mode_separe(depot):
@@ -579,10 +579,10 @@ def test_doctor_cles_du_mode_separe(depot):
     for nom in ("audit.key", "vault.key"):
         (etc / nom).write_text("k" * 64, encoding="utf-8")
         (etc / nom).chmod(0o440)
-    talons = ('compte_lit() { echo "lit $1 $2" >> "$SYS_PREFIXE/lus"; return 0; }\n'
-              'groupe_propre() { echo "propre $1 [$2]" >> "$SYS_PREFIXE/lus"; return 0; }\nvault_core() { :; }\n'
+    talons = ('account_can_read() { echo "lit $1 $2" >> "$SYS_PREFIX/lus"; return 0; }\n'
+              'group_exclusive() { echo "propre $1 [$2]" >> "$SYS_PREFIX/lus"; return 0; }\nvault_core() { :; }\n'
               f'stat() {{ case "$*" in *" -- "*.key) echo "440 root {GROUPE}" ;; *) command stat "$@" ;; esac; }}')
-    r = _harnais(depot, 'bad=0; doctor_cle "elpis-main elpis-admin elpis-toolhost" syslog; doctor_coffre; echo "bad=$bad"',
+    r = _harnais(depot, 'bad=0; doctor_audit_key "elpis-main elpis-admin elpis-toolhost" syslog; doctor_vault; echo "bad=$bad"',
                  talons=talons)
     vus = (_sys(depot) / "lus").read_text(encoding="utf-8").splitlines()
     assert f"propre {GROUPE} [elpis-main elpis-admin elpis-toolhost syslog]" in vus
@@ -595,7 +595,7 @@ def test_doctor_cles_du_mode_separe(depot):
 
 def test_doctor_sauvegardes_privees_au_mode_seul(depot):
     _unite(depot, "main", "elpis-main", "separes")
-    corps = 'core_cmd() { :; }; bad=0; doctor_comptes; echo "bad=$bad"'
+    corps = 'core_cmd() { :; }; bad=0; doctor_accounts; echo "bad=$bad"'
     (depot / "backups").mkdir()
     (depot / "backups").chmod(0o700)
     r = _harnais(depot, corps, talons="")
@@ -604,8 +604,8 @@ def test_doctor_sauvegardes_privees_au_mode_seul(depot):
     (depot / "user_sandboxes").mkdir()
     (depot / "user_sandboxes").chmod(0o2770)
     r = _harnais(depot, corps, talons="")
-    assert f"droits : {depot}/backups en 2770 " in r.stderr and "(attendu 700 : sudo ./elpis service install)" in r.stderr
-    assert f"droits : {depot}/user_sandboxes en 2770 " in r.stderr and "(attendu 2750 elpis-toolhost elpis-donnees" in r.stderr
+    assert f"permissions: {depot}/backups is 2770 " in r.stderr and "(expected 700: sudo ./elpis service install)" in r.stderr
+    assert f"permissions: {depot}/user_sandboxes is 2770 " in r.stderr and "(expected 2750 elpis-toolhost elpis-donnees" in r.stderr
 
 
 def test_vault_core_sous_la_console_en_mode_separe(depot):
@@ -632,7 +632,7 @@ def test_audit_setup_du_mode_separe(depot, tmp_path):
                        env=_env(depot, PATH=f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}"), cwd=str(depot),
                        stdin=subprocess.DEVNULL)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "Journal de sécurité en place (un compte par service)." in r.stdout
+    assert "Security log in place (one account per service)." in r.stdout
     s = _sys(depot)
     assert {p: _mode(s / p) for p in ("var/lib/elpis/audit", "var/log/elpis", "etc/elpis", "etc/elpis/audit.key",
                                       "var/lib/elpis/audit/audit-2026-01-01.jsonl")} == {
@@ -715,11 +715,11 @@ def test_navigateurs_hors_de_portee_copies_pour_l_hote_d_outils(depot):
     _unite_bloc4(depot)
     cache = _cache_playwright(depot)
     copie = _sys(depot) / "var/lib/elpis-toolhost/ms-playwright"
-    corps = INSTALLE_SEPARE + '\necho "nav=$(_navigateurs "$MOI")"'
+    corps = INSTALLE_SEPARE + '\necho "nav=$(_browsers "$MOI")"'
     r = _harnais(depot, corps, FAUX_REFUS=str(cache))
     assert r.returncode == 0, r.stdout + r.stderr
     assert f"render separes {MOI}" in _trace(depot) and f"nav={copie}" in r.stdout
-    assert f"Navigateurs de Playwright copiés dans {copie}" in r.stdout
+    assert f"Playwright browsers copied to {copie}" in r.stdout
     shell = "chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell"
     marqueur = "chromium_headless_shell-1255/INSTALLATION_COMPLETE"
     assert {p: _mode(copie / p) for p in (".", ".links", "chromium_headless_shell-1255", shell, marqueur)} == {
@@ -728,15 +728,15 @@ def test_navigateurs_hors_de_portee_copies_pour_l_hote_d_outils(depot):
     assert not [p for p in (_sys(depot) / "var/lib").iterdir() if p.name.startswith(".")]
     avant = (copie / shell).stat().st_ctime_ns
     r = _harnais(depot, corps, FAUX_REFUS=str(cache))
-    assert "copiés" not in r.stdout and f"nav={copie}" in r.stdout and (copie / shell).stat().st_ctime_ns == avant
+    assert "copied" not in r.stdout and f"nav={copie}" in r.stdout and (copie / shell).stat().st_ctime_ns == avant
     (cache / "ffmpeg-1011").mkdir()
     r = _harnais(depot, corps, FAUX_REFUS=str(cache))
-    assert "copiés" in r.stdout and (copie / "ffmpeg-1011").is_dir() and (copie / shell).is_file()
+    assert "copied" in r.stdout and (copie / "ffmpeg-1011").is_dir() and (copie / shell).is_file()
     r = _harnais(depot, corps)
-    assert f"nav={cache}" in r.stdout and "copiés" not in r.stdout
+    assert f"nav={cache}" in r.stdout and "copied" not in r.stdout
     r = _harnais(depot, corps, FAUX_REFUS=str(cache), PLAYWRIGHT_BROWSERS_PATH=str(cache))
-    assert r.returncode == 0 and f"nav={cache}" in r.stdout and "copiés" not in r.stdout
-    assert f"PLAYWRIGHT_BROWSERS_PATH ({cache}) hors de portée de elpis-toolhost" in r.stderr
+    assert r.returncode == 0 and f"nav={cache}" in r.stdout and "copied" not in r.stdout
+    assert f"PLAYWRIGHT_BROWSERS_PATH ({cache}) is out of reach of elpis-toolhost" in r.stderr
 
 
 def test_dossiers_d_etat_acceptes_ou_refuses_pour_root(depot):
@@ -751,13 +751,13 @@ def test_dossiers_d_etat_acceptes_ou_refuses_pour_root(depot):
                 f"{depot.parent}": "non", "/": "non", f"{maison}": "non", f"{_sys(depot)}/etc/elpis/config": "non",
                 f"{depot}/user_db/../deploy": "non", f"{depot.parent}/lien": "oui", f"{hors}": "oui",
                 f"{depot.parent}/absent": "oui", f"{srv}": "oui"}
-    corps = ("".join(f'chemin_etat_sur "{c}" && echo "oui {c}" || echo "non {c}"\n' for c in attendus)
-             + f'chemin_etat_sur "{depot}/deploy" || true')
+    corps = ("".join(f'state_path_is_safe "{c}" && echo "oui {c}" || echo "non {c}"\n' for c in attendus)
+             + f'state_path_is_safe "{depot}/deploy" || true')
     r = _harnais(depot, corps)
     assert {l.split(" ", 1)[1]: l.split(" ", 1)[0] for l in r.stdout.splitlines() if l[:4] in ("oui ", "non ")} == attendus
-    assert r.stderr.count(f"Dossier {depot}/deploy refusé (dans le dépôt") == 1, r.stderr
+    assert r.stderr.count(f"Folder {depot}/deploy refused (inside the repository") == 1, r.stderr
     # Sur le disque, au moment même (deploy/droits.py) : lien et dossier absent hors du dépôt refusés, l'ancien dossier MCP voisin compris.
-    corps = "".join(f'dossier_donnees "{c}" 2770 "" && echo "oui {c}" || echo "non {c}"\n'
+    corps = "".join(f'data_directory "{c}" 2770 "" && echo "oui {c}" || echo "non {c}"\n'
                     for c in (f"{depot.parent}/lien", f"{depot.parent}/absent", f"{depot.parent}/mcp_custom_servers"))
     r = _harnais(depot, corps)
     assert [l for l in r.stdout.splitlines() if l[:4] in ("oui ", "non ")] == [
@@ -767,7 +767,7 @@ def test_dossiers_d_etat_acceptes_ou_refuses_pour_root(depot):
 
 def test_ecritures_des_unites_sans_dossier_refuse(depot):
     corps = ('SANDBOX_DIR="$ROOT/user_sandboxes"; CHART_DIR="$ROOT/user_db/run/charts"\n'
-             '_ecritures_du_service main "$(printf \'main admin\\t%s\' "$ROOT/deploy")"')
+             '_service_write_paths main "$(printf \'main admin\\t%s\' "$ROOT/deploy")"')
     lignes = _harnais(depot, corps).stdout.splitlines()
     assert f"ReadWritePaths=-{depot}/user_db" in lignes and not any(f"{depot}/deploy" in l for l in lignes), lignes
     assert not any("user_sandboxes" in l for l in lignes), lignes
@@ -786,9 +786,9 @@ def test_chemins_de_config_hors_des_dossiers_surs_sans_effet_sous_root(depot):
     # Chemins de config.json : ni droits ni écritures sous un compte par service (seuls .env et les défauts comptent).
     (depot / "config.json").write_text(json.dumps({"mcp": {"servers_dir": str(victime)}, "skins": {"dir": f"{depot}/deploy"},
                                                    "office_preview": {"cache_dir": str(victime)}}), encoding="utf-8")
-    rendu = ('_render_units() { trace render "$MODE_COMPTES" "$2"; chemins_separes; UNITS_WANTS=(); BASE_DONNEES="$ROOT/user_db"\n'
-             '    ECRITURES="$(_chemins_hors_depot "$BASE_DONNEES")"\n'
-             """    printf '[Service]\nUser=elpis-main\nEnvironment="ELPIS_COMPTES=separes"\n' > "$SYS_PREFIXE/etc/systemd/system/elpis-main.service"; }\n""")
+    rendu = ('_render_units() { trace render "$ACCOUNT_MODE" "$2"; separate_paths; UNITS_WANTS=(); DB_DIR="$ROOT/user_db"\n'
+             '    WRITE_PATHS="$(_paths_outside_repo "$DB_DIR")"\n'
+             """    printf '[Service]\nUser=elpis-main\nEnvironment="ELPIS_COMPTES=separes"\n' > "$SYS_PREFIX/etc/systemd/system/elpis-main.service"; }\n""")
     r = _harnais(depot, INSTALLE_SEPARE.replace("cmd_service install", rendu + "cmd_service install"))
     assert r.returncode == 0, r.stdout + r.stderr
     assert {d: _mode(d) for d in avant} == avant
@@ -812,8 +812,8 @@ def test_retrait_des_services_rend_les_dossiers_d_etat(depot):
 
 
 # poser_droits tracé : l'ordre des étapes de root se lit dans la trace.
-TRACE_DROITS = ('eval "$(declare -f poser_droits | sed \'1s/^poser_droits/poser_droits_vrai/\')"\n'
-                'poser_droits() { trace droits "$@"; poser_droits_vrai "$@"; }\n')
+TRACE_DROITS = ('eval "$(declare -f apply_permissions | sed \'1s/^apply_permissions/poser_droits_vrai/\')"\n'
+                'apply_permissions() { trace droits "$@"; poser_droits_vrai "$@"; }\n')
 
 
 def test_installeur_garde_les_dossiers_d_etat_sous_des_unites_separees(tmp_path):
@@ -824,13 +824,13 @@ def test_installeur_garde_les_dossiers_d_etat_sous_des_unites_separees(tmp_path)
     _executable(faux / "chown", '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$JOURNAL"\n')
     texte = (REPO / "install.sh").read_text(encoding="utf-8").replace("/etc/systemd/system", str(unites)).splitlines()
     sortie = []
-    for nom in ("unites_separees", "chown_depot"):
+    for nom in ("separate_units_installed", "chown_repo"):
         debut = next(i for i, l in enumerate(texte) if l.startswith(f"{nom}() {{"))
         fin = debut if texte[debut].rstrip().endswith("}") else next(i for i in range(debut + 1, len(texte)) if texte[i] == "}")
         sortie.extend(texte[debut:fin + 1])
     journal = tmp_path / "journal"
     env = {"PATH": f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}", "JOURNAL": str(journal)}
-    lancer = lambda: subprocess.run(["bash", "-c", "\n".join(sortie) + f'\nROOT="{racine}"; DATA_DIR="$ROOT"; APP_USER="{MOI}"; chown_depot'],  # noqa: E731
+    lancer = lambda: subprocess.run(["bash", "-c", "\n".join(sortie) + f'\nROOT="{racine}"; DATA_DIR="$ROOT"; APP_USER="{MOI}"; chown_repo'],  # noqa: E731
                                     env=env, capture_output=True, text=True, timeout=60)
     lancer()
     vus = journal.read_text(encoding="utf-8")
@@ -846,19 +846,19 @@ def test_installeur_garde_les_dossiers_d_etat_sous_des_unites_separees(tmp_path)
 def test_sauvegarde_et_mise_a_jour_sous_root_en_mode_separe(depot):
     _unite(depot, "main", "elpis-main", "separes")
     talons = TALONS + """
-need_exploitation() { :; }
+need_ops() { :; }
 app_console() { echo "console $*" >&2; printf 'ARCHIVE'; return 3; }
 """
     r = _harnais(depot, "cmd_backup full", talons=talons, FAUX_UID="1000")
-    assert r.returncode != 0 and "lancez sudo ./elpis backup full" in r.stderr and "console " not in r.stderr
+    assert r.returncode != 0 and "run sudo ./elpis backup full" in r.stderr and "console " not in r.stderr
     r = _harnais(depot, 'cmd_backup full; echo "rc=$?"', talons=talons)
     assert "rc=3" in r.stdout, r.stderr
-    assert f"console --brut --env ELPIS_SAUVEGARDE_SUR_SORTIE=1 /bin/true {depot}/apps/core/dist/exploitation.mjs backup full" in r.stderr
-    archive = next((depot / "backups").glob("backup_complet_*_incomplet.zip"))
+    assert f"console --raw --env ELPIS_SAUVEGARDE_SUR_SORTIE=1 /bin/true {depot}/apps/core/dist/exploitation.mjs backup full" in r.stderr
+    archive = next((depot / "backups").glob("backup_full_*_incomplete.zip"))
     assert archive.read_bytes() == b"ARCHIVE" and _mode(archive) == "600" and _mode(depot / "backups") == "700"
     assert f"chown -- {MOI}:{GROUPE} {depot}/backups/." in "\n".join(_trace(depot))
     r = _harnais(depot, "cmd_backup full --dest /tmp", talons=talons)
-    assert r.returncode != 0 and "--dest refusé" in r.stderr
+    assert r.returncode != 0 and "--dest refused" in r.stderr
     maj = TALONS + 'git() { case "$*" in *pull*) return 1 ;; esac; }\nsudo() { echo "sudo $*"; }\nload_runtime() { :; }\n'
     r = _harnais(depot, "cmd_upgrade", talons=maj, FAUX_UID="1000")
     assert f"sudo {depot}/elpis backup full" in r.stdout and "core " not in r.stdout, r.stdout + r.stderr
@@ -871,14 +871,14 @@ def test_compte_de_service_existant_hors_comptes_systeme_refuse(depot):
     passwd = _sys(depot) / "etc/passwd"
     passwd.write_text(passwd.read_text(encoding="utf-8") + "elpis-admin:x:1500:1500::/srv/admin:/bin/bash\n", encoding="utf-8")
     r = _harnais(depot, INSTALLE_SEPARE)
-    assert r.returncode != 0 and "elpis-admin existe déjà sans être un compte système sans shell" in r.stderr
+    assert r.returncode != 0 and "elpis-admin already exists but is not a system account without a shell" in r.stderr
     assert not [l for l in _trace(depot) if l.startswith("render")]
 
 
 def test_apercu_des_unites_la_ou_l_installation_refuserait(depot):
     depot.parent.chmod(0o700)
     r = _apercu(depot)
-    assert r.returncode == 0 and "service install refusera" in r.stderr and "User=elpis-main" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "/elpis service install will refuse" in r.stderr and "User=elpis-main" in r.stdout, r.stdout + r.stderr
 
 
 def _droits(*args: str, entree: str | None = None) -> subprocess.CompletedProcess:
@@ -915,7 +915,7 @@ def test_droits_sans_lien_suivi_ni_lien_physique_ni_sauf(tmp_path):
     (d / "double").chmod(0o600)
     os.link(d / "double", tmp_path / "double2")
     r = _droits("arbre", str(d), GROUPE, "g+rwX,o-rwx", "g+rwXs,o-rwx", "--sauf", "work")
-    assert r.returncode == 1 and "plusieurs liens physiques" in r.stderr
+    assert r.returncode == 1 and "several hard links" in r.stderr
     assert {p: _mode(d / p) for p in ("f", "sous", "sous/work", "sous/work/w", "double")} == {
         "f": "660", "sous": "2770", "sous/work": _mode(d / "sous/work"), "sous/work/w": "600", "double": "600"}
     assert _mode(cible) == "600"
@@ -947,7 +947,7 @@ def test_dossier_de_root_cede_sous_un_parent_du_seul_compte(tmp_path, monkeypatc
     finally:
         parent.chmod(0o755)
     assert (_mode(parent / "user_db") == "700") is cede
-    assert ("refusé" in capfd.readouterr().err) is not cede
+    assert ("refused" in capfd.readouterr().err) is not cede
 
 
 def test_cle_rendue_par_inode_et_jamais_sur_plusieurs_liens(tmp_path, monkeypatch, capfd):
@@ -969,13 +969,13 @@ def test_cle_rendue_par_inode_et_jamais_sur_plusieurs_liens(tmp_path, monkeypatc
 
     monkeypatch.setattr(droits.os, "replace", echange)
     assert droits._place_plain(str(db / ".encryption_key"), cle, "-", "-", 0o600, "encryption.key") is False
-    assert "remplacé par un autre fichier juste après l'écriture" in capfd.readouterr().err
+    assert "replaced by another file right after writing" in capfd.readouterr().err
     monkeypatch.setattr(droits.os, "replace", vrai)
     (db / ".encryption_key").unlink()
     (db / ".encryption_key").write_bytes(cle)
     os.link(db / ".encryption_key", tmp_path / "lien")
     assert droits._place_plain(str(db / ".encryption_key"), cle, "-", "-", 0o600, "encryption.key", True) is False
-    assert "plusieurs liens" in capfd.readouterr().err
+    assert "several links" in capfd.readouterr().err
     os.unlink(tmp_path / "lien")
     assert droits._place_plain(str(db / ".encryption_key"), cle, "-", "-", 0o600, "encryption.key") is True
     assert _mode(db / ".encryption_key") == "600"
@@ -992,7 +992,7 @@ def test_droits_secret_cree_garde_remplace_refuse(tmp_path):
     cible.write_text("c", encoding="utf-8")
     (tmp_path / ".lien").symlink_to(cible)
     r = _droits("secret", str(tmp_path), ".lien")
-    assert r.returncode == 1 and "lien ou fichier spécial" in r.stderr and cible.read_text() == "c"
+    assert r.returncode == 1 and "link or special file" in r.stderr and cible.read_text() == "c"
 
 
 def test_droits_retirent_setuid_et_setgid_des_fichiers(tmp_path):
@@ -1009,7 +1009,7 @@ def test_droits_ranger_ecrit_les_secrets_sans_suivre_de_lien(tmp_path):
     (base / ".encryption_key").symlink_to(cible)
     valeurs = '{"app.session_secret": "%s", "app.encryption_key": "cle", "autre": "x"}' % ("s" * 48)
     r = _droits("ranger", str(base), entree=valeurs)
-    assert r.returncode == 1 and "lien ou fichier spécial" in r.stderr and cible.read_text(encoding="utf-8") == "hôte"
+    assert r.returncode == 1 and "link or special file" in r.stderr and cible.read_text(encoding="utf-8") == "hôte"
     assert (base / ".session_secret").read_text(encoding="utf-8") == "s" * 48 + "\n" and _mode(base / ".session_secret") == "600"
     assert sorted(os.listdir(base)) == [".encryption_key", ".session_secret"] and r.stdout.split() == ["app.session_secret"]
     avant = (base / ".session_secret").stat().st_ctime_ns
@@ -1042,12 +1042,12 @@ def test_installeur_garde_le_compte_des_unites_precedentes_sans_docker(tmp_path)
     unites.mkdir()
     texte = (REPO / "install.sh").read_text(encoding="utf-8").replace("/etc/systemd/system", str(unites)).splitlines()
     sortie = []
-    for nom in ("unites_separees", "compte_des_unites", "docker_au_compte"):
+    for nom in ("separate_units_installed", "unit_account", "docker_for_account"):
         debut = next(i for i, l in enumerate(texte) if l.startswith(f"{nom}() {{"))
         fin = debut if texte[debut].rstrip().endswith("}") else next(i for i in range(debut + 1, len(texte)) if texte[i] == "}")
         sortie.extend(texte[debut:fin + 1])
-    script = "\n".join(sortie) + ('\necho "[$(compte_des_unites)]"\n'
-                                  'AFTER=service; docker_au_compte; echo "service=$?"; AFTER=start; docker_au_compte; echo "start=$?"')
+    script = "\n".join(sortie) + ('\necho "[$(unit_account)]"\n'
+                                  'AFTER=service; docker_for_account; echo "service=$?"; AFTER=start; docker_for_account; echo "start=$?"')
     lancer = lambda: subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,  # noqa: E731
                                     env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
     (unites / "elpis-main.service").write_text(f"[Service]\nUser={MOI}\n", encoding="utf-8")
@@ -1060,9 +1060,9 @@ def test_installeur_garde_le_compte_des_unites_precedentes_sans_docker(tmp_path)
 
 # Installeur sous root : ELPIS_USER, compte des unités précédentes, compte qui a lancé sudo, propriétaire du dépôt, puis pour un dépôt de root le compte qui a ouvert la session (su -) ; jamais root.
 def test_installeur_compte_de_l_application_sous_root(tmp_path):
-    script = (f"eval \"$(sed -n '/^compte_application() {{/,/^}}/p' '{REPO}/install.sh')\"\n"
+    script = (f"eval \"$(sed -n '/^application_account() {{/,/^}}/p' '{REPO}/install.sh')\"\n"
               'stat() { echo "$FAUX_PROPRIO"; }\nlogname() { [ -n "${FAUX_SESSION:-}" ] && echo "$FAUX_SESSION"; }\n'
-              'echo "[$(compte_application)]"')
+              'echo "[$(application_account)]"')
 
     def compte(**env: str) -> str:
         r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
@@ -1075,5 +1075,5 @@ def test_installeur_compte_de_l_application_sous_root(tmp_path):
     assert compte(FAUX_PROPRIO="root") == "[]"
     assert compte(FAUX_PROPRIO="bob", FAUX_SESSION="alice") == "[bob]"
     assert compte(FAUX_PROPRIO="root", FAUX_SESSION="alice", SUDO_USER="carol") == "[carol]"
-    assert compte(FAUX_PROPRIO="root", COMPTE_UNITES="erin", SUDO_USER="carol") == "[erin]"
-    assert compte(FAUX_PROPRIO="root", ELPIS_USER="dave", COMPTE_UNITES="erin") == "[dave]"
+    assert compte(FAUX_PROPRIO="root", UNIT_ACCOUNT="erin", SUDO_USER="carol") == "[erin]"
+    assert compte(FAUX_PROPRIO="root", ELPIS_USER="dave", UNIT_ACCOUNT="erin") == "[dave]"

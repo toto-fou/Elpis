@@ -170,10 +170,10 @@ describe("handler task", () => {
     const runner: Runner = async (o) => {
       o.surUsage!({ entree: 1200, sortie: 30, cache: 0, reflexion: 0 });
       await o.onEvent!({ type: "iteration", n: 2, max: 60 });
-      throw new CancelledError("User cancelled");
+      throw new CancelledError("User canceled");
     };
     const { appeler, evenements, sink } = construire(runner);
-    await expect(appeler({ subagent_type: "explore", prompt: "Trouve X" })).rejects.toThrow("User cancelled");
+    await expect(appeler({ subagent_type: "explore", prompt: "Trouve X" })).rejects.toThrow("User canceled");
     expect(evenements.at(-1)).toMatchObject({
       status: "final",
       state: "cancelled",

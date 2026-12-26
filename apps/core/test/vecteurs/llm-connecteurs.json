@@ -819,7 +819,7 @@
       },
       "admin": false,
       "liste": null,
-      "http": [403, "Ce fournisseur n'est pas autorisé pour les utilisateurs"]
+      "http": [403, "This provider is not allowed for users"]
     },
     {
       "corps": {
@@ -827,7 +827,7 @@
       },
       "admin": false,
       "liste": null,
-      "http": [403, "Ce fournisseur n'est pas autorisé pour les utilisateurs"]
+      "http": [403, "This provider is not allowed for users"]
     },
     {
       "corps": {
@@ -838,7 +838,7 @@
       },
       "admin": false,
       "liste": null,
-      "http": [403, "Ce fournisseur n'est pas autorisé pour les utilisateurs"]
+      "http": [403, "This provider is not allowed for users"]
     },
     {
       "corps": {
@@ -848,7 +848,7 @@
       "liste": null,
       "http": [
         400,
-        "provider_type invalide (anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic)"
+        "invalid provider_type (anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic)"
       ]
     },
     {
@@ -858,7 +858,7 @@
       },
       "admin": false,
       "liste": null,
-      "http": [403, "Ce fournisseur n'est pas autorisé pour les utilisateurs"]
+      "http": [403, "This provider is not allowed for users"]
     },
     {
       "corps": {
@@ -867,7 +867,7 @@
       },
       "admin": false,
       "liste": ["llamacpp", "openai"],
-      "http": [403, "Connecteur réservé à l'administrateur"]
+      "http": [403, "Connector reserved for the administrator"]
     },
     {
       "corps": {
@@ -891,7 +891,7 @@
       },
       "admin": true,
       "liste": null,
-      "http": [400, "base_url requise (ex. http://llm.example.lan:8000/v1)"]
+      "http": [400, "base_url required (e.g. http://llm.example.lan:8000/v1)"]
     },
     {
       "corps": {
@@ -900,7 +900,7 @@
       },
       "admin": true,
       "liste": null,
-      "http": [400, "base_url requise (ex. http://llm.example.lan:8000/v1)"]
+      "http": [400, "base_url required (e.g. http://llm.example.lan:8000/v1)"]
     },
     {
       "corps": {
@@ -908,7 +908,7 @@
       },
       "admin": false,
       "liste": ["anthropic"],
-      "http": [403, "Ce fournisseur n'est pas autorisé pour les utilisateurs"]
+      "http": [403, "This provider is not allowed for users"]
     },
     {
       "corps": {
@@ -1010,7 +1010,7 @@
       },
       "admin": true,
       "liste": null,
-      "http": [400, "context_window hors bornes (0-10000000)"]
+      "http": [400, "context_window out of bounds (0-10000000)"]
     },
     {
       "corps": {
@@ -1067,7 +1067,7 @@
       },
       "admin": false,
       "liste": null,
-      "http": [403, "Ce fournisseur n'est pas autorisé pour les utilisateurs"]
+      "http": [403, "This provider is not allowed for users"]
     },
     {
       "corps": {
@@ -1075,7 +1075,7 @@
       },
       "admin": false,
       "liste": [],
-      "http": [403, "Ce fournisseur n'est pas autorisé pour les utilisateurs"]
+      "http": [403, "This provider is not allowed for users"]
     },
     {
       "corps": {
@@ -1083,7 +1083,7 @@
       },
       "admin": false,
       "liste": ["inconnu"],
-      "http": [403, "Ce fournisseur n'est pas autorisé pour les utilisateurs"]
+      "http": [403, "This provider is not allowed for users"]
     }
   ],
   "limites_admin": [
@@ -1162,7 +1162,7 @@
         "base_url": "http://v",
         "context_window": 10000001
       },
-      "http": [400, "context_window hors bornes (0-10000000)"]
+      "http": [400, "context_window out of bounds (0-10000000)"]
     },
     {
       "corps": {

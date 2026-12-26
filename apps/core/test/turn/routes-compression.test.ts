@@ -136,9 +136,8 @@ describe.each(MOTEURS)("compression manuelle (%s)", (moteur) => {
     expect(String(apres[0]!["content"])).toMatch(/^\[COMPRESSION_META v=1 round=1 /u);
     expect(apres.slice(1, -1)).toEqual(messages);
     expect(apres.at(-1)).toMatchObject({ role: "notice", kind: "compaction", round: 1 });
-    expect(String(apres.at(-1)!["content"])).toMatch(
-      /^Conversation compactée — contexte ≈ \d[\d ]* tokens$/u,
-    );
+    expect(apres.at(-1)!["content"]).toBe("");
+    expect(apres.at(-1)!["tokens_after"]).toEqual(expect.any(Number));
     const etat = await app.inject({
       method: "GET",
       url: "/api/chat/manuel/compression-state",

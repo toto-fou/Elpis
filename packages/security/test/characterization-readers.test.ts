@@ -324,7 +324,7 @@ describe("token form → `decryptStrict` (master key set)", () => {
       configurerChiffrement({ cleEnv: KEY, fichierCle: join(dir, "absent", ".encryption_key") });
       const lines = capturerJournal();
       expect(outcome(() => decryptStrict(token))).toEqual(
-        plain === null ? { thrown: ["InvalidToken", "jeton Fernet invalide"] } : { value: plain },
+        plain === null ? { thrown: ["InvalidToken", "invalid Fernet token"] } : { value: plain },
       );
       expect(lines).toEqual([]);
     });
@@ -334,7 +334,7 @@ describe("token form → `decryptStrict` (master key set)", () => {
     configurerChiffrement({ fichierCle: join(dir, "db", ".encryption_key") });
     const lines = capturerJournal();
     expect(outcome(() => decryptStrict(TOKEN_TEXT))).toEqual({
-      thrown: ["EncryptionUnavailable", "Clé de chiffrement indisponible — définir APP_ENCRYPTION_KEY."],
+      thrown: ["EncryptionUnavailable", "Encryption key unavailable: set APP_ENCRYPTION_KEY."],
     });
     expect(cleFernetPresente()).toBe(false);
     expect(lines).toEqual([]);
@@ -458,7 +458,7 @@ describe("errors: input → name and message thrown", () => {
     [
       "Fernet decrypt: undecodable token",
       () => fernet.decrypt("A"),
-      ["InvalidToken", "jeton Fernet invalide"],
+      ["InvalidToken", "invalid Fernet token"],
     ],
     [
       "digest comparison: non-ASCII texts",
@@ -505,17 +505,17 @@ describe("errors: input → name and message thrown", () => {
     [
       "Fernet decrypt: non-ASCII token",
       () => fernet.decrypt("é"),
-      { thrown: ["InvalidToken", "jeton Fernet invalide"] },
+      { thrown: ["InvalidToken", "invalid Fernet token"] },
     ],
     [
       "Fernet decrypt: fractional ttl",
       () => fernet.decrypt(TOKEN_TEXT, 1.5),
-      { thrown: ["RangeError", "ttl doit être un entier"] },
+      { thrown: ["RangeError", "ttl must be an integer"] },
     ],
     [
       "Fernet encrypt: fractional time",
       () => fernet.encryptAtTime(Buffer.from("x"), 1.5),
-      { thrown: ["RangeError", "current_time doit être un entier"] },
+      { thrown: ["RangeError", "current_time must be an integer"] },
     ],
     [
       "Fernet encrypt: negative time",
@@ -537,12 +537,12 @@ describe("errors: input → name and message thrown", () => {
     [
       "identity: empty service token",
       () => sign(hugo, ""),
-      { thrown: ["MissingServiceTokenError", "jeton de service absent : impossible de signer l'identité"] },
+      { thrown: ["MissingServiceTokenError", "service token missing: the identity cannot be signed"] },
     ],
     [
       "claims: empty service token",
       () => signClaims({}, "", { aud: "x" }),
-      { thrown: ["MissingServiceTokenError", "jeton de service absent : impossible de signer"] },
+      { thrown: ["MissingServiceTokenError", "service token missing: signing impossible"] },
     ],
     ["identity: lone surrogate in the token", () => sign(hugo, "\ud800"), { thrown: [...ENCODE] }],
     ["verify: lone surrogate in the token", () => verify("eyJ0cyI6MX0.AAAA", "\ud800"), { value: null }],

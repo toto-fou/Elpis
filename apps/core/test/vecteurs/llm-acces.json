@@ -167,7 +167,7 @@
     {
       "keys": ["conn:١٢"],
       "erreur": "ValeurInvalide",
-      "message": "Clés de serveur invalides : conn:١٢"
+      "message": "Invalid server keys: conn:١٢"
     },
     {
       "keys": [" builtin ", " * ", " conn:5 "],
@@ -176,29 +176,29 @@
     {
       "keys": [1, null, "x", "conn:abc", true],
       "erreur": "ValeurInvalide",
-      "message": "Clés de serveur invalides : 1, null, x, conn:abc, true"
+      "message": "Invalid server keys: 1, null, x, conn:abc, true"
     },
     {
       "keys": ["builtin", "conn:0", "conn:-3", "builtin "],
       "erreur": "ValeurInvalide",
-      "message": "Clés de serveur invalides : conn:0, conn:-3"
+      "message": "Invalid server keys: conn:0, conn:-3"
     },
     {
       "keys": "builtin",
       "erreur": "ValeurInvalide",
-      "message": "engine_keys doit être null ou une liste"
+      "message": "engine_keys must be null or a list"
     },
     {
       "keys": {
         "builtin": 1
       },
       "erreur": "ValeurInvalide",
-      "message": "engine_keys doit être null ou une liste"
+      "message": "engine_keys must be null or a list"
     },
     {
       "keys": 5,
       "erreur": "ValeurInvalide",
-      "message": "engine_keys doit être null ou une liste"
+      "message": "engine_keys must be null or a list"
     },
     {
       "keys": [
@@ -610,7 +610,7 @@
         "builtin"
       ],
       "erreur": "ValeurInvalide",
-      "message": "engine_keys : trop de clés"
+      "message": "engine_keys: too many keys"
     },
     {
       "keys": [
@@ -679,17 +679,17 @@
     {
       "keys": ["", "conn:7", "conn:07", "*"],
       "erreur": "ValeurInvalide",
-      "message": "Clés de serveur invalides : "
+      "message": "Invalid server keys: "
     },
     {
       "keys": [["builtin"]],
       "erreur": "ValeurInvalide",
-      "message": "Clés de serveur invalides : [\"builtin\"]"
+      "message": "Invalid server keys: [\"builtin\"]"
     },
     {
       "keys": ["conn:²"],
       "erreur": "ValeurInvalide",
-      "message": "Clés de serveur invalides : conn:²"
+      "message": "Invalid server keys: conn:²"
     },
     {
       "keys": ["conn:3\n", "*\n"],
@@ -698,7 +698,7 @@
     {
       "keys": ["conn:1.5", "conn:1e3"],
       "erreur": "ValeurInvalide",
-      "message": "Clés de serveur invalides : conn:1.5, conn:1e3"
+      "message": "Invalid server keys: conn:1.5, conn:1e3"
     }
   ],
   "decodages": [

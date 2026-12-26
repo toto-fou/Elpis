@@ -257,8 +257,7 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       expect([r.statusCode, r.json()]).toEqual([
         503,
         {
-          detail:
-            "Compte désactivé, mais ses applications autorisées n'ont pas pu être révoquées : utilisez « Tout révoquer ».",
+          detail: "Account disabled, but its authorized apps could not be revoked: use 'Revoke all'.",
         },
       ]);
       expect(await ligneUtilisateur(t.base, alice)).toMatchObject({
@@ -268,7 +267,7 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       expect(await toolTokens(alice)).toBe(0);
       expect(oauthCalls).toEqual([alice]);
       expect(takeJournal()).toEqual([
-        `WARNING [admin] [admin] destruction du conteneur user_id=${alice} à la suspension : pas de pilote de bac à sable dans ce process`,
+        `WARNING [admin] [admin] container destruction at suspension, user_id=${alice}: no sandbox driver in this process`,
         failure("suspend", 1),
       ]);
       expect(auditRows("admin.user.suspend")).toEqual([
@@ -312,8 +311,7 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       expect([r.statusCode, r.json()]).toEqual([
         503,
         {
-          detail:
-            "Compte désactivé, mais ses applications autorisées n'ont pas pu être révoquées : utilisez « Tout révoquer ».",
+          detail: "Account disabled, but its authorized apps could not be revoked: use 'Revoke all'.",
         },
       ]);
       expect(await ligneUtilisateur(t.base, alice)).toMatchObject({
@@ -323,7 +321,7 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       expect(await toolTokens(alice)).toBe(1);
       expect(oauthCalls).toEqual([]);
       expect(takeJournal()).toEqual([
-        `WARNING [admin] [admin] destruction du conteneur user_id=${alice} à la suspension : pas de pilote de bac à sable dans ce process`,
+        `WARNING [admin] [admin] container destruction at suspension, user_id=${alice}: no sandbox driver in this process`,
         `ERROR [admin] suspend: access of account ${alice} not fully revoked (tool tokens revoked: unknown) | Error: tool tokens locked`,
       ]);
       expect(auditRows("admin.user.suspend")).toEqual([
@@ -358,8 +356,7 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       expect([r.statusCode, r.json()]).toEqual([
         503,
         {
-          detail:
-            "Mot de passe réinitialisé, mais les applications autorisées du compte n'ont pas pu être révoquées : utilisez « Tout révoquer ».",
+          detail: "Password reset, but the account's authorized apps could not be revoked: use 'Revoke all'.",
         },
       ]);
       expect(await verifyUser(t.base, "alice", "Reset-pass-1")).toBe(alice);
@@ -383,7 +380,7 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       const r = await app.inject({ method: "POST", url: `/api/admin/users/${alice}/access/revoke` });
       expect([r.statusCode, r.json()]).toEqual([
         503,
-        { detail: "Jetons révoqués, mais les applications autorisées n'ont pas pu l'être : réessayez." },
+        { detail: "Tokens revoked, but the authorized apps could not be: try again." },
       ]);
       expect(await toolTokens(alice)).toBe(0);
       expect(oauthCalls).toEqual([alice]);
@@ -405,8 +402,7 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       expect([r.statusCode, r.json()]).toEqual([
         503,
         {
-          detail:
-            "Sessions révoquées, mais les applications autorisées du compte n'ont pas pu l'être : réessayez.",
+          detail: "Sessions revoked, but the account's authorized apps could not be: try again.",
         },
       ]);
       expect(await ligneUtilisateur(t.base, alice)).toMatchObject({ session_min_ts: T0 });
@@ -414,7 +410,7 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       expect(await toolTokens(alice)).toBe(0);
       expect(oauthCalls).toEqual([alice]);
       expect(takeJournal()).toEqual([
-        `WARNING [admin] [security] per-user session revocation: uid=${alice} revoked by uid=${chef} (jetons=1, oauth=null)`,
+        `WARNING [admin] [security] per-user session revocation: uid=${alice} revoked by uid=${chef} (tokens=1, oauth=null)`,
         failure("session_revoke", 1),
       ]);
       expect(auditRows("admin.security.sessions.revoke_user")).toEqual([
@@ -449,8 +445,7 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       expect([r.statusCode, r.json()]).toEqual([
         503,
         {
-          detail:
-            "Compte détaché, mais ses applications autorisées n'ont pas pu être révoquées : utilisez « Tout révoquer ».",
+          detail: "Account detached, but its authorized apps could not be revoked: use 'Revoke all'.",
         },
       ]);
       expect(await identities()).toEqual([]);

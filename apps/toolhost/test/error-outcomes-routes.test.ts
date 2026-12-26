@@ -65,7 +65,7 @@ describe.skipIf(!PYTHON)("git routes: a body or an agent answer of the wrong sha
     const item = (field: string) =>
       JSON.stringify({
         detail: [
-          { type: "invalid_type", loc: ["body", field], msg: "type invalide (texte attendu)", input: null },
+          { type: "invalid_type", loc: ["body", field], msg: "invalid type (text expected)", input: null },
         ],
       });
     expect(await post("/api/sandbox/git/clone", { url: 5 })).toEqual({ status: 422, text: item("url") });
@@ -95,7 +95,7 @@ describe.skipIf(!PYTHON || trouverRuff() === null)("lint: a request field of the
         422,
         {
           detail: [
-            { type: "invalid_type", loc: ["body", field], msg: "type invalide (texte attendu)", input: null },
+            { type: "invalid_type", loc: ["body", field], msg: "invalid type (text expected)", input: null },
           ],
         },
       ]);
@@ -109,7 +109,7 @@ describe.skipIf(!PYTHON || trouverRuff() === null)("lint: a request field of the
       headers: { ...entetes(1, "alice"), "content-type": "application/json" },
       payload: '{"content": "\\ud800", "filename": "a.py"}',
     });
-    expect([r.statusCode, JSON.parse(r.body)]).toEqual([400, { detail: "Corps JSON invalide." }]);
+    expect([r.statusCode, JSON.parse(r.body)]).toEqual([400, { detail: "Invalid JSON body." }]);
   });
 });
 
@@ -126,7 +126,7 @@ describe.skipIf(!PYTHON)("upload precheck: a per-file size that is not an intege
           {
             type: "invalid_type",
             loc: ["body", "files", 0, "size"],
-            msg: "type invalide (nombre attendu)",
+            msg: "invalid type (number expected)",
             input: null,
           },
         ],

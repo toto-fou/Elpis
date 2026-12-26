@@ -36,7 +36,7 @@ const OUTILS_FS: Dict[] = [
     name: "read_file",
     description: "Lire un fichier",
     inputSchema: { type: "object" },
-    _meta: { category: { name: "fs", label: "Fichiers" } },
+    _meta: { category: { name: "fs", label: "Files" } },
   },
 ];
 
@@ -189,8 +189,8 @@ describe("pré-chauffage des outils MCP", () => {
     await attendre(100);
     ouverts.push(await demarrerFauxServeur({ jeton: JETON, outils: OUTILS_FS, port }));
     expect(await enCours).toEqual({ connected: 1, tools: 1, unreachable: [] });
-    expect(lignes.filter((l) => l.includes("pré-chauffés"))).toHaveLength(1);
-    expect(lignes.some((l) => l.includes("injoignables"))).toBe(false);
+    expect(lignes.filter((l) => l.includes("warmed up"))).toHaveLength(1);
+    expect(lignes.some((l) => l.includes("unreachable"))).toBe(false);
   });
 
   it("hôte d'outils toujours injoignable : entrée signalée une fois, après les essais", async () => {
@@ -200,7 +200,7 @@ describe("pré-chauffage des outils MCP", () => {
     installerCrochetJournal((niveau, message) => void lignes.push(`${niveau} ${message}`));
     const bilan = await prewarmMcpTools({ retriesS: [0.05] });
     expect([bilan.connected, bilan.unreachable.length]).toEqual([0, 1]);
-    expect(bilan.unreachable[0]).toMatch(/^elpis-fs \(Échec connexion MCP 'elpis-fs': .*ECONNREFUSED/);
-    expect(lignes.filter((l) => l.includes("entrées d'outils injoignables : elpis-fs"))).toHaveLength(1);
+    expect(bilan.unreachable[0]).toMatch(/^elpis-fs \(MCP connection to 'elpis-fs' failed: .*ECONNREFUSED/);
+    expect(lignes.filter((l) => l.includes("unreachable tool entries: elpis-fs"))).toHaveLength(1);
   });
 });

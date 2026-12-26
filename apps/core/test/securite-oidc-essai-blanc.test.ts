@@ -296,7 +296,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("essai à blanc d'un fourniss
     const actif = await lancer();
     expect([actif.statusCode, actif.body]).toEqual([
       409,
-      expect.stringContaining("Désactivez le fournisseur"),
+      expect.stringContaining('{"detail":"Disable the provider before trying it."}'),
     ]);
   });
 

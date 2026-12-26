@@ -168,7 +168,7 @@ describe("WebSocket déclarée sur une route", () => {
         },
       ],
     };
-    await expect(appTest({ familles: [mauvaise] })).rejects.toThrow(/route GET seule/u);
+    await expect(appTest({ familles: [mauvaise] })).rejects.toThrow(/GET-only route/u);
   });
 });
 

@@ -469,7 +469,7 @@ describe.skipIf(!AVEC_ESPACE)("install_caddy.sh joué dans un espace de noms", (
 
   it("CA EC P-256 de 10 ans, feuille signée (SAN détectés, serverAuth), chaîne, droits, Caddyfile = gabarit validé par caddy, Caddy redémarré (admin off : jamais de reload) ; relance : rien de réémis ; SAN ajouté : feuille seule réémise", () => {
     let r = installer(etc, outils, journal);
-    expect([r.status, r.stderr.includes("Erreur")], r.stdout + r.stderr).toEqual([0, false]);
+    expect([r.status, r.stderr.includes("Error")], r.stdout + r.stderr).toEqual([0, false]);
     expect(readdirSync(join(etc, "elpis-pki")).sort()).toEqual([
       "ca.crt",
       "ca.key",
@@ -514,7 +514,7 @@ describe.skipIf(!AVEC_ESPACE)("install_caddy.sh joué dans un espace de noms", (
     const avant = { ca: lire("ca.crt"), cle: lire("ca.key"), feuille: lire("server.crt") };
     r = installer(etc, outils, journal);
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(r.stdout).toContain("Certificat serveur existant conservé");
+    expect(r.stdout).toContain("Existing server certificate kept");
     expect({ ca: lire("ca.crt"), cle: lire("ca.key"), feuille: lire("server.crt") }).toEqual(avant);
     expect(readdirSync(etc).filter((n) => n.startsWith("Caddyfile.bak."))).toHaveLength(1);
 

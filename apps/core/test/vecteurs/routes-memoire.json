@@ -1812,11 +1812,11 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"query\",\"limit\"],\"msg\":\"hors bornes\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"query\",\"limit\"],\"msg\":\"out of bounds\",\"input\":null}]}"
     },
     {
       "statut": 200,
@@ -1836,7 +1836,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"\u00e9criture inconnue\"}"
+      "corps": "{\"detail\":\"unknown write\"}"
     },
     {
       "statut": 200,
@@ -1856,43 +1856,43 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"\u00e9criture inconnue (journal effac\u00e9 ou trop ancien)\"}"
+      "corps": "{\"detail\":\"unknown write (journal cleared or too old)\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"\u00e9criture inconnue (journal effac\u00e9 ou trop ancien)\"}"
+      "corps": "{\"detail\":\"unknown write (journal cleared or too old)\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"\u00e9criture inconnue\"}"
+      "corps": "{\"detail\":\"unknown write\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"\u00e9criture inconnue (journal effac\u00e9 ou trop ancien)\"}"
+      "corps": "{\"detail\":\"unknown write (journal cleared or too old)\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"magasin inconnu\"}"
+      "corps": "{\"detail\":\"unknown store\"}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+      "corps": "{\"detail\":\"Invalid JSON body.\"}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"entries\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"entries\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"trop d'entr\u00e9es (max 500)\"}"
+      "corps": "{\"detail\":\"too many entries (max 500)\"}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"contenu d\u00e9mesur\u00e9\"}"
+      "corps": "{\"detail\":\"content too large\"}"
     },
     {
       "statut": 400,
@@ -1920,11 +1920,11 @@
     },
     {
       "statut": 409,
-      "corps": "{\"detail\":\"\u00e9criture d\u00e9j\u00e0 annul\u00e9e\"}"
+      "corps": "{\"detail\":\"write already undone\"}"
     },
     {
       "statut": 409,
-      "corps": "{\"detail\":\"une annulation ne s'annule pas\"}"
+      "corps": "{\"detail\":\"an undo cannot be undone\"}"
     },
     {
       "statut": 200,
@@ -1932,7 +1932,7 @@
     },
     {
       "statut": 409,
-      "corps": "{\"detail\":\"la m\u00e9moire a chang\u00e9 depuis cette \u00e9criture\"}"
+      "corps": "{\"detail\":\"memory changed since this write\"}"
     },
     {
       "statut": 200,
@@ -1940,11 +1940,11 @@
     },
     {
       "statut": 409,
-      "corps": "{\"detail\":\"la m\u00e9moire a chang\u00e9 depuis cette \u00e9criture\"}"
+      "corps": "{\"detail\":\"memory changed since this write\"}"
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"\u00e9criture inconnue\"}"
+      "corps": "{\"detail\":\"unknown write\"}"
     },
     {
       "statut": 200,
@@ -1956,7 +1956,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"\u00e9criture inconnue (journal effac\u00e9 ou trop ancien)\"}"
+      "corps": "{\"detail\":\"unknown write (journal cleared or too old)\"}"
     },
     {
       "statut": 200,
@@ -2080,7 +2080,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"include_credentials\"],\"msg\":\"type invalide (bool\u00e9en attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"include_credentials\"],\"msg\":\"invalid type (boolean expected)\",\"input\":null}]}"
     },
     {
       "statut": 200,
@@ -2096,19 +2096,19 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"sites\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"sites\"],\"msg\":\"invalid type (list expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"sites\",1],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"sites\",1],\"msg\":\"invalid type (text expected)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"champ requis\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"field required\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+      "corps": "{\"detail\":\"Invalid JSON body.\"}"
     },
     {
       "statut": 200,
@@ -2124,11 +2124,11 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"confirmation required : pass confirm=WIPE\"}"
+      "corps": "{\"detail\":\"confirmation required: pass confirm=WIPE\"}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"confirmation required : pass confirm=WIPE\"}"
+      "corps": "{\"detail\":\"confirmation required: pass confirm=WIPE\"}"
     },
     {
       "statut": 200,

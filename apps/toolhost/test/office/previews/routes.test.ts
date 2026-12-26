@@ -281,7 +281,7 @@ describe.skipIf(!PYTHON)("Office preview routes (Python agent without a containe
       headers: { ...entetes(7, "alice"), "content-type": "application/json" },
       payload: "pas du json",
     });
-    expect([raw.statusCode, raw.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
+    expect([raw.statusCode, raw.json()]).toEqual([400, { detail: "Invalid JSON body." }]);
     expect((await prepare("")).status).toBe(400);
     expect((await prepare("a.docx", "html")).status).toBe(422);
   });
@@ -380,7 +380,7 @@ describe.skipIf(!PYTHON)("Office preview routes (Python agent without a containe
     expect([last.statusCode, last.headers["x-office-complete"]]).toEqual([200, "1"]);
     writeFileSync(path.join(work, "docs", "vide.xlsx"), ooxml(CT_XLSX, { "xl/workbook.xml": "<workbook/>" }));
     const v = await prepare("docs/vide.xlsx");
-    expect([v.status, detail(v.body)["message"]]).toEqual([422, "Classeur sans feuille lisible"]);
+    expect([v.status, detail(v.body)["message"]]).toEqual([422, "Workbook without a readable sheet"]);
   });
 
   it("a manifest with a part our writer does not write is rebuilt once, then read as it is, and the source file is untouched", async () => {

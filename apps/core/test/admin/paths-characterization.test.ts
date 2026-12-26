@@ -263,9 +263,9 @@ describe("config.json read and rewritten by the console", () => {
       ["absent", "written", '{\n  "b": 2\n}\n'],
       ["object", "written", '{\n  "a": 1,\n  "b": 2\n}\n'],
       ["crlf", "written", '{\n  "a": 1,\n  "b": 2\n}\n'],
-      ["bom", "500 config.json est illisible : corrigez-le avant d'enregistrer.", '\ufeff{"a": 1}'],
-      ["invalid utf-8", "500 config.json est illisible : corrigez-le avant d'enregistrer.", "{\ufffd}"],
-      ["folder", "500 config.json est illisible : corrigez-le avant d'enregistrer.", "folder"],
+      ["bom", "500 config.json cannot be read: fix it before saving.", '\ufeff{"a": 1}'],
+      ["invalid utf-8", "500 config.json cannot be read: fix it before saving.", "{\ufffd}"],
+      ["folder", "500 config.json cannot be read: fix it before saving.", "folder"],
       ["looping link", "written", '{\n  "b": 2\n}\n'],
       ["dead link", "written", '{\n  "b": 2\n}\n'],
     ]);

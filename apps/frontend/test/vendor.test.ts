@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/vendor.test.ts — chargement à la demande des bibliothèques UMD : URL hachée du build, mémoïsation, nouvel essai après un échec, groupe inconnu refusé. */
+import { LANGUAGES } from "@elpis/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { setVendorMap, ensureVendor, vendorUrl } from "../src/platform/vendor";
+import { VENDOR_NPM } from "../vendor.config.mjs";
 
 type Globals = Record<string, unknown>;
 const w = window as unknown as Globals;
@@ -30,19 +32,23 @@ afterEach(() => {
   for (const k of ["echarts", "mermaid", "hljs"]) delete w[k];
 });
 
+/** Files of the languages ECharts does not carry. */
+const LOCALES = LANGUAGES.filter((l) => l.echarts !== "EN").map((l) => `echarts-lang${l.echarts}.js`);
+
 describe("ensureVendor", () => {
   it("charge l'URL du build, une seule fois pour des appels concurrents", async () => {
     setVendorMap({
       "vendor/echarts.min.js": "http://x/assets/echarts-h.js",
-      "vendor/echarts-langFR.js": "http://x/assets/fr-h.js",
+      ...Object.fromEntries(LOCALES.map((file) => [`vendor/${file}`, `http://x/assets/h-${file}`])),
     });
     const vus = scriptsSimules((src) => {
-      if (src.includes("fr-h")) w["echarts"] = {};
+      if (src.includes("echarts-h")) w["echarts"] = {};
     });
     await Promise.all([ensureVendor("echarts"), ensureVendor("echarts")]);
-    expect(vus).toEqual(["http://x/assets/echarts-h.js", "http://x/assets/fr-h.js"]);
+    const files = ["http://x/assets/echarts-h.js", ...LOCALES.map((file) => `http://x/assets/h-${file}`)];
+    expect(vus).toEqual(files);
     await ensureVendor("echarts");
-    expect(vus).toHaveLength(2);
+    expect(vus).toEqual(files);
   });
 
   it("un échec purge la mémoïsation : l'appel suivant réessaie", async () => {
@@ -57,13 +63,28 @@ describe("ensureVendor", () => {
     vi.resetModules();
     const frais = await import("../src/platform/vendor");
     const vus = scriptsSimules((src) => {
-      if (src.includes("langFR")) w["echarts"] = {};
+      if (src.includes("echarts.min")) w["echarts"] = {};
       if (src.includes("chart")) w["Chart"] = {};
     });
     const p = Promise.all([frais.ensureVendor("echarts"), frais.ensureVendor("chart")]);
-    expect(vus.map((u) => u.split("/").pop())).toEqual(["echarts.min.js", "echarts-langFR.js", "chart.js"]);
+    expect(vus.map((u) => u.split("/").pop())).toEqual(["echarts.min.js", ...LOCALES, "chart.js"]);
     await p;
     delete w["Chart"];
+  });
+
+  it("the groups ask for exactly the files the build copies", async () => {
+    vi.resetModules();
+    const fresh = await import("../src/platform/vendor");
+    const asked = scriptsSimules(() => {
+      for (const name of ["echarts", "mermaid", "hljs", "Chart"]) w[name] = {};
+    });
+    for (const group of ["mermaid", "highlight", "chart", "echarts"]) {
+      for (const name of ["echarts", "mermaid", "hljs", "Chart"]) delete w[name];
+      await fresh.ensureVendor(group);
+    }
+    delete w["Chart"];
+    const keys = asked.map((url) => url.slice(url.indexOf("vendor/")));
+    expect(new Set(keys)).toEqual(new Set(Object.keys(VENDOR_NPM)));
   });
 
   it("bibliothèque absente après chargement, groupe inconnu : rejet", async () => {

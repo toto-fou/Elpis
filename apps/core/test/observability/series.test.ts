@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { ouvrirBaseDeTest } from "@elpis/db/test";
+import type { TextKey } from "@elpis/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { heureLocale, zoneNommee } from "../../src/observability/fuseau";
@@ -149,7 +150,7 @@ describe("calculs", () => {
     const data: Agregat = new Map(series.map(([cle, points]) => [cle, new Map(points)]));
     const rendu = toChart(plan(indice), data, {
       kind: opts["kind"] as "line" | "bar" | undefined,
-      labelsMap: opts["labels_map"] as Record<string, string> | undefined,
+      labelsMap: opts["labels_map"] as Record<string, TextKey> | undefined,
       stacked: opts["stacked"] as boolean | undefined,
       roundTo: opts["round_to"] as number | undefined,
     });

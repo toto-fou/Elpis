@@ -84,7 +84,7 @@ describe("console metrics routes on the native HTTP layer", () => {
         {
           type: "invalid_type",
           loc: ["body", "dry_run"],
-          msg: "type invalide (booléen attendu)",
+          msg: "invalid type (boolean expected)",
           input: null,
         },
       ],
@@ -92,7 +92,7 @@ describe("console metrics routes on the native HTTP layer", () => {
     for (const unreadable of ['{"targets":', '{"targets":NaN}', '{"targets":["\\ud800"]}'])
       expect(await send("POST", "/api/admin/metrics/purge", unreadable)).toEqual({
         status: 400,
-        body: { detail: "Corps JSON invalide." },
+        body: { detail: "Invalid JSON body." },
       });
   });
 
@@ -102,13 +102,13 @@ describe("console metrics routes on the native HTTP layer", () => {
       body: { detail: [{ type, loc: ["query", name], msg, input: null }] },
     });
     expect(await send("GET", "/api/admin/stats-dynamic?layout=1&scope_hours=%2B24")).toEqual(
-      query("scope_hours", "type invalide (entier attendu)"),
+      query("scope_hours", "invalid type (integer expected)"),
     );
     expect(await send("GET", "/api/admin/observability/tool-summary?fresh=5.0")).toEqual(
-      query("fresh", "type invalide (entier attendu)"),
+      query("fresh", "invalid type (integer expected)"),
     );
     expect(await send("GET", "/api/admin/observability/tool-failures?limit=9007199254740993")).toEqual(
-      query("limit", "hors bornes", "too_big"),
+      query("limit", "out of bounds", "too_big"),
     );
     expect((await send("GET", "/api/admin/stats-dynamic?layout=1&scope_hours=168")).status).toBe(200);
   });

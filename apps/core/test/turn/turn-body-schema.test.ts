@@ -7,11 +7,11 @@ import { parseTurnBody } from "../../src/turn/turn-body-schema";
 
 /** The refusals the reader declares, one per malformed field. */
 const REFUSALS = new Set([
-  "chat_id doit être un texte",
-  "messages doit être une liste",
-  "thinking_mode doit être un booléen",
-  "is_continue doit être un booléen",
-  "resumable doit être un booléen",
+  "chat_id must be text",
+  "messages must be a list",
+  "thinking_mode must be a boolean",
+  "is_continue must be a boolean",
+  "resumable must be a boolean",
 ]);
 const KEYS = [
   "chat_id",

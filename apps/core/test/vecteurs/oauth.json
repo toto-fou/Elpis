@@ -1192,7 +1192,7 @@
   "reponses": [
     {
       "statut": 200,
-      "corps": "{\"resource\":\"http://testserver/api/mcp-bridge\",\"authorization_servers\":[\"http://testserver\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 outils MCP\"}",
+      "corps": "{\"resource\":\"http://testserver/api/mcp-bridge\",\"authorization_servers\":[\"http://testserver\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 MCP tools\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1204,7 +1204,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"resource\":\"http://testserver/api/mcp-bridge\",\"authorization_servers\":[\"http://testserver\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 outils MCP\"}",
+      "corps": "{\"resource\":\"http://testserver/api/mcp-bridge\",\"authorization_servers\":[\"http://testserver\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 MCP tools\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1216,7 +1216,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"resource\":\"http://testserver/api/mcp-bridge/fs\",\"authorization_servers\":[\"http://testserver\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 outils MCP\"}",
+      "corps": "{\"resource\":\"http://testserver/api/mcp-bridge/fs\",\"authorization_servers\":[\"http://testserver\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 MCP tools\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1228,7 +1228,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"resource\":\"http://testserver/api/mcp-bridge/skill_run\",\"authorization_servers\":[\"http://testserver\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 outils MCP\"}",
+      "corps": "{\"resource\":\"http://testserver/api/mcp-bridge/skill_run\",\"authorization_servers\":[\"http://testserver\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 MCP tools\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1240,14 +1240,14 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Famille inconnue.\"}",
+      "corps": "{\"detail\":\"Unknown family.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Famille inconnue.\"}",
+      "corps": "{\"detail\":\"Unknown family.\"}",
       "entetes": {
         "content-type": "application/json"
       }
@@ -1278,7 +1278,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"resource\":\"http://app.lan:8080/api/mcp-bridge\",\"authorization_servers\":[\"http://App.LAN:8080\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 outils MCP\"}",
+      "corps": "{\"resource\":\"http://app.lan:8080/api/mcp-bridge\",\"authorization_servers\":[\"http://App.LAN:8080\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 MCP tools\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1371,7 +1371,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"error\":\"invalid_client_metadata\",\"error_description\":\"JSON invalide.\"}",
+      "corps": "{\"error\":\"invalid_client_metadata\",\"error_description\":\"Invalid JSON.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1383,7 +1383,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"error\":\"invalid_redirect_uri\",\"error_description\":\"redirect_uris : 1 \u00e0 10 adresses.\"}",
+      "corps": "{\"error\":\"invalid_redirect_uri\",\"error_description\":\"redirect_uris: 1 to 10 addresses.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1395,7 +1395,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"error\":\"invalid_client_metadata\",\"error_description\":\"Objet JSON attendu.\"}",
+      "corps": "{\"error\":\"invalid_client_metadata\",\"error_description\":\"JSON object expected.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1407,7 +1407,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"error\":\"invalid_redirect_uri\",\"error_description\":\"Redirections permises : http://127.0.0.1, http://localhost ou https://.\"}",
+      "corps": "{\"error\":\"invalid_redirect_uri\",\"error_description\":\"Allowed redirections: http://127.0.0.1, http://localhost or https://.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1431,14 +1431,14 @@
     },
     {
       "statut": 413,
-      "corps": "{\"detail\":\"Corps trop volumineux.\"}",
+      "corps": "{\"detail\":\"Body too large.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 400,
-      "corps": "{\"error\":\"invalid_client_metadata\",\"error_description\":\"JSON invalide.\"}",
+      "corps": "{\"error\":\"invalid_client_metadata\",\"error_description\":\"Invalid JSON.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1464,7 +1464,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Client inconnu.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Client inconnu.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1476,7 +1476,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Client inconnu.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Client inconnu.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1488,7 +1488,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Document de client injoignable depuis ce serveur.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Client document unreachable from this server.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1500,7 +1500,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Adresse de retour non enregistr\u00e9e pour ce client.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Adresse de retour non enregistr\u00e9e pour ce client.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1512,7 +1512,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Adresse de retour non enregistr\u00e9e pour ce client.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Adresse de retour non enregistr\u00e9e pour ce client.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1524,7 +1524,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>response_type=code attendu.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>response_type=code expected.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1536,7 +1536,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>PKCE S256 obligatoire.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>PKCE S256 is required.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1548,7 +1548,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Ressource inconnue de ce serveur.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Resource unknown to this server.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1560,7 +1560,7 @@
     },
     {
       "statut": 200,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autoriser l&#x27;acc\u00e8s</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autoriser l'acc\u00e8s \u00e0 vos outils</h1><p><strong>Public &lt;b&gt;&amp;&#x27;&quot;\u00e9</strong> demande \u00e0 utiliser vos outils Elpis en tant que <strong>alice</strong>.</p><p class=\"warn\">Nom d\u00e9clar\u00e9 par l'application elle-m\u00eame, non v\u00e9rifi\u00e9.</p><p class=\"muted\">Retour vers <code>127.0.0.1:9</code></p><form method=\"post\" action=\"/oauth/authorize\"><input type=\"hidden\" name=\"req\" value=\"eyJhdWQiOiJlbHBpcy1vYXV0aC1jb25zZW50IiwiY2MiOiI3d19ZTkY5RFNmSWRQZl9wUmpTcTY0Nl9rUHItMi1vOU5BbDE2SkdnaGRNIiwiY2lkIjoiZWxwaXMtVTAwM3V1dXV1dXV1dXV1dXV1dXV1dXV1IiwiZmFtcyI6WyJmcyIsImdpdCIsImJyb3dzZXIiXSwiaW1wIjp0cnVlLCJyZXMiOiJodHRwOi8vdGVzdHNlcnZlci9hcGkvbWNwLWJyaWRnZSIsInJ1cmkiOiJodHRwOi8vMTI3LjAuMC4xOjkvY2IiLCJzdCI6Ilx1MDBlOSB0YXQmeCIsInRzIjoxODAwMDAwMDAwLjAsInVpZCI6MX0.xvtg5wRqq050l2ZlssOYBqu9PxoJgNM4LrIoSDUjdck\"><fieldset><legend>Familles d'outils</legend><label><input type=\"checkbox\" name=\"fam\" value=\"fs\" checked><span>Fichiers de votre sandbox (lecture et \u00e9criture) <span class=\"muted\">(fs)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"git\" checked><span>Git dans votre sandbox <span class=\"muted\">(git)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"browser\"><span>Navigateur pilot\u00e9 <span class=\"muted\">(browser)</span></span></label></fieldset><p class=\"muted\">Les appels s'ex\u00e9cutent sous votre compte. Vous pourrez retirer cet acc\u00e8s dans Param\u00e8tres \u203a Connexions.</p><div class=\"row\"><button type=\"submit\" name=\"decision\" value=\"deny\">Refuser</button><button class=\"primary\" type=\"submit\" name=\"decision\" value=\"allow\">Autoriser</button></div></form></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autoriser l&#x27;acc\u00e8s</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autoriser l&#x27;acc\u00e8s \u00e0 vos outils</h1><p><strong>Public &lt;b&gt;&amp;&#x27;&quot;\u00e9</strong> demande \u00e0 utiliser vos outils Elpis en tant que <strong>alice</strong>.</p><p class=\"warn\">Nom d\u00e9clar\u00e9 par l&#x27;application elle-m\u00eame, non v\u00e9rifi\u00e9.</p><p class=\"muted\">Retour vers <code>127.0.0.1:9</code></p><form method=\"post\" action=\"/oauth/authorize\"><input type=\"hidden\" name=\"req\" value=\"eyJhdWQiOiJlbHBpcy1vYXV0aC1jb25zZW50IiwiY2MiOiI3d19ZTkY5RFNmSWRQZl9wUmpTcTY0Nl9rUHItMi1vOU5BbDE2SkdnaGRNIiwiY2lkIjoiZWxwaXMtVTAwM3V1dXV1dXV1dXV1dXV1dXV1dXV1IiwiZmFtcyI6WyJmcyIsImdpdCIsImJyb3dzZXIiXSwiaW1wIjp0cnVlLCJyZXMiOiJodHRwOi8vdGVzdHNlcnZlci9hcGkvbWNwLWJyaWRnZSIsInJ1cmkiOiJodHRwOi8vMTI3LjAuMC4xOjkvY2IiLCJzdCI6Ilx1MDBlOSB0YXQmeCIsInRzIjoxODAwMDAwMDAwLjAsInVpZCI6MX0.xvtg5wRqq050l2ZlssOYBqu9PxoJgNM4LrIoSDUjdck\"><fieldset><legend>Familles d&#x27;outils</legend><label><input type=\"checkbox\" name=\"fam\" value=\"fs\" checked><span>Fichiers de votre sandbox (lecture et \u00e9criture) <span class=\"muted\">(fs)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"git\" checked><span>Git dans votre sandbox <span class=\"muted\">(git)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"browser\"><span>Navigateur pilot\u00e9 <span class=\"muted\">(browser)</span></span></label></fieldset><p class=\"muted\">Les appels s&#x27;ex\u00e9cutent sous votre compte. Vous pourrez retirer cet acc\u00e8s dans Param\u00e8tres \u203a Secrets \u203a Jetons MCP.</p><div class=\"row\"><button type=\"submit\" name=\"decision\" value=\"deny\">Refuser</button><button class=\"primary\" type=\"submit\" name=\"decision\" value=\"allow\">Autoriser</button></div></form></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1593,26 +1593,26 @@
       "statut": 302,
       "corps": "",
       "entetes": {
-        "location": "http://127.0.0.1:9/cb?error=unsupported_response_type&error_description=response_type%3Dcode+attendu.&iss=http%3A%2F%2Ftestserver&state=s1"
+        "location": "http://127.0.0.1:9/cb?error=unsupported_response_type&error_description=response_type%3Dcode+expected.&iss=http%3A%2F%2Ftestserver&state=s1"
       }
     },
     {
       "statut": 302,
       "corps": "",
       "entetes": {
-        "location": "http://127.0.0.1:9/cb?error=invalid_target&error_description=Ressource+inconnue+de+ce+serveur.&iss=http%3A%2F%2Ftestserver"
+        "location": "http://127.0.0.1:9/cb?error=invalid_target&error_description=Resource+unknown+to+this+server.&iss=http%3A%2F%2Ftestserver"
       }
     },
     {
       "statut": 302,
       "corps": "",
       "entetes": {
-        "location": "http://127.0.0.1:9/cb?error=invalid_scope&error_description=Aucune+famille+d%27outils+permise.&iss=http%3A%2F%2Ftestserver"
+        "location": "http://127.0.0.1:9/cb?error=invalid_scope&error_description=No+tool+family+is+allowed.&iss=http%3A%2F%2Ftestserver"
       }
     },
     {
       "statut": 200,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autoriser l&#x27;acc\u00e8s</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autoriser l'acc\u00e8s \u00e0 vos outils</h1><p><strong>Public &lt;b&gt;&amp;&#x27;&quot;\u00e9</strong> demande \u00e0 utiliser vos outils Elpis en tant que <strong>alice</strong>.</p><p class=\"warn\">Nom d\u00e9clar\u00e9 par l'application elle-m\u00eame, non v\u00e9rifi\u00e9.</p><p class=\"muted\">Retour vers <code>127.0.0.1:9</code></p><form method=\"post\" action=\"/oauth/authorize\"><input type=\"hidden\" name=\"req\" value=\"eyJhdWQiOiJlbHBpcy1vYXV0aC1jb25zZW50IiwiY2MiOiI3d19ZTkY5RFNmSWRQZl9wUmpTcTY0Nl9rUHItMi1vOU5BbDE2SkdnaGRNIiwiY2lkIjoiZWxwaXMtVTAwM3V1dXV1dXV1dXV1dXV1dXV1dXV1IiwiZmFtcyI6WyJnaXQiXSwiaW1wIjp0cnVlLCJyZXMiOiJodHRwOi8vdGVzdHNlcnZlci9hcGkvbWNwLWJyaWRnZS9naXQiLCJydXJpIjoiaHR0cDovLzEyNy4wLjAuMTo5L2NiIiwic3QiOiIiLCJ0cyI6MTgwMDAwMDAwMC4wLCJ1aWQiOjF9.NVO1aY0ObHew7EzHTHVc85lYwIk4Kzn0xmM84JbzXZI\"><fieldset><legend>Familles d'outils</legend><label><input type=\"checkbox\" name=\"fam\" value=\"git\" checked><span>Git dans votre sandbox <span class=\"muted\">(git)</span></span></label></fieldset><p class=\"muted\">Les appels s'ex\u00e9cutent sous votre compte. Vous pourrez retirer cet acc\u00e8s dans Param\u00e8tres \u203a Connexions.</p><div class=\"row\"><button type=\"submit\" name=\"decision\" value=\"deny\">Refuser</button><button class=\"primary\" type=\"submit\" name=\"decision\" value=\"allow\">Autoriser</button></div></form></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autoriser l&#x27;acc\u00e8s</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autoriser l&#x27;acc\u00e8s \u00e0 vos outils</h1><p><strong>Public &lt;b&gt;&amp;&#x27;&quot;\u00e9</strong> demande \u00e0 utiliser vos outils Elpis en tant que <strong>alice</strong>.</p><p class=\"warn\">Nom d\u00e9clar\u00e9 par l&#x27;application elle-m\u00eame, non v\u00e9rifi\u00e9.</p><p class=\"muted\">Retour vers <code>127.0.0.1:9</code></p><form method=\"post\" action=\"/oauth/authorize\"><input type=\"hidden\" name=\"req\" value=\"eyJhdWQiOiJlbHBpcy1vYXV0aC1jb25zZW50IiwiY2MiOiI3d19ZTkY5RFNmSWRQZl9wUmpTcTY0Nl9rUHItMi1vOU5BbDE2SkdnaGRNIiwiY2lkIjoiZWxwaXMtVTAwM3V1dXV1dXV1dXV1dXV1dXV1dXV1IiwiZmFtcyI6WyJnaXQiXSwiaW1wIjp0cnVlLCJyZXMiOiJodHRwOi8vdGVzdHNlcnZlci9hcGkvbWNwLWJyaWRnZS9naXQiLCJydXJpIjoiaHR0cDovLzEyNy4wLjAuMTo5L2NiIiwic3QiOiIiLCJ0cyI6MTgwMDAwMDAwMC4wLCJ1aWQiOjF9.NVO1aY0ObHew7EzHTHVc85lYwIk4Kzn0xmM84JbzXZI\"><fieldset><legend>Familles d&#x27;outils</legend><label><input type=\"checkbox\" name=\"fam\" value=\"git\" checked><span>Git dans votre sandbox <span class=\"muted\">(git)</span></span></label></fieldset><p class=\"muted\">Les appels s&#x27;ex\u00e9cutent sous votre compte. Vous pourrez retirer cet acc\u00e8s dans Param\u00e8tres \u203a Secrets \u203a Jetons MCP.</p><div class=\"row\"><button type=\"submit\" name=\"decision\" value=\"deny\">Refuser</button><button class=\"primary\" type=\"submit\" name=\"decision\" value=\"allow\">Autoriser</button></div></form></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1626,12 +1626,12 @@
       "statut": 302,
       "corps": "",
       "entetes": {
-        "location": "http://127.0.0.1:9/cb?error=access_denied&error_description=Acc%C3%A8s+refus%C3%A9+par+l%27utilisateur.&iss=http%3A%2F%2Ftestserver"
+        "location": "http://127.0.0.1:9/cb?error=access_denied&error_description=Access+denied+by+the+user.&iss=http%3A%2F%2Ftestserver"
       }
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Demande expir\u00e9e ou session chang\u00e9e : relancez la connexion depuis l&#x27;application.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>La demande a expir\u00e9 ou votre session a chang\u00e9.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1643,7 +1643,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Demande expir\u00e9e ou session chang\u00e9e : relancez la connexion depuis l&#x27;application.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>La demande a expir\u00e9 ou votre session a chang\u00e9.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1655,7 +1655,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Demande expir\u00e9e ou session chang\u00e9e : relancez la connexion depuis l&#x27;application.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>La demande a expir\u00e9 ou votre session a chang\u00e9.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1669,12 +1669,12 @@
       "statut": 302,
       "corps": "",
       "entetes": {
-        "location": "http://127.0.0.1:9/cb?error=access_denied&error_description=Aucune+famille+autoris%C3%A9e.&iss=http%3A%2F%2Ftestserver"
+        "location": "http://127.0.0.1:9/cb?error=access_denied&error_description=No+family+authorized.&iss=http%3A%2F%2Ftestserver"
       }
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Formulaire illisible.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Formulaire illisible.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1686,7 +1686,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Formulaire illisible.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Formulaire illisible.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1698,7 +1698,7 @@
     },
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Demande expir\u00e9e ou session chang\u00e9e : relancez la connexion depuis l&#x27;application.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>La demande a expir\u00e9 ou votre session a chang\u00e9.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1718,7 +1718,7 @@
     null,
     {
       "statut": 400,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>Demande expir\u00e9e ou session chang\u00e9e : relancez la connexion depuis l&#x27;application.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l'application.</p></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autorisation impossible</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autorisation impossible</h1><p>La demande a expir\u00e9 ou votre session a chang\u00e9.</p><p class=\"muted\">Fermez cette page et relancez la connexion depuis l&#x27;application.</p></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1730,7 +1730,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"error\":\"invalid_grant\",\"error_description\":\"Code expir\u00e9.\"}",
+      "corps": "{\"error\":\"invalid_grant\",\"error_description\":\"Expired code.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1742,7 +1742,7 @@
     },
     {
       "statut": 200,
-      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autoriser l&#x27;acc\u00e8s</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autoriser l'acc\u00e8s \u00e0 vos outils</h1><p><strong>Confidentiel</strong> demande \u00e0 utiliser vos outils Elpis en tant que <strong>alice</strong>.</p><p class=\"warn\">Nom d\u00e9clar\u00e9 par l'application elle-m\u00eame, non v\u00e9rifi\u00e9.</p><p class=\"muted\">Retour vers <code>c.example</code></p><form method=\"post\" action=\"/oauth/authorize\"><input type=\"hidden\" name=\"req\" value=\"eyJhdWQiOiJlbHBpcy1vYXV0aC1jb25zZW50IiwiY2MiOiJreFJfbE1peXA0dHllbmk0RGRycW41RE5Qd2xiaXU1bGlEUGM1aFRJY2lJIiwiY2lkIjoiZWxwaXMtVTAwMXV1dXV1dXV1dXV1dXV1dXV1dXV1IiwiZmFtcyI6WyJmcyIsInNoZWxsIiwiZ2l0IiwiZGVza3RvcCIsImJyb3dzZXIiLCJza2lsbF9ydW4iXSwiaW1wIjpmYWxzZSwicmVzIjoiaHR0cDovL3Rlc3RzZXJ2ZXIvYXBpL21jcC1icmlkZ2UiLCJydXJpIjoiaHR0cHM6Ly9jLmV4YW1wbGUvY2IiLCJzdCI6InN0IiwidHMiOjE4MDAwMDA5MDEuMCwidWlkIjoxfQ.CH9XO-OUsRQLaGDhmOahyVdKzYOeGRz9xutmtaJoD-8\"><fieldset><legend>Familles d'outils</legend><label><input type=\"checkbox\" name=\"fam\" value=\"fs\" checked><span>Fichiers de votre sandbox (lecture et \u00e9criture) <span class=\"muted\">(fs)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"shell\" checked><span>Terminal de votre sandbox (commandes) <span class=\"muted\">(shell)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"git\" checked><span>Git dans votre sandbox <span class=\"muted\">(git)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"desktop\"><span>Contr\u00f4le d&#x27;\u00e9cran des machines autoris\u00e9es <span class=\"muted\">(desktop)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"browser\"><span>Navigateur pilot\u00e9 <span class=\"muted\">(browser)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"skill_run\" checked><span>Scripts de vos skills <span class=\"muted\">(skill_run)</span></span></label></fieldset><p class=\"muted\">Les appels s'ex\u00e9cutent sous votre compte. Vous pourrez retirer cet acc\u00e8s dans Param\u00e8tres \u203a Connexions.</p><div class=\"row\"><button type=\"submit\" name=\"decision\" value=\"deny\">Refuser</button><button class=\"primary\" type=\"submit\" name=\"decision\" value=\"allow\">Autoriser</button></div></form></main></body></html>",
+      "corps": "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Autoriser l&#x27;acc\u00e8s</title><style>\n:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent-fg:#fff;--warn:#b45309}\n@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#e2e8f0;--muted:#94a3b8;--line:#1f2937;--accent:#3b82f6;--accent-fg:#fff;--warn:#fbbf24}}\n*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\nbackground:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,\"Segoe UI\",sans-serif;padding:16px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:460px;width:100%;padding:24px}\nh1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:12px}\n.warn{color:var(--warn);font-size:12px}code{font-size:12px;word-break:break-all}\nfieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:8px 12px}\nlegend{font-size:12px;color:var(--muted);padding:0 4px}label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}\n.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}\nbutton{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}\nbutton.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}\n</style></head><body><main class=\"card\"><h1>Autoriser l&#x27;acc\u00e8s \u00e0 vos outils</h1><p><strong>Confidentiel</strong> demande \u00e0 utiliser vos outils Elpis en tant que <strong>alice</strong>.</p><p class=\"warn\">Nom d\u00e9clar\u00e9 par l&#x27;application elle-m\u00eame, non v\u00e9rifi\u00e9.</p><p class=\"muted\">Retour vers <code>c.example</code></p><form method=\"post\" action=\"/oauth/authorize\"><input type=\"hidden\" name=\"req\" value=\"eyJhdWQiOiJlbHBpcy1vYXV0aC1jb25zZW50IiwiY2MiOiJreFJfbE1peXA0dHllbmk0RGRycW41RE5Qd2xiaXU1bGlEUGM1aFRJY2lJIiwiY2lkIjoiZWxwaXMtVTAwMXV1dXV1dXV1dXV1dXV1dXV1dXV1IiwiZmFtcyI6WyJmcyIsInNoZWxsIiwiZ2l0IiwiZGVza3RvcCIsImJyb3dzZXIiLCJza2lsbF9ydW4iXSwiaW1wIjpmYWxzZSwicmVzIjoiaHR0cDovL3Rlc3RzZXJ2ZXIvYXBpL21jcC1icmlkZ2UiLCJydXJpIjoiaHR0cHM6Ly9jLmV4YW1wbGUvY2IiLCJzdCI6InN0IiwidHMiOjE4MDAwMDA5MDEuMCwidWlkIjoxfQ.CH9XO-OUsRQLaGDhmOahyVdKzYOeGRz9xutmtaJoD-8\"><fieldset><legend>Familles d&#x27;outils</legend><label><input type=\"checkbox\" name=\"fam\" value=\"fs\" checked><span>Fichiers de votre sandbox (lecture et \u00e9criture) <span class=\"muted\">(fs)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"shell\" checked><span>Terminal de votre sandbox (commandes) <span class=\"muted\">(shell)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"git\" checked><span>Git dans votre sandbox <span class=\"muted\">(git)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"desktop\"><span>Contr\u00f4le d&#x27;\u00e9cran des machines autoris\u00e9es <span class=\"muted\">(desktop)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"browser\"><span>Navigateur pilot\u00e9 <span class=\"muted\">(browser)</span></span></label><label><input type=\"checkbox\" name=\"fam\" value=\"skill_run\" checked><span>Scripts de vos skills <span class=\"muted\">(skill_run)</span></span></label></fieldset><p class=\"muted\">Les appels s&#x27;ex\u00e9cutent sous votre compte. Vous pourrez retirer cet acc\u00e8s dans Param\u00e8tres \u203a Secrets \u203a Jetons MCP.</p><div class=\"row\"><button type=\"submit\" name=\"decision\" value=\"deny\">Refuser</button><button class=\"primary\" type=\"submit\" name=\"decision\" value=\"allow\">Autoriser</button></div></form></main></body></html>",
       "entetes": {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
@@ -1761,7 +1761,7 @@
     },
     {
       "statut": 401,
-      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"Authentification du client refus\u00e9e.\"}",
+      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"Client authentication refused.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1786,7 +1786,7 @@
     },
     {
       "statut": 401,
-      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"En-t\u00eate Basic illisible.\"}",
+      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"Unreadable Basic header.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1799,7 +1799,7 @@
     },
     {
       "statut": 401,
-      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"En-t\u00eate Basic illisible.\"}",
+      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"Unreadable Basic header.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1812,7 +1812,7 @@
     },
     {
       "statut": 401,
-      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"Client inconnu.\"}",
+      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"Unknown client.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1825,7 +1825,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"error\":\"unsupported_grant_type\",\"error_description\":\"authorization_code ou refresh_token.\"}",
+      "corps": "{\"error\":\"unsupported_grant_type\",\"error_description\":\"authorization_code or refresh_token.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1837,14 +1837,14 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Formulaire illisible.\"}",
+      "corps": "{\"detail\":\"Unreadable form.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 401,
-      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"Client inconnu.\"}",
+      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"Unknown client.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1857,7 +1857,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"error\":\"unsupported_grant_type\",\"error_description\":\"authorization_code ou refresh_token.\"}",
+      "corps": "{\"error\":\"unsupported_grant_type\",\"error_description\":\"authorization_code or refresh_token.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1869,7 +1869,7 @@
     },
     {
       "statut": 413,
-      "corps": "{\"detail\":\"Corps trop volumineux.\"}",
+      "corps": "{\"detail\":\"Body too large.\"}",
       "entetes": {
         "content-type": "application/json"
       }
@@ -1888,7 +1888,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"error\":\"invalid_grant\",\"error_description\":\"Jeton de rafra\u00eechissement d\u00e9j\u00e0 utilis\u00e9 ou r\u00e9voqu\u00e9.\"}",
+      "corps": "{\"error\":\"invalid_grant\",\"error_description\":\"Refresh token already used or revoked.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1900,7 +1900,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"error\":\"invalid_grant\",\"error_description\":\"Jeton de rafra\u00eechissement d\u00e9j\u00e0 utilis\u00e9 ou r\u00e9voqu\u00e9.\"}",
+      "corps": "{\"error\":\"invalid_grant\",\"error_description\":\"Refresh token already used or revoked.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1924,7 +1924,7 @@
     },
     {
       "statut": 401,
-      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"Authentification du client refus\u00e9e.\"}",
+      "corps": "{\"error\":\"invalid_client\",\"error_description\":\"Client authentication refused.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -1949,7 +1949,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Formulaire illisible.\"}",
+      "corps": "{\"detail\":\"Unreadable form.\"}",
       "entetes": {
         "content-type": "application/json"
       }
@@ -1979,7 +1979,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation introuvable.\"}",
+      "corps": "{\"detail\":\"Authorization not found.\"}",
       "entetes": {
         "content-type": "application/json"
       }
@@ -1993,7 +1993,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation introuvable.\"}",
+      "corps": "{\"detail\":\"Authorization not found.\"}",
       "entetes": {
         "content-type": "application/json"
       }
@@ -2021,7 +2021,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"resource\":\"https://testserver:8443/api/mcp-bridge/fs\",\"authorization_servers\":[\"https://testserver:8443\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 outils MCP\"}",
+      "corps": "{\"resource\":\"https://testserver:8443/api/mcp-bridge/fs\",\"authorization_servers\":[\"https://testserver:8443\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:shell\",\"tools:git\",\"tools:desktop\",\"tools:browser\",\"tools:skill_run\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 MCP tools\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -2035,7 +2035,7 @@
       "statut": 302,
       "corps": "",
       "entetes": {
-        "location": "http://127.0.0.1:9/cb?error=invalid_target&error_description=Ressource+inconnue+de+ce+serveur.&iss=https%3A%2F%2Ftestserver%3A8443&state=z"
+        "location": "http://127.0.0.1:9/cb?error=invalid_target&error_description=Resource+unknown+to+this+server.&iss=https%3A%2F%2Ftestserver%3A8443&state=z"
       }
     },
     null,
@@ -2066,7 +2066,7 @@
     },
     {
       "statut": 403,
-      "corps": "{\"error\":\"access_denied\",\"error_description\":\"Enregistrement dynamique d\u00e9sactiv\u00e9 par l'administrateur.\"}",
+      "corps": "{\"error\":\"access_denied\",\"error_description\":\"Dynamic registration disabled by the administrator.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -2078,7 +2078,7 @@
     },
     {
       "statut": 403,
-      "corps": "{\"error\":\"access_denied\",\"error_description\":\"Enregistrement dynamique d\u00e9sactiv\u00e9 par l'administrateur.\"}",
+      "corps": "{\"error\":\"access_denied\",\"error_description\":\"Dynamic registration disabled by the administrator.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -2091,63 +2091,63 @@
     null,
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation OAuth d\u00e9sactiv\u00e9e.\"}",
+      "corps": "{\"detail\":\"OAuth authorization disabled.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation OAuth d\u00e9sactiv\u00e9e.\"}",
+      "corps": "{\"detail\":\"OAuth authorization disabled.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation OAuth d\u00e9sactiv\u00e9e.\"}",
+      "corps": "{\"detail\":\"OAuth authorization disabled.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation OAuth d\u00e9sactiv\u00e9e.\"}",
+      "corps": "{\"detail\":\"OAuth authorization disabled.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation OAuth d\u00e9sactiv\u00e9e.\"}",
+      "corps": "{\"detail\":\"OAuth authorization disabled.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation OAuth d\u00e9sactiv\u00e9e.\"}",
+      "corps": "{\"detail\":\"OAuth authorization disabled.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation OAuth d\u00e9sactiv\u00e9e.\"}",
+      "corps": "{\"detail\":\"OAuth authorization disabled.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation OAuth d\u00e9sactiv\u00e9e.\"}",
+      "corps": "{\"detail\":\"OAuth authorization disabled.\"}",
       "entetes": {
         "content-type": "application/json"
       }
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation OAuth d\u00e9sactiv\u00e9e.\"}",
+      "corps": "{\"detail\":\"OAuth authorization disabled.\"}",
       "entetes": {
         "content-type": "application/json"
       }
@@ -2172,7 +2172,7 @@
     null,
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Autorisation OAuth d\u00e9sactiv\u00e9e.\"}",
+      "corps": "{\"detail\":\"OAuth authorization disabled.\"}",
       "entetes": {
         "content-type": "application/json"
       }
@@ -2192,7 +2192,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"resource\":\"http://testserver/api/mcp-bridge/git\",\"authorization_servers\":[\"http://testserver\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:git\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 outils MCP\"}",
+      "corps": "{\"resource\":\"http://testserver/api/mcp-bridge/git\",\"authorization_servers\":[\"http://testserver\"],\"scopes_supported\":[\"tools\",\"tools:fs\",\"tools:git\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Elpis \u2014 MCP tools\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": "no-store",
@@ -2204,7 +2204,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Famille inconnue.\"}",
+      "corps": "{\"detail\":\"Unknown family.\"}",
       "entetes": {
         "content-type": "application/json"
       }

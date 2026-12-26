@@ -1211,7 +1211,7 @@ describe("voice section: the speech services and their limits", () => {
         timeout_sec: 30,
         verify: true,
         format: "whisper.cpp",
-        language: "fr",
+        language: "",
         prompt: "",
         logprob_min: -1,
         max_upload_mb: 10,

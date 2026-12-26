@@ -53,8 +53,8 @@ function expectReadKey(source: SourceCle, key: string | null): void {
 
 describe("encryption not configured", () => {
   it("decryptStrict and cleFernetPresente refuse until the key source is set", () => {
-    expect(() => decryptStrict("x")).toThrow(/non configuré/);
-    expect(() => cleFernetPresente()).toThrow(/non configuré/);
+    expect(() => decryptStrict("x")).toThrow(/not configured/);
+    expect(() => cleFernetPresente()).toThrow(/not configured/);
   });
 });
 
@@ -151,7 +151,7 @@ describe("key source: environment, config.json, key file, read-only lookup (reco
     it(cas.nom, () => {
       const fichierCle = join(dossierTemporaire(), "base", ".encryption_key");
       if (cas.fichier === "$parent_fichier") {
-        writeFileSync(dirname(fichierCle), "un fichier, pas un dossier");
+        writeFileSync(dirname(fichierCle), "un fichier, not a folder");
       } else if (cas.fichier !== null) {
         mkdirSync(dirname(fichierCle), { recursive: true });
         writeFileSync(fichierCle, cas.fichier_octets ? Buffer.from(cas.fichier, "hex") : cas.fichier);

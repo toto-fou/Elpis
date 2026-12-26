@@ -85,84 +85,84 @@ const ROUTES: Readonly<Record<string, WriteRoute>> = {
     url: "/api/saved/chats/new",
     schema: schemaCorpsNouveauChat,
     keysRead: ["plan_mode"],
-    wrong: ['{"plan_mode":"true"}', "plan_mode", "type invalide (booléen attendu)"],
+    wrong: ['{"plan_mode":"true"}', "plan_mode", "invalid type (boolean expected)"],
   },
   rename: {
     method: "PATCH",
     url: "/api/saved/chats/c",
     schema: schemaCorpsRenommage,
     keysRead: ["title"],
-    wrong: ['{"title":5}', "title", "type invalide (texte attendu)"],
+    wrong: ['{"title":5}', "title", "invalid type (text expected)"],
   },
   tools: {
     method: "PUT",
     url: "/api/saved/chats/c/tools",
     schema: schemaCorpsOutilsChat,
     keysRead: ["tools"],
-    wrong: ['{"tools":"fs"}', "tools", "type invalide (liste attendu)"],
+    wrong: ['{"tools":"fs"}', "tools", "invalid type (list expected)"],
   },
   planMode: {
     method: "PUT",
     url: "/api/saved/chats/c/plan-mode",
     schema: schemaCorpsModePlan,
     keysRead: ["plan_mode"],
-    wrong: ['{"plan_mode":1}', "plan_mode", "type invalide (booléen attendu)"],
+    wrong: ['{"plan_mode":1}', "plan_mode", "invalid type (boolean expected)"],
   },
   save: {
     method: "PUT",
     url: "/api/saved/chats/c/save-messages",
     schema: schemaCorpsSauvegardeMessages,
     keysRead: ["messages", "title"],
-    wrong: ['{"messages":[],"title":5}', "title", "type invalide (texte attendu)"],
+    wrong: ['{"messages":[],"title":5}', "title", "invalid type (text expected)"],
   },
   deleteBatch: {
     method: "POST",
     url: "/api/saved/chats/delete-batch",
     schema: schemaCorpsIdsChats,
     keysRead: ["ids"],
-    wrong: ['{"ids":"c"}', "ids", "type invalide (liste attendu)"],
+    wrong: ['{"ids":"c"}', "ids", "invalid type (list expected)"],
   },
   archiveBatch: {
     method: "POST",
     url: "/api/saved/chats/archive-batch",
     schema: schemaCorpsIdsChats,
     keysRead: ["ids"],
-    wrong: ['{"ids":3}', "ids", "type invalide (liste attendu)"],
+    wrong: ['{"ids":3}', "ids", "invalid type (list expected)"],
   },
   cancel: {
     method: "POST",
     url: "/api/chat/cancel",
     schema: schemaCorpsAnnulation,
     keysRead: ["chat_id"],
-    wrong: ['{"chat_id":5}', "chat_id", "type invalide (texte attendu)"],
+    wrong: ['{"chat_id":5}', "chat_id", "invalid type (text expected)"],
   },
   taskCancel: {
     method: "POST",
     url: "/api/chat/task-cancel",
     schema: schemaCorpsAnnulationTache,
     keysRead: ["child_id"],
-    wrong: ['{"child_id":5}', "child_id", "type invalide (texte attendu)"],
+    wrong: ['{"child_id":5}', "child_id", "invalid type (text expected)"],
   },
   reasoningEnd: {
     method: "POST",
     url: "/api/chat/reasoning-end",
     schema: schemaCorpsFinRaisonnement,
     keysRead: ["chat_id"],
-    wrong: ['{"chat_id":5}', "chat_id", "type invalide (texte attendu)"],
+    wrong: ['{"chat_id":5}', "chat_id", "invalid type (text expected)"],
   },
   compressObsolete: {
     method: "POST",
     url: "/api/chat/compress",
     schema: schemaCorpsCompressionObsolete,
     keysRead: ["messages"],
-    wrong: ["[1]", "", "type invalide (objet attendu)"],
+    wrong: ["[1]", "", "invalid type (object expected)"],
   },
   compress: {
     method: "POST",
     url: "/api/chat/c/compress",
     schema: schemaCorpsCompressionChat,
     keysRead: ["model", "connector_id"],
-    wrong: ['{"model":5}', "model", "type invalide (texte attendu)"],
+    wrong: ['{"model":5}', "model", "invalid type (text expected)"],
   },
 };
 
@@ -190,7 +190,7 @@ describe("chat write routes on the native HTTP layer", () => {
         await upsertChat(t.base, 1, "c", "Titre", [], 1_700_000_000);
         expect(await send(route.method, route.url, unreadable), `${name} ${unreadable}`).toEqual({
           status: 400,
-          json: { detail: "Corps JSON invalide." },
+          json: { detail: "Invalid JSON body." },
         });
       }
   });
@@ -246,14 +246,16 @@ describe("chat write routes on the native HTTP layer", () => {
     };
     const outOfBounds = {
       status: 422,
-      json: { detail: [{ type: "too_big", loc: ["body", "messages", 1], msg: "hors bornes", input: null }] },
+      json: {
+        detail: [{ type: "too_big", loc: ["body", "messages", 1], msg: "out of bounds", input: null }],
+      },
     };
     expect(await save(127)).toEqual({ status: 200, json: { ok: true } });
     expect(await save(128)).toEqual(outOfBounds);
     // Past 1,000 levels the shared body reader refuses the whole body before the schema reads a field.
     expect(await save(5_000)).toEqual({
       status: 422,
-      json: { detail: [{ type: "too_big", loc: ["body"], msg: "hors bornes", input: null }] },
+      json: { detail: [{ type: "too_big", loc: ["body"], msg: "out of bounds", input: null }] },
     });
     expect((await getChat(t.base, 1, "c"))?.messages).toEqual([]);
   });
@@ -267,11 +269,11 @@ describe("chat write routes on the native HTTP layer", () => {
       detail: [{ type, loc: ["query", key], msg, input: null }],
     });
     expect(outcomes).toEqual({
-      abc: item("invalid_type", "archived", "type invalide (entier attendu)"),
-      "1.0": item("invalid_type", "archived", "type invalide (entier attendu)"),
-      "%2B1": item("invalid_type", "archived", "type invalide (entier attendu)"),
-      "9007199254740993": item("too_big", "archived", "hors bornes"),
-      "deep=yes": item("invalid_type", "deep", "type invalide (entier attendu)"),
+      abc: item("invalid_type", "archived", "invalid type (integer expected)"),
+      "1.0": item("invalid_type", "archived", "invalid type (integer expected)"),
+      "%2B1": item("invalid_type", "archived", "invalid type (integer expected)"),
+      "9007199254740993": item("too_big", "archived", "out of bounds"),
+      "deep=yes": item("invalid_type", "deep", "invalid type (integer expected)"),
     });
   });
 });

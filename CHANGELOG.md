@@ -6,6 +6,35 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-26
+
+### Upgrading
+
+- **Fonts**: Office previews and PDFs need fonts that `./elpis upgrade` does not install: `sudo apt install --no-install-recommends fonts-dejavu-core fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-symbola`. Without them, only these two are unavailable; `./elpis doctor` says so.
+- **Sandbox image 1.8.1**: `./elpis upgrade` loads or builds it; each container is recreated at its next use, so what was installed outside `/work` is lost.
+- **Installations under a single account**: the check that ends this upgrade still belongs to the previous version and may report the Office engine as missing. Run `./elpis doctor` again.
+- **LibreOffice and bubblewrap** no longer serve and can be removed by hand. `--with-office` and the LibreOffice settings of `office_preview` have no effect any more (list in `docs/operations/upgrading.md`).
+
+### Added
+
+- **Excel tools**: `xlsx_create`, `xlsx_read` and `xlsx_edit`. Workbooks from data or from a CSV file, formulas stored with their results, tables, totals, pivots, conditional formats and charts.
+- **Word tools**: comments, tracked changes, two versions compared, templates and forms to fill, captions and references, page numbers in the table of contents.
+- **Pages shown to the model**: `view_image` takes a Word, PowerPoint, Excel or PDF file, so the model can check the document it made.
+
+### Changed
+
+- **Word and PowerPoint tools**, rewritten: native charts given by their values, tables and texts that hold on the page, an added slide that takes the look of the others, and an edit that keeps what other programs wrote in the file.
+- **Office previews and PDF export** are drawn by Elpis itself, with no office suite on the server nor in the sandbox image.
+
+### Fixed
+
+- **Workbook preview**: the sheets after the first one, and the rows after the 1,000th, are shown.
+
+### Removed
+
+- **PDF export of `.odt`, `.ods` and `.odp` files**, which went through LibreOffice.
+- **The Python Office engine** and its packages.
+
 ## 0.4.18 — 2026-12-25
 
 ### Upgrading

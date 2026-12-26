@@ -6,6 +6,42 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.5.1 — 2026-12-26
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.**
+- **Technical messages in English**: HTTP errors, logs, `./elpis`, `install.sh` and the command line. A script that reads their French texts must be updated; commands, options and exit codes do not change.
+- **Full backups** are now named `backup_full_<date>.zip`. Older archives restore as before.
+- **From 0.4.18 or older**, the closing diagnostic prints one line about a missing `prerequis-apt.txt`. Nothing to do: `./elpis doctor` is clean afterwards.
+
+### Added
+
+- **Interface in English**: the texts the server writes, the sign-in pages, notifications and charts now follow the language each account chooses in Settings › Language, like the rest of the interface.
+- **Interface language of the instance**, chosen at installation (`--language`, English for a new configuration) or in the admin console. An existing instance keeps its language.
+- **Administration guide**, in English and French, from the first setup to troubleshooting. It opens from **Help** in the console menu, at the chapter of the page on screen.
+- **Help clips in both languages**, recorded again on the current interface.
+- **Five commands in the composer**: `/model`, `/effort`, `/mcp`, `/new` and `/export`.
+- **Direct search in the "/" menu**: settings pages, skills, prompts and templates are found by typing their name, and one typing mistake in a command name is allowed.
+
+### Changed
+
+- **"/" menu**: every list is one level away. `Space` ticks a box, `Enter` confirms and closes. A command that cannot run now is greyed and says why.
+- **Draft kept**: a chosen command, prompt or template takes the place of what was typed after "/", and the rest of the message stays.
+- **`/plan <request>`** sends the request in plan mode, and `/jobs` lists the tasks and stops one after a confirmation.
+- **Guessed command**: a mistyped name, or part of a name amid other text, is written by the first `Enter` and run by the next.
+- **Folded sidebar**: larger icons.
+- **Dependencies:** Fastify 5.12.10 and ws 8.23.4, for the advisories published in December; DOMPurify 3.5.2; FastAPI 0.168.4 and PyGObject 3.58.2 for the desktop agent.
+
+### Fixed
+
+- **Numbers follow the language**: decimals of rates, sizes, durations and percentages, in the chat, the admin console and the charts drawn into Word and PowerPoint files.
+- **Statistics of the admin console**: the chart of created and archived chats sorts its days by date; January came before December.
+- **`./elpis doctor`** really starts the sandbox of the browser to check it: the check always answered OK.
+- **`/effort`** works while a model loads and during a reply.
+- **Send button**: a double click no longer answers the confirmation it has just opened.
+- **Lists that could not be read** say so instead of looking empty.
+
 ## 0.5.0 — 2026-12-26
 
 ### Upgrading

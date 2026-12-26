@@ -4,7 +4,7 @@ The routes, their bodies and their answers are the Zod contracts in
 `packages/contracts/src/rest/*` (one file per area, the routes of each domain listed in `rest/routes/`, assembled by `registre.ts`); the
 NDJSON stream events are `packages/contracts/src/stream-events.gen.ts`; the order of
 events of a turn is [apps/core/src/turn/README.md](../apps/core/src/turn/README.md).
-This page keeps only the behaviours a reader of the contracts could not guess.
+This page keeps only the behaviors a reader of the contracts could not guess.
 CSRF, sessions and security headers: [Cross-cutting security](architecture.md#cross-cutting-security).
 
 ## Conventions
@@ -214,7 +214,7 @@ SSE events emitted:
 
 ```
 data: {"type": "log", "message": "12:00:00 - INFO - ...", "level": "INFO"}
-data: {"type": "restart", "message": "Le serveur redémarre..."}
+data: {"type": "restart", "reason": "...", "started_at": 1700000000.0}
 data: {"type": "cache_invalidated", "by": "alice"}
 data: {"type": "worker_recycling"}
 data: {"type": "code.event", ...}
@@ -239,4 +239,4 @@ data: {"type": "code.event", ...}
 
 ## Help
 
-`GET /api/help/media/{name}.webm` serves the user guide's clips (`docs/media/aide/`) with byte ranges supported.
+`GET /api/help/readme` serves the user guide in the language of the page. `GET /api/help/media/{language}/{name}.webm` serves its clips (`docs/media/help/`) with byte ranges supported.

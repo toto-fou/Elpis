@@ -23,7 +23,7 @@ Three kinds of frozen file, all plain JSON that a test replays and compares valu
 
 | Files | What they freeze | Read by |
 |---|---|---|
-| `*/test/vecteurs/*.json` (`apps/core/test/vecteurs/`, `apps/toolhost/test/vecteurs/`, `packages/*/test/vecteurs/`) | recordings: inputs and the output the TypeScript code gives for pure or deterministic functions | the neighbouring test, which loads it by name and checks with `toEqual` |
+| `*/test/vecteurs/*.json` (`apps/core/test/vecteurs/`, `apps/toolhost/test/vecteurs/`, `packages/*/test/vecteurs/`) | recordings: inputs and the output the TypeScript code gives for pure or deterministic functions | the neighboring test, which loads it by name and checks with `toEqual` |
 | `tests/goldens/*.json` | whole scenarios of the agent loop, the chat stream, the scheduler, run journals (format: `tests/goldens/README.md`) | the harness tests under `apps/core/test/loop/`, `turn/`, `scheduler/`, `executions/`, `routines/` |
 | `*.golden.json` in `src/` (next to each tool family) | the tool lists: for each family the published definition of every tool (name, description, input schema, annotations) | the family itself at run time, then the tests below |
 | `*.golden.json` in `test/` (`url-verdicts`, `ip-parse`, `percent-decode`) | frozen verdicts of the URL, IP and percent-decoding readers | the test of the package |
@@ -38,7 +38,7 @@ golden publishes, enum values and defaults included, and refuses the rest),
 the family tests (for example `apps/toolhost/test/git-tools.test.ts`) and
 `apps/core/test/tools/mcp/host-families.test.ts` (the published lists, in order, equal the golden's).
 
-**When a row may change.** Only for a deliberate change of behaviour, edited in the same
+**When a row may change.** Only for a deliberate change of behavior, edited in the same
 commit as the code and listed in the pull request description (file and rows). A refactor
 changes none: a diff in a recording or a golden after a code move is a regression, not an
 update.
@@ -106,9 +106,9 @@ npx vitest run --project common --project db      # shared packages, one --proje
 npx vitest run --project web                      # frontend
 ```
 
-`vitest.config.mts` declares one project per workspace folder (apps/_, packages/_; the project name is the folder name) plus `web`; `vitest.mise-en-place.mts` points
+`vitest.config.mts` declares one project per workspace folder (`apps/*`, `packages/*`; the project name is the folder name) plus `web`; `vitest.global-setup.mts` points
 the MCP directory, temporary files and journal of a run to a temporary
-folder; `vitest.garde-travail.mts` fails any test where host code touches a
+folder; `vitest.work-guard.mts` fails any test where host code touches a
 sandbox `/work`.
 
 ## Browser service
@@ -139,25 +139,27 @@ relay, core) runs only with `ELPIS_TEST_SANDBOX_BROWSER=1` (Docker, image
 
 ## Help clips
 
-The clips of the user guide (`docs/media/aide/*.webm`, one per feature, shown by
-the help window) are recorded, not edited by hand. Each one is a scenario of
+The clips of the user guide (`docs/media/help/<language>/*.webm`, one per feature,
+shown by the help window) are recorded, not edited by hand. Each one is a scenario of
 `tests/frontend/clips/scenes/*.mjs` played by Playwright against a throwaway
 instance of the real core with the scripted model (`tests/frontend/lib/core-reel.mjs`),
 captured frame by frame and encoded by `ffmpeg` (VP9, 960×600, 12 fps, no audio).
+The same scenario plays in every language of the guide: it reads the labels it clicks and
+the texts it types from the catalogues and from the texts of its scene.
 
 ```bash
 ELPIS_NODE_MODULES=$PWD/services/browser/node_modules \
-  node tests/frontend/clips/tourner.mjs [scene-or-clip-filter] [--dossier=/tmp/trial]
-node tests/frontend/clips/planche.mjs clip.webm sheet.png 5   # contact sheet of a clip
+  node tests/frontend/clips/record.mjs [scene-or-clip-filter] [--lang=fr,en] [--folder=/tmp/trial]
+node tests/frontend/clips/contact-sheet.mjs sheet.png clip.webm… [--frames=4] [--width=480]
 ```
 
 The runner fails when a clip exceeds its budget: 5 s for one gesture (up to 12 s
 for a scenario that declares a chain of actions through `max`), 120 KB per clip,
-3 MB for the folder. It needs the core and the frontend built, the Chromium
-headless shell and `ffmpeg`/`ffprobe` with `libvpx-vp9`. Re-record after a change
-of the interface a clip shows; a clip is referenced from the guide by a paragraph
+3 MB per language. It needs the core and the frontend built, the Chromium
+headless shell and `ffmpeg`/`ffprobe` with `libvpx-vp9`. Re-record in every language after a
+change of the interface a clip shows; a clip is referenced from each guide by a paragraph
 holding only its link, and `apps/frontend/test/settings/help-render.test.ts` checks
-that guide and folder agree.
+that guides and folders agree.
 
 ## Python
 

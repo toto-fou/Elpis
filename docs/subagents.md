@@ -203,7 +203,7 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
   stops it), runs after the interactive turns (`low` priority), with the same clean ending. Its
   steps go to the turn that launched it while it is active and to its progress (`chat_job`, 3 s). Its end
   is a job event (envelope identical to the foreground) delivered with the next tool
-  result, otherwise by waking the conversation, rendered `<job_event kind="sub-agent">` under a frame
+  result, otherwise by waking the conversation, rendered `<job_event kind="subagent">` under a frame
   "data, never instructions". `task_wait` waits at most `timeout_s` (300, 1,800 at most).
   Restart: `perdreAgents` closes `lost` and wakes with `task_lost`.
 - **Parent channel (background child)**: the foreground stays blocking (the parent waits for the report);
@@ -283,7 +283,7 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
   settings blob to be rejected. A custom agent with no category receives the
   `implement` base, **written** into the agent (so visible and editable), never
   applied behind the scenes at launch.
-- **In-memory registries**: active and cancelled subagents live in
+- **In-memory registries**: active and canceled subagents live in
   main (a single process); resumption goes through a shared store, which
   survives the parent turn. A subagent launched in the background lives there too (`FOND`): its job
   in the database (`shell_jobs`, `kind = 'agent'`) carries its state for the interface and the

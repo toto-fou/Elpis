@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/elpis-demo.gif" alt="Démo d'Elpis : l'agent trace une régression de latence, puis la corrige en direct dans l'éditeur de la sandbox et lance les tests" width="100%">
+  <img src="docs/media/elpis-demo-fr.gif" alt="Démo d'Elpis : l'agent trace une régression de latence, puis la corrige en direct dans l'éditeur de la sandbox et lance les tests" width="100%">
 </p>
 
 Elpis réunit, sur votre serveur, tout ce qu'il faut pour travailler sur du code
@@ -133,7 +133,7 @@ avec un compte par service ou un dossier des données à part). Avec
 `--plain`, `--yes` ou sans terminal, la sortie défile en texte simple.
 
 Côté système, il installe par `apt-get` (sans question, `apt-get update`
-d'abord) les paquets de [deploy/prerequis-apt.txt](deploy/prerequis-apt.txt)
+d'abord) les paquets de [deploy/apt-prerequisites.txt](deploy/apt-prerequisites.txt)
 qui manquent :
 
 - le **socle**, avant l'assistant, qui tourne en Python : `python3`,
@@ -241,7 +241,7 @@ sudo ./elpis service install   # services systemd
 
 ## Documentation
 
-La documentation est en anglais ; seul le guide utilisateur existe aussi en français.
+La documentation est en anglais ; le guide utilisateur et le guide d'administration existent aussi en français.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — carte du code : process, paquets,
   invariants.
@@ -251,6 +251,7 @@ La documentation est en anglais ; seul le guide utilisateur existe aussi en fran
   conventions, pièges).
 - [CHANGELOG.md](CHANGELOG.md) — journal des modifications.
 - [Guide utilisateur](docs/fr/user-guide.md)
+- [Guide d'administration](docs/fr/admin-guide.md)
 - [Installation et configuration](docs/configuration.md)
 - [SSO OpenID Connect](docs/sso-oidc.md) (en anglais) : authentification
   unique (OpenID Connect)

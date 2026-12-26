@@ -246,8 +246,8 @@ darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
 ## Beta features
 
 One list, `BETA_FEATURES` (`packages/contracts/src/rest/reglages.ts`): `{ <id>: { accountDefault } }`, empty
-until a feature enters beta. A feature in it gets the « Bêta » badge (`components/common/BetaBadge.vue`)
-next to its name (settings menu entry, console row) and two switches:
+until a feature enters beta. A feature in it gets the "Beta" badge (`components/common/BetaBadge.vue`) next to
+its name (settings menu entry, console row) and two switches:
 
 - the admin makes it available to every account: Console › Rights › Beta features, `features.<id>` of
   `config.json`, on by default; off, its settings entry disappears and the feature does nothing;

@@ -2,7 +2,7 @@
 
 > Architecture, modules, API, extension.
 > Installation and configuration: [configuration.md](configuration.md).
-> User guide: [user-guide.md](user-guide.md).
+> User guide: [user-guide.md](user-guide.md). Administration guide: [admin-guide.md](admin-guide.md).
 
 Diagrams are written in **Mermaid** (rendered inline by GitHub, GitLab and VS Code).
 
@@ -511,7 +511,7 @@ sequenceDiagram
 
 The routes are the contracts in `packages/contracts/src/rest/*` (registry `registre.ts`, one file per
 area); the NDJSON events are `packages/contracts/src/stream-events.gen.ts`; the order of events of a
-turn is [apps/core/src/turn/README.md](../apps/core/src/turn/README.md). The behaviours a contract
+turn is [apps/core/src/turn/README.md](../apps/core/src/turn/README.md). The behaviors a contract
 does not say are in [api-rules.md](api-rules.md). The tools the model calls are described by
 `<family>.golden.json` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`); their contracts and safety rules are in
 [tools.md](tools.md) and [browser-tool.md](browser-tool.md). Git accounts and the voice engine are

@@ -3,7 +3,7 @@
 # Pour bien démarrer
 
 ## Bienvenue
-<!-- aide: bienvenue -->
+<!-- help: welcome -->
 
 Elpis est un assistant qui ne se contente pas de répondre : il agit, dans un espace de travail qui vous est propre. Cette aide explique chaque fonctionnalité, avec une courte démonstration animée quand un geste se montre mieux qu'il ne se décrit.
 
@@ -40,7 +40,7 @@ Pour ouvrir l'aide, cliquez sur votre nom en bas de la barre latérale, puis sur
 
 ### Se connecter
 
-[Saisir son identifiant et son mot de passe, puis arriver sur l'accueil](../media/aide/connexion.webm)
+[Saisir son identifiant et son mot de passe, puis arriver sur l'accueil](../media/help/fr/sign-in.webm)
 
 1. Saisissez votre **Identifiant** et votre **Mot de passe**.
 2. Cliquez sur **Se connecter**, ou appuyez sur `Entrée`.
@@ -70,7 +70,7 @@ Si votre administrateur a branché les comptes de votre organisation, vous vous 
 
 ### Le menu du compte
 
-[Le menu du compte s'ouvre d'un clic sur votre nom, en bas de la barre latérale](../media/aide/compte-menu.webm)
+[Le menu du compte s'ouvre d'un clic sur votre nom, en bas de la barre latérale](../media/help/fr/account-menu.webm)
 
 Cliquez sur votre nom, en bas de la barre latérale. Le menu rappelle votre nom et votre rôle, puis propose :
 
@@ -88,18 +88,18 @@ Pour changer de photo ou de mot de passe, ouvrez Paramètres (la roue dentée, �
 - Si quelque chose ne se passe pas comme prévu, voyez [En cas de problème](#en-cas-de-problème) et [Questions fréquentes](#questions-fréquentes).
 
 ## Tour de l'interface
-<!-- aide: interface -->
+<!-- help: interface -->
 
 L'application tient dans un seul écran : une barre latérale à gauche pour naviguer, la conversation au centre, la barre de saisie en bas. Les autres vues s'ouvrent à côté ou à la place de la conversation, et `Échap` vous ramène d'un cran en arrière.
 
-[Ouvrir une conversation, un panneau, le menu Plus, réduire la barre latérale, puis revenir à un nouveau chat](../media/aide/tour-interface.webm)
+[Ouvrir une conversation, un panneau, le menu Plus, réduire la barre latérale, puis revenir à un nouveau chat](../media/help/fr/interface-tour.webm)
 
 ### L'essentiel
 
 1. À gauche, cliquez sur **Nouveau chat** pour partir d'une page blanche, ou sur une conversation de la liste pour la rouvrir.
 2. Au centre, lisez la conversation. Son titre est en haut à gauche.
 3. En bas, écrivez dans la barre de saisie et appuyez sur `Entrée`.
-4. Pour ouvrir un outil de travail (**MCP**, **Sandbox**, **Routines**, **Plus**), cliquez sur son nom dans la barre latérale.
+4. Pour ouvrir un outil de travail (**MCP**, **Sandbox**, **Routines**, **Projets**, **Plus**), cliquez sur son nom dans la barre latérale.
 
 Sur un nouveau chat, la barre de saisie est au milieu de la page, sous « Bonjour » et votre nom. Elle descend en bas de l'écran dès votre premier message.
 
@@ -112,9 +112,10 @@ De haut en bas :
 - **MCP** : ouvre à droite le panneau des outils que l'assistant peut utiliser. Voir [Les outils et le panneau MCP](#les-outils-et-le-panneau-mcp).
 - **Sandbox** : ouvre à droite votre espace de fichiers, avec l'éditeur de code et le terminal. Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
 - **Routines** : vos tâches planifiées. Voir [Les routines](#les-routines).
+- **Projets** : des conversations regroupées, avec des consignes, une mémoire et un dossier communs. Voir [Les projets](#les-projets).
 - **Plus** : un sous-menu vers **Studio** (vos images) et **Agents**.
 - **Conversations** : vos conversations, de la plus récente à la plus ancienne. La loupe cherche une conversation ; l'icône voisine permet d'en cocher plusieurs. Voir [Les conversations](#les-conversations).
-- **En bas** : votre nom (le menu du compte), la cloche des [Notifications](#notifications), la roue dentée des [Paramètres](#paramètres). Un bouclier s'ajoute si vous êtes administrateur ou modérateur.
+- **En bas** : votre nom (le menu du compte), la cloche des [Notifications](#notifications), la roue dentée des [Paramètres](#paramètres). Si vous êtes administrateur ou modérateur, un bouclier ouvre la console, qui a sa propre aide.
 
 Un point de couleur à droite de **MCP** ou de **Sandbox** signale que le panneau est ouvert. Une plume à droite d'une conversation signale qu'une réponse s'y écrit. Devant son titre, un dossier désigne la conversation d'un projet ; les autres conversations portent des lignes de texte.
 
@@ -159,11 +160,11 @@ Ouvrir une page ne ferme pas votre conversation : vous la retrouvez telle quelle
 # Au quotidien
 
 ## Le chat
-<!-- aide: chat -->
+<!-- help: chat -->
 
 Le chat est l'écran principal : vous écrivez une demande, l'assistant répond, et la conversation garde le fil. Cette section couvre la barre de saisie et tout ce que vous pouvez faire d'un message ou d'une réponse.
 
-[Écrire un message, l'envoyer, et voir la réponse s'écrire](../media/aide/chat-envoyer.webm)
+[Écrire un message, l'envoyer, et voir la réponse s'écrire](../media/help/fr/chat-send.webm)
 
 ### L'essentiel
 
@@ -184,7 +185,7 @@ Le chat est l'écran principal : vous écrivez une demande, l'assistant répond,
 
 ### Arrêter une réponse, puis la continuer
 
-[Arrêter la réponse en cours, puis la reprendre avec Continuer](../media/aide/chat-arreter.webm)
+[Arrêter la réponse en cours, puis la reprendre avec Continuer](../media/help/fr/chat-stop.webm)
 
 1. Pendant la réponse, le bouton d'envoi devient un bouton rouge. Cliquez dessus pour arrêter.
 2. Le texte déjà écrit reste en place. Dessous, un encart indique **Réponse interrompue**.
@@ -199,7 +200,7 @@ Ce qu'il faut savoir :
 
 ### Répondre maintenant
 
-[Couper la réflexion avec Répondre maintenant pour obtenir la réponse tout de suite](../media/aide/chat-repondre-maintenant.webm)
+[Couper la réflexion avec Répondre maintenant pour obtenir la réponse tout de suite](../media/help/fr/chat-answer-now.webm)
 
 Certains modèles réfléchissent avant de répondre. Si la réflexion dure trop pour une question simple :
 
@@ -210,9 +211,9 @@ Le bouton n'existe que pendant la réflexion. Il disparaît dès que la réponse
 
 ### Voir la réflexion
 
-[Déplier la réflexion de l'assistant, puis la replier](../media/aide/chat-reflexion.webm)
+[Déplier la réflexion de l'assistant, puis la replier](../media/help/fr/chat-reasoning.webm)
 
-Quand le modèle a réfléchi, un bloc **Réflexion** précède la réponse, avec le temps passé.
+Quand le modèle a réfléchi, une ligne **Réflexion** précède ce qu'il écrit, avec le temps passé. Dans un long travail, il y en a une à chaque fois qu'il s'arrête pour réfléchir.
 
 1. Cliquez sur **Réflexion** pour lire le raisonnement.
 2. Cliquez de nouveau pour le replier.
@@ -221,7 +222,7 @@ Vous pouvez aussi l'ouvrir pendant qu'il s'écrit ; il se replie quand la répon
 
 ### Les actions sur une réponse
 
-[Copier une réponse, puis la régénérer](../media/aide/chat-actions-message.webm)
+[Copier une réponse, puis la régénérer](../media/help/fr/chat-message-actions.webm)
 
 Passez le pointeur sur une réponse : ses actions apparaissent en bas à droite.
 
@@ -232,7 +233,7 @@ Passez le pointeur sur une réponse : ses actions apparaissent en bas à droite.
 
 ### Corriger un message et le renvoyer
 
-[Modifier son dernier message et le renvoyer pour obtenir une nouvelle réponse](../media/aide/chat-editer.webm)
+[Modifier son dernier message et le renvoyer pour obtenir une nouvelle réponse](../media/help/fr/chat-edit.webm)
 
 1. Passez le pointeur sur l'un de vos messages, puis cliquez sur le crayon (**Éditer et renvoyer**).
 2. Corrigez le texte.
@@ -244,7 +245,7 @@ La conversation repart de ce message : tout ce qui le suivait est remplacé par 
 
 ### Joindre un fichier
 
-[Joindre un fichier de son poste avec le bouton +](../media/aide/chat-fichiers.webm)
+[Joindre un fichier de son poste avec le bouton +](../media/help/fr/chat-files.webm)
 
 1. Cliquez sur **+**, à gauche sous la zone de texte, puis sur **Joindre un fichier**.
 2. Choisissez un ou plusieurs fichiers. Chacun apparaît en vignette au-dessus de votre texte.
@@ -262,7 +263,7 @@ Dix fichiers au plus par message. Un fichier trop volumineux est refusé avec un
 
 ### Mentionner un fichier de la sandbox avec @
 
-[Taper @ pour choisir un fichier de la sandbox et le joindre au message](../media/aide/chat-mention.webm)
+[Taper @ pour choisir un fichier de la sandbox et le joindre au message](../media/help/fr/chat-mention.webm)
 
 1. Tapez `@` dans la barre de saisie : la liste **Insérer un fichier** montre les fichiers de votre sandbox.
 2. Continuez à taper pour filtrer : `@plan`, `@src/`. La recherche porte sur le chemin entier, sans tenir compte des majuscules.
@@ -273,7 +274,7 @@ Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents
 
 ### Les commandes /
 
-[Taper / pour ouvrir les commandes, filtrer, puis en choisir une](../media/aide/chat-commandes.webm)
+[Taper / pour ouvrir les commandes, filtrer, puis en choisir une](../media/help/fr/chat-commands.webm)
 
 1. Tapez `/` dans la barre de saisie, au début du message ou après une espace : le menu **Commandes** s'ouvre.
 2. Tapez ce que vous cherchez. Le menu trouve les commandes, et directement les pages des paramètres, vos skills, vos prompts et vos templates : `/apparence` propose la page **Apparence**.
@@ -365,31 +366,32 @@ Sur une tâche longue, l'assistant annonce ses étapes entre deux outils (« Je 
 À chaque message, l'assistant relit toute la conversation : c'est ce qui lui permet de suivre le fil, et c'est pourquoi une conversation très longue finit par ralentir, puis par saturer. Voir [Le contexte de la conversation](#le-contexte-de-la-conversation) ; pour ce que montre le fil quand il utilise des outils, [Quand l'assistant agit](#quand-lassistant-agit).
 
 ## Quand l'assistant agit
-<!-- aide: outils -->
+<!-- help: tools -->
 
 Un outil est une action que l'assistant peut demander à l'application : lire un fichier, lancer une commande, chercher dans une documentation. Avec des outils, il ne se contente plus de répondre : il agit, puis vous rend compte. Le fil montre ce qu'il fait pendant qu'il le fait, et en garde la trace.
 
-[L'assistant enchaîne deux outils, puis répond](../media/aide/chat-outils.webm)
+[L'assistant enchaîne deux outils, puis répond](../media/help/fr/chat-tools.webm)
 
 ### L'essentiel
 
 1. Activez les outils utiles à la conversation : voir [Les outils et le panneau MCP](#les-outils-et-le-panneau-mcp).
 2. Envoyez votre demande, comme d'habitude.
-3. Suivez la ligne de travail, sous le nom de l'assistant. Elle nomme l'outil en cours et l'étape, par exemple « lire_page · étape 2/200 ».
-4. Lisez la réponse. Le travail reste replié sur une ligne au-dessus d'elle, par exemple « La page existe, je la lis. · 2 outils ».
+3. Suivez les étapes, sous le nom de l'assistant. Chaque appel d'outil a sa ligne : l'outil, ce sur quoi il porte et, tant qu'il tourne, le numéro de l'étape, par exemple « Étape 2 · lire_page ».
+4. Lisez la réponse, après la dernière étape.
 
 ### Voir ce que l'assistant a fait
 
-[Déplier le travail et ouvrir le détail d'un outil](../media/aide/chat-outils-detail.webm)
+[Déplier les étapes et ouvrir le détail d'un outil](../media/help/fr/chat-tools-detail.webm)
 
-1. Cliquez sur la ligne de travail. Elle se déplie : vous lisez les phrases que l'assistant a écrites entre deux actions, et un groupe par série d'appels (« 1 outil », « 2 outils »).
-2. Cliquez sur un groupe, puis sur le nom de l'outil.
-3. Une carte s'ouvre. **Paramètres** montre ce que l'assistant a demandé, **Résultat** ce que l'outil a répondu. La croix la referme.
+Le fil garde tout dans l'ordre où c'est arrivé : la réflexion de l'assistant, ce qu'il a écrit, ses étapes.
+
+1. Les étapes qui se suivent tiennent sur une ligne, par exemple « 2 étapes · restaurer un poste ». Cliquez dessus pour les voir une par une.
+2. Cliquez sur une étape. Une carte s'ouvre : **Paramètres** montre ce que l'assistant a demandé, **Résultat** ce que l'outil a répondu.
+3. La croix referme la carte.
 
 À savoir :
 
-- Un appel en échec porte un signe rouge. Sa carte donne l'erreur à la place du résultat.
-- Quand l'assistant n'a rien écrit entre ses actions, la ligne s'intitule « Travail de l'assistant ».
+- Une étape en échec porte un signe rouge. Sa carte donne l'erreur à la place du résultat.
 - Au survol d'une réponse, le bouton **Détails** ouvre la chronologie du tour : outils, modèle, durées.
 - Selon les outils utilisés, la réponse porte aussi la sortie des commandes en direct (réglage **Terminal en direct**, dans Paramètres › **Chat** › **Conversation** ; éteint, la sortie reste lisible dans le détail de l'outil), la liste **Fichiers modifiés** (lignes ajoutées et retirées, diff au clic, **Télécharger**) ou les captures du navigateur. Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
 - La ligne de mesures sous la réponse (modèle, durée, débit, contexte) est décrite dans [Le chat](#le-chat).
@@ -400,7 +402,7 @@ Le réglage **Déroulé**, dans Paramètres › **Chat** › **Affichage**, chan
 
 ### La liste de tâches de l'assistant
 
-[La puce Tâches ouvre la liste tenue par l'assistant](../media/aide/chat-liste-de-taches.webm)
+[La puce Tâches ouvre la liste tenue par l'assistant](../media/help/fr/chat-task-list.webm)
 
 Pour un travail en plusieurs étapes, l'assistant tient sa propre liste de tâches. Une puce **Tâches 1/4** apparaît alors dans la barre de saisie : une tâche faite sur quatre. Chaque mise à jour laisse aussi une ligne dans la conversation ; cliquez dessus pour voir la liste à ce moment.
 
@@ -411,7 +413,7 @@ Au survol, la puce indique la tâche en cours. Elle appartient à la conversatio
 
 ### Répondre à un questionnaire
 
-[Répondre aux deux questions de l'assistant et envoyer](../media/aide/chat-questionnaire.webm)
+[Répondre aux deux questions de l'assistant et envoyer](../media/help/fr/chat-questions.webm)
 
 Quand il lui manque des précisions, l'assistant peut poser plusieurs questions d'un coup. Le questionnaire s'ouvre dans la barre de saisie, à la fin de sa réponse.
 
@@ -429,7 +431,7 @@ Quand il lui manque des précisions, l'assistant peut poser plusieurs questions 
 
 ### Demander un plan avant d'agir
 
-[Activer le mode plan et recevoir un plan](../media/aide/chat-mode-plan.webm)
+[Activer le mode plan et recevoir un plan](../media/help/fr/chat-plan-mode.webm)
 
 Le mode plan fait préparer un travail sans rien toucher. L'assistant peut lire et chercher, mais ses outils d'écriture sont retirés jusqu'à sa réponse.
 
@@ -448,7 +450,7 @@ Le mode plan fait préparer un travail sans rien toucher. L'assistant peut lire 
 
 ### Les tâches de fond
 
-[Ouvrir l'activité et arrêter la tâche qui tourne](../media/aide/chat-taches-de-fond.webm)
+[Ouvrir l'activité et arrêter la tâche qui tourne](../media/help/fr/chat-background-jobs.webm)
 
 Une commande longue (une suite de tests, un serveur de développement) peut tourner en tâche de fond dans votre sandbox, votre espace de travail isolé. L'assistant la lance, vous rend la main, et reprend quand elle se termine.
 
@@ -541,7 +543,7 @@ Pour changer un élément avec **Zone** :
 
 ### Les graphiques
 
-[Un graphique dans la réponse, passé de barres en courbe](../media/aide/chat-graphique.webm)
+[Un graphique dans la réponse, passé de barres en courbe](../media/help/fr/chat-chart.webm)
 
 Avec la catégorie **Graphiques** activée pour la conversation, l'assistant trace un graphique à partir des chiffres que vous lui donnez, ou qu'il a trouvés. Le graphique s'affiche dans la réponse.
 
@@ -555,7 +557,7 @@ L'assistant choisit parmi une trentaine de types : barres, courbes, secteurs, en
 
 - Sur un travail délicat, demandez d'abord un plan : tapez `/plan` puis votre demande. Relisez-le, puis répondez « vas-y » : ce message s'exécute avec tous les outils.
 - `/jobs` suivi de quelques lettres retrouve une tâche de fond, même lancée depuis une autre conversation.
-- Pour voir chaque étape sans rien déplier, passez le **Déroulé** sur **Chronologie** ou **Journal**.
+- Pour voir chaque étape sur sa propre ligne, façon terminal, passez le **Déroulé** sur **Journal**.
 - Quand une réponse a été longue à venir, **Détails** montre où le temps est passé.
 - Si un long travail s'arrête sur « Budget de tours atteint », cliquez sur **Reprendre** dans le bandeau ; pour la suite, augmentez **Tours d'outils** (menu du modèle › **Paramètres de génération…**). Le même bouton suit les autres arrêts, comme « Budget de temps atteint ».
 - Un travail qui demande beaucoup de lecture se confie à un sous-agent : votre conversation ne reçoit que son rapport. Voir [Les sous-agents](#les-sous-agents).
@@ -568,23 +570,23 @@ Un tour, c'est tout ce que fait l'assistant entre votre message et sa réponse f
 2. Le modèle demande un outil. L'application l'exécute, dans votre sandbox pour les fichiers et les commandes, et lui renvoie le résultat.
 3. Le modèle recommence tant qu'il lui manque quelque chose, puis rédige sa réponse.
 
-Chaque aller-retour est une étape. C'est ce qui permet « lis ce fichier, modifie-le, lance les tests, corrige les erreurs » en une seule demande. Le compteur « étape 2/200 » donne l'étape en cours et la limite du tour, 200 par défaut.
+Chaque aller-retour est une étape. C'est ce qui permet « lis ce fichier, modifie-le, lance les tests, corrige les erreurs » en une seule demande. Un tour a une limite : 200 étapes par défaut.
 
 Quelques outils ne se cochent pas : la liste de tâches accompagne tout outil actif, le questionnaire est proposé sans rien activer, et la délégation s'ajoute quand les sous-agents sont activés.
 
 ## Le contexte de la conversation
-<!-- aide: contexte -->
+<!-- help: context -->
 
 À chaque message, l'assistant relit toute la conversation. Il ne peut en lire qu'une quantité limitée : sa fenêtre de contexte. Une jauge vous dit où vous en êtes, et la compaction libère de la place quand la fenêtre se remplit.
 
-[La jauge est rouge : Compacter résume l'historique ancien](../media/aide/chat-contexte.webm)
+[La jauge est rouge : Compacter résume l'historique ancien](../media/help/fr/chat-context.webm)
 
 ### L'essentiel
 
 1. Regardez la jauge dans la barre de saisie, à côté du bouton **+**. « 29,8 k/32,8 k » se lit : 29 800 jetons utilisés sur une fenêtre de 32 800. Un jeton est un morceau de mot, l'unité dans laquelle le modèle compte le texte.
 2. Quand elle passe au rouge, le bandeau **Contexte presque plein** apparaît au-dessus de la barre de saisie.
-3. Cliquez sur **Compacter**. Le fil affiche « Compaction en cours… » et une barre de progression.
-4. À la fin, la ligne « Conversation compressée » le confirme. Continuez à écrire normalement.
+3. Cliquez sur **Compacter**. Le fil affiche « Compaction… » et le temps écoulé.
+4. À la fin, la ligne « Compacté » le confirme. Continuez à écrire normalement.
 
 ### Lire la jauge
 
@@ -608,9 +610,8 @@ Trois façons de la lancer :
 
 Ce qui se passe ensuite :
 
-- La ligne « Conversation compressée · ≈ 327 jetons » donne la taille de l'historique une fois résumé, et l'heure. **Voir le résumé** le déplie.
+- La ligne « Compacté · ≈ 327 jetons » donne la taille de l'historique une fois résumé, et l'heure. **Résumé** le déplie.
 - Le bandeau s'efface. La jauge aussi, jusqu'à la prochaine réponse : l'ancienne mesure ne vaut plus.
-- Un compteur au-dessus de la barre de saisie, par exemple « 1/12 », indique le nombre de compactions déjà faites et le maximum pour la conversation.
 
 À savoir :
 
@@ -620,18 +621,18 @@ Ce qui se passe ensuite :
 
 ### Laisser l'application compacter seule
 
-Par défaut, rien n'est compacté sans vous. Pour l'automatiser, ouvrez Paramètres › **Avancé** › **Compaction** (le groupe **Avancé** se déplie d'un clic) :
+Par défaut, rien n'est compacté sans vous. Pour l'automatiser, ouvrez Paramètres › **Assistant** › **Compaction** :
 
 - **Compaction automatique** : l'assistant résume les anciens tours quand le seuil est atteint.
 - **Seuil** : **Auto** (quand la fenêtre du modèle est pleine), **Pourcentage** (une part de la fenêtre, de 30 à 95 %) ou **Jetons** (un nombre de jetons de contexte).
 - **Compactions max** : **Auto** (plafond fixé par l'administrateur), **Nombre** (par conversation) ou **Illimité**.
 
-Une fois le plafond atteint, les tours les plus anciens sont retirés du contexte au lieu d'être résumés. La mention « Compression max atteinte » le signale au-dessus de la barre de saisie. La commande `/compact` reste disponible dans tous les cas.
+Une fois le plafond atteint, les tours les plus anciens sont retirés du contexte au lieu d'être résumés. La mention « Limite de compactions atteinte » le signale au-dessus de la barre de saisie. La commande `/compact` reste disponible dans tous les cas.
 
 ### Pour en tirer le maximum
 
 - Compactez avant de lancer un gros travail plutôt qu'au milieu : tapez `/compact` dès que la jauge passe à l'ambre.
-- Après une compaction, ouvrez **Voir le résumé**. S'il manque un point important, redites-le dans votre message suivant.
+- Après une compaction, ouvrez le **Résumé**. S'il manque un point important, redites-le dans votre message suivant.
 - Changez de conversation quand vous changez de sujet : une fenêtre moins remplie laisse plus de place aux fichiers et aux résultats d'outils.
 - Pour une recherche qui oblige à lire beaucoup, activez les sous-agents : la lecture remplit le contexte de l'agent, pas le vôtre. Voir [Les sous-agents](#les-sous-agents).
 - Le menu du modèle, puis **Paramètres de génération…**, montre la taille de la fenêtre et la place gardée pour la réponse. **Régler** y mène au seuil de compaction.
@@ -642,7 +643,7 @@ Une fois le plafond atteint, les tours les plus anciens sont retirés du context
 À chaque tour, le modèle relit les consignes de l'assistant, votre mémoire et vos skills, la description des outils actifs, tout l'historique (résultats d'outils compris) et votre nouveau message. L'ensemble doit tenir dans la fenêtre de contexte, dont la taille dépend du modèle choisi. Quand elle se remplit, les anciens tours sont résumés (la compaction) ; en dernier recours, les messages les plus anciens sont retirés.
 
 ## Les conversations
-<!-- aide: conversations -->
+<!-- help: chats -->
 
 Chaque échange avec l'assistant est une conversation, gardée dans la barre latérale. Vous pouvez la retrouver, la renommer, l'archiver, l'exporter ou la supprimer.
 
@@ -657,7 +658,7 @@ Une plume à droite d'un titre signale qu'une réponse s'écrit dans cette conve
 
 ### Retrouver une conversation
 
-[Chercher une conversation par son titre et l'ouvrir](../media/aide/conversations-rechercher.webm)
+[Chercher une conversation par son titre et l'ouvrir](../media/help/fr/chats-search.webm)
 
 1. Cliquez sur la loupe **Rechercher un chat**, à droite de **Conversations**.
 2. Tapez quelques lettres du titre. La liste ne garde que les conversations correspondantes, à chaque frappe.
@@ -667,7 +668,7 @@ La recherche porte sur les titres. Pour retrouver un mot dans le texte, ouvrez l
 
 ### Chercher dans une conversation
 
-[Chercher un mot dans la conversation ouverte](../media/aide/conversations-chercher-dans-le-fil.webm)
+[Chercher un mot dans la conversation ouverte](../media/help/fr/chats-find-in-thread.webm)
 
 1. Ouvrez le menu **Conversation**, puis cliquez sur **Rechercher**.
 2. Tapez le mot dans le champ **Rechercher dans la conversation...**. Il est surligné dans les messages qui le contiennent ; les autres messages s'estompent. Un compteur indique « 2 résultat(s) ».
@@ -677,7 +678,7 @@ Depuis le clic droit sur une autre conversation, **Rechercher** l'ouvre et affic
 
 ### Renommer
 
-[Renommer la conversation d'un double-clic sur son titre](../media/aide/conversations-renommer.webm)
+[Renommer la conversation d'un double-clic sur son titre](../media/help/fr/chats-rename.webm)
 
 1. Double-cliquez sur le titre, en haut du fil.
 2. Tapez le nouveau nom.
@@ -692,11 +693,11 @@ Archiver sort une conversation de la liste sans la supprimer.
 1. Dans le menu de la conversation, cliquez sur **Archiver**. Elle quitte la liste aussitôt, sans confirmation.
 2. Un message, par exemple « « Budget formation 2027 » archivée », propose **Annuler** pendant quelques secondes.
 
-Les archives se retrouvent dans Paramètres › **Avancé** › **Archives**. **Restaurer** remet une conversation dans la liste, **Supprimer** l'efface définitivement. **Sélection** permet d'en cocher plusieurs, puis de les restaurer ou de les supprimer ensemble.
+Les archives se retrouvent dans Paramètres › **Outils et données** › **Archives**. **Restaurer** remet une conversation dans la liste, **Supprimer** l'efface définitivement. **Sélection** permet d'en cocher plusieurs, puis de les restaurer ou de les supprimer ensemble.
 
 ### Supprimer
 
-[Supprimer une conversation par le clic droit](../media/aide/conversations-supprimer.webm)
+[Supprimer une conversation par le clic droit](../media/help/fr/chats-delete.webm)
 
 1. Faites un clic droit sur la conversation, puis cliquez sur **Supprimer**.
 2. Confirmez la question « Supprimer la conversation ? » par **Supprimer**.
@@ -706,7 +707,7 @@ Si des tâches de fond tournent pour cette conversation, la confirmation vous pr
 
 ### Agir sur plusieurs conversations
 
-[Cocher trois conversations et les archiver](../media/aide/conversations-selection.webm)
+[Cocher trois conversations et les archiver](../media/help/fr/chats-select.webm)
 
 1. Cliquez sur **Sélectionner**, à côté de la loupe. Une case apparaît devant chaque titre.
 2. Cochez les conversations. La barre latérale indique « 3 sélectionnés ».
@@ -721,7 +722,7 @@ Si des tâches de fond tournent pour cette conversation, la confirmation vous pr
 
 ### Exporter
 
-[Ouvrir le menu Conversation et choisir un format d'export](../media/aide/conversations-exporter.webm)
+[Ouvrir le menu Conversation et choisir un format d'export](../media/help/fr/chats-export.webm)
 
 1. Ouvrez le menu **Conversation**, puis cliquez sur **Exporter**. Ou tapez `/export` dans la barre de saisie.
 2. Choisissez **Markdown**, **JSON**, **Texte brut** ou **PDF**.
@@ -740,7 +741,7 @@ L'application garde un nombre limité de conversations actives, fixé par l'admi
 - Si une conversation affiche « Cette conversation n'existe plus. », elle a été supprimée depuis un autre onglet ou un autre poste. La liste se met à jour seule.
 
 ## Les projets
-<!-- aide: projects -->
+<!-- help: projects -->
 
 Un projet regroupe des conversations et leur donne les mêmes instructions, une mémoire et un dossier. Cette fonctionnalité est en bêta.
 
@@ -760,13 +761,13 @@ Un projet regroupe des conversations et leur donne les mêmes instructions, une 
 - À la suppression d'un projet, ses instructions et sa mémoire sont effacées, ses fichiers sont gardés, et vous choisissez de garder ses conversations ou de les supprimer. Celles qui sont archivées sont gardées.
 
 ## Les sous-agents
-<!-- aide: agents -->
+<!-- help: agents -->
 
 Sur un travail large, l'assistant peut confier une partie de la mission à un sous-agent. Le sous-agent travaille de son côté, avec ses propres outils et son propre contexte, puis rend un rapport. Votre conversation reçoit quelques paragraphes de conclusion, pas les dizaines de fichiers qu'il a fallu lire.
 
 ### L'essentiel
 
-[Activer les sous-agents depuis la page Agents](../media/aide/agents-activer.webm)
+[Activer les sous-agents depuis la page Agents](../media/help/fr/agents-turn-on.webm)
 
 1. Dans la barre latérale, cliquez sur **Plus**, puis sur **Agents**.
 2. Activez l'interrupteur **Sous-agents**, en haut à droite. La mention passe de « Désactivés » à « Activés ».
@@ -776,7 +777,7 @@ Les sous-agents sont désactivés par défaut. Si **Agents** n'apparaît pas dan
 
 ### Suivre et arrêter un agent
 
-[Ouvrir la fenêtre d'un agent au travail, puis lire son rapport](../media/aide/agents-suivi.webm)
+[Ouvrir la fenêtre d'un agent au travail, puis lire son rapport](../media/help/fr/agents-follow.webm)
 
 Chaque délégation ajoute une ligne dans la réponse : « Lance 2 agents : explore · verify ». Le suivi en direct se fait dans la liste d'activité, au-dessus de la barre de saisie : une ligne par agent, avec son étape en cours, son contexte en jetons et son avancement.
 
@@ -863,11 +864,11 @@ Pour une mission longue dont il n'a pas besoin tout de suite, l'assistant peut l
 - Si vous arrêtez la réponse pendant qu'un agent travaille, **Continuer** permet à l'assistant de le reprendre là où il en était.
 
 ## Les outils et le panneau MCP
-<!-- aide: mcp -->
+<!-- help: mcp -->
 
 Les outils permettent à l'assistant d'agir au lieu de seulement écrire : lire un fichier, lancer une commande, ouvrir une page web. Le panneau **MCP** règle ceux dont il dispose dans la conversation en cours. Le panneau tient son nom du protocole qui relie l'assistant à ses outils (*Model Context Protocol*).
 
-[Ouvrir le panneau MCP, activer deux catégories, puis retirer un outil précis](../media/aide/mcp-categories.webm)
+[Ouvrir le panneau MCP, activer deux catégories, puis retirer un outil précis](../media/help/fr/mcp-categories.webm)
 
 ### L'essentiel
 
@@ -914,28 +915,28 @@ Vous pouvez garder une catégorie tout en lui retirant certains outils.
 
 Un serveur MCP externe apporte les outils d'un autre service : une forge logicielle, un wiki, une base interne. La section **Externes** du panneau liste ceux que vous avez choisi d'afficher. Chacun s'active par son interrupteur, comme une catégorie, pour la conversation en cours.
 
-[Afficher dans le panneau un serveur publié par l'administrateur, puis l'activer](../media/aide/mcp-serveur-externe.webm)
+[Afficher dans le panneau un serveur publié par l'administrateur, puis l'activer](../media/help/fr/mcp-external-server.webm)
 
 #### Utiliser un serveur publié par l'administrateur
 
 1. Dans la section **Externes**, cliquez sur **+** (**Gérer / ajouter un serveur**). La fenêtre **Serveurs MCP** s'ouvre.
 2. À gauche, sous **Partagés**, cliquez sur le serveur.
-3. Activez **Afficher dans le panneau**, puis fermez la fenêtre.
+3. Activez **Afficher dans le panneau MCP**, puis fermez la fenêtre.
 4. Le serveur figure maintenant sous **Externes**. Activez son interrupteur dans chaque conversation où vous en avez besoin.
 
 Ses identifiants sont gérés par l'administrateur : vous n'avez rien à saisir.
 
 #### Ajouter votre propre serveur
 
-1. Dans la fenêtre **Serveurs MCP**, cliquez sur **Ajouter**.
-2. Si votre service figure dans la ligne **Modèle** (**Jenkins**, **Wiki.js**), cliquez dessus : les champs se préremplissent.
-3. Renseignez le **Nom**, le **Type** (**HTTP** ou **SSE**, selon la documentation du service) et l'**Adresse**.
-4. Choisissez l'authentification dans **Auth** :
+1. Dans la fenêtre **Serveurs MCP**, cliquez sur **Nouveau serveur**.
+2. Si votre service figure dans la ligne **Partir d'un modèle** (**Jenkins**, **Wiki.js**), cliquez dessus : les champs se préremplissent.
+3. Collez l'**Adresse** donnée par le service. Le type, HTTP ou SSE, est reconnu à l'adresse ; un lien à côté passe à l'autre. Un **Nom** est proposé d'après l'adresse ; vous pouvez le changer.
+4. Choisissez l'**Authentification** :
    - **Aucune** ;
    - **Jeton (Bearer)** : le jeton seul, sans le mot « Bearer » ;
-   - **Basic** : un nom d'utilisateur et un mot de passe ou un jeton ;
-   - **Clé d'API** : le nom de l'en-tête et sa valeur ;
-   - **Authorization brut** : la valeur complète de l'en-tête.
+   - **Identifiant et mot de passe** ;
+   - **Clé d'API dans un en-tête** : le nom de l'en-tête et sa valeur ;
+   - **En-tête Authorization complet** : la valeur complète de l'en-tête.
 5. Si le service demande d'autres en-têtes, ajoutez-les avec **+ En-tête**.
 6. Cliquez sur **Tester**. L'application interroge le serveur sans rien enregistrer, puis affiche le nombre d'outils trouvés ou l'erreur.
 7. Cliquez sur **Ajouter**. Le serveur apparaît sous **Mes serveurs** et dans la section **Externes** du panneau.
@@ -943,7 +944,7 @@ Ses identifiants sont gérés par l'administrateur : vous n'avez rien à saisir.
 Ce qu'il faut savoir :
 
 - Les secrets saisis sont conservés chiffrés par l'application et ne sont plus jamais affichés. À la réouverture, les champs indiquent « inchangé » : laissez-les vides pour garder la valeur, ou retapez-la pour la remplacer.
-- Une adresse interne (la machine du serveur, le réseau privé de l'entreprise) est refusée à un compte ordinaire : « Adresse de serveur MCP refusée ». Ces serveurs doivent être publiés par un administrateur. Demandez-lui de le faire, puis suivez les étapes du paragraphe précédent.
+- Une adresse interne (la machine du serveur, le réseau privé de l'entreprise) est refusée à un compte ordinaire (« MCP server address refused »). Ces serveurs doivent être publiés par un administrateur. Demandez-lui de le faire, puis suivez les étapes du paragraphe précédent.
 - Pour modifier un serveur, choisissez-le à gauche, changez ses champs, puis **Enregistrer**. Si vous fermez avant, le bandeau **Modifications non enregistrées** propose **Abandonner** ou **Enregistrer**.
 - **Supprimer** demande un second clic sur le même bouton pour confirmer.
 
@@ -955,8 +956,8 @@ Ce qu'il faut savoir :
 - **Contrôle d'écran** : une fois la catégorie activée, la liste **Cible** choisit la machine pilotée.
 - `/mcp`, dans la barre de saisie, coche ou décoche une catégorie ou un serveur sans ouvrir le panneau.
 - Dans la fenêtre **Serveurs MCP**, le champ **Rechercher** filtre la liste, et les flèches `↑` et `↓` passent d'un serveur à l'autre.
-- Désactiver **Afficher dans le panneau** retire un serveur du panneau sans le supprimer.
-- Une [routine](#les-routines) choisit ses propres outils, dans son onglet **Outils** : ceux de vos conversations ne s'y appliquent pas.
+- Désactiver **Afficher dans le panneau MCP** retire un serveur du panneau sans le supprimer.
+- Une [routine](#les-routines) choisit ses propres outils, dans son onglet **Modèle et outils** : ceux de vos conversations ne s'y appliquent pas.
 - Pour retirer tous les outils d'un coup, désactivez **MCP** dans Paramètres › **Fonctionnalités** › **Modules**. L'assistant ne peut alors plus qu'écrire, seule la mémoire reste, et l'entrée **MCP** quitte la barre latérale.
 - Le panneau **MCP** et le panneau des [réglages de génération](#modèles-et-fournisseurs) occupent la même place : ouvrir l'un referme l'autre.
 
@@ -978,11 +979,11 @@ Sur chaque jeton, **Régénérer** remplace sa valeur et **Révoquer** le coupe 
 Les outils de fichiers, de terminal et Git travaillent dans votre sandbox, pas sur le serveur ni dans l'espace d'un autre utilisateur : voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code). Le déroulé d'un tour d'outils est décrit dans [Quand l'assistant agit](#quand-lassistant-agit).
 
 ## La sandbox et l'éditeur de code
-<!-- aide: editeur -->
+<!-- help: editor -->
 
 La sandbox est votre espace de travail privé sur le serveur : l'assistant y écrit, exécute et teste du code sans toucher à votre poste. L'éditeur de code vous y donne accès, à côté du chat : fichiers, onglets, Git, aperçu et snapshots.
 
-[Ouvrir la sandbox, déplier un dossier et ouvrir un fichier](../media/aide/editeur-ouvrir.webm)
+[Ouvrir la sandbox, déplier un dossier et ouvrir un fichier](../media/help/fr/editor-open.webm)
 
 ### L'essentiel
 
@@ -1006,7 +1007,7 @@ En tête, trois icônes changent de vue : **Fichiers**, **Git** (avec le nombre 
 
 ### Modifier et enregistrer
 
-[Modifier un fichier puis l'enregistrer par le menu de l'éditeur](../media/aide/editeur-modifier.webm)
+[Modifier un fichier puis l'enregistrer par le menu de l'éditeur](../media/help/fr/editor-edit.webm)
 
 1. Tapez dans le code. Une pastille apparaît sur l'onglet et la barre d'état, en bas, affiche **non sauvegardé**.
 2. Enregistrez avec `Ctrl+S`, ou par le menu **Plus d'actions** (« ⋯ », en haut à droite) › **Enregistrer**.
@@ -1016,7 +1017,7 @@ En tête, trois icônes changent de vue : **Fichiers**, **Git** (avec le nombre 
 
 ### Retrouver un fichier et gérer les onglets
 
-[Retrouver un fichier par quelques lettres de son nom avec Ctrl+P](../media/aide/editeur-ouverture-rapide.webm)
+[Retrouver un fichier par quelques lettres de son nom avec Ctrl+P](../media/help/fr/editor-quick-open.webm)
 
 1. Appuyez sur `Ctrl+P`.
 2. Tapez quelques lettres du nom. Sans saisie, les fichiers récents viennent en premier.
@@ -1033,7 +1034,7 @@ Un clic droit sur un onglet propose **Fermer**, **Fermer les autres**, **Fermer 
 
 ### Les actions IA
 
-[Faire expliquer un passage du code, puis accepter la proposition](../media/aide/editeur-ia.webm)
+[Faire expliquer un passage du code, puis accepter la proposition](../media/help/fr/editor-ai.webm)
 
 1. Sélectionnez les lignes concernées, puis faites un clic droit dans la sélection.
 2. Sous **Actions IA**, choisissez **Expliquer ce code**, **Commenter (IA)**, **Refactoriser**, **Chercher des bugs**, **Optimiser**, **Ajouter docstring** ou **Générer des tests**.
@@ -1048,7 +1049,7 @@ Ces actions demandent un modèle qui sait compléter du code. Si un message indi
 
 ### L'aperçu
 
-[Afficher une page HTML à côté du code et la voir suivre la frappe](../media/aide/editeur-apercu.webm)
+[Afficher une page HTML à côté du code et la voir suivre la frappe](../media/help/fr/editor-preview.webm)
 
 L'aperçu des pages web s'active une fois, dans Paramètres › **Fonctionnalités** › **Éditeur** › **Aperçu**.
 
@@ -1059,19 +1060,19 @@ La barre de l'aperçu permet de changer de fichier, de recharger, d'ouvrir la pa
 
 Pour voir une application qui tourne dans votre sandbox, passez la source de **Fichier** à **Serveur** et saisissez son adresse : `localhost:8080`, un port seul (`8080`) ou une adresse complète (`http://localhost:5173/app`). Ce mode demande un profil réseau connecté : avec le profil isolé, l'aperçu affiche « Sandbox injoignable ».
 
-[Afficher le rendu d'un fichier Markdown à côté de son texte](../media/aide/editeur-apercu-markdown.webm)
+[Afficher le rendu d'un fichier Markdown à côté de son texte](../media/help/fr/editor-markdown-preview.webm)
 
 Pour un fichier Markdown ou SVG, **Plus d'actions** › **Aperçu Markdown** (ou **Aperçu SVG**) affiche le rendu à côté du texte, sans réglage préalable. Le rendu suit vos modifications.
 
 ### Git
 
-[Ouvrir la vue Git et afficher les changements d'un fichier](../media/aide/editeur-git.webm)
+[Ouvrir la vue Git et afficher les changements d'un fichier](../media/help/fr/editor-git.webm)
 
 1. Cliquez sur l'icône **Git** de l'explorateur, ou sur le nom de la branche dans la barre d'état.
 2. La vue liste les fichiers **Indexés**, **Modifiés** et **Non suivis**, avec les lignes ajoutées et retirées.
 3. Cliquez sur un fichier modifié : ses changements depuis le dernier commit s'affichent en couleur.
 
-[Indexer les fichiers, faire proposer le message et valider le commit](../media/aide/editeur-git-commit.webm)
+[Indexer les fichiers, faire proposer le message et valider le commit](../media/help/fr/editor-git-commit.webm)
 
 Pour enregistrer vos changements dans l'historique du dépôt :
 
@@ -1099,7 +1100,7 @@ Les échanges avec le serveur Git passent par vos comptes Git : aucun identifian
 
 #### Ajouter un dépôt
 
-[Ajouter un dépôt en le choisissant dans la liste d'un compte Git](../media/aide/editeur-depot.webm)
+[Ajouter un dépôt en le choisissant dans la liste d'un compte Git](../media/help/fr/editor-add-repository.webm)
 
 1. Dans la vue **Git**, cliquez sur **Ajouter un dépôt**. Si un dépôt existe déjà, cliquez sur son nom, puis sur **Ajouter un dépôt...**.
 2. Choisissez une façon :
@@ -1118,13 +1119,13 @@ Les échanges avec le serveur Git passent par vos comptes Git : aucun identifian
 
 Une snapshot capture tous les fichiers de votre sandbox à un instant donné. Prenez-en une avant de laisser l'assistant travailler en autonomie, ou avant une manipulation risquée.
 
-[Créer une snapshot nommée depuis le menu de l'éditeur](../media/aide/editeur-snapshots.webm)
+[Créer une snapshot nommée depuis le menu de l'éditeur](../media/help/fr/editor-snapshots.webm)
 
 1. Ouvrez **Plus d'actions** (« ⋯ ») › **Snapshots**.
 2. Donnez-lui un nom ; sans nom, elle porte la date et l'heure.
 3. Cliquez sur **Créer une snapshot**. Elle rejoint la liste, avec son nombre de fichiers, sa taille et sa date.
 
-[Restaurer une snapshot : les fichiers reviennent à l'état capturé](../media/aide/editeur-snapshot-restaurer.webm)
+[Restaurer une snapshot : les fichiers reviennent à l'état capturé](../media/help/fr/editor-snapshot-restore.webm)
 
 Pour y revenir, cliquez sur l'icône **Restaurer** de la snapshot, puis confirmez avec **Restaurer**. Tous les fichiers actuels sont remplacés par ceux de la snapshot, et les onglets ouverts sont fermés.
 
@@ -1159,11 +1160,11 @@ Chaque compte dispose d'une sandbox isolée et persistante. Votre dossier de tra
 Paramètres › **Outils et données** › **Sandbox** montre l'état de la sandbox, ce que son profil **Réseau** lui permet d'atteindre (sites, dépôts Git, ports), l'espace utilisé et vos snapshots ; la corbeille d'un snapshot le supprime, et vous créez ou restaurez les snapshots dans l'éditeur de code. **Redémarrer** repart d'une sandbox neuve : les programmes en cours s'arrêtent, vos fichiers restent. **Vider** supprime définitivement tous vos fichiers ; vos skills et votre mémoire ne sont pas concernés.
 
 ## Le terminal
-<!-- aide: terminal -->
+<!-- help: terminal -->
 
 Le terminal est une vraie ligne de commande dans votre sandbox, sous l'éditeur. Servez-vous-en pour lancer des tests, installer un paquet ou vérifier ce que l'assistant a fait.
 
-[Ouvrir le terminal sous l'éditeur](../media/aide/terminal-ouvrir.webm)
+[Ouvrir le terminal sous l'éditeur](../media/help/fr/terminal-open.webm)
 
 ### L'essentiel
 
@@ -1176,7 +1177,7 @@ Si votre sandbox était arrêtée, un message de démarrage s'affiche à la prem
 
 ### Plusieurs terminaux
 
-[Lancer une commande, puis ouvrir un second terminal](../media/aide/terminal-commande.webm)
+[Lancer une commande, puis ouvrir un second terminal](../media/help/fr/terminal-command.webm)
 
 - Le bouton « + » de la barre d'onglets, **Nouveau terminal**, ouvre un autre terminal dans un nouvel onglet. Vous pouvez en ouvrir quatre ; un compteur apparaît à l'approche de la limite.
 - Cliquez sur un onglet pour y revenir. Sa pastille est verte quand le terminal est connecté ; survolez l'onglet pour lire son état.
@@ -1202,62 +1203,72 @@ Le terminal tourne dans votre sandbox et démarre dans votre dossier de travail.
 - Si la connexion est coupée, l'onglet le signale et se reconnecte seul. Après un redémarrage du serveur, le terminal repart sur un nouveau shell et l'indique : le texte déjà affiché reste, les programmes en cours sont arrêtés.
 
 ## Les routines
-<!-- aide: routines -->
+<!-- help: routines -->
 
 Une routine est une tâche que l'assistant exécute sans vous : mêmes outils, mêmes skills, mais lancée par une horloge, par un autre service ou par la fin d'une autre routine. Par exemple : « chaque matin à 7 h, vérifier les mises à jour du projet et m'en faire le résumé ».
 
 ### L'essentiel
 
-1. Cliquez sur **Routines** dans la barre latérale. La page liste vos routines à gauche et montre à droite celle que vous avez choisie.
-2. Créez une routine avec **Assistant** (il vous pose les questions) ou avec **Nouvelle** (vous remplissez le formulaire).
-3. Laissez-la travailler. Chaque exécution s'ajoute à son journal, sous **Exécutions**, et vous prévient par une [notification](#notifications).
+1. Cliquez sur **Routines** dans la barre latérale. La page montre les exécutions de la semaine, puis les cartes de vos routines.
+2. Créez une routine avec **Assistant**, qui vous pose les questions, ou avec **Nouvelle**, où vous remplissez le formulaire.
+3. Laissez-la travailler. Chaque exécution s'ajoute à son **Journal** et vous prévient par une [notification](#notifications).
+
+### Lire la page
+
+- **Cette semaine** place les exécutions prévues les jours suivants, heure par heure. La ligne **En cours** marque l'heure actuelle, à côté du nombre de routines en cours et de places, par exemple « 1 en cours sur 5 places ».
+- **Vos routines** donne une carte par routine : sa planification, son modèle, ses outils, sa dernière exécution et la prochaine. **Trier par** range les cartes selon **Prochaine exécution**, **Nom** ou **État**.
+- Chaque carte a quatre boutons : **Exécuter maintenant** (le triangle), **Activer** ou **Désactiver** (le symbole marche/arrêt), **Résultat** (le journal, dernière exécution dépliée) et **Modifier**.
 
 ### Créer une routine avec l'assistant
 
 Le plus simple : dites ce que vous voulez automatiser.
 
-[Lancer l'assistant depuis la page Routines, décrire l'objectif, répondre à sa première question](../media/aide/routines-assistant.webm)
+[Lancer l'assistant depuis la page Routines, décrire l'objectif, répondre à sa première question](../media/help/fr/routines-assistant.webm)
 
-1. Sur la page **Routines**, cliquez sur **Assistant**, en haut à droite. Tant que vous n'avez aucune routine, le même bouton figure aussi au centre de la page.
+1. Sur la page **Routines**, cliquez sur **Assistant**, en haut à droite.
 2. Dans la fenêtre **Créer une routine avec l'assistant**, écrivez l'**Objectif**. **Quand** et **Résultat attendu** sont facultatifs. Cliquez sur **Commencer l'entretien**.
 3. Un chat s'ouvre. L'assistant pose ses questions, en deux séries au plus, dans un questionnaire : voir [Répondre à un questionnaire](#répondre-à-un-questionnaire).
 4. L'assistant vous montre le brouillon complet : nom, planification, tâche. Demandez les corrections voulues, puis donnez votre accord.
-5. Il enregistre la routine, toujours **En pause**. Revenez à la page **Routines**, relisez-la, puis activez-la : voir « Mettre en pause, modifier, supprimer » plus bas.
+5. Il enregistre la routine, toujours en pause. Revenez à la page **Routines**, relisez-la, puis activez-la avec le bouton marche/arrêt de sa carte.
 
 Si l'assistant rédige la routine sans pouvoir l'enregistrer, vérifiez que **Créer des routines** est activé dans Paramètres › **Fonctionnalités** › **Modules**.
 
 ### Créer une routine à la main
 
-[Créer une routine : son nom, sa planification, sa tâche, puis « Créer »](../media/aide/routines-creer.webm)
+[Créer une routine : son nom, sa tâche, sa planification, puis « Créer »](../media/help/fr/routines-create.webm)
 
-1. Cliquez sur **Nouvelle**.
-2. Onglet **Général** : donnez un **Nom**.
-3. Onglet **Planification** : choisissez la fréquence. Le résumé sous la liste dit en clair ce qui sera fait, par exemple « Chaque lundi, jeudi à 09:00 ».
-4. Onglet **Tâche** : écrivez la **Tâche à exécuter**.
-5. Onglet **Outils** : activez les outils dont la tâche a besoin.
-6. Cliquez sur **Créer**.
+1. Cliquez sur **Nouvelle**, au-dessus des cartes.
+2. Onglet **Tâche** : donnez un **Nom** et écrivez la **Tâche à exécuter**.
+3. Onglet **Planification** : choisissez la fréquence. La ligne sous le titre de la fenêtre dit en clair ce qui sera fait, par exemple « Chaque lundi, jeudi à 09:00 ».
+4. Onglet **Modèle et outils** : activez les outils dont la tâche a besoin.
+5. Cliquez sur **Créer**, ou sur **Créer en pause** pour la mettre en service plus tard.
 
-Le nom et la tâche sont obligatoires. Les quatre onglets contiennent :
+Le nom et la tâche sont obligatoires. Les onglets contiennent :
 
 | Onglet | Contenu |
 |---|---|
-| **Général** | **Nom**, interrupteur **Active**, bloc **Historique** (ce que la routine garde et ce qu'elle notifie) |
+| **Tâche** | **Nom**, **Tâche à exécuter**, **Prompt système** (optionnel) |
 | **Planification** | Fréquence, **Webhook**, **Enchaînement** |
-| **Tâche** | **Serveur** et **Modèle**, **Prompt système** (optionnel), **Tâche à exécuter**, **Mode réflexion (thinking)** |
-| **Outils** | **Outils locaux** (les catégories du panneau MCP), **Serveurs externes**, **Skills attachés à la tâche** |
+| **Modèle et outils** | **Serveur** et **Modèle**, **Mode réflexion (thinking)**, **Outils locaux** (les catégories du panneau MCP), **Serveurs externes**, **Skills attachés à la tâche** |
+| **Résultat** | Ce que la routine garde et ce qu'elle notifie : **Exécutions gardées**, **Notifications**, **Notifications gardées** |
+| **Journal** | Les exécutions, une fois la routine créée |
+
+L'interrupteur **Active**, en haut à droite de la fenêtre, met la routine en service ou en pause.
 
 ### Choisir quand elle se lance
 
 - **À heure fixe.** La liste de l'onglet **Planification** propose **Toutes les X minutes**, **Toutes les heures**, **Tous les jours**, **Chaque semaine** (cochez les jours), **Chaque mois** et **Avancé (cron)**. Les heures sont celles du serveur. En mode avancé, l'expression suit le format `min heure jour mois jour-semaine`, avec lundi = 1 et dimanche = 7.
-- **À la demande.** Choisissez **Aucune (manuel / webhook)** : la routine ne part que par le bouton **Exécuter** ou par un webhook.
-- **Par un autre service (webhook).** Enregistrez d'abord la routine. Rouvrez-la par **Configurer**, onglet **Planification**, puis cliquez sur **Générer un jeton**. Copiez le **Jeton**, affiché une seule fois, et l'**URL**. Dans votre forge, collez l'URL et donnez le jeton comme secret du webhook. Un autre émetteur peut envoyer le jeton dans l'en-tête `X-Webhook-Token`. Les champs **Événements**, **Branche** et **Dépôt** restreignent ce qui déclenche la routine. Un même envoi reçu deux fois n'est traité qu'une fois. **Désactiver** coupe le webhook.
+- **À la demande.** Choisissez **Aucune (manuel / webhook)** : la routine ne part que par le bouton **Exécuter maintenant** ou par un webhook.
+- **Par un autre service (webhook).** Créez d'abord la routine. Rouvrez-la par **Modifier**, onglet **Planification**, puis cliquez sur **Générer un jeton**. Copiez le **Jeton**, affiché une seule fois, et l'**URL**. Dans votre forge, collez l'URL et donnez le jeton comme secret du webhook. Un autre émetteur peut envoyer le jeton dans l'en-tête `X-Webhook-Token`. Les champs **Événements**, **Branche** et **Dépôt** restreignent ce qui déclenche la routine. Un même envoi reçu deux fois n'est traité qu'une fois. **Désactiver** coupe le webhook.
 - **Après une autre routine.** Dans le bloc **Enchaînement**, choisissez la routine sous **Après**, puis la condition sous **Si** : **Succès**, **Échec** ou **Toujours**.
+
+Si plus de routines démarrent en même temps qu'il n'y a de places, un avertissement le dit dans l'onglet **Planification** et sur la carte : la routine attend une place, ou elle est sautée, selon le réglage de votre administrateur.
 
 ### Suivre les exécutions
 
-[Ouvrir une exécution du journal : la raison d'un échec, puis la réponse et le fichier produit](../media/aide/routines-suivi.webm)
+[Ouvrir une exécution du journal : la raison d'un échec, puis la réponse et le fichier produit](../media/help/fr/routines-history.webm)
 
-Dans la liste de gauche, chaque routine affiche l'état de sa dernière exécution, par exemple « Réussi · il y a 12 h », « En cours… » ou « Jamais exécutée ». À droite, **Exécutions** donne une ligne par exécution : état, déclencheur, date, durée, jetons consommés, nombre de fichiers écrits et début de la réponse.
+La carte d'une routine donne sa dernière exécution, par exemple « Dernière exécution : Réussi, il y a 12 h », ou « Jamais exécutée ». Cliquez sur **Résultat** pour ouvrir son journal : **Exécutions** donne une ligne par exécution, avec son état, son déclencheur, sa date, sa durée, les jetons consommés, le nombre de fichiers écrits et le début de la réponse.
 
 Cliquez sur une ligne pour la déplier. Vous y trouvez :
 
@@ -1265,39 +1276,35 @@ Cliquez sur une ligne pour la déplier. Vous y trouvez :
 - les **Fichiers produits** : un clic ouvre le fichier dans l'éditeur ;
 - le déclencheur et le détail des jetons, en entrée et en sortie.
 
-Les états possibles sont **Réussi**, **Échec**, **En cours**, **Arrêté** (vous l'avez arrêtée), **Ignoré** (elle n'a pas été lancée : trop d'exécutions en même temps, ou routine en pause) et **Interrompu** (l'exécution n'a pas pu se terminer, par exemple parce que le serveur a redémarré).
+Les états possibles sont **Réussi**, **Échec**, **En cours**, **En attente** (d'une place), **Arrêté** (vous l'avez arrêtée), **Ignoré** (elle n'a pas été lancée : trop d'exécutions en même temps, ou routine en pause) et **Interrompu** (l'exécution n'a pas pu se terminer, par exemple parce que le serveur a redémarré).
 
 ### Lancer une routine tout de suite
 
-[« Exécuter » lance la routine : la ligne passe de « En cours » à « Réussi », puis s'ouvre](../media/aide/routines-executer.webm)
+[« Exécuter maintenant » lance la routine : son état passe de « En cours » à « Réussi », puis son résultat s'ouvre](../media/help/fr/routines-run.webm)
 
-1. Choisissez la routine, puis cliquez sur **Exécuter**.
-2. Une ligne **En cours** apparaît en tête du journal. La page se rafraîchit seule.
-3. À la fin, la ligne passe à **Réussi** ou **Échec**. Cliquez dessus pour lire la réponse.
+1. Cliquez sur le triangle de sa carte, **Exécuter maintenant**. Le même bouton figure en bas de sa fenêtre.
+2. La carte indique « en cours ». La page se rafraîchit seule.
+3. À la fin, la carte donne l'état de l'exécution. Cliquez sur **Résultat** pour lire la réponse.
 
-Pendant l'exécution, **Arrêter** l'interrompt. Une routine en pause ne peut pas être exécutée : réactivez-la d'abord.
+Pendant l'exécution, **Arrêter**, dans l'onglet **Journal**, l'interrompt. Une routine en pause ne peut pas être exécutée : réactivez-la d'abord.
 
 ### Mettre en pause, modifier, supprimer
 
-[Mettre une routine en pause : « Configurer », l'interrupteur « Active », « Enregistrer »](../media/aide/routines-pause.webm)
+[Mettre une routine en pause avec le bouton de sa carte](../media/help/fr/routines-pause.webm)
 
-1. Choisissez la routine, puis cliquez sur **Configurer**.
-2. Dans l'onglet **Général**, basculez l'interrupteur **Active**.
-3. Cliquez sur **Enregistrer**.
+Cliquez sur **Désactiver**, le symbole marche/arrêt de sa carte. Une routine en pause porte la mention **En pause** et ne part plus à l'heure prévue. Le même bouton la réactive : c'est ainsi que vous mettez en service une routine créée par l'assistant.
 
-Une routine en pause porte la mention **En pause** et ne part plus à l'heure prévue. Le même geste la réactive : c'est ainsi que vous mettez en service une routine créée par l'assistant.
-
-**Configurer** sert aussi à tout modifier. Un point devant le titre signale des changements non enregistrés, et quitter le formulaire demande alors confirmation. **Supprimer**, en bas à gauche du formulaire, efface la routine et son journal après confirmation.
+**Modifier** ouvre la fenêtre de la routine pour tout changer, puis **Enregistrer**. Un point devant le titre signale des changements non enregistrés, et fermer la fenêtre demande alors confirmation. **Supprimer**, en bas à gauche, efface la routine et son journal : cliquez une seconde fois pour confirmer.
 
 ### Pour en tirer le maximum
 
 - Dans le chat, la commande `/routine` suivie de votre objectif ouvre directement l'assistant de création, par exemple `/routine résumer les tickets chaque lundi`.
 - Écrivez une tâche qui se suffit à elle-même. Pendant une exécution, l'assistant ne peut vous poser aucune question : dites où lire, quoi produire et où l'écrire.
-- Pensez aux outils. Une routine créée à la main n'en a aucun : sans **Fichiers** ou **Terminal** dans l'onglet **Outils**, elle ne peut que rédiger un texte.
-- Attachez des [skills](#les-skills) dans l'onglet **Outils** pour donner une méthode à la routine, douze au plus. Cocher un paquet embarque tous ses skills.
-- Réglez le bruit dans le bloc **Historique** : **Notifications** sur **Échecs seulement** pour une routine fréquente, **Exécutions gardées** et **Notifications gardées** pour borner ce qui est conservé (0 = tout garder).
+- Pensez aux outils. Une routine créée à la main n'en a aucun : sans **Fichiers** ou **Terminal** dans l'onglet **Modèle et outils**, elle ne peut que rédiger un texte.
+- Attachez des [skills](#les-skills) dans le même onglet pour donner une méthode à la routine, douze au plus. Cocher un paquet embarque tous ses skills.
+- Réglez le bruit dans l'onglet **Résultat** : **Notifications** sur **Échecs seulement** pour une routine fréquente, **Exécutions gardées** et **Notifications gardées** pour borner ce qui est conservé (0 = tout conserver).
 - Demandez à la routine d'écrire son résultat dans un fichier daté : vous le retrouvez sous **Fichiers produits**, exécution par exécution.
-- Essayez une routine avec **Exécuter** avant de vous fier à sa planification.
+- Essayez une routine avec **Exécuter maintenant** avant de vous fier à sa planification.
 - Enchaînez deux routines simples plutôt que d'en écrire une compliquée : la seconde **Après** la première, **Si** : **Succès**.
 - Au survol de la réponse d'une exécution, **Copier la réponse** la place dans le presse-papiers.
 
@@ -1309,13 +1316,12 @@ Une routine en pause porte la mention **En pause** et ne part plus à l'heure pr
 - Le nombre d'exécutions simultanées par compte est limité, et la longueur d'une chaîne de routines aussi.
 - Le contenu reçu par un webhook et le résumé de la routine précédente sont remis à l'assistant comme des données, jamais comme des consignes : c'est la tâche de la routine qui dit quoi en faire.
 - Le journal garde les 4 000 premiers caractères de chaque réponse.
-
 ## Les skills
-<!-- aide: skills -->
+<!-- help: skills -->
 
 Un **skill** est une procédure écrite en Markdown : *comment* faire quelque chose de concret avec vos outils à vous, par exemple déployer en préproduction ou rédiger un compte rendu d'incident. L'assistant suit la procédure au lieu d'improviser les étapes.
 
-[Épingler un skill au prochain message avec /skills](../media/aide/skills-epingler.webm)
+[Épingler un skill au prochain message avec /skills](../media/help/fr/skills-pin.webm)
 
 ### L'essentiel
 
@@ -1332,7 +1338,7 @@ Vous n'êtes pas obligé d'épingler : l'assistant connaît la liste de vos skil
 
 ### Parcourir la bibliothèque
 
-[Passer de Global à Perso et ouvrir le détail d'un skill](../media/aide/skills-bibliotheque.webm)
+[Passer de Global à Perso et ouvrir le détail d'un skill](../media/help/fr/skills-library.webm)
 
 1. Ouvrez Paramètres (la roue dentée, en bas de la barre latérale) › **Skills**.
 2. Choisissez une partie : **Global**, la bibliothèque commune à tous les comptes, ou **Perso**, vos skills.
@@ -1346,7 +1352,7 @@ Vous n'êtes pas obligé d'épingler : l'assistant connaît la liste de vos skil
 
 ### Créer un skill
 
-[Créer un skill personnel avec le formulaire Nouveau](../media/aide/skills-creer.webm)
+[Créer un skill personnel avec le formulaire Nouveau](../media/help/fr/skills-create.webm)
 
 1. Dans Paramètres › **Skills**, cliquez sur **Nouveau**.
 2. Donnez un **Nom** court, en minuscules avec des tirets, par exemple `prise-astreinte`.
@@ -1389,13 +1395,13 @@ Les skills sont la mémoire des procédures. Ils complètent deux autres mémoir
 À chaque message, l'assistant reçoit la liste de vos skills, avec leur nom et leur description. Quand une demande correspond à l'un d'eux, il peut en ouvrir le contenu avant d'agir. Il peut aussi lire les fichiers joints à un skill et lancer ses scripts. Un skill épinglé, lui, est joint d'office au message.
 
 ## La mémoire
-<!-- aide: memoire -->
+<!-- help: memory -->
 
 La mémoire long terme garde ce que l'assistant apprend de vous d'une conversation à l'autre : votre rôle, vos préférences, les faits durables de votre environnement. Vous n'avez plus à les répéter à chaque nouveau chat.
 
 Elle est **désactivée par défaut** : rien n'est retenu tant que vous ne l'avez pas activée.
 
-[Ouvrir la mémoire long terme avec /memory](../media/aide/memoire.webm)
+[Ouvrir la mémoire long terme avec /memory](../media/help/fr/memory.webm)
 
 ### L'essentiel
 
@@ -1411,7 +1417,7 @@ La page a deux parties :
 
 ### Ce que l'assistant retient, vu depuis le chat
 
-[L'assistant retient un fait : la ligne Mémorisé, dépliée, permet de l'annuler](../media/aide/memoire-chat.webm)
+[L'assistant retient un fait : la ligne Mémorisé, dépliée, permet de l'annuler](../media/help/fr/memory-chat.webm)
 
 Chaque écriture en mémoire laisse une ligne dans la réponse : **Mémorisé**, suivie de **profil utilisateur** ou de **notes projet** et du texte retenu. Selon le cas, la ligne indique aussi **Mémoire mise à jour**, **Retiré de la mémoire** ou **Mémoire réorganisée**.
 
@@ -1423,7 +1429,7 @@ Vous pouvez demander une mémorisation en clair, par exemple « Retiens que l'as
 
 ### Relire et corriger
 
-[Ajouter une entrée à la mémoire avec Éditer, puis Enregistrer](../media/aide/memoire-editer.webm)
+[Ajouter une entrée à la mémoire avec Éditer, puis Enregistrer](../media/help/fr/memory-edit.webm)
 
 Sous chaque entrée, une ligne indique sa date et son origine : **Paramètres** si vous l'avez écrite, ou le titre de la conversation où l'assistant l'a apprise. Ce titre est un lien vers la conversation, tant qu'elle existe.
 
@@ -1455,11 +1461,11 @@ L'assistant relit les deux parties de la mémoire dans toutes les conversations 
 La mémoire est propre à votre compte. L'administrateur peut la couper pour toute l'application : si l'assistant ne retient rien alors que l'interrupteur est activé, demandez à votre administrateur.
 
 ## Les prompts
-<!-- aide: prompts -->
+<!-- help: prompts -->
 
 Un prompt sauvegardé est une demande que vous réutilisez : une consigne de relecture, la trame d'un compte rendu, un modèle de courriel. Vous le gardez sous un titre et vous le réinsérez en quelques touches. Un template va plus loin : il a des champs, que l'application vous demande de remplir. Voir [Les templates](#les-templates).
 
-[Sauvegarder un prompt depuis un message, puis le réinsérer avec /prompt](../media/aide/prompts-sauvegarder.webm)
+[Sauvegarder un prompt depuis un message, puis le réinsérer avec /prompt](../media/help/fr/prompts-save.webm)
 
 ### L'essentiel
 
@@ -1513,11 +1519,11 @@ Dans ce panneau, la corbeille d'un partage le supprime, **Sélectionner** permet
 - `/settings prompts` ouvre la page des prompts depuis le chat.
 
 ## Les templates
-<!-- aide: templates -->
+<!-- help: templates -->
 
 Un template est un prompt réutilisable, avec des champs à remplir. Vous l'appelez par son raccourci, l'application vous demande les valeurs, et le texte complet arrive dans la saisie.
 
-[Insérer un template avec /template et remplir ses champs](../media/aide/prompts-template.webm)
+[Insérer un template avec /template et remplir ses champs](../media/help/fr/prompts-template.webm)
 
 ### L'essentiel
 
@@ -1531,7 +1537,7 @@ Le bouton **+** de la barre de saisie mène aux mêmes templates, sous **Insére
 
 ### Créer un template
 
-[Créer un template : le titre, le texte et une liste de choix](../media/aide/templates-creer.webm)
+[Créer un template : le titre, le texte et une liste de choix](../media/help/fr/templates-create.webm)
 
 1. Ouvrez Paramètres › **Prompts** › **Templates**, puis cliquez sur **Nouveau**. **Nouveau template**, en bas du menu `/template` et du menu **+**, ouvre le même formulaire.
 2. Donnez un **Titre**. Le **Raccourci** en est tiré ; vous pouvez le changer. Il n'accepte que des minuscules, des chiffres, `-` et `_`.
@@ -1600,11 +1606,11 @@ Les options se combinent : `{{notes | textarea:placeholder="Collez vos notes":re
 - **Insérer**, sur la ligne d'un template dans les Paramètres, l'envoie dans la conversation ouverte.
 
 ## Notifications
-<!-- aide: notifications -->
+<!-- help: notifications -->
 
 La cloche, en bas de la barre latérale, vous signale ce qui s'est terminé sans vous : une routine.
 
-[Une routine se termine : le message, la pastille de la cloche, puis la routine ouverte depuis sa notification](../media/aide/notifications.webm)
+[Une routine se termine : le message, la pastille de la cloche, puis la routine ouverte depuis sa notification](../media/help/fr/notifications.webm)
 
 ### L'essentiel
 
@@ -1630,18 +1636,18 @@ La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivai
 ### Pour en tirer le maximum
 
 - Le bouton **Voir** du message d'arrivée mène droit à la source, sans passer par la cloche.
-- Une routine fréquente peut noyer la liste. Dans son onglet **Général**, bloc **Historique**, réglez **Notifications** sur **Échecs seulement** ou **Aucune**, et bornez **Notifications gardées**.
+- Une routine fréquente peut noyer la liste. Dans son onglet **Résultat**, réglez **Notifications** sur **Échecs seulement** ou **Aucune**, et bornez **Notifications gardées**.
 - Pour être prévenu hors de l'application, activez **Notifications système** dans Paramètres › **Chat** › **Conversation**. Votre système affiche alors une notification (fin d'une routine) quand la fenêtre n'est pas au premier plan. Le réglage vaut pour ce navigateur seulement, qui vous demande son accord la première fois. Si l'interrupteur est grisé, votre navigateur ou la connexion ne le permet pas : demandez à votre administrateur.
 - Quand l'onglet de l'application est en arrière-plan, son titre affiche le nombre de notifications non lues entre parenthèses.
 
 # Réglages
 
 ## Paramètres
-<!-- aide: parametres -->
+<!-- help: settings -->
 
 Les Paramètres rassemblent les réglages de votre compte : profil, apparence, comportement du chat, fonctions actives, accès. Ils ne valent que pour vous. La plupart sont enregistrés dès que vous les changez.
 
-[Ouvrir les Paramètres et trouver un réglage par la recherche](../media/aide/parametres-recherche.webm)
+[Ouvrir les Paramètres et trouver un réglage par la recherche](../media/help/fr/settings-search.webm)
 
 ### L'essentiel
 
@@ -1666,14 +1672,14 @@ La recherche ignore les accents et connaît les anciens noms des onglets. Si rie
 
 Le rail range les onglets en quatre groupes ; chaque onglet est détaillé dans la section indiquée.
 
-- **Général** : **Profil** (photo et mot de passe, voir plus bas) ; **Apparence** (voir [Apparence](#apparence)) ; **Chat**, avec trois parties : **Conversation** (**Prompt système**, **Largeur** du fil, **Terminal en direct**, réveil des tâches de fond, **Notifications système**, **Effacer les conversations**), **Affichage** et **Voix** ; **Fonctionnalités**, avec **Modules**, **Images** et **Éditeur**.
-- **Assistant** : **Modèles IA**, **Prompts**, **Skills** et **Mémoire**. Voir [Modèles et fournisseurs](#modèles-et-fournisseurs), [Les prompts](#les-prompts), [Les skills](#les-skills) et [La mémoire](#la-mémoire).
-- **Accès** : **Secrets**, avec **Secrets web**, **Comptes Git** et **Jetons MCP**. Voir [Secrets et comptes Git](#secrets-et-comptes-git).
-- **Avancé**, replié : cliquez dessus pour voir **Compaction** (voir [Le contexte de la conversation](#le-contexte-de-la-conversation)), **Sandbox** (voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code)), **Archives** (voir [Les conversations](#les-conversations)) et **Utilisation**.
+- **Mon compte** : **Profil** (photo et mot de passe, voir plus bas) et **Utilisation**.
+- **Interface** : **Apparence** (voir [Apparence](#apparence)) ; **Langue**, celle des menus, des boutons et des messages, et de cette aide ; **Chat**, avec trois parties : **Conversation** (**Prompt système**, **Largeur** du fil, **Terminal en direct**, réveil des tâches de fond, **Notifications système**, **Effacer les conversations**), **Affichage** et **Voix** ; **Fonctionnalités**, avec **Modules**, **Images** et **Éditeur de code**.
+- **Assistant** : **Modèles IA**, **Prompts**, **Skills**, **Mémoire** et **Compaction**. Voir [Modèles et fournisseurs](#modèles-et-fournisseurs), [Les prompts](#les-prompts), [Les skills](#les-skills), [La mémoire](#la-mémoire) et [Le contexte de la conversation](#le-contexte-de-la-conversation).
+- **Outils et données** : **Sandbox** (voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code)), **Secrets**, avec **Secrets web**, **Comptes Git** et **Jetons MCP** (voir [Secrets et comptes Git](#secrets-et-comptes-git)), et **Archives** (voir [Les conversations](#les-conversations)).
 
-Paramètres › **Fonctionnalités** › **Modules** active ou coupe **MCP** (tous les outils de l'assistant), **Images**, **Sandbox** (le panneau de code) et **Créer des routines** (l'assistant peut enregistrer une routine, toujours en pause, après votre accord). Les parties **Images** et **Éditeur** n'apparaissent que si la fonction est disponible et active.
+Paramètres › **Fonctionnalités** › **Modules** active ou coupe **MCP** (tous les outils de l'assistant), **Images**, **Sandbox** (le panneau de code) et **Créer des routines** (l'assistant peut enregistrer une routine, toujours en pause, après votre accord). Une partie dont la fonction est coupée ou indisponible reste listée avec un cadenas, et dit pourquoi.
 
-Paramètres › **Avancé** › **Utilisation** montre vos jetons, conversations, messages et exécutions de routines sur 1, 7, 30 ou 90 jours. Ces données sont agrégées sur place, jamais transmises à l'extérieur.
+Paramètres › **Mon compte** › **Utilisation** montre vos jetons, conversations, messages et exécutions de routines sur 1, 7, 30 ou 90 jours. Ces données sont agrégées sur place, jamais transmises à l'extérieur.
 
 Les sous-agents n'ont pas d'onglet : ils se règlent dans la page **Agents** du menu **Plus** (voir [Les sous-agents](#les-sous-agents)). Vos serveurs MCP se gèrent dans le [panneau MCP](#les-outils-et-le-panneau-mcp).
 
@@ -1681,7 +1687,7 @@ Les sous-agents n'ont pas d'onglet : ils se règlent dans la page **Agents** du 
 
 #### Changer de photo
 
-[Changer sa photo de profil : choisir l'image, la recadrer, valider](../media/aide/parametres-profil.webm)
+[Changer sa photo de profil : choisir l'image, la recadrer, valider](../media/help/fr/settings-profile.webm)
 
 1. Dans **Profil**, cliquez sur **Photo** et choisissez une image.
 2. La fenêtre **Recadrer la photo de profil** s'ouvre. Glissez l'image pour la déplacer. Zoomez à la molette, au curseur, ou avec `+` et `-`.
@@ -1707,7 +1713,7 @@ Votre administrateur peut imposer une longueur minimale et certains caractères.
 - Le **Prompt système** et les réglages de génération valent pour toutes vos conversations. Ce que règle la partie **Conversation** est décrit avec chaque fonction : [Quand l'assistant agit](#quand-lassistant-agit) pour **Terminal en direct** et le réveil des tâches de fond, [Notifications](#notifications) pour **Notifications système**.
 
 ## Apparence
-<!-- aide: apparence -->
+<!-- help: appearance -->
 
 L'apparence se règle par compte : mode clair ou sombre, habillage, animations, présentation du fil de discussion. Tout change à l'instant, sans recharger la page.
 
@@ -1721,7 +1727,7 @@ Chaque choix est enregistré aussitôt. Le message **Enregistré** propose **Ann
 
 ### Mode clair, sombre ou système
 
-[Passer du mode clair au mode sombre](../media/aide/apparence-sombre.webm)
+[Passer du mode clair au mode sombre](../media/help/fr/appearance-dark.webm)
 
 - **Clair** et **Sombre** fixent le mode.
 - **Système** suit la préférence de votre poste : si celui-ci passe en sombre le soir, l'application le suit.
@@ -1730,7 +1736,7 @@ Le mode s'applique au chat, à la barre latérale et aux fenêtres. L'éditeur d
 
 ### Habillages
 
-[Changer d'habillage : toute l'application suit aussitôt](../media/aide/apparence-skin.webm)
+[Changer d'habillage : toute l'application suit aussitôt](../media/help/fr/appearance-skin.webm)
 
 Un habillage change les couleurs, les polices et parfois la disposition : **Alizé** est clair et très aéré, **Veilleuse** est pensé pour le soir, **Terminal** affiche tout en chasse fixe.
 
@@ -1790,7 +1796,7 @@ L'onglet **Apparence** a deux autres parties.
 - Tapez `/apparence` dans la barre de saisie pour arriver ici depuis le chat.
 
 ## Secrets et comptes Git
-<!-- aide: secrets -->
+<!-- help: secrets -->
 
 Un secret est un identifiant, un mot de passe ou un jeton que vous confiez à l'application pour que l'assistant s'en serve à votre place : se connecter à un site, cloner un dépôt privé. L'assistant ne voit jamais sa valeur. Tout se gère dans [Paramètres](#paramètres) › **Secrets**.
 
@@ -1811,7 +1817,7 @@ Les clés de vos fournisseurs de modèles et de vos serveurs MCP se gèrent aill
 
 ### Ajouter un secret web
 
-[Créer un secret : nom, site, identifiant et valeur](../media/aide/secrets-ajouter.webm)
+[Créer un secret : nom, site, identifiant et valeur](../media/help/fr/secrets-add.webm)
 
 1. Dans **Secrets web**, cliquez sur **Nouveau secret**.
 2. **Nom** : un nom court en minuscules, chiffres, points et tirets, par exemple `intranet-rh`. C'est lui que vous taperez dans le chat.
@@ -1830,7 +1836,7 @@ Deux réglages méritent un regard. **TLS** : **strict** exige un certificat val
 
 ### Attacher un secret à une conversation
 
-[Attacher un secret à la conversation avec /secret](../media/aide/secrets-conversation.webm)
+[Attacher un secret à la conversation avec /secret](../media/help/fr/secrets-chat.webm)
 
 L'assistant n'utilise un secret que dans les conversations où vous l'avez attaché.
 
@@ -1846,7 +1852,7 @@ L'assistant ouvre le site dans son navigateur et se connecte avec le secret, san
 
 ### Comptes Git
 
-[Ajouter un compte Git : URL, portée, jeton](../media/aide/secrets-git.webm)
+[Ajouter un compte Git : URL, portée, jeton](../media/help/fr/secrets-git.webm)
 
 Un compte Git donne accès à vos dépôts sur GitHub, GitLab, Bitbucket, Gitea ou Forgejo, ou sur tout autre serveur Git.
 
@@ -1887,11 +1893,11 @@ Les valeurs sont chiffrées dans un coffre, sur le serveur de l'application. Ell
 L'assistant ne connaît d'un secret attaché que son nom, son type, ses sites et son identifiant. Au moment de la connexion, c'est l'application qui pose la valeur, et seulement vers les sites du secret. Une page piégée ou un document malveillant ne peut donc pas faire dire à l'assistant un mot de passe qu'il n'a pas.
 
 ## Modèles et fournisseurs
-<!-- aide: modeles -->
+<!-- help: models -->
 
 Le modèle est le moteur qui écrit les réponses. Selon votre installation, vous avez le choix entre plusieurs modèles : un rapide pour les questions courantes, un plus puissant pour les tâches difficiles. Le nom du modèle en service est affiché dans la barre de saisie.
 
-[Ouvrir la liste des modèles et en choisir un autre](../media/aide/chat-modele.webm)
+[Ouvrir la liste des modèles et en choisir un autre](../media/help/fr/chat-model.webm)
 
 ### L'essentiel
 
@@ -1915,7 +1921,7 @@ En bas de la liste, **Rafraîchir la liste** relit les modèles disponibles. Qua
 
 ### Régler l'effort de réflexion
 
-[Choisir l'effort de réflexion dans le menu du modèle](../media/aide/chat-effort.webm)
+[Choisir l'effort de réflexion dans le menu du modèle](../media/help/fr/chat-effort.webm)
 
 Un modèle qui réfléchit donne de meilleures réponses aux questions difficiles, mais met plus de temps. Vous réglez le dosage :
 
@@ -1957,7 +1963,7 @@ Ce qu'il faut savoir :
 
 Le panneau **Génération** règle la façon dont le modèle écrit : sa température, la longueur de ses réponses, sa réflexion, le nombre de tours d'outils. Sans réglage de votre part, chaque modèle garde ses propres valeurs.
 
-[Ouvrir les paramètres de génération depuis le menu du modèle et changer la température](../media/aide/generation-reglages.webm)
+[Ouvrir les paramètres de génération depuis le menu du modèle et changer la température](../media/help/fr/generation-settings.webm)
 
 1. Dans la barre de saisie, cliquez sur le nom du modèle.
 2. En bas du menu, cliquez sur **Paramètres de génération…**. Le panneau s'ouvre à droite.
@@ -1968,7 +1974,7 @@ Vos réglages sont enregistrés sur votre compte : ils valent pour toutes vos co
 
 Le panneau contient :
 
-- **Contexte** : une jauge de la place utilisée dans la fenêtre du modèle. **Régler** ouvre le seuil de compaction, dans Paramètres › **Avancé** › **Compaction** (voir [Le contexte de la conversation](#le-contexte-de-la-conversation)).
+- **Contexte** : une jauge de la place utilisée dans la fenêtre du modèle. **Régler** ouvre le seuil de compaction, dans Paramètres › **Assistant** › **Compaction** (voir [Le contexte de la conversation](#le-contexte-de-la-conversation)).
 - **Sortie** : **Température** (plus haut, les réponses sont plus variées) et **Longueur**. **Auto** laisse l'application choisir selon la place disponible ; **Limiter** fixe un maximum en jetons.
 - **Réflexion**, si le modèle sait réfléchir : l'interrupteur **Réflexion**, l'**Effort** et la **Limite de réflexion** (jetons de réflexion au plus à chaque appel au modèle). La réflexion déjà produite repart toujours au modèle avec la conversation, comme les moteurs l'attendent.
 - **Outils** : **Tours d'outils**, le nombre d'appels au modèle dans une même réponse quand il utilise des outils.
@@ -2002,7 +2008,7 @@ La taille de la mémoire de travail se compte en jetons, des morceaux de mots. �
 # Aide
 
 ## Raccourcis clavier
-<!-- aide: raccourcis -->
+<!-- help: shortcuts -->
 
 Toute l'application se pilote au clavier. Cette page réunit les touches utiles, écran par écran. Sur macOS, remplacez `Ctrl` par `Cmd`.
 
@@ -2110,13 +2116,6 @@ Ces touches valent pour tous les menus : **+**, **Plus**, le menu du compte, le 
 
 Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code) et [Le terminal](#le-terminal).
 
-### Dans la console d'administration
-
-| Touche | Effet |
-|---|---|
-| `Ctrl+K` | Rechercher une page, un réglage ou une action |
-| `Ctrl+S` | Enregistrer les modifications de l'écran |
-
 ### Pour en tirer le maximum
 
 - **Survolez un bouton** : son nom s'affiche, avec son raccourci quand il en a un. C'est le moyen le plus rapide d'en apprendre de nouveaux.
@@ -2131,7 +2130,7 @@ Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code) et [Le
 Les navigateurs gardent pour eux beaucoup de combinaisons : `Ctrl+N`, `Ctrl+T`, `Ctrl+W`, `Ctrl+Tab`. Une page web ne peut pas les reprendre. L'application n'utilise donc que des combinaisons qui fonctionnent dans tous les navigateurs, ce qui explique `Ctrl+Maj+O` pour un nouveau chat et la touche `Alt` pour les onglets de l'éditeur.
 
 ## Questions fréquentes
-<!-- aide: faq -->
+<!-- help: faq -->
 
 Les questions qui reviennent le plus, avec une réponse courte et un renvoi vers la section qui détaille. Si quelque chose ne fonctionne pas, voyez plutôt [En cas de problème](#en-cas-de-problème).
 
@@ -2174,7 +2173,7 @@ Après un arrêt pendant la réflexion, il n'y a rien à continuer : cliquez sur
 
 #### Comment savoir ce que je consomme ?
 
-Sous chaque réponse, une ligne indique la durée, la vitesse, les jetons de réflexion et la part relue du cache. Laissez le pointeur dessus pour le détail de l'entrée et de la sortie. Pour une vue d'ensemble sur 1, 7, 30 ou 90 jours, ouvrez Paramètres › **Avancé** › **Utilisation**, ou tapez `/usage`.
+Sous chaque réponse, une ligne indique la durée, la vitesse, les jetons de réflexion et la part relue du cache. Laissez le pointeur dessus pour le détail de l'entrée et de la sortie. Pour une vue d'ensemble sur 1, 7, 30 ou 90 jours, ouvrez Paramètres › **Mon compte** › **Utilisation**, ou tapez `/usage`.
 
 ### Conversations et outils
 
@@ -2208,7 +2207,7 @@ La reconnaissance vocale invente parfois du texte sur du silence ou du bruit de 
 - **Avant de signaler un problème**, ouvrez **Informations** dans le menu du compte : la version affichée aidera votre administrateur.
 
 ## En cas de problème
-<!-- aide: probleme -->
+<!-- help: troubleshooting -->
 
 Ce que l'application affiche quand quelque chose ne va pas, ce que cela signifie et ce que vous pouvez faire. La plupart des incidents se règlent en attendant quelques secondes, en réessayant ou en ouvrant une nouvelle conversation.
 
@@ -2282,7 +2281,7 @@ La liste `@` montre les fichiers de votre sandbox : elle est vide si la sandbox 
 
 #### Une commande échoue avec « connexion refusée », ou l'assistant dit qu'il n'a pas de réseau
 
-Votre sandbox n'a que les accès réseau que son profil autorise. Quand plusieurs profils vous sont proposés, choisissez-en un autre à la ligne **Réseau** de Paramètres › **Avancé** › **Sandbox**. Sinon, demandez à votre administrateur d'ouvrir la destination.
+Votre sandbox n'a que les accès réseau que son profil autorise. Quand plusieurs profils vous sont proposés, choisissez-en un autre à la ligne **Réseau** de Paramètres › **Outils et données** › **Sandbox**. Sinon, demandez à votre administrateur d'ouvrir la destination.
 
 #### L'aperçu d'un serveur affiche une erreur de connexion
 
@@ -2317,104 +2316,3 @@ Pour un problème qui persiste, donnez-lui de quoi retrouver l'incident :
 - la version de l'application, lue dans **Informations** (menu du compte).
 
 Chaque demande laisse une trace côté serveur : avec ces éléments, l'administrateur peut reconstituer précisément ce qui s'est passé.
-
-## Console d'administration
-<!-- aide: admin -->
-
-La console règle l'application pour tous : comptes et droits, modèles et services, sandbox, sauvegardes, journaux. Elle est réservée aux administrateurs. Les modérateurs n'y voient que **Vue d'ensemble** et **Supervision**, sans le journal de sécurité.
-
-### L'essentiel
-
-1. Dans le chat, cliquez sur l'icône bouclier **Administration**, en bas de la barre latérale. La session est partagée : vous êtes déjà connecté.
-2. La console s'ouvre sur **Vue d'ensemble**. Le bloc **À traiter** liste ce qui demande votre attention ; **Ouvrir** mène au réglage concerné.
-3. Choisissez une page dans la barre latérale : six entrées, chacune dépliée en sous-pages.
-4. Modifiez un réglage. Une barre apparaît en bas de page : cliquez sur **Enregistrer**.
-5. **Retour au chat**, en bas de la barre latérale, vous ramène à la conversation.
-
-### Créer un compte
-
-[Créer un compte dans la console : identifiant et mot de passe temporaire](../media/aide/admin-comptes.webm)
-
-1. Ouvrez **Utilisateurs & accès**, page **Comptes**.
-2. Cliquez sur **Créer un compte**.
-3. Dans **Nouvel utilisateur**, saisissez l'**Identifiant** et un **Mot de passe temporaire**. Choisissez le **Rôle** : **Utilisateur**, **Modérateur** ou **Administrateur**.
-4. Cliquez sur **Créer**. Le compte rejoint la liste.
-
-Transmettez le mot de passe temporaire à la personne : elle devra le changer à sa première connexion.
-
-Sur la ligne d'un compte :
-
-- **Modifier** déplie ses réglages. **Compte** : **Rôle**, **Groupes** (avec un filtre) et **État**. **Inférence** : les **Serveurs** autorisés (**Groupes**, **Tous** ou **Liste**), le droit de gérer les **Modèles** (**Groupes**, **Oui** ou **Non**) et le **Résultat** : chaque serveur, ouvert ou non, et ce qui l'ouvre. **Sandbox et machines** : le **Quota** en Mo (0 = illimité), le profil **Réseau**, les **Machines** que l'assistant peut piloter et les **Jetons**. Validez par **Enregistrer**.
-- La clé réinitialise le mot de passe. Le compte devra le changer à sa prochaine connexion.
-- La corbeille supprime le compte, après confirmation. La console demande ensuite s'il faut garder sa sandbox.
-
-Sous les valeurs **Serveurs** et **Modèles**, une ligne dit d'où elles viennent : **via** les groupes qui les ouvrent, **Compte** (la règle propre du compte), **Défaut** (aucune règle : tout est ouvert) ou **Admin**.
-
-Au-dessus de la liste, **Admins** et **Sans groupe** filtrent les comptes, et le champ **Nom ou groupe** cherche. Cochez plusieurs comptes pour les ajouter à un groupe ou les supprimer ensemble.
-
-Dans la page **Groupes**, **Modifier** sur la ligne d'un groupe, ou **Nouveau groupe**, déplie ses réglages : **Nom** et **Description**, les **Serveurs** et **Modèles** de ses membres (**Sans règle**, **Tous**/**Oui** ou **Liste**/**Non**) et ses **Membres**, cochés dans la liste des comptes. La règle propre d'un compte passe d'abord ; sinon ses groupes s'additionnent ; sans règle, tout est ouvert. Validez par **Enregistrer** (ou **Créer**).
-
-### Modifier un réglage et l'enregistrer
-
-[Modifier un réglage de la console, puis l'enregistrer par la barre du bas](../media/aide/admin-enregistrer.webm)
-
-Toutes les pages de réglages fonctionnent de la même façon. Exemple avec la règle de mot de passe :
-
-1. Ouvrez **Utilisateurs & accès**, page **Mots de passe & sessions**.
-2. Saisissez une **Longueur minimale** et cochez les **Caractères obligatoires** voulus.
-3. La barre du bas compte les changements : « 2 modifications ».
-4. Cliquez sur **Enregistrer**. Le message **Modifications enregistrées** confirme.
-
-Ce qu'il faut savoir :
-
-- Un écran, un enregistrement : rien n'est écrit tant que vous n'avez pas enregistré.
-- **Voir** détaille chaque changement, ancienne et nouvelle valeur, et permet d'en **Rétablir** un seul. **Annuler** les abandonne tous.
-- Quitter la page avec des changements en cours ouvre un choix : **Rester**, **Ignorer** ou **Enregistrer**.
-- Si un autre administrateur a modifié la même valeur entre-temps, la console le signale. **Reprendre** garde sa valeur et enregistre vos autres changements.
-- Certains réglages ne sont lus qu'au démarrage. Un bandeau **Redémarrage nécessaire** reste alors sur toutes les pages, avec le nombre de réglages en attente, un lien **Détail** et un bouton **Redémarrer**.
-
-### Les pages de la console
-
-- **Vue d'ensemble** : **À traiter**, l'état des **Services** avec **Tout tester**, les chiffres des **Dernières 24 h** et l'**Installation**.
-- **Supervision** : **Métriques** (widgets au choix, export CSV, collecte Prometheus), **Activité** (onglets **Exécutions** et **Appels d'outils**, avec recherche, tri et filtres des erreurs), **Journaux** (onglet **Technique**, et onglet **Sécurité** pour les administrateurs).
-- **Modèles & services** : **Inférence** (moteurs, connecteurs partagés), **Compression**, **Vision & machines** (annotation, machines cibles), **Voix**, **Images**, **Outils MCP**, **Prompts** (prompts système par catégorie ; un prompt que vous modifiez est marqué « modifié », et **Texte livré** revient au texte livré avec l'application), **Secrets** (ceux de l'instance).
-- **Utilisateurs & accès** : **Comptes**, **Groupes**, **Droits par défaut** (fonctionnalités, fournisseurs ouverts aux comptes), **Mots de passe & sessions**, **SSO OpenID Connect** (fournisseurs d'authentification unique, comptes à rattacher).
-- **Sandbox** : **Limites & politique** (mémoire, processeur, processus, durée d'une commande, arrêt d'inactivité), **Réseau** (profils), **Hôtes d'outils**, **Conteneurs**, **Sous-agents**.
-- **Système** : **Instance** (identité, écran d'accueil, page de connexion), **Apparence** (habillages proposés), **Accès HTTPS**, **Données** (sauvegarde, base de données, restauration), **Journalisation**, **Entretien** (entretien périodique, redémarrage, purge des métriques).
-
-Les dates sont en heure locale ; survolez-les pour l'heure UTC exacte.
-
-### Premiers réglages d'une installation
-
-La **Vue d'ensemble** signale ce qui manque à une installation neuve. Dans l'ordre :
-
-1. **Accès HTTPS** (**Système**) : sans lui, mots de passe et cookies circulent en clair. La bascule vérifie que les ports répondent avant de couper l'accès direct, pour ne pas vous enfermer dehors.
-2. Une règle de mot de passe (**Mots de passe & sessions**) : longueur minimale et caractères obligatoires.
-3. Une sauvegarde (**Système**, page **Données**) : locale, puis vers un serveur distant.
-4. Un moteur (**Modèles & services**, page **Inférence**), puis les comptes et leurs groupes.
-
-### Opérations courantes
-
-- **Sauvegarde et restauration** (**Données**) : archive de la base (avec la mémoire des comptes), des sandboxes et des serveurs MCP ; l'historique des fichiers de l'éditeur (**Historique**) n'est pas sauvegardé ; pendant que le serveur construit l'archive, la fenêtre montre la partie en cours, les fichiers et le volume lu, et **Annuler** l'arrête ; **Sauvegarde distante** vers un autre serveur (SFTP ou rsync) ; restauration **Complète**, ou limitée à la **Base de données**, aux **Sandboxes** ou aux **Serveurs MCP**.
-- **Changer de base de données** (**Données**) : **Simuler** vérifie la base cible et compte ce qui serait copié. **Migrer et basculer** suspend les écritures, copie et vérifie les données, puis redémarre l'application sur la nouvelle base. **Revenir à SQLite** fait le chemin inverse. Si le serveur de base devient injoignable : `./elpis db use sqlite` sur la machine, puis redémarrage.
-- **Habillages** (**Système**, page **Apparence**) : l'interrupteur **Actif** propose un habillage aux comptes, **Définir** choisit celui par défaut. **Importer** ajoute un paquet, qui arrive désactivé. **Créer** part d'un habillage existant, avec un aperçu en direct. **Habillages personnels** autorise ou non les habillages créés par les comptes, avec un **Plafond par compte**.
-- **Sessions** (**Mots de passe & sessions**) : durée de connexion, déconnexion sur inactivité, **Révoquer toutes les sessions** pour déconnecter tout le monde sauf vous.
-- **Journal de sécurité** (**Supervision**, page **Journaux**, onglet **Sécurité**) : connexions, comptes, droits, réglages, sauvegardes, exports. Filtrez par période, catégorie, compte ou résultat ; **Plus ancien** remonte le temps. **Exporter** produit un fichier CSV ou JSONL, 366 jours au plus ; chaque export est lui-même journalisé. **Vérifier l'intégrité** contrôle signatures et continuité sur la période.
-- **Journalisation** (**Système**) : durée de conservation du journal de sécurité (365 jours par défaut), état de la centralisation vers le syslog de l'hôte, **Écrire un événement de test**. **Geler la purge** garde tous les fichiers pendant une enquête : motif obligatoire, confirmation en tapant `GELER`, levée en tapant `LEVER`. La mise en place côté serveur se fait par `sudo ./elpis audit setup`.
-- **Une sandbox sans aucune sortie** (**Sandbox**, page **Réseau**) : **Tout bloquer** coupe le réseau de la sandbox, et le navigateur piloté le suit. Les outils Git de l'assistant passent encore par le relais Git de l'hôte, qui suit la règle **Relais Git** du profil, **Tous** par défaut. Pour que rien ne sorte par le réseau, choisissez **Serveurs choisis** sans lister de serveur : la carte du profil affiche alors **Dépôts Git** refusés. Avec **Sudo** permis (**Limites & politique**), root dans une telle sandbox n'a toujours aucun réseau. Le réseau change à la prochaine utilisation de la sandbox, qui est alors recréée ; la règle Git s'applique tout de suite. Les serveurs MCP distants et les machines de bureau sont pilotés par l'application, hors de la sandbox, et suivent leurs propres réglages.
-- **Ce que l'assistant en sait** (**Sandbox**, page **Réseau**) : à chaque tour, son contexte donne le niveau réseau du profil du compte avec ses domaines et ports permis, et les serveurs Git choisis pour le relais ; les plages d'adresses et les résolveurs DNS d'une liste sont seulement comptés. Avec un fournisseur de modèles externe, ce texte part avec la conversation.
-
-### Pour en tirer le maximum
-
-- `Ctrl+K` ouvre la recherche de la console : pages, réglages et actions. Tapez `sauveg` et validez : **Télécharger une sauvegarde** part sans passer par les menus. Les flèches choisissent, `Entrée` ouvre.
-- `Ctrl+S` enregistre la page en cours.
-- Le champ **Rechercher une page**, en haut de la barre latérale, filtre la navigation. Il trouve aussi une page par le nom d'un de ses réglages.
-- Dans **À traiter**, certaines lignes agissent directement : **Télécharger une sauvegarde**, **Redémarrer**.
-- **Tout tester**, sur la **Vue d'ensemble**, relance la vérification de tous les services d'un coup.
-- Réglez les droits par **Groupes** plutôt que compte par compte : dans un compte, **Groupes** suit les groupes.
-- La lune, en bas de la barre latérale, passe la console en sombre ou en clair sans toucher aux comptes.
-- Après un incident de sécurité, **Révoquer toutes les sessions** oblige chacun à se reconnecter ; la clé d'un compte lui impose en plus un nouveau mot de passe.
-
-### Comment ça marche
-
-La console tourne dans un processus séparé du chat : une faille côté application ne donne pas accès aux fonctions d'administration. Les réglages sont lus par l'application dès l'enregistrement, sauf ceux que le bandeau **Redémarrage nécessaire** signale.

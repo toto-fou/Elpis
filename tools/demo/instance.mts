@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// tools/demo/instance.mts — isolated demo instance: own root under .instance/, ports 38xxx, fake engine, tool host and the demo account's sandbox.
+/** tools/demo/instance.mts — isolated demo instance: own root under .instance/, ports 38xxx, fake engine, tool host and the demo account's sandbox. */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -17,6 +17,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { MODEL } from "./engine.mts";
+import type { Lang } from "./language.mts";
 
 export const REPO = path.resolve(import.meta.dirname, "..", "..");
 export const ROOT = path.join(import.meta.dirname, ".instance");
@@ -79,7 +80,7 @@ export function cleanup(): void {
     }
   })();
   if (uid !== null && uid !== String(ACCOUNT.id))
-    throw new Error(`${name} appartient à une autre instance (user_id=${uid}) : rien supprimé`);
+    throw new Error(`${name} belongs to another instance (user_id=${uid}): nothing deleted`);
   if (uid !== null) docker("rm", "-fv", name);
   const sandboxes = path.join(ROOT, "user_sandboxes");
   // /work files belong to the container user: removed by a throwaway container of the sandbox image.
@@ -188,7 +189,7 @@ async function waitHealthy(url: string, timeout = 60_000): Promise<void> {
     }
     await new Promise((r) => setTimeout(r, 300));
   }
-  throw new Error(`${url} injoignable (journaux : ${path.join(ROOT, "logs")})`);
+  throw new Error(`${url} unreachable (logs: ${path.join(ROOT, "logs")})`);
 }
 
 /** Waits for the core to announce the model: an interface loaded earlier keeps saying it has none. */
@@ -200,7 +201,7 @@ async function modelAnnounced(cookie: string, timeout = 30_000): Promise<void> {
     if (d?.models?.includes(MODEL)) return;
     await new Promise((ok) => setTimeout(ok, 500));
   }
-  throw new Error(`modèle ${MODEL} non annoncé par le core`);
+  throw new Error(`model ${MODEL} not announced by the core`);
 }
 
 export async function login(username: string = ACCOUNT.username): Promise<string> {
@@ -209,7 +210,7 @@ export async function login(username: string = ACCOUNT.username): Promise<string
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ username, password: ACCOUNT.password }),
   });
-  if (!r.ok) throw new Error(`connexion ${username} : ${r.status} ${await r.text()}`);
+  if (!r.ok) throw new Error(`sign-in ${username}: ${r.status} ${await r.text()}`);
   return (r.headers.get("set-cookie") ?? "").split(";")[0]!;
 }
 
@@ -217,9 +218,10 @@ export async function login(username: string = ACCOUNT.username): Promise<string
 async function bootstrapAccount(conversations: readonly Conversation[]): Promise<void> {
   await login("admin");
   const db = new DatabaseSync(path.join(ROOT, "user_db", "app.db"));
-  db
-    .prepare("UPDATE users SET id = ?, username = ? WHERE username = 'admin'")
-    .run(ACCOUNT.id, ACCOUNT.username);
+  db.prepare("UPDATE users SET id = ?, username = ? WHERE username = 'admin'").run(
+    ACCOUNT.id,
+    ACCOUNT.username,
+  );
   const insert = db.prepare(
     "INSERT INTO chats(id, user_id, title, messages_json, updated_at, archived) VALUES (?, ?, ?, ?, ?, 0)",
   );
@@ -262,8 +264,8 @@ export interface Instance {
 }
 
 /** Starts engine, tool host and main on a fresh root prepared per the scene options; everything stops if a start fails. */
-export async function startInstance(scene: string, o: InstanceOptions = {}): Promise<Instance> {
-  prepare(o);
+export async function startInstance(scene: string, lang: Lang, o: InstanceOptions = {}): Promise<Instance> {
+  prepare({ ...o, config: { i18n: { default_language: lang }, ...o.config } });
   const children: ChildProcess[] = [];
   const stopAll = async () => {
     await Promise.all(children.map(stop));
@@ -272,8 +274,8 @@ export async function startInstance(scene: string, o: InstanceOptions = {}): Pro
   try {
     const engine = path.join(import.meta.dirname, "engine.mts");
     const core = path.join(REPO, "apps", "core", "dist", "main.mjs");
-    const engineLog = path.join(ROOT, "logs", "moteur.jsonl");
-    children.push(launch("moteur", [process.execPath, engine, String(PORTS.engine), scene, engineLog]));
+    const engineLog = path.join(ROOT, "logs", "engine.jsonl");
+    children.push(launch("engine", [process.execPath, engine, String(PORTS.engine), scene, lang, engineLog]));
     await waitHealthy(`http://127.0.0.1:${PORTS.engine}/health`, 15_000);
     const bootstrap = launch("main", [process.execPath, "--enable-source-maps", core], serviceEnv("main"));
     children.push(bootstrap);
@@ -294,7 +296,7 @@ export async function startInstance(scene: string, o: InstanceOptions = {}): Pro
       headers: { "content-type": "application/json", cookie },
       body: JSON.stringify({ memory_enabled: true, chat_workflow: "timeline" }),
     });
-    if (!r.ok) throw new Error(`réglages : ${r.status} ${await r.text()}`);
+    if (!r.ok) throw new Error(`settings: ${r.status} ${await r.text()}`);
     await modelAnnounced(cookie);
   } catch (e) {
     await stopAll();

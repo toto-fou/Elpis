@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// tools/demo/scenes/projet.mts — projet d'exemple de la sandbox (search-service) et son historique Git : la régression de jeudi que l'agent corrige.
+/** tools/demo/scenes/project.mts — sample project of the sandbox (search-service) and its Git history: Thursday's regression, that the agent fixes. */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -18,7 +18,7 @@ def tokenize(text: str) -> list[str]:
     return WORD.findall(normalize(text))
 `;
 
-const INDEX_LUNDI = `from collections import Counter, defaultdict
+const INDEX_MONDAY = `from collections import Counter, defaultdict
 
 from .tokenizer import tokenize
 
@@ -43,21 +43,21 @@ class Index:
         return [doc_id for doc_id, _ in hits.most_common(limit)]
 `;
 
-// Jeudi : « prendre en compte les documents ajoutés » en reconstruisant l'index à chaque requête.
-export const INDEX_JEUDI_AVANT = `    def __init__(self, docs: dict[str, str]):
+// Thursday: “pick up the documents added” by building the index again on every query.
+export const THURSDAY_INIT = `    def __init__(self, docs: dict[str, str]):
         self.docs = dict(docs)
 
     def add(self, doc_id: str, text: str) -> None:
         self.docs[doc_id] = text
 `;
-export const INDEX_JEUDI_APRES_RECHERCHE = `        hits: Counter[str] = Counter()
+export const THURSDAY_SEARCH = `        hits: Counter[str] = Counter()
         postings = self._build()
         for term in tokenize(query):
             for doc_id in postings.get(term, ()):
 `;
 
-// Correctif attendu de l'agent : index construit une fois, mis à jour par add().
-export const CORRECTIF_INIT = `    def __init__(self, docs: dict[str, str]):
+// Fix expected from the agent: index built once, updated by add().
+export const FIXED_INIT = `    def __init__(self, docs: dict[str, str]):
         self.docs = dict(docs)
         self.postings = self._build()
 
@@ -66,26 +66,26 @@ export const CORRECTIF_INIT = `    def __init__(self, docs: dict[str, str]):
         for term in tokenize(text):
             self.postings[term].add(doc_id)
 `;
-export const CORRECTIF_RECHERCHE = `        hits: Counter[str] = Counter()
+export const FIXED_SEARCH = `        hits: Counter[str] = Counter()
         for term in tokenize(query):
             for doc_id in self.postings.get(term, ()):
 `;
 
-const INDEX_JEUDI = INDEX_LUNDI.replace(
+const INDEX_THURSDAY = INDEX_MONDAY.replace(
   `    def __init__(self, docs: dict[str, str]):
         self.docs = dict(docs)
         self.postings = self._build()
 `,
-  INDEX_JEUDI_AVANT,
+  THURSDAY_INIT,
 ).replace(
   `        hits: Counter[str] = Counter()
         for term in tokenize(query):
             for doc_id in self.postings.get(term, ()):
 `,
-  INDEX_JEUDI_APRES_RECHERCHE,
+  THURSDAY_SEARCH,
 );
 
-const TESTS_LUNDI = `import time
+const TESTS_MONDAY = `import time
 
 from search_service.index import Index
 
@@ -105,7 +105,7 @@ def test_search_stays_fast():
     assert time.perf_counter() - start < 0.25
 `;
 
-const TESTS_JEUDI = `import time
+const TESTS_THURSDAY = `import time
 
 from search_service.index import Index
 
@@ -140,52 +140,52 @@ python3 -m pytest -q
 \`\`\`
 `;
 
-/** Un commit daté de la semaine de démo (auteur fictif). */
+/** A commit dated in the demo week (made-up author). */
 function commit(
-  dossier: string,
-  fichiers: Record<string, string>,
+  folder: string,
+  files: Record<string, string>,
   message: string,
   date: string,
-  auteur: string,
+  author: string,
 ): void {
-  for (const [f, contenu] of Object.entries(fichiers)) {
-    mkdirSync(path.dirname(path.join(dossier, f)), { recursive: true });
-    writeFileSync(path.join(dossier, f), contenu);
+  for (const [f, content] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(folder, f)), { recursive: true });
+    writeFileSync(path.join(folder, f), content);
   }
   const env = {
     ...process.env,
     GIT_AUTHOR_DATE: date,
     GIT_COMMITTER_DATE: date,
-    GIT_AUTHOR_NAME: auteur,
-    GIT_COMMITTER_NAME: auteur,
-    GIT_AUTHOR_EMAIL: `${auteur.toLowerCase()}@example.com`,
-    GIT_COMMITTER_EMAIL: `${auteur.toLowerCase()}@example.com`,
+    GIT_AUTHOR_NAME: author,
+    GIT_COMMITTER_NAME: author,
+    GIT_AUTHOR_EMAIL: `${author.toLowerCase()}@example.com`,
+    GIT_COMMITTER_EMAIL: `${author.toLowerCase()}@example.com`,
   };
-  execFileSync("git", ["-C", dossier, "add", "-A"], { env });
-  execFileSync("git", ["-C", dossier, "commit", "-q", "-m", message], { env });
+  execFileSync("git", ["-C", folder, "add", "-A"], { env });
+  execFileSync("git", ["-C", folder, "commit", "-q", "-m", message], { env });
 }
 
-/** Écrit search-service sous `work` : lundi l'index, mardi la doc, jeudi la régression (index reconstruit à chaque requête). */
+/** Writes search-service under `work`: the index on Monday, the doc on Tuesday, the regression on Thursday (index built again on every query). */
 export function seed(work: string): void {
-  const dossier = path.join(work, "search-service");
-  mkdirSync(dossier, { recursive: true });
-  execFileSync("git", ["init", "-q", "-b", "main", dossier]);
+  const folder = path.join(work, "search-service");
+  mkdirSync(folder, { recursive: true });
+  execFileSync("git", ["init", "-q", "-b", "main", folder]);
   commit(
-    dossier,
+    folder,
     {
       "search_service/__init__.py": "",
       "search_service/tokenizer.py": TOKENIZER,
-      "search_service/index.py": INDEX_LUNDI,
-      "tests/test_index.py": TESTS_LUNDI,
+      "search_service/index.py": INDEX_MONDAY,
+      "tests/test_index.py": TESTS_MONDAY,
     },
     "Add inverted index for /api/search",
     "2026-10-19T09:12:00Z",
     "Sam",
   );
-  commit(dossier, { "README.md": README }, "Document how to run the tests", "2026-10-20T14:40:00Z", "Priya");
+  commit(folder, { "README.md": README }, "Document how to run the tests", "2026-10-20T14:40:00Z", "Priya");
   commit(
-    dossier,
-    { "search_service/index.py": INDEX_JEUDI, "tests/test_index.py": TESTS_JEUDI },
+    folder,
+    { "search_service/index.py": INDEX_THURSDAY, "tests/test_index.py": TESTS_THURSDAY },
     "Pick up documents added after startup",
     "2026-10-22T08:57:00Z",
     "Jordan",

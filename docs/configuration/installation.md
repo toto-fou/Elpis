@@ -86,7 +86,6 @@ settings (back to the Database page), switching to SQLite, or aborting.
 | Sandbox image (`--sandbox build\|pull\|none`, `--pull IMAGE`) | build | `docker build` of `deploy/docker/sandbox/`, or `docker pull` + tag |
 | Database (`--db sqlite\|postgres-local\|external`) | sqlite (first time; unchanged afterwards) | see [Database](#database) |
 | Data folder (`--data-dir DIR`) | `/var/lib/elpis` under systemd units, otherwise the code folder | see [Data folder](#data-folder); to move it later: [Moving the data](#moving-data) |
-| LibreOffice (`--with-office`, `--no-office`) | yes if already installed | docx/xlsx/pptx previews (LibreOffice nogui + bubblewrap, installed with apt) |
 | Caddy (`--with-caddy`, `--no-caddy`) | no | HTTPS front end (`caddy` package installed with apt, then configured by install.sh; see [HTTPS](https.md#https-caddy-front-end)) |
 | Configuration (`--configure`, `--no-configure`) | yes (first time) | `./elpis configure` |
 | Mode (`--standard`) | asked first (Standard installation, or Trial in this folder) | Standard: Elpis starts with the machine (systemd services, one account per service), clone moved to `/opt/elpis` when those accounts cannot reach it |
@@ -100,7 +99,7 @@ ELPIS_CFG_ADMIN_PASSWORD='…' ./install.sh --yes --with-caddy --standard -- \
     --llm-url http://gpu.example.lan:8080 --https local
 ```
 
-Python dependencies: `requirements.txt` (Office engine, configuration and installer, ruff),
+Python dependencies: `requirements.txt` (ruff, for the editor's lint),
 `requirements-dev.txt` (tests). Offline: `./install.sh --offline <dir>`
 with the package produced by `make_release.sh` (see
 [operations.md](../operations/offline-install.md#installing-an-offline-server)).

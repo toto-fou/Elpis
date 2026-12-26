@@ -561,7 +561,7 @@ export function visionLimit(): number {
   return paidPrefix() ? VISION_SEUIL_CLAUDE : VISION_SEUIL;
 }
 
-/** Copy where, beyond `seuil` images, only the last `keep` stay and the older ones become a short text. Cleared by fixed steps: a longer replayed history keeps the same prefix. */
+/** Copy where, beyond `seuil` images, only the last `keep` stay, and those the model has not seen yet; the others become a short text. Cleared by fixed steps: a longer replayed history keeps the same prefix. */
 export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep): unknown[] {
   const limit = Math.max(0, keep, seuil);
   const kept0 = Math.max(0, keep);
@@ -572,7 +572,9 @@ export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep
   let excess = Math.floor((total - kept0) / step) * step;
   const imgIdx = [...counts.keys()].filter((i) => counts[i]! > 0);
   const toStrip = new Set<number>();
-  for (const i of imgIdx.slice(0, imgIdx.length - kept0)) {
+  const answered = messages.findLastIndex((m) => estDict(m) && m["role"] === "assistant");
+  const unseen = answered < 0 || keep <= 0 ? 0 : imgIdx.filter((i) => i > answered).length;
+  for (const i of imgIdx.slice(0, Math.max(0, imgIdx.length - Math.max(kept0, unseen)))) {
     if (excess <= 0) break;
     toStrip.add(i);
     excess -= counts[i]!;

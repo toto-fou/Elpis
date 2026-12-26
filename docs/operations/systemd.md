@@ -16,10 +16,9 @@ score of a unit (every unit stays under 5, "OK"). Per service:
 - main and admin: no new namespaces either; they write only their state folders (`user_db/`,
   logs, system prompts, skills, skins), and
   the console the folder of `config.json` (below): the code of the installation stays read-only.
-- toolhost: bubblewrap (Office previews) needs namespaces and
-  a fresh `/proc`, hence no `RestrictNamespaces=`, `ProtectKernelTunables=`,
-  `ProtectKernelLogs=`, `ProtectHostname=` (it covers part of `/proc/sys`),
-  `RestrictSUIDSGID=` (its filter refuses a call bubblewrap makes) nor `PrivateUsers=`; its umask is `0027` (below).
+- toolhost: no `RestrictNamespaces=`, `ProtectKernelTunables=`,
+  `ProtectKernelLogs=`, `ProtectHostname=`, `RestrictSUIDSGID=` nor `PrivateUsers=`,
+  not tried yet with this service; its umask is `0027` (below).
 
 `ProtectHome=` is `yes`, or `read-only` when the installation, a data folder, the
 services' account or the Playwright browsers sit under `/home`, `/root` or `/run/user`.

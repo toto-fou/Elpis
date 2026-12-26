@@ -41,7 +41,7 @@
 #       où le navigateur tourne)
 #    5. image sandbox Docker : docker build (ou --pull / --offline)
 #    6. facultatif : configuration de Caddy (HTTPS ; son paquet vient de
-#       l'étape 1) ; LibreOffice et bubblewrap vérifiés
+#       l'étape 1)
 #    7. configuration (réponses de l'assistant), puis service ou démarrage
 #
 #  Usage :
@@ -56,7 +56,6 @@
 #                                     l'installation pourrait aller au bout
 #
 #  Composants (pré-remplissent l'assistant, ou répondent sans lui) :
-#    --with-office | --no-office      LibreOffice (aperçus Word/Excel/PowerPoint)
 #    --with-caddy  | --no-caddy       frontal HTTPS Caddy
 #    --caddy-cert FILE --caddy-key FILE
 #                                     certificat de votre PKI (fullchain) pour le frontal
@@ -128,13 +127,13 @@ PYBIN="${PYTHON_BIN:-python3}"
 
 # ── Options ──────────────────────────────────────────────────────────────────
 # Vide = pas encore décidé (question posée en mode interactif).
-WITH_OFFICE=""; WITH_CADDY=""; WITH_BROWSER=""; CADDY_CERT=""; CADDY_KEY=""
+WITH_CADDY=""; WITH_BROWSER=""; CADDY_CERT=""; CADDY_KEY=""
 SANDBOX_MODE=""; DB_MODE=""; DO_SYSTEM=1; DO_APT=1; OFFLINE_DIR=""; PULL_REF="${ELPIS_SANDBOX_PULL_REF:-}"
 ASSUME_YES=0; DRY_RUN=0; DO_CONFIGURE=""; AFTER=""; PLAIN=0   # AFTER : service | start | none
 DATA_DIR="$ROOT"; NEW_DATA_DIR=""; CONFIGURE_ARGS=(); ARGS_INSTALL=("$@"); MODE_INSTALL=""; DEPLACE=0; HORS_STANDARD=0   # MODE_INSTALL : standard | essai ; DEPLACE : relancé après le déplacement
 while [ $# -gt 0 ]; do
     case "$1" in
-        --with-office)  WITH_OFFICE=1 ;;  --no-office)  WITH_OFFICE=0 ;;
+        --with-office|--no-office) echo "$1 : sans effet, les aperçus Office ne demandent plus LibreOffice." >&2 ;;  # accepted until 0.6.0
         --with-caddy)   WITH_CADDY=1 ;;   --no-caddy)   WITH_CADDY=0 ;;
         --caddy-cert|--caddy-key)
                         [ $# -ge 2 ] && [ -n "$2" ] || { echo "$1 attend un fichier." >&2; exit 2; }
@@ -508,60 +507,10 @@ fi
 # Option d'install.sh qui retire le composant d'un groupe de deploy/prerequis-apt.txt.
 option_sans() {
     case "$1" in
-        sandbox) echo "--sandbox none" ;; apercus-office) echo "--no-office" ;;
+        sandbox) echo "--sandbox none" ;;
         https) echo "--no-caddy" ;; postgresql-local) echo "--db sqlite" ;;
         construction-hote) echo "--offline <paquet de cette version>" ;;
     esac
-}
-
-# Groupes dont les noms valent sur ce système : tous sur Debian 12/13 et Ubuntu 24.04, le socle seul ailleurs.
-apt_groupes() {
-    local g
-    for g in "$@"; do { [ "$g" = socle ] || prerequis_os_connu; } && echo "$g"; done
-}
-
-# apt-get sans question, sous sudo s'il le faut ; le verrou de dpkg (mises à jour automatiques du premier démarrage) est attendu 5 min.
-apt_get() {
-    $SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get -y -q -o DPkg::Lock::Timeout=300 \
-        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
-}
-
-# apt-get update, réessayé 5 min tant que les listes sont verrouillées (DPkg::Lock::Timeout n'y vaut pas : mises à jour automatiques du premier démarrage).
-apt_mettre_a_jour() {
-    local essai sortie rc
-    for essai in $(seq 30); do
-        sortie="$(apt_get update 2>&1)"; rc=$?
-        printf '%s\n' "$sortie"
-        [ "$rc" -eq 0 ] && return 0
-        case "$sortie" in *"/var/lib/apt/lists/lock"*) ;; *) return "$rc" ;; esac
-        [ "$essai" -eq 1 ] && info "Listes apt verrouillées (mise à jour automatique en cours ?) : attente, 5 min au plus…"
-        sleep 10
-    done
-    return 1
-}
-
-# Installe les lignes données : apt-get update la première fois, puis la première alternative que proposent les dépôts.
-APT_A_JOUR=0; APT_MAJ_KO=0; APT_INTROUVABLES=()
-apt_installer() {
-    local choix=() paquets=() c
-    if [ "$APT_A_JOUR" -eq 0 ]; then
-        info "apt-get update…"
-        if ! apt_mettre_a_jour; then
-            APT_MAJ_KO=1
-            warn "apt-get update a échoué : listes de paquets déjà présentes utilisées."
-        fi
-        APT_A_JOUR=1
-    fi
-    mapfile -t choix < <(prerequis_choix "$@")
-    for c in "${choix[@]}"; do
-        case "$c" in
-            "!"*) APT_INTROUVABLES+=("$(prerequis_libelle "${c#!}")") ;;
-            *) case " ${paquets[*]} " in *" $c "*) ;; *) paquets+=("$c") ;; esac ;;
-        esac
-    done
-    [ "${#paquets[@]}" -gt 0 ] || return 1
-    info "apt-get install ${paquets[*]}"
-    apt_get install --no-install-recommends "${paquets[@]}"
 }
 
 # Paquets apt absents des groupes donnés, en une ligne : « aucun », ou leur nombre et leurs noms.
@@ -590,7 +539,7 @@ apt_dry_run() {
         warn "Absents des listes apt actuelles : ${absents[*]} (apt-get update les rafraîchira ; sinon l'installation s'arrêtera)."
     fi
     for l in "${groupes[@]}"; do
-        [ "$l" != socle ] && [ -n "$(prerequis_manquants "$l")" ] && DRY_SANS+=("$(option_sans "$l")")
+        [ -n "$(option_sans "$l")" ] && [ -n "$(prerequis_manquants "$l")" ] && DRY_SANS+=("$(option_sans "$l")")
     done
     [ "$AS_ROOT" -eq 1 ] || DRY_SUDO_REQUIS+=("paquets apt")
     DRY_RESEAU+=("dépôts apt (ou miroir du LAN)")
@@ -603,11 +552,14 @@ installer_prerequis() {
         note_warn "dpkg-query absent : prérequis système ni vérifiés ni installés (deploy/prerequis-apt.txt)."
         return 0
     fi
-    local manquants=() groupes=() autres=() sans=() l raison=""
+    local manquants=() groupes=() autres=() requis=() sans=() l raison=""
     mapfile -t groupes < <(apt_groupes "$@")
     for l in "$@"; do [ "$l" = socle ] || prerequis_os_connu || autres+=("$l"); done
     [ "${#autres[@]}" -eq 0 ] \
         || note_warn "Noms de paquets de Debian 12/13 et Ubuntu 24.04 : sur $OS_NAME, seul le socle est installé ; installez l'équivalent des groupes ${autres[*]} (deploy/prerequis-apt.txt)."
+    if [[ " $* " == *" polices "* ]] && [ -n "$OFFLINE_DIR" ] && [ "$DRY_RUN" -eq 0 ] && [ "$DO_APT" -eq 1 ] && [ "$ADMIN_OK" -eq 1 ] && [ -n "$(prerequis_manquants polices)" ]; then
+        apt_from_package "$OFFLINE_DIR" || warn "Polices du paquet hors ligne non installées (voir ci-dessus)."
+    fi
     mapfile -t manquants < <(prerequis_manquants "${groupes[@]}")
     if [ "${#manquants[@]}" -eq 0 ]; then
         if [ "$DRY_RUN" -eq 1 ]; then etape "paquets apt (groupes ${groupes[*]}) : tous présents, rien à installer"
@@ -632,9 +584,14 @@ installer_prerequis() {
         raison="apt-get"
     fi
     for l in "${groupes[@]}"; do
-        [ "$l" != socle ] && [ -n "$(prerequis_manquants "$l")" ] && sans+=("$(option_sans "$l")")
+        [ -n "$(option_sans "$l")" ] && [ -n "$(prerequis_manquants "$l")" ] && sans+=("$(option_sans "$l")")
+        [ "$l" = polices ] || requis+=("$l")
     done
     [ "$DRY_RUN" -eq 0 ] || etape "paquets apt (groupes ${groupes[*]}) : ${#manquants[@]} manquant(s), NON installés ($raison)"
+    if [ -z "$(prerequis_manquants ${requis[@]+"${requis[@]}"})" ]; then
+        note_warn "Polices absentes ($raison) : aperçus et PDF Office indisponibles jusqu'à : $(prerequis_commande "${manquants[@]}")"
+        return 0
+    fi
     warn "Paquets système manquants (deploy/prerequis-apt.txt, groupes : ${groupes[*]}) :"
     for l in "${manquants[@]}"; do printf '    %s\n' "$(prerequis_libelle "$l")" >&2; done
     if [ "$raison" = apt-get ]; then
@@ -649,6 +606,7 @@ installer_prerequis() {
     fi
     printf '    %s\n' "$(prerequis_commande "${manquants[@]}")" >&2
     [ "${#sans[@]}" -eq 0 ] || warn "ou relancez sans le composant concerné : ${sans[*]}"
+    warn "ou avec --skip-system, s'ils sont installés autrement."
     if [ "$DRY_RUN" -eq 1 ]; then bloquer "Prérequis système manquants ($raison) : rien ne serait installé."; return 0; fi
     if [ "$raison" = apt-get ]; then die "Prérequis système manquants : apt-get a échoué."; fi
     die "Prérequis système manquants ($raison) : rien n'a été installé."
@@ -795,10 +753,10 @@ ANSWERS_PATH=""
 ensure_python3() { have python3; }
 preset_json() {
     python3 -c 'import json, sys
-keys = ["with_office", "with_caddy", "with_browser",
+keys = ["with_caddy", "with_browser",
         "sandbox", "pull_ref", "db_mode", "after"]
 print(json.dumps({k: v for k, v in zip(keys, sys.argv[1:]) if v}))' \
-        "$WITH_OFFICE" "$WITH_CADDY" "$WITH_BROWSER" \
+        "$WITH_CADDY" "$WITH_BROWSER" \
         "$SANDBOX_MODE" "$PULL_REF" "$DB_MODE" "$AFTER"
 }
 # Paquets apt absents par groupe, en JSON, pour le résumé de l'assistant (vide avec --skip-system).
@@ -888,7 +846,6 @@ if [ "$TUI" -eq 0 ]; then
                 "external:serveur PostgreSQL existant (questions ensuite)")"
         fi
     fi
-    [ -n "$WITH_OFFICE" ] || WITH_OFFICE="$(ask_yn "LibreOffice (aperçus Word, Excel, PowerPoint dans l'éditeur, ~400 Mo) ?" "$(have soffice && echo 1 || echo 0)")"
     if [ "$ADMIN_OK" -eq 1 ]; then
         [ -n "$WITH_CADDY" ]  || WITH_CADDY="$(ask_yn "Caddy (HTTPS devant l'application) ?" 0)"
     else
@@ -917,9 +874,8 @@ if [ "$AFTER" = service ] && [ "$ADMIN_OK" -eq 1 ] && ! data_elsewhere && [ ! -e
     NEW_DATA_DIR=/var/lib/elpis; set_data_dir --dry-run
 fi
 # Groupes de deploy/prerequis-apt.txt qu'exigent les composants choisis.
-GROUPES_APT=(socle)
+GROUPES_APT=(socle polices)
 [ "$SANDBOX_MODE" != none ] && GROUPES_APT+=(sandbox)
-[ "$WITH_OFFICE" -eq 1 ] && GROUPES_APT+=(apercus-office)
 [ "${#CADDY_ARGS[@]}" -eq 0 ] || [ "$WITH_CADDY" -eq 1 ] || die "Le certificat Caddy demandé ne peut pas être posé ici (droits administrateur requis)."
 [ "$WITH_CADDY" -eq 1 ] && GROUPES_APT+=(https)
 [ "$DB_MODE" = postgres-local ] && GROUPES_APT+=(postgresql-local)
@@ -952,7 +908,6 @@ cat <<EOF
     navigateur        : $(yn "$WITH_BROWSER")
     sandbox           : $SANDBOX_MODE${PULL_REF:+ ($PULL_REF)}
     base de données   : $([ "$DB_MODE" = keep ] && echo "inchangée" || echo "$DB_MODE")
-    LibreOffice       : $(yn "$WITH_OFFICE")
     Caddy (HTTPS)     : $(yn "$WITH_CADDY")
     configuration     : $([ "$TUI" -eq 1 ] && echo "réponses de l'assistant" || yn "$DO_CONFIGURE")
     démarrage         : $AFTER
@@ -1007,7 +962,6 @@ plan_dry_run() {
     etape "Node.js $NODE_VERSION : $v"
     etape "bundles du core, de l'hôte d'outils et de l'interface ($src) : $([ -f "$ROOT/apps/core/dist/main.mjs" ] && echo "gardés s'ils correspondent aux sources, sinon reconstruits" || echo "construits") $([ -z "$OFFLINE_DIR" ] && echo "(npm ci, npm run build, npm de l'archive retiré ensuite)")"
     if [ -n "$OFFLINE_DIR" ]; then dry_paquet_hors_ligne; else DRY_RESEAU+=("registre npm"); fi
-    etape "bubblewrap : sondé ; sans lui, aperçus Office indisponibles$([ "$AS_ROOT" -eq 1 ] || echo " (profil AppArmor posé par sudo s'il est bloqué)")"
     [ "$DATA_DIR" = "$ROOT" ] || etape "dossier des données : $DATA_DIR"
     case "$DB_MODE" in
         keep) etape "base de données : gardée (config.json inchangé, user_db/ en place)" ;;
@@ -1032,7 +986,6 @@ plan_dry_run() {
             esac
         fi
     fi
-    [ "$WITH_OFFICE" -eq 1 ] && etape "LibreOffice : vérifié (aperçus Office)"
     if [ "$WITH_CADDY" -eq 1 ]; then
         etape "Caddy : frontal HTTPS configuré (deploy/caddy/install_caddy.sh, sudo)"
         [ "$AS_ROOT" -eq 1 ] || DRY_SUDO_REQUIS+=("Caddy")
@@ -1095,10 +1048,9 @@ suivi_debut() {
 # Plan des étapes selon les choix (annoncé de nouveau après une question qui peut les changer).
 suivi_plan() {
     local plan t
-    plan=("Paquets système" "Python" "Node.js" "Core et hôte d'outils" "Interface" "Isolation (bubblewrap)" "Base de données")
+    plan=("Paquets système" "Python" "Node.js" "Core et hôte d'outils" "Interface" "Base de données")
     [ "$WITH_BROWSER" -eq 1 ] && plan+=("Navigateur")
     case "$SANDBOX_MODE" in build|pull) plan+=("Image de la sandbox") ;; esac
-    [ "$WITH_OFFICE" -eq 1 ] && plan+=("LibreOffice")
     [ "$WITH_CADDY" -eq 1 ] && plan+=("Caddy (HTTPS)")
     plan+=("Configuration")
     [ "$AFTER" = none ] || plan+=("Démarrage")
@@ -1306,20 +1258,17 @@ setup_database() {
 # =============================================================================
 # Navigateur monté dans les sandboxes (ses bibliothèques sont dans l'image) : hors ligne depuis le paquet, en ligne avec le npm de l'archive officielle, le temps de l'installation.
 install_browser() {
-    local bs="$ROOT/services/browser" chemin="$ROOT/node/bin:$PATH"
+    local o=()
     [ -x "$ROOT/node/bin/node" ] || { note_warn "Node.js du core absent (node/) : service navigateur non installé."; return 0; }
     if [ -n "$OFFLINE_DIR" ]; then
         [ -d "$OFFLINE_DIR/browser" ] || { note_warn "$OFFLINE_DIR/browser absent : navigateur non installé."; return 0; }
-        rm -rf "$bs/offline" && cp -a "$OFFLINE_DIR/browser" "$bs/offline"
-        [ "$AS_ROOT" -eq 1 ] && chown -R "$APP_USER": "$bs/offline"
-        ( cd "$bs" && as_app env PATH="$chemin" ./install_offline.sh ) || note_warn "Installation hors-ligne du navigateur incomplète."
-        return 0
+        o=(--offline "$OFFLINE_DIR")
     fi
-    as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-modules \
-        || { note_warn "npm ci a échoué (réseau ?) : navigateur indisponible."; return 0; }
-    as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur \
-        || { note_warn "Bundle du service navigateur non construit : navigateur indisponible."; return 0; }
-    if as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-shell; then ok "Service navigateur prêt."; else note_warn "Installation de Chromium incomplète (réseau ?)."; fi
+    as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-modules "${o[@]}" \
+        || { note_warn "Modules du navigateur non installés (voir ci-dessus) : navigateur indisponible."; return 0; }
+    as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur "${o[@]}" \
+        || { note_warn "Bundle du service navigateur non installé : navigateur indisponible."; return 0; }
+    if as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-shell "${o[@]}"; then ok "Service navigateur prêt."; else note_warn "Installation de Chromium incomplète (voir ci-dessus)."; fi
 }
 
 # old_docker DOCKER… : Docker older than 26 isolates the sandboxes from each other less (Debian 12): accepted, reported.
@@ -1378,56 +1327,18 @@ install_caddy() {
     fi
 }
 
-# Les aperçus Office tournent dans une prison bubblewrap ; la sonde est
-# celle de l'application (@elpis/sandbox,
-# par le core construit juste avant), comme ./elpis doctor. Ubuntu ≥ 23.10
-# réserve les user namespaces aux programmes qui ont un profil AppArmor : avec
-# les droits système, on en pose un pour bwrap, seulement s'il est bloqué
-# (compromis : docs/configuration/production-mode.md).
-bwrap_ok() {
-    local node="${ELPIS_NODE:-$ROOT/node/bin/node}"
-    [ -x "$node" ] || node="$(command -v node || echo node)"
-    as_app env ELPIS_RACINE="$ROOT" "$node" "$ROOT/apps/core/dist/exploitation.mjs" bwrap >/dev/null 2>&1
-}
-
-ensure_bwrap() {
-    if ! have bwrap; then
-        note_warn "bubblewrap absent : aperçus Office indisponibles tant qu'il manque (apt install bubblewrap, puis ./elpis doctor)."
-        return 0
-    fi
-    if bwrap_ok; then ok "bubblewrap utilisable (aperçus Office)."; return 0; fi
-    if [ "$DO_SYSTEM" -eq 1 ] && [ "$ADMIN_OK" -eq 1 ] && have apparmor_parser \
-            && [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
-        printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' '' \
-            'profile elpis-bwrap /usr/bin/bwrap flags=(unconfined) {' '  userns,' \
-            '  include if exists <local/elpis-bwrap>' '}' \
-            | $SUDO tee /etc/apparmor.d/elpis-bwrap >/dev/null \
-            && $SUDO apparmor_parser -r /etc/apparmor.d/elpis-bwrap \
-            && bwrap_ok && { ok "bubblewrap autorisé (profil AppArmor elpis-bwrap)."; return 0; }
-    fi
-    note_warn "bubblewrap bloqué (user namespaces) : aperçus Office indisponibles tant qu'il est bloqué (./elpis doctor)."
-}
-
-check_office() {
-    if have soffice && have bwrap; then ok "LibreOffice + bubblewrap présents (aperçus Office)."
-    else note_warn "LibreOffice/bubblewrap absents : aperçus Office indisponibles."; fi
-}
-
 # =============================================================================
 # Sans sandbox, ni service docker ni groupe docker (équivalent root) : rien à configurer.
 [ "$DO_SYSTEM" -eq 1 ] && [ "$ADMIN_OK" -eq 1 ] && [ "$SANDBOX_MODE" != none ] && configurer_docker
 suivi_etape "Python"
 install_python
 install_core
-suivi_etape "Isolation (bubblewrap)"
-ensure_bwrap
 suivi_etape "Base de données"
 setup_database
 [ "$WITH_BROWSER" -eq 1 ] && { suivi_etape "Navigateur"; install_browser; }
 case "$SANDBOX_MODE" in
     build|pull) suivi_etape "Image de la sandbox"; install_sandbox_image ;;
 esac
-[ "$WITH_OFFICE" -eq 1 ] && { suivi_etape "LibreOffice"; check_office; }
 [ "$WITH_CADDY" -eq 1 ] && { suivi_etape "Caddy (HTTPS)"; install_caddy; }
 # Sous des unités à un compte par service, ces dossiers sont aux services (sudo ./elpis service install les pose) : rien n'y est créé ni changé ici.
 if ! unites_separees; then

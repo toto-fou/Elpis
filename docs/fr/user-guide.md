@@ -873,7 +873,7 @@ Activer une catégorie donne à l'assistant tous ses outils.
 | **Navigateur** | Piloter un navigateur : ouvrir une page, cliquer, remplir un formulaire, vérifier un résultat |
 | **Contrôle d'écran** | Observer et piloter une machine reliée à l'application |
 | **Graphiques** | Produire des graphiques et des tableaux à partir de données |
-| **Documents Office** | Créer, lire et modifier des documents Word et PowerPoint, les exporter en PDF |
+| **Documents Office** | Créer, lire et modifier des documents Word, des présentations PowerPoint et des classeurs Excel, les exporter en PDF |
 | **Skills** | Lire le détail d'un skill et en enregistrer de nouveaux |
 
 La liste dépend de l'installation. Si une catégorie manque, ou si le panneau indique « Aucune catégorie d'outils active pour le moment », demandez à votre administrateur.

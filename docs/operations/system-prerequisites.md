@@ -19,23 +19,21 @@ automatically; for your own `docker` commands, sign in again.
 
 Without administrator rights, with `--no-apt` (check only), or if apt fails,
 `install.sh` stops: it lists the missing packages, prints the apt command to
-run and the option that removes the component concerned. `--skip-system`
-neither checks nor installs anything. `./elpis doctor` repeats the check.
+run and the option that removes the component concerned (missing fonts only
+give a warning). `--skip-system` neither checks nor installs anything. `./elpis doctor` repeats the check.
 Offline, apt goes through the LAN mirror or the OS installation media (DVD,
 mounted ISO image). Node.js is not listed: it ships with Elpis. The commands,
 for a manual installation (`--no-apt`), with Debian 13 names:
 
 ```bash
-# socle: Python and its venv, downloads, certificates, git updates, bubblewrap jail
+# socle: Python and its venv, downloads, certificates, git updates
 sudo apt install --no-install-recommends python3 python3-venv git curl \
-    ca-certificates openssl bubblewrap
+    ca-certificates openssl
+# polices: drawn pages of Office files (previews, PDF); without them, the rest installs
+sudo apt install --no-install-recommends fonts-dejavu-core fonts-liberation \
+    fonts-crosextra-carlito fonts-crosextra-caladea fonts-symbola
 # sandbox: Docker for the users' sandbox (terminal, code execution)
 sudo apt install --no-install-recommends docker.io docker-cli xz-utils
-# apercus-office: LibreOffice in a bubblewrap jail (Word, Excel, PowerPoint previews)
-sudo apt install --no-install-recommends \
-    libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
-    fonts-dejavu fonts-liberation fonts-crosextra-carlito \
-    fonts-crosextra-caladea
 # https: Caddy front end (local certificate or Let's Encrypt)
 sudo apt install --no-install-recommends caddy
 # postgresql-local: PostgreSQL server on this machine (--db postgres-local)
@@ -63,7 +61,7 @@ machine, without prompts (default answers and command-line options), without
 calling or asking for sudo and without writing anything (no apt, `node/`,
 `venv/`, configuration, database or temporary file). In order: missing apt
 packages and the `apt-get` command (names read by `apt-cache`), `docker`
-service and group, venv, Node.js, bundles, bubblewrap, database, browser,
+service and group, venv, Node.js, bundles, database, browser,
 sandbox image, configuration, startup; on an existing installation,
 what is kept as is (`config.json`, `.env`, `user_db/`, `user_sandboxes/`);
 with `--offline`, the package's parts. It also says why sudo would be

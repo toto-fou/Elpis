@@ -58,7 +58,7 @@ Multi-process application:
 |---|---|---|
 | **main** | 8001 | Chat, sandbox, editor, routines, static files. TypeScript core (`apps/core/dist/main.mjs`), one process, unprivileged account |
 | **admin** | 8002 | Only `/api/admin/*` and the console. Same core, one process, under its own account `elpis-admin` under systemd (the operator's, as main, without systemd), never root; see `docs/operations/service-accounts.md` |
-| **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Office family through a Python worker (`services/office/`) |
+| **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Word, PowerPoint and Excel files made in its own threads (`packages/office`) |
 | **llama-server** | 8080 | Local inference engine, standalone |
 | **browser-service** | — (Unix socket in each sandbox) | Node + Playwright (`pw_*` tools), started by the tool host inside each account's sandbox — optional |
 | **Caddy** | 443/8443/80 | Local TLS front end — optional |
@@ -69,8 +69,7 @@ The main and admin processes share the **same session secret** (injected by
 
 The core is written in TypeScript (`apps/core/`, shared packages in `packages/`).
 Account-bound tools (memory, tasks, skills, charts) are served
-by main itself. The remaining Python serves the Office engine (**`services/office/`**, a worker of
-the tool host), the sandbox agent (**`services/sandbox-agent/`**), the configuration assistant
+by main itself. The remaining Python serves the sandbox agent (**`services/sandbox-agent/`**), the configuration assistant
 (**`deploy/`**).
 
 ---
@@ -79,7 +78,7 @@ the tool host), the sandbox agent (**`services/sandbox-agent/`**), the configura
 
 | Component | Technology |
 |---|---|
-| Backend | Core and tool host: Node 24, TypeScript, Fastify; Office engine, configuration: Python 3.11+ |
+| Backend | Core and tool host: Node 24, TypeScript, Fastify; configuration: Python 3.11+ |
 | Database | SQLite 3 (WAL) by default; PostgreSQL optional (better-sqlite3, pg) |
 | HTTP client | undici (core, LLM calls); Python standard library (`./elpis configure` probes) |
 | Tool protocol | `@modelcontextprotocol/sdk` (TS): stdio + SSE + HTTP |
@@ -174,7 +173,7 @@ flowchart LR
         c["Caddy :443 · :8443 · :80"]
         m["main :8001"]
         a["admin :8002"]
-        s["toolhost :8765<br/>(apps/toolhost, Node)<br/>+ Office worker (Python)"]
+        s["toolhost :8765<br/>(apps/toolhost, Node)"]
         d[["user_db/ · user_sandboxes/<br/>user_skills/ · user_skins/"]]
         dk[["dockerd — elpis-sb-&lt;user&gt;<br/>(browser-service inside)"]]
         c --> m & a
@@ -227,10 +226,9 @@ elpis/
 │   ├── toolhost/      # TS tool host
 │   └── frontend/      # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, vendor/, index.html and admin.html shells
 ├── packages/        # shared TS packages (@elpis/*): common, config, contracts, db, http, security, auth, locks,
-│                    #   sandbox, browser, mcp, mcp-tools, skills, images, bureau
-├── services/        # services the tool host starts: in each sandbox (browser/, sandbox-agent/) or as its worker (office/)
+│                    #   sandbox, browser, mcp, mcp-tools, skills, images, office, bureau
+├── services/        # services the tool host starts in each sandbox
 │   ├── browser/       # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
-│   ├── office/        # Office engine (Python, elpis_office/): tool host worker
 │   └── sandbox-agent/ # agent run inside each sandbox container (Python, standard library)
 ├── desktop-agent/   # screen control agent (Windows/Linux); frozen
 ├── deploy/          # caddy/, voice/, docker/sandbox/, node/, systemd/, toolhost/, install assistant
@@ -298,8 +296,8 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
 2. **`apps/toolhost/`** — the tool host (`dist/main.mjs`): MCP families in
    `src/mcp/` (files, shell, git, browser, desktop, office, skills, charts),
    sandbox API (`src/sandbox/`, `src/files/`, previews), terminal
-   (`src/terminal/`, node-pty), Python worker of the Office engine
-   (`src/mcp/office/`).
+   (`src/terminal/`, node-pty), threads of the Office engine
+   (`src/office/engine/`).
 3. **`packages/`** — packages shared by both applications (`@elpis/<name>`):
    `common` (shared helpers, canonical JSON for signed and stored bytes), `config` (configuration
    and live settings), `contracts` (Zod schemas of the NDJSON stream, REST
@@ -309,10 +307,9 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
    (sessions, role guards, tokens), `locks` (file locks shared with the Python
    services), `sandbox` (Docker CLI, profiles, lifecycle lock), `browser`
    (shared browser, destination guard), `mcp` (MCP client side), `mcp-tools`
-   (MCP server side of the tool families), `skills` (skill library), `images` (pixel handling), `bureau`
+   (MCP server side of the tool families), `skills` (skill library), `images` (pixel handling), `office` (Word, PowerPoint and Excel files), `bureau`
    (screen-control agents, frozen).
-4. **Remaining Python** — `services/office/` (Office engine, tool host worker),
-   `services/sandbox-agent/` (container agent), `desktop-agent/`, `deploy/`.
+4. **Remaining Python** — `services/sandbox-agent/` (container agent), `desktop-agent/`, `deploy/`.
 
 ---
 

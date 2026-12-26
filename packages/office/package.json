@@ -1,0 +1,17 @@
+{
+  "name": "@elpis/office",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Office files without an office suite: Word, PowerPoint and Excel files created, read and edited as Open XML, with one design shared by the three",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@elpis/common": "*",
+    "marked": "17.0.6",
+    "reamkit": "1.40.1"
+  }
+}

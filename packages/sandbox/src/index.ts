@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/index.ts — entry point of @elpis/sandbox: sandbox shared by the core, the tool host and the tool families. */
 export * from "./agent";
-export * as bwrap from "./bwrap";
 export * from "./capture";
 export * from "./image-loader";
 export * from "./cli";
@@ -46,7 +45,14 @@ export {
   browserMounts,
   browserMountSources,
 } from "./browser";
-export { isEntryAllowed, ENTRY_FORMAT, ACCOUNT_PATH, NPM_PREFIX, filteredProfile } from "./hardening";
+export {
+  isEntryAllowed,
+  ENTRY_FORMAT,
+  ACCOUNT_PATH,
+  NPM_PREFIX,
+  SYSTEM_PATH,
+  filteredProfile,
+} from "./hardening";
 export {
   adressesEpinglables,
   FORMAT_RESEAU,

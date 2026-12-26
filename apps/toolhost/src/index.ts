@@ -23,7 +23,7 @@ export { endpointsView, exportMcpServers } from "./manifest";
 export type { HostView } from "./manifest";
 export { creerServiceNatif, famillesNativesActives, ServiceNatif } from "./mcp/natives";
 export type { FabriqueNative, FamilleNative } from "./mcp/natives";
-export { FABRIQUES_NATIVES } from "./mcp/registre";
+export { NATIVE_FACTORIES as FABRIQUES_NATIVES } from "./mcp/registry";
 export { bearerMatches, familleDuChemin, MCP_PREFIXES, OPEN_PATHS } from "./porte";
 export { CallbackClient } from "./callback";
 export { FILE_HISTORY_SESSION_PATH, buildManifest, health, SERVED_PREFIXES } from "./base";

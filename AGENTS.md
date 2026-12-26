@@ -11,7 +11,7 @@ commands, conventions, known pitfalls. For the code map, read
 memory, skills), code editor on a per-user Docker sandbox,
 routines, admin console. Core (main, admin) and tool
 host in TypeScript (Node 24, Fastify); interface in TypeScript and Vue 3
-(SFCs compiled by Vite). Still in Python: the Office engine (`services/office/`, a tool host worker), `desktop-agent/`, the sandbox agent (`services/sandbox-agent/`) and
+(SFCs compiled by Vite). Still in Python: `desktop-agent/`, the sandbox agent (`services/sandbox-agent/`) and
 the installation (`deploy/configure.py`, `deploy/wizard.py`). Inference
 `llama-server` (llama.cpp) or any OpenAI-compatible engine. Interface in
 French and English (texts in `packages/i18n/locales`), documentation in English. MIT license.
@@ -34,7 +34,7 @@ to the current directory):
 
 ```bash
 npm ci && npm ci --prefix services/browser && npm run build               # core, tool host, browser service and frontend bundles (apps/frontend/dist)
-ELPIS_RACINE=$PWD node/bin/node apps/toolhost/dist/main.mjs              # MCP tool host :8765 (Office: Python worker)
+ELPIS_RACINE=$PWD node/bin/node apps/toolhost/dist/main.mjs              # MCP tool host :8765
 ELPIS_RACINE=$PWD APP_MODE=main LOCAL_MCP_URL=http://127.0.0.1:8765/mcp \
   node/bin/node apps/core/dist/main.mjs                                  # chat :8001
 ELPIS_RACINE=$PWD APP_MODE=admin LOCAL_MCP_URL=http://127.0.0.1:8765/mcp \
@@ -67,7 +67,7 @@ Work is integrated and tested there, with its tests. Pull requests target
 Describe in the pull request what you tried by hand (screen, command, edge
 case).
 
-Remaining Python (Office engine, `deploy/`): `venv/bin/ruff check .`
+Remaining Python (`deploy/`, agents): `venv/bin/ruff check .`
 (rules in `pyproject.toml`, ruff is installed by `requirements.txt`).
 
 ## TypeScript
@@ -166,7 +166,7 @@ fallback without narrowing and trace, `except: pass`, `|| true` or
 `2>/dev/null` in a script without a reason on the same line. ESLint and ruff
 enforce it, with a suppression baseline that only shrinks.
 
-**Python code** (remaining: Office engine, desktop-agent, sandbox agent, deploy)
+**Python code** (remaining: desktop-agent, sandbox agent, deploy)
 
 <!-- REUSE-IgnoreStart -->
 
@@ -324,7 +324,7 @@ short, a change must never:
   agent, browser service, relays) from the core (main, console, CLI): only
   the tool host does it, the core calls its internal routes
   (`/api/internal/…`); lint rule `no-restricted-imports` on `apps/core/src`
-  (the core may import only `@elpis/{sandbox,browser}/shared` and `@elpis/sandbox/probe`, see `eslint.config.mjs`) and
+  (the core may import only `@elpis/{sandbox,browser}/shared`, see `eslint.config.mjs`) and
   `apps/core/test/architecture-bacs.test.ts`.
 
 ## Git and pull requests

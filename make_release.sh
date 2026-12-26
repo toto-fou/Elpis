@@ -26,21 +26,26 @@
 #      browser/    bundle du service (dist/), dépendances npm, headless shell
 #                  de Chromium et ffmpeg, montés dans la sandbox (l'image porte
 #                  leurs bibliothèques)
+#      code/       elpis.tar.gz (archive du code) et elpis.bundle (historique git)
+#      apt/        polices des pages Office (.deb)
+#      upgrade.sh  mise à jour d'une installation existante (0.3.0 ou plus)
 #      LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, LICENSES/, THIRD_PARTY_LICENSES/   notices d'Elpis et des composants
 #      wheels/LICENCES-PYTHON.txt   licences des roues (lues dans leurs *.dist-info)
 #      sbom/       SBOM CycloneDX JSON : npm (npm sbom), Python (roues), image sandbox (syft)
 #      MANIFEST.txt   (+ MANIFEST.txt.asc avec --sign)
 #    dist/elpis-offline-<version>-<arch>.tar   (+ .tar.asc avec --sign)
 #
-#  Sur la cible : ./install.sh --offline <dossier extrait>
-#  Le paquet n'est JAMAIS versionné dans le dépôt (dist/ est ignoré). Aucun
-#  paquet de l'OS dedans : ils sont des prérequis apt (deploy/prerequis-apt.txt,
+#  Sur la cible : ./install.sh --offline <dossier extrait> (installation neuve),
+#  ou bash <dossier extrait>/upgrade.sh --dir <dossier d'Elpis> (mise à jour)
+#  Le paquet n'est JAMAIS versionné dans le dépôt (dist/ est ignoré). Les
+#  autres paquets de l'OS n'y sont pas : ce sont des prérequis apt (deploy/prerequis-apt.txt,
 #  miroir du LAN ou support de l'OS), Caddy compris.
 #
 #  Usage :
 #    ./make_release.sh [VERSION] [--no-sandbox] [--no-browser]
-#                      [--with-sources] [--sign]
+#                      [--with-sources] [--sign] [--zip]
 #
+#    --zip           un .zip au lieu du .tar
 #    --with-sources  télécharge les archives sources de hadolint, upx et radare2
 #                    (GPL/LGPL, image sandbox) dans sandbox/sources/. Les sources
 #                    des paquets Debian de l'image : apt-get source n'existe que
@@ -59,12 +64,14 @@ cd "$ROOT"
 . "$ROOT/deploy/node/node.env"
 # shellcheck source=deploy/node/runtime.sh
 . "$ROOT/deploy/node/runtime.sh"
+# shellcheck source=deploy/prerequis-apt.sh
+. "$ROOT/deploy/prerequis-apt.sh"
 
 info() { printf '\033[1;34m[release]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[  ok   ]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[erreur ]\033[0m %s\n' "$*" >&2; exit 1; }
 
-VERSION=""; WITH_SANDBOX=1; WITH_BROWSER=1; WITH_SOURCES=0; SIGN=0
+VERSION=""; ZIP=0; WITH_SANDBOX=1; WITH_BROWSER=1; WITH_SOURCES=0; SIGN=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --with-agpl)  echo "--with-agpl ignorée : les extras AGPL (PyMuPDF, pdf2docx) ne sont plus livrés." >&2 ;;
@@ -72,6 +79,7 @@ while [ $# -gt 0 ]; do
         --no-sandbox) WITH_SANDBOX=0 ;;
         --no-browser) WITH_BROWSER=0 ;;
         --with-sources) WITH_SOURCES=1 ;;
+        --zip)        ZIP=1 ;;
         --sign)       SIGN=1 ;;
         -h|--help)    sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
         [0-9]*)       VERSION="$1" ;;
@@ -93,7 +101,8 @@ ARCH="$(uname -m)"
 NAME="elpis-offline-$VERSION-$ARCH"
 OUT="$ROOT/dist/$NAME"
 [ -e "$OUT" ] && die "$OUT existe déjà."
-mkdir -p "$OUT"/{wheels,sandbox}
+[ "$(git -C "$ROOT" rev-parse --is-shallow-repository 2>/dev/null)" = false ] || die "Historique git complet nécessaire : git clone sans --depth, ou git fetch --unshallow."
+mkdir -p "$OUT"/{code,apt,wheels,sandbox}
 
 PY="${PYTHON_BIN:-$ROOT/venv/bin/python}"
 [ -x "$PY" ] || PY="$(command -v python3)"
@@ -255,6 +264,21 @@ sbom_paquet() {
     fi
 }
 
+# ── 0. Code, script de mise à jour et polices : d'abord, un refus arrive avant les constructions ──
+# The archive serves a new installation or a folder without git, the history any clone, even a shallow one.
+info "Code et script de mise à jour…"
+git -C "$ROOT" archive --format=tar.gz -o "$OUT/code/elpis.tar.gz" HEAD
+git -C "$ROOT" bundle create -q "$OUT/code/elpis.bundle" HEAD
+cp "$ROOT/deploy/offline/upgrade.sh" "$OUT/upgrade.sh"
+# Fonts of the Office pages and their dependencies: the same files on every architecture and supported system.
+if command -v apt-get >/dev/null 2>&1; then
+    info "Polices (paquets apt)…"
+    ( cd "$OUT/apt" && { prerequis_lignes polices; prerequis_lignes polices | xargs apt-cache depends --recurse --important | grep '^[a-z]'; } | sort -u | xargs apt-get download ) \
+        || die "Polices non téléchargées (apt-get update ?)."
+else
+    info "apt-get absent : polices non jointes, le serveur les prendra de son miroir apt."
+fi
+
 # ── 1. Roues Python ──────────────────────────────────────────────────────────
 req="$ROOT/requirements.txt"
 info "Roues Python ($(basename "$req"), $("$PY" -V))…"
@@ -324,7 +348,6 @@ verifier_hote() {
 # Le paquet doit valoir pour le code archivé : sources du bundle (construction.json) suivies par git et sans modification.
 sources_commitees() {
     local bundle="$1" libelle="$2" sources=()
-    git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || return 0
     mapfile -t sources < <("$NODE_ARBRE/bin/node" -e 'const c = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf-8")); for (const s of c.sources) console.log(s)' "$bundle/construction.json")
     [ "${#sources[@]}" -gt 0 ] || die "construction.json du bundle ($libelle) sans liste de sources."
     { git -C "$ROOT" ls-files --error-unmatch -- "${sources[@]}" >/dev/null 2>&1 && git -C "$ROOT" diff --quiet HEAD -- "${sources[@]}"; } \
@@ -356,8 +379,8 @@ info "Bundle de l'hôte d'outils ($cible : node-pty compilé sur cette machine)�
 verifier_hote "$NODE_ARBRE/bin/node" "$OUT/toolhost"
 sources_commitees "$OUT/toolhost" "hôte d'outils"
 info "Frontend (Vite : entrées chat et console)…"
-git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && { git -C "$ROOT" diff --quiet HEAD -- apps/frontend package-lock.json \
-    || die "Frontend construit depuis des sources non commitées (git status apps/frontend)."; }
+git -C "$ROOT" diff --quiet HEAD -- apps/frontend package-lock.json \
+    || die "Frontend construit depuis des sources non commitées (git status apps/frontend)."
 ( cd "$ROOT" && PATH="$NODE_ARBRE/bin:$PATH" npm run build -w @elpis/web ) || die "Construction du frontend échouée."
 [ -f "$ROOT/apps/frontend/dist/.vite/manifest.json" ] || die "Frontend construit sans manifeste."
 cp -a "$ROOT/apps/frontend/dist" "$OUT/web"
@@ -374,7 +397,7 @@ if [ "$WITH_SANDBOX" -eq 1 ]; then
     else
         info "Construction de l'image $image (mode archive)…"
         "$sb/build_offline.sh" --archive
-        mv "$sb"/*.tar.gz "$OUT/sandbox/"
+        mv "$sb/$archive" "$OUT/sandbox/"
     fi
     sources_sandbox "$sb" "$image"
 fi
@@ -412,21 +435,27 @@ ok "Runtime Node.js $NODE_VERSION sans npm, npx ni corepack (empreinte ${emprein
     echo "node    : $NODE_VERSION, $(runtime_archive "$ARCH") (sans npm ; empreinte du runtime $empreinte)"
     echo "core    : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/core/construction.json") (empreinte des sources)"
     echo "hôte    : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/toolhost/construction.json") (empreinte des sources, $cible)"
-    # no git checkout (source tarball): shown as ?
-    echo "web     : $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?') (apps/frontend/dist, Vite)"
+    echo "web     : $(git -C "$ROOT" rev-parse --short HEAD) (apps/frontend/dist, Vite)"
     [ -f "$OUT/browser/dist/construction.json" ] && echo "navig.  : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/browser/dist/construction.json") (empreinte des sources, browser/dist)"
     echo "sbom    : sbom/ (CycloneDX JSON), licences Python : wheels/LICENCES-PYTHON.txt"
     echo "sources : $([ "$WITH_SOURCES" -eq 1 ] && echo 'sandbox/sources/ (GPL)' || echo 'sandbox/SOURCES.txt et OFFRE-SOURCES.txt (offre écrite)')"
     echo
     echo "Installation : ./install.sh --offline <ce dossier>"
+    echo "Mise à jour (0.3.0 ou plus récente) : bash <ce dossier>/upgrade.sh --dir <dossier d'Elpis>"
     echo
-    ( cd "$OUT" && find . -type f ! -name MANIFEST.txt -print0 | sort -z | xargs -0 sha256sum )
+    ( cd "$OUT" && find . -type f ! -path ./MANIFEST.txt -print0 | sort -z | xargs -0 sha256sum )
 } > "$OUT/MANIFEST.txt"
 signer() {
     gpg --batch --yes --local-user "$ELPIS_SIGN_KEY" --detach-sign --armor -o "$1.asc" "$1" || die "Signature GPG de $1 échouée."
     ok "Signature $(basename "$1").asc (gpg --verify $(basename "$1").asc $(basename "$1"))."
 }
 [ "$SIGN" -eq 1 ] && signer "$OUT/MANIFEST.txt"
-tar -C "$ROOT/dist" -cf "$ROOT/dist/$NAME.tar" "$NAME"
-[ "$SIGN" -eq 1 ] && signer "$ROOT/dist/$NAME.tar"
-ok "Paquet prêt : dist/$NAME.tar ($(du -h "$ROOT/dist/$NAME.tar" | cut -f1))"
+if [ "$ZIP" -eq 1 ]; then
+    PAQUET="$NAME.zip"
+    ( cd "$ROOT/dist" && "$PY" -I -m zipfile -c "$PAQUET" "$NAME" )
+else
+    PAQUET="$NAME.tar"
+    tar -C "$ROOT/dist" -cf "$ROOT/dist/$PAQUET" "$NAME"
+fi
+[ "$SIGN" -eq 1 ] && signer "$ROOT/dist/$PAQUET"
+ok "Paquet prêt : dist/$PAQUET ($(du -h "$ROOT/dist/$PAQUET" | cut -f1))"

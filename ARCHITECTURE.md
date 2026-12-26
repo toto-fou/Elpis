@@ -38,8 +38,7 @@ optional and linked by HTTP.
 |---|---|---|---|
 | **main** | 8001 | `apps/core/dist/main.mjs` (Node, `APP_MODE=main`) | chat, editor, sandbox, routines, static files; one process |
 | **admin** | 8002 | `apps/core/dist/main.mjs` (Node, `APP_MODE=admin`) | admin console and `/api/admin/*`; one process |
-| **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Python worker `services/office/`) |
-| **Office worker** | — (stdin/stdout of the tool host) | `services/office/elpis_office/` (`python -m elpis_office`) | Word and PowerPoint tools (Python), started and fed by the tool host |
+| **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Word, PowerPoint and Excel files, made in its own threads) |
 | **sandbox agent** | — (Unix socket in each sandbox) | `services/sandbox-agent/server.py` | file operations on `/work`, run by each account's container, started on demand by the tool host |
 | **browser-service** | — (Unix socket in each sandbox) | `services/browser/src/main.ts` (bundle `dist/main.mjs`) | driven browser (Node + Playwright), started by the tool host inside each account's sandbox — optional |
 | **whisper.cpp / Piper** | 8090 / 8091 (loopback) | `deploy/voice/` | speech to text and text to speech — optional |
@@ -120,7 +119,6 @@ apps/
 packages/       TypeScript packages shared by the apps (@elpis/*)
 services/
   browser/        driven browser (Node + Playwright), runs in each sandbox
-  office/         Word and PowerPoint engine (Python), started by the tool host
   sandbox-agent/  agent of each sandbox container (Python standard library)
 desktop-agent/  screen-control agent for the controlled machines (Python); frozen
 deploy/         installer, Caddy, sandbox image, voice, systemd, remote tool host
@@ -181,9 +179,10 @@ below. No service writes into a code folder.
   - `mcp-tools`: MCP server side for the tool families (toolkit, tokens, transports);
   - `skills`: reading of the shared skill library;
   - `images`: pixel handling without native modules;
+  - `office`: Word, PowerPoint and Excel files created, read and edited as Open XML, run in threads of the tool host;
   - `bureau`: screen-control agents of the LAN machines (frozen zone).
 - `apps/toolhost/`: tool host (`src/mcp/` the families: files, shell, git,
-  browser, desktop, office with its Python worker, skills and charts;
+  browser, desktop, office, skills and charts;
   `src/sandbox/`, `src/terminal/`, `src/files/` the client of the container agent).
 
 ### `apps/frontend/` — the interface
@@ -217,7 +216,7 @@ below. No service writes into a code folder.
   `deploy/toolhost/` for a remote machine), token
   `user_db/.local_mcp_token` + signed identity header.
 - `services/browser/`, `desktop-agent/`: see the process table.
-- `deploy/`: Caddy, sandbox image (`docker/sandbox/` then `docker/sandbox-browser/`, `elpis/sandbox:1.8.0`),
+- `deploy/`: Caddy, sandbox image (`docker/sandbox/` then `docker/sandbox-browser/`, `elpis/sandbox:1.8.1`),
   remote toolhost, voice (whisper.cpp :8090, Piper :8091),
   configuration wizard (`configure.py`, `wizard.py`, `tui.py`).
 - `install.sh`, `elpis` (operations CLI), `make_release.sh` (offline
@@ -281,7 +280,7 @@ token and signed identity).
 ## External tools (MCP, OAuth, OpenAPI)
 
 The sandbox tool families are served by the **tool host**
-(`apps/toolhost`; Office by a Python worker), over MCP per family
+(`apps/toolhost`), over MCP per family
 (`/mcp/<family>`). External clients reach it through the app's origin:
 the **relay** `apps/core/src/relay/routes.ts` (`/api/mcp-bridge[/<family>]`)
 verifies the client's token — personal token (`packages/auth/src/jetons.ts`,

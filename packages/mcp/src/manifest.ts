@@ -105,7 +105,7 @@ export function setManifestEnvironment(r: Partial<typeof overrides>): () => void
   return () => Object.assign(overrides, previous);
 }
 
-/** Interpreter of the Python services (Office worker, `python` entries of the manifest): `ELPIS_PYTHON`, else the venv of the repository, else `python3`. */
+/** Interpreter of the `python` entries of the manifest, next to which `ruff` is looked for: `ELPIS_PYTHON`, else the venv of the repository, else `python3`. */
 export function pythonInterpreter(): string {
   if (overrides.python !== null) return overrides.python;
   const env = (process.env["ELPIS_PYTHON"] ?? "").trim();

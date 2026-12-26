@@ -12,7 +12,7 @@
 #  -----
 #    ./load_image.sh                       Charge la .tar.gz la plus RÉCENTE
 #                                          du dossier courant (auto-détection).
-#    ./load_image.sh elpis-sandbox-1.8.0.tar.gz   Charge cette archive précise.
+#    ./load_image.sh elpis-sandbox-1.8.1.tar.gz   Charge cette archive précise.
 #    ./load_image.sh /chemin/vers/archive.tar.gz
 #
 #  Sécurité : une ancienne version encore référencée par un conteneur (même
@@ -31,21 +31,16 @@ fi
 [[ -f "$TAR" ]] || { echo "✗ Archive introuvable : $TAR" >&2; exit 1; }
 command -v docker >/dev/null 2>&1 || { echo "✗ docker absent du PATH" >&2; exit 1; }
 
-# ─── 2. Intégrité (si gzip) ──────────────────────────────────────────
-if [[ "$TAR" == *.gz ]]; then
-    gzip -t "$TAR" || { echo "✗ Archive corrompue (gzip -t a échoué) : $TAR" >&2; exit 1; }
-fi
-
-# ─── 3. Charger l'image ──────────────────────────────────────────────
+# ─── 2. Charger l'image (docker load vérifie lui-même l'archive, puis chaque couche) ───
 echo "═══ docker load -i $TAR ($(du -h "$TAR" | cut -f1)) ═══"
-LOAD_OUT=$(docker load -i "$TAR")
+LOAD_OUT=$(docker load -i "$TAR") || { echo "✗ Archive refusée par docker load (corrompue ou incomplète ?) : $TAR" >&2; exit 1; }
 echo "$LOAD_OUT"
 # docker load imprime "Loaded image: elpis/sandbox:X.Y.Z"
 NEW_TAG=$(printf '%s\n' "$LOAD_OUT" | sed -n 's/^Loaded image: //p' | head -1)
 [[ -n "$NEW_TAG" ]] || { echo "✗ Impossible de déterminer le tag chargé." >&2; exit 1; }
 echo "✓ Image active : $NEW_TAG"
 
-# ─── 4. Purger les versions antérieures (même repo, tag différent) ───
+# ─── 3. Purger les versions antérieures (même repo, tag différent) ───
 REPO="${NEW_TAG%:*}"           # elpis/sandbox
 echo "═══ Purge des versions antérieures de $REPO ═══"
 PURGED=0; KEPT=0

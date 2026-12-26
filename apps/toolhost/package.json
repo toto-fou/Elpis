@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Elpis tool host (Fastify): service token gate and identity envelope, sandbox API, native MCP families, including Office (Python worker)",
+  "description": "Elpis tool host (Fastify): service token gate and identity envelope, sandbox API, native MCP families, threads of the Office engine",
   "exports": {
     ".": "./src/index.ts",
     "./test": "./test/index.ts"
@@ -25,6 +25,7 @@
     "@elpis/mcp": "*",
     "@elpis/browser": "*",
     "@elpis/mcp-tools": "*",
+    "@elpis/office": "*",
     "@elpis/security": "*",
     "@elpis/skills": "*",
     "@elpis/locks": "*",

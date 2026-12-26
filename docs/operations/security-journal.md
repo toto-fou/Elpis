@@ -37,15 +37,14 @@ previous version run under another account than `ELPIS_USER`, the command refuse
 
 ## After an update
 
-`./elpis upgrade` restarts the existing units without rewriting them. After the update that
-brings the security journal, run, in this order:
+After the update that brings the security journal, the units have to be written again:
+`./elpis upgrade` does it for those that run every service under one account. Otherwise:
 
 ```bash
-sudo ./elpis audit setup
 sudo ./elpis service install
 ```
 
-`service install` rewrites the units (each service gets `SyslogIdentifier=elpis-<service>` and
+`service install` sets the journal up (`audit setup`), rewrites the units (each service gets `SyslogIdentifier=elpis-<service>` and
 the `ELPIS_AUDIT_DIR` and `ELPIS_APP_LOG_DIR` variables), moves what remains in `logs/audit`, and
 restarts `elpis.target`.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/src/index.ts — point d'entrée de @elpis/mcp-tools : boîte à outils et serveur MCP des familles d'outils. */
+/** packages/mcp-tools/src/index.ts — entry of @elpis/mcp-tools: the toolbox and the MCP server of the tool families. */
 export * from "./boite";
 export * from "./contenu-elide";
 export * from "./contexte";
@@ -32,6 +32,7 @@ export {
   checkArgumentNames,
   choice,
   forwarded,
+  forwardedArguments,
   integer,
   invalidArguments,
   list,

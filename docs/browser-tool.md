@@ -91,7 +91,7 @@ or the start error) is written to the tool host's log, and `./elpis doctor` chec
 prerequisites. `browser.mode` and `browser.sandbox_users`, from earlier versions, are
 ignored (one info line from the tool host at start).
 
-- **Container.** The image `elpis/sandbox:1.8.0` is 1.7.0 plus `certutil`
+- **Container.** The image `elpis/sandbox:1.8.1` is 1.7.1 plus `certutil`
   (`deploy/docker/sandbox-browser/`). Nothing of Elpis is copied into it: the host mounts
   read-only the **bundle** of the service only (`services/browser/dist/main.mjs`, built from the
   TypeScript sources of `services/browser/src` by `npm run build:browser`, at

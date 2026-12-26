@@ -1699,7 +1699,7 @@ def move_data_paths(old: str, new: str, folders: Sequence[str]) -> int:
     return 0
 
 
-# Same list as RETIRED_PATH_KEYS (packages/config/src/config-file-schema.ts): section, key, variable, default; removed with it in 0.5.0.
+# Same list as RETIRED_PATH_KEYS (packages/config/src/config-file-schema.ts): section, key, variable, default; removed with it in 0.6.0.
 RETIRED_PATH_KEYS = (
     ("app", "db_path", "APP_DB_PATH", "user_db/app.db"),
     ("app", "memory_dir", "APP_MEMORY_DIR", "user_db/memoire"),
@@ -1730,7 +1730,7 @@ def migrate_data_paths() -> int:
         custom = v != "" and v != default
         if custom and env.get(var, "") == "":
             if not ecrit_fichiers_operateur() or not re.fullmatch(r"[A-Za-z0-9._/+@-]+", v):
-                warn(f"config.json : {sec}.{key} gardé (lu jusqu'en 0.5.0) : écrivez {var}={v} dans .env.")
+                warn(f"config.json : {sec}.{key} gardé (lu jusqu'en 0.6.0) : écrivez {var}={v} dans .env.")
                 continue
             to_env[var] = v
         elif custom and env[var] != v:
@@ -1745,7 +1745,7 @@ def migrate_data_paths() -> int:
             ok(".env : " + ", ".join(f"{k}={v}" for k, v in to_env.items()) + " (repris de config.json).")
         write_json(CONFIG, cfg)
     except OSError as e:
-        warn(f"Chemins des dossiers non repris de config.json ({e.strerror}) : lus de config.json jusqu'en 0.5.0.")
+        warn(f"Chemins des dossiers non repris de config.json ({e.strerror}) : lus de config.json jusqu'en 0.6.0.")
         return 1
     return 0
 

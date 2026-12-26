@@ -44,9 +44,9 @@ const CHEMINS_PRODUCTION = [
     message: "Les sessions s'ouvrent par @elpis/auth, jamais par son fichier interne.",
   },
 ];
-/** Only the toolhost drives Docker and reaches the sandbox containers and sockets: outside sandbox and browser themselves, code imports these packages through their `./shared` entry only (settings, validators, texts, disk helpers, bubblewrap probe). */
+/** Only the toolhost drives Docker and reaches the sandbox containers and sockets: outside sandbox and browser themselves, code imports these packages through their `./shared` entry only (settings, validators, texts, disk helpers). */
 const MESSAGE_BACS =
-  "Docker and sandboxes are reserved to the toolhost: import only `@elpis/<package>/shared`, or the config-free `@elpis/sandbox/probe` (add a name there only if it is safe, and pin it in architecture-bacs.test.ts), or go through the internal routes (/api/internal/...).";
+  "Docker and sandboxes are reserved to the toolhost: import only `@elpis/<package>/shared` (add a name there only if it is safe, and pin it in architecture-bacs.test.ts), or go through the internal routes (/api/internal/...).";
 const MESSAGE_TOOLHOST =
   "The core never imports the toolhost: it calls its internal routes (/api/internal/...).";
 const CHEMINS_BACS = ["sandbox", "browser"].map((name) => ({
@@ -59,7 +59,6 @@ const PATTERNS_BACS = [
       "@elpis/sandbox/**",
       "@elpis/browser/**",
       "!@elpis/sandbox/shared",
-      "!@elpis/sandbox/probe",
       "!@elpis/browser/shared",
       "**/packages/sandbox/**",
       "**/packages/browser/**",
@@ -305,7 +304,7 @@ const ZONES_LEGACY = [
   "apps/core/test/{faux-lan,oauth}.ts",
   "apps/core/test/oauth.test.ts",
   "packages/auth/test/oauth.test.ts",
-  "packages/mcp-tools/test/{aides,arguments.test,familles-test,hote-goldens,ressources-arguments.test,serveur.test}.ts",
+  "packages/mcp-tools/test/{aides,arguments.test,familles-test,ressources-arguments.test,serveur.test}.ts",
   "apps/toolhost/test/fs-regex.test.ts",
 ];
 /** The MCP tool server and its entry: they reach the frozen validator, and no other Python-shaped helper. */
@@ -434,7 +433,7 @@ const CHEMINS_TESTS = [
 ];
 
 /** Scripts d'outillage en TypeScript, lancés tels quels par Node. */
-const SCRIPTS = ["tools/*.mts", "services/office/elpis_office/*.mts"];
+const SCRIPTS = ["tools/*.mts"];
 
 export default defineConfig(
   { ignores: ["**/dist/**", "**/node_modules/**", "**/*.gen.ts", `${WEB_APP}/vendor/**`] },

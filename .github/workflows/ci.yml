@@ -70,10 +70,10 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm audit --omit=dev --audit-level=high
       - run: pipx install pip-audit
-      # Ignored: this Pillow advisory only concerns ImageMath, which Elpis never calls, and no fixed release exists yet.
+      - run: pip-audit -r requirements.txt
+      # Ignored: this Pillow advisory only concerns ImageMath, which no test calls, and no fixed release exists yet.
       # Remove the exception once Pillow publishes one.
-      - run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
-      - run: pip-audit -r requirements-dev.txt
+      - run: pip-audit -r requirements-dev.txt --ignore-vuln CVE-2026-137940
 
   # Not blocking: REUSE compliance (SPDX headers and REUSE.toml).
   reuse:

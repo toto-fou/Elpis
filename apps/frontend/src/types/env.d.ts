@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/types/env.d.ts — types of modules without a declaration (Vite, SFC, vendor map, the console's field index, DOMPurify 3.1). */
+/** apps/frontend/src/types/env.d.ts — types of modules without a declaration (Vite, SFC, vendor map, the console's field index, DOMPurify 3.1, the French texts of ECharts). */
 /// <reference types="vite/client" />
 
 declare module "*.vue" {
@@ -34,4 +34,10 @@ declare module "dompurify" {
   }
   const purify: DOMPurify;
   export default purify;
+}
+
+declare module "echarts/i18n/langFR-obj.js" {
+  import type { registerLocale } from "echarts";
+  const locale: Exclude<Parameters<typeof registerLocale>[1], string>;
+  export default locale;
 }

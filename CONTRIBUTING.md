@@ -24,7 +24,7 @@ npm ci          # Node ≥ 24 (.nvmrc): TypeScript development tools
 | the agent loop | `apps/core/src/loop/` (orchestrator, LLM turn, tool execution) |
 | the flow of a chat turn | `apps/core/src/chat/routes.ts`, `routes-controle.ts` and `apps/core/src/turn/` (admission, execution, recording, NDJSON) |
 | the context, the scheduling | `apps/core/src/context/`, `apps/core/src/llm/scheduler/` |
-| an agent tool | native family: `apps/toolhost/src/mcp/` (+ `packages/mcp-tools`); Office family: `apps/toolhost/src/mcp/office/` (host, files and conversions) and the Python engine `services/office/elpis_office/` |
+| an agent tool | native family: `apps/toolhost/src/mcp/` (+ `packages/mcp-tools`); Office family: `apps/toolhost/src/mcp/office/` (files, definitions, PDF export) and the engine `packages/office/` |
 | an operation on a sandbox's files | host side: `packages/sandbox`, `apps/toolhost/src/files/`; inside the container: the agent `services/sandbox-agent/server.py` (`/v1` API); never direct host access |
 | a sandbox's Git | `apps/toolhost/src/files/git.ts` (through the agent), `git-relay.ts` (network), routes `apps/toolhost/src/git/` |
 | the database | `packages/db/` (schema, migrations, dialects) |
@@ -56,7 +56,7 @@ Then run the tests of the areas you touched: how to run each suite
 [docs/testing.md](docs/testing.md). The public CI (GitHub Actions) runs
 the commands above on Node 24.
 
-- Remaining Python (Office engine, `deploy/`): `venv/bin/ruff check .`.
+- Remaining Python (`deploy/`, agents): `venv/bin/ruff check .`.
 - Formatting: `npm run format` (Prettier).
 - Errors: no silent failure; every `catch` / `except` handles, reports, is
   best effort through `bestEffort`, or shows a generic message (rules in
@@ -112,8 +112,8 @@ The SBOM (`npm sbom` in `make_release.sh`) therefore lists the internal packages
   comes. From then on, standard SemVer: a major version for any breaking change
   for administrators or integrations.
 - Kept apart, with their own numbering: the sandbox image tag (a new tag
-  whenever its sources change), database migrations, the Office engine channel
-  protocol and the `mcp.json` schema.
+  whenever its sources change), database migrations
+  and the `mcp.json` schema.
 
 Cutting a release:
 

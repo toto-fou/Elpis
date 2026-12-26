@@ -74,8 +74,7 @@ flowchart LR
 
 main and admin are two processes of the same TypeScript core (Node.js 24,
 Fastify); `toolhost` is the tool host, also in TypeScript. Still in Python:
-the Office engine (`services/office/`, a worker
-started by the tool host), the agent running inside each sandbox and the
+the agent running inside each sandbox and the
 installation wizard. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Security
@@ -106,7 +105,7 @@ permissions › Allowed providers (`llm.allowed_provider_types`,
   provider.
 
 `install.sh` takes care of the rest: the OS packages through apt (Python,
-Docker, LibreOffice, Chromium libraries, Caddy, PostgreSQL depending on the
+Docker, Chromium libraries, Caddy, PostgreSQL depending on the
 components you pick), Node.js 24 in `node/`, and what follows.
 
 ## Installation
@@ -142,9 +141,8 @@ that are missing:
 
 - the **base**, before the wizard, which runs in Python: `python3`,
   `python3-venv`, `git`, `curl`, `ca-certificates`, `openssl`;
-- after the summary, which lists them, the **groups for the chosen
-  components**: Docker (`docker.io`) for the sandbox, LibreOffice and
-  bubblewrap for Office previews, the Chromium libraries for the browser,
+- after the summary, which lists them, the **fonts** of Office previews and
+  PDFs, and the **groups for the chosen components**: Docker (`docker.io`) for the sandbox, the Chromium libraries for the browser,
   Caddy for HTTPS, PostgreSQL for a local database, `build-essential` to
   build the tool host (without an offline package). With the sandbox, the
   application account joins the `docker` group, except with `--service`, where
@@ -167,8 +165,8 @@ account:
 - the bundles of the core (`apps/core/dist`), the tool host
   (`apps/toolhost/dist`) and the interface (`apps/frontend/dist`), built with
   `npm ci` then `npm run build` using the archive's npm, removed afterwards;
-- `venv/`: the Python environment for the Office engine, the
-  configuration and the installer (`requirements.txt`);
+- `venv/`: the Python environment for the configuration and the
+  installer (`requirements.txt`);
 - the browser service (`services/browser/`: `npm ci`, its bundle
   `services/browser/dist`, and the Chromium headless shell through
   Playwright), which runs inside each sandbox, the sandbox Docker image, then the database and the
@@ -186,7 +184,7 @@ installed from a package prepared on a connected machine:
 
 | Page | Content |
 |---|---|
-| Components | driven browser, LibreOffice, Caddy (HTTPS), local voice engine (checkboxes); sandbox image (built, pulled from a registry, none) |
+| Components | driven browser, Caddy (HTTPS), local voice engine (checkboxes); sandbox image (built, pulled from a registry, none) |
 | Database | SQLite, PostgreSQL set up on the machine, or an existing PostgreSQL server (host, port, credentials, TLS) |
 | LLM | server type, address (probed), model picked among the advertised ones, optional cloud provider |
 | Access | plain HTTP, HTTPS with a local certificate or Let's Encrypt; listening (this server only, the default, or the local network); host name |
@@ -225,7 +223,7 @@ sudo ./elpis service install   # systemd services
 **Without questions** (automation, CI): every question has its option.
 
 ```bash
-./install.sh --yes --with-office --standard -- \
+./install.sh --yes --standard -- \
     --llm-url http://gpu.example.lan:8080 --admin-user admin
 # admin password: ELPIS_CFG_ADMIN_PASSWORD=… (otherwise generated and shown once)
 ```
@@ -235,7 +233,6 @@ sudo ./elpis service install   # systemd services
 | `--yes` | no questions (defaults + options) |
 | `--plain` | line-by-line questions, without the paged wizard |
 | `--dry-run` | prints, in order, what would be done, with no questions, no sudo and nothing written; non-zero exit code if the installation would stop |
-| `--with-office` / `--no-office` | docx/xlsx/pptx previews (LibreOffice and bubblewrap, installed by apt) |
 | `--with-caddy` / `--no-caddy` | Caddy HTTPS front end (`caddy` package installed by apt, then configured) |
 | `--no-browser` | without the browser service |
 | `--sandbox build\|pull\|none`, `--pull IMAGE` | sandbox image built, pulled, or none |

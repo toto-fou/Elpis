@@ -54,7 +54,7 @@ describe("built-in tools: argument schemas agree with their published definition
       ],
     ],
     ["edit_image", EDIT_DEFINITION, editImageArgumentsSchema, nullAsAbsent("image")],
-    ["view_image", VIEW_DEFINITION, viewImageArgumentsSchema, nullAsAbsent("image")],
+    ["view_image", VIEW_DEFINITION, viewImageArgumentsSchema, nullAsAbsent("image", "pages")],
     [
       "ask_user",
       definitionOutilQuestion(),

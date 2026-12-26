@@ -16,7 +16,7 @@ import {
 import { agentHttp } from "../../src/files/ecritures";
 import { AGENT_OUTDATED, agentErrorText } from "../../src/mcp/english";
 import { errAgent } from "../../src/mcp/fs/acces";
-import { refusAgent } from "../../src/office/preview";
+import { agentRefusal } from "../../src/office/previews/source";
 
 const bytes = (t: string): Uint8Array => Buffer.from(t, "utf8");
 const FRAME = '{"entry":"a.txt","kind":"file","size":"12","mtime_ns":"1764000000123456789","mode":420}';
@@ -157,7 +157,7 @@ describe("agent JSON answers", () => {
       503,
       RESTART_SANDBOX,
     ]);
-    expect([refusAgent(e).status, refusAgent(e).message]).toEqual([503, RESTART_SANDBOX]);
+    expect([agentRefusal(e).status, agentRefusal(e).message]).toEqual([503, RESTART_SANDBOX]);
   });
 
   it("an older agent is recognised in every frame that carries those integers, and only there", () => {

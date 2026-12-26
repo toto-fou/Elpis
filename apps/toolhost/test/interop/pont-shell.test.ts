@@ -140,7 +140,7 @@ describe.skipIf(!ACTIF)(
               "rm",
               "-v",
               `${dossier}:/d`,
-              "elpis/sandbox:1.8.0",
+              "elpis/sandbox:1.8.1",
               "-rf",
               "/d/sb",
             ],

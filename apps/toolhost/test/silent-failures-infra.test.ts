@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadConfig, readTokenFile } from "../src/config";
 import { NO_CALLBACK } from "../src/files/common";
 import { bornee, espaceLibre, quotaOctetsImport, remplissageVolume } from "../src/files/quota";
-import { countPdfPages, readLogTail } from "../src/office/conversion";
 import { fallbackUnlessAbsent, warnUnlessAbsent } from "../src/redacted-cause";
 import { ptyMaxParCompte } from "../src/terminal/pty";
 import { quotaOctets } from "../src/terminal/quota";
@@ -119,24 +118,6 @@ describe("files quota", () => {
   it("bornee yields null for a failing measurement and traces it", async () => {
     await expect(bornee(Promise.reject(new Error("du failed")), 50)).resolves.toBeNull();
     expect(logged()).toContain("files: bounded measurement failed");
-  });
-});
-
-describe("office", () => {
-  it("readLogTail is quiet for an absent log and traces an unreadable one", () => {
-    expect(readLogTail(absent())).toBe("");
-    expect(warn).not.toHaveBeenCalled();
-    expect(readLogTail(racine)).toBe("");
-    expect(logged()).toContain("office: reading the soffice log");
-  });
-  it("countPdfPages gives 0 for an absent file without a warning", async () => {
-    await expect(countPdfPages(absent())).resolves.toBe(0);
-    expect(warn).not.toHaveBeenCalled();
-  });
-  it("countPdfPages counts the pages of a readable file", async () => {
-    const pdf = path.join(racine, "a.pdf");
-    writeFileSync(pdf, "/Type /Page\n/Type /Page\n");
-    await expect(countPdfPages(pdf)).resolves.toBe(2);
   });
 });
 

@@ -328,6 +328,30 @@ def test_npm_ci_repris_une_fois(depot, tmp_path, echecs):
     assert _restes(depot) == []
 
 
+def test_one_npm_ci_for_the_steps_that_share_a_cache(depot, tmp_path):
+    count, cache = tmp_path / "ci", depot / ".node-cache.test"
+    cache.mkdir()
+    npm = (f'case "$1" in ci) echo ci >> "{count}" ;; '
+           'run) mkdir -p apps/frontend/dist/.vite && : > apps/frontend/dist/.vite/manifest.json ;; esac')
+    _node_env(depot, _version(tmp_path, "24.21.0", npm=npm))
+    env = {"PATH": _faux_curl(tmp_path), "ELPIS_NODE": str(_faux_node(depot))}
+    for expected, extra in ((1, {"ELPIS_NODE_CACHE": str(cache)}), (1, {"ELPIS_NODE_CACHE": str(cache)}), (2, {})):
+        r = _installer(depot, "web", **env, **extra)
+        assert r.returncode == 0 and len(count.read_text().splitlines()) == expected, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("shallow", [False, True])
+def test_a_package_needs_the_whole_git_history(tmp_path, shallow):
+    root = tmp_path / "code"
+    if shallow:
+        subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-checkout", REPO.as_uri(), str(root)], check=True, capture_output=True)
+    for f in ("make_release.sh", "pyproject.toml", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/prerequis-apt.sh"):
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO / f, root / f)
+    r = subprocess.run(["bash", str(root / "make_release.sh")], capture_output=True, text=True, timeout=60, env={"PATH": os.environ["PATH"]})
+    assert r.returncode == 1 and "Historique git complet nécessaire" in r.stderr and not (root / "dist").exists(), r.stdout + r.stderr
+
+
 FAUX_NODE = """#!/bin/sh
 case "$1" in
     -v) echo v24.21.0 ;;

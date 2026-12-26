@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import getpass
 import json
+import os
 import re
 import shutil
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -133,13 +135,38 @@ def test_build_action_installs_missing_modules_and_their_shell_first(installer_d
     assert (bs / "node_modules/.bin/playwright").exists() and _leftovers(bs) == []
 
 
+def _browser_package(tmp_path) -> Path:
+    """The browser folder of the offline package: archives of node_modules and of the Playwright cache."""
+    content, browser = tmp_path / "content", tmp_path / "package/browser"
+    for f in ("node_modules/.bin/playwright", "chromium_headless_shell-1255/INSTALLATION_COMPLETE"):
+        (content / f).parent.mkdir(parents=True)
+        (content / f).write_text("from the package", encoding="utf-8")
+    browser.mkdir(parents=True)
+    for name, folder in (("node_modules", "node_modules"), ("ms-playwright", "chromium_headless_shell-1255")):
+        with tarfile.open(browser / f"{name}.tar.gz", "w:gz") as t:
+            t.add(content / folder, folder)
+    return browser.parent
+
+
 @needs_node
-def test_build_action_offline_without_modules_stops(installer_depot, tmp_path):
+@pytest.mark.parametrize("present,action", [(True, ["navigateur-modules", "--avec-shell"]), (False, ["navigateur"])])
+def test_offline_the_modules_and_the_shell_come_from_the_package(installer_depot, tmp_path, present, action):
+    bs, cache = _installer_tree(installer_depot, tmp_path, None), tmp_path / "ms-playwright"
+    if not present:
+        shutil.rmtree(bs / "node_modules")
+    r = _ih._installer(installer_depot, *action, "--offline", str(_browser_package(tmp_path)), PLAYWRIGHT_BROWSERS_PATH=str(cache))
+    assert "Modules du service navigateur installés" in r.stdout, r.stdout + r.stderr
+    assert (bs / "node_modules/.bin/playwright").read_text(encoding="utf-8") == "from the package" and not (bs / "node_modules/marker").exists()
+    assert (cache / "chromium_headless_shell-1255/INSTALLATION_COMPLETE").exists()
+    assert _installer_calls(tmp_path) == [] and _leftovers(bs) == []
+
+
+@needs_node
+def test_offline_a_package_without_the_browser_leaves_it_as_it_is(installer_depot, tmp_path):
     bs = _installer_tree(installer_depot, tmp_path, None)
-    shutil.rmtree(bs / "node_modules")
-    r = _run(installer_depot, tmp_path, "navigateur", "--offline", str(tmp_path / "package"))
-    assert r.returncode == 1 and "modules du paquet hors ligne d'abord" in r.stderr, r.stdout + r.stderr
-    assert _installer_calls(tmp_path) == [] and not (bs / "node_modules").exists()
+    r = _ih._installer(installer_depot, "navigateur-modules", "--offline", str(tmp_path / "package"))
+    assert r.returncode == 1 and "absents du paquet hors ligne" in r.stderr, r.stdout + r.stderr
+    assert (bs / "node_modules/marker").exists() and _leftovers(bs) == []
 
 
 @needs_node
@@ -156,7 +183,7 @@ def test_installer_shell_action_runs_playwright_install(installer_depot, tmp_pat
 
 # Upgrade harness: stub installer logging every call (with the HOME it sees), stub sudo and runuser.
 def _upgrade(depot, installed: str | None, wanted: str, mode: str = "separes", fail: str = "", pw: str = "/nonexistent",
-             raw_lock: str | None = None, uid: str = "1000", sudo_rc: int = 0, revision="1255"):
+             raw_lock: str | None = None, uid: str = "1000", sudo_rc: int = 0, revision="1255", args: str = "--no-backup", **env: str):
     bs = _browser_service(depot, revision)
     _lock(bs / "package-lock.json", wanted)
     if installed is not None:
@@ -170,8 +197,7 @@ def _upgrade(depot, installed: str | None, wanted: str, mode: str = "separes", f
                        f'runuser() {{ echo "runuser $*" >> "{depot}/runuser"; while [ "$1" != -- ]; do shift; done; shift; "$@"; }}\n'
                        'getent() { [ "$1" = passwd ] && echo "$2:x:1:1::/home/$2:/bin/sh"; }\n'
                        f'cmd_doctor() {{ :; }}\nmode_installe() {{ echo {mode}; }}\noperateur_separe() {{ [ "$(mode_installe)" = separes ]; }}\nPY=/bin/true\n')
-    env = {"PLAYWRIGHT_BROWSERS_PATH": pw} if pw else {}
-    return _harnais(depot, "cmd_upgrade --no-backup", talons, FAUX_UID=uid, ELPIS_NODE="/bin/true", **env)
+    return _harnais(depot, f"cmd_upgrade {args}", talons, FAUX_UID=uid, ELPIS_NODE="/bin/true", PLAYWRIGHT_BROWSERS_PATH=pw, **env)
 
 
 def _calls(depot) -> list[str]:
@@ -274,10 +300,19 @@ def test_upgrade_warns_and_repeats_when_the_toolhost_copy_fails(depot):
     assert r.returncode == 0 and out.count("non copiés pour elpis-toolhost") == 2, out
 
 
-def test_upgrade_as_root_on_an_operator_owned_repository_is_refused(depot):
-    r = _upgrade(depot, "1.65.0", "1.65.1", mode="unique", uid="0")
-    assert r.returncode != 0 and f"Le dépôt appartient à {OWNER} : lancez ./elpis upgrade depuis ce compte, sans sudo" in r.stderr, r.stdout + r.stderr
-    assert _calls(depot) == []
+def test_upgrade_as_root_builds_the_browser_under_the_owner_of_the_code(depot, tmp_path):
+    # Root runs git through runuser and env: the program, not the function of the harness.
+    _executable(tmp_path / "git", "#!/bin/sh\n")
+    r = _upgrade(depot, "1.65.0", "1.65.1", mode="unique", uid="0", PATH=f"{tmp_path}:{os.environ['PATH']}")
+    assert r.returncode == 0 and _calls(depot) == ["navigateur-modules", "navigateur", "navigateur-shell"], r.stdout + r.stderr
+    owned = [c for c in (depot / "runuser").read_text(encoding="utf-8").splitlines() if "installer.sh navigateur" in c]
+    assert len(owned) == 3 and all(c.startswith(f"runuser -u {OWNER} -- env HOME=/home/{OWNER} ") for c in owned), owned
+
+
+def test_upgrade_offline_from_a_package_without_the_browser_keeps_the_old_one(depot, tmp_path):
+    (tmp_path / "upgrade.sh").write_text("", encoding="utf-8")
+    r = _upgrade(depot, "1.65.0", "1.65.1", args=f"--offline {tmp_path}", ELPIS_UPGRADE_FROM="old")
+    assert r.returncode == 0 and _calls(depot) == [] and r.stderr.count("absent du paquet hors ligne") == 2, r.stdout + r.stderr
 
 
 def test_upgrade_passes_the_node_cache_and_keeps_the_old_modules_until_after_the_restart(depot):

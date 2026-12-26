@@ -22,7 +22,7 @@ import { creerFamilleMandataireApercu } from "../src/mandataire-apercu";
 import { creerFamilleJobs } from "../src/mcp/shell/jobs/routes";
 import type { AgentJobs } from "../src/mcp/shell/jobs/outil";
 import type { VeilleurJobs } from "../src/mcp/shell/jobs/veilleur";
-import { routesOffice } from "../src/office/routes";
+import { officeRoutes } from "../src/office/previews/routes";
 import { consoleRoutes } from "../src/sandbox/console";
 import { routesInstantanes } from "../src/sandbox/instantanes";
 import { internalRoutes } from "../src/sandbox/internal";
@@ -132,7 +132,7 @@ export async function layerHost(): Promise<LayerHost> {
           ...writeRoutes(ctx),
           ...routesRecherche(ctx),
           ...routesOutils(),
-          ...routesOffice(ctx),
+          ...officeRoutes(ctx),
         ],
       },
       creerFamilleTerminal({

@@ -18,7 +18,7 @@ import { applyEnvironment, loadConfig, PORTED_NATIVE_FAMILIES, publicDict } from
 import type { ToolhostConfig } from "../src/config";
 import { MESSAGE_NON_SERVIE } from "../src/mcp/facade";
 import type { FabriqueNative } from "../src/mcp/natives";
-import { FABRIQUES_NATIVES } from "../src/mcp/registre";
+import { NATIVE_FACTORIES } from "../src/mcp/registry";
 import { buildManifest, health } from "../src/base";
 import { configTest, entetes, hoteTest, lignesJournal, SVC } from "./aides";
 import type { HoteTest } from "./aides";
@@ -82,7 +82,7 @@ async function client(base: string, chemin: string, sse = false, jeton = SVC): P
 
 describe("configuration des familles natives", () => {
   it("toutes les familles portées en TS de families sont natives (office compris) ; toolhost.json › familles_natives signalé et ignoré ; registre = familles portées", () => {
-    expect(Object.keys(FABRIQUES_NATIVES)).toEqual([...PORTED_NATIVE_FAMILIES]);
+    expect(Object.keys(NATIVE_FACTORIES)).toEqual([...PORTED_NATIVE_FAMILIES]);
     expect(PORTED_NATIVE_FAMILIES).toContain("office");
     const schema = JSON.parse(
       readFileSync(new URL("../../../docs/schemas/toolhost.schema.json", import.meta.url), "utf-8"),

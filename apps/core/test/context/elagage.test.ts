@@ -162,6 +162,9 @@ describe("fonctions pures", () => {
     const six = pruneOldVisionFrames([...cinq, capture(5)], VISION_KEEP, VISION_SEUIL);
     expect(images(six)).toBe(2);
     expect(JSON.stringify(six.slice(-2))).toContain("base64,5");
+    // Shown together after the last answer: none is taken away before it was seen.
+    const batch = [...cinq, { role: "assistant", content: "" }, ...[5, 6, 7, 8, 9, 10].map(capture)];
+    expect(images(pruneOldVisionFrames(batch, VISION_KEEP, VISION_SEUIL))).toBe(6);
   });
 
   it("images counted one by one, cleared by fixed steps: a longer history keeps the same prefix", () => {

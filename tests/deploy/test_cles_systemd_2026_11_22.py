@@ -223,17 +223,6 @@ def test_cle_du_journal_absente_signalee_au_rendu(depot):
     assert "LoadCredentialEncrypted=audit.key" not in r.stdout
 
 
-def test_operator_doctor_leaves_the_office_preview_check_to_root(racine):
-    systeme = racine.parent / "systeme"
-    r, trace = _lt._elpis(racine, "doctor", ELPIS_PREFIXE_SYSTEME=str(systeme))
-    assert [l for l in trace if "exploitation.mjs office" in l], r.stdout + r.stderr
-    (systeme / "etc/systemd/system").mkdir(parents=True)
-    (systeme / "etc/systemd/system/elpis-main.service").write_text('[Service]\nEnvironment="ELPIS_COMPTES=separes"\n', encoding="utf-8")
-    r, trace = _lt._elpis(racine, "doctor", ELPIS_PREFIXE_SYSTEME=str(systeme))
-    assert "aperçus Office : non vérifiés par ce compte (configuration et clés des services : sudo ./elpis doctor)" in r.stdout + r.stderr
-    assert not [l for l in trace if "exploitation.mjs office" in l]
-
-
 def test_sans_cles_systemd_unites_du_bloc5(depot):
     _poser(depot, vault_key=VAULT, audit_key=JOURNAL)
     u = _print(depot, "249")
@@ -445,18 +434,17 @@ def test_commandes_de_root_par_une_unite_transitoire(depot):
     assert not [l for l in _trace(depot) if l.startswith("runuser")]
 
 
-def test_unite_transitoire_durcie_comme_la_console_sauf_la_sonde_de_bubblewrap(depot):
+def test_unite_transitoire_durcie_comme_la_console(depot):
     _unite(depot, "main", "elpis-main", "separes")
     (_sys(depot) / "etc/systemd/system/elpis-admin.service").write_text("[Service]\nProtectHome=yes\n", encoding="utf-8")
-    corps = "NODE=/bin/true; core_cmd migrations; core_cmd bwrap"
+    corps = "NODE=/bin/true; core_cmd migrations"
     r = _harnais(depot, corps, CREDS, **_faux(depot))
     assert r.returncode == 0, r.stdout + r.stderr
-    console, sonde = ([argv[i + 1] for i, a in enumerate(argv) if a == "-p"]
-                      for argv in (json.loads(l)["argv"] for l in _lignes(depot, "run.trace")))
-    durci = ["RestrictNamespaces=yes", "RestrictSUIDSGID=yes", "ProtectKernelTunables=yes", "ProtectKernelLogs=yes",
+    (argv,) = (json.loads(l)["argv"] for l in _lignes(depot, "run.trace"))
+    console = [argv[i + 1] for i, a in enumerate(argv) if a == "-p"]
+    durci = ["NoNewPrivileges=yes", "RestrictNamespaces=yes", "RestrictSUIDSGID=yes", "ProtectKernelTunables=yes", "ProtectKernelLogs=yes",
              "ProtectHostname=yes", "PrivateIPC=yes", "MemoryMax=25%", "TasksMax=512"]
     assert all(p in console for p in durci) and "ProtectHome=yes" in console, console
-    assert not any(p in sonde for p in durci) and "ProtectHome=yes" in sonde and "NoNewPrivileges=yes" in sonde, sonde
 
 
 def test_environnement_de_l_unite_transitoire_sans_rien_perdre(depot):
@@ -581,7 +569,7 @@ FAUX_NODE_REPLI = r'''#!/bin/bash
 [ "$1" = -v ] && { echo v24.21.0; exit 0; }
 printf '%s\n' "node $* | APP_SERVICE=${APP_SERVICE:-}" >> "$TRACE"
 case "$*" in
-    *"exploitation.mjs natif"|*"exploitation.mjs empreinte"|*"exploitation.mjs bwrap"|*"exploitation.mjs lanceur "*|*"dist/empreinte.mjs") exit 0 ;;
+    *"exploitation.mjs natif"|*"exploitation.mjs empreinte"|*"exploitation.mjs lanceur "*|*"dist/empreinte.mjs") exit 0 ;;
     *"toolhost/dist/main.mjs "*) [ "${APP_SERVICE:-}" = toolhost ] && exit 0 ;;
 esac
 for f in .session_secret .encryption_key .vault.key; do : > "$REPLI/$f"; done
@@ -612,10 +600,10 @@ def test_operateur_sans_code_sur_la_configuration_des_services(racine):
     r, trace = _lt._elpis(racine, "doctor", **env)
     sortie = r.stdout + r.stderr
     for saute in ("verrous de fichiers : non vérifiés", "base de données et serveur LLM : non vérifiés",
-                  "aperçus Office : non vérifiés", "coffre (Secrets) : secrets non vérifiés", "SSO OpenID Connect : non vérifié"):
+                  "coffre (Secrets) : secrets non vérifiés", "SSO OpenID Connect : non vérifié"):
         assert f"{saute} par ce compte (configuration et clés des services : sudo ./elpis doctor)" in sortie, (saute, sortie)
     appels = [l for l in trace if l.startswith("node ")]
-    assert any(l.endswith("exploitation.mjs bwrap | APP_SERVICE=") for l in appels), appels
+    assert any(l.endswith("exploitation.mjs natif | APP_SERVICE=") for l in appels), appels
     assert any("toolhost/dist/main.mjs --natif | APP_SERVICE=toolhost" in l for l in appels), appels
     assert "SERVICE" in sortie and not [f for f in REPLIS if (racine / "user_db" / f).exists()], appels
 

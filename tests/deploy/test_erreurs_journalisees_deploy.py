@@ -157,7 +157,7 @@ def test_wizard_docker_probe_failure_warns(monkeypatch, caplog):
         raise OSError("docker missing")
     monkeypatch.setattr(subprocess, "run", boom)
     st = {"sandbox_image": "x"}
-    ctx = SimpleNamespace(have={"soffice": False, "caddy": False}, component_reason=lambda c: "", admin=False,
+    ctx = SimpleNamespace(have={"caddy": False}, component_reason=lambda c: "", admin=False,
                           reinstall=True)
     with contextlib.suppress(Exception):    # only the probe's trace matters; later steps need a real context
         wiz._detect_installed(st, ctx, "sqlite", {})

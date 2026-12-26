@@ -360,7 +360,7 @@ describe("conteneur d'un compte, un compte par service", () => {
       args[0] === "container" && args[1] === "inspect"
         ? Promise.resolve([
             0,
-            Buffer.from("abc|/elpis-sb-alice|true|elpis/sandbox:1.8.0|x\n"),
+            Buffer.from("abc|/elpis-sb-alice|true|elpis/sandbox:1.8.1|x\n"),
             Buffer.alloc(0),
           ])
         : null;
@@ -380,7 +380,7 @@ describe("conteneur d'un compte, un compte par service", () => {
     const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: PROFILS }), () => undefined);
     const temoin = new UserSandbox(1, "alice", travail, cfg, "isolated", { cli: new FauxCli() });
     const cli = new FauxCli([
-      { motif: ["container", "inspect"], out: "abc|/elpis-sb-alice|true|elpis/sandbox:1.8.0|x\n" },
+      { motif: ["container", "inspect"], out: "abc|/elpis-sb-alice|true|elpis/sandbox:1.8.1|x\n" },
       { motif: ["~.Mounts"], out: `${travail}\n` },
       {
         motif: ["~elpis.netcfg"],
@@ -494,7 +494,7 @@ describe("conteneur d'un compte, un compte par service", () => {
       if (args[0] === "inspect" && String(args[2]).includes(".Mounts"))
         return Promise.resolve([0, Buffer.from(`${etat.monte}\n`), Buffer.alloc(0)]);
       if (args[0] !== "container" || args[1] !== "inspect") return null;
-      const ligne = `abc|/${String(args[2])}|true|elpis/sandbox:1.8.0|2026-10-10T00:00:00Z\n`;
+      const ligne = `abc|/${String(args[2])}|true|elpis/sandbox:1.8.1|2026-10-10T00:00:00Z\n`;
       return Promise.resolve(
         present ? [0, Buffer.from(ligne), Buffer.alloc(0)] : [1, Buffer.alloc(0), Buffer.alloc(0)],
       );

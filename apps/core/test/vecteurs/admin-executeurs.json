@@ -1093,7 +1093,7 @@
    "DOCKER",
    "",
    {
-    "ps-a.out": "{\"id\":\"a1\",\"name\":\"elpis-sb-bob\",\"image\":\"elpis/sandbox:1.8.0\",\"state\":\"running\",\"status\":\"Up 2 hours\",\"created\":\"2026-10-01 10:00:00 +0000 UTC\"}\npas du json\n\n{\"id\":\"b2\",\"name\":\"elpis-sb-anon\",\"image\":\"x\",\"state\":\"exited\",\"status\":\"Exited (0)\",\"created\":\"c\"}\n",
+    "ps-a.out": "{\"id\":\"a1\",\"name\":\"elpis-sb-bob\",\"image\":\"elpis/sandbox:1.8.1\",\"state\":\"running\",\"status\":\"Up 2 hours\",\"created\":\"2026-10-01 10:00:00 +0000 UTC\"}\npas du json\n\n{\"id\":\"b2\",\"name\":\"elpis-sb-anon\",\"image\":\"x\",\"state\":\"exited\",\"status\":\"Exited (0)\",\"created\":\"c\"}\n",
     "inspect-elpis-sb-bob.out": "3|bob\n",
     "inspect-elpis-sb-anon.out": "|\n"
    }
@@ -1637,31 +1637,31 @@
   "images": [
    [
     null,
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1"
    ],
    [
     "",
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1"
    ],
    [
     "  ",
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1"
    ],
    [
-    "elpis/sandbox:1.8.0",
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1",
+    "elpis/sandbox:1.8.1"
    ],
    [
     "elpis/sandbox:1.0.0",
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1"
    ],
    [
     "elpis/sandbox",
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1"
    ],
    [
     "elpis/sandbox@sha256:ab",
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1"
    ],
    [
     "  registre.lan:5000/elpis/sandbox:2  ",
@@ -1681,19 +1681,19 @@
    ],
    [
     5,
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1"
    ],
    [
     1,
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1"
    ],
    [
     true,
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1"
    ],
    [
-    "elpis/sandbox:1.8.0@sha256:x",
-    "elpis/sandbox:1.8.0"
+    "elpis/sandbox:1.8.1@sha256:x",
+    "elpis/sandbox:1.8.1"
    ],
    [
     "ELPIS/SANDBOX:1.7.0",
@@ -1901,7 +1901,7 @@
   null,
   {
    "statut": 200,
-   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":24,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Isolé total\",\"mode\":\"none\",\"ips\":[],\"description\":\"Aucun accès réseau. Sécurité maximale.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"0:0\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.0\"}"
+   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":24,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Isolé total\",\"mode\":\"none\",\"ips\":[],\"description\":\"Aucun accès réseau. Sécurité maximale.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"0:0\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.1\"}"
   },
   {
    "statut": 200,
@@ -1918,7 +1918,7 @@
   null,
   {
    "statut": 200,
-   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":24,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Isolé total\",\"mode\":\"none\",\"ips\":[],\"description\":\"Aucun accès réseau. Sécurité maximale.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"10001:10001\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.0\"}"
+   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":24,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Isolé total\",\"mode\":\"none\",\"ips\":[],\"description\":\"Aucun accès réseau. Sécurité maximale.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"10001:10001\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.1\"}"
   },
   {
    "statut": 500,
@@ -1926,16 +1926,16 @@
   },
   {
    "statut": 200,
-   "corps": "{\"daemon_ok\":true,\"server_version\":\"27.1.1\",\"image\":\"elpis/sandbox:1.8.0\",\"image_loaded\":true,\"archive_available\":false,\"archive_path\":null,\"image_load_state\":{\"status\":\"not_checked\",\"image\":null,\"archive_path\":null,\"progress_msg\":\"\"}}"
+   "corps": "{\"daemon_ok\":true,\"server_version\":\"27.1.1\",\"image\":\"elpis/sandbox:1.8.1\",\"image_loaded\":true,\"archive_available\":false,\"archive_path\":null,\"image_load_state\":{\"status\":\"not_checked\",\"image\":null,\"archive_path\":null,\"progress_msg\":\"\"}}"
   },
   null,
   {
    "statut": 200,
-   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":24,\"network_profiles\":[{\"id\":\"Mauvais\",\"name\":\"m\",\"mode\":\"none\",\"ips\":[],\"description\":\"\",\"domains\":[],\"ports\":[],\"dns\":[],\"block_metadata\":false,\"block_lan\":false,\"block_host\":false,\"git_access\":\"all\",\"git_servers\":[]}],\"exec_user\":\"10001:10001\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.0\"}"
+   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":24,\"network_profiles\":[{\"id\":\"Mauvais\",\"name\":\"m\",\"mode\":\"none\",\"ips\":[],\"description\":\"\",\"domains\":[],\"ports\":[],\"dns\":[],\"block_metadata\":false,\"block_lan\":false,\"block_host\":false,\"git_access\":\"all\",\"git_servers\":[]}],\"exec_user\":\"10001:10001\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.1\"}"
   },
   {
    "statut": 200,
-   "corps": "{\"daemon_ok\":true,\"server_version\":\"27.1.1\",\"image\":\"elpis/sandbox:1.8.0\",\"image_loaded\":true,\"archive_available\":false,\"archive_path\":null,\"image_load_state\":{\"status\":\"not_checked\",\"image\":null,\"archive_path\":null,\"progress_msg\":\"\"}}"
+   "corps": "{\"daemon_ok\":true,\"server_version\":\"27.1.1\",\"image\":\"elpis/sandbox:1.8.1\",\"image_loaded\":true,\"archive_available\":false,\"archive_path\":null,\"image_load_state\":{\"status\":\"not_checked\",\"image\":null,\"archive_path\":null,\"progress_msg\":\"\"}}"
   },
   {
    "statut": 200,
@@ -1944,7 +1944,7 @@
   null,
   {
    "statut": 200,
-   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":0,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Isolé total\",\"mode\":\"none\",\"ips\":[],\"description\":\"Aucun accès réseau. Sécurité maximale.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"10001:10001\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.0\"}"
+   "corps": "{\"config\":{\"limits\":{\"memory_mb\":2048,\"cpu_quota_pct\":100,\"pids_max\":512,\"timeout_s\":600},\"force_user_docker\":false,\"idle_kill_hours\":0,\"network_profiles\":[{\"id\":\"isolated\",\"name\":\"Isolé total\",\"mode\":\"none\",\"ips\":[],\"description\":\"Aucun accès réseau. Sécurité maximale.\",\"domains\":[],\"ports\":[],\"dns\":[]}],\"exec_user\":\"10001:10001\",\"runtime\":\"\",\"extra_run_args\":[],\"allow_sudo\":true,\"jobs\":{\"max_per_chat\":3,\"max_per_user\":5,\"max_depth\":5,\"wakes_per_hour\":12,\"max_runtime_h\":24,\"event_max_bytes\":3072,\"wake_max_bytes\":8192,\"wake_concurrency\":1,\"retention_days\":7},\"disk\":{\"warn_pct\":85,\"refuse_pct\":97}},\"image\":\"elpis/sandbox:1.8.1\"}"
   },
   null,
   {
@@ -1953,7 +1953,7 @@
   },
   {
    "statut": 200,
-   "corps": "{\"containers\":[{\"id\":\"a1\",\"name\":\"elpis-sb-bob\",\"image\":\"elpis/sandbox:1.8.0\",\"state\":\"running\",\"status\":\"Up 2 hours\",\"created\":\"2026-10-01 10:00:00 +0000 UTC\",\"user_id\":3,\"username\":\"bob\"},{\"id\":\"b2\",\"name\":\"elpis-sb-anon\",\"image\":\"x\",\"state\":\"exited\",\"status\":\"Exited (0)\",\"created\":\"c\",\"user_id\":null,\"username\":null}],\"count\":2}"
+   "corps": "{\"containers\":[{\"id\":\"a1\",\"name\":\"elpis-sb-bob\",\"image\":\"elpis/sandbox:1.8.1\",\"state\":\"running\",\"status\":\"Up 2 hours\",\"created\":\"2026-10-01 10:00:00 +0000 UTC\",\"user_id\":3,\"username\":\"bob\"},{\"id\":\"b2\",\"name\":\"elpis-sb-anon\",\"image\":\"x\",\"state\":\"exited\",\"status\":\"Exited (0)\",\"created\":\"c\",\"user_id\":null,\"username\":null}],\"count\":2}"
   },
   null,
   {
@@ -2144,9 +2144,9 @@
   "version --format {{.Server.Version}}",
   "ps --filter label=elpis.user_id --format {{.Names}}\t{{.Label \"elpis.user_id\"}}\t{{.Label \"elpis.username\"}}\t{{.Label \"elpis.netcfg\"}}\t{{.Label \"elpis.spec\"}}\t{{.Label \"elpis.durci\"}}\t{{.Label \"elpis.resolved\"}}",
   "version --format {{.Server.Version}}",
-  "image inspect elpis/sandbox:1.8.0",
+  "image inspect elpis/sandbox:1.8.1",
   "version --format {{.Server.Version}}",
-  "image inspect elpis/sandbox:1.8.0",
+  "image inspect elpis/sandbox:1.8.1",
   "stop -t 5 elpis-sb-bob",
   "ps -a --filter label=elpis.user_id --format {\"id\":\"{{.ID}}\",\"name\":\"{{.Names}}\",\"image\":\"{{.Image}}\",\"state\":\"{{.State}}\",\"status\":\"{{.Status}}\",\"created\":\"{{.CreatedAt}}\"}",
   "inspect --format {{index .Config.Labels \"elpis.user_id\"}}|{{index .Config.Labels \"elpis.username\"}} elpis-sb-bob",

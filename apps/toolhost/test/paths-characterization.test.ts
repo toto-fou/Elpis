@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/paths-characterization.test.ts — where the tool host puts or finds its files: toolhost.json and its path keys, the account's skills folder, the write locks, the agent socket and relay folder, and the sheet parts a workbook's relationships name. */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
@@ -160,7 +168,7 @@ describe("sheets: the part each workbook relationship names", () => {
       "xl/workbook.xml": workbook(7),
       "xl/_rels/workbook.xml.rels": `<Relationships>${rels}</Relationships>`,
     });
-    const got = (await sheets(await ArchiveOffice.ouvrir(file))).map((s) => s.member);
+    const got = (await sheets(new ArchiveOffice(readFileSync(file)))).map((s) => s.member);
     expect(got).toEqual([
       "xl/worksheets/sheet1.xml",
       "xl/worksheets/sheet2.xml",
@@ -178,7 +186,7 @@ describe("sheets: the part each workbook relationship names", () => {
       "workbook.xml": workbook(2),
       "_rels/workbook.xml.rels": `<Relationships><Relationship Id="r1" Target="worksheets/a.xml"/></Relationships>`,
     });
-    const got = (await sheets(await ArchiveOffice.ouvrir(file))).map((s) => s.member);
+    const got = (await sheets(new ArchiveOffice(readFileSync(file)))).map((s) => s.member);
     expect(got).toEqual(["worksheets/a.xml", "./worksheets/sheet2.xml"]);
   });
 });

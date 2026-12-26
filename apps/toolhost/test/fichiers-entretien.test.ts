@@ -68,7 +68,7 @@ describe("thread des remplacements", () => {
 });
 
 describe("texte d'un .docx dans le thread", () => {
-  it("refus de python-docx rendu en 422, comme sur place", async () => {
+  it("refus d'un fichier abîmé rendu en 422, comme sur place", async () => {
     await expect(avecFilCalcul((fil) => fil.docx(Buffer.from("pas un zip")))).rejects.toMatchObject({
       statusCode: 422,
       detail: "Lecture .docx impossible : File is not a zip file",

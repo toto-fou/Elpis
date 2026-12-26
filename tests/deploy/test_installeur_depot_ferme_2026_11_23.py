@@ -20,7 +20,7 @@ pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="lancé en root")
 REPO = Path(__file__).resolve().parents[2]
 FICHIERS = ("install.sh", "elpis", "deploy/node/node.env", "deploy/prerequis-apt.sh",
             "deploy/prerequis-apt.txt", "deploy/droits.py")
-SANS = ("--skip-system", "--no-sandbox", "--no-browser", "--no-office", "--no-caddy")
+SANS = ("--skip-system", "--no-sandbox", "--no-browser", "--no-caddy")
 ARRET = "Un compte par service impossible d'ici"
 MODE = "Où et comment installer Elpis ?"
 LANCER = "Lancer l'installation ?"

@@ -8,7 +8,16 @@ import shutil
 
 import pytest
 
-from tests.deploy.test_comptes_separes_2026_11_21 import REPO, _sys, depot as depot
+from tests.deploy.test_comptes_separes_2026_11_21 import (
+    INSTALLE_SEPARE,
+    REPO,
+    TALONS,
+    _harnais,
+    _sys,
+    _trace,
+    _unite_bloc4,
+    depot as depot,
+)
 from tests.deploy.test_data_dir_2026_12_21 import _elpis
 
 FOLDERS = ("user_db", "user_sandboxes", "backups", "logs")
@@ -62,6 +71,19 @@ def test_refused_before_anything_moves(instance, prepare, told):
     r = _elpis(root, "data-dir", str(data))
     assert r.returncode == 1 and told in r.stderr, r.stderr
     assert all((root / f).is_dir() for f in FOLDERS) and not (data / "user_db").exists()
+
+
+@pytest.mark.parametrize("prepare, told", [
+    (lambda root, data: (root / ".env").write_text("APP_DB_PATH=data/app.db\n", encoding="utf-8"), "chemin relatif hors des dossiers"),
+    (lambda root, data: ((data / "user_db").mkdir(parents=True), (data / "user_db/app.db").write_text("other", encoding="utf-8")), "contient déjà des fichiers"),
+])
+def test_service_install_refuses_before_stopping_the_services(instance, prepare, told):
+    root, data = instance
+    _unite_bloc4(root)
+    prepare(root, data)
+    r = _harnais(root, INSTALLE_SEPARE, TALONS.replace("move_allowed() { :; }", ""))
+    assert r.returncode == 1 and told in r.stderr, r.stdout + r.stderr
+    assert not [t for t in _trace(root) if t.startswith(("systemctl stop", "useradd", "cmd_stop", "render"))], _trace(root)
 
 
 def test_put_back_whole_when_config_json_cannot_follow(instance):

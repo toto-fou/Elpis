@@ -11,6 +11,6 @@ export {
 export { evenements, rejouer, demarrerTs, ecarts } from "./differentiel";
 export type { Etape, Cible } from "./differentiel";
 export { CHEMINS_GOLDENS, lireGolden, SIGNATURES_REELLES, famillesTodoMemory } from "./familles-test";
-export { argumentsRequis, hoteDesGoldens } from "./hote-goldens";
-export type { Traitement, HoteGoldens } from "./hote-goldens";
+export { requiredArguments as argumentsRequis, goldenHost as hoteDesGoldens } from "./golden-host";
+export type { Answer as Traitement, GoldenHost as HoteGoldens } from "./golden-host";
 export { argumentsDisagreements } from "./tool-arguments-agreement";

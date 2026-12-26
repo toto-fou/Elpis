@@ -76,7 +76,7 @@ const CREATION: Regle[] = [
   { motif: ["~State.Status"], out: "running|0" },
   {
     motif: ["container", "inspect"],
-    out: "abc|/elpis-sb-alice|true|elpis/sandbox:1.8.0|2026-10-10T00:00:00Z\n",
+    out: "abc|/elpis-sb-alice|true|elpis/sandbox:1.8.1|2026-10-10T00:00:00Z\n",
   },
 ];
 const reseaux = (cli: FauxCli): unknown[][] => cli.appels.filter((a) => a[0] === "network");

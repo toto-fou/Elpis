@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Harnais route-mock des aperçus Office / PDF de l'éditeur (2026-09-15).
 // Reproduit le contrat de shared_infra/sandbox/routes_office.py sans
-// LibreOffice : prepare (POST), pdf/<clé>/<nom>, sheet/<clé>/<s>/<c>, plus
+// Aperçus Office : prepare (POST), pdf/<clé>/<nom>, sheet/<clé>/<s>/<c>, plus
 // download (Range) et read-docx pour les replis.
 //
 // Contrôles harnais :
@@ -70,8 +70,8 @@ const FILES = {
     'docs/classeur.xlsx': { data: BIN(2000, ZIP_HEAD), kind: 'xlsx' },
     'docs/doc.pdf':       { data: PDF, kind: 'pdf' },
     'docs/lent.docx':     { data: BIN(2000, ZIP_HEAD), kind: 'docx', delay: 1800 },
-    'docs/occupe.docx':   { data: BIN(2000, ZIP_HEAD), kind: 'docx', error: [503, 'busy', 'Conversions occupées, réessayez'] },
-    'docs/sans-lo.docx':  { data: BIN(2000, ZIP_HEAD), kind: 'docx', error: [503, 'soffice_missing', 'LibreOffice absent du serveur'] },
+    'docs/trop-long.docx': { data: BIN(2000, ZIP_HEAD), kind: 'docx', error: [504, 'timeout', 'Conversion trop longue (délai dépassé)'] },
+    'docs/sans-polices.docx': { data: BIN(2000, ZIP_HEAD), kind: 'docx', error: [503, 'fonts_missing', 'Polices des aperçus absentes du serveur'] },
     'docs/disparu.docx':  { data: null, kind: 'docx' },
     'docs/binaire.txt':   { data: binTxt },
     'docs/script.py':     { data: Buffer.from('print("bonjour")\n') },
@@ -127,7 +127,7 @@ http.createServer(async (req, res) => {
             const name = p.split('/').pop().replace(/\.[^.]+$/, '');
             return json(res, {
                 kind: f.kind, key, rel: p, size: f.data.length, mtime: mtimeOf(p), view,
-                pages: view === 'pages' ? { url: `/api/sandbox/office/pdf/${key}/${encodeURIComponent(name + '.pdf')}`, count: 1, truncated: false, partial: false } : null,
+                pages: view === 'pages' ? { url: `/api/sandbox/office/pdf/${key}/${encodeURIComponent(name + '.pdf')}`, count: 1, truncated: false } : null,
                 grid: view === 'grid' ? GRID : null,
                 has: { pages: view === 'pages', grid: view === 'grid' },
             });

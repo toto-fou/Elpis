@@ -17,7 +17,7 @@ const warnings: string[] = [];
 
 beforeAll(() => {
   T = realpathSync.native(mkdtempSync(path.join(tmpdir(), "elpis-image-archive-")));
-  archive = path.join(config.DATA_DIR, "sandbox_images", "elpis-sandbox-1.8.0.tar.gz");
+  archive = path.join(config.DATA_DIR, "sandbox_images", "elpis-sandbox-1.8.1.tar.gz");
   mkdirSync(path.dirname(archive), { recursive: true });
   writeFileSync(archive, "archive");
   mkdirSync(path.join(T, "closed"));
@@ -52,7 +52,7 @@ describe("findImageArchive: ELPIS_SANDBOX_IMAGE_TAR, then the data folder, then 
   it("an absent candidate, or one under a plain file, is skipped without a warning", () => {
     for (const value of [path.join(T, "absent.tar"), path.join(T, "file", "x.tar")]) {
       vi.stubEnv("ELPIS_SANDBOX_IMAGE_TAR", value);
-      expect(findImageArchive("elpis/sandbox:1.8.0")).toBe(archive);
+      expect(findImageArchive("elpis/sandbox:1.8.1")).toBe(archive);
     }
     expect(warnings).toEqual([]);
   });
@@ -62,7 +62,7 @@ describe("findImageArchive: ELPIS_SANDBOX_IMAGE_TAR, then the data folder, then 
     () => {
       chmodSync(path.join(T, "closed"), 0);
       vi.stubEnv("ELPIS_SANDBOX_IMAGE_TAR", path.join(T, "closed", "x.tar"));
-      expect(findImageArchive("elpis/sandbox:1.8.0")).toBe(archive);
+      expect(findImageArchive("elpis/sandbox:1.8.1")).toBe(archive);
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toContain("[sandbox] image archive candidate unreadable");
       expect(warnings[0]).toContain("EACCES");

@@ -179,7 +179,7 @@ describe("candidateTarPaths: ELPIS_SANDBOX_IMAGE_TAR → first candidate", () =>
   ];
   it.each(rows)("%j → %j", (value, expected) => {
     vi.stubEnv("ELPIS_SANDBOX_IMAGE_TAR", value);
-    expect(candidateTarPaths("elpis/sandbox:1.8.0")[0]).toBe(expected);
+    expect(candidateTarPaths("elpis/sandbox:1.8.1")[0]).toBe(expected);
   });
 });
 

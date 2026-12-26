@@ -375,7 +375,7 @@ def test_mise_a_jour_sous_systemd_compte_unique_memoire_deplacee_services_arrete
     (sb / "alice/memory").mkdir(parents=True)
     (sb / "alice/memory/USER.md").write_text("m", encoding="utf-8")
     _unite_bloc4(depot)
-    corps = ('sudo() { trace "$*"; [ ! -e "$ROOT/user_db/memoire/alice/memory" ] || trace "mémoire déplacée"; }\n'
+    corps = ('systemctl() { trace "systemctl $*"; [ ! -e "$ROOT/user_db/memoire/alice/memory" ] || trace "mémoire déplacée"; }\n'
              'core_cmd() { [ "$*" != "config MEMORY_DIR" ] || echo "$ROOT/user_db/memoire"; }\n'
              'SANDBOX_DIR="$ROOT/user_sandboxes"; relancer_unites')
     r = _harnais(depot, corps)

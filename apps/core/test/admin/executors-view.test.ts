@@ -135,15 +135,15 @@ const ROWS: Record<string, [unknown, unknown][]> = {
     [{}, false],
   ],
   image: [
-    ["elpis/sandbox:1.8.0", "elpis/sandbox:1.8.0"],
+    ["elpis/sandbox:1.8.1", "elpis/sandbox:1.8.1"],
     ["x/y:1", "x/y:1"],
     [" x/y:1 ", "x/y:1"],
-    [5, "elpis/sandbox:1.8.0"],
-    [null, "elpis/sandbox:1.8.0"],
-    ["", "elpis/sandbox:1.8.0"],
-    [true, "elpis/sandbox:1.8.0"],
-    ["elpis/sandbox:9", "elpis/sandbox:1.8.0"],
-    [["a"], "elpis/sandbox:1.8.0"],
+    [5, "elpis/sandbox:1.8.1"],
+    [null, "elpis/sandbox:1.8.1"],
+    ["", "elpis/sandbox:1.8.1"],
+    [true, "elpis/sandbox:1.8.1"],
+    ["elpis/sandbox:9", "elpis/sandbox:1.8.1"],
+    [["a"], "elpis/sandbox:1.8.1"],
   ],
   disk: [
     [

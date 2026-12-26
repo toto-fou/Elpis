@@ -190,6 +190,7 @@ const ADDED_RELAYED: Readonly<Record<string, { acces: string; ecart: string }>> 
     ["downloads in place", "POST /api/sandbox/download/job", "GET /api/sandbox/download/job/{id}"],
     ["tree read by folder", "POST /api/sandbox/tree"],
     ["project folder", "GET /api/sandbox/git/folder"],
+    ["pages of a document as one picture", "GET /api/sandbox/office/look"],
     ["stopped Git operation", "POST /api/sandbox/git/abort", "POST /api/sandbox/git/continue"],
   ].flatMap(([ecart = "", ...routes]) => routes.map((k) => [k, { acces: "enveloppe", ecart }])),
 );

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/browser-sandbox-e2e.test.ts — end to end of the browser in the sandbox: real container elpis/sandbox:1.8.0, service launched inside, host's secret relay, real core (vault); site served in the sandbox driven by pw_*, download in /work, outside URL refused by the no-network profile, web-login over http and https (strict TLS, instance authority), Basic and Digest; the value reaches neither the model nor the sandbox. Opt-in: ELPIS_TEST_SANDBOX_BROWSER=1 (Docker, image 1.8.0, headless shell). */
+/** apps/toolhost/test/browser-sandbox-e2e.test.ts — end to end of the browser in the sandbox: real container elpis/sandbox:1.8.1, service launched inside, host's secret relay, real core (vault); site served in the sandbox driven by pw_*, download in /work, outside URL refused by the no-network profile, web-login over http and https (strict TLS, instance authority), Basic and Digest; the value reaches neither the model nor the sandbox. Opt-in: ELPIS_TEST_SANDBOX_BROWSER=1 (Docker, image 1.8.0, headless shell). */
 import { execFile, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -50,7 +50,7 @@ import { journalMuet } from "./aides";
 
 const ACCOUNT = "e2enav";
 const CONTAINER = `elpis-sb-${ACCOUNT}`;
-const IMAGE = "elpis/sandbox:1.8.0";
+const IMAGE = "elpis/sandbox:1.8.1";
 const SVC = "jeton-de-service-bac-e2e";
 const SECRET = `Bac-${randomBytes(6).toString("hex")}-mdp!`;
 const LOGIN_NAME = "alice.bac";

@@ -17,7 +17,6 @@ import { readPushCommands } from "../src/files/git-relay";
 import { preparerRemplaceur, remplacement, remplacerDansTexte } from "../src/files/remplacement";
 import { cibleAmont } from "../src/mandataire-apercu";
 import { lineStats } from "../src/mcp/changes";
-import { readLogTail } from "../src/office/conversion";
 import { fmtDate, Format } from "../src/office/xlsx";
 import { dateHttp } from "../src/reponse-agent";
 import { nomDossierInstantanes } from "../src/sandbox/instantanes";
@@ -97,13 +96,6 @@ const REMOTES: [stdout: string, outcome: string][] = [
   ["https://a.example/r\x1chttps://b.example/r", "https://a.example/r\x1chttps://b.example/r"],
   ["https://a.example/r\x85https://b.example/r", "https://a.example/r\x85https://b.example/r"],
   ["https://a.example/r\u2028https://b.example/r", "https://a.example/r\u2028https://b.example/r"],
-];
-
-// prettier-ignore
-const LOG_TAILS: [log: string, tail: string][] = [
-  ["a\nb javaldx\nc\n", "a\nc"], ["\n\n", ""], ["a\r\nb\rc", "a\nb\nc"], [" \n x \n", " x "],
-  // behaviour change: lines end at \r\n, \r or \n only
-  ["a\fb\nc", "a\fb\nc"], ["x\u2028y", "x\u2028y"], ["a\x1cb", "a\x1cb"],
 ];
 
 // prettier-ignore
@@ -224,14 +216,6 @@ describe("the URL of a remote", () => {
       (e: unknown) => (e as { code: string }).code,
     );
     expect(got).toBe(outcome);
-  });
-});
-
-describe("the tail of the Office converter's log", () => {
-  it.each(LOG_TAILS)("%j", (log, tail) => {
-    const p = path.join(folder, "soffice.log");
-    writeFileSync(p, log);
-    expect(readLogTail(p)).toBe(tail);
   });
 });
 

@@ -14,7 +14,7 @@ import { browserFamily } from "../src/mcp/browser";
 import { familleDesktop } from "../src/mcp/desktop";
 import { outilsFs } from "../src/mcp/fs/famille";
 import { gitTools } from "../src/mcp/git/family";
-import { familleOffice } from "../src/mcp/office/famille";
+import { officeFamily } from "../src/mcp/office/family";
 import { familleShell } from "../src/mcp/shell/outil";
 import { familleSkillRun } from "../src/mcp/skill-run/outil";
 import { CallbackClient } from "../src/callback";
@@ -69,7 +69,7 @@ const FAMILIES: readonly (readonly [string, readonly ToolDefinition[]])[] = [
   ["fs", outilsFs()],
   ["shell", familleShell({}).outils],
   ["git", gitTools(null)],
-  ["office", familleOffice({ tc, rappel, journal: journalMuet }).outils],
+  ["office", officeFamily({ tc, rappel, journal: journalMuet }).outils],
   ["browser", browserFamily({ journal: journalMuet }).outils],
   ["desktop", familleDesktop({ tc, rappel, journal: journalMuet }).outils],
   ["skill_run", familleSkillRun({}).outils],
@@ -356,7 +356,7 @@ const ANY: Table = [
   ['{"a": 1}', { a: 1 }],
 ];
 
-/** Kind of a parameter as the published schema shows it (office parameters are all `Any` underneath). */
+/** Kind of a parameter as the published schema shows it (those of office reach the engine as they are). */
 function kindOf(name: string, param: string): Table | "enum" | "other" {
   const d = DEFINITIONS.get(name);
   if (d === undefined) throw new Error(name);
@@ -622,24 +622,7 @@ describe("absent arguments take their declared default", () => {
         start_line: 1,
         max_lines: 200,
       },
-      docx_create: {
-        path: "x",
-        content: "x",
-        title: null,
-        subtitle: null,
-        author: null,
-        date: null,
-        cover: null,
-        toc: null,
-        template: null,
-        theme: null,
-        page: null,
-        header: null,
-        footer: null,
-        page_numbers: null,
-        watermark: null,
-        lang: null,
-      },
+      docx_create: { path: "x", content: "x" },
       pw_wait: {
         seconds: 0,
         session_id: "",
@@ -870,11 +853,11 @@ const RETIRED_ROWS: Record<string, number> = {
 };
 
 describe("every tool of git, office, browser and skill_run", () => {
-  it("has 33 tools", () => {
-    expect(OWN_TOOLS).toHaveLength(33);
+  it("has 36 tools", () => {
+    expect(OWN_TOOLS).toHaveLength(36);
   });
 
-  it("every argument follows the table of its kind, except the retired rows (office: every argument is `Any`)", async () => {
+  it("every argument follows the table of its kind, except the retired rows (office: every argument is forwarded)", async () => {
     let checked = 0;
     const changed: Record<string, number> = {};
     for (const name of OWN_TOOLS) {
@@ -1083,7 +1066,7 @@ describe("every tool of git, office, browser and skill_run", () => {
   });
 });
 
-const CHECKED_OWN = 1582;
+const CHECKED_OWN = 1672;
 const OWN_DEFAULTS: Record<string, unknown> = {
   git_query: {
     repo: "x",
@@ -1134,42 +1117,16 @@ const OWN_DEFAULTS: Record<string, unknown> = {
   git_submit: { repo: "x", title: "x", body: "", base: "", draft: true },
   git_abandon: { repo: "x", keep_branch: false },
   git_clone: { url: "x", into_path: "", branch: "" },
-  docx_create: {
-    path: "x",
-    content: "x",
-    title: null,
-    subtitle: null,
-    author: null,
-    date: null,
-    cover: null,
-    toc: null,
-    template: null,
-    theme: null,
-    page: null,
-    header: null,
-    footer: null,
-    page_numbers: null,
-    watermark: null,
-    lang: null,
-  },
-  docx_read: { path: "x", find: null, start: null, limit: null, table: null },
-  docx_edit: { path: "x", ops: [], save_as: null },
-  pptx_create: {
-    path: "x",
-    slides: null,
-    title: null,
-    author: null,
-    theme: null,
-    template: null,
-    size: null,
-    footer: null,
-    slide_numbers: null,
-    markdown: null,
-    lang: null,
-  },
-  pptx_read: { path: "x", slide: null, find: null },
-  pptx_edit: { path: "x", ops: [], save_as: null },
-  office_export: { path: "x", to: null, save_as: null },
+  docx_create: { path: "x", content: "x" },
+  docx_read: { path: "x" },
+  docx_edit: { path: "x", ops: [] },
+  pptx_create: { path: "x" },
+  pptx_read: { path: "x" },
+  pptx_edit: { path: "x", ops: [] },
+  xlsx_create: { path: "x", sheets: [] },
+  xlsx_read: { path: "x" },
+  xlsx_edit: { path: "x", ops: [] },
+  office_export: { path: "x" },
   pw_session: {
     action: "x",
     url: "",

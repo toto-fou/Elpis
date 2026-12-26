@@ -14,12 +14,6 @@ const DYNAMIQUE = new RegExp(
   String.raw`\b(?:import|require)\(\s*${GUILLEMET}(?:@elpis\/(?:sandbox|browser|toolhost)(?:\/${NON_GUILLEMET}*)?|${NON_GUILLEMET}*\bpackages\/(?:sandbox|browser)\/${NON_GUILLEMET}*|${NON_GUILLEMET}*\btoolhost\/${NON_GUILLEMET}*)${GUILLEMET}\s*\)`,
   "gu",
 );
-/** Only dynamic import allowed: the config-free `./probe` leaf, used by the bubblewrap probe of `./elpis bwrap`. */
-const SONDE = {
-  fichier: "apps/core/src/exploitation.ts",
-  texte: 'const { probe } = await import("@elpis/sandbox/probe");',
-};
-
 const fichiers = readdirSync(SOURCES, { recursive: true, encoding: "utf8" })
   .filter((f) => f.endsWith(".ts"))
   .map((f) => path.relative(RACINE, path.join(SOURCES, f)));
@@ -141,11 +135,10 @@ const SHARED_NAMES: Readonly<Record<string, readonly string[]>> = {
 };
 
 describe("Docker et bacs réservés à l'hôte d'outils", () => {
-  it("le cœur n'importe dynamiquement des paquets des bacs que leur entrée ./shared (sonde bubblewrap)", () => {
+  it("le cœur n'importe dynamiquement aucun paquet des bacs", () => {
     expect(fichiers.length).toBeGreaterThan(100);
     const vus = fichiers.flatMap((f) => [...texte(f).matchAll(DYNAMIQUE)].map((m) => `${f} : ${m[0]}`));
-    expect(vus).toEqual([`${SONDE.fichier} : import("@elpis/sandbox/probe")`]);
-    expect(texte(SONDE.fichier)).toContain(SONDE.texte);
+    expect(vus).toEqual([]);
   });
 
   it("le cœur ne lance jamais le client docker ni ne joint un socket de bac ou du démon", () => {
@@ -183,12 +176,6 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
     const reached = [...staticClosure(`packages/${pkg}/src/shared.ts`)];
     expect(reached.filter((f) => FORBIDDEN_LEAVES.includes(f))).toEqual([]);
     expect(reached.length).toBeGreaterThan(1);
-  });
-
-  it("the bubblewrap probe leaf loads no configuration, database or security module (their import creates instance folders)", () => {
-    const reached = [...staticClosure("packages/sandbox/src/bwrap.ts")];
-    expect(reached.filter((f) => /^packages\/(config|db|securite|verrous)\//u.test(f))).toEqual([]);
-    expect(reached.filter((f) => FORBIDDEN_LEAVES.includes(f))).toEqual([]);
   });
 
   it("the import-graph walker does see a forbidden module behind a root import", () => {

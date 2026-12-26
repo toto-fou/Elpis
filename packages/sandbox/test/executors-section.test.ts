@@ -177,8 +177,8 @@ describe("raw entry points of the console read like config.json", () => {
     expect(seuilsDisqueDepuis("x")).toEqual(DEFAUTS_DISQUE);
     expect([configuredImage(" autre/image:1 "), configuredImage(5), configuredImage(null)]).toEqual([
       "autre/image:1",
-      "elpis/sandbox:1.8.0",
-      "elpis/sandbox:1.8.0",
+      "elpis/sandbox:1.8.1",
+      "elpis/sandbox:1.8.1",
     ]);
   });
 });

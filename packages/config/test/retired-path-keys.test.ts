@@ -33,7 +33,7 @@ afterEach(() => {
 
 const reglages = (env: Record<string, string>, file: unknown) =>
   computeSettings(env, file, racine, path.join(racine, "config.json")).reglages;
-const retired = (): string[] => warnings.filter((w) => w.includes("read until 0.5.0"));
+const retired = (): string[] => warnings.filter((w) => w.includes("read until 0.6.0"));
 
 describe("data folder paths of config.json", () => {
   it("another value is read while its variable is unset, warned once by key and variable; the default is not", () => {
@@ -55,7 +55,7 @@ describe("data folder paths of config.json", () => {
         ["office_preview.cache_dir", "APP_OFFICE_CACHE_DIR"],
       ].map(
         ([key, variable]) =>
-          `config.json › ${key}: read until 0.5.0 only; write ${variable} in .env (./elpis configure moves it)`,
+          `config.json › ${key}: read until 0.6.0 only; write ${variable} in .env (./elpis configure moves it)`,
       ),
     );
     for (const w of warnings) expect(w).not.toMatch(/srv|donnees/u);

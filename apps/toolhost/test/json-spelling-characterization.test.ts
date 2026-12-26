@@ -27,7 +27,8 @@ import { rewriteHtml } from "../src/apercu-reecriture";
 import { baseHote, fermerBaseHote, ouvrirBaseHote } from "../src/base-hote";
 import { metriqueHote } from "../src/files/metrique";
 import { archiverDossier } from "../src/mcp/skill-run/archive";
-import { readManifest, writeManifest } from "../src/office/preview";
+import { changeManifest, readManifest } from "../src/office/previews/cache";
+import type { Manifest } from "../src/office/previews/manifest-schema";
 import { CallbackClient } from "../src/callback";
 import { etagAgent } from "../src/reponse-agent";
 import { configTest, dossierTemporaire, entetes, hoteTest, journalMuet, SVC } from "./aides";
@@ -366,43 +367,24 @@ describe("office preview cache", () => {
   });
   afterEach(() => clean());
 
-  it("the manifest file a write leaves", () => {
-    writeManifest(tmp, {
-      v: 1,
-      key: "k",
-      rel: "rapports/été.docx",
-      kind: "docx",
-      size: 3,
-      mtime: 1700000000.25,
-    });
-    expect(readFileSync(path.join(tmp, "manifest.json"), "utf8")).toBe(
-      '{"v":1,"key":"k","rel":"rapports/été.docx","kind":"docx","size":3,"mtime":1700000000.25}',
-    );
+  const MANIFEST =
+    '{"v":1,"key":"k","rel":"rapports/été.docx","kind":"docx","size":3,"mtime":1700000000.25,"created":2}';
+
+  it("the manifest file a write leaves", async () => {
+    await changeManifest(tmp, () => JSON.parse(MANIFEST) as Manifest);
+    expect(readFileSync(path.join(tmp, "manifest.json"), "utf8")).toBe(MANIFEST);
   });
 
   it("a manifest file, form by form", async () => {
-    const ID = '"v": 1, "key": "k", "rel": "a.docx"';
-    const forms: [string, string | Buffer][] = [
-      ["valid", `{${ID}}`],
-      ["UTF-8 with a byte order mark", Buffer.concat([UTF8_BOM, Buffer.from(`{${ID}}`)])],
-      ["NaN for the size", `{${ID}, "size": NaN}`],
-      [
-        "invalid UTF-8 in a text",
-        Buffer.concat([Buffer.from(`{${ID}, "x": "`), Buffer.from([0xff]), Buffer.from('"}')]),
-      ],
-    ];
-    const got: Record<string, unknown> = {};
-    for (const [label, text] of forms) {
+    const read = async (text: string | Buffer): Promise<unknown> => {
       writeFileSync(path.join(tmp, "manifest.json"), text);
-      got[label] = (await readManifest(tmp))?.raw ?? null;
-    }
-    const read = { v: 1, key: "k", rel: "a.docx" };
-    expect(got).toEqual({
-      valid: read,
-      "UTF-8 with a byte order mark": read,
-      "NaN for the size": null,
-      "invalid UTF-8 in a text": null,
-    });
+      return readManifest(tmp);
+    };
+    const manifest = JSON.parse(MANIFEST) as unknown;
+    expect(await read(MANIFEST)).toEqual(manifest);
+    expect(await read(Buffer.concat([UTF8_BOM, Buffer.from(MANIFEST)]))).toEqual(manifest);
+    expect(await read(MANIFEST.replace('"size":3', '"size":NaN'))).toBeNull();
+    expect(await read(Buffer.from(MANIFEST.replace("é", "\u00ff"), "latin1"))).toBeNull();
   });
 });
 

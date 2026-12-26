@@ -15,7 +15,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 FICHIER = REPO / "deploy/prerequis-apt.txt"
-GROUPES = ["socle", "sandbox", "apercus-office", "https", "postgresql-local", "sauvegarde-distante",
+GROUPES = ["socle", "polices", "sandbox", "https", "postgresql-local", "sauvegarde-distante",
            "construction-hote"]
 COMMANDE = "sudo apt install --no-install-recommends"
 
@@ -222,7 +222,7 @@ def _installs(tmp_path: Path) -> list[list[str]]:
 
 
 def test_sans_droits_s_arrete_sur_le_socle_sans_rien_installer(depot, faux_bin, tmp_path):
-    r = _install(depot, faux_bin, _tous("socle").replace("git ", ""))
+    r = _install(depot, faux_bin, _tous("socle", "polices").replace("git ", ""))
     sortie = r.stdout + r.stderr                     # hors --dry-run, tout passe par le journal (tee)
     assert r.returncode == 1, sortie
     assert "Paquets système manquants" in sortie and "\n    git\n" in sortie
@@ -232,32 +232,53 @@ def test_sans_droits_s_arrete_sur_le_socle_sans_rien_installer(depot, faux_bin, 
 
 
 def test_installe_le_socle_puis_les_groupes_choisis(depot, faux_bin, tmp_path):
-    r = _install(depot, faux_bin, "", "--sandbox", "build", "--no-office", "--no-browser",
+    r = _install(depot, faux_bin, "", "--sandbox", "build", "--no-browser",
                  FAUX_SUDO="0", PYTHON_BIN="false")         # s'arrête ensuite, à la création du venv
     sortie = r.stdout + r.stderr
     assert "Échec de création du venv" in sortie, sortie
     apt = [a for a in _appels(tmp_path) if a.startswith("apt-get")]
     assert [a for a in apt if " update" in a] == [apt[0]], apt          # une seule mise à jour des listes, d'abord
-    assert _installs(tmp_path) == [["python3", "python3-venv", "git", "curl", "ca-certificates", "openssl",
-                                    "bubblewrap"], ["docker.io", "docker-cli", "xz-utils", "build-essential"]]
+    assert _installs(tmp_path) == [["python3", "python3-venv", "git", "curl", "ca-certificates", "openssl"],
+                                   ["fonts-dejavu-core", "fonts-liberation", "fonts-crosextra-carlito", "fonts-crosextra-caladea",
+                                    "fonts-symbola", "docker.io", "docker-cli", "xz-utils", "build-essential"]]
     sudo = [a for a in _appels(tmp_path) if a.startswith("sudo env")]
     assert sudo and all("DEBIAN_FRONTEND=noninteractive" in a and " -y " in a and "--no-install-recommends" in a
                         for a in sudo if " install " in a), sudo
-    assert ("paquets système à installer : 4 : docker.io (ou docker-ce), docker-cli (ou docker-ce-cli ou docker.io), "
+    assert ("paquets système à installer : 9 : fonts-dejavu-core, fonts-liberation, fonts-crosextra-carlito, "
+            "fonts-crosextra-caladea, fonts-symbola, docker.io (ou docker-ce), docker-cli (ou docker-ce-cli ou docker.io), "
             "xz-utils, build-essential") in " ".join(sortie.split()), sortie
-    assert "Paquets système installés (groupes socle sandbox construction-hote)." in sortie
+    assert "Paquets système installés (groupes socle polices sandbox construction-hote)." in sortie
+
+
+@pytest.mark.parametrize("options,raison", [((), "apt-get"), (("--no-apt",), "--no-apt")])
+def test_polices_absentes_n_arretent_pas_une_mise_a_jour_hors_ligne(depot, faux_bin, tmp_path, options, raison):
+    r = _install(depot, faux_bin, _tous("socle"), "--sandbox", "none", "--no-browser", "--offline",
+                 str(_paquet_hors_ligne(tmp_path / "paquet")), *options, FAUX_SUDO="0", FAUX_APT_DISPO="", PYTHON_BIN="false")
+    sortie = r.stdout + r.stderr
+    assert "Échec de création du venv" in sortie and "Prérequis système manquants" not in sortie, sortie
+    assert f"Polices absentes ({raison}) : aperçus et PDF Office indisponibles jusqu'à : {COMMANDE} fonts-dejavu-core" in sortie
+
+
+def test_offline_the_fonts_come_from_the_package_with_their_group_and_without_the_apt_sources(depot, faux_bin, tmp_path):
+    package = _paquet_hors_ligne(tmp_path / "paquet")
+    (package / "apt").mkdir()
+    (package / "apt/fonts-symbola_1_all.deb").write_bytes(b"")
+    _install(depot, faux_bin, "", "--sandbox", "none", "--no-browser", "--offline", str(package), FAUX_SUDO="0", PYTHON_BIN="false")
+    installs = [a for a in _appels(tmp_path) if a.startswith("apt-get") and " install " in a]
+    assert [("python3-venv" in a, str(package / "apt/fonts-symbola_1_all.deb") in a) for a in installs[:2]] == [(True, False), (False, True)], installs
+    assert "Dir::Etc::sourcelist=/dev/null" in installs[1] and "Dir::Etc::sourceparts=/dev/null" in installs[1] and "--no-upgrade" in installs[1]
 
 
 def test_debian_12_installe_les_noms_de_ses_depots_et_rien_pour_le_navigateur(depot, faux_bin, tmp_path):
-    dispo = " ".join(_tous("socle", "construction-hote").split()) + " docker.io xz-utils"
-    _install(depot, faux_bin, _tous("socle"), "--sandbox", "build", "--no-office", "--with-browser", debian="12",
+    dispo = " ".join(_tous("socle", "polices", "construction-hote").split()) + " docker.io xz-utils"
+    _install(depot, faux_bin, _tous("socle", "polices"), "--sandbox", "build", "--with-browser", debian="12",
              FAUX_SUDO="0", FAUX_APT_DISPO=dispo, PYTHON_BIN="false")
     (paquets,) = _installs(tmp_path)
     assert paquets == ["docker.io", "xz-utils", "build-essential"], paquets
 
 
 def test_ubuntu_24_04_et_paquet_absent_des_depots(depot, faux_bin, tmp_path):
-    r = _install(depot, faux_bin, _tous("socle", "construction-hote"), "--sandbox", "none", "--no-office", "--no-browser",
+    r = _install(depot, faux_bin, _tous("socle", "polices", "construction-hote"), "--sandbox", "none", "--no-browser",
                  "--with-caddy", debian="24.04", os_id="ubuntu", FAUX_SUDO="0", FAUX_APT_DISPO="")
     sortie = r.stdout + r.stderr                     # hors --dry-run, tout passe par le journal (tee)
     assert r.returncode == 1 and not _installs(tmp_path)
@@ -267,7 +288,7 @@ def test_ubuntu_24_04_et_paquet_absent_des_depots(depot, faux_bin, tmp_path):
 
 
 def test_echec_d_apt_get_commande_et_arret(depot, faux_bin, tmp_path):
-    r = _install(depot, faux_bin, _tous("socle").replace("curl ", ""), "--offline", str(tmp_path),
+    r = _install(depot, faux_bin, _tous("socle", "polices").replace("curl ", ""), "--offline", str(tmp_path),
                  FAUX_SUDO="0", FAUX_APT_RC="100")
     sortie = r.stdout + r.stderr
     assert r.returncode == 1 and _installs(tmp_path) == [["curl"]], sortie
@@ -276,7 +297,7 @@ def test_echec_d_apt_get_commande_et_arret(depot, faux_bin, tmp_path):
 
 
 def test_no_apt_verifie_seulement(depot, faux_bin, tmp_path):
-    r = _install(depot, faux_bin, _tous("socle").replace("git ", ""), "--no-apt", FAUX_SUDO="0")
+    r = _install(depot, faux_bin, _tous("socle", "polices").replace("git ", ""), "--no-apt", FAUX_SUDO="0")
     sortie = r.stdout + r.stderr
     assert r.returncode == 1 and not [a for a in _appels(tmp_path) if a.startswith("apt-get")], sortie
     assert f"\n    {COMMANDE} git\n" in sortie and "(--no-apt) : rien n'a été installé" in sortie
@@ -322,7 +343,7 @@ def test_dry_run_sans_question_sans_sudo_sans_rien_ecrire(depot, faux_bin, tmp_p
             (depot / f).write_text(texte, encoding="utf-8")
         (depot / "user_sandboxes").mkdir()
     (tmp_path / "tmp").mkdir()                       # TMPDIR surveillé : aucun fichier temporaire laissé
-    env = {"PATH": f"{faux_bin}:/usr/bin:/bin" if sudo else _path_sans(tmp_path, faux_bin, "sudo"), "FAUX_DPKG": _tous("socle"),
+    env = {"PATH": f"{faux_bin}:/usr/bin:/bin" if sudo else _path_sans(tmp_path, faux_bin, "sudo"), "FAUX_DPKG": _tous("socle", "polices"),
            "LANG": "C.UTF-8", "HOME": str(depot), "TMPDIR": str(tmp_path / "tmp"),
            "PREREQUIS_OS_RELEASE": _os_release(faux_bin, "13")}
     avant = _arbre(tmp_path)
@@ -336,7 +357,7 @@ def test_dry_run_sans_question_sans_sudo_sans_rien_ecrire(depot, faux_bin, tmp_p
     # Ni sudo, ni apt-get, ni apt, ni systemctl, curl ou npm : seule la lecture de l'image sandbox.
     assert _actions(tmp_path) == [], _appels(tmp_path)
     etapes = re.findall(r"^\s+\d+\. (.*?) :", r.stdout, re.M)
-    assert etapes[0] == "paquets apt (groupes socle sandbox construction-hote)", etapes
+    assert etapes[0] == "paquets apt (groupes socle polices sandbox construction-hote)", etapes
     assert "base de données" in etapes and etapes[-1] == "démarrage", etapes
     gardes = ("Installation existante, gardés tels quels : config.json, .env, user_db/ (base SQLite app.db, jetons), "
               "user_sandboxes/ ; mcp.json mis à jour (relais, familles d'outils).")
@@ -363,32 +384,32 @@ def test_dry_run_sans_question_sans_sudo_sans_rien_ecrire(depot, faux_bin, tmp_p
 
 
 def test_dry_run_code_non_nul_et_raison_si_l_installation_s_arreterait(depot, faux_bin, tmp_path):
-    r = _install(depot, faux_bin, _tous("socle").replace("git ", ""), "--dry-run", "--no-apt")
+    r = _install(depot, faux_bin, _tous("socle", "polices").replace("git ", ""), "--dry-run", "--no-apt")
     assert r.returncode == 1 and not _actions(tmp_path)
     assert "l'installation réelle s'arrêterait" in r.stderr and "Prérequis système manquants (--no-apt)" in r.stderr
-    sans = ("--dry-run", "--sandbox", "none", "--no-office", "--no-browser")
+    sans = ("--dry-run", "--sandbox", "none", "--no-browser")
     paquet = _paquet_hors_ligne(tmp_path / "paquet")
-    r = _install(depot, faux_bin, _tous("socle"), *sans, "--offline", str(paquet))
+    r = _install(depot, faux_bin, _tous("socle", "polices"), *sans, "--offline", str(paquet))
     assert r.returncode == 0, r.stderr
     assert "l'installation pourrait aller au bout ; rien n'a été modifié." in r.stdout and "Réseau requis" not in r.stdout
-    assert re.search(r"^\s+1\. paquets apt \(groupes socle\) : tous présents, rien à installer$", r.stdout, re.M), r.stdout
+    assert re.search(r"^\s+1\. paquets apt \(groupes socle polices\) : tous présents, rien à installer$", r.stdout, re.M), r.stdout
     (paquet / "web/.vite/manifest.json").unlink()
-    r = _install(depot, faux_bin, _tous("socle"), *sans, "--offline", str(paquet))
+    r = _install(depot, faux_bin, _tous("socle", "polices"), *sans, "--offline", str(paquet))
     assert r.returncode == 1 and f"Paquet hors ligne {paquet} incomplet, absents : web/.vite/manifest.json" in r.stderr
 
 
 def test_sudo_sans_mot_de_passe_que_sudo_v_refuse(depot, faux_bin, tmp_path):
     # NOPASSWD dans sudoers.d et groupe sudo (images cloud) : sudo -v réclame un mot de passe (verifypw), sudo -n non.
-    r = _install(depot, faux_bin, _tous("socle").replace("curl ", ""), "--sandbox", "none", "--no-browser",
-                 "--no-office", FAUX_SUDO="verifypw", PYTHON_BIN="false")
+    r = _install(depot, faux_bin, _tous("socle", "polices").replace("curl ", ""), "--sandbox", "none", "--no-browser",
+                 FAUX_SUDO="verifypw", PYTHON_BIN="false")
     sortie = r.stdout + r.stderr
     assert "sudo refusé" not in sortie and _installs(tmp_path)[0] == ["curl"], sortie
     assert "sudo -n true" in _appels(tmp_path) and "sudo -v" not in _appels(tmp_path)
 
 
 def test_apt_update_attend_le_verrou_des_listes(depot, faux_bin, tmp_path):
-    r = _install(depot, faux_bin, _tous("socle").replace("curl ", ""), "--sandbox", "none", "--no-browser",
-                 "--no-office", FAUX_SUDO="0", FAUX_APT_VERROU="2", PYTHON_BIN="false")
+    r = _install(depot, faux_bin, _tous("socle", "polices").replace("curl ", ""), "--sandbox", "none", "--no-browser",
+                 FAUX_SUDO="0", FAUX_APT_VERROU="2", PYTHON_BIN="false")
     sortie = r.stdout + r.stderr
     assert "Listes apt verrouillées (mise à jour automatique en cours ?) : attente, 5 min au plus…" in sortie, sortie
     apt = [a for a in _appels(tmp_path) if a.startswith(("apt-get", "sleep"))]
@@ -398,7 +419,7 @@ def test_apt_update_attend_le_verrou_des_listes(depot, faux_bin, tmp_path):
 
 
 def test_apt_update_en_echec_raison_reseau(depot, faux_bin, tmp_path):
-    r = _install(depot, faux_bin, _tous("socle").replace("curl ", ""), FAUX_SUDO="0", FAUX_APT_UPDATE_RC="100",
+    r = _install(depot, faux_bin, _tous("socle", "polices").replace("curl ", ""), FAUX_SUDO="0", FAUX_APT_UPDATE_RC="100",
                  FAUX_APT_DISPO="")                 # listes vides : rien de trouvable sans mise à jour
     sortie = r.stdout + r.stderr
     assert r.returncode == 1 and not _installs(tmp_path), sortie
@@ -412,17 +433,17 @@ def test_reinstallation_garde_la_sandbox_en_place(depot, faux_bin, tmp_path, doc
     # Comme l'assistant : sans image elpis/sandbox ni conteneur elpis-sb-*, --yes ne pose ni Docker ni image.
     (depot / "config.json").write_text("{}", encoding="utf-8")
     path = f"{faux_bin}:/usr/bin:/bin" if docker else _path_sans(tmp_path, faux_bin, "docker")
-    r = _install(depot, faux_bin, _tous("socle"), "--dry-run", "--no-office", "--no-browser", PATH=path,
+    r = _install(depot, faux_bin, _tous("socle", "polices"), "--dry-run", "--no-browser", PATH=path,
                  FAUX_DOCKER_INFO="0", FAUX_DOCKER_IMAGES=images)
     assert re.search(rf"^\s+sandbox\s+: {attendu}$", r.stdout, re.M), r.stdout
     assert ("sandbox" in re.search(r"prérequis apt\s+: .*", r.stdout)[0]) is (attendu == "build")
 
 
 def test_install_verifie_les_groupes_des_composants_choisis(depot, faux_bin):
-    r = _install(depot, faux_bin, _tous("socle", "construction-hote"), "--dry-run", "--sandbox", "build",
-                 "--no-office", "--with-browser", "--no-apt")
+    r = _install(depot, faux_bin, _tous("socle", "polices", "construction-hote"), "--dry-run", "--sandbox", "build",
+                 "--with-browser", "--no-apt")
     assert r.returncode == 1, r.stderr
-    assert re.search(r"prérequis apt\s+: vérifiés seulement, --no-apt \(socle sandbox construction-hote\)",
+    assert re.search(r"prérequis apt\s+: vérifiés seulement, --no-apt \(socle polices sandbox construction-hote\)",
                      r.stdout), r.stdout
     assert "docker.io (ou docker-ce)\n    docker-cli (ou docker-ce-cli ou docker.io)\n    xz-utils" in r.stderr
     assert f"{COMMANDE} docker.io docker-cli xz-utils" in r.stderr
@@ -430,11 +451,11 @@ def test_install_verifie_les_groupes_des_composants_choisis(depot, faux_bin):
 
 
 def test_install_sur_un_systeme_inconnu_ne_pose_que_le_socle(depot, faux_bin):
-    r = _install(depot, faux_bin, _tous("socle"), "--dry-run", "--sandbox", "build", "--with-office", debian="11")
-    assert ("seul le socle est installé ; installez l'équivalent des groupes sandbox apercus-office "
+    r = _install(depot, faux_bin, _tous("socle", "polices"), "--dry-run", "--sandbox", "build", debian="11")
+    assert ("seul le socle est installé ; installez l'équivalent des groupes polices sandbox "
             "construction-hote") in r.stderr
     assert "Paquets système manquants" not in r.stderr and "paquets apt (groupes socle) : tous présents" in r.stdout
-    r = _install(depot, faux_bin, _tous("socle"), "--dry-run", "--sandbox", "build", debian="12")
+    r = _install(depot, faux_bin, _tous("socle", "polices"), "--dry-run", "--sandbox", "build", debian="12")
     assert "apt-get install --no-install-recommends docker.io docker-cli xz-utils" in r.stdout, r.stdout
 
 
@@ -471,7 +492,7 @@ def _doctor(racine: Path, faux_bin: Path, installes: str, debian: str = "13") ->
 
 
 def test_doctor_signale_les_paquets_absents(racine, faux_bin):
-    code, lignes = _doctor(racine, faux_bin, _tous("socle", "sandbox").replace("curl ", ""))
+    code, lignes = _doctor(racine, faux_bin, _tous("socle", "polices", "sandbox").replace("curl ", ""))
     sortie = "\n".join(lignes.values())
     assert set(lignes) == set(GROUPES), sortie
     assert lignes["socle"].endswith(f"paquets apt (socle) : NON (manquants : curl ; {COMMANDE} curl)")
@@ -483,7 +504,7 @@ def test_doctor_signale_les_paquets_absents(racine, faux_bin):
 
 
 def test_doctor_verifie_tout_sur_debian_12_le_socle_seul_ailleurs(racine, faux_bin):
-    _, lignes = _doctor(racine, faux_bin, _tous("socle", "sandbox"), debian="12")
+    _, lignes = _doctor(racine, faux_bin, _tous("socle", "polices", "sandbox"), debian="12")
     assert lignes["sandbox"].endswith("paquets apt (sandbox)"), lignes["sandbox"]
     assert "noms de Debian" not in "\n".join(lignes.values())
     _, lignes = _doctor(racine, faux_bin, _tous("socle"), debian="11")

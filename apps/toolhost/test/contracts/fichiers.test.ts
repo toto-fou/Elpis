@@ -16,14 +16,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { vi } from "vitest";
 
 import { schemaDetailRefusEnregistrement } from "@elpis/contracts";
-import { drainOfficeTasks } from "../../src/office/preview";
+import { createDocument, Notes } from "@elpis/office";
+import { drainSheetBuilds } from "../../src/office/previews/sheets";
 import { arreterFilsCalcul } from "../../src/files/calcul-execution";
 import { configTest, dossierTemporaire } from "../aides";
 import { BacTest, PYTHON } from "../files/aides";
 import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aides";
 import type { HoteTest } from "./aides";
 
-/** Python du dépôt (ELPIS_PYTHON, sinon venv/) : ruff et python-docx pour les cas qui les demandent. */
+/** Python of the repository (ELPIS_PYTHON, else venv/), next to which `ruff` is. */
 const PYTHON_DEPOT = pythonInterpreter();
 
 let tmp = "";
@@ -107,10 +108,7 @@ describe.skipIf(!PYTHON)("contrats REST : fichiers du bac (hôte d'outils réel,
     vi.stubEnv("APP_SANDBOX_DIR", path.join(tmp, "sb"));
     vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(tmp, "fh"));
     vi.stubEnv("ELPIS_PYTHON", PYTHON_DEPOT);
-    writeFileSync(
-      path.join(tmp, "config.json"),
-      JSON.stringify({ app: { sandbox_quota_mb: 5120 }, office_preview: { isolation: "none" } }),
-    );
+    writeFileSync(path.join(tmp, "config.json"), JSON.stringify({ app: { sandbox_quota_mb: 5120 } }));
     vi.stubEnv("APP_OFFICE_CACHE_DIR", path.join(tmp, "cache-office"));
     invalidateConfigCache();
     restaurer = overrideConfig({
@@ -123,7 +121,7 @@ describe.skipIf(!PYTHON)("contrats REST : fichiers du bac (hôte d'outils réel,
   });
 
   afterEach(async () => {
-    await drainOfficeTasks();
+    await drainSheetBuilds();
     await h.fermer();
     restaurer();
     vi.unstubAllEnvs();
@@ -157,15 +155,17 @@ describe.skipIf(!PYTHON)("contrats REST : fichiers du bac (hôte d'outils réel,
   });
 
   it("docx : texte d'un document, refus d'un autre format", async () => {
-    const zip = execFileSync(
-      PYTHON_DEPOT,
-      [
-        "-c",
-        "import io,sys,docx;d=docx.Document();d.add_paragraph('Bonjour');b=io.BytesIO();d.save(b);sys.stdout.buffer.write(b.getvalue())",
-      ],
-      { maxBuffer: 1 << 22 },
-    );
-    writeFileSync(path.join(W, "d.docx"), zip);
+    const refused = () => Promise.reject(new Error("a text alone asks for nothing"));
+    const context = {
+      now: new Date(),
+      plain: true,
+      chart: () => undefined,
+      file: refused,
+      picture: refused,
+      plot: () => ({ error: "no chart" }),
+    };
+    const made = await createDocument({ content: "Bonjour" }, context, new Notes());
+    writeFileSync(path.join(W, "d.docx"), made.bytes);
     writeFileSync(path.join(W, "a.txt"), "x");
     const docx = await ok("GET", "/api/sandbox/read-docx?path=d.docx");
     expect(docx.corps).toMatchObject({ format: "docx", read_only: true });

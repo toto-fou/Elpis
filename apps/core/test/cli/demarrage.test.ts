@@ -87,7 +87,6 @@ describe("démarrage des process", () => {
     const dossier = mkdtempSync(join(tmpdir(), "elpis-purges-"));
     for (const [nom, sous] of [
       ["ELPIS_CHAT_LOCK_DIR", "chat_locks"],
-      ["ELPIS_OFFICE_LOCK_DIR", "office_locks"],
       ["APP_OFFICE_CACHE_DIR", "office"],
       ["APP_SANDBOX_DIR", "sandboxes"],
     ] as const)

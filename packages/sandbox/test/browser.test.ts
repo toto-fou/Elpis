@@ -83,7 +83,7 @@ describe("sandbox container", () => {
     expect(runArgs).toContain(`elpis.browser=${browserFingerprint()}`);
     expect(browserFingerprint()).toMatch(/^[0-9a-f]{12}$/u);
     expect(runArgs.slice(-4)).toEqual([
-      "elpis/sandbox:1.8.0",
+      "elpis/sandbox:1.8.1",
       "/opt/elpis/agent/demarrage.sh",
       "sleep",
       "infinity",
@@ -124,11 +124,11 @@ describe("sandbox container", () => {
       new FauxCli([
         {
           motif: ["inspect", "~elpis.browser"],
-          out: `|${RUN_SPEC}|elpis/sandbox:1.8.0||${startScriptFingerprint()}|0|${IMAGE_USER}|${browserLabel}\n`,
+          out: `|${RUN_SPEC}|elpis/sandbox:1.8.1||${startScriptFingerprint()}|0|${IMAGE_USER}|${browserLabel}\n`,
         },
         {
           motif: ["inspect"],
-          out: `|${RUN_SPEC}|elpis/sandbox:1.8.0||${startScriptFingerprint()}|0|${IMAGE_USER}\n`,
+          out: `|${RUN_SPEC}|elpis/sandbox:1.8.1||${startScriptFingerprint()}|0|${IMAGE_USER}\n`,
         },
       ]);
     const sb = (browserLabel: string): UserSandbox => sandbox(cli(browserLabel));

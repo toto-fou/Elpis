@@ -188,7 +188,7 @@ COMMUN = ("NoNewPrivileges=yes", "CapabilityBoundingSet=", "ProtectSystem=strict
           "ProtectKernelModules=yes", "ProtectControlGroups=yes", "ProtectClock=yes",
           "ProtectProc=invisible", "RestrictRealtime=yes", "LockPersonality=yes",
           "SystemCallArchitectures=native")
-# Prison bubblewrap (aperçus Office) : espaces de noms et /proc neuf ; Node (V8) : mémoire W+X.
+# Absents de l'unité de l'hôte d'outils, pas encore essayés avec elle.
 SANS_PRISON = ("RestrictNamespaces=yes", "ProtectKernelTunables=yes", "ProtectKernelLogs=yes", "ProtectHostname=yes",
                "RestrictSUIDSGID=yes")
 

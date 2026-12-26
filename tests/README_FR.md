@@ -63,15 +63,11 @@ venv/bin/ruff check . && venv/bin/mypy         # lint et typage (pyproject.toml)
   comportement (sauf les gardes statiques assumées : Tailwind, transitions,
   frontière Python).
 - Substituer une dépendance : patcher le module qui **lit** le nom.
-- Le moteur Office (`services/office/elpis_office`) se teste directement
-  (`tests/office/`, `pythonpath = . services/office` dans `pytest.ini`) ; le worker
-  (`python -m elpis_office`) parle sur le descripteur 3 (`test_office_canal.py`).
 - Aucun test Python n'exige Docker (simulé) ni de base serveur.
 - Identifiants de `parametrize` **déterministes** : xdist compare les
   collectes des workers.
-- `tests/test_frontiere_python.py` : aucun import vers un module Python
-  disparu (`llm_core`, `server`, elpis-tools…) depuis le Python restant, `deploy/` et les scripts ; la liste des fichiers
-  retirés est `tests/frontiere_python_disparus.txt`.
+- `tests/test_python_boundary.py` : aucun import vers un paquet Python réécrit en TypeScript
+  (`llm_core`, `server`, `elpis_office`…) depuis le Python restant, `deploy/` et les scripts.
 
 ## Enregistrements et goldens
 

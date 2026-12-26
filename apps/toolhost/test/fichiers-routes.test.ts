@@ -18,7 +18,7 @@ import { arreterFilsCalcul } from "../src/files/calcul-execution";
 import { configTest, dossierTemporaire, entetes, hoteTest, journalMuet } from "./aides";
 import type { HoteTest } from "./aides";
 
-/** Python du dépôt (ELPIS_PYTHON, sinon venv/) : ruff et python-docx pour les cas qui les demandent. */
+/** Python of the repository (ELPIS_PYTHON, else venv/), next to which `ruff` is. */
 const PYTHON_DEPOT = pythonInterpreter();
 
 let tmp = "";

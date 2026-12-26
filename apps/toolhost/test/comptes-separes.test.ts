@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/comptes-separes.test.ts — un compte par service (`ELPIS_GROUPE_DONNEES`, ici le groupe principal de ce compte) : cache d'aperçus, verrous Office et verrous d'écriture à l'hôte d'outils seul, racine des bacs lisible du groupe sans qu'il l'écrive, compagnons des sessions navigateur au groupe ; certificat du bac en 0644 quel que soit l'umask. */
+/** apps/toolhost/test/comptes-separes.test.ts — un compte par service (`ELPIS_GROUPE_DONNEES`, ici le groupe principal de ce compte) : cache d'aperçus et verrous d'écriture à l'hôte d'outils seul, racine des bacs lisible du groupe sans qu'il l'écrive, compagnons des sessions navigateur au groupe ; certificat du bac en 0644 quel que soit l'umask. */
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,8 +10,7 @@ import { getPwSessionOwner, pwOwnerPath, registerPwSessionOwner } from "@elpis/b
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { writeCertificate } from "../src/mcp/browser/sandbox-service";
-import { cacheRoot } from "../src/office/preview";
-import { dossierVerrous, releaseLock, surchargerDossierVerrous, tryLock } from "../src/office/conversion";
+import { cacheRoot } from "../src/office/previews/cache";
 
 const GID = String(process.getgid?.() ?? 0);
 let dossier = "";
@@ -25,7 +24,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  surchargerDossierVerrous(null);
   rmSync(dossier, { recursive: true, force: true });
 });
 
@@ -34,7 +32,7 @@ describe("sous le groupe des données", () => {
     vi.stubEnv("ELPIS_GROUPE_DONNEES", GID);
   });
 
-  it("cache d'aperçus : racine ouverte au groupe resserrée en 0700, créée en 0700 ; dossier des verrous en 0700", async () => {
+  it("cache d'aperçus : racine ouverte au groupe resserrée en 0700, créée en 0700", () => {
     const partagee = path.join(dossier, "cache");
     mkdirSync(partagee);
     chmodSync(partagee, 0o2770);
@@ -43,28 +41,6 @@ describe("sous le groupe des données", () => {
     expect(mode(partagee)).toBe(0o700);
     vi.stubEnv("APP_OFFICE_CACHE_DIR", path.join(dossier, "neuve"));
     expect(mode(cacheRoot())).toBe(0o700);
-    surchargerDossierVerrous(path.join(dossier, "verrous"));
-    releaseLock(await tryLock("essai"));
-    expect(mode(path.join(dossier, "verrous"))).toBe(0o700);
-  });
-
-  it("verrous Office : dans le dossier d'exécution privé de l'unité, jamais dans celui qu'elle partage", () => {
-    vi.stubEnv("ELPIS_OFFICE_LOCK_DIR", "");
-    vi.stubEnv("ELPIS_RUNTIME_DIR", path.join(dossier, "partage"));
-    vi.stubEnv("RUNTIME_DIRECTORY", `${path.join(dossier, "prive")}:${path.join(dossier, "autre")}`);
-    expect(dossierVerrous()).toBe(path.join(dossier, "prive", "office_locks"));
-    vi.stubEnv("RUNTIME_DIRECTORY", "");
-    expect(dossierVerrous()).toBe(path.join(dossier, "partage", "office_locks"));
-  });
-
-  it("dossier des verrous Office d'un autre compte : refus aussitôt (jamais une attente), détail au journal", async () => {
-    const autre = path.join(dossier, "verrous-autre");
-    mkdirSync(autre);
-    chmodSync(autre, 0o2770);
-    surchargerDossierVerrous(autre);
-    vi.spyOn(process, "geteuid").mockReturnValue((process.geteuid?.() ?? 0) + 1);
-    await expect(tryLock("essai")).rejects.toMatchObject({ code: "failed" });
-    expect(mode(autre)).toBe(0o2770);
   });
 
   it("cache d'aperçus d'un autre compte, ou lien à sa place : refusé", () => {

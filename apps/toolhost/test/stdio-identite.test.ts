@@ -17,7 +17,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { FabriqueNative } from "../src/mcp/natives";
-import { servirStdio } from "../src/stdio";
+import { serveStdio } from "../src/stdio";
 import { configTest, journalMuet, SVC } from "./aides";
 
 const ENV_AVANT = { ...process.env };
@@ -91,7 +91,7 @@ afterAll(async () => {
 async function identites(appUrl: string, metas: (Dict | undefined)[]): Promise<Dict[]> {
   const entree = new PassThrough();
   const sortie = new PassThrough();
-  const fin = servirStdio(
+  const fin = serveStdio(
     configTest({
       families: ["todo"],
       familles_natives: ["todo"],
@@ -99,7 +99,7 @@ async function identites(appUrl: string, metas: (Dict | undefined)[]): Promise<D
       sandbox_dir: path.join(dossier, "sb"),
       app_url: appUrl,
     }),
-    { journal: journalMuet, fabriques: { todo: familleIdentite }, entree, sortie },
+    { journal: journalMuet, factories: { todo: familleIdentite }, input: entree, output: sortie },
   );
   const client = new Client({ name: "essai-identite", version: "1" });
   await client.connect(new StdioServerTransport(sortie, entree));

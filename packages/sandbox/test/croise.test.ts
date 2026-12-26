@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { bwrap, ensureWorkSubdir, reglagesCycle, sousVerrouDeCycle, WORK_RESERVED } from "../src/index";
+import { ensureWorkSubdir, reglagesCycle, sousVerrouDeCycle, WORK_RESERVED } from "../src/index";
 import { dossierTemporaire } from "./aides";
 
 const RACINE = fileURLToPath(new URL("../../../", import.meta.url));
@@ -114,17 +114,6 @@ v.rendre()
       reglagesCycle.delaiMs = delai;
     }
     expect(await py.fin, py.sortie()).toBe(0);
-  }, 30_000);
-
-  it("bwrap : même verdict de sonde et même binaire que le Python sur cette machine", async () => {
-    const py = spawnSync(
-      PYTHON as string,
-      ["-c", "from shared_infra.sandbox import bwrap; print(bwrap.probe(), bwrap.binary())"],
-      { cwd: RACINE, env: { ...process.env, PYTHONPATH: RACINE }, encoding: "utf-8" },
-    );
-    const ok = await bwrap.probe(true);
-    expect(`${ok ? "True" : "False"} ${bwrap.binary()}`).toBe(py.stdout.trim());
-    expect(await bwrap.probe()).toBe(ok);
   }, 30_000);
 
   it("migration de /work : trois Python et trois appels TS sur le même compte, un seul déplacement par entrée", async () => {

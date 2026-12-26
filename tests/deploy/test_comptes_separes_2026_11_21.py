@@ -70,7 +70,7 @@ install() { trace install "$@"; }; sudo() { :; }; docker() { :; }
 load_runtime() { SANDBOX_DIR="$ROOT/user_sandboxes"; CHART_DIR="$ROOT/user_db/run/charts"; NODE=/bin/true; }
 need_core() { :; }
 # Données gardées dans le code : service install n'y déplace rien ici (déplacement : test_data_move_2026_12_22).
-deplacer_donnees() { :; }
+deplacer_donnees() { :; }; move_allowed() { :; }
 node_bin() { echo /bin/true; }
 _render_units() {
     trace render "$MODE_COMPTES" "$2"; chemins_separes; UNITS_WANTS=(); BASE_DONNEES="$ROOT/user_db"; ECRITURES=""
@@ -862,8 +862,8 @@ app_console() { echo "console $*" >&2; printf 'ARCHIVE'; return 3; }
     maj = TALONS + 'git() { case "$*" in *pull*) return 1 ;; esac; }\nsudo() { echo "sudo $*"; }\nload_runtime() { :; }\n'
     r = _harnais(depot, "cmd_upgrade", talons=maj, FAUX_UID="1000")
     assert f"sudo {depot}/elpis backup full" in r.stdout and "core " not in r.stdout, r.stdout + r.stderr
-    r = _harnais(depot, "cmd_upgrade", talons=maj)
-    assert r.returncode != 0 and "./elpis upgrade se lance sans sudo" in r.stderr
+    r = _harnais(depot, "cmd_upgrade", talons=maj + 'as_root() { echo "root $*"; }\nas_owner() { "$@"; }\n')
+    assert f"root {depot}/elpis backup full" in r.stdout and "sudo " not in r.stdout, r.stdout + r.stderr
 
 
 def test_compte_de_service_existant_hors_comptes_systeme_refuse(depot):

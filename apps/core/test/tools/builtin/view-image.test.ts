@@ -155,6 +155,26 @@ describe("view_image", () => {
     }
   });
 
+  it("the pages of a document, with what is wrong on them; a refusal of the host is told", async () => {
+    const answer = {
+      ok: true,
+      image: png(90, 60, RED).toString("base64"),
+      pages: 3,
+      shown: "1-3",
+      alerts: ["page 2 is empty"],
+    };
+    serve("/api/sandbox/office/look", Buffer.from(JSON.stringify(answer)));
+    const { result, frames } = await view({ image: "out/plan.docx", pages: "1-3" });
+    expect(result).toMatchObject({ ok: true, pages: 3, shown: "1-3", to_check: ["page 2 is empty"] });
+    expect(shown(frames)).toMatchObject({ caption: "Pages 1-3 of out/plan.docx", largeur: 90 });
+    serve("/api/sandbox/office/look", Buffer.from(JSON.stringify({ ok: false, error: "file not found" })));
+    const refused = await view({ image: "out/none.pdf" });
+    expect(refused).toMatchObject({
+      result: { ok: false, error: "out/none.pdf: file not found" },
+      frames: [],
+    });
+  });
+
   it("a page capture, by the address pw_page returned", async () => {
     serve("/api/playwright/screenshot/shot_s_1.png", png(64, 64, RED));
     const { frames } = await view({ image: "/api/playwright/screenshot/shot_s_1.png" });

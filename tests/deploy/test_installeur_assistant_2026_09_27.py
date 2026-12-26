@@ -113,7 +113,6 @@ def test_sans_droits_admin_rien_qui_en_demande(ctx_env, monkeypatch):
     ctx, st, wiz = _wizard(admin=False, monkeypatch=monkeypatch)
     comp = _page(wiz, "comp")
     assert _opt_reason(comp, "components", "caddy", st) == "droits administrateur requis"
-    assert _opt_reason(comp, "components", "office", st) is None     # paquets apt déjà posés : rien à installer
     base = _page(wiz, "base")
     assert _opt_reason(base, "db_mode", "postgres-local", st) == "droits administrateur requis"
     fin = _page(wiz, "fin")
@@ -123,15 +122,15 @@ def test_sans_droits_admin_rien_qui_en_demande(ctx_env, monkeypatch):
 
 def test_resume_paquets_apt_des_composants_coches(ctx_env, monkeypatch):
     manquants = {"sandbox": ["docker.io (ou docker-ce)", "xz-utils"],
-                 "apercus-office": ["bubblewrap", "fonts-liberation"], "https": ["caddy"]}
+                 "socle": ["git"], "polices": ["fonts-liberation"], "https": ["caddy"]}
     monkeypatch.setenv("ELPIS_WIZ_APT", json.dumps({"installer": True, "manquants": manquants}))
     ctx, st, _wiz = _wizard(monkeypatch=monkeypatch)
-    st.update(components=["browser", "office"], sandbox="none")
+    st.update(components=["browser"], sandbox="none")
     rows = dict(next(r for t, r in W.summary(st, ctx) if t == "Paquets système"))
-    assert rows == {"À installer (apt-get)": "2 : bubblewrap, fonts-liberation"}     # navigateur : rien sur l'hôte
+    assert rows == {"À installer (apt-get)": "2 : git, fonts-liberation"}     # navigateur : rien sur l'hôte
     st.update(components=["caddy"], sandbox="build")
     assert dict(next(r for t, r in W.summary(st, ctx) if t == "Paquets système")) == {
-        "À installer (apt-get)": "3 : docker.io (ou docker-ce), xz-utils, caddy"}
+        "À installer (apt-get)": "5 : git, fonts-liberation, docker.io (ou docker-ce), xz-utils, caddy"}
     monkeypatch.setenv("ELPIS_WIZ_APT", json.dumps({"installer": False, "manquants": {}}))
     ctx, st, _wiz = _wizard(monkeypatch=monkeypatch)
     assert dict(next(r for t, r in W.summary(st, ctx) if t == "Paquets système")) == {
@@ -278,10 +277,10 @@ def test_assistant_refuse_une_base_mariadb_des_l_ouverture(ctx_env, tmp_path, mo
 
 
 def test_options_de_la_ligne_de_commande_pre_remplissent(ctx_env, monkeypatch):
-    monkeypatch.setenv("ELPIS_WIZ_PRESET", json.dumps({"with_office": "0", "db_mode": "postgres-local"}))
+    monkeypatch.setenv("ELPIS_WIZ_PRESET", json.dumps({"with_browser": "0", "db_mode": "postgres-local"}))
     monkeypatch.setenv("ELPIS_WIZ_CONFIGURE_ARGS", json.dumps(["--llm-url", "http://gpu:9000", "--voice", "on"]))
     ctx, st, wiz = _wizard(monkeypatch=monkeypatch)
-    assert "office" not in st["components"] and st["db_mode"] == "postgres-local"
+    assert "browser" not in st["components"] and st["db_mode"] == "postgres-local"
     assert st["llm_url"] == "http://gpu:9000" and st["voice"] is True
 
 

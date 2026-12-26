@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { browserFamily } from "../src/mcp/browser";
 import { outilsFs } from "../src/mcp/fs/famille";
 import { gitTools } from "../src/mcp/git/family";
-import { familleOffice } from "../src/mcp/office/famille";
+import { officeFamily } from "../src/mcp/office/family";
 import { familleShell } from "../src/mcp/shell/outil";
 import { CallbackClient } from "../src/callback";
 import { familleSkillRun } from "../src/mcp/skill-run/outil";
@@ -22,20 +22,9 @@ const FAMILIES: readonly (readonly [string, readonly ToolDefinition[], number])[
   ["shell", familleShell({}).outils, 2],
   ["git", gitTools(null), 10],
   ["browser", browserFamily({ journal: journalMuet }).outils, 15],
-  ["office", familleOffice({ tc: configTest(), rappel, journal: journalMuet }).outils, 7],
+  ["office", officeFamily({ tc: configTest(), rappel, journal: journalMuet }).outils, 10],
   ["skill_run", familleSkillRun({}).outils, 1],
 ];
-
-/** Every Office argument is read by the Python worker (contract K14), so the schema takes any value and the worker refuses the wrong ones: the only disagreement allowed is "accepted, not published". */
-const WIDE_BY_DESIGN = new Set([
-  "docx_create",
-  "docx_read",
-  "docx_edit",
-  "pptx_create",
-  "pptx_read",
-  "pptx_edit",
-  "office_export",
-]);
 
 /** edit_file reads `action` and `position` in any case, surrounding white space ignored: the published enums list neither form. */
 const FOLDED_ENUMS: Readonly<Record<string, readonly string[]>> = {
@@ -70,7 +59,8 @@ describe("argument schemas agree with the published tool definitions", () => {
         const found = argumentsDisagreements((tool.definition as Dict)["inputSchema"], tool.arguments);
         const unexpected = found.filter(
           (d) =>
-            !(WIDE_BY_DESIGN.has(tool.nom) && d.endsWith("accepted, not published")) &&
+            // The Office engine reads the values of its arguments itself: any one reaches it.
+            !(family === "office" && d.endsWith("accepted, not published")) &&
             !(tool.nom === "edit_file" && FOLDED.has(d)),
         );
         expect(unexpected, tool.nom).toEqual([]);

@@ -23,7 +23,7 @@ describe("componentOf", () => {
     ["install.sh", "installer"],
     ["deploy/x/y.py", "installer"],
     ["services/browser/src/a.ts", "services"],
-    ["services/office/elpis_office/word.py", "services"],
+    ["services/sandbox-agent/server.py", "services"],
     ["rag_app/a.py", "rag_app"],
   ])("%s -> %s", (path, expected) => expect(componentOf(path)).toBe(expected));
 

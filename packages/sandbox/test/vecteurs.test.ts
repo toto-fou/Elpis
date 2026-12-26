@@ -7,7 +7,6 @@ import { config, overrideConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
-  bwrap,
   CAPABILITIES,
   candidateTarPaths,
   CaptureBornee,
@@ -74,7 +73,6 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/bac.json", import.meta.url
   agent: string;
   agent_empreinte: string;
   capabilities: string[];
-  bwrap_base: string[];
   run_spec: string;
   default_image: string;
   run_args: {
@@ -125,10 +123,6 @@ afterAll(() => {
 });
 
 describe("constantes", () => {
-  it("options communes de la prison bwrap", () => {
-    expect(bwrap.baseArgv()).toEqual(V.bwrap_base);
-  });
-
   it("capacités, version des options, image livrée, empreinte de l'agent", () => {
     expect([CAPABILITIES, RUN_SPEC, DEFAULT_IMAGE, agentFingerprint()]).toEqual([
       V.capabilities,

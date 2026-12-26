@@ -19,7 +19,7 @@ import { fetchManuel, json, sessionDeTest } from "../aides";
 const octets = (...b: number[]): Uint8Array<ArrayBuffer> => new Uint8Array(b);
 
 /** Réponse de préparation conforme au contrat (vue pages). */
-function prep(key: string, kind: string, url?: string, partial = false): Response {
+function prep(key: string, kind: string, url?: string): Response {
   return json({
     kind,
     key,
@@ -27,7 +27,7 @@ function prep(key: string, kind: string, url?: string, partial = false): Respons
     size: 1,
     mtime: 1,
     view: "pages",
-    pages: url === undefined ? null : { url, count: null, truncated: false, partial },
+    pages: url === undefined ? null : { url, count: null, truncated: false },
     grid: null,
     has: { pages: url !== undefined, grid: false },
   });
@@ -122,7 +122,7 @@ describe("aperçus Office", () => {
     m.f.appels[0]?.repondre(prep("k1", "docx", "/k1.pdf"));
     await p1;
     const p2 = m.v.officeOpen("a.docx", { force: true });
-    m.f.appels[1]?.repondre(json({ detail: { code: "busy" } }, 503));
+    m.f.appels[1]?.repondre(json({ detail: { code: "timeout" } }, 504));
     await p2;
     expect(m.v.officeActive.value?.status).toBe("ready");
     const p3 = m.v.officeOpen("b.pdf");
@@ -130,26 +130,6 @@ describe("aperçus Office", () => {
     await p3;
     expect(m.closed).toEqual(["b.pdf"]);
     expect(m.toasts).toEqual(["Fichier introuvable : b.pdf"]);
-  });
-
-  it("passe PDF complète : suivie jusqu'à la version entière ; une nouvelle clé remplace le suivi sans l'interrompre", async () => {
-    const m = world();
-    m.refs.activeTabPath.value = "b.pdf";
-    const p1 = m.v.officeOpen("b.pdf");
-    m.f.appels[0]?.repondre(prep("k1", "pdf", "/k1a", true));
-    await p1;
-    await vi.advanceTimersByTimeAsync(2500);
-    expect(m.f.appels).toHaveLength(2);
-    const p2 = m.v.officeOpen("b.pdf", { force: true });
-    m.f.appels[2]?.repondre(prep("k2", "pdf", "/k2a", true));
-    await p2;
-    m.f.appels[1]?.repondre(prep("k1", "pdf", "/k1b", true));
-    await vi.advanceTimersByTimeAsync(2500);
-    expect(m.f.appels).toHaveLength(4);
-    m.f.appels[3]?.repondre(prep("k2", "pdf", "/k2-complet"));
-    await vi.waitFor(() => expect(m.v.officeActive.value?.pdfUrl).toBe("/k2-complet"));
-    m.v._resetViewersState();
-    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -161,7 +141,7 @@ afterEach(() => {
 });
 
 describe("OfficeGrid", () => {
-  it("demande les morceaux visibles, annule ceux en vol et libère son observateur au démontage", async () => {
+  it("asks for the chunks in view, built or not, cancels those in flight and releases its observer when unmounted", async () => {
     let observes = 0;
     vi.stubGlobal(
       "ResizeObserver",
@@ -182,7 +162,7 @@ describe("OfficeGrid", () => {
       render: () =>
         h(OfficeGrid, {
           docKey: "k",
-          sheets: [{ name: "F1", rows: 1000, cols: 3, chunks: 5 }],
+          sheets: [{ name: "F1", rows: 1000, cols: 3, chunks: 0 }],
           chunkSize: 2,
           fetchChunk: (_k: string, _f: number, c: number, s: AbortSignal) => {
             signals.push(s);

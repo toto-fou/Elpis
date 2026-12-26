@@ -153,21 +153,21 @@ try {
            || window.__racine().activeTabPath !== 'docs/lent.docx'));
 
     // ── 8. Erreurs lisibles + repli texte ────────────────────────────────
-    await open('occupe.docx');
+    await open('trop-long.docx');
     await page.waitForTimeout(800);
-    ok('erreur busy : message « Conversions occupées »', await page.locator('[role="alert"]:has-text("Conversions occupées")').first().isVisible().catch(() => false));
-    ok('erreur busy : bouton Réessayer', await page.locator('[role="alert"] button:has-text("Réessayer")').first().isVisible().catch(() => false));
-    ok('erreur busy : pas de bouton Texte', !(await page.locator('[role="alert"] button:has-text("Texte")').first().isVisible().catch(() => false)));
-    await open('sans-lo.docx');
+    ok('délai dépassé : message « Conversion trop longue »', await page.locator('[role="alert"]:has-text("Conversion trop longue")').first().isVisible().catch(() => false));
+    ok('délai dépassé : bouton Réessayer', await page.locator('[role="alert"] button:has-text("Réessayer")').first().isVisible().catch(() => false));
+    ok('délai dépassé : pas de bouton Texte', !(await page.locator('[role="alert"] button:has-text("Texte")').first().isVisible().catch(() => false)));
+    await open('sans-polices.docx');
     await page.waitForTimeout(800);
     const texte = page.locator('[role="alert"] button:has-text("Texte")').first();
-    ok('LibreOffice absent : bouton Texte', await texte.isVisible().catch(() => false));
+    ok('polices absentes : bouton Texte', await texte.isVisible().catch(() => false));
     await texte.click();
     await page.waitForTimeout(1200);
     ok('repli texte : Monaco actif sur l\'extraction', await monacoActive());
     ok('repli texte : badge Lecture seule (.docx)', await page.locator('text=Lecture seule (.docx)').first().isVisible().catch(() => false));
     log = await api('/__log');
-    ok('repli texte : read-docx appelé', log.readDocx.some((r) => r.path === 'docs/sans-lo.docx'), log.readDocx);
+    ok('repli texte : read-docx appelé', log.readDocx.some((r) => r.path === 'docs/sans-polices.docx'), log.readDocx);
     await page.screenshot({ path: SHOTS_DIR + '/office-texte.png' });
 
     await open('disparu.docx');

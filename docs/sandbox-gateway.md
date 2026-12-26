@@ -123,7 +123,7 @@ links (`packages/security/src/confinement.ts`).
   for ten minutes is cut off.
 - Admin backup: a stopped sandbox is started to read its `/work`, which does
   not count as activity, then stopped again. If an account's `/work` cannot be
-  read (Docker stopped, image missing), the backup is named `…_incomplet.zip`
+  read (Docker stopped, image missing), the backup is named `…_incomplete.zip`
   and is not counted as successful by the console, by the remote upload, or by
   `./elpis backup` (exit code 3, which `./elpis upgrade` lets through).
 - A file's history (editor) is read through the agent: it starts the

@@ -316,7 +316,7 @@ secret relay in the tool host (`packages/browser/src/relay.ts`).
 - **Configuration**: environment variable > `config.json` > default; a
   console-editable setting is reread live (`configFile()`, the typed view, or
   `configView()` of `packages/config/src/live.ts`, lint rule
-  `elpis/reglages-vifs`), otherwise the console announces it as "Restart
+  `elpis/live-settings`), otherwise the console announces it as "Restart
   required"; never modify the dictionary returned by `configView()`.
 - **State shared between processes** (main, admin, tool host):
   only the database or the internal channel. main is a single process: its running

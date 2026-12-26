@@ -27,7 +27,7 @@
 Elpis brings everything you need to work on code with an agent onto your own
 server:
 
-- **Agentic chat**: tools (files, shell, Git, browser, charts), sub-agents,
+- **Agentic chat**: tools (files, shell, Git, browser, charts), subagents,
   long-term memory, skills, external MCP servers.
 - **Code editor**: Monaco, a Docker sandbox per user, terminal, built-in Git,
   previews (HTML, PDF, Office).
@@ -136,7 +136,7 @@ with one account per service or a separate data folder). With
 `--plain`, `--yes` or no terminal, the output scrolls as plain text instead.
 
 On the system side, it installs with `apt-get` (no questions, `apt-get update`
-first) the packages from [deploy/prerequis-apt.txt](deploy/prerequis-apt.txt)
+first) the packages from [deploy/apt-prerequisites.txt](deploy/apt-prerequisites.txt)
 that are missing:
 
 - the **base**, before the wizard, which runs in Python: `python3`,
@@ -257,6 +257,7 @@ Most of these documents are still in French.
   conventions, pitfalls).
 - [CHANGELOG.md](CHANGELOG.md): change log.
 - [User guide](docs/user-guide.md) ([French](docs/fr/user-guide.md))
+- [Administration guide](docs/admin-guide.md) ([French](docs/fr/admin-guide.md))
 - [Installation and configuration](docs/configuration.md)
 - [OpenID Connect single sign-on (SSO)](docs/sso-oidc.md)
 - [Operations](docs/operations.md): offline installation, upgrades,

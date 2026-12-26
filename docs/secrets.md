@@ -26,7 +26,7 @@ vault_secrets
 
 | `kind` | `scope` |
 |---|---|
-| `web-login`, `http-auth` | `{"origins": [...]}`: 1 to 10 exact origins `scheme://host[:port]`, normalised as WHATWG does (lower case, punycode, default port dropped); no user, path, query or fragment |
+| `web-login`, `http-auth` | `{"origins": [...]}`: 1 to 10 exact origins `scheme://host[:port]`, normalized as WHATWG does (lower case, punycode, default port dropped); no user, path, query or fragment |
 | `git` | `{"host": "git.example.lan"}`, optional port |
 | `llm` | `{"connector_id": 3}` |
 | `mcp` | `{"server": "shared:2"}` (or a personal server id) |
@@ -69,15 +69,15 @@ Responses carry metadata only (`schemaSecret`: scope, user name, state, version,
 Errors are `{detail, code}`, `detail` in English.
 
 **Resolution.** Body `{usage: "web-login" | "http-auth", name?, origin, chat_id?, run?}`. The
-account, the conversation and the sub-agent come from the signed identity only: the tool host signs
-the `chat_id` of the tool call (`root#task-<id>` for a sub-agent) and its `subagent`; a `chat_id` in
+account, the conversation and the subagent come from the signed identity only: the tool host signs
+the `chat_id` of the tool call (`root#task-<id>` for a subagent) and its `subagent`; a `chat_id` in
 the body is optional and must equal the signed one (`secret_request_invalid`). The conversation must
 be a chat of that account, or a running routine run of it (`routine:<id>:run:<n>`, table
 `editor_routine_runs`), with an optional `#task-<id>` suffix; otherwise, or without a signed
-conversation, every secret is refused (`secret_not_attached`). The sub-agent marker is the
+conversation, every secret is refused (`secret_not_attached`). The subagent marker is the
 envelope's `subagent` or the `#task-` suffix; the routine marker comes from the run key. By name, the
 secret must exist (`secret_unknown`), be attached to the conversation (`secret_not_attached`; a
-sub-agent only when `policy.subagents`, a routine run only when `policy.routines`), be of the kind
+subagent only when `policy.subagents`, a routine run only when `policy.routines`), be of the kind
 asked (`secret_type_mismatch`), be verified (`secret_unverified`) and cover the origin
 (`secret_scope_mismatch`). Without a name, the single attached and verified secret of that kind
 whose scope covers the origin is used (`secret_ambiguous` when there are several). The answer is
@@ -99,8 +99,8 @@ the signed conversation and writes `vault.secret.refused` with `reason: "tripwir
 
 **Attachment to a conversation.** The user attaches `web-login` and `http-auth` secrets to a
 conversation (`/secret attach <name>`); the ids are stored on the root conversation,
-`chats.meta_json.secrets` (10 at most), and every sub-agent of it (`root#task-…`) inherits them when
-the secret's policy allows sub-agents. A routine run has no conversation: there a secret applies only
+`chats.meta_json.secrets` (10 at most), and every subagent of it (`root#task-…`) inherits them when
+the secret's policy allows subagents. A routine run has no conversation: there a secret applies only
 when its policy allows routines. Two ways to change the set, both from the composer:
 
 - the body of a chat turn (`POST /api/chat-saved-stream3`) carries `secrets: [ids]`, which replaces
@@ -114,10 +114,10 @@ when its policy allows routines. Two ways to change the set, both from the compo
 Each change writes `vault.secret.attached` or `vault.secret.detached`. The model learns the set from a
 `<secrets selection="…">` block joined to the question of the turn (never to the system prompt;
 `apps/core/src/secrets/annonce.ts`): one line per secret
-(`- <name>  <kind>  <origins>  user=<username>`, `(not for sub-agents)` when the policy says so),
+(`- <name>  <kind>  <origins>  user=<username>`, `(not for subagents)` when the policy says so),
 "Values are never shown to you", and how to use them (`pw_session` on a matching origin, then
 `pw_login(secret=…)`). It is sent only when what the model sees changes (fingerprint of the lines),
-redone when compaction summarised it, stored in `llm_user_suffixes` and replayed as is; emptying the
+redone when compaction summarized it, stored in `llm_user_suffixes` and replayed as is; emptying the
 set sends a `selection="none"` block once. The system head and the history stay byte-identical.
 
 <a id="imported-ax-credentials"></a>
@@ -127,7 +127,7 @@ the former `ax_credentials` table become `http-auth` secrets in state `unverifie
 `meta {source: "ax_credentials"}`; a row whose key has no scheme (an old site key, origin unknown)
 is skipped and listed, a row that matches an `http-auth` secret of the same origin and user name is
 `exists`. Owners are found by user name, or by the single account of that canonical form (the
-tools stored sanitised names). The core imports the rows of its own database at every start of
+tools stored sanitized names). The core imports the rows of its own database at every start of
 `main` while some remain, under the schema lock (`.init_db.lock`, one process at a time): each
 secret is created in its own transaction, so `vault.secret.created` is written only once it is
 committed; Fernet rows are decrypted with the core's key; rows kept for a missing Fernet key or the
@@ -156,7 +156,7 @@ server keeps its other settings and the id of its secret (`secret_id`). The valu
 holding the non-empty parts: `auth` (token, password or header value of the auth mode), `headers`
 and `env` (lists of `{name, value}`; an object is also read); a value that is not a JSON object is
 taken as `auth`. The core (`apps/core/src/secrets/mcp.ts`, the `CoffreMcp` port of `@elpis/mcp`)
-reads it whenever it resolves the server for a turn, a routine or a sub-agent: owner, kind, scope,
+reads it whenever it resolves the server for a turn, a routine or a subagent: owner, kind, scope,
 state and policy are checked, the value is decrypted at most once per turn (a cache keyed by id,
 version and key id, dropped with the turn), so a rotation applies to the next turn. These reads are
 not resolutions for the tool host: they change neither `use_count` nor the journal; the writes do
@@ -201,17 +201,16 @@ AAD `vault|v1|routine-webhook|<routine id>`), never listed by `/api/secrets`, an
 by `POST /api/routines/:routine_id/webhook/rotate`. `vault status` counts these secrets and
 `vault rekey` re-encrypts them with the vault rows.
 
-**Migration `0027_vault_git`** (the first TS migration, `packages/db/src/coffre-git.ts`): every
-plain `git_connectors.token_enc` becomes a `git` secret through the `ranger` port (`secret_id` set,
-`token_enc` emptied, `token_scheme` = `vault`), and every plain `webhook_secret` moves to
-`webhook_secret_enc` through the `chiffrer` port (AAD `aadWebhookRoutine`), in one transaction. A
-token that the vault rules refuse (an invalid host) stays as it was, with a warning in the startup
-log. The ports use the current vault key; with none, they create the fallback key only while
-nothing is encrypted yet, like the first secret. Without a usable key the migration fails, leaves
-everything as it was and is retried at the next start (`migration 0027_vault_git en échec` in the
-log, still pending in `./elpis db info`); admin, the tool host and the commands leave it to `main`.
-Routine webhook secrets follow the same key rule, and their ciphertexts count as existing secrets
-for it.
+**Migration `0027_vault_git`** (the first TS migration, `packages/db/src/coffre-git.ts`): every plain
+`git_connectors.token_enc` becomes a `git` secret through the `ranger` port (`secret_id` set, `token_enc`
+emptied, `token_scheme` = `vault`), and every plain `webhook_secret` moves to `webhook_secret_enc` through the
+`chiffrer` port (AAD `aadWebhookRoutine`), in one transaction. A token that the vault rules refuse (an invalid
+host) stays as it was, with a warning in the startup log. The ports use the current vault key; with none, they
+create the fallback key only while nothing is encrypted yet, like the first secret. Without a usable key the
+migration fails, leaves everything as it was and is retried at the next start
+(`migration 0027_vault_git failed: …` in the log, still pending in `./elpis db info`); admin, the tool host
+and the commands leave it to `main`. Routine webhook secrets follow the same key rule, and their ciphertexts
+count as existing secrets for it.
 
 **Key.** `ELPIS_VAULT_KEY`, otherwise `/etc/elpis/vault.key` (`ELPIS_VAULT_KEY_PATH`, created by
 `sudo ./elpis vault setup` like the key of the security journal), otherwise `user_db/.vault.key`.
@@ -276,8 +275,8 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
   test, repository list (limited to the account's path), PR opening, and
   `GET /api/internal/git/credential` for the tool host, which takes the account from the signed
   identity (`X-Elpis-Identity`), never from the query. The tool host signs, with the account, the
-  conversation (`chat_id`) and the sub-agent of the tool call taken from its `_meta`; the core
-  reads a routine run from that `chat_id` (`routine:<id>:run:<id>`, its sub-agents' `…#task-<id>`
+  conversation (`chat_id`) and the subagent of the tool call taken from its `_meta`; the core
+  reads a routine run from that `chat_id` (`routine:<id>:run:<id>`, its subagents' `…#task-<id>`
   included), so the secret's `subagents` and `routines` policy applies and the audit log carries
   `chat_id`, `run` and `subagent`. The tool host keys its 15-second cache by that signed caller.
 - Only the network operation itself reads the token; when it fails, the message of `git_clone` and

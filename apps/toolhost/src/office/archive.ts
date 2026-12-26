@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/office/archive.ts — classeur ou document OOXML ouvert comme `zipfile.ZipFile` : membres lus en flux (`ZipExtFile`), taille plafonnée, CRC contrôlé à la fin. */
-import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { constants, crc32, createInflateRaw } from "node:zlib";
 
@@ -81,11 +80,6 @@ export class ArchiveOffice {
   constructor(octets: Buffer) {
     this.octets = octets;
     this.zip = new ArchiveZip(octets);
-  }
-
-  /** `zipfile.ZipFile(chemin)` : ErreurZip (BadZipFile…) ou erreur système si illisible. */
-  static async ouvrir(chemin: string): Promise<ArchiveOffice> {
-    return new ArchiveOffice(await readFile(chemin));
   }
 
   /** `getinfo(nom)` : le dernier membre de ce nom, `undefined` (KeyError) sinon. */

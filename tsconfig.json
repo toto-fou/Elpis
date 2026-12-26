@@ -8,8 +8,7 @@
     "packages/*/test/**/*.ts",
     "packages/*/scripts/**/*.ts",
     "*.mts",
-    "tools/*.mts",
-    "services/office/elpis_office/*.mts"
+    "tools/*.mts"
   ],
   "exclude": ["apps/frontend"]
 }

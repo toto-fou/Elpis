@@ -11,29 +11,29 @@ import { Agent } from "undici";
 import { fermerBaseHote, ouvrirBaseHote } from "./base-hote";
 import { applyEnvironment } from "./config";
 import type { ToolhostConfig } from "./config";
-import { journal as fabriqueJournal } from "./journal";
+import { journal as createJournal } from "./journal";
 import type { Journal } from "./journal";
 import { avertirFamillesIgnorees, creerServeurNatif, famillesNativesActives } from "./mcp/natives";
 import type { FabriqueNative } from "./mcp/natives";
-import { arreterWorkerOffice } from "./mcp/office/famille";
-import { FABRIQUES_NATIVES } from "./mcp/registre";
-import { stopOffice } from "./office/preview";
+import { NATIVE_FACTORIES } from "./mcp/registry";
+import { engine } from "./office/engine/pool";
+import { drainSheetBuilds } from "./office/previews/sheets";
 import { CallbackClient } from "./callback";
 
-const SIGNAUX: readonly NodeJS.Signals[] = ["SIGTERM", "SIGINT", "SIGHUP"];
+const SIGNALS: readonly NodeJS.Signals[] = ["SIGTERM", "SIGINT", "SIGHUP"];
 
-interface OptionsStdio {
+interface StdioOptions {
   readonly journal: Journal;
-  readonly fabriques?: Readonly<Record<string, FabriqueNative>>;
-  /** Canal JSON-RPC (tests) ; défaut : stdin et stdout du process. */
-  readonly entree?: Readable;
-  readonly sortie?: Writable;
+  readonly factories?: Readonly<Record<string, FabriqueNative>>;
+  /** JSON-RPC channel (tests); default: stdin and stdout of the process. */
+  readonly input?: Readable;
+  readonly output?: Writable;
 }
 
-/** Sert les familles natives de `tc.families` sur stdio jusqu'à la fermeture de l'entrée ; aucune servie : refus (code 2). */
-export async function servirStdio(tc: ToolhostConfig, o: OptionsStdio): Promise<number> {
-  const fabriques = o.fabriques ?? FABRIQUES_NATIVES;
-  const natives = famillesNativesActives(tc, fabriques, o.journal);
+/** Serves the native families of `tc.families` on stdio until the input closes; none served: refused (code 2). */
+export async function serveStdio(tc: ToolhostConfig, o: StdioOptions): Promise<number> {
+  const factories = o.factories ?? NATIVE_FACTORIES;
+  const natives = famillesNativesActives(tc, factories, o.journal);
   avertirFamillesIgnorees(tc, natives, o.journal);
   if (natives.length === 0) {
     o.journal.error("stdio : aucune des familles demandées n'est servie (--families <famille>)");
@@ -44,35 +44,38 @@ export async function servirStdio(tc: ToolhostConfig, o: OptionsStdio): Promise<
   applyEnvironment(tc);
   reloadConfig();
   for (const w of tc.warnings) o.journal.warn(w);
-  return servirNatives(tc, natives, fabriques, o);
+  return serveNatives(tc, natives, factories, o);
 }
 
-/** Familles natives sur stdio : session sans jeton (identité du `_meta`, rappel au core pour l'id), toutes les familles enregistrées visibles. */
-async function servirNatives(
+/** Native families on stdio: a session without token (identity from `_meta`, callback to the core for the id) that sees every registered family. */
+async function serveNatives(
   tc: ToolhostConfig,
   natives: readonly string[],
-  fabriques: Readonly<Record<string, FabriqueNative>>,
-  o: OptionsStdio,
+  factories: Readonly<Record<string, FabriqueNative>>,
+  o: StdioOptions,
 ): Promise<number> {
   const agent = new Agent({ connect: { timeout: 5_000 }, keepAliveTimeout: 4_000 });
-  const rappel = new CallbackClient({ appUrl: tc.app_url, jeton: tc.token, journal: o.journal, agent });
+  const callback = new CallbackClient({ appUrl: tc.app_url, jeton: tc.token, journal: o.journal, agent });
   definirFabriqueAgent((bac) => new AgentClient(bac));
-  await ouvrirBaseHote(fabriqueJournal);
-  const { serveur } = creerServeurNatif({ tc, fabriques, rappel, journal: o.journal }, natives);
-  const entree = o.entree ?? process.stdin;
-  const transport = new StdioServerTransport(entree, o.sortie ?? process.stdout);
-  const fermer = (): void => void transport.close();
-  const ferme = new Promise<void>((fin) => {
-    transport.onclose = fin;
+  await ouvrirBaseHote(createJournal);
+  const { serveur: server } = creerServeurNatif(
+    { tc, fabriques: factories, rappel: callback, journal: o.journal },
+    natives,
+  );
+  const input = o.input ?? process.stdin;
+  const transport = new StdioServerTransport(input, o.output ?? process.stdout);
+  const close = (): void => void transport.close();
+  const closed = new Promise<void>((done) => {
+    transport.onclose = done;
   });
-  entree.once("end", fermer);
-  for (const s of SIGNAUX) process.on(s, fermer);
-  await serveur.connecter(transport, { famille: null, niveau: null, jetonDefaut: null });
-  await ferme;
-  for (const s of SIGNAUX) process.off(s, fermer);
+  input.once("end", close);
+  for (const s of SIGNALS) process.on(s, close);
+  await server.connecter(transport, { famille: null, niveau: null, jetonDefaut: null });
+  await closed;
+  for (const s of SIGNALS) process.off(s, close);
   arreterReadinessCache();
-  await stopOffice();
-  await arreterWorkerOffice();
+  await drainSheetBuilds();
+  engine.close();
   definirFabriqueAgent(null);
   await fermerBaseHote();
   await agent.destroy();

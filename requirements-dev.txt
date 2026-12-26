@@ -10,3 +10,4 @@ mypy==2.5.0                   # typing (scope: [tool.mypy] of pyproject.toml)
 fastapi==0.168.1
 starlette==1.11.1
 httpx==0.28.1
+Pillow==13.0.0                # screenshots of the desktop agent's tests

@@ -1,9 +1,6 @@
-# requirements.txt — Elpis' remaining Python: Office engine, configuration and setup assistant
+# requirements.txt — Elpis' remaining Python: configuration, setup assistant (standard library) and the editor's lint
 # Python 3.11+. Installed by ./install.sh (pip install -r requirements.txt).
 # Pinned versions: those of the environment the test suite validated.
-
-# ---- Office documents (office family) ----
--r services/office/requirements.txt
 
 # ---- Tools run as subprocesses ----
 ruff==0.17.8                 # the editor's lint (/api/sandbox/lint)

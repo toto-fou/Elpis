@@ -78,9 +78,7 @@ interface ViewerCallbacks {
 }
 
 const SPIN_MS = 400;
-const TRANSIENT_CODES = ["busy", "timeout", "network", "changed"];
-const PDF_FOLLOW_MS = 2500;
-const PDF_FOLLOW_MAX = 120;
+const TRANSIENT_CODES = ["timeout", "network", "changed"];
 
 function withItem(r: Ref<Set<string>>, x: string): void {
   if (r.value.has(x)) return;
@@ -195,11 +193,6 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
     string,
     { ac: AbortController; seq: number; spin: ReturnType<typeof setTimeout> | null }
   >;
-  const pdfFollows: Record<string, { key: string; n: number; timer: ReturnType<typeof setTimeout> | null }> =
-    Object.create(null) as Record<
-      string,
-      { key: string; n: number; timer: ReturnType<typeof setTimeout> | null }
-    >;
   let seqOffice = 0;
   let clock: ReturnType<typeof setInterval> | null = null;
 
@@ -236,19 +229,12 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
     delete controls[path];
     c.ac.abort();
   }
-  function stopPdfFollow(path: string): void {
-    const s = pdfFollows[path];
-    if (s?.timer) clearTimeout(s.timer);
-    delete pdfFollows[path];
-  }
   function _officeForget(path: string): void {
     _officeAbort(path);
-    stopPdfFollow(path);
     if (officeDocs.value[path]) setDoc(path, null);
   }
   function _officeResetAll(): void {
     Object.keys(controls).forEach(_officeAbort);
-    Object.keys(pdfFollows).forEach(stopPdfFollow);
     officeDocs.value = {};
     syncClock();
   }
@@ -260,44 +246,6 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
       json: { path, view: view },
       schema: schemaReponsePreparerApercu,
     });
-  }
-
-  /** Heavy document: first pages arrive first; the manifest is re-read until the full version. */
-  function followFullPdf(path: string, key: string): void {
-    if (pdfFollows[path]?.key === key) return;
-    stopPdfFollow(path);
-    const follow: { key: string; n: number; timer: ReturnType<typeof setTimeout> | null } = {
-      key,
-      n: 0,
-      timer: null,
-    };
-    pdfFollows[path] = follow;
-    const tic = async (): Promise<void> => {
-      follow.timer = null;
-      const doc = officeDocs.value[path];
-      if (!doc || doc.key !== key || doc.view !== "pages" || !openTabs.value.some((t) => t.path === path)) {
-        stopPdfFollow(path);
-        return;
-      }
-      if (++follow.n > PDF_FOLLOW_MAX) {
-        stopPdfFollow(path);
-        return;
-      }
-      const response = await prepare(path, "pages");
-      const data: Preparation | null = response.type === "ok" ? response.value : null;
-      const cur = officeDocs.value[path];
-      if (!cur || cur.key !== key || pdfFollows[path] !== follow) {
-        if (pdfFollows[path] === follow) stopPdfFollow(path);
-        return;
-      }
-      if (data?.pages && data.key === key && !data.pages.partial) {
-        setDoc(path, { ...cur, pages: data.pages, pdfUrl: data.pages.url });
-        stopPdfFollow(path);
-        return;
-      }
-      follow.timer = setTimeout(() => void tic(), PDF_FOLLOW_MS);
-    };
-    follow.timer = setTimeout(() => void tic(), PDF_FOLLOW_MS);
   }
 
   async function officeOpen(
@@ -370,7 +318,6 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
         error: null,
         reloadSeq: (cur ? cur.reloadSeq : 0) + (o.reload ? 1 : 0),
       });
-      if (data.pages?.partial) followFullPdf(path, data.key);
       return;
     }
     const obj =
@@ -410,7 +357,7 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
     const p = activeTabPath.value;
     if (p) void officeOpen(p, { force: true, reload: true });
   }
-  /** Text fallback for a docx when LibreOffice is missing. */
+  /** Text fallback for a docx when its pages cannot be drawn. */
   function officeUseText(): void {
     const p = activeTabPath.value;
     if (!p || officeKind(p) !== "docx") return;

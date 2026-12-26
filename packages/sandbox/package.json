@@ -8,7 +8,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./shared": "./src/shared.ts",
-    "./probe": "./src/bwrap.ts",
     "./test": "./test/index.ts"
   },
   "dependencies": {

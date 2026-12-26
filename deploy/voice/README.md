@@ -43,7 +43,7 @@ Details, GPU variants, model sizes and measurements: `stt/README.md` and `tts/RE
 
 ## Offline installation (machine without internet)
 
-Same principle as the `caddy` and `libreoffice` bundles: you vendor on a connected
+Same principle as the `caddy` bundle: you vendor on a connected
 machine, carry the folder by copy, and install without network.
 
 On a **connected** machine:

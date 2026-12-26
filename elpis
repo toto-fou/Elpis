@@ -171,12 +171,11 @@ need_exploitation() {
     # missing node: message falls back to 'absent'
     node_ok || die "Node.js « $("$NODE" -v 2>/dev/null || echo "$NODE absent") » : le core demande Node 24.x, $NODE_MIN au moins (./install.sh installe $NODE_VERSION dans node/, ou ELPIS_NODE=chemin)."
 }
-# Commande d'exploitation du core (natif, migrations, empreinte, backup…), avec la configuration des services, l'hôte d'outils local (/work des comptes pour « backup ») et, sous des unités à un compte par service, le groupe des données (fichiers créés partagés) ; root sous un compte par service : sous le compte de la console (app_console) ; l'opérateur de ces unités : natif, empreinte et bwrap seulement, qui ne lisent pas la configuration.
+# Commande d'exploitation du core (natif, migrations, empreinte, backup…), avec la configuration des services, l'hôte d'outils local (/work des comptes pour « backup ») et, sous des unités à un compte par service, le groupe des données (fichiers créés partagés) ; root sous un compte par service : sous le compte de la console (app_console) ; l'opérateur de ces unités : natif et empreinte seulement, qui ne lisent pas la configuration.
 core_cmd() {
-    local e=("ELPIS_RACINE=$ROOT") b=()
-    [ "${1:-}" != bwrap ] || b=(--bac)
-    if racine_separee; then app_console ${b[@]+"${b[@]}"} "$NODE" "$CORE_DIST/exploitation.mjs" "$@"; return; fi
-    case "${1:-}" in natif|empreinte|bwrap) ;; *) ! operateur_separe || die "Un compte par service : le core lit la configuration et les clés des services : lancez la commande avec sudo." ;; esac
+    local e=("ELPIS_RACINE=$ROOT")
+    if racine_separee; then app_console "$NODE" "$CORE_DIST/exploitation.mjs" "$@"; return; fi
+    case "${1:-}" in natif|empreinte) ;; *) ! operateur_separe || die "Un compte par service : le core lit la configuration et les clés des services : lancez la commande avec sudo." ;; esac
     [ -n "${SANDBOX_DIR:-}" ] && e+=("APP_SANDBOX_DIR=$SANDBOX_DIR")
     [ ! -d "$AUDIT_DIR_SYS" ] || e+=("ELPIS_AUDIT_DIR=$AUDIT_DIR_SYS" ELPIS_AUDIT_KEY_REQUIRED=1)
     e+=("LOCAL_MCP_URL=http://127.0.0.1:${MCP_PORT}/mcp")
@@ -293,20 +292,18 @@ ecritures_console() {
     for e in "${CHEMINS_FIXES[@]}"; do [ "${e%%=*}" = APP_DB_PATH ] || printf '%s\n' "${e#*=}"; done
 }
 
-# Durcissement de la sonde de bubblewrap de doctor sous le compte de la console (app_console --bac) : celui de l'unité de la console que bubblewrap supporte, système en lecture seule hors de ses dossiers.
-DURCI_BAC=(-p NoNewPrivileges=yes -p CapabilityBoundingSet= -p ProtectSystem=strict -p PrivateTmp=yes
+# Durcissement des commandes de root sous le compte de la console : celui de l'unité de la console tout entier (ProtectHome repris de l'unité installée), système en lecture seule hors de ses dossiers.
+DURCI_CONSOLE=(-p NoNewPrivileges=yes -p CapabilityBoundingSet= -p ProtectSystem=strict -p PrivateTmp=yes
     -p PrivateDevices=yes -p ProtectKernelModules=yes -p ProtectControlGroups=yes -p ProtectClock=yes -p ProtectProc=invisible
     -p RestrictRealtime=yes -p LockPersonality=yes -p SystemCallArchitectures=native
-    -p "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK" -p "InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock")
-# Durcissement des autres commandes de root sous ce compte : celui de l'unité de la console tout entier (ProtectHome repris de l'unité installée).
-DURCI_CONSOLE=("${DURCI_BAC[@]}" -p RestrictNamespaces=yes -p RestrictSUIDSGID=yes -p ProtectKernelTunables=yes -p ProtectKernelLogs=yes
+    -p "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK" -p "InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock"
+    -p RestrictNamespaces=yes -p RestrictSUIDSGID=yes -p ProtectKernelTunables=yes -p ProtectKernelLogs=yes
     -p ProtectHostname=yes -p PrivateIPC=yes -p MemoryMax=25% -p TasksMax=512)
 
-# _console_systemd PTY BAC COMMANDE… : commande de app_console en unité transitoire (systemd-run, dans un sous-shell) : durcissement de la console (BAC=1 : celui de la sonde de bubblewrap), compte et groupe de la console, clés de la console présentes (LoadCredentialEncrypted=, chemins de /run/credentials : systemd-run ne résout pas %d), fichiers de clé donnés en argument, CLES_REMISES « nom=chemin » (copiés par root, LoadCredential=, arguments réécrits), environnement dans un fichier à root seul, « $ » doublé (systemd ne développe rien) ; unité arrêtée et fichier retiré à la sortie.
+# _console_systemd PTY COMMANDE… : commande de app_console en unité transitoire (systemd-run, dans un sous-shell) : durcissement de la console, compte et groupe de la console, clés de la console présentes (LoadCredentialEncrypted=, chemins de /run/credentials : systemd-run ne résout pas %d), fichiers de clé donnés en argument, CLES_REMISES « nom=chemin » (copiés par root, LoadCredential=, arguments réécrits), environnement dans un fichier à root seul, « $ » doublé (systemd ne développe rien) ; unité arrêtée et fichier retiré à la sortie.
 _console_systemd() {
-    local pty="$1" bac="$2" unite d n v x c ph lignes colonnes fixes=" " args=() cmd=() rw=() durci=("${DURCI_CONSOLE[@]}")
-    shift 2
-    [ "$bac" -eq 0 ] || durci=("${DURCI_BAC[@]}")
+    local pty="$1" unite d n v x c ph lignes colonnes fixes=" " args=() cmd=() rw=()
+    shift
     ph="$(sed -n 's/^ProtectHome=//p' "$SYS_PREFIXE/etc/systemd/system/${UNIT_PREFIX}-admin.service" 2>/dev/null | tail -n 1)"  # unit absent: ProtectHome unknown
     case "$ph" in yes|read-only|tmpfs) ;; *) ph=read-only ;; esac
     unite="$UNIT_PREFIX-cli-$BASHPID-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
@@ -314,7 +311,7 @@ _console_systemd() {
     d="$(mktemp -d "$SYS_PREFIXE/run/$UNIT_PREFIX-cli.XXXXXX")" || return 1
     trap "systemctl stop --no-block -- $(printf %q "$unite.service") >/dev/null 2>&1; rm -rf -- $(printf %q "$d")" EXIT
     args=(--wait --collect --quiet "--unit=$unite" "--uid=$UNIT_PREFIX-admin" "--gid=$GROUPE_DONNEES" -p "EnvironmentFile=$d/env"
-          -p "WorkingDirectory=$ROOT" -p UMask=0007 -p "ProtectHome=$ph" "${durci[@]}")
+          -p "WorkingDirectory=$ROOT" -p UMask=0007 -p "ProtectHome=$ph" "${DURCI_CONSOLE[@]}")
     mapfile -t rw < <(ecritures_console)
     for x in "${rw[@]}"; do args+=(-p "ReadWritePaths=-$x"); done
     for n in $(cles_du_service console); do
@@ -343,13 +340,12 @@ _console_systemd() {
     _hors_terminal ${brut[@]+"${brut[@]}"} systemd-run --pipe "${args[@]}" -- "${cmd[@]}"
 }
 
-# app_console [--terminal] [--brut] [--bac] [--env NOM=VALEUR]… COMMANDE… : seul chemin de root vers le code de l'application sous un compte par service (core, lanceur, coffre, configure.py, wizard.py, sauvegarde, migrations) : sous le compte de la console, jamais root, depuis la racine, umask 0007, environnement construit (env_console, plus --env ; aucune valeur sur une ligne de commande) ; clés remises par systemd possibles : unité transitoire (_console_systemd), sinon runuser ; terminal de root jamais confié (_hors_terminal : session à part, entrée /dev/null, sorties filtrées ; --brut : archive telle quelle), sauf --terminal : nouveau pseudo-terminal filtré ; --bac : sonde de bubblewrap, durcissement que bubblewrap supporte.
+# app_console [--terminal] [--brut] [--env NOM=VALEUR]… COMMANDE… : seul chemin de root vers le code de l'application sous un compte par service (core, lanceur, coffre, configure.py, wizard.py, sauvegarde, migrations) : sous le compte de la console, jamais root, depuis la racine, umask 0007, environnement construit (env_console, plus --env ; aucune valeur sur une ligne de commande) ; clés remises par systemd possibles : unité transitoire (_console_systemd), sinon runuser ; terminal de root jamais confié (_hors_terminal : session à part, entrée /dev/null, sorties filtrées ; --brut : archive telle quelle), sauf --terminal : nouveau pseudo-terminal filtré.
 app_console() {
-    local pty=0 bac=0 brut=() v e=() plus=()
+    local pty=0 brut=() v e=() plus=()
     while :; do
         case "${1:-}" in
             --terminal) pty=1; shift ;;
-            --bac) bac=1; shift ;;
             --brut) brut=(--brut); shift ;;
             --env) plus+=("$2"); shift 2 ;;
             *) break ;;
@@ -358,7 +354,7 @@ app_console() {
     [ "${ENV_CHARGE:-0}" = 1 ] || charger_env_sur
     [ "${#CHEMINS_FIXES[@]}" -gt 0 ] || chemins_separes
     mapfile -t e < <(env_console)
-    if cles_systemd; then (cd "$ROOT" && _console_systemd "$pty" "$bac" "$@"); return; fi
+    if cles_systemd; then (cd "$ROOT" && _console_systemd "$pty" "$@"); return; fi
     (
         cd "$ROOT" || exit 1
         for v in $(compgen -e); do unset "$v" 2>/dev/null; done  # read-only variables cannot be unset; skipped on purpose
@@ -501,9 +497,8 @@ _sauvegarde_ssh() { [ "$(lanceur sauvegarde-ssh)" = oui ]; }
 # Groupe de deploy/prerequis-apt.txt dont cette installation se sert.
 apt_groupe_sert() {
     case "$1" in
-        socle) return 0 ;;
+        socle|polices) return 0 ;;
         sandbox) command -v docker >/dev/null 2>&1 || command -v dockerd >/dev/null 2>&1 ;;
-        apercus-office) command -v soffice >/dev/null 2>&1 ;;
         construction-hote) [ -d "$ROOT/node_modules" ] ;;
         https) _https_enabled ;;
         postgresql-local) _db_postgres_local ;;
@@ -835,7 +830,7 @@ chemins_separes() {
 # Valeur d'un chemin fixé (CHEMINS_FIXES) : fixe NOM.
 fixe() { local e; for e in "${CHEMINS_FIXES[@]}"; do [ "${e%%=*}" != "$1" ] || { printf '%s\n' "${e#*=}"; return 0; }; done; return 1; }
 
-# Services : le venv sert encore au moteur Office de l'hôte d'outils et à l'installation.
+# Services : le venv sert encore à la configuration et à ruff (lint de l'éditeur).
 load_runtime() {
     need_venv
     charger_instance
@@ -2447,10 +2442,6 @@ cmd_doctor() {
     check_opt() { local lib="$1" conseil="$2"; shift 2; if "$@" >/dev/null 2>&1; then ok "$lib"; else info "$lib : absent ($conseil)"; fi; }
     check_out() { local lib="$1" conseil="$2"; shift 2; if sortie="$("$@" 2>&1)"; then ok "$lib : $sortie"; else warn "$lib : NON (${sortie:+$sortie ; }$conseil)"; bad=$((bad+1)); fi; }
     doctor_runtime() { [ "$(runtime_empreinte "$NODE_DIR")" = "$1" ]; }
-    doctor_office() {
-        if racine_separee; then app_console env -C "$ROOT/services/office" "$PY" -c 'import elpis_office.word, elpis_office.powerpoint, markdown_it'
-        else (cd "$ROOT/services/office" && "$PY" -c 'import elpis_office.word, elpis_office.powerpoint, markdown_it'); fi
-    }
     doctor_hote_empreinte() { app_cmd env APP_SERVICE=toolhost ELPIS_RACINE="$ROOT" "$NODE" "$HOTE_DIST/main.mjs" --empreinte; }
     doctor_llm() {
         if racine_separee; then app_console --env "ELPIS_CFG_LLM_API_KEY=$4" "$1" "$ROOT/deploy/configure.py" --check-llm --engine "${2:-llamacpp}" --llm-url "$3"
@@ -2508,7 +2499,6 @@ cmd_doctor() {
     else
         info "autorités de confiance : magasins par défaut (core : Node et /etc/ssl/certs) ; PKI interne : ./elpis configure --ca-file systeme"
     fi
-    check "moteur Office (worker de l'hôte d'outils)" "venv/bin/pip install -r requirements.txt" doctor_office
     doctor_config
     check "mcp.json" "./elpis configure" test -f "$ROOT/mcp.json"
     check "jeton MCP" "./elpis configure" test -s "$DATA_DIR/user_db/.local_mcp_token"
@@ -2552,9 +2542,6 @@ cmd_doctor() {
     fi
     doctor_docker
     doctor_isolation_bac
-    check "bubblewrap (aperçus Office isolés)" \
-        "apt install bubblewrap ; user namespaces autorisés ; core construit requis" core_cmd bwrap
-    check_opt "LibreOffice (aperçus Office, facultatif)" "paquets apt du groupe apercus-office : deploy/prerequis-apt.txt" command -v soffice
     if _https_enabled; then
         check "Caddy actif (HTTPS)" "./install.sh --with-caddy puis ./elpis configure" systemctl is-active --quiet caddy
     fi
@@ -2584,14 +2571,6 @@ cmd_doctor() {
                 < <(if racine_separee; then app_console --env "ELPIS_CFG_LLM_API_KEY=$cle" "$py" "$ROOT/deploy/configure.py" --conseils-moteur --engine "${moteur:-llamacpp}"
                     else ELPIS_CFG_LLM_API_KEY="$cle" "$py" "$ROOT/deploy/configure.py" --conseils-moteur --engine "${moteur:-llamacpp}"; fi 2>/dev/null)  # engine advice is optional; doctor_llm reports failures
         fi
-    fi
-    if [ -n "$sans_cles" ]; then
-        info "aperçus Office : non vérifiés par ce compte$sans_cles"
-    elif [ -f "$ROOT/config.json" ] && [ "$core_ok" -eq 1 ]; then
-        # Isolation of the Office previews (office_preview.isolation), checked by the core's office command.
-        lignes_doctor "aperçus Office" app_cmd env ELPIS_RACINE="$ROOT" timeout 120 "$NODE" --use-system-ca "$CORE_DIST/exploitation.mjs" office
-    else
-        info "aperçus Office : non vérifiés (core non construit ou config.json absent)"
     fi
     doctor_comptes
     doctor_cles_systemd

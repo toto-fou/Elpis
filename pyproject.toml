@@ -15,7 +15,7 @@ authors = [{ name = "Elpis contributors" }]
 [tool.ruff]
 target-version = "py311"
 line-length = 120
-src = [".", "services/office"]
+src = ["."]
 extend-exclude = ["venv", "node_modules", "user_*", "apps/frontend/vendor"]
 
 [tool.ruff.lint]

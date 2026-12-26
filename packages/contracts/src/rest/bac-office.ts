@@ -28,7 +28,6 @@ const schemaPagesApercu = z.object({
   url: z.string(),
   count: entier.nullable(),
   truncated: z.boolean(),
-  partial: z.boolean(),
 });
 
 /** Document préparé : la vue demandée est remplie (`pages` ou `grid`), l'autre reste nulle ; `has` dit celles déjà construites. */

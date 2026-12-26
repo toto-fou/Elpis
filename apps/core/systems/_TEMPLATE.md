@@ -30,8 +30,8 @@ Injected automatically, and only when the matching capability is active, by
 | `FRAGMENT_AUTOMATION.md` | action | `desktop` | desktop automation |
 | `FRAGMENT_WEB.md` | action | `browser` | web browsing |
 | `FRAGMENT_CHART.md` | content | `chart` (one tool per type: `chart_bar`, `chart_heatmap`, `chart_gantt`… `chart_table`) | charts & tables rendered by the UI (ECharts) |
-| `FRAGMENT_OFFICE.md` | content | `office` (`docx_create/read/edit`, `pptx_create/read/edit`, `office_export`) | sandbox Word / PowerPoint files |
-| `FRAGMENT_OFFICE_CHART.md` | content | `office` **and** `chart` | charts in Office files through `!id` |
+| `FRAGMENT_OFFICE.md` | content | `office` (`docx_*`, `pptx_*`, `xlsx_*`: create, read, edit; `office_export`) | sandbox Word, PowerPoint and Excel files |
+| `FRAGMENT_OFFICE_CHART.md` | content | `office` **and** `chart` | charts in Word and PowerPoint files through `!id` |
 | `FRAGMENT_MEMORY.md` | content | `memory` (`memory`/`session_search`) | long-term memory: what / where to save |
 
 The `<runtime_context>` (sandbox) blocks, `# Mémoire (instantané)`, the skills index and `AX memory`

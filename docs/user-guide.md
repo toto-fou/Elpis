@@ -873,7 +873,7 @@ Turning on a category gives the assistant all of its tools.
 | **Navigateur** (Browser) | Drive a browser: open a page, click, fill in a form, check a result |
 | **Contrôle d'écran** (Screen control) | Observe and drive a machine connected to the application |
 | **Graphiques** (Charts) | Produce charts and tables from data |
-| **Documents Office** (Office documents) | Create, read and edit Word and PowerPoint documents, export them to PDF |
+| **Documents Office** (Office documents) | Create, read and edit Word documents, PowerPoint decks and Excel workbooks, export them to PDF |
 | **Skills** | Read the details of a skill and save new ones |
 
 The list depends on the installation. If a category is missing, or if the panel says "Aucune catégorie d'outils active pour le moment" (No tool category active at the moment), ask your administrator.

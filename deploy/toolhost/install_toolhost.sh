@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 # =====================================================================
 #  install_toolhost.sh — installe l'hôte d'outils Elpis sur une machine
-#  DÉDIÉE (VM, serveur) : Node.js et bundle de l'hôte TS, venv du moteur Office
-#  (worker Python de l'hôte), image sandbox, jeton, toolhost.json, unité
+#  DÉDIÉE (VM, serveur) : Node.js et bundle de l'hôte TS, venv (ruff, lint de
+#  l'éditeur), image sandbox, jeton, toolhost.json, unité
 #  systemd elpis-toolhost. À lancer DEPUIS une copie du dépôt.
 #
 #    sudo bash deploy/toolhost/install_toolhost.sh /opt/elpis toolhost.example.lan
@@ -13,10 +13,8 @@
 #  (paquet hors-ligne de make_release.sh, même architecture : node/, toolhost/,
 #  wheels/). Bundle construit sur place (sans paquet) : build-essential et
 #  python3 (npm ci compile node-pty), accès au registre npm.
-#  Aperçus Office de l'éditeur (optionnel) : le relais transfère /api/sandbox/*
-#  ici, la conversion tourne donc sur CETTE machine —
-#  apt install libreoffice-writer-nogui libreoffice-calc-nogui
-#  libreoffice-impress-nogui bubblewrap fonts-crosextra-carlito.
+#  Aperçus Office de l'éditeur et PDF : dessinés sur CETTE machine, avec ses polices —
+#  apt install fonts-dejavu-core fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-symbola.
 # =====================================================================
 set -euo pipefail
 DEST="${1:-/opt/elpis}"

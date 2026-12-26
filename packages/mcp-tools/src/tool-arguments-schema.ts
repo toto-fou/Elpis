@@ -145,6 +145,20 @@ export function forwarded(): ArgumentSchema<unknown> {
   return reader("a value", (v) => v);
 }
 
+/** The arguments a published schema names, each forwarded: for a tool that reads all of them itself. */
+export function forwardedArguments(published: unknown): ToolArgumentsSchema {
+  const { properties = {}, required = [] } = published as {
+    readonly properties?: Dict;
+    readonly required?: readonly string[];
+  };
+  const names = Object.keys(properties);
+  return z.strictObject(
+    Object.fromEntries(
+      names.map((name) => [name, required.includes(name) ? forwarded() : forwarded().optional()]),
+    ),
+  );
+}
+
 /** What an issue says was expected (`REQUIRED`, `UNCHECKED` and unknown keys aside). */
 const expectedOf = (i: z.core.$ZodIssue): string =>
   i.code === "invalid_type" && i.expected === "object" ? "an object" : i.message;

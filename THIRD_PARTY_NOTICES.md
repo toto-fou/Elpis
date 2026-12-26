@@ -101,7 +101,7 @@ installed by the lock file; same licenses and copyright holders).
 | Embedded in | Component | Version | License |
 |---|---|---|---|
 | `echarts.min.js` | tslib (TypeScript helpers) | 2.3.0 | **0BSD** (BSD family, public-domain equivalent; admitted by `THIRD_PARTY_LICENSES/policy.json`) |
-| `echarts-ssr.cjs` (server-side chart rendering of the docx/pptx tools, built by `apps/frontend/build-ssr.mts` from the npm packages) | Apache ECharts, ZRender, tslib | 6.1.0, 6.1.0, 2.3.0 | Apache-2.0, BSD-3-Clause, **0BSD** — texts in `THIRD_PARTY_LICENSES/echarts.txt`, `THIRD_PARTY_LICENSES/zrender.txt`, `THIRD_PARTY_LICENSES/npm-web.txt` |
+| `echarts-ssr.cjs` (charts of the docx/pptx tools without an Office equivalent, built by `apps/frontend/build-ssr.mts` from the npm packages) | Apache ECharts, ZRender, tslib | 6.1.0, 6.1.0, 2.3.0 | Apache-2.0, BSD-3-Clause, **0BSD** — texts in `THIRD_PARTY_LICENSES/echarts.txt`, `THIRD_PARTY_LICENSES/zrender.txt`, `THIRD_PARTY_LICENSES/npm-web.txt` |
 | `editor.api-*.js` (Monaco) | marked | 14.0.0 | MIT — text in `THIRD_PARTY_LICENSES/marked.txt` |
 | `editor.api-*.js`, `editor.worker-*.js` (Monaco) | @vscode/diff | 0.0.2-145 | MIT — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | `chart.umd.js` | @kurkle/color | ^0.3.0 | MIT |
@@ -267,7 +267,7 @@ license texts are in [`THIRD_PARTY_LICENSES/npm-toolhost.txt`](THIRD_PARTY_LICEN
 also shipped as `dist/LICENCES-TIERS.txt`, under the same license policy as
 the core bundle.
 
-<!-- npm-toolhost : table écrite par `npm run licences`, ne pas modifier à la main -->
+<!-- npm-toolhost : table written by `npm run licences`, do not edit by hand -->
 
 | Package | Version | License |
 |---|---|---|
@@ -282,10 +282,12 @@ the core bundle.
 | @fastify/proxy-addr | 5.1.1 | MIT |
 | @fastify/websocket | 11.3.8 | MIT |
 | @modelcontextprotocol/sdk | 1.32.3 | MIT |
+| @nodable/entities | 3.1.0 | MIT |
 | @pinojs/redact | 0.4.0 | MIT |
 | abstract-logging | 2.0.1 | MIT |
 | ajv | 8.20.0 | MIT |
 | ajv-formats | 3.0.1 | MIT |
+| anynum | 1.0.1 | MIT |
 | atomic-sleep | 1.0.0 | MIT |
 | avvio | 9.3.0 | MIT |
 | better-sqlite3 | 13.1.1 | MIT |
@@ -299,21 +301,26 @@ the core bundle.
 | fast-querystring | 1.1.2 | MIT |
 | fast-uri | 3.1.9 | BSD-3-Clause |
 | fast-uri | 4.2.3 | BSD-3-Clause |
+| fast-xml-parser | 5.12.1 | MIT |
 | fastify | 5.12.8 | MIT |
 | fastify-plugin | 6.0.0 | MIT |
 | fastq | 1.20.3 | ISC |
+| fflate | 0.8.4 | MIT |
 | find-my-way | 9.10.2 | MIT |
 | inherits | 2.0.4 | ISC |
 | ipaddr.js | 2.5.0 | MIT |
+| is-unsafe | 2.0.4 | MIT |
 | jpeg-js | 0.4.4 | BSD-3-Clause AND Apache-2.0 |
 | json-schema-ref-resolver | 3.0.0 | MIT |
 | json-schema-traverse | 1.0.0 | MIT |
 | light-my-request | 6.6.0 | BSD-3-Clause |
+| marked | 17.0.6 | MIT |
 | node-addon-api | 8.9.2 | MIT |
 | node-addon-api | 7.1.1 | MIT |
 | node-pty | 1.1.0 | MIT |
 | on-exit-leak-free | 2.1.2 | MIT |
 | once | 1.4.0 | ISC |
+| path-expression-matcher | 1.6.2 | MIT |
 | pg | 8.23.1 | MIT |
 | pg-cloudflare | 1.4.1 | MIT |
 | pg-connection-string | 2.14.1 | MIT |
@@ -333,6 +340,7 @@ the core bundle.
 | process-warning | 4.0.1 | MIT |
 | quick-format-unescaped | 4.0.4 | MIT |
 | readable-stream | 3.6.2 | MIT |
+| reamkit | 1.40.1 | MIT |
 | ret | 0.5.0 | MIT |
 | reusify | 1.1.0 | MIT |
 | rfdc | 1.4.1 | MIT |
@@ -346,12 +354,14 @@ the core bundle.
 | split2 | 4.2.0 | ISC |
 | stream-shift | 1.0.3 | MIT |
 | string_decoder | 1.3.0 | MIT |
+| strnum | 2.5.1 | MIT |
 | thread-stream | 4.2.0 | MIT |
 | toad-cache | 3.7.4 | MIT |
 | undici | 8.14.1 | MIT |
 | util-deprecate | 1.0.2 | MIT |
 | wrappy | 1.0.2 | ISC |
 | ws | 8.23.2 | MIT |
+| xml-naming | 0.3.1 | MIT |
 | xtend | 4.0.2 | MIT |
 | yaml | 2.9.1 | ISC |
 | zod | 4.6.7 | MIT |
@@ -369,7 +379,7 @@ built by `make_release.sh` redistributes the Python packages of
 `requirements.txt` as wheels (`wheels/`); each wheel carries its license
 files in its `*.dist-info`, and `wheels/LICENCES-PYTHON.txt` (generated) sums
 up their names, versions and license texts. The exact list
-and pinned versions are in `requirements.txt`, `services/office/requirements.txt`,
+and pinned versions are in `requirements.txt`,
 `requirements-dev.txt` (tests, never installed by `./install.sh`),
 `desktop-agent/requirements-*.txt` and `services/browser/package.json`. The browser service's
 bundle (`services/browser/dist/main.mjs`) includes Express, express-rate-limit and their
@@ -380,14 +390,8 @@ dependencies; their license texts are written next to it in
 
 | Package | License |
 |---|---|
-| pydantic | MIT |
-| Pillow | MIT-CMU (HPND) |
-| python-docx | MIT |
-| python-pptx | MIT |
-| XlsxWriter | BSD-2-Clause |
-| lxml | BSD-3-Clause |
-| markdown-it-py | MIT |
 | ruff | MIT |
+| Pillow (tests) | MIT-CMU (HPND) |
 | pytest, pytest-asyncio, pytest-xdist (tests) | MIT / Apache-2.0 / MIT |
 | httpx (tests; fastapi and starlette below) | BSD-3-Clause |
 | mypy, mypy-extensions, librt, ast-serialize, typing-extensions, pathspec (typing, development) | MIT / MIT / MIT / MIT / PSF-2.0 / MPL-2.0 |
@@ -436,9 +440,8 @@ dependencies; their license texts are written next to it in
 |---|---|
 | Node.js runtime of the TypeScript core and of the browser service (`node/`): the official archive from nodejs.org (SHA-256 from the signed `SHASUMS256.txt`, pinned in `deploy/node/node.env`) **without npm, npx and corepack**, pinned in turn by its own fingerprint (`NODE_RUNTIME_SHA256_*`, `deploy/node/runtime.sh`); shipped in the offline package as a platform component, like the Python interpreter. Online installs borrow npm from the official archive for the build only; it is never installed | MIT for Node.js itself. The `node` binary also contains V8 and others under BSD-style licenses, OpenSSL, LIEF and swc under Apache-2.0, libuv, undici and amaro under MIT, HdrHistogram under BSD-2-Clause (its BSD option), and four components outside the MIT/ISC/Apache/BSD policy, **accepted as an exception for this runtime only**: ICU (Unicode-3.0), minimatch (BlueOak-1.0.0), zlib (Zlib) and SipHash, inside V8 (dedicated to the public domain by its authors). Texts: [`THIRD_PARTY_LICENSES/node-runtime.txt`](THIRD_PARTY_LICENSES/node-runtime.txt), which is also the runtime's `LICENSE`. |
 | Caddy (HTTPS front end, `--with-caddy`; installed from the OS repositories as a prerequisite, configured by `install.sh`, never redistributed) | Apache-2.0 |
-| LibreOffice (Office previews, `--with-office`; installed from the OS repositories as a prerequisite, never redistributed) | MPL-2.0 |
+| Fonts of Office previews and PDFs (Carlito, Caladea, Liberation, DejaVu, Symbola; installed from the OS repositories, never redistributed) | OFL-1.1, Apache-2.0 (Caladea), Bitstream Vera (DejaVu), free for any use (Symbola, George Douros) |
 | PostgreSQL server (`--db postgres-local`; installed from the OS repositories, never redistributed) | PostgreSQL License |
-| bubblewrap (isolation of Office previews; installed from the OS repositories, never redistributed) | LGPL-2.0-or-later |
 | Sandbox image (`deploy/docker/sandbox/Dockerfile`) | built from Debian packages, each under its own license, plus binaries fetched by `build_offline.sh`: Firefox ESR and geckodriver (MPL-2.0), yq, gh, duckdb, delta (MIT), shfmt (BSD-3-Clause), hadolint (GPL-3.0), upx (GPL-2.0-or-later), radare2 (LGPL-3.0) |
 | Voice engine, speech-to-text (`deploy/voice/`) | whisper.cpp and Whisper ggml models: MIT |
 | Voice engine, text-to-speech (`deploy/voice/tts/`) | piper-tts: **GPL-3.0-or-later** (see § 3); onnxruntime: MIT; numpy: BSD-3-Clause; Piper voices: license per voice, see each voice's `MODEL_CARD` |

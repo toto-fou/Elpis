@@ -54,7 +54,7 @@ systemd). Components stay as in the installation: the browser stays installed
 or not, the sandbox too (kept if there is an `elpis/sandbox` image or an
 `elpis-sb-*` container, or if Docker does not answer; `--sandbox build` or
 `--sandbox none` to decide), Caddy keeps its configuration (`--with-caddy`
-redoes it), LibreOffice is checked if present. Without `--yes`, `./install.sh`
+redoes it). Without `--yes`, `./install.sh`
 reopens the wizard, pre-filled with the current configuration, and reapplies it
 (`./elpis configure`). `./install.sh --dry-run` shows beforehand what would be
 done and what would be kept, without writing anything.
@@ -158,9 +158,16 @@ itself.
 For an installation that predates the security changes of the current
 version:
 
-- bubblewrap (`./install.sh` installs it with the base): Office previews run
-  in a `bwrap` jail. On Ubuntu, `sudo
-  ./install.sh` sets the AppArmor profile if `bwrap` is blocked.
+- Office previews and PDFs need fonts that `./elpis upgrade` does not install:
+  `./elpis doctor` gives the command. LibreOffice and bubblewrap no longer serve: they
+  can be removed by hand (`sudo apt remove 'libreoffice-*' bubblewrap`) if nothing else
+  uses them, with `/etc/apparmor.d/elpis-bwrap` on Ubuntu, and so can the
+  `profiles` and `jobs` folders of the preview cache
+  (`user_sandboxes/.office-cache`). `.odt`, `.ods` and `.odp` files can no longer
+  be exported to PDF. The LibreOffice settings of `config.json › office_preview`
+  (`isolation`, `soffice_bin`, `timeout_s`, `wait_s`, `slots`, `slots_per_user`,
+  `max_pdf_mb`, `first_pages`, `full_timeout_s`, `max_pages`, `xlsx_max_pages`)
+  no longer have any effect.
 - The tools' and editor's Git runs in the sandbox; its network operations go
   through the host relay, over `https` or `http` only (no more `ssh` or
   `git://`).

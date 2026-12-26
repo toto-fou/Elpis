@@ -6,8 +6,8 @@ page does not repeat it. The browser tool has its own page: [browser-tool.md](br
 The tool host (`apps/toolhost`) itself serves the families ported to
 TypeScript (`apps/toolhost/src/mcp/<family>/`, on the MCP server in
 `packages/mcp-tools/src/serveur.ts`): `fs`, `shell`, `git`, `browser`,
-`desktop`, `skill_run`, `office` (Python `services/office/` engine, launched as a worker
-by the host). The account-bound families
+`desktop`, `skill_run`, `office` (engine `packages/office`, run in threads
+of the host). The account-bound families
 (`chart`, `memory`, `skill`, `todo`) are served in-process by
 main. The published tool definitions (name, description, schema) are
 frozen in `<family>.golden.json` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`), read at runtime.
@@ -215,25 +215,28 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   ECharts option as pure JSON and returns an `!id`; rendered by
   `apps/frontend/src/features/chat/render/charts.ts` (ECharts, loaded at the first
   chart).
-- **`office`** (the host's Python worker) — Word and PowerPoint documents **in the sandbox**, seven
-  tools by intent (`docx_create` / `docx_read` / `docx_edit`,
-  `pptx_create` / `pptx_read` / `pptx_edit`, `office_export`). Stateless
-  `services/office/elpis_office` engine: each call reads the file through the agent,
-  transforms it in memory (python-docx, python-pptx) and rewrites it with
-  `write_file`'s guarded write (editor lock, history); an
-  edit only writes if the file has not changed since it was read
-  (`concurrent_modification`), a creation replaces. The return carries `path` +
-  fingerprints, hence the "modified files" card. Word content in Markdown (`!id`, `> [!NOTE]`, `[TOC]`,
-  `\newpage`), slides `{layout, …}` read tolerantly; batch
-  edits, indexes frozen at the start of the call. Charts come from the
-  `chart_*` tools: native editable ones (bars, lines, areas, pie, donut,
-  radar, scatter, bubbles, histogram), `chart_table` / `chart_kpi` as a table
-  or tiles, the others as an ECharts image rendered server-side
-  (`services/office/elpis_office/echarts_ssr.mts`, Node, which loads `apps/frontend/dist/echarts-ssr.cjs`,
-  a bundle built by `apps/frontend/build-ssr.mts` with the chat's theme and formatters)
-  then converted to PNG by an isolated LibreOffice (`convertBytes`, `apps/toolhost/src/office/preview.ts`); without Node or
-  LibreOffice, a data table. Images and templates: sandbox paths
-  only; archive checked before opening (zip bomb), macros removed.
+- **`office`** (tool host) — Word, PowerPoint and Excel files **in the sandbox**, ten tools by
+  intent: create, read and edit for each format (`docx_*`, `pptx_*`, `xlsx_*`) and
+  `office_export` (PDF). The engine is a TypeScript package, `packages/office`: it reads and
+  writes Open XML itself, bytes in, bytes out, and knows neither the sandbox nor the network. It
+  runs in threads of the host (`apps/toolhost/src/office/engine/`: one call per thread, kept warm
+  for the next, ended when the call is given up, lasts too long or needs too much memory). The
+  family (`apps/toolhost/src/mcp/office/`) brings it the files: a call reads its file through the
+  agent and writes it with `write_file`'s guarded write (editor lock, history); an edit only
+  writes if the file has not changed since it was read (`concurrent_modification`), a creation
+  replaces. The return carries `files_changed`, hence the "modified files" card.
+  Word content in Markdown (`!id`, `> [!NOTE]`, `[TOC]`, `\newpage`, captions and references),
+  slides `{layout, …}`, sheets `{name, data | source | pivot, formulas, totals, charts, …}`, all
+  read tolerantly: what was understood another way comes back in `fixes`, what could not be done
+  in `warnings`. An edit is a list of operations, all understood before the first one is done;
+  blocks, slides and shapes keep the numbers they had before the call. Charts are given by their values (a
+  ` ```chart ` block, `chart: {type, x, series}`), native and editable, or come from the
+  `chart_*` tools: native, editable ones for the kinds Office has, `chart_table` / `chart_kpi` as
+  a table or cards, the others drawn as shapes from the SVG of ECharts (`apps/frontend/dist/echarts-ssr.cjs`,
+  a bundle built by `apps/frontend/build-ssr.mts` with the chat's theme and formatters). Images,
+  templates and data files: sandbox paths only; archive checked before opening (zip bomb); a file
+  saved under a plain name (`.docx`, `.pptx`, `.xlsx`) carries no macros. The PDF is drawn
+  by the engine too (`packages/office/src/pdf/`), from .docx, .pptx and .xlsx.
   Charts are read from the `chart` family cache (`<tmp>/elpis_charts`,
   or `CHART_CACHE_DIR`): a remote tool host must share this folder
   with the app, otherwise an `!id` cannot be found.
@@ -266,9 +269,10 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   annotations) is added to the family's `<family>.golden.json`. An
   account-bound family is plugged into the core
   (`apps/core/src/tools/mcp/en-processus.ts`).
-- **Office family**: a tool of the `services/office/elpis_office/` engine (`TOOLS`), its
-  published definition in `apps/toolhost/src/mcp/office/office.golden.json`; files
-  and conversions on the host side, `apps/toolhost/src/mcp/office/`.
+- **Office family**: the work goes in the engine, `packages/office`, and the call in
+  `CALLS` (`apps/toolhost/src/office/engine/calls.ts`); its published definition in
+  `apps/toolhost/src/mcp/office/office.golden.json`; files and PDF export on the host
+  side, `apps/toolhost/src/mcp/office/`.
 - Optional: a `apps/core/systems/FRAGMENT_<X>.md` for the capability
   instruction, wired into the system head assembly
   (`apps/core/src/context/assemblage.ts`).

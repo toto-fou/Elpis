@@ -1,5 +1,9 @@
 # ─────────────────────────────────────────────────────────────────────────
-#  elpis/sandbox:1.7.0 — Image unique pour les containers user
+#  elpis/sandbox:1.7.1 — Image unique pour les containers user
+#
+#  Changes since 1.7.0
+#  -------------------
+#   * LibreOffice removed: Elpis reads, writes and draws Office files itself.
 #
 #  Changements vs 1.6.0
 #  --------------------
@@ -58,8 +62,6 @@
 #   * Modern CLI : ripgrep, fd-find, bat, fzf, yq (binary mikefarah).
 #   * Multimédia / docs : ffmpeg, imagemagick, poppler-utils, ghostscript,
 #     pandoc → traitement d'images, PDF, conversion de formats riche.
-#   * Office headless : libreoffice-core → conversion docx/odt/xlsx via
-#     `soffice --headless --convert-to`.
 #   * Plotting : gnuplot-nox.
 #   * Debug : strace, ltrace, gdb.
 #   * Shell utilities : tmux, screen, parallel, expect, bc, dc.
@@ -88,7 +90,7 @@ FROM debian:bookworm-slim
 
 LABEL org.opencontainers.image.title="elpis/sandbox"
 LABEL org.opencontainers.image.description="Sandbox Docker persistant par user pour Elpis"
-LABEL org.opencontainers.image.version="1.7.0"
+LABEL org.opencontainers.image.version="1.7.1"
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -147,8 +149,6 @@ RUN apt-get update \
     gnuplot-nox \
     # — OCR (tesseract : extraction de texte images / PDF scannés) —
     tesseract-ocr tesseract-ocr-eng tesseract-ocr-fra \
-    # — Office headless (soffice --convert-to) —
-    libreoffice-core libreoffice-script-provider-python \
     # — Firefox / Selenium : dépendances runtime —
     libgtk-3-0 libdbus-glib-1-2 libxt6 libasound2 libpci3 libxtst6 \
     libnss3 libx11-xcb1 libxcomposite1 libxdamage1 libxrandr2 \

@@ -2,10 +2,10 @@
 
 The browser runs only inside each account's sandbox (see `docs/configuration/browser.md`); there is no browser service on the host. It needs:
 
-1. Docker and the image `elpis/sandbox:1.8.0`: `./install.sh --sandbox build` (or
-   `deploy/docker/sandbox/build_offline.sh`, which builds 1.7.0 then the browser layer of
+1. Docker and the image `elpis/sandbox:1.8.1`: `./install.sh --sandbox build` (or
+   `deploy/docker/sandbox/build_offline.sh`, which builds 1.7.1 then the browser layer of
    `deploy/docker/sandbox-browser/`); offline, `deploy/docker/sandbox/load_image.sh
-   elpis-sandbox-1.8.0.tar.gz`. Existing containers are recreated on it at their next use
+   elpis-sandbox-1.8.1.tar.gz`. Existing containers are recreated on it at their next use
    (`/work` is kept), and once more when the browser is installed after them (its mounts).
 2. The browser installed (`./install.sh --with-browser`): the service bundle
    (`services/browser/dist/main.mjs`, built by the installer from `services/browser/src`, shipped

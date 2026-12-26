@@ -9,9 +9,9 @@ import { config } from "@elpis/config";
 import { warnUnlessAbsent } from "./absence";
 
 /** Image shipped with this version of Elpis (`deploy/docker/sandbox`). */
-export const DEFAULT_IMAGE = "elpis/sandbox:1.8.0";
+export const DEFAULT_IMAGE = "elpis/sandbox:1.8.1";
 
-/** `_image_repo`: `elpis/sandbox:1.8.0` → `elpis/sandbox` (registry with a port included). */
+/** `_image_repo`: `elpis/sandbox:1.8.1` → `elpis/sandbox` (registry with a port included). */
 function imageRepo(ref: string): string {
   const r = ref.split("@", 1)[0] ?? "";
   const i = r.lastIndexOf(":");

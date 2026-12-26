@@ -1,29 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Assistant d'installation et de configuration d'Elpis, par pages.
-
-Lancé par ``install.sh`` (mode ``install``) et par ``./elpis configure``
-(mode ``configure``) avec le Python du système, AVANT le venv : bibliothèque
-standard seule (``deploy/tui.py``, ``deploy/configure.py`` pour ses
-constantes et ses sondes).
-
-Toutes les réponses sont prises d'abord, puis appliquées sans nouvelle
-question. Une réponse désactive les saisies qu'elle rend inutiles : sans
-Caddy, pas de HTTPS à choisir ; base « PostgreSQL sur cette machine », rien
-à saisir ; pas de droits administrateur, rien qui en demande.
-
-Sous-commandes :
-
-    install   --out FICHIER [--in FICHIER] [--start PAGE] [--banner TEXTE]
-    configure --out FICHIER
-    export-sh FICHIER         variables pour install.sh (KEY='valeur')
-    set FICHIER clé=valeur…   modifie une réponse et recalcule les sorties
-    ask --title T --question Q valeur:libellé[:détail]…   une question
-    final-note FICHIER        mot de passe admin généré (écran seulement)
-
-Le fichier de réponses contient des secrets (mots de passe, clé API) :
-0600, dans ``user_db/run/``, supprimé par ``install.sh`` à la fin.
-Codes de sortie : 0 validé, 1 abandon, 3 terminal inutilisable.
-"""
+"""deploy/wizard.py — paged installation and configuration wizard of install.sh and ./elpis configure (standard library only, runs before the venv)."""
 from __future__ import annotations
 
 import argparse
@@ -41,27 +17,27 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import configure as C  # noqa: E402  (constantes, sondes, lecture de config)
+import configure as C  # noqa: E402  (constants, probes, config reading)
 import tui as T  # noqa: E402
 
 ROOT = C.ROOT
 State = Dict[str, Any]
 
 COMPONENTS = [
-    ("browser", "Navigateur piloté", "Chromium, dans la sandbox de chaque compte : navigation web par l'assistant"),
-    ("caddy", "Caddy (HTTPS)", "frontal TLS devant l'application"),
+    ("browser", "Browser", "Chromium, in each account's sandbox: web browsing for the assistant"),
+    ("caddy", "Caddy (HTTPS)", "TLS front end in front of the application"),
 ]
 ROOT_COMPONENTS = {"caddy"}
 DB_MODES = [
-    ("sqlite", "SQLite", "fichier local, rien à installer (jusqu'à quelques dizaines d'utilisateurs)"),
-    ("postgres-local", "PostgreSQL sur cette machine", "préparé (paquet postgresql installé par apt)"),
-    ("external", "Serveur existant", "PostgreSQL déjà en service"),
+    ("sqlite", "SQLite", "local file, nothing to install (up to a few dozen users)"),
+    ("postgres-local", "PostgreSQL on this machine", "prepared (postgresql package installed by apt)"),
+    ("external", "Existing server", "PostgreSQL already running"),
 ]
 LOCAL_DB = {"postgres-local": ("postgres", "psql")}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Contexte : ce que la machine permet
+#  Context: what the machine allows
 # ─────────────────────────────────────────────────────────────────────────────
 
 class Ctx:
@@ -76,7 +52,7 @@ class Ctx:
         self.voice_local = Path("/etc/systemd/system/elpis-whisper.service").exists()
         self.tts_local = Path("/etc/systemd/system/elpis-tts.service").exists()
         self.db_password_stored = C.DB_PASSWORD_FILE.is_file()
-        # Paquets apt absents par groupe de deploy/prerequis-apt.txt, et s'ils seront installés (install.sh).
+        # Missing apt packages per group of deploy/apt-prerequisites.txt, and whether install.sh will install them.
         self.apt: Dict[str, Any] = json.loads(os.environ.get("ELPIS_WIZ_APT") or "{}")
 
     def offline_has(self, *parts: str) -> bool:
@@ -84,37 +60,36 @@ class Ctx:
 
     def component_reason(self, key: str) -> Optional[str]:
         if key in ROOT_COMPONENTS and not self.admin:
-            return "droits administrateur requis"
-        # Paquets apt absents : install.sh les installe après le résumé.
+            return "admin rights required"
         if self.offline and key == "browser" and not self.offline_has("browser"):
-            return "hors ligne : navigateur absent du bundle"
+            return "offline: browser missing from the package"
         return None
 
     def db_reason(self, mode: str) -> Optional[str]:
         if mode not in LOCAL_DB:
             return None
         if self.mode == "configure":
-            return "à l'installation seulement (./install.sh --db)"
+            return "installation only (./install.sh --db)"
         if not self.admin:
-            return "droits administrateur requis"
+            return "admin rights required"
         return None
 
     def sandbox_reason(self, mode: str) -> Optional[str]:
         if mode == "none":
             return None
         if mode == "pull" and self.offline:
-            return "hors ligne"
+            return "offline"
         return None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  État initial : défauts, configuration existante, options de la ligne de commande
+#  Initial state: defaults, existing configuration, command-line options
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _sqlite_admins(path: Path) -> Optional[List[str]]:
     if not path.is_file():
         return []
-    if not C.base_sqlite_sure(path):
+    if not C.sqlite_db_is_safe(path):
         return None
     try:
         c = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
@@ -134,6 +109,7 @@ def initial_state(ctx: Ctx) -> State:
     voice = cfg.get("voice") or {}
     ex = cfg.get("executors") or {}
     st: State = {
+        "language": _language_default(cfg, ctx),
         "components": [k for k in ("browser",) if not ctx.component_reason(k)],
         "sandbox": "build", "pull_ref": os.environ.get("ELPIS_SANDBOX_PULL_REF", ""),
         "sandbox_memory": str((ex.get("limits") or {}).get("memory_mb") or 2048),
@@ -144,8 +120,6 @@ def initial_state(ctx: Ctx) -> State:
         "cloud": False, "cloud_provider": "anthropic", "cloud_key": "", "cloud_model": "",
         "https": env.get("ELPIS_HTTPS_MODE") or ("local" if (cfg.get("security") or {}).get(
             "https", {}).get("enabled") else "off"),
-        # Écoute hors HTTPS : config existante sans la clé = installation
-        # d'avant le réglage, qui écoutait sur le réseau → on la garde.
         "listen": _listen_default(cfg, ctx),
         "public_host": env.get("ELPIS_PUBLIC_HOST", ""), "domain": env.get("ELPIS_DOMAIN", ""),
         "acme_email": env.get("ELPIS_ACME_EMAIL", ""),
@@ -174,24 +148,27 @@ def initial_state(ctx: Ctx) -> State:
         _detect_installed(st, ctx, backend, db)
     llm_url_auto(st)
     _apply_presets(st, ctx)
-    # Base lue au chemin de chemin_base : jamais celui de config.json sous root (fichier que les services écrivent).
-    st["_admins"] = _sqlite_admins(C.chemin_base(cfg)) if backend == "sqlite" else None
-    st["_sqlite_data"] = C._sqlite_has_data(C.chemin_base(cfg))
+    # Database read at the path of db_path: never the one of config.json under root (a file the services write).
+    st["_admins"] = _sqlite_admins(C.db_path(cfg)) if backend == "sqlite" else None
+    st["_sqlite_data"] = C._sqlite_has_data(C.db_path(cfg))
     st["_current_db"] = backend
     return st
 
 
 def llm_url_auto(st: State) -> None:
-    """L'adresse suit le port du type choisi tant qu'elle est l'adresse locale par défaut du type courant."""
+    """The address follows the port of the chosen type while it is the default local address of the current type."""
     st["_llm_engine_seen"] = st.get("engine")
     url = C.norm_base(str(st.get("llm_url") or ""))
     st["_llm_url_auto"] = url if url == C.default_llm_url(str(st.get("engine"))) else None
 
 
+def _language_default(cfg: Dict[str, Any], ctx: Ctx) -> str:
+    """Interface language proposed: the one in place for an existing configuration ("fr" without an i18n section), else the default of a new one."""
+    return C.effective_language(cfg) if ctx.reinstall else C.NEW_CONFIG_LANGUAGE
+
+
 def _listen_default(cfg: Dict[str, Any], ctx: Ctx) -> str:
-    """``security.listen`` proposé : valeur en place ; clé absente d'une
-    config existante → « lan » (comportement d'avant le réglage) ; sinon
-    « local »."""
+    """Proposed ``security.listen``: the value in place; key missing from an existing config → "lan" (behavior before the setting); else "local"."""
     sec = cfg.get("security") or {}
     if "listen" in sec:
         return str(sec.get("listen") or "local").strip().lower()
@@ -199,47 +176,41 @@ def _listen_default(cfg: Dict[str, Any], ctx: Ctx) -> str:
 
 
 def _detect_installed(st: State, ctx: Ctx, backend: str, db: Dict[str, Any]) -> None:
-    """Réinstallation : l'assistant part de ce qui est EN PLACE, pas des
-    défauts d'une première installation (sinon un composant décoché la
-    première fois serait réinstallé)."""
+    """Reinstall: start from what is IN PLACE, not from first-install defaults (else a component unchecked once would be reinstalled)."""
     comps = set()
     if any((ROOT / d / "node_modules").is_dir() for d in ("services/browser", "browser-service")):
         comps.add("browser")
     if ctx.have["caddy"]:
         comps.add("caddy")
     st["components"] = sorted(c for c in comps if not ctx.component_reason(c))
-    image, en_usage = "", False
+    image, in_use = "", False
     try:
         import subprocess
         image = subprocess.run([str(ROOT / "deploy/docker/sandbox/build_offline.sh"), "--print-image"],
                                capture_output=True, text=True, timeout=10).stdout.strip()
-        # Sandbox en usage : une image elpis/sandbox de n'importe quelle version
-        # (après une mise à jour, l'étiquette courante manque justement) ou un
-        # conteneur de sandbox. « build » ne reconstruit pas une image présente.
         for argv in (["docker", "images", "-q", image.rpartition(":")[0]],
                      ["docker", "ps", "-aq", "--filter", "name=^elpis-sb-"]):
             if image and subprocess.run(argv, capture_output=True, text=True,
                                         timeout=20).stdout.strip():
-                en_usage = True
+                in_use = True
                 break
     except (OSError, subprocess.SubprocessError) as e:  # docker absent or slow: no sandbox in use
         C.log.warning("[wizard] sandbox usage probe failed, sandbox set to none: %s", e)
-        en_usage = False
-    st["sandbox"] = "build" if en_usage else "none"
-    if C.image_officielle(st["sandbox_image"], image):
-        st["sandbox_image"] = ""                                # image livrée : champ vide
+        in_use = False
+    st["sandbox"] = "build" if in_use else "none"
+    if C.is_official_image(st["sandbox_image"], image):
+        st["sandbox_image"] = ""
     st["after"] = ("service" if Path("/etc/systemd/system/elpis.target").exists() and ctx.admin
                    else st["after"])
     host = str(db.get("host") or "127.0.0.1")
     local = {"postgres": ("postgres-local", "psql")}.get(backend)
     if local and host in ("127.0.0.1", "localhost") and db.get("name", "elpis") == "elpis" \
             and db.get("user", "elpis") == "elpis" and ctx.have[local[1]] and not ctx.db_reason(local[0]):
-        st["db_mode"] = local[0]                # préparé par install.sh : re-préparation idempotente
+        st["db_mode"] = local[0]
 
 
 def _apply_presets(st: State, ctx: Ctx) -> None:
-    """Options déjà données à install.sh (``ELPIS_WIZ_PRESET``, JSON) et
-    options de configure après « -- » (``ELPIS_WIZ_CONFIGURE_ARGS``)."""
+    """Options already given to install.sh (``ELPIS_WIZ_PRESET``, JSON) and configure options after "--" (``ELPIS_WIZ_CONFIGURE_ARGS``)."""
     try:
         pre = json.loads(os.environ.get("ELPIS_WIZ_PRESET") or "{}")
     except ValueError:
@@ -257,7 +228,7 @@ def _apply_presets(st: State, ctx: Ctx) -> None:
         a, _ = C.build_parser().parse_known_args(extra)
     except (ValueError, SystemExit):
         return
-    simple = {"engine": "engine", "llm_url": "llm_url", "llm_model": "llm_model",
+    simple = {"language": "language", "engine": "engine", "llm_url": "llm_url", "llm_model": "llm_model",
               "public_host": "public_host", "domain": "domain", "acme_email": "acme_email",
               "sandbox_image": "sandbox_image", "sandbox_memory": "sandbox_memory",
               "stt_url": "stt_url", "tts_url": "tts_url", "admin_user": "admin_user",
@@ -291,7 +262,7 @@ def _apply_presets(st: State, ctx: Ctx) -> None:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Validations et sondes
+#  Validations and probes
 # ─────────────────────────────────────────────────────────────────────────────
 
 def v_url(v: str, _st: State) -> Optional[str]:
@@ -299,28 +270,28 @@ def v_url(v: str, _st: State) -> Optional[str]:
 
 
 def v_port(v: str, _st: State) -> Optional[str]:
-    return None if v.isdigit() and 0 < int(v) < 65536 else "port invalide"
+    return None if v.isdigit() and 0 < int(v) < 65536 else "Invalid port"
 
 
 def v_mem(v: str, _st: State) -> Optional[str]:
-    return None if v.isdigit() and 256 <= int(v) <= 262144 else "entre 256 et 262144"
+    return None if v.isdigit() and 256 <= int(v) <= 262144 else "Between 256 and 262144"
 
 
 def v_password(v: str, _st: State) -> Optional[str]:
-    return None if len(v) >= 8 else "8 caractères au minimum"
+    return None if len(v) >= 8 else "At least 8 characters"
 
 
 def v_confirm(v: str, st: State) -> Optional[str]:
-    return None if v == st.get("admin_password") else "les deux saisies diffèrent"
+    return None if v == st.get("admin_password") else "The two entries differ"
 
 
 def v_username(v: str, _st: State) -> Optional[str]:
     import re
-    return None if re.fullmatch(r"[A-Za-z0-9._-]{2,64}", v) else "2 à 64 caractères : lettres, chiffres, . _ -"
+    return None if re.fullmatch(r"[A-Za-z0-9._-]{2,64}", v) else "2 to 64 characters: letters, digits, . _ -"
 
 
 def probe_models(prefix: str):
-    """Sonde ``GET /v1/models`` (ne charge rien) en tâche de fond, avec la clé API du serveur LLM."""
+    """Background ``GET /v1/models`` probe (loads nothing), with the API key of the LLM server."""
     def target(st: State) -> Tuple[str, Dict[str, str]]:
         url = C.norm_base(str(st.get(f"{prefix}_url") or ""))
         return url, C.llm_headers(str(st.get("llm_api_key") or "").strip())
@@ -329,9 +300,9 @@ def probe_models(prefix: str):
         st[f"_{prefix}_probe"] = "busy"
 
         def run() -> None:
-            while True:                     # adresse ou clé changée pendant la sonde : on la refait
+            while True:                     # address or key changed during the probe: run it again
                 url, headers = target(st)
-                models, err = C.list_models(url, headers) if url else ([], "adresse vide")
+                models, err = C.list_models(url, headers) if url else ([], "empty address")
                 if target(st) == (url, headers):
                     break
             st[f"_{prefix}_models"] = models[:30]
@@ -346,14 +317,15 @@ def probe_note(prefix: str, what: str):
     def text(st: State) -> Optional[str]:
         p = str(st.get(f"_{prefix}_probe") or "")
         if p.startswith("ok:"):
-            return f"✓ {st.get(prefix + '_url')} répond : {p[3:]} modèle(s)."
-        if p.startswith("err:clé") and prefix == "llm":
-            return f"✗ {p[4].upper()}{p[5:]} : saisissez la valeur de --api-key du serveur."
+            n = int(p[3:])
+            return f"✓ {st.get(prefix + '_url')} responds: {n} model{'' if n == 1 else 's'}."
+        if p.startswith("err:API key") and prefix == "llm":
+            return f"✗ {p[4:]}: enter the value of the server's --api-key."
         if p.startswith("err:"):
-            return (f"✗ {what} ne répond pas ({p[4:]}) : adresse gardée, "
-                    "vérifiable plus tard (./elpis doctor).")
+            return (f"✗ {what} does not respond ({p[4:]}): address kept, "
+                    "check it later with ./elpis doctor.")
         if p == "busy":
-            return "Sonde en cours…"
+            return "Checking…"
         return None
     return text
 
@@ -367,7 +339,7 @@ def probe_db(st: State, wiz: T.Wizard) -> None:
     try:
         port = int(st.get("db_port") or C.DB_PORTS.get(st.get("db_engine"), 0))
     except ValueError:
-        st["_db_probe"] = "err:port invalide"
+        st["_db_probe"] = "err:invalid port"
         return
     st["_db_probe"] = "busy"
 
@@ -383,10 +355,10 @@ def probe_db(st: State, wiz: T.Wizard) -> None:
 def db_note(st: State) -> Optional[str]:
     p = str(st.get("_db_probe") or "")
     if p.startswith("ok:"):
-        return f"✓ Port {p[3:]} ouvert. Identifiants testés pendant l'installation, avant les étapes longues."
+        return f"✓ Port {p[3:]} open. Credentials are tested during the installation, before the long steps."
     if p.startswith("err:"):
-        return f"✗ Port {p[4:]} : injoignable."
-    return "Identifiants testés pendant l'installation, avant les étapes longues."
+        return f"✗ Port {p[4:]}: unreachable."
+    return "Credentials are tested during the installation, before the long steps."
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -394,7 +366,7 @@ def db_note(st: State) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 class PortSync(T.Field):
-    """Port par défaut du moteur choisi, tant que l'utilisateur n'en a pas saisi."""
+    """Default port of the chosen engine, while the user has not typed one."""
 
     def normalize(self, st: State) -> None:
         if not str(st.get("db_port") or ""):
@@ -403,7 +375,7 @@ class PortSync(T.Field):
 
 @dataclass
 class EngineRadio(T.Radio):
-    """Type de serveur LLM ; l'adresse proposée suit son port tant que l'utilisateur n'en a pas saisi."""
+    """LLM server type; the proposed address follows its port while the user has not typed one."""
     wiz: Optional[T.Wizard] = None
 
     def normalize(self, st: State) -> None:
@@ -428,200 +400,206 @@ def _has(st: State, comp: str) -> bool:
 def build_pages(ctx: Ctx) -> List[T.Page]:
     install = ctx.mode == "install"
     caddy_ok = (lambda st: _has(st, "caddy") or ctx.have["caddy"]) if install else (lambda st: ctx.have["caddy"])
-    no_caddy = ("cochez Caddy (page Composants)" if install
-                else "Caddy non installé (paquet caddy, puis ./install.sh --with-caddy)")
+    no_caddy = ("check Caddy (Components page)" if install
+                else "Caddy not installed (caddy package, then ./install.sh --with-caddy)")
     pages: List[T.Page] = []
 
+    pages.append(T.Page("language", "Language", "Interface language", [
+        T.Radio("language", "", options=[T.Opt(code, name, code) for code, name in C.interface_languages()]),
+    ]))
+
     if install:
-        pages.append(T.Page("comp", "Composants", "Que faut-il installer sur cette machine ?", [
-            T.Checks("components", "Composants", options=[
+        pages.append(T.Page("components", "Components", "What should be installed on this machine?", [
+            T.Checks("components", "Components", options=[
                 T.Opt(k, lab, desc, disabled=(lambda st, k=k: ctx.component_reason(k)))
                 for k, lab, desc in COMPONENTS]),
-            T.Radio("sandbox", "Image sandbox (terminal, exécution de code)", options=[
-                T.Opt("build", "Charger l'image du paquet" if ctx.offline else "Construire l'image ici",
-                      "hors ligne" if ctx.offline else "10 à 20 min, recommandé",
+            T.Radio("sandbox", "Sandbox image (terminal, code execution)", options=[
+                T.Opt("build", "Load the image from the package" if ctx.offline else "Build the image here",
+                      "offline" if ctx.offline else "10 to 20 min, recommended",
                       disabled=lambda st: ctx.sandbox_reason("build")),
-                T.Opt("pull", "Tirer d'un registre", "image déjà publiée",
+                T.Opt("pull", "Pull from a registry", "image already published",
                       disabled=lambda st: ctx.sandbox_reason("pull")),
-                T.Opt("none", "Aucune", "ni terminal ni exécution de code"),
+                T.Opt("none", "None", "no terminal, no code execution"),
             ]),
-            T.Text("pull_ref", "Image à tirer", placeholder="registre/image:tag", required=True,
+            T.Text("pull_ref", "Image to pull", placeholder="registry/image:tag", required=True,
                    visible=lambda st: st.get("sandbox") == "pull"),
-            T.Text("sandbox_memory", "Mémoire par sandbox", hint="Mo", validate=v_mem, required=True,
+            T.Text("sandbox_memory", "Memory per sandbox", hint="MB", validate=v_mem, required=True,
                    visible=lambda st: st.get("sandbox") != "none"),
         ]))
     else:
-        pages.append(T.Page("sandbox", "Sandbox", "Sandbox (terminal et exécution de code)", [
-            T.Text("sandbox_image", "Image Docker", placeholder="image par défaut"),
-            T.Text("sandbox_memory", "Mémoire par sandbox", hint="Mo", validate=v_mem, required=True),
+        pages.append(T.Page("sandbox", "Sandbox", "Sandbox (terminal and code execution)", [
+            T.Text("sandbox_image", "Docker image", placeholder="default image"),
+            T.Text("sandbox_memory", "Memory per sandbox", hint="MB", validate=v_mem, required=True),
         ], visible=lambda st: ctx.have["docker"]))
 
-    pages.append(T.Page("base", "Base", "Où stocker les données (comptes, conversations, historique) ?", [
+    pages.append(T.Page("database", "Database", "Where should the data be stored (accounts, chats, history)?", [
         T.Radio("db_mode", "", options=[T.Opt(v, lab, desc, disabled=(lambda st, v=v: ctx.db_reason(v)))
                                         for v, lab, desc in DB_MODES]),
         PortSync("_port_sync", visible=lambda st: st.get("db_mode") == "external"),
         T.Note("_db_local", text=lambda st: (
-            "Base « elpis », utilisateur « elpis », mot de passe aléatoire (user_db/.db_password).\n"
-            "Rien à saisir : tout est préparé par l'installation.")
+            'Database "elpis", user "elpis", random password (user_db/.db_password).\n'
+            "Nothing to enter: the installation prepares everything.")
             if st.get("db_mode") in LOCAL_DB else None),
-        T.Text("db_host", "Hôte", required=True, placeholder="db.example.lan",
+        T.Text("db_host", "Host", required=True, placeholder="db.example.lan",
                visible=lambda st: st.get("db_mode") == "external"),
         T.Text("db_port", "Port", required=True, validate=v_port,
                visible=lambda st: st.get("db_mode") == "external"),
-        T.Text("db_name", "Base", required=True, visible=lambda st: st.get("db_mode") == "external"),
-        T.Text("db_user", "Utilisateur", required=True, visible=lambda st: st.get("db_mode") == "external"),
-        T.Text("db_password", "Mot de passe", secret=True,
-               placeholder="inchangé" if ctx.db_password_stored else "",
+        T.Text("db_name", "Database", required=True, visible=lambda st: st.get("db_mode") == "external"),
+        T.Text("db_user", "User", required=True, visible=lambda st: st.get("db_mode") == "external"),
+        T.Text("db_password", "Password", secret=True,
+               placeholder="unchanged" if ctx.db_password_stored else "",
                visible=lambda st: st.get("db_mode") == "external", on_commit=probe_db),
-        T.Radio("db_tls", "TLS", options=[T.Opt("off", "Aucun", "même machine ou réseau de confiance"),
-                                          T.Opt("require", "Chiffré"),
-                                          T.Opt("verify", "Chiffré, certificat vérifié")],
+        T.Radio("db_tls", "TLS", options=[T.Opt("off", "None", "same machine or trusted network"),
+                                          T.Opt("require", "Encrypted"),
+                                          T.Opt("verify", "Encrypted, certificate verified")],
                 visible=lambda st: st.get("db_mode") == "external"),
         T.Note("_db_note", text=db_note, visible=lambda st: st.get("db_mode") == "external"),
-        T.Toggle("db_transfer", "Copier les données de la base SQLite actuelle",
-                 desc="comptes, conversations, historique",
+        T.Toggle("db_transfer", "Copy the current SQLite data",
+                 desc="accounts, chats, history",
                  visible=lambda st: bool(st.get("_sqlite_data")) and st.get("_current_db") == "sqlite"
                  and st.get("db_mode") != "sqlite"),
     ]))
 
-    pages.append(T.Page("llm", "LLM", "Quel serveur de modèle de langage utiliser ?", [
-        EngineRadio("engine", "Type de serveur", options=[T.Opt(k, v) for k, v in C.ENGINES.items()]),
-        T.Text("llm_url", "Adresse (sans /v1)", required=True, validate=v_url,
+    pages.append(T.Page("llm", "LLM", "Which language model server should be used?", [
+        EngineRadio("engine", "Server type", options=[T.Opt(k, v) for k, v in C.ENGINES.items()]),
+        T.Text("llm_url", "Address (without /v1)", required=True, validate=v_url,
                on_commit=probe_models("llm"), placeholder=lambda st: C.default_llm_url(str(st.get("engine")))),
-        T.Text("llm_api_key", "Clé du serveur", secret=True, placeholder="aucune",
-               hint="facultative : --api-key du serveur", on_commit=probe_models("llm")),
-        T.Note("_llm_note", text=probe_note("llm", "le serveur")),
+        T.Text("llm_api_key", "Server key", secret=True, placeholder="none",
+               hint="optional: the server's --api-key", on_commit=probe_models("llm")),
+        T.Note("_llm_note", text=probe_note("llm", "The server")),
         T.Note("_llm_flags", text=lambda st: _wrap(C.launch_short(str(st.get("engine"))))),
-        T.Radio("llm_model", "Modèle par défaut",
+        T.Radio("llm_model", "Default model",
                 options=lambda st: [T.Opt(m, m) for m in st.get("_llm_models") or []],
                 visible=lambda st: bool(st.get("_llm_models"))),
-        T.Text("llm_model_name", "Nom du modèle", required=True,
+        T.Text("llm_model_name", "Model name", required=True,
                visible=lambda st: not st.get("_llm_models")),
-        T.Toggle("cloud", "Ajouter un fournisseur cloud", desc="clé API : Anthropic, OpenAI, Mistral…"),
-        T.Radio("cloud_provider", "Fournisseur", options=[T.Opt(p, p) for p in C.CLOUD_PROVIDERS],
+        T.Toggle("cloud", "Add a cloud provider", desc="API key: Anthropic, OpenAI, Mistral…"),
+        T.Radio("cloud_provider", "Provider", options=[T.Opt(p, p) for p in C.CLOUD_PROVIDERS],
                 visible=lambda st: bool(st.get("cloud"))),
-        T.Text("cloud_key", "Clé API", secret=True, required=True, visible=lambda st: bool(st.get("cloud"))),
-        T.Text("cloud_model", "Modèle cloud", placeholder="premier annoncé",
+        T.Text("cloud_key", "API key", secret=True, required=True, visible=lambda st: bool(st.get("cloud"))),
+        T.Text("cloud_model", "Cloud model", placeholder="first one listed",
                visible=lambda st: bool(st.get("cloud"))),
     ]))
 
-    pages.append(T.Page("acces", "Accès", "Comment accède-t-on à Elpis ?", [
+    pages.append(T.Page("access", "Access", "How do people access Elpis?", [
         T.Radio("https", "HTTPS", options=[
-            T.Opt("off", "HTTP direct", "réseau de confiance, ports 8001 et 8002"),
-            T.Opt("local", "HTTPS, certificat local", "réseau interne, sans nom de domaine",
+            T.Opt("off", "Direct HTTP", "trusted network, ports 8001 and 8002"),
+            T.Opt("local", "HTTPS, local certificate", "internal network, no domain name",
                   disabled=lambda st: None if caddy_ok(st) else no_caddy),
-            T.Opt("acme", "HTTPS, domaine public", "certificat Let's Encrypt",
+            T.Opt("acme", "HTTPS, public domain", "Let's Encrypt certificate",
                   disabled=lambda st: None if caddy_ok(st) else no_caddy),
         ]),
-        # Sans objet en HTTPS : l'application écoute en loopback derrière Caddy.
-        T.Radio("listen", "Écoute", options=[
-            T.Opt("local", "Ce serveur seulement", "127.0.0.1, rien d'ouvert sur le réseau"),
-            T.Opt("lan", "Réseau local", "0.0.0.0, ports 8001 et 8002 en clair"),
+        # Not applicable with HTTPS: the application listens on loopback behind Caddy.
+        T.Radio("listen", "Listening", options=[
+            T.Opt("local", "This server only", "127.0.0.1, nothing open on the network"),
+            T.Opt("lan", "Local network", "0.0.0.0, ports 8001 and 8002 unencrypted"),
         ], visible=lambda st: st.get("https") == "off"),
-        T.Text("public_host", "Nom d'hôte ou IP", placeholder="automatique",
+        T.Text("public_host", "Host name or IP", placeholder="automatic",
                visible=lambda st: st.get("https") != "acme"),
-        T.Text("domain", "Nom de domaine", required=True, placeholder="elpis.example.org",
+        T.Text("domain", "Domain name", required=True, placeholder="elpis.example.org",
                visible=lambda st: st.get("https") == "acme"),
-        T.Text("acme_email", "E-mail Let's Encrypt", placeholder="facultatif",
+        T.Text("acme_email", "Let's Encrypt email", placeholder="optional",
                visible=lambda st: st.get("https") == "acme"),
     ]))
 
-    pages.append(T.Page("voix", "Voix", "Dictée et lecture à voix haute", [
-        T.Toggle("voice", "Activer la voix", desc="serveurs de reconnaissance et de synthèse"),
-        T.Text("stt_url", "Reconnaissance", placeholder="http://hôte:8090", validate=v_url,
+    pages.append(T.Page("voice", "Voice", "Dictation and read-aloud", [
+        T.Toggle("voice", "Enable voice", desc="speech recognition and synthesis servers"),
+        T.Text("stt_url", "Speech to text", placeholder="http://host:8090", validate=v_url,
                visible=lambda st: bool(st.get("voice"))),
-        T.Text("tts_url", "Synthèse", placeholder="http://hôte:8091", validate=v_url,
+        T.Text("tts_url", "Text to speech", placeholder="http://host:8091", validate=v_url,
                visible=lambda st: bool(st.get("voice"))),
     ]))
 
     def admin_intro(st: State) -> Optional[str]:
         admins = st.get("_admins")
         if admins:
-            return f"Comptes administrateurs existants : {', '.join(admins)}. Mot de passe vide = inchangé."
+            return f"Existing administrator accounts: {', '.join(admins)}. Empty password = unchanged."
         if ctx.reinstall and admins is None:
-            return "Mot de passe vide = inchangé si le compte existe."
-        return "Mot de passe vide = généré, affiché une fois à la fin (à changer à la première connexion)."
+            return "Empty password = unchanged if the account exists."
+        return "Empty password = generated, shown once at the end (change it at first sign-in)."
 
-    pages.append(T.Page("admin", "Admin", "Compte administrateur", [
+    pages.append(T.Page("admin", "Admin", "Administrator account", [
         T.Note("_admin_note", text=admin_intro),
-        T.Text("admin_user", "Nom du compte", required=True, validate=v_username),
-        T.Text("admin_password", "Mot de passe", secret=True, validate=v_password,
-               placeholder="inchangé" if ctx.reinstall else "généré"),
-        T.Text("admin_password2", "Confirmation", secret=True, validate=v_confirm, required=True,
+        T.Text("admin_user", "Account name", required=True, validate=v_username),
+        T.Text("admin_password", "Password", secret=True, validate=v_password,
+               placeholder="unchanged" if ctx.reinstall else "generated"),
+        T.Text("admin_password2", "Confirm password", secret=True, validate=v_confirm, required=True,
                visible=lambda st: bool(st.get("admin_password"))),
     ]))
 
     after_fields: List[T.Field] = []
-    mode = os.environ.get("ELPIS_WIZ_MODE", "")         # standard | essai : choisi par install.sh avant l'assistant
+    mode = os.environ.get("ELPIS_WIZ_MODE", "")         # standard | trial: chosen by install.sh before the wizard
     if install:
-        after_fields.append(T.Radio("after", "Démarrage", options=[
-            T.Opt("service", "Services systemd", "démarrage au boot (recommandé)",
-                  disabled=lambda st: "mode choisi au début : essai dans ce dossier" if mode == "essai" else
-                  None if ctx.admin and ctx.have["systemctl"] else "droits administrateur et systemd requis"),
-            T.Opt("start", "Lancer maintenant", "./elpis start, sans service",
-                  disabled=lambda st: "mode choisi au début : installation standard" if mode == "standard" else None),
-            T.Opt("none", "Plus tard", "rien ne démarre"),
+        after_fields.append(T.Radio("after", "Startup", options=[
+            T.Opt("service", "systemd services", "start at boot (recommended)",
+                  disabled=lambda st: "chosen mode: Trial in this folder" if mode == "trial" else
+                  None if ctx.admin and ctx.have["systemctl"] else "admin rights and systemd required"),
+            T.Opt("start", "Start now", "./elpis start, no service",
+                  disabled=lambda st: "chosen mode: Standard installation" if mode == "standard" else None),
+            T.Opt("none", "Later", "nothing starts"),
         ]))
     after_fields.append(T.Buttons("_action", "", options=[
-        T.Opt("ok", "Installer" if install else "Enregistrer"),
-        T.Opt("cancel", "Annuler"),
+        T.Opt("ok", "Install" if install else "Save"),
+        T.Opt("cancel", "Cancel"),
     ]))
-    pages.append(T.Page("fin", "Résumé", "Vérifiez, puis lancez." if install else "Vérifiez, puis enregistrez.",
+    pages.append(T.Page("summary", "Summary", "Review, then start." if install else "Review, then save.",
                         after_fields, summary=lambda st: summary(st, ctx)))
     return pages
 
 
 def apt_groups(st: State, ctx: Ctx) -> List[str]:
-    """Groupes de deploy/prerequis-apt.txt qu'exigent les choix, comme GROUPES_APT d'install.sh."""
-    groups = ["socle", "polices"] + (["sandbox"] if st.get("sandbox") != "none" else [])
+    """Groups of deploy/apt-prerequisites.txt the choices require, as install.sh computes them."""
+    groups = ["base", "fonts"] + (["sandbox"] if st.get("sandbox") != "none" else [])
     groups += ["https"] if _has(st, "caddy") else []
     groups += (["postgresql-local"] if st.get("db_mode") == "postgres-local" else [])
-    return groups + ([] if ctx.offline else ["construction-hote"])
+    return groups + ([] if ctx.offline else ["host-build"])
 
 
 def summary(st: State, ctx: Ctx) -> List[Tuple[str, List[Tuple[str, str]]]]:
-    yes = lambda b: "oui" if b else "non"  # noqa: E731
-    out: List[Tuple[str, List[Tuple[str, str]]]] = []
+    yes = lambda b: "yes" if b else "no"  # noqa: E731
+    languages = dict(C.interface_languages())
+    out: List[Tuple[str, List[Tuple[str, str]]]] = [
+        ("Language", [("Interface language", languages.get(st["language"], st["language"]))])]
     if ctx.mode == "install":
         comps = [lab for k, lab, _d in COMPONENTS if _has(st, k)]
-        sb = {"build": "construite", "pull": f"tirée ({st.get('pull_ref')})", "none": "aucune"}[st["sandbox"]]
-        out.append(("Composants", [("Installés", ", ".join(comps) or "aucun"), ("Sandbox", sb)]
-                    + ([("Mémoire par sandbox", f"{st['sandbox_memory']} Mo")] if st["sandbox"] != "none" else [])))
+        sb = {"build": "built", "pull": f"pulled ({st.get('pull_ref')})", "none": "none"}[st["sandbox"]]
+        out.append(("Components", [("Installed", ", ".join(comps) or "none"), ("Sandbox", sb)]
+                    + ([("Memory per sandbox", f"{st['sandbox_memory']} MB")] if st["sandbox"] != "none" else [])))
         if ctx.apt:
-            manquants = ctx.apt.get("manquants") or {}
-            noms = list(dict.fromkeys(n for g in apt_groups(st, ctx) for n in manquants.get(g, ())))
-            label = "À installer (apt-get)" if ctx.apt.get("installer") else "Manquants (à poser avant)"
-            out.append(("Paquets système", [(label, f"{len(noms)} : {', '.join(noms)}" if noms else "aucun")]))
+            missing = ctx.apt.get("missing") or {}
+            names = list(dict.fromkeys(n for g in apt_groups(st, ctx) for n in missing.get(g, ())))
+            label = "To install (apt-get)" if ctx.apt.get("install") else "Missing (install first)"
+            out.append(("System packages", [(label, f"{len(names)}: {', '.join(names)}" if names else "none")]))
     mode = st.get("db_mode")
-    rows = [("Base", dict((v, lab) for v, lab, _d in DB_MODES)[mode])]
+    rows = [("Type", dict((v, lab) for v, lab, _d in DB_MODES)[mode])]
     if mode == "external":
-        rows.append(("Serveur", f"{st['db_engine']}://{st['db_user']}@{st['db_host']}:{st['db_port']}/"
-                                f"{st['db_name']} (TLS {st['db_tls']})"))
+        rows.append(("Server", f"{st['db_engine']}://{st['db_user']}@{st['db_host']}:{st['db_port']}/"
+                               f"{st['db_name']} (TLS {st['db_tls']})"))
     if mode != "sqlite" and st.get("_sqlite_data") and st.get("_current_db") == "sqlite":
-        rows.append(("Copie des données SQLite", yes(st.get("db_transfer"))))
-    out.append(("Base de données", rows))
+        rows.append(("Copy of SQLite data", yes(st.get("db_transfer"))))
+    out.append(("Database", rows))
     model = st.get("llm_model") if st.get("_llm_models") else st.get("llm_model_name")
-    rows = [("Serveur", f"{C.engine_name(st['engine'])} — {st['llm_url']}"),
-            ("Clé du serveur", "définie (masquée)" if str(st.get("llm_api_key") or "").strip() else "aucune"),
-            ("Modèle", model or "?")]
-    rows.append(("Fournisseur cloud", f"{st['cloud_provider']} (clé saisie)" if st.get("cloud") else "aucun"))
+    rows = [("Server", f"{C.engine_name(st['engine'])} — {st['llm_url']}"),
+            ("Server key", "set (hidden)" if str(st.get("llm_api_key") or "").strip() else "none"),
+            ("Model", model or "?")]
+    rows.append(("Cloud provider", f"{st['cloud_provider']} (key entered)" if st.get("cloud") else "none"))
     out.append(("LLM", rows))
-    https = {"off": "non (HTTP direct)", "local": "certificat local", "acme": f"Let's Encrypt ({st.get('domain')})"}
-    listen = ("frontal Caddy (127.0.0.1)" if st["https"] != "off" else
-              {"local": "ce serveur seulement (127.0.0.1)", "lan": "réseau local (0.0.0.0)"}[st["listen"]])
-    out.append(("Accès", [("HTTPS", https[st["https"]]), ("Écoute", listen),
-                          ("Hôte", st.get("domain") if st["https"] == "acme" else (st.get("public_host") or "automatique"))]))
+    https = {"off": "no (direct HTTP)", "local": "local certificate", "acme": f"Let's Encrypt ({st.get('domain')})"}
+    listen = ("Caddy front end (127.0.0.1)" if st["https"] != "off" else
+              {"local": "this server only (127.0.0.1)", "lan": "local network (0.0.0.0)"}[st["listen"]])
+    out.append(("Access", [("HTTPS", https[st["https"]]), ("Listening", listen),
+                           ("Host", st.get("domain") if st["https"] == "acme" else (st.get("public_host") or "automatic"))]))
     if st.get("voice"):
-        out.append(("Voix", [("Reconnaissance", st.get("stt_url") or "—"), ("Synthèse", st.get("tts_url") or "—")]))
+        out.append(("Voice", [("Speech to text", st.get("stt_url") or "—"), ("Text to speech", st.get("tts_url") or "—")]))
     else:
-        out.append(("Voix", [("Voix", "désactivée")]))
-    pw = "saisi" if st.get("admin_password") else ("inchangé" if ctx.reinstall else "généré")
-    out.append(("Administrateur", [("Compte", st.get("admin_user", "")), ("Mot de passe", pw)]))
+        out.append(("Voice", [("Voice", "disabled")]))
+    pw = "entered" if st.get("admin_password") else ("unchanged" if ctx.reinstall else "generated")
+    out.append(("Administrator", [("Account", st.get("admin_user", "")), ("Password", pw)]))
     return out
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Sorties : variables d'install.sh, options de configure
+#  Outputs: install.sh variables, configure options
 # ─────────────────────────────────────────────────────────────────────────────
 
 def public_answers(st: State) -> State:
@@ -637,9 +615,9 @@ def build_outputs(ans: State, mode: str, reinstall: bool) -> Dict[str, Any]:
         "PULL_REF": ans.get("pull_ref", "") if ans.get("sandbox") == "pull" else "",
         "DB_MODE": ans.get("db_mode", "sqlite"), "AFTER": ans.get("after", "none"),
     }
-    argv: List[str] = ["--yes", "--engine", ans["engine"], "--llm-url", C.norm_base(ans["llm_url"]),
+    argv: List[str] = ["--yes", "--language", ans["language"], "--engine", ans["engine"], "--llm-url", C.norm_base(ans["llm_url"]),
                        "--llm-model", ans.get("llm_model_final") or ans.get("llm_model_name", "")]
-    # Clé du serveur LLM par l'environnement, jamais sur la ligne de commande (ps) ; vide = aucune.
+    # LLM server key through the environment, never on the command line (ps); empty = none.
     env: Dict[str, str] = {"ELPIS_CFG_LLM_API_KEY": str(ans.get("llm_api_key") or "").strip()}
     if ans.get("cloud"):
         argv += ["--cloud-provider", ans["cloud_provider"]]
@@ -685,7 +663,7 @@ def build_outputs(ans: State, mode: str, reinstall: bool) -> Dict[str, Any]:
 
 
 def finalize(st: State) -> State:
-    """Choix définitifs des champs à double forme (liste sondée ou saisie)."""
+    """Final choices of the fields with two forms (probed list or typed value)."""
     ans = public_answers(st)
     if st.get("_generated"):
         ans["_generated"] = st["_generated"]
@@ -700,7 +678,7 @@ def write_answers(path: Path, ans: State, mode: str, reinstall: bool) -> None:
     if out["admin_generated"]:
         ans["_generated"] = out["admin_generated"]
     data = {"version": 1, "mode": mode, "reinstall": reinstall, "answers": ans, **out}
-    # Sous root, aucun dossier créé ni changé par chemin : write_private ouvre le dossier sans suivre de lien.
+    # Under root, no directory is created or changed by path: write_private opens the directory without following links.
     if os.geteuid() != 0:
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -715,12 +693,11 @@ def load(path: Path) -> Dict[str, Any]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Commandes
+#  Commands
 # ─────────────────────────────────────────────────────────────────────────────
 
 def merge_previous(st: State, prev: State) -> None:
-    """Reprend les réponses d'un passage précédent ; un composant qui n'est
-    plus proposé est écarté."""
+    """Takes over the answers of a previous run; a component no longer offered is dropped."""
     st.update({k: v for k, v in prev.items() if not k.endswith("_final")})
     known = {k for k, _l, _d in COMPONENTS}
     st["components"] = [c for c in st.get("components") or () if c in known]
@@ -732,24 +709,23 @@ def run_wizard(mode: str, out: Path, previous: Optional[Path], start: Optional[s
     if previous and previous.exists():
         merge_previous(st, load(previous).get("answers") or {})
         llm_url_auto(st)
-    # Adresse du port par défaut du moteur quand elle n'a pas été donnée.
     if not st.get("db_port"):
         st["db_port"] = str(C.DB_PORTS.get(st.get("db_engine"), 5432))
-    title = "Elpis — installation" if mode == "install" else "Elpis — configuration"
-    rights = ("root" if os.geteuid() == 0 else ("sudo ✓" if ctx.admin else "sans droits admin"))
+    title = "Elpis installation" if mode == "install" else "Elpis configuration"
+    rights = ("root" if os.geteuid() == 0 else ("sudo ✓" if ctx.admin else "no admin rights"))
     context = " · ".join(x for x in (ctx.os_name, rights if mode == "install" else "",
-                                     "réinstallation" if ctx.reinstall else "") if x)
+                                     "reinstall" if ctx.reinstall else "") if x)
     pages = build_pages(ctx)
     wiz = T.Wizard(title, pages, st, context=context, start=start, banner=banner)
     for f in (f for p in pages for f in p.fields if isinstance(f, EngineRadio)):
         f.wiz = wiz
-    # Sondes des adresses déjà connues : listes de modèles prêtes à l'arrivée.
+    # Probes of the addresses already known: model lists ready on arrival.
     if st.get("llm_url"):
         probe_models("llm")(st, wiz)
     try:
         res = wiz.run()
     except T.TuiUnavailable as exc:
-        print(f"assistant indisponible : {exc}", file=sys.stderr)
+        print(f"Wizard unavailable: {exc}", file=sys.stderr)
         return 3
     except KeyboardInterrupt:
         return 1
@@ -763,9 +739,9 @@ def cmd_export_sh(path: Path) -> int:
     data = load(path)
     for k, v in data["install"].items():
         print(f"{k}={shlex.quote(str(v))}")
-    # Mot de passe administrateur connu d'avance (saisi, ou généré et montré à la fin) ; sinon configure peut en créer un.
-    connu = (data.get("answers") or {}).get("admin_password") or data.get("admin_generated")
-    print(f"ADMIN_MDP_CONNU={1 if connu else 0}")
+    # Administrator password known in advance (typed, or generated and shown at the end); otherwise configure may create one.
+    known = (data.get("answers") or {}).get("admin_password") or data.get("admin_generated")
+    print(f"ADMIN_PASSWORD_KNOWN={1 if known else 0}")
     return 0
 
 
@@ -787,8 +763,8 @@ def cmd_final_note(path: Path) -> int:
     pw = data.get("admin_generated")
     if pw:
         user = data["answers"].get("admin_user", "admin")
-        print(f"\n  Mot de passe initial de « {user} » : {pw}")
-        print("  (affiché une seule fois, non journalisé — à changer à la première connexion)\n")
+        print(f'\n  Initial password of "{user}": {pw}')
+        print("  (shown once, not logged — change it at first sign-in)\n")
     return 0
 
 

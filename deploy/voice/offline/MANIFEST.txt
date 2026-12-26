@@ -1,8 +1,8 @@
-# Lot hors-ligne du moteur vocal Elpis
-# produit le 2026-09-22T23:38:13+02:00 sur Linux 6.12.85+deb13-amd64 x86_64
-# whisper.cpp a44e078 compilé pour : cpu
-# compilé dans : debian:bookworm-slim — Debian GNU/Linux 12 (bookworm) (glibc 2.36)
-# python des roues : Python 3.11.2
+# Elpis voice engine offline bundle
+# produced on 2026-09-22T23:38:13+02:00 on Linux 6.12.85+deb13-amd64 x86_64
+# whisper.cpp a44e078 compiled for: cpu
+# compiled in: debian:bookworm-slim — Debian GNU/Linux 12 (bookworm) (glibc 2.36)
+# Python of the wheels: Python 3.11.2
 
 66d1c5842a2ebf215c6fb6b756b5c0adb3b995466e8d24dd28df68f3ad6f82d6  bin/libggml-base.so
 66d1c5842a2ebf215c6fb6b756b5c0adb3b995466e8d24dd28df68f3ad6f82d6  bin/libggml-base.so.0

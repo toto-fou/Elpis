@@ -1,104 +1,104 @@
 # ─────────────────────────────────────────────────────────────────────────
-#  elpis/sandbox:1.7.1 — Image unique pour les containers user
+#  elpis/sandbox:1.7.1 — Single image for the user containers
 #
 #  Changes since 1.7.0
 #  -------------------
 #   * LibreOffice removed: Elpis reads, writes and draws Office files itself.
 #
-#  Changements vs 1.6.0
-#  --------------------
-#   * ping sans capacité fichier : le conteneur tourne sans NET_RAW.
+#  Changes vs 1.6.0
+#  ----------------
+#   * ping without a file capability: the container runs without NET_RAW.
 #
-#  Changements vs 1.5.0
-#  --------------------
-#   * Première image construite avec l'entrypoint « réseau fin » :
-#     ELPIS_ALLOWLIST_PORTS (ports TCP autorisés) et ELPIS_DNS (résolveurs)
-#     sont enfin appliqués (ignorés par 1.5.0, cf. packages/sandbox/src/container.ts).
+#  Changes vs 1.5.0
+#  ----------------
+#   * First image built with the "fine-grained network" entrypoint:
+#     ELPIS_ALLOWLIST_PORTS (allowed TCP ports) and ELPIS_DNS (resolvers)
+#     are finally applied (ignored by 1.5.0, see packages/sandbox/src/container.ts).
 #
-#  Changements vs 1.4.0
-#  --------------------
-#  Profil « ingénierie logicielle généraliste + bases de données + analyse
-#  binaire Windows ». Additions :
-#   * Langages/runtimes : Java (default-jdk-headless), Rust (rustc/cargo).
-#   * Toolchain C/C++ : clang, lld, autoconf, automake, libtool.
-#   * Sécurité / secrets : gnupg (gpg), openssl (CLI), age.
-#   * VCS / DX : git-lfs, shellcheck (apt) + binaires vendorisés
+#  Changes vs 1.4.0
+#  ----------------
+#  Profile "general software engineering + databases + Windows binary
+#  analysis". Additions:
+#   * Languages/runtimes: Java (default-jdk-headless), Rust (rustc/cargo).
+#   * C/C++ toolchain: clang, lld, autoconf, automake, libtool.
+#   * Security / secrets: gnupg (gpg), openssl (CLI), age.
+#   * VCS / DX: git-lfs, shellcheck (apt) + vendored binaries
 #       gh (GitHub CLI), shfmt, hadolint, delta.
-#   * Bases de données :
+#   * Databases:
 #       - apt  : unixodbc(+dev), freetds(-bin/-dev)+tdsodbc (SQL Server),
-#                default-libmysqlclient-dev (compil mysqlclient au runtime).
-#       - bin  : duckdb (CLI base analytique embarquée).
+#                default-libmysqlclient-dev (mysqlclient compile at runtime).
+#       - bin  : duckdb (embedded analytical database CLI).
 #       - pip  : pyodbc, pymssql, duckdb, sqlglot, sqlfluff, sqlparse,
-#                alembic (cf. build_assets/requirements.txt).
-#   * Analyse binaire / reverse (PE/DLL Windows, ELF, firmware) :
+#                alembic (see build_assets/requirements.txt).
+#   * Binary analysis / reverse engineering (Windows PE/DLL, ELF, firmware):
 #       - apt  : binutils-multiarch, yara, binwalk.
-#       - bin  : radare2 (.deb self-contained), upx (statique) — tous deux
-#                retirés de bookworm/main, donc vendorisés (cf. étape 3d).
+#       - bin  : radare2 (self-contained .deb), upx (static): both
+#                removed from bookworm/main, hence vendored (see step 3d).
 #       - pip  : pefile, dnfile, capstone, pyelftools, oletools,
 #                yara-python, python-registry.
-#   * Data / calcul : matplotlib, scipy (pip) ; pre-commit (hooks).
-#   * FIX Selenium/Firefox airgap : Selenium Manager ne téléphone plus à
-#     github/plausible (ENV SE_OFFLINE + SE_AVOID_STATS) et Firefox coupe
-#     toute télémétrie/MAJ/remote-settings (distribution/policies.json).
-#     Avant : `Open Browser` hangait/timeoutait derrière un pare-feu DROP.
-#     Mesuré : webdriver.Firefox() par défaut 12,5 s bruyant → 2,5 s propre.
+#   * Data / computing: matplotlib, scipy (pip); pre-commit (hooks).
+#   * FIX Selenium/Firefox air-gapped: Selenium Manager no longer phones
+#     home to github/plausible (ENV SE_OFFLINE + SE_AVOID_STATS) and Firefox
+#     cuts all telemetry/updates/remote-settings (distribution/policies.json).
+#     Before: `Open Browser` hung/timed out behind a DROP firewall.
+#     Measured: default webdriver.Firefox() 12.5 s noisy → 2.5 s clean.
 #
-#  Changements vs 1.3.0
-#  --------------------
-#   * FIX Selenium/Firefox : geckodriver 0.36.0 → 0.37.0 (driver apparié à
-#     Firefox 140 ESR ; 0.36 déclenchait le warning de compat SeleniumLibrary).
-#   * FIX headless : ajout de `xauth` — `xvfb-run` était installé mais NON
-#     fonctionnel sans lui (« xauth command not found »), ce qui cassait tout
-#     le chemin navigateur headless (Robot Framework + SeleniumLibrary).
-#   * Bundle Documents/Médias/OCR (PDF · image · docx · …) :
+#  Changes vs 1.3.0
+#  ----------------
+#   * FIX Selenium/Firefox: geckodriver 0.36.0 → 0.37.0 (driver matched to
+#     Firefox 140 ESR; 0.36 triggered the SeleniumLibrary compatibility warning).
+#   * FIX headless: added `xauth`. `xvfb-run` was installed but NOT working
+#     without it ("xauth command not found"), which broke the whole headless
+#     browser path (Robot Framework + SeleniumLibrary).
+#   * Documents/Media/OCR bundle (PDF · image · docx · ...):
 #       - apt  : tesseract-ocr (+ eng/fra), qpdf, fonts-noto-cjk,
 #                fonts-noto-color-emoji.
 #       - pip  : PyMuPDF, pdfplumber, pdf2image, pikepdf, reportlab,
 #                python-pptx, XlsxWriter, odfpy, pytesseract,
-#                opencv-python-headless (cf. build_assets/requirements.txt).
+#                opencv-python-headless (see build_assets/requirements.txt).
 #
-#  Changements vs 1.2.0
-#  --------------------
-#   * Modern CLI : ripgrep, fd-find, bat, fzf, yq (binary mikefarah).
-#   * Multimédia / docs : ffmpeg, imagemagick, poppler-utils, ghostscript,
-#     pandoc → traitement d'images, PDF, conversion de formats riche.
-#   * Plotting : gnuplot-nox.
-#   * Debug : strace, ltrace, gdb.
-#   * Shell utilities : tmux, screen, parallel, expect, bc, dc.
-#   * Compression : zstd, p7zip-full, lz4.
-#   * Réseau étendu : socat, tcpdump, mtr-tiny, iperf3.
-#   * Langage : golang-go (toolchain Go complète).
-#   * DB clients additionnels : redis-tools.
-#   * Code-nav : universal-ctags.
-#   * Python : ipython, httpie, ruff, mypy, black, watchdog, typer,
-#     markdown, rich (déjà présent) — voir build_assets/requirements.txt.
+#  Changes vs 1.2.0
+#  ----------------
+#   * Modern CLI: ripgrep, fd-find, bat, fzf, yq (mikefarah binary).
+#   * Multimedia / docs: ffmpeg, imagemagick, poppler-utils, ghostscript,
+#     pandoc → image and PDF processing, rich format conversion.
+#   * Plotting: gnuplot-nox.
+#   * Debug: strace, ltrace, gdb.
+#   * Shell utilities: tmux, screen, parallel, expect, bc, dc.
+#   * Compression: zstd, p7zip-full, lz4.
+#   * Extended network: socat, tcpdump, mtr-tiny, iperf3.
+#   * Language: golang-go (complete Go toolchain).
+#   * Additional DB clients: redis-tools.
+#   * Code navigation: universal-ctags.
+#   * Python: ipython, httpie, ruff, mypy, black, watchdog, typer,
+#     markdown, rich (already present): see build_assets/requirements.txt.
 #
-#  Changements vs 1.1.1 (rappel)
-#  -----------------------------
-#   * Beaucoup plus de librairies Python (écosystème Robot Framework complet
-#     + drivers DB, SSH, data, crypto…).
-#   * Toolchain de build présente (build-essential, *-dev) → l'user peut
-#     `pip install` une lib supplémentaire au runtime et la compiler.
-#   * `sudo` installé + NOPASSWD pour l'user 10001 → plus besoin de root
-#     "host" : dans SON container, l'user a les pleins pouvoirs.
+#  Changes vs 1.1.1 (reminder)
+#  ---------------------------
+#   * Many more Python libraries (complete Robot Framework ecosystem
+#     + DB, SSH, data, crypto drivers...).
+#   * Build toolchain present (build-essential, *-dev), so the user can
+#     `pip install` an extra library at runtime and compile it.
+#   * `sudo` installed + NOPASSWD for user 10001, so no need for "host"
+#     root anymore: inside ITS container, the user has full powers.
 #
-#  Le résultat .tar.gz reste self-contained : runtime sur le serveur Elpis
-#  ne nécessite AUCUN accès réseau (apt/pip ne tournent qu'au BUILD).
+#  The resulting .tar.gz stays self-contained: the runtime on the Elpis
+#  server needs NO network access (apt/pip run only at BUILD time).
 # ─────────────────────────────────────────────────────────────────────────
 
 FROM debian:bookworm-slim
 
 LABEL org.opencontainers.image.title="elpis/sandbox"
-LABEL org.opencontainers.image.description="Sandbox Docker persistant par user pour Elpis"
+LABEL org.opencontainers.image.description="Persistent per-user Docker sandbox for Elpis"
 LABEL org.opencontainers.image.version="1.7.1"
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# ─── 1. Packages Debian ───────────────────────────────────────────────────
-#  Groupés par usage pour que ce soit lisible / éditable.
+# ─── 1. Debian packages ───────────────────────────────────────────────────
+#  Grouped by use, to stay readable / editable.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-    # — base système —
+    # — system base —
     ca-certificates locales tzdata \
     bash coreutils findutils grep sed gawk diffutils \
     bzip2 xz-utils zip unzip gzip tar \
@@ -111,45 +111,45 @@ RUN apt-get update \
     golang-go \
     default-jdk-headless \
     rustc cargo \
-    # — toolchain de build (pour compiler une wheel au runtime) —
+    # — build toolchain (to compile a wheel at runtime) —
     build-essential pkg-config cmake ninja-build ccache \
     clang lld autoconf automake libtool \
     libffi-dev libssl-dev zlib1g-dev \
     libxml2-dev libxslt1-dev libjpeg-dev libpq-dev \
-    # — VCS / transferts / réseau —
+    # — VCS / transfers / network —
     git git-lfs curl wget jq \
     rsync openssh-client sshpass \
     iputils-ping dnsutils netcat-openbsd telnet \
     iptables util-linux \
     socat tcpdump mtr-tiny iperf3 \
-    # — sécurité / secrets —
+    # — security / secrets —
     gnupg openssl age \
-    # — clients base de données —
+    # — database clients —
     sqlite3 default-mysql-client postgresql-client \
     redis-tools \
-    # SQL Server / ODBC (drivers pour pyodbc & pymssql) + headers MySQL
+    # SQL Server / ODBC (drivers for pyodbc & pymssql) + MySQL headers
     unixodbc unixodbc-dev freetds-bin freetds-dev tdsodbc \
     default-libmysqlclient-dev \
     # — modern CLI / quality of life —
     ripgrep fd-find bat fzf \
     universal-ctags shellcheck \
-    # — analyse binaire / reverse (PE/DLL Windows, ELF, firmware) —
-    # NB : radare2 + upx retirés de bookworm/main → vendorisés plus bas (étape 3d).
+    # — binary analysis / reverse engineering (Windows PE/DLL, ELF, firmware) —
+    # NB: radare2 + upx were removed from bookworm/main → vendored below (step 3d).
     binutils-multiarch yara binwalk \
     # — debug / introspection —
     strace ltrace gdb \
     # — shell utilities —
     tmux screen parallel expect bc dc time \
-    # — compression supplémentaire —
+    # — extra compression —
     zstd p7zip-full lz4 \
-    # — multimédia / documents —
+    # — multimedia / documents —
     ffmpeg imagemagick \
     poppler-utils ghostscript qpdf \
     pandoc \
     gnuplot-nox \
-    # — OCR (tesseract : extraction de texte images / PDF scannés) —
+    # — OCR (tesseract: text extraction from images / scanned PDFs) —
     tesseract-ocr tesseract-ocr-eng tesseract-ocr-fra \
-    # — Firefox / Selenium : dépendances runtime —
+    # — Firefox / Selenium: runtime dependencies —
     libgtk-3-0 libdbus-glib-1-2 libxt6 libasound2 libpci3 libxtst6 \
     libnss3 libx11-xcb1 libxcomposite1 libxdamage1 libxrandr2 \
     libgbm1 libxshmfence1 libxcb1 \
@@ -158,36 +158,36 @@ RUN apt-get update \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
 
-# Le conteneur tourne sans NET_RAW (CAPABILITIES de packages/sandbox/src/container.ts) : la capacité
-# fichier cap_net_raw de ping ferait échouer son exécution ; sans elle, ping
-# passe par les sockets ICMP ordinaires que Docker ouvre à tous
+# The container runs without NET_RAW (CAPABILITIES of packages/sandbox/src/container.ts): ping's
+# cap_net_raw file capability would make it fail to run; without it, ping
+# goes through the ordinary ICMP sockets that Docker opens to everyone
 # (net.ipv4.ping_group_range).
 RUN setcap -r /usr/bin/ping
 
-# Debian nomme `fd-find` → `fdfind` et `bat` → `batcat` pour éviter les
-# collisions historiques. On crée les symlinks attendus pour que la
-# CLI standard fonctionne (`fd`, `bat`).
+# Debian names `fd-find` → `fdfind` and `bat` → `batcat` to avoid historical
+# collisions. The expected symlinks are created so the standard CLI works
+# (`fd`, `bat`).
 RUN ln -sf /usr/bin/fdfind /usr/local/bin/fd \
  && ln -sf /usr/bin/batcat /usr/local/bin/bat
 
-# Locales UTF-8
+# UTF-8 locales
 RUN echo "C.UTF-8 UTF-8" > /etc/locale.gen && locale-gen
 ENV LANG=C.UTF-8 LC_ALL=C.UTF-8 TZ=UTC
 
 # ─── 2. Firefox ESR ───────────────────────────────────────────────────────
-# Le fichier est nommé .tar.bz2 mais Mozilla peut servir du tar.xz selon
-# la version. tar -xf auto-détecte le format (on a bzip2 + xz-utils).
+# The file is named .tar.bz2 but Mozilla may serve a tar.xz depending on the
+# version. tar -xf auto-detects the format (bzip2 + xz-utils are installed).
 COPY build_assets/firefox/firefox-esr.tar.bz2 /tmp/
 RUN tar -xf /tmp/firefox-esr.tar.bz2 -C /opt/ \
  && ln -sf /opt/firefox/firefox /usr/local/bin/firefox \
  && rm /tmp/firefox-esr.tar.bz2
 
-# Policy d'entreprise « airgap » : coupe TOUTE la télémétrie / mises à jour /
-# remote-settings / safebrowsing / captive-portal de Firefox. Sans ça, chaque
-# démarrage de Firefox tente des appels réseau (ads.mozilla.org, plausible.io,
-# services.settings, MARS…) qui, derrière un pare-feu qui DROP, HANGENT jusqu'au
-# timeout → SeleniumLibrary `Open Browser` échoue. Firefox lit ce fichier dans
-# ``<install>/distribution/policies.json``. (cf. fix Selenium/airgap 1.5.0)
+# Enterprise "air-gapped" policy: cuts ALL of Firefox's telemetry / updates /
+# remote-settings / safebrowsing / captive-portal. Without it, each Firefox
+# start attempts network calls (ads.mozilla.org, plausible.io,
+# services.settings, MARS...) that HANG until the timeout behind a firewall
+# that DROPs → SeleniumLibrary `Open Browser` fails. Firefox reads this file
+# from ``<install>/distribution/policies.json``. (see the Selenium/air-gap fix of 1.5.0)
 RUN mkdir -p /opt/firefox/distribution
 COPY firefox-policies.json /opt/firefox/distribution/policies.json
 
@@ -198,19 +198,19 @@ RUN tar -xf /tmp/geckodriver-linux64.tar.gz -C /usr/local/bin/ \
  && rm /tmp/geckodriver-linux64.tar.gz
 
 # ─── 3b. yq (mikefarah, Go binary) ───────────────────────────────────────
-# Le `yq` Debian (Python wrapper) est plus lent et moins ergonomique. On
-# embarque le binaire Go (~5 MB) directement.
+# Debian's `yq` (Python wrapper) is slower and less ergonomic. The Go binary
+# (~5 MB) is bundled directly.
 COPY build_assets/yq/yq-linux64 /usr/local/bin/yq
 RUN chmod +x /usr/local/bin/yq
 
-# ─── 3c. Binaires DX / DB vendorisés (Go/Rust statiques, cf. build_offline) ─
-# Même idiome que yq : téléchargés par build_offline.sh dans build_assets/,
-# puis COPYés ici. Aucun accès réseau requis au build de l'image.
+# ─── 3c. Vendored DX / DB binaries (static Go/Rust, see build_offline) ─
+# Same idiom as yq: downloaded by build_offline.sh into build_assets/, then
+# COPYed here. No network access required to build the image.
 #   gh       — GitHub CLI (PR/issues/releases)
-#   shfmt    — formateur de scripts shell (complète shellcheck de l'apt)
-#   hadolint — linter de Dockerfile
-#   duckdb   — base analytique embarquée en CLI (SQL/DDL, Parquet, CSV)
-#   delta    — pager de diff git lisible
+#   shfmt    — shell script formatter (complements apt's shellcheck)
+#   hadolint — Dockerfile linter
+#   duckdb   — embedded analytical database CLI (SQL/DDL, Parquet, CSV)
+#   delta    — readable git diff pager
 COPY build_assets/shfmt/shfmt /usr/local/bin/shfmt
 COPY build_assets/hadolint/hadolint /usr/local/bin/hadolint
 RUN chmod +x /usr/local/bin/shfmt /usr/local/bin/hadolint
@@ -232,23 +232,23 @@ RUN tar -xf /tmp/delta.tar.gz -C /tmp \
  && chmod +x /usr/local/bin/delta \
  && rm -rf /tmp/delta.tar.gz /tmp/delta-*
 
-# ─── 3d. Reverse-eng vendorisé (radare2 · upx) ────────────────────────────
-# radare2 ET upx-ucl ont été RETIRÉS de Debian bookworm (main) → l'`apt install`
-# de 1.4.0 échoue (« no installation candidate » / « Unable to locate »). On les
-# vendorise (build_offline.sh les télécharge dans build_assets/) :
-#   upx     — binaire statique upstream (aucune dépendance).
-#   radare2 — .deb officiel self-contained (Depends: libc6 seul → dpkg -i suffit,
-#             pas d'accès réseau ni d'index apt requis).
+# ─── 3d. Vendored reverse engineering tools (radare2 · upx) ───────────────
+# radare2 AND upx-ucl were REMOVED from Debian bookworm (main), so the 1.4.0
+# `apt install` fails ("no installation candidate" / "Unable to locate").
+# They are vendored (build_offline.sh downloads them into build_assets/):
+#   upx     — upstream static binary (no dependency).
+#   radare2 — official self-contained .deb (Depends: libc6 only → dpkg -i is
+#             enough, no network access or apt index required).
 COPY build_assets/upx/upx /usr/local/bin/upx
 RUN chmod +x /usr/local/bin/upx
 COPY build_assets/radare2/radare2.deb /tmp/
 RUN dpkg -i /tmp/radare2.deb \
  && rm /tmp/radare2.deb
 
-# ─── 4. Paquets Python (cf. build_assets/requirements.txt) ─────────────────
-# PIP_ONLINE=1 (build en ligne, défaut de ./install.sh) : pip lit PyPI et le
-# dossier de wheels est vide. PIP_ONLINE=0 (build_offline.sh --archive) : tout
-# vient des wheels pré-compilées, sans accès à PyPI.
+# ─── 4. Python packages (see build_assets/requirements.txt) ────────────────
+# PIP_ONLINE=1 (online build, the ./install.sh default): pip reads PyPI and
+# the wheels folder is empty. PIP_ONLINE=0 (build_offline.sh --archive):
+# everything comes from the precompiled wheels, without PyPI access.
 ARG PIP_ONLINE=0
 COPY build_assets/wheels /tmp/wheels/
 COPY build_assets/requirements.txt /tmp/
@@ -260,12 +260,12 @@ RUN if [ "$PIP_ONLINE" = "1" ]; then \
     fi \
  && rm -rf /tmp/wheels /tmp/requirements.txt /root/.cache
 
-# ─── 5. User non-root + sudo ──────────────────────────────────────────────
-# L'user 10001 reste le compte d'exécution par défaut, MAIS il a sudo
-# NOPASSWD : dans son propre container il peut donc tout faire (apt,
-# pip système, chmod, chown, monter un service…) sans avoir besoin d'un
-# accès root "host". L'isolation host reste assurée par Docker (namespaces,
-# seccomp, pas de socket Docker monté) — cf. packages/sandbox/src/container.ts.
+# ─── 5. Non-root user + sudo ──────────────────────────────────────────────
+# User 10001 stays the default execution account, BUT it has sudo NOPASSWD:
+# in its own container it can do anything (apt, system pip, chmod, chown,
+# run a service...) without needing "host" root access. Host isolation is
+# still ensured by Docker (namespaces, seccomp, no Docker socket mounted),
+# see packages/sandbox/src/container.ts.
 RUN groupadd -g 10001 elpis \
  && useradd -m -u 10001 -g 10001 -s /bin/bash elpis \
  && echo 'elpis ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/elpis \
@@ -276,17 +276,17 @@ RUN groupadd -g 10001 elpis \
  && echo 'umask 0022' >> /etc/profile \
  && echo 'umask 0022' >> /etc/bash.bashrc
 
-# ─── 6. Configuration runtime ─────────────────────────────────────────────
-# PYTHONUSERBASE pointe DANS /work (volume monté) : un `pip install --user`
-# fait par l'user au runtime persiste donc d'un container à l'autre.
+# ─── 6. Runtime configuration ─────────────────────────────────────────────
+# PYTHONUSERBASE points INTO /work (mounted volume): a `pip install --user`
+# done by the user at runtime therefore persists from one container to the next.
 ENV MOZ_HEADLESS=1 \
     MOZ_HEADLESS_WIDTH=1920 \
     MOZ_HEADLESS_HEIGHT=1080 \
-    # Selenium Manager (Selenium 4) NE DOIT PAS téléphoner à github.com /
-    # raw.githubusercontent.com / plausible.io pour « gérer » geckodriver :
-    # en airgap ça ajoute ~10 s/ouverture et casse le navigateur derrière un
-    # pare-feu qui DROP. SE_OFFLINE force l'usage du geckodriver du PATH
-    # (celui vendorisé), SE_AVOID_STATS coupe la télémétrie du manager.
+    # Selenium Manager (Selenium 4) MUST NOT phone home to github.com /
+    # raw.githubusercontent.com / plausible.io to "manage" geckodriver:
+    # air-gapped, that adds ~10 s per open and breaks the browser behind a
+    # firewall that DROPs. SE_OFFLINE forces the use of the PATH geckodriver
+    # (the vendored one), SE_AVOID_STATS cuts the manager's telemetry.
     SE_OFFLINE=true \
     SE_AVOID_STATS=true \
     HOME=/work \
@@ -300,12 +300,12 @@ HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=3 \
     CMD pgrep -f "sleep infinity" || exit 1
 
 # ─── 7. Entrypoint ────────────────────────────────────────────────────────
-# Le container démarre brièvement en root (config iptables si
-# ELPIS_ALLOWLIST), puis bascule en UID 10001 via setpriv pour le CMD.
+# The container starts briefly as root (iptables setup if ELPIS_ALLOWLIST),
+# then switches to UID 10001 through setpriv for the CMD.
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod 0755 /entrypoint.sh
 
 WORKDIR /work
-# Pas de "USER 10001" — l'entrypoint gère le drop de privilège lui-même.
+# No "USER 10001": the entrypoint handles the privilege drop itself.
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["sleep", "infinity"]

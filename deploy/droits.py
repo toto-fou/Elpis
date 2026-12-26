@@ -20,41 +20,41 @@ import sys
 import time
 
 IS_ROOT = os.geteuid() == 0
-USAGE = """usage : droits.py arbre DOSSIER GROUPE FICHIERS DOSSIERS [--proprio COMPTE] [--comptes A,B] [--comptes-dossiers A,B]
-                [--sauf MOTIF]... [--prive COMPTE:CHEMIN]... [--regle COMPTE:GROUPE:FICHIERS:DOSSIERS:CHEMIN]... [--sous BASE]
-          contenu de DOSSIER (sans franchir de point de montage) : GROUPE (et COMPTE), modes symboliques « g+rwX,o-rwx »
-          (s : setgid des dossiers, « - » : inchangés ; setuid et setgid des fichiers toujours retirés) ; --comptes : entrées
-          de ces comptes seulement (--comptes-dossiers : dossiers seulement) ; une entrée de root n'est donnée à un autre
-          compte qu'avec --avec-root ou root dans --comptes ; --sauf : nom (motif, à toute profondeur) ou CHEMIN ni modifié ni
-          parcouru ; --prive : CHEMIN et son contenu à COMPTE seul (go-rwx) ; --regle : CHEMIN et son contenu à COMPTE (« - » :
-          gardé) et GROUPE (« - » : celui de l'arbre), en FICHIERS et DOSSIERS ; CHEMIN : absolu, ou motif relatif à DOSSIER,
-          composant par composant et ancré à sa profondeur (« */work ») ; la première règle qui couvre une entrée l'emporte,
-          les règles --prive passant toujours avant les règles --regle
-        droits.py dossier CHEMIN MODE PROPRIO GROUPE [--admis A,B] [--creer] [--sous BASE] [--groupe-racine G]
-          dossier CHEMIN (créé s'il manque avec --creer) mis à PROPRIO:GROUPE en MODE ; refusé si c'est un lien, s'il
-          appartient à un compte hors de root, PROPRIO et --admis, s'il est à root sans le groupe G, ou à root, non vide
-          et à céder sous un parent ouvert en écriture (sauf parent de PROPRIO que nul autre ne peut écrire)
-        droits.py fichiers DOSSIER PROPRIO GROUPE MODE MOTIF... [--comptes A,B] [--avec-root]
-          fichiers ordinaires de DOSSIER nommés d'après un MOTIF : PROPRIO (« - » : gardé), GROUPE, MODE octal
-        droits.py secret DOSSIER NOM
-          secret aléatoire (ELPIS_ et 64 chiffres hexadécimaux, 0600) créé dans DOSSIER s'il manque ou fait moins de
-          40 caractères ; un lien ou un fichier spécial à ce nom est refusé
-        droits.py ranger BASE [--magasin MAGASIN]
-          secrets de l'objet JSON de l'entrée standard (deploy/configure.py --ranger-secrets --garder) dans
-          BASE/.session_secret et BASE/.encryption_key (0600) s'ils diffèrent, ou avec --magasin, secret de session et
-          clé de chiffrement en clés de systemd posées seulement si elles manquent (40 caractères pour le secret, clé
-          Fernet ; clé en service différente : gardée, valeur laissée) ; un lien ou un fichier spécial est refusé ; sortie : les clés de
-          config.json à retirer (écrites ou égales à la clé, ou sans valeur retenue), une par ligne
-        droits.py memoire SANDBOXES MEMOIRE [PROPRIO GROUPE COMPTES]
-          memory/ de chaque compte de SANDBOXES (et l'ancien .memory/ s'il n'y a pas de memory/) déplacé dans MEMOIRE/<compte>/
-          par renommage, sans suivre de lien (une destination vide est remplacée), puis ses entrées des COMPTES données à
-          PROPRIO:GROUPE (g+rwX, rien pour les autres ; celles d'un autre compte, root compris : laissées, signalées,
-          code 1) ; lien ou fichier : laissé, signalé ; destination non vide, autre système de fichiers ou refus : laissé,
-          signalé (code 1)
-        droits.py skills SANDBOXES MAGASIN
-          ancien magasin skills/ de chaque compte de SANDBOXES renommé en MAGASIN/<compte> si ce dernier manque (sinon c'est
-          le miroir du magasin, laissé), sans suivre de lien ; lien, fichier ou dossier qu'un service peut changer : laissé,
-          signalé ; autre système de fichiers ou refus : laissé, signalé (code 1)
+USAGE = """usage: droits.py arbre FOLDER GROUP FILES FOLDERS [--proprio ACCOUNT] [--comptes A,B] [--comptes-dossiers A,B]
+                [--sauf PATTERN]... [--prive ACCOUNT:PATH]... [--regle ACCOUNT:GROUP:FILES:FOLDERS:PATH]... [--sous BASE]
+          contents of FOLDER (without crossing a mount point): GROUP (and ACCOUNT), symbolic modes "g+rwX,o-rwx"
+          (s: setgid of folders, "-": unchanged; setuid and setgid of files always removed); --comptes: entries
+          of these accounts only (--comptes-dossiers: folders only); an entry of root is given to another
+          account only with --avec-root or root in --comptes; --sauf: a name (pattern, at any depth) or a PATH, neither
+          changed nor walked; --prive: PATH and its contents to ACCOUNT alone (go-rwx); --regle: PATH and its contents to
+          ACCOUNT ("-": kept) and GROUP ("-": the tree's), with the FILES and FOLDERS modes; PATH: absolute, or a pattern
+          relative to FOLDER, component by component and anchored at its depth ("*/work"); the first rule that covers an
+          entry wins, the --prive rules always coming before the --regle rules
+        droits.py dossier PATH MODE OWNER GROUP [--admis A,B] [--creer] [--sous BASE] [--groupe-racine G]
+          folder PATH (created if missing with --creer) set to OWNER:GROUP with MODE; refused if it is a link, if it
+          belongs to an account other than root, OWNER and --admis, if it belongs to root without group G, or to root,
+          not empty and to be handed over under a parent open for writing (except a parent of OWNER that no one else can write)
+        droits.py fichiers FOLDER OWNER GROUP MODE PATTERN... [--comptes A,B] [--avec-root]
+          regular files of FOLDER named after a PATTERN: OWNER ("-": kept), GROUP, octal MODE
+        droits.py secret FOLDER NAME
+          random secret (ELPIS_ and 64 hexadecimal digits, 0600) created in FOLDER if missing or shorter than
+          40 characters; a link or special file with that name is refused
+        droits.py ranger BASE [--magasin KEYSTORE]
+          secrets of the JSON object on standard input (deploy/configure.py --ranger-secrets --garder) into
+          BASE/.session_secret and BASE/.encryption_key (0600) if they differ, or, with --magasin, session secret and
+          encryption key as systemd credentials, set only if they are missing (40 characters for the secret, Fernet
+          key; a different key in use: kept, value left); a link or special file is refused; output: the config.json
+          keys to remove (written, or equal to the key, or without a value), one per line
+        droits.py memoire SANDBOXES MEMORY [OWNER GROUP ACCOUNTS]
+          memory/ of each account of SANDBOXES (and the old .memory/ if there is no memory/) moved into MEMORY/<account>/
+          by renaming, without following a link (an empty destination is replaced), then its entries of the given ACCOUNTS
+          given to OWNER:GROUP (g+rwX, nothing for others; those of another account, root included: left, reported,
+          code 1); a link or file: left, reported; a non-empty destination, another file system or a refusal: left,
+          reported (code 1)
+        droits.py skills SANDBOXES STORE
+          old skills/ store of each account of SANDBOXES renamed to STORE/<account> if the latter is missing (otherwise it is
+          the store's mirror, left), without following a link; a link, file or folder that a service can change: left,
+          reported; another file system or a refusal: left, reported (code 1)
         droits.py global-skills OLD LIBRARY
           entries of the repository's old skills/ folder OLD taken into the instance library LIBRARY (created): those of
           learned/ into LIBRARY/learned, the others except the files the old versions shipped (left, listed), renamed when
@@ -65,51 +65,51 @@ USAGE = """usage : droits.py arbre DOSSIER GROUPE FICHIERS DOSSIERS [--proprio C
           and from every text shipped before 0.3.0,
           same owner, nothing followed or overwritten; name taken, link or refusal: left, traced (code 1)
         droits.py ecarter SANDBOXES
-          entrée de SANDBOXES ou de SANDBOXES/_snapshots qui n'est pas un dossier, entrée de SANDBOXES/_snapshots/<compte>
-          qui n'est ni un fichier ordinaire ni un dossier, et work ou .elpis-agent qui n'est pas un dossier dans un dossier de
-          compte (mis de côté compris) : renommée à part (« .ecarte-<date>-<nom> », même dossier), jamais suivie,
-          signalée ; une entrée en échec n'arrête pas les autres (code 1)
-        droits.py retirer DOSSIER NOM...
-          fichiers NOM de DOSSIER retirés (dossier atteint sans suivre de lien)
-        droits.py sur FICHIER [--proprio A,B]
-          code 0 si FICHIER manque, ou est un fichier ordinaire à un seul lien, à l'un des comptes, qu'aucun compte des
-          services ne peut écrire ni remplacer
-        droits.py pid DOSSIER NOM
-          numéro de processus du fichier NOM de DOSSIER (fichier ordinaire, chiffres seuls), lu sans suivre de lien ni
-          attendre ; code 1 sinon
+          entry of SANDBOXES or of SANDBOXES/_snapshots that is not a folder, entry of SANDBOXES/_snapshots/<account>
+          that is neither a regular file nor a folder, and work or .elpis-agent that is not a folder in an account
+          folder (set-aside ones included): renamed aside (".ecarte-<date>-<name>", same folder), never followed,
+          reported; a failing entry does not stop the others (code 1)
+        droits.py retirer FOLDER NAME...
+          files NAME of FOLDER removed (folder reached without following a link)
+        droits.py sur FILE [--proprio A,B]
+          code 0 if FILE is missing, or is a regular file with a single link, owned by one of the accounts, that no
+          service account can write or replace
+        droits.py pid FOLDER NAME
+          process number in file NAME of FOLDER (regular file, digits only), read without following a link or
+          waiting; code 1 otherwise
         droits.py filtre [--tui]
-          entrée standard recopiée sur la sortie, en une passe : séquences OSC, DCS, APC, PM et SOS, C1 (UTF-8 ou bruts)
-          retirés, autres caractères de contrôle remplacés par « ? » ; sans --tui, séquences d'échappement retirées
-          sauf les couleurs (CSI … m) ; --tui : CSI gardées (écran de l'assistant)
-        droits.py journal [--suivre] [--lignes N] FICHIER...
-          N (50) dernières lignes de chaque FICHIER (1 Mio au plus), lu sans suivre de lien ni attendre, fichier
-          ordinaire seulement, filtré comme « filtre » ; --suivre : la suite, fichier rouvert de même s'il est remplacé
-        droits.py mdp-base DOSSIER NOM PROPRIO [--admis COMPTE]...
-          mot de passe de la base locale (48 chiffres hexadécimaux) écrit sur la sortie : lu sans suivre de lien dans un
-          fichier ordinaire à un seul lien de PROPRIO, de root ou d'un compte admis, ou créé (0600, à PROPRIO) s'il manque
-          ou est vide ; autre contenu : refusé
-        droits.py cle MAGASIN NOM [--source FICHIER] [--proprio A,B] [--min N] [--creer GENRE] [--copie] [--garder-source]
-          clé NOM du magasin de systemd (systemd-creds encrypt --name=NOM --with-key=auto --tpm2-pcrs=, sans PCR : une mise à
-          jour de Secure Boot ne la rend pas illisible ; clair par un tube, 0600 root,
-          déchiffrée et comparée avant d'être renommée) : reprise de FICHIER (fichier ordinaire à un seul lien d'un des
-          comptes, sans écriture d'autrui, N caractères au moins), qui est retiré ensuite ; FICHIER différent d'une clé en
-          service : laissés tous deux ; sinon clé gardée, sinon créée sans FICHIER refusé (GENRE :
-          coffre, fernet, session, journal) ; --copie : commande de copie hors de la machine affichée quand la clé change ;
-          --garder-source : FICHIER chiffré mais laissé (unités qui le lisent encore)
-        droits.py cle-rendre MAGASIN NOM CIBLE PROPRIO GROUPE MODE [--remplacer]
-          clé NOM déchiffrée dans CIBLE (temporaire exclusif, PROPRIO:GROUPE, MODE octal, le même inode vérifié après le
-          renommage) si CIBLE manque ou est la même (fichier à un seul lien), puis retirée du magasin ; CIBLE « - » : clé retirée seulement ; CIBLE différente : laissées toutes deux
-          (--remplacer : CIBLE remplacée par la clé en service, signalé)
-        droits.py cle-etat MAGASIN NOM...
-          une ligne par clé : « NOM ok LONGUEUR », « NOM absent », « NOM illisible » ou « NOM erreur » (échec passager de
-          systemd-creds) ; jamais le contenu
-        droits.py copier FICHIER DOSSIER NOM [--proprio A,B]
-          FICHIER (fichier ordinaire à un seul lien d'un des comptes, 4 Kio au plus), lu sans suivre de lien, recopié dans
-          DOSSIER/NOM (0600, création exclusive)
-Comptes des services : ELPIS_DROITS_SERVICES (et groupes en plus : ELPIS_DROITS_GROUPES) ; tout dossier au-dessus
-d'un dossier traité (au-dessus de BASE avec --sous) doit leur être fermé en écriture (sticky bit : entrée suivante
-hors de leurs comptes). Hors de root : modes seulement. Fichier à plusieurs liens physiques : laissé, signalé.
-Code 1 au moindre refus."""
+          standard input copied to the output, in one pass: OSC, DCS, APC, PM and SOS sequences, C1 controls (UTF-8 or raw)
+          removed, other control characters replaced by "?"; without --tui, escape sequences removed
+          except colors (CSI ... m); --tui: CSI kept (wizard screen)
+        droits.py journal [--suivre] [--lignes N] FILE...
+          last N (50) lines of each FILE (1 MiB at most), read without following a link or waiting, regular
+          file only, filtered like "filtre"; --suivre: what comes next, file reopened the same way if it is replaced
+        droits.py mdp-base FOLDER NAME OWNER [--admis ACCOUNT]...
+          local database password (48 hexadecimal digits) written to the output: read without following a link from a
+          regular file with a single link owned by OWNER, root or an allowed account, or created (0600, OWNER) if missing
+          or empty; other content: refused
+        droits.py cle KEYSTORE NAME [--source FILE] [--proprio A,B] [--min N] [--creer KIND] [--copie] [--garder-source]
+          key NAME of the systemd keystore (systemd-creds encrypt --name=NAME --with-key=auto --tpm2-pcrs=, no PCR: a
+          Secure Boot update does not make it unreadable; plaintext through a pipe, 0600 root,
+          decrypted and compared before being renamed): taken over from FILE (regular file with a single link of one of the
+          accounts, with no write access for others, N characters at least), which is then removed; FILE different from a key
+          in use: both left; otherwise key kept, otherwise created, but refused without FILE (KIND:
+          coffre, fernet, session, journal); --copie: command to copy the key off the machine, shown when the key changes;
+          --garder-source: FILE encrypted but left (units that still read it)
+        droits.py cle-rendre KEYSTORE NAME TARGET OWNER GROUP MODE [--remplacer]
+          key NAME decrypted into TARGET (exclusive temporary file, OWNER:GROUP, octal MODE, same inode checked after the
+          rename) if TARGET is missing or is the same (single-link file), then removed from the keystore; TARGET "-": key removed only; different TARGET: both left
+          (--remplacer: TARGET replaced by the key in use, reported)
+        droits.py cle-etat KEYSTORE NAME...
+          one line per key: "NAME ok LENGTH", "NAME absent", "NAME illisible" or "NAME erreur" (transient failure of
+          systemd-creds); never the content
+        droits.py copier FILE FOLDER NAME [--proprio A,B]
+          FILE (regular file with a single link of one of the accounts, 4 KiB at most), read without following a link, copied to
+          FOLDER/NAME (0600, exclusive creation)
+Service accounts: ELPIS_DROITS_SERVICES (and their groups too: ELPIS_DROITS_GROUPES); every folder above
+a processed folder (above BASE with --sous) must be closed to their writes (sticky bit: next entry
+outside their accounts). Outside root: modes only. File with several hard links: left, reported.
+Code 1 at the slightest refusal."""
 CLAUSE = re.compile(r"([ugo]+)([+-])([rwxXs]+)")
 
 
@@ -189,7 +189,7 @@ def _is_under(path: str, base: str | None) -> bool:
 def _open_walk(path: str, strict: bool, below: str | None, create: int | None) -> tuple[int, os.stat_result]:
     """(O_PATH fd of folder PATH, state of its parent), opened component by component from "/" without following a link."""
     if not path.startswith("/") or "\0" in path or any(p in (".", "..") for p in path.split("/")):
-        raise Refusal("chemin relatif, avec . ou ..")
+        raise Refusal("relative path, or with . or ..")
     fd = os.open("/", os.O_PATH | os.O_DIRECTORY)
     st_parent = st = os.fstat(fd)
     current_dir = "/"
@@ -204,22 +204,22 @@ def _open_walk(path: str, strict: bool, below: str | None, create: int | None) -
                     if create is None or i < len(parts) - 1:
                         raise
                     os.mkdir(name, create, dir_fd=fd)
-                    _say(f"[elpis] Dossier {path} créé.")
+                    _say(f"[elpis] Directory {path} created.")
                     nfd = os.open(name, os.O_PATH | os.O_NOFOLLOW | os.O_DIRECTORY, dir_fd=fd)
             except NotADirectoryError:
-                raise Refusal(f"{here} : lien symbolique ou fichier") from None
+                raise Refusal(f"{here}: symbolic link or file") from None
             except OSError as e:
                 if e.errno == errno.ELOOP:
-                    raise Refusal(f"{here} : lien symbolique") from None
+                    raise Refusal(f"{here}: symbolic link") from None
                 raise
             st = os.fstat(nfd)
             refus = ""
             if strict and not _is_under(current_dir, below) and service_writable(st_parent) and not (
                     st_parent.st_mode & stat.S_ISVTX and st_parent.st_uid not in SERVICE_UIDS
                     and st.st_uid not in SERVICE_UIDS):
-                refus = f"{current_dir} modifiable par un compte des services"
+                refus = f"{current_dir} can be changed by a service account"
             elif st.st_dev != st_parent.st_dev and st.st_uid in SERVICE_UIDS:
-                refus = f"{here} : point de montage d'un compte des services"
+                refus = f"{here}: mount point of a service account"
             if refus:
                 os.close(nfd)
                 raise Refusal(refus)
@@ -247,7 +247,7 @@ def modes(spec: str, mode: int, folder: bool) -> int:
     for clause in spec.split(","):
         m = CLAUSE.fullmatch(clause)
         if m is None:
-            raise SystemExit(f"droits.py : mode « {clause} » non compris")
+            raise SystemExit(f'droits.py: mode "{clause}" not understood')
         who, op, rights = m.groups()
         bits = 0
         for q in who:
@@ -274,12 +274,12 @@ def apply(dfd: int, name: str, shown: str, uid: int, gid: int, specs: tuple[str,
         if not (stat.S_ISREG(st.st_mode) or (folder and not files_only)):
             return True, False
         if dev is not None and st.st_dev != dev:
-            _say(f"[warn ] {shown} : autre système de fichiers, laissé tel quel (à vérifier).", file=sys.stderr)
+            _say(f"[warn ] {shown}: other file system, left unchanged (check it).", file=sys.stderr)
             return True, False
         if accounts is not None and st.st_uid not in accounts and not (folder and st.st_uid in folder_accounts):
             return True, folder
         if not folder and st.st_nlink != 1:
-            _say(f"[warn ] {shown} : plusieurs liens physiques, laissé tel quel (à vérifier).", file=sys.stderr)
+            _say(f"[warn ] {shown}: several hard links, left unchanged (check it).", file=sys.stderr)
             return False, False
         path = f"/proc/self/fd/{fd}"
         u = st.st_uid if uid < 0 or (st.st_uid == 0 and not (give_root or (folder and 0 in folder_accounts))) else uid
@@ -292,7 +292,7 @@ def apply(dfd: int, name: str, shown: str, uid: int, gid: int, specs: tuple[str,
             os.chmod(path, wanted)
         return True, folder
     except OSError as e:
-        _say(f"[warn ] {shown} : {e.strerror} : droits non posés.", file=sys.stderr)
+        _say(f"[warn ] {shown}: {e.strerror}: permissions not set.", file=sys.stderr)
         return False, False
     finally:
         os.close(fd)
@@ -320,7 +320,7 @@ def _options(rest: list[str], known: set[str], flags: set[str] = frozenset()) ->
 
 def _refused(path: str, e: BaseException) -> bool:
     text = str(e) if isinstance(e, Refusal) else (e.strerror or str(e))
-    _say(f"[warn ] {path} : {text} : refusé, rien n'y est posé (à vérifier).", file=sys.stderr)
+    _say(f"[warn ] {path}: {text}: refused, nothing is set there (check it).", file=sys.stderr)
     return False
 
 
@@ -330,7 +330,7 @@ def _rule_target(path: str) -> str | tuple[str, ...]:
         return os.path.normpath(path)
     parts = tuple(path.split("/"))
     if "\0" in path or any(p in ("", ".", "..") for p in parts):
-        raise SystemExit(f"droits.py : chemin de règle « {path} » non compris")
+        raise SystemExit(f'droits.py: rule path "{path}" not understood')
     return parts
 
 
@@ -404,8 +404,8 @@ def folder(args: list[str]) -> bool:
         fd, parent = _open_walk(path, True, (o.get("--sous") or [None])[-1], int(mode, 8) if "--creer" in o else None)
     except (Refusal, OSError) as e:
         if isinstance(e, FileNotFoundError):
-            return _refused(path, Refusal("absent"))
-        return _refused(path, e if isinstance(e, Refusal) else Refusal(f"lien symbolique, fichier ou dossier déplacé ({e.strerror})"))
+            return _refused(path, Refusal("missing"))
+        return _refused(path, e if isinstance(e, Refusal) else Refusal(f"symbolic link, file or moved folder ({e.strerror})"))
     try:
         st = os.fstat(fd)
         try:
@@ -413,13 +413,13 @@ def folder(args: list[str]) -> bool:
         except KeyError:
             p = str(st.st_uid)
         if p not in allowed:
-            _say(f"[warn ] {path} appartient à {p}, pas à {owner} : refusé (services sous {p} : ELPIS_USER={p} ; "
-                  f"passage à {owner} : sudo ELPIS_USER={owner} ./elpis service install).", file=sys.stderr)
+            _say(f"[warn ] {path} belongs to {p}, not to {owner}: refused (services running as {p}: ELPIS_USER={p}; "
+                  f"switching to {owner}: sudo ELPIS_USER={owner} ./elpis service install).", file=sys.stderr)
             return False
         required = (o.get("--groupe-racine") or [""])[-1]
         if required and p == "root" and st.st_gid != next((g.gr_gid for g in grp.getgrall() if g.gr_name == required), None):
-            _say(f"[warn ] {path} : à root sans le groupe {required} (dossier hors du dépôt à préparer par "
-                  f"l'administrateur : root:{required}, 2770) : refusé.", file=sys.stderr)
+            _say(f"[warn ] {path}: owned by root without group {required} (a folder outside the repository, to be "
+                  f"prepared by the administrator as root:{required}, 2770): refused.", file=sys.stderr)
             return False
         if p == "root" and owner != "root":
             read_fd = os.open(".", os.O_RDONLY | os.O_DIRECTORY, dir_fd=fd)
@@ -428,7 +428,7 @@ def folder(args: list[str]) -> bool:
             finally:
                 os.close(read_fd)
             if has_entries and parent.st_mode & 0o022 and not only_writer(parent, owner):
-                _say(f"[warn ] {path} : dossier de root non vide à céder à {owner} : refusé (à vérifier).",
+                _say(f"[warn ] {path}: non-empty folder of root to hand over to {owner}: refused (check it).",
                       file=sys.stderr)
                 return False
         link = f"/proc/self/fd/{fd}"
@@ -439,7 +439,7 @@ def folder(args: list[str]) -> bool:
             os.chmod(link, int(mode, 8))
         return True
     except OSError as e:
-        _say(f"[warn ] {path} : {e.strerror} : droits non posés.", file=sys.stderr)
+        _say(f"[warn ] {path}: {e.strerror}: permissions not set.", file=sys.stderr)
         return False
     finally:
         os.close(fd)
@@ -490,12 +490,12 @@ def _place_text(folder_: str, name: str, make_text) -> bool:
         except FileNotFoundError:
             current = None
         except OSError:
-            _say(f"[warn ] {os.path.join(folder_, name)} : lien ou fichier spécial, laissé (à vérifier).", file=sys.stderr)
+            _say(f"[warn ] {os.path.join(folder_, name)}: link or special file, left in place (check it).", file=sys.stderr)
             return False
         else:
             with os.fdopen(fd, "rb") as f:
                 if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-                    _say(f"[warn ] {os.path.join(folder_, name)} : fichier spécial, laissé (à vérifier).", file=sys.stderr)
+                    _say(f"[warn ] {os.path.join(folder_, name)}: special file, left in place (check it).", file=sys.stderr)
                     return False
                 current = f.read(65536).decode("utf-8", "replace")
         text = make_text(current)
@@ -542,7 +542,7 @@ def store_secrets(args: list[str]) -> bool:
             else:
                 written = _place_text(*targets[config_key], lambda a, t=text: None if a == t else t)
         except OSError as e:
-            _say(f"[warn ] {os.path.join(*targets[config_key])} : {e.strerror} : {config_key} non écrit.", file=sys.stderr)
+            _say(f"[warn ] {os.path.join(*targets[config_key])}: {e.strerror}: {config_key} not written.", file=sys.stderr)
             written = False
         if written:
             to_remove.append(config_key)
@@ -560,7 +560,7 @@ def _creds(*args: str, stdin_data: bytes = b"") -> subprocess.CompletedProcess:
     try:
         return subprocess.run(["systemd-creds", *args], input=stdin_data, capture_output=True, timeout=120, check=False)
     except subprocess.TimeoutExpired:
-        raise OSError(errno.ETIMEDOUT, "systemd-creds sans réponse") from None
+        raise OSError(errno.ETIMEDOUT, "systemd-creds not responding") from None
 
 
 def _reason(r: subprocess.CompletedProcess) -> str:
@@ -579,7 +579,7 @@ def _decrypt(store: str, name: str) -> bytes:
         text = r.stderr.decode("utf-8", "replace")
         if UNREADABLE.search(text) and not TRANSIENT.search(text):
             raise Unreadable(_reason(r))
-        raise OSError(errno.EAGAIN, f"systemd-creds decrypt : {_reason(r)} (rien n'est remplacé)")
+        raise OSError(errno.EAGAIN, f"systemd-creds decrypt: {_reason(r)} (nothing is replaced)")
     return r.stdout
 
 
@@ -597,7 +597,7 @@ def _key_present(dfd: int, name: str) -> bool:
     except FileNotFoundError:
         return False
     if not stat.S_ISREG(st.st_mode):
-        raise Refusal(f"{name} : lien ou fichier spécial dans le magasin")
+        raise Refusal(f"{name}: link or special file in the keystore")
     return True
 
 
@@ -609,11 +609,11 @@ def _encrypt(store: str, dfd: int, name: str, plain: bytes) -> None:
         if r.returncode != 0 and re.search(rb"unrecognized option|invalid option|unknown option", r.stderr, re.I):
             r = _creds("encrypt", f"--name={name}", "--with-key=auto", "-", os.path.join(store, tmp), stdin_data=plain)
         if r.returncode != 0:
-            raise OSError(errno.EIO, f"systemd-creds encrypt : {_reason(r)}")
+            raise OSError(errno.EIO, f"systemd-creds encrypt: {_reason(r)}")
         fd = os.open(tmp, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
         try:
             if not stat.S_ISREG(os.fstat(fd).st_mode):
-                raise OSError(errno.EINVAL, "fichier spécial")
+                raise OSError(errno.EINVAL, "special file")
             if IS_ROOT:
                 os.fchown(fd, 0, 0)
             os.fchmod(fd, 0o600)
@@ -622,7 +622,7 @@ def _encrypt(store: str, dfd: int, name: str, plain: bytes) -> None:
             os.close(fd)
         r = _creds("decrypt", f"--name={name}", os.path.join(store, tmp), "-")
         if r.returncode != 0 or r.stdout != plain:
-            raise OSError(errno.EIO, "relecture par systemd-creds decrypt différente")
+            raise OSError(errno.EIO, "read-back by systemd-creds decrypt differs")
         os.replace(tmp, name, src_dir_fd=dfd, dst_dir_fd=dfd)
         _fsync_folder(dfd)
     except BaseException:
@@ -636,17 +636,17 @@ def _format_problem(name: str, plain: bytes) -> str:
     v = plain.strip()
     if name == "encryption.key":
         try:
-            return "" if len(v) == 44 and len(base64.b64decode(v, altchars=b"-_", validate=True)) == 32 else "pas une clé Fernet"
+            return "" if len(v) == 44 and len(base64.b64decode(v, altchars=b"-_", validate=True)) == 32 else "not a Fernet key"
         except ValueError:
-            return "pas une clé Fernet"
-    return "" if len(v) >= 40 else "moins de 40 caractères"
+            return "not a Fernet key"
+    return "" if len(v) >= 40 else "fewer than 40 characters"
 
 
 def _import_key(store: str, name: str, plain: bytes, config_key: str) -> bool:
     """config.json value CONFIG_KEY stored as key NAME if missing and well formed; true if the key equals it (value to remove)."""
     reason = _format_problem(name, plain)
     if reason:
-        _say(f"[warn ] {config_key} de config.json refusé ({reason}) : laissé, clé {name} inchangée.", file=sys.stderr)
+        _say(f"[warn ] {config_key} from config.json refused ({reason}): left, key {name} unchanged.", file=sys.stderr)
         return False
     try:
         dfd = open_folder(_clean(store))
@@ -659,11 +659,11 @@ def _import_key(store: str, name: str, plain: bytes, config_key: str) -> bool:
         try:
             if _decrypt(store, name) == plain:
                 return True
-            why = "diffère de la clé en service"
+            why = "differs from the key in use"
         except Unreadable as e:
-            why = f"clé en service illisible par systemd-creds ({e})"
-        _say(f"[warn ] {config_key} de config.json : {why} : clé {name} gardée, valeur laissée dans config.json "
-              "(à retirer).", file=sys.stderr)
+            why = f"key in use unreadable by systemd-creds ({e})"
+        _say(f"[warn ] {config_key} in config.json: {why}: key {name} kept, value left in config.json "
+              "(remove it).", file=sys.stderr)
         return False
     except (Refusal, OSError) as e:
         return _refused(os.path.join(store, name), e)
@@ -699,7 +699,7 @@ def _read_source(path: str, owners: set[int], minimum: int, size: int = 65536):
         os.close(dfd)
         if isinstance(e, FileNotFoundError):
             return None
-        _say(f"[warn ] {path} : lien ou fichier spécial : ignoré (à vérifier, puis à retirer).", file=sys.stderr)
+        _say(f"[warn ] {path}: link or special file: ignored (check it, then remove it).", file=sys.stderr)
         return False
     with os.fdopen(fd, "rb") as f:
         st = os.fstat(f.fileno())
@@ -711,13 +711,13 @@ def _read_source(path: str, owners: set[int], minimum: int, size: int = 65536):
             who = pwd.getpwuid(st.st_uid).pw_name
         except KeyError:
             who = str(st.st_uid)
-        _say(f"[warn ] {path} ignoré (à {who}, en {stat.S_IMODE(st.st_mode):o}, {st.st_nlink} lien(s) : seul un fichier "
-              "ordinaire à un seul lien de root, de l'opérateur ou d'un ancien compte unique, sans écriture d'autrui, est "
-              "lu) : à vérifier.", file=sys.stderr)
+        _say(f"[warn ] {path} ignored (owned by {who}, mode {stat.S_IMODE(st.st_mode):o}, {st.st_nlink} link(s): only a "
+              "regular file with a single link, owned by root, the operator or a former single account, with no write "
+              "access for others, is read): check it.", file=sys.stderr)
         os.close(dfd)
         return False
     if len(content.strip()) < max(1, minimum):
-        _say(f"[warn ] {path} : vide ou trop court : ignoré (à vérifier).", file=sys.stderr)
+        _say(f"[warn ] {path}: empty or too short: ignored (check it).", file=sys.stderr)
         os.close(dfd)
         return False
     return dfd, name, st, content
@@ -730,7 +730,7 @@ def _remove_source(dfd: int, name: str, st: os.stat_result, path: str) -> bool:
     except FileNotFoundError:
         return True
     if (seen.st_dev, seen.st_ino) != (st.st_dev, st.st_ino):
-        _say(f"[warn ] {path} : remplacé pendant la reprise : laissé (à vérifier).", file=sys.stderr)
+        _say(f"[warn ] {path}: replaced during the import: left in place (check it).", file=sys.stderr)
         return False
     os.unlink(name, dir_fd=dfd)
     return True
@@ -744,8 +744,8 @@ def key(args: list[str]) -> bool:
         raise SystemExit(USAGE)
     store = _clean(store)
     key_path = os.path.join(store, name)
-    copy_hint = (f"[elpis] Copie hors de la machine (support hors ligne) : sudo sh -c 'umask 077; systemd-creds decrypt --name={name} "
-             f"{key_path} FICHIER'")
+    copy_hint = (f"[elpis] Copy off this machine (offline medium): sudo sh -c 'umask 077; systemd-creds decrypt --name={name} "
+             f"{key_path} FILE'")
     try:
         dfd = open_folder(store)
     except (Refusal, OSError) as e:
@@ -763,35 +763,35 @@ def key(args: list[str]) -> bool:
                 try:
                     current = _decrypt(store, name)
                 except Unreadable as e:
-                    _say(f"[warn ] {key_path} : illisible par systemd-creds ({e}) : remplacée par {src}.", file=sys.stderr)
+                    _say(f"[warn ] {key_path}: unreadable by systemd-creds ({e}): replaced by {src}.", file=sys.stderr)
             if current is not None and current != plain:
-                _say(f"[warn ] {src} diffère de la clé {name} en service ({key_path}) : laissés tous deux ; gardez la bonne "
-                      "(copie hors de la machine d'abord), retirez l'autre, puis relancez sudo ./elpis service install.",
+                _say(f"[warn ] {src} differs from key {name} in use ({key_path}): both left in place; keep the right one "
+                      "(copy it off this machine first), remove the other, then rerun sudo ./elpis service install.",
                       file=sys.stderr)
                 return False
             if current != plain:
                 _encrypt(store, dfd, name, plain)
-                _say(f"[elpis] {src} chiffré par systemd-creds : {key_path}.")
+                _say(f"[elpis] {src} encrypted by systemd-creds: {key_path}.")
                 if "--copie" in o:
                     _say(copy_hint)
             if "--garder-source" in o:
-                _say(f"[elpis] {src} gardé : des unités le lisent encore (sudo ./elpis service install le retire).")
+                _say(f"[elpis] {src} kept: units still read it (sudo ./elpis service install removes it).")
                 return True
             if not _remove_source(source_dfd, source_name, source_stat, src):
                 return False
-            _say(f"[elpis] {src} retiré : plus de copie en clair sur cette machine.")
+            _say(f"[elpis] {src} removed: no plaintext copy is left on this machine.")
             return True
         if present:
             try:
                 _decrypt(store, name)
             except Unreadable as e:
-                _say(f"[warn ] {key_path} : illisible par systemd-creds ({e}) : remettez sa copie hors de la machine à son "
-                      "emplacement d'avant (docs/operations/platform-keys.md), puis relancez sudo ./elpis service install.",
+                _say(f"[warn ] {key_path}: unreadable by systemd-creds ({e}): put its off-machine copy back where it was "
+                      "(docs/operations/platform-keys.md), then rerun sudo ./elpis service install.",
                       file=sys.stderr)
                 return False
         elif kind is not None and source is None:
             _encrypt(store, dfd, name, KEY_KINDS[kind]())
-            _say(f"[elpis] Clé {name} créée, chiffrée par systemd-creds : {key_path}.")
+            _say(f"[elpis] Key {name} created, encrypted by systemd-creds: {key_path}.")
             if "--copie" in o:
                 _say(copy_hint)
         return source is not False
@@ -817,12 +817,12 @@ def _place_plain(target: str, plain: bytes, owner: str, group: str, mode: int, k
         except FileNotFoundError:
             fd = None
         except OSError:
-            _say(f"[warn ] {target} : lien ou fichier spécial : laissé, clé {key_name} gardée (à vérifier).", file=sys.stderr)
+            _say(f"[warn ] {target}: link or special file: left in place, key {key_name} kept (check it).", file=sys.stderr)
             return False
         if fd is not None:
             with os.fdopen(fd, "rb") as f:
                 if not stat.S_ISREG(os.fstat(f.fileno()).st_mode) or os.fstat(f.fileno()).st_nlink != 1:
-                    _say(f"[warn ] {target} : fichier spécial ou à plusieurs liens : laissé, clé {key_name} gardée (à vérifier).",
+                    _say(f"[warn ] {target}: special file or several links: left in place, key {key_name} kept (check it).",
                           file=sys.stderr)
                     return False
                 if f.read(65537) == plain:
@@ -831,9 +831,9 @@ def _place_plain(target: str, plain: bytes, owner: str, group: str, mode: int, k
                     os.fchmod(f.fileno(), mode)
                     return True
             if not replace:
-                _say(f"[warn ] {target} existe et diffère de la clé {key_name} : laissés tous deux (à vérifier).", file=sys.stderr)
+                _say(f"[warn ] {target} exists and differs from key {key_name}: both left in place (check it).", file=sys.stderr)
                 return False
-            _say(f"[warn ] {target} différait de la clé {key_name} en service : remplacé par elle.", file=sys.stderr)
+            _say(f"[warn ] {target} differed from key {key_name} in use: replaced by it.", file=sys.stderr)
         tmp = f".{name}.{secrets.token_hex(8)}"
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dfd)
         with os.fdopen(fd, "wb") as f:
@@ -851,7 +851,7 @@ def _place_plain(target: str, plain: bytes, owner: str, group: str, mode: int, k
                 raise
             written, seen = os.fstat(f.fileno()), os.stat(name, dir_fd=dfd, follow_symlinks=False)
         if (seen.st_dev, seen.st_ino) != (written.st_dev, written.st_ino):
-            _say(f"[warn ] {target} : remplacé par un autre fichier juste après l'écriture : clé {key_name} gardée (à vérifier).",
+            _say(f"[warn ] {target}: replaced by another file right after writing: key {key_name} kept (check it).",
                   file=sys.stderr)
             return False
         _fsync_folder(dfd)
@@ -878,13 +878,13 @@ def key_restore(args: list[str]) -> bool:
             try:
                 plain = _decrypt(store, name)
             except Unreadable as e:
-                _say(f"[warn ] {os.path.join(store, name)} : illisible par systemd-creds ({e}) : gardée ; remettez sa copie "
-                      f"hors de la machine à {target}.", file=sys.stderr)
+                _say(f"[warn ] {os.path.join(store, name)}: unreadable by systemd-creds ({e}): kept; put its "
+                      f"off-machine copy back at {target}.", file=sys.stderr)
                 return False
             if not _place_plain(target, plain, owner, group, int(mode, 8), name, bool(rest)):
                 return False
         os.unlink(name, dir_fd=dfd)
-        _say(f"[elpis] Clé {name} " + (f"rendue à {target} ({mode}), " if target != "-" else "") + f"retirée de {store}.")
+        _say(f"[elpis] Key {name} " + (f"released to {target} ({mode}), " if target != "-" else "") + f"removed from {store}.")
         return True
     except (Refusal, OSError) as e:
         return _refused(os.path.join(store, name), e)
@@ -925,7 +925,7 @@ def copy_file(args: list[str]) -> bool:
     read_fd = _read_source(source, _uids(",".join(_options(rest, {"--proprio"}).get("--proprio", ["root"]))), 1, 4096)
     if not read_fd:
         if read_fd is None:
-            _say(f"[warn ] {source} : absent.", file=sys.stderr)
+            _say(f"[warn ] {source}: missing.", file=sys.stderr)
         return False
     os.close(read_fd[0])
     try:
@@ -982,10 +982,10 @@ def _rename_into(afd: int, name: str, moved_to: str, open_target, account: str, 
     mfd = open_target(account)
     try:
         if os.fstat(mfd).st_dev != st.st_dev:
-            raise Refusal(f"autre système de fichiers que {moved_to} : déplacez-le à la main")
+            raise Refusal(f"other file system than {moved_to}: move it by hand")
         if os.path.lexists(f"/proc/self/fd/{mfd}/{target_name}"):
             if not _is_empty(mfd, target_name):
-                raise Refusal(f"{moved_to} existe déjà : les deux sont gardés (à fusionner à la main)")
+                raise Refusal(f"{moved_to} already exists: both are kept (merge them by hand)")
             os.rmdir(target_name, dir_fd=mfd)
         os.rename(name, target_name, src_dir_fd=afd, dst_dir_fd=mfd)
     finally:
@@ -1005,7 +1005,7 @@ def _give(dfd: int, name: str, shown: str, uid: int, gid: int, accounts: set[int
         if not (stat.S_ISREG(st.st_mode) or stat.S_ISDIR(st.st_mode)):
             return False
         if st.st_uid not in accounts:
-            _say(f"[warn ] {label} : à un autre compte (uid {st.st_uid}), laissé tel quel (à vérifier).", file=sys.stderr)
+            _say(f"[warn ] {label}: owned by another account (uid {st.st_uid}), left unchanged (check it).", file=sys.stderr)
             all_ok = False
             return False
         ok, below = apply(sfd, n, label, uid, gid, specs, accounts, dev=dev)
@@ -1043,15 +1043,15 @@ def _move_memory(sfd: int, account: str, source: str, target: str, open_target, 
         for name, st in presents.items():
             moved_from, moved_to = os.path.join(source, account, name), os.path.join(target, account, name)
             if not stat.S_ISDIR(st.st_mode):
-                _say(f"[elpis] Mémoire laissée dans {moved_from} (lien ou fichier, pas un dossier) : "
-                      "si c'est un compte, déplacez-la à la main.")
+                _say(f"[elpis] Memory left in {moved_from} (a link or file, not a folder): "
+                      "if it belongs to an account, move it by hand.")
                 continue
             try:
                 _rename_into(afd, name, moved_to, open_target, account, name)
             except (Refusal, OSError) as e:
                 all_ok = _refused(moved_from, e if isinstance(e, Refusal) else Refusal(e.strerror or str(e))) and all_ok
                 continue
-            _say(f"[elpis] Mémoire de {account} déplacée : {moved_from} → {moved_to}.")
+            _say(f"[elpis] Memory of {account} moved: {moved_from} → {moved_to}.")
             if give is not None:
                 mfd = open_target(account)
                 try:
@@ -1119,16 +1119,16 @@ def _adopt_skills(sfd: int, account: str, source: str, target: str, open_target)
         finally:
             os.close(mfd)
         if not stat.S_ISDIR(st.st_mode) or service_writable(st):
-            why = ("lien ou fichier, pas un dossier" if not stat.S_ISDIR(st.st_mode)
-                      else "dossier qu'un service peut modifier, ou qui n'est pas un compte")
-            _say(f"[elpis] Skills laissés dans {moved_from} ({why}) : si c'est un compte, reprenez-les à la main.")
+            why = ("a link or file, not a folder" if not stat.S_ISDIR(st.st_mode)
+                      else "a folder that a service can change, or that is not an account")
+            _say(f"[elpis] Skills left in {moved_from} ({why}): if it is an account, take them over by hand.")
             return True
         _rename_into(afd, "skills", moved_to, open_target, account, account)
     except (Refusal, OSError) as e:
         return _refused(moved_from, e if isinstance(e, Refusal) else Refusal(e.strerror or str(e)))
     finally:
         os.close(afd)
-    _say(f"[elpis] Skills de {account} repris : {moved_from} → {moved_to}.")
+    _say(f"[elpis] Skills of {account} taken over: {moved_from} → {moved_to}.")
     return True
 
 
@@ -1143,23 +1143,23 @@ OLD_SHIPPED_SKILLS = frozenset({"README.md", "_TEMPLATE.md", "apparence", "creer
 
 
 def _take_entry(sfd: int, name: str, src: str, tfd: int, dest: str) -> bool:
-    """Entry NAME of folder SFD renamed to the same name in folder TFD when the name is free there and both are on the same file system, without following a link; True when moved, False when left (traced)."""
+    """Entry NAME of directory SFD renamed to the same name in directory TFD when the name is free there and both are on the same file system, without following a link; True when moved, False when left (traced)."""
     st = _stat_entry(sfd, name)
     if not (stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode)):
-        _say(f"[elpis] {src} laissé (lien ou fichier spécial) : à reprendre à la main.")
+        _say(f"[elpis] {src} left in place (link or special file): take it over by hand.")
         return False
     if os.path.lexists(f"/proc/self/fd/{tfd}/{name}"):
-        _say(f"[elpis] {src} laissé : {dest} existe déjà (à fusionner à la main).")
+        _say(f"[elpis] {src} left in place: {dest} already exists (merge them by hand).")
         return False
     if os.fstat(tfd).st_dev != st.st_dev:
-        raise Refusal(f"autre système de fichiers que {dest} : déplacez-le à la main")
+        raise Refusal(f"other file system than {dest}: move it by hand")
     os.rename(name, name, src_dir_fd=sfd, dst_dir_fd=tfd)
-    _say(f"[elpis] Skill repris : {src} → {dest}.")
+    _say(f"[elpis] Skill taken over: {src} → {dest}.")
     return True
 
 
 def global_skills(args: list[str]) -> bool:
-    """Old repository folder skills/ (OLD): the entries of learned/ and the entries the old versions did not ship renamed into the instance library LIBRARY (learned/ kept as such) when their name is free there, without following a link; the old shipped files are left in place; True when nothing is left to report."""
+    """Old repository directory skills/ (OLD): the entries of learned/ and the entries the old versions did not ship renamed into the instance library LIBRARY (learned/ kept as such) when their name is free there, without following a link; the old shipped files are left in place; True when nothing is left to report."""
     old, library = _clean(args[0]), _clean(args[1])
     try:
         ofd = open_folder(old, strict=False)
@@ -1180,7 +1180,7 @@ def global_skills(args: list[str]) -> bool:
                 elif name != "learned":
                     ok = _take_entry(ofd, name, src, lib_fd, dest) and ok
                 elif not stat.S_ISDIR(_stat_entry(ofd, name).st_mode):
-                    _say(f"[elpis] {src} laissé (lien ou fichier, pas un dossier) : à reprendre à la main.")
+                    _say(f"[elpis] {src} left in place (a link or file, not a folder): take it over by hand.")
                     ok = False
                 else:
                     drafts_fd = os.open(name, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=ofd)
@@ -1194,7 +1194,7 @@ def global_skills(args: list[str]) -> bool:
             except (Refusal, OSError) as e:
                 ok = _refused(src, e if isinstance(e, Refusal) else Refusal(e.strerror or str(e))) and ok
         if left:
-            _say(f"[elpis] Laissés dans {old} (livrés par les versions précédentes, à retirer) : {', '.join(left)}.")
+            _say(f"[elpis] Left in {old} (shipped by earlier versions, remove them): {', '.join(left)}.")
         return ok
     except (Refusal, OSError) as e:
         return _refused(library, e if isinstance(e, Refusal) else Refusal(e.strerror or str(e)))
@@ -1213,7 +1213,7 @@ def _read_prompt(path: str) -> tuple[bytes, os.stat_result] | None:
     try:
         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
     except OSError:
-        _say(f"[elpis] {path} laissé (lien ou fichier spécial) : à reprendre à la main.")
+        _say(f"[elpis] {path} left in place (link or special file): take it over by hand.")
         return None
     finally:
         os.close(dfd)
@@ -1221,7 +1221,7 @@ def _read_prompt(path: str) -> tuple[bytes, os.stat_result] | None:
         st = os.fstat(f.fileno())
         data = f.read(50_001) if stat.S_ISREG(st.st_mode) and st.st_nlink == 1 else None
     if data is None or len(data) > 50_000:
-        _say(f"[elpis] {path} laissé (pas un fichier ordinaire à un seul lien, ou trop gros) : à reprendre à la main.")
+        _say(f"[elpis] {path} left in place (not a regular file with a single link, or too big): take it over by hand.")
         return None
     return data, st
 
@@ -1263,7 +1263,7 @@ def prompt_edits(args: list[str]) -> bool:
                         continue
                 fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=ofd)
             except FileExistsError:
-                _say(f"[elpis] {path} laissé : {overrides}/{name} existe déjà (à comparer dans la console).")
+                _say(f"[elpis] {path} left in place: {overrides}/{name} already exists (compare them in the console).")
                 ok = False
                 continue
             except (Refusal, OSError) as e:
@@ -1273,8 +1273,8 @@ def prompt_edits(args: list[str]) -> bool:
                 f.write(data)
                 os.fchown(f.fileno(), st.st_uid, st.st_gid)
                 os.fchmod(f.fileno(), 0o644)
-            hint = f" ; rétablissez le texte livré : git checkout -- {path}" if path.startswith(shipped + "/") else ""
-            _say(f"[elpis] Prompt modifié repris : {path} → {overrides}/{name} (à vérifier dans la console){hint}.")
+            hint = f"; restore the shipped text: git checkout -- {path}" if path.startswith(shipped + "/") else ""
+            _say(f"[elpis] Edited prompt taken over: {path} → {overrides}/{name} (check it in the console){hint}.")
         return ok
     finally:
         os.close(ofd)
@@ -1295,10 +1295,10 @@ def _set_aside(dfd: int, name: str, shown: str) -> bool:
         except FileNotFoundError:
             pass
         os.rename(name, moved_to, src_dir_fd=dfd, dst_dir_fd=dfd)
-        _say(f"[warn ] {shown} : lien ou entrée qui n'est pas un dossier, mis à part sous {moved_to} (à vérifier).",
+        _say(f"[warn ] {shown}: link or non-folder entry, set aside as {moved_to} (check it).",
               file=sys.stderr)
         return True
-    return _refused(shown, Refusal("aucun nom libre pour le mettre à part"))
+    return _refused(shown, Refusal("no free name to set it aside"))
 
 
 def _set_aside_in(dfd: int, name: str, shown: str, files: bool = False) -> bool:
@@ -1409,11 +1409,11 @@ def check_safe(args: list[str]) -> bool:
         except FileNotFoundError:
             return True
         if service_writable(os.fstat(dfd)) and not os.fstat(dfd).st_mode & stat.S_ISVTX:
-            return _refused(path, Refusal(f"{head} modifiable par un compte des services"))
+            return _refused(path, Refusal(f"{head} can be changed by a service account"))
         if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or service_writable(st) \
                 or (expected is not None and st.st_uid not in expected):
-            return _refused(path, Refusal("lien, fichier spécial, plusieurs liens, compte inattendu ou modifiable par "
-                                        "un compte des services"))
+            return _refused(path, Refusal("link, special file, several links, unexpected account or can be changed by a "
+                                        "service account"))
         return True
     finally:
         os.close(dfd)
@@ -1439,14 +1439,14 @@ class Filter:
     """An account's stream to root's terminal or log in one pass (nothing removed can rejoin); state kept across chunks."""
 
     def __init__(self, tui: bool = False) -> None:
-        self.tui, self.state, self.seq, self.eight_bit, self.rest = tui, "texte", bytearray(), False, b""
+        self.tui, self.state, self.seq, self.eight_bit, self.rest = tui, "text", bytearray(), False, b""
 
     def __call__(self, data: bytes, final: bool = False) -> bytes:
         d, self.rest = self.rest + data, b""
         out, i, n = bytearray(), 0, len(d)
         while i < n:
             c = d[i]
-            if self.state == "texte":
+            if self.state == "text":
                 j = safe_end(d, i)
                 if j > i:
                     out += d[i:j]
@@ -1469,15 +1469,15 @@ class Filter:
                 if c == 0x5B:
                     self.state, self.seq, self.eight_bit, i = "csi", bytearray(b"\x1b["), False, i + 1
                 elif c in b"]P_^X":
-                    self.state, i = "chaine", i + 1
+                    self.state, i = "string", i + 1
                 elif 0x20 <= c <= 0x2F:
                     self.state, self.seq, i = "inter", bytearray(b"\x1b" + bytes([c])), i + 1
                 elif 0x30 <= c <= 0x7E:
                     if self.tui and c != 0x5A:
                         out += b"\x1b" + bytes([c])
-                    self.state, i = "texte", i + 1
+                    self.state, i = "text", i + 1
                 else:
-                    self.state = "texte"
+                    self.state = "text"
             elif self.state == "inter":
                 if 0x20 <= c <= 0x2F and len(self.seq) < 8:
                     self.seq.append(c)
@@ -1487,7 +1487,7 @@ class Filter:
                         if self.tui:
                             out += self.seq + bytes([c])
                         i += 1
-                    self.state = "texte"
+                    self.state = "text"
             elif self.state == "csi":
                 if 0x20 <= c <= 0x3F and len(self.seq) < 64:
                     self.seq.append(c)
@@ -1498,34 +1498,34 @@ class Filter:
                         if not self.eight_bit and (self.tui or SGR.fullmatch(self.seq)):
                             out += self.seq
                         i += 1
-                    self.state = "texte"
-            elif self.state == "chaine":
+                    self.state = "text"
+            elif self.state == "string":
                 if c in (0x07, 0x9C):
-                    self.state, i = "texte", i + 1
+                    self.state, i = "text", i + 1
                 elif c == 0x1B:
-                    self.state, i = "chaine_esc", i + 1
+                    self.state, i = "string_esc", i + 1
                 elif c == 0x0A:
-                    self.state = "texte"
+                    self.state = "text"
                 elif c == 0xC2 and i + 1 < n and d[i + 1] == 0x9C:
-                    self.state, i = "texte", i + 2
+                    self.state, i = "text", i + 2
                 elif c == 0xC2 and i + 1 >= n and not final:
                     self.rest = d[i:]
                     break
                 else:
                     i += 1
             else:
-                self.state = "texte" if c == 0x5C else "esc"
+                self.state = "text" if c == 0x5C else "esc"
                 i += c == 0x5C
         if final:
             out += b"?" * len(self.rest)
-            self.rest, self.state = b"", "texte"
+            self.rest, self.state = b"", "text"
         return bytes(out)
 
     def _c1(self, c: int, out: bytearray) -> None:
         if c == 0x9B:
             self.state, self.seq, self.eight_bit = "csi", bytearray(b"\x1b["), True
         elif c in (0x90, 0x98, 0x9D, 0x9E, 0x9F):
-            self.state = "chaine"
+            self.state = "string"
         else:
             out += b"?"
 
@@ -1577,7 +1577,7 @@ def show_logs(args: list[str]) -> bool:
     for c in paths:
         o = _open_log(c)
         if o is None:
-            _say(f"[warn ] {c} : absent, lien ou fichier spécial : non lu.", file=sys.stderr)
+            _say(f"[warn ] {c}: missing, link or special file: not read.", file=sys.stderr)
             ok = False
             continue
         fd, st = o
@@ -1652,16 +1652,16 @@ def db_password(args: list[str]) -> bool:
         except FileNotFoundError:
             text = ""
         except OSError as e:
-            return _refused(path, Refusal(f"lien symbolique ou fichier spécial ({e.strerror})"))
+            return _refused(path, Refusal(f"symbolic link or special file ({e.strerror})"))
         else:
             with os.fdopen(fd, "rb") as f:
                 st = os.fstat(f.fileno())
                 if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_uid not in allowed:
-                    return _refused(path, Refusal("fichier spécial, plusieurs liens ou propriétaire inattendu"))
+                    return _refused(path, Refusal("special file, several links or unexpected owner"))
                 text = f.read(4096).decode("ascii", "replace").strip()
         if text:
             if not DB_PASSWORD.fullmatch(text):
-                return _refused(path, Refusal("contenu non conforme (48 chiffres hexadécimaux attendus) : retirez-le pour en générer un"))
+                return _refused(path, Refusal("invalid content (48 hexadecimal digits expected; remove it to generate a new one)"))
             print(text)
             return True
         text = secrets.token_hex(24)

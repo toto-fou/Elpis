@@ -80,7 +80,7 @@ command with `ELPIS_AUDIT_DIR` and `--key` (see the rsyslog README).
   packages its drivers need (`rsyslog-gnutls` for TLS, `rsyslog-relp` for RELP); no rule is
   reported, not counted as a problem;
 - journald persistent (`/var/log/journal`), see below;
-- the clock synchronised (`timedatectl`), counted as a problem when it is not.
+- the clock synchronized (`timedatectl`), counted as a problem when it is not.
 
 ## Retention, hold and purge
 

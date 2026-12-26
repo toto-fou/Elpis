@@ -1,0 +1,37 @@
+## SPDX-License-Identifier: MIT
+## deploy/apt-prerequisites.txt — apt packages that ./install.sh and ./elpis upgrade install (Debian 12 and 13, Ubuntu 24.04): "# group — role" opens a group, "a | b" accepts either and installs the first one the repositories offer.
+
+# base — Python and its venv, downloads, certificates, updates through git
+python3
+python3-venv
+git
+curl
+ca-certificates
+openssl
+
+# fonts — drawn pages of Office files (previews, PDF); without them, the rest installs
+fonts-dejavu-core
+fonts-liberation
+fonts-crosextra-carlito
+fonts-crosextra-caladea
+fonts-symbola
+
+# sandbox — Docker for the users' sandbox (terminal, code execution)
+docker.io | docker-ce
+## the client: docker-cli on Debian 13, inside docker.io on Debian 12 and Ubuntu 24.04
+docker-cli | docker-ce-cli | docker.io
+xz-utils
+
+# https — Caddy front end (local certificate or Let's Encrypt)
+caddy
+
+# postgresql-local — PostgreSQL server on this machine (--db postgres-local)
+postgresql
+
+# remote-backup — sending backups by scp or rsync over SSH
+openssh-client
+rsync
+
+# host-build — compiling node-pty when the tool host is built from the sources (no offline package)
+build-essential
+python3

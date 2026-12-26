@@ -33,7 +33,7 @@ core log. The value holds 16,384 characters at most.
   two saves at the same time never lose a server or leave a secret behind. A list that names the
   same server id twice is refused (400). The Test button joins the stored secret only to a test of
   the same type and address (or command).
-- **Connection.** The secret is read and decrypted for each turn, routine run and sub-agent, at
+- **Connection.** The secret is read and decrypted for each turn, routine run and subagent, at
   most once per turn, never cached longer: a rotation applies to the next turn. Its policy applies:
   created with `routines` and `subagents` allowed, either can be turned off in Settings › Secrets.
   A server whose secret cannot be read (another key, removed from the vault, key unavailable,

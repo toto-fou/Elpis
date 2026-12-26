@@ -1,25 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Formulaires par pages dans le terminal — bibliothèque standard seule.
-
-Sert l'assistant d'installation (``deploy/wizard.py``), qui tourne AVANT la
-création du venv : aucune dépendance. Rendu dans l'écran alternatif du
-terminal, lu et écrit sur ``/dev/tty`` (``install.sh`` journalise sa sortie
-standard : les écrans de l'assistant n'y passent pas).
-
-Modèle :
-
-* un ``Wizard`` = des ``Page`` (un onglet chacune) et un état ``dict`` ;
-* une page = des champs : ``Radio`` (un choix), ``Checks`` (cases),
-  ``Toggle`` (une case), ``Text`` (saisie, masquée ou non), ``Note``
-  (texte calculé), ``Buttons`` (actions) ;
-* chaque champ, chaque option et chaque page peut être masqué ou désactivé
-  en fonction de l'état : une réponse d'une page désactive les saisies qui
-  n'ont plus de sens ailleurs, et une valeur devenue impossible est remplacée
-  par la première possible (``normalize``).
-
-Clavier : ↑ ↓ entre les lignes, Espace coche ou choisit, Entrée valide et
-avance, Tab / Maj+Tab (et ← → hors saisie) changent de page, Échap quitte.
-"""
+"""deploy/tui.py — paged forms in the terminal for deploy/wizard.py, standard library only (it runs before the venv exists)."""
 from __future__ import annotations
 
 import os
@@ -46,11 +26,11 @@ def _never(_st: State) -> Optional[str]:
 
 
 class TuiUnavailable(RuntimeError):
-    """Pas de terminal utilisable (pas de /dev/tty, TERM=dumb…)."""
+    """No usable terminal (no /dev/tty, TERM=dumb...)."""
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Champs
+#  Fields
 # ─────────────────────────────────────────────────────────────────────────────
 
 @dataclass
@@ -58,7 +38,7 @@ class Opt:
     value: Any
     label: str
     desc: str = ""
-    disabled: Reason = _never          # rend la raison quand l'option est indisponible
+    disabled: Reason = _never          # returns the reason when the option is unavailable
 
 
 @dataclass
@@ -144,7 +124,7 @@ class Text(Field):
         return [] if self.disabled(st) else [0]
 
     def hint_text(self, st: State) -> str:
-        """Texte indicatif du champ vide, fixe ou calculé selon l'état."""
+        """Hint shown in the empty field, fixed or computed from the state."""
         return self.placeholder(st) if callable(self.placeholder) else self.placeholder
 
     def error(self, st: State) -> Optional[str]:
@@ -152,7 +132,7 @@ class Text(Field):
             return None
         v = str(st.get(self.key) or "")
         if not v.strip():
-            return "réponse requise" if self.required else None
+            return "Required" if self.required else None
         return self.validate(v, st) if self.validate else None
 
 
@@ -173,7 +153,7 @@ class Buttons(Field):
 @dataclass
 class Page:
     key: str
-    tab: str                       # libellé d'onglet, 1 ou 2 mots
+    tab: str                       # tab label, 1 or 2 words
     heading: str
     fields: List[Field] = dc_field(default_factory=list)
     visible: Pred = _always
@@ -184,7 +164,7 @@ class Page:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Rendu
+#  Rendering
 # ─────────────────────────────────────────────────────────────────────────────
 
 _SGR = {"b": "1", "d": "2", "r": "7", "u": "4", "a": "36", "g": "32", "e": "31", "w": "33"}
@@ -206,7 +186,7 @@ Seg = Tuple[str, str]
 
 
 def render_line(segs: Sequence[Seg], width: int, color: bool = True) -> str:
-    """Segments (texte, style) → ligne ANSI tronquée à ``width`` colonnes."""
+    """Segments (text, style) → ANSI line cut to ``width`` columns."""
     out, used = [], 0
     for text, style in segs:
         if used >= width:
@@ -236,7 +216,7 @@ class Glyphs:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Clavier
+#  Keyboard
 # ─────────────────────────────────────────────────────────────────────────────
 
 _CSI = {"A": "up", "B": "down", "C": "right", "D": "left", "H": "home", "F": "end",
@@ -248,8 +228,7 @@ _CTRL = {b"\r": "enter", b"\n": "enter", b"\t": "tab", b"\x7f": "backspace",
 
 
 def parse_keys(data: bytes) -> List[str]:
-    """Octets lus au clavier → touches. Les caractères imprimables sont rendus
-    tels quels (UTF-8 décodé), les autres par leur nom."""
+    """Bytes read from the keyboard → keys: printable characters as they are (UTF-8 decoded), others by name."""
     keys, i = [], 0
     while i < len(data):
         b = data[i:i + 1]
@@ -264,17 +243,17 @@ def parse_keys(data: bytes) -> List[str]:
                 while j < len(data) and not (0x40 <= data[j] <= 0x7E):
                     j += 1
                 body = data[i + 2:j + 1].decode("ascii", "replace")
-                if body.startswith("200~") or body.startswith("201~"):   # collage encadré
+                if body.startswith("200~") or body.startswith("201~"):   # bracketed paste
                     i = j + 1
                     continue
                 params, final = body[:-1], body[-1:]
                 name = _CSI.get(final if final != "~" else params.split(";")[0] + "~")
-                if final in "ABCDHF" and ";" in params:                     # modificateurs
+                if final in "ABCDHF" and ";" in params:                     # modifiers
                     name = _CSI.get(final)
                 keys.append(name or "unknown")
                 i = j + 1
                 continue
-            i += 2                                               # Alt+touche : ignorée
+            i += 2                                               # Alt+key: ignored
             continue
         if b in _CTRL:
             keys.append(_CTRL[b])
@@ -291,22 +270,22 @@ def parse_keys(data: bytes) -> List[str]:
 
 
 class Terminal:
-    """/dev/tty en mode caractère, écran alternatif, curseur masqué."""
+    """/dev/tty in character mode, alternate screen, cursor hidden."""
 
     def __init__(self):
         if os.environ.get("TERM", "") in ("", "dumb"):
-            raise TuiUnavailable("TERM absent ou « dumb »")
+            raise TuiUnavailable('TERM is unset or "dumb"')
         try:
             self.fd = os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY)
         except OSError as exc:
-            raise TuiUnavailable(f"/dev/tty : {exc}") from exc
+            raise TuiUnavailable(f"/dev/tty: {exc}") from exc
         import termios
         self._termios = termios
         try:
             self._saved = termios.tcgetattr(self.fd)
         except termios.error as exc:
             os.close(self.fd)
-            raise TuiUnavailable(f"pas un terminal : {exc}") from exc
+            raise TuiUnavailable(f"not a terminal: {exc}") from exc
         self.resized = True
         enc = (os.environ.get("LC_ALL") or os.environ.get("LC_CTYPE") or os.environ.get("LANG") or "")
         self.unicode = "utf" in enc.lower().replace("-", "") or not enc
@@ -352,7 +331,7 @@ class Terminal:
         if not r:
             return []
         data = os.read(self.fd, 1024)
-        # Échap seule ou début de séquence : on attend la suite un instant.
+        # Lone Esc or start of a sequence: wait a moment for the rest.
         while data.endswith(b"\x1b") or re.search(rb"\x1b[\[O][0-9;]*$", data):
             if not select.select([self.fd], [], [], 0.04)[0]:
                 break
@@ -361,11 +340,11 @@ class Terminal:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Assistant
+#  Wizard
 # ─────────────────────────────────────────────────────────────────────────────
 
 class Wizard:
-    """Pages en onglets ; ``run()`` rend l'état validé, ou None si abandon."""
+    """Pages as tabs; ``run()`` returns the confirmed state, or None when abandoned."""
 
     def __init__(self, title: str, pages: List[Page], state: State, *,
                  context: str = "", start: Optional[str] = None, banner: str = "",
@@ -379,29 +358,30 @@ class Wizard:
             for i, p in enumerate(pages):
                 if p.key == start:
                     self.page_i = i
-        self.focus = 0                        # indice dans slots() de la page
-        self.cursor: Dict[str, int] = {}      # position du curseur de chaque Text
+        self.focus = 0                        # index in the page's slots()
+        self.cursor: Dict[str, int] = {}      # cursor position of each Text
         self.visited: set = {pages[self.page_i].key}
         self.errors: Dict[str, str] = {}
         self.message = banner
         self.message_style = "w" if banner else ""
         self.confirm_quit = False
-        self.pending_finish: Optional[str] = None   # « Installer » pendant une sonde
+        self.pending_finish: Optional[str] = None   # "Install" pressed during a check
         self.tasks: Dict[str, threading.Thread] = {}
         self.g = Glyphs(True)
         self.color = True
         self.normalize()
+        self._focus_chosen()
 
-    # ── état ────────────────────────────────────────────────────────────────
+    # ── state ───────────────────────────────────────────────────────────────
     def normalize(self) -> None:
-        for _ in range(3):                    # dépendances en chaîne
+        for _ in range(3):                    # chained dependencies
             for p in self.pages:
                 for f in p.fields:
                     if f.visible(self.st):
                         f.normalize(self.st)
 
     def run_async(self, key: str, fn: Callable[[], None]) -> None:
-        """Tâche de fond (sonde réseau…) ; l'écran se redessine pendant."""
+        """Background task (network check...); the screen keeps redrawing meanwhile."""
         if key in self.tasks and self.tasks[key].is_alive():
             return
         th = threading.Thread(target=fn, daemon=True)
@@ -445,12 +425,13 @@ class Wizard:
             errs = self.page_errors(self.page)
             if errs:
                 self.errors.update(errs)
-                self.message, self.message_style = "Corrigez les champs signalés.", "e"
+                self.message, self.message_style = "Fix the highlighted fields.", "e"
                 self.focus_field(next(iter(errs)))
                 return False
         self.page_i = i
         self.visited.add(self.pages[i].key)
         self.focus = 0
+        self._focus_chosen()
         return True
 
     def next_page(self) -> None:
@@ -472,7 +453,7 @@ class Wizard:
                 return
 
     def advance(self) -> None:
-        """Entrée : champ suivant, ou page suivante après le dernier."""
+        """Enter: next field, or next page after the last one."""
         cur = self.current()
         s = self.slots()
         if cur is None:
@@ -485,14 +466,14 @@ class Wizard:
                 return
         self.next_page()
 
-    # ── touches ─────────────────────────────────────────────────────────────
+    # ── keys ────────────────────────────────────────────────────────────────
     def handle(self, key: str) -> Optional[str]:
-        """Rend "finish" ou "cancel" quand l'assistant doit se terminer."""
+        """Returns "finish" or "cancel" when the wizard must end."""
         self.pending_finish = None
         if self.confirm_quit:
             self.confirm_quit = False
             self.message = ""
-            if key in ("o", "O", "y", "Y"):
+            if key in ("y", "Y"):
                 return "cancel"
             return None
         if key != "unknown" and self.message_style != "w":
@@ -505,7 +486,7 @@ class Wizard:
                 return None
         if key == "esc":
             self.confirm_quit = True
-            self.message, self.message_style = "Quitter sans rien enregistrer ? o/N", "w"
+            self.message, self.message_style = "Quit without saving? y/N", "w"
             return None
         if key == "tab" or (key == "right" and not isinstance(f, Text)):
             self.next_page()
@@ -563,14 +544,20 @@ class Wizard:
                 val = f.options[idx].value
                 if val in self.cancel_values:
                     self.confirm_quit = True
-                    self.message, self.message_style = "Quitter sans rien enregistrer ? o/N", "w"
+                    self.message, self.message_style = "Quit without saving? y/N", "w"
                     return None
                 if val in self.finish_values:
                     return self.try_finish(val)
         return None
 
+    def _focus_chosen(self) -> None:
+        """A page whose first field is a radio opens on its chosen option, so Enter keeps the choice."""
+        s = self.slots()
+        if s and isinstance(s[0][0], Radio):
+            self._focus_value(s[0][0])
+
     def _focus_value(self, f: Radio) -> None:
-        """Place le focus sur l'option retenue du groupe (pour ``advance``)."""
+        """Puts the focus on the group's chosen option (for ``advance``)."""
         opts = f.opts(self.st)
         for n, (g, i) in enumerate(self.slots()):
             if g is f and opts[i].value == self.st.get(f.key):
@@ -578,7 +565,7 @@ class Wizard:
                 return
 
     def _text_key(self, f: Text, key: str) -> bool:
-        """Édition d'un champ texte ; False si la touche n'est pas pour lui."""
+        """Edits a text field; False if the key is not for it."""
         v = str(self.st.get(f.key) or "")
         pos = min(self.cursor.get(f.key, len(v)), len(v))
         if key == "enter":
@@ -634,22 +621,22 @@ class Wizard:
                 self.visited.add(p.key)
                 self.focus = 0
                 self.focus_field(next(iter(errs)))
-                self.message = f"Page « {p.tab} » : {next(iter(errs.values()))}"
+                self.message = f'Page "{p.tab}": {next(iter(errs.values()))}'
                 self.message_style = "e"
                 return None
         if self.busy():
-            # Validé dès la fin de la sonde, sans nouvel appui.
+            # Confirmed as soon as the check ends, without another key press.
             self.pending_finish = val
-            self.message, self.message_style = "Sonde en cours : validation dès qu'elle se termine…", "w"
+            self.message, self.message_style = "Check in progress: finishing as soon as it ends…", "w"
             return None
         self.st[self.finish_key] = val
         return "finish"
 
-    # ── rendu ───────────────────────────────────────────────────────────────
+    # ── rendering ───────────────────────────────────────────────────────────
     def frame(self, width: int, height: int) -> List[str]:
         g, color = self.g, self.color
         if width < 50 or height < 14:
-            return [render_line([("Agrandissez le terminal (50×14 au moins).", "w")], width, color)]
+            return [render_line([("Enlarge the terminal (at least 50×14).", "w")], width, color)]
         head = [render_line([(" " + self.title, "b"),
                              (" " * max(1, width - len(self.title) - len(self.context) - 3), ""),
                              (self.context + " ", "d")], width, color),
@@ -684,7 +671,7 @@ class Wizard:
             mark = g.done if ok and i != self.page_i else g.todo
             parts.append((i, f" {mark} {p.tab} "))
         total = sum(len(t) for _, t in parts) + 6
-        if total > width:                      # fenêtre autour de la page courante
+        if total > width:                      # window around the current page
             cur = [n for n, (i, _) in enumerate(parts) if i == self.page_i][0]
             lo, hi = cur, cur + 1
             while True:
@@ -740,7 +727,7 @@ class Wizard:
             if isinstance(f, (Radio, Checks, Buttons)):
                 opts = f.opts(st) if isinstance(f, Radio) else list(f.options)
                 chosen = set(st.get(f.key) or ()) if isinstance(f, Checks) else {st.get(f.key)}
-                col = min(34, max((len(o.label) for o in opts), default=0) + 2)   # descriptions alignées
+                col = min(34, max((len(o.label) for o in opts), default=0) + 2)   # aligned descriptions
                 for i, o in enumerate(opts):
                     focused = cur is not None and cur[0] is f and cur[1] == i
                     o_reason = o.disabled(st) if not reason else reason
@@ -798,24 +785,24 @@ class Wizard:
                 add(segs, focused)
             lines.append("")
         if self.busy():
-            add([("   " + g.spin[int(time.time() * 10) % len(g.spin)] + " sonde en cours…", "a")])
+            add([("   " + g.spin[int(time.time() * 10) % len(g.spin)] + " checking…", "a")])
         return lines, focus_line
 
     def _hints(self) -> str:
         cur = self.current()
         f = cur[0] if cur else None
-        base = "Tab pages · Échap quitter"
+        base = "Tab pages · Esc quit"
         if isinstance(f, Text):
-            return "Saisie · Entrée valider · ↑↓ champs · " + base
+            return "Type · Enter confirm · ↑↓ fields · " + base
         if isinstance(f, Radio):
-            return "↑↓ choisir · Entrée valider · 1-9 direct · " + base
+            return "↑↓ choose · Enter confirm · 1-9 jump · " + base
         if isinstance(f, (Checks, Toggle)):
-            return "↑↓ naviguer · Espace cocher · Entrée suivant · " + base
+            return "↑↓ move · Space toggle · Enter next · " + base
         if isinstance(f, Buttons):
-            return "Entrée confirmer · ↑↓ naviguer · " + base
-        return "Entrée suivant · " + base
+            return "Enter confirm · ↑↓ move · " + base
+        return "Enter next · " + base
 
-    # ── boucle ──────────────────────────────────────────────────────────────
+    # ── loop ────────────────────────────────────────────────────────────────
     def run(self, terminal: Optional[Terminal] = None) -> Optional[State]:
         term = terminal or Terminal()
         self.g = Glyphs(term.unicode)
@@ -847,11 +834,11 @@ class Wizard:
 
 def ask_choice(title: str, question: str, options: Sequence[Tuple[str, str, str]],
                default: Optional[str] = None) -> Optional[str]:
-    """Une seule question à choix (prompt ponctuel d'install.sh)."""
+    """A single multiple-choice question (one-off prompt of install.sh)."""
     st: State = {"choice": default or options[0][0]}
-    page = Page("q", "Choix", question, [
+    page = Page("q", "Choice", question, [
         Radio("choice", "", options=[Opt(v, lab, desc) for v, lab, desc in options]),
-        Buttons("_go", "", options=[Opt("ok", "Valider")]),
+        Buttons("_go", "", options=[Opt("ok", "Confirm")]),
     ])
     wiz = Wizard(title, [page], st)
     res = wiz.run()

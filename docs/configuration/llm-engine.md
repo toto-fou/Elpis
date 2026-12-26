@@ -120,43 +120,36 @@ python -m sglang.launch_server --model-path Qwen/Qwen3-8B --host 0.0.0.0 --port 
   `/metrics`, `/version` stay open); SGLang's protects everything except
   `/health`, `/ready` and `/metrics`. Keep these servers on a closed network.
 
-The installer (`./install.sh`, `./elpis configure`) offers these four types,
-with the default key and port of each; its final note and `./elpis doctor`
-recall these flags for vLLM and SGLang. `./elpis doctor` also probes
-`GET /v1/models` with the key ("key rejected" on a 401) and, if `main` is running,
-shows the core's last probe (`[moteur]` lines of its log, since the last
-startup).
+The installer (`./install.sh`, `./elpis configure`) offers these four types, with the default key and port of
+each; its final note and `./elpis doctor` recall these flags for vLLM and SGLang. `./elpis doctor` also probes
+`GET /v1/models` with the key ("key rejected" on a 401) and, if `main` is running, shows the core's last probe
+(`[engine]` lines of its log, since the last startup).
 
-**Probe.** At startup, the `main` process probes the declared engine and writes a
-summary line (`[moteur] vLLM 0.31.0 sur http://…, modèle …, contexte …
-jetons, métriques oui, tokenisation exacte oui, concurrence gérée par le
-moteur`), then each missing option with the exact flag to add. Admin console ›
-Inference › Capabilities shows the same report; "Test" redoes it, with a
-one-token response to check vLLM's cached-token details. During
-chat, thinking received in tags, tool calls received as text, an empty
-response after thinking when tools were offered, or a vLLM response with no `prompt_tokens_details` add the
-matching advice (log and console), once per engine. Testing a
-`llamacpp`, `vllm` or `sglang` connector shows the same report.
+**Probe.** At startup, the `main` process probes the declared engine and writes a summary line
+(`[engine] vLLM 0.31.0 at http://…, model …, context … tokens, metrics yes, exact tokenization yes, concurrency managed by the engine`),
+then each missing option with the exact flag to add. Admin console › Inference › Capabilities shows the same
+report; "Test" redoes it, with a one-token response to check vLLM's cached-token details. During chat,
+thinking received in tags, tool calls received as text, an empty response after thinking when tools were
+offered, or a vLLM response with no `prompt_tokens_details` add the matching advice (log and console), once
+per engine. Testing a `llamacpp`, `vllm` or `sglang` connector shows the same report.
 
 **Connectors.** The `vllm` and `sglang` types (presets "vLLM (local)" and
 "SGLang (local)") use the same profile as the default engine; their
 address is the server base followed by `/v1`.
 
-**Connector keys.** The API key of a connector, personal (Settings › AI models) or shared
-(Admin console › Connections, `./elpis configure`), is kept in the
-[secrets vault](environment-variables.md#secrets-vault): a secret of kind `llm` named `llm-<provider>-<id>`, owned by
-the account or, for a shared connector, by the instance, scoped to its connector. The form keeps
-its key field, write-only: an empty field leaves the key as it is, and deleting the connector
-deletes its secret. The key can also be rotated or deleted from the secrets lists. It is read
-from the vault each time a conversation, a routine or a test resolves the connector, so a
-rotation applies to the next turn. A connector whose key cannot be used shows "clé à ressaisir"
-in the console (`has_key: false` and `key_error` in the API: vault key unavailable,
-undecryptable, deleted from the vault, or an old key that could not be moved); using it fails
-with "Le serveur sélectionné est illisible (clé)." instead of calling the provider without a key.
-Each key counts toward the vault limits (200 secrets per account; the instance's 200 are shared
-by the shared connectors, the image engine key and the console's instance secrets). The
-`subagents`, `routines` and `tls` policy of these secrets is not used: a connector's key goes to
-its provider whoever calls it, with the connector's TLS settings.
+**Connector keys.** The API key of a connector, personal (Settings › AI models) or shared (Admin console ›
+Connections, `./elpis configure`), is kept in the [secrets vault](environment-variables.md#secrets-vault): a
+secret of kind `llm` named `llm-<provider>-<id>`, owned by the account or, for a shared connector, by the
+instance, scoped to its connector. The form keeps its key field, write-only: an empty field leaves the key as
+it is, and deleting the connector deletes its secret. The key can also be rotated or deleted from the secrets
+lists. It is read from the vault each time a conversation, a routine or a test resolves the connector, so a
+rotation applies to the next turn. A connector whose key cannot be used shows "key to re-enter" in the console
+(`has_key: false` and `key_error` in the API: vault key unavailable, undecryptable, deleted from the vault, or
+an old key that could not be moved); using it fails with "The selected server cannot be read (key)." instead
+of calling the provider without a key. Each key counts toward the vault limits (200 secrets per account; the
+instance's 200 are shared by the shared connectors, the image engine key and the console's instance secrets).
+The `subagents`, `routines` and `tls` policy of these secrets is not used: a connector's key goes to its
+provider whoever calls it, with the connector's TLS settings.
 
 # Cloud providers for accounts (`llm.allowed_provider_types`)
 

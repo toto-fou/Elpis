@@ -1,75 +1,66 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # ─────────────────────────────────────────────────────────────────────
-#  build_offline.sh — Build de elpis/sandbox:1.8.1 (base 1.7.1 de ce dossier,
-#  puis la couche du navigateur de deploy/docker/sandbox-browser/)
+#  build_offline.sh — Builds elpis/sandbox:1.8.1 (the 1.7.1 base of this
+#  folder, then the browser layer of deploy/docker/sandbox-browser/)
 #
-#  Deux modes :
-#    • EN LIGNE (défaut, utilisé par ./install.sh) : télécharge les binaires
-#      vendorisés, puis `docker build` avec pip sur PyPI. L'image finit dans
-#      le daemon local, aucune archive n'est produite.
-#    • ARCHIVE (--archive) : pré-compile les wheels (build_assets/), build
-#      sans PyPI, puis exporte un .tar.gz à charger sur une machine sans
-#      réseau (load_image.sh, ou l'app au premier usage).
+#  Two modes:
+#    • ONLINE (default, used by ./install.sh): downloads the vendored
+#      binaries, then `docker build` with pip on PyPI. The image ends up
+#      in the local daemon, no archive is produced.
+#    • ARCHIVE (--archive): precompiles the wheels (build_assets/), builds
+#      without PyPI, then exports a .tar.gz to load on a machine without
+#      network (load_image.sh, or the app on first use).
 #
 #  Usage
 #  -----
-#    ./build_offline.sh                En ligne : image construite dans le
-#                                      daemon local.
-#    ./build_offline.sh --archive      Mode archive → produit le .tar.gz.
+#    ./build_offline.sh                Online: image built in the
+#                                      local daemon.
+#    ./build_offline.sh --archive      Archive mode → produces the .tar.gz.
 #    ./build_offline.sh --archive --load
-#                                      Archive + `docker load` immédiat.
-#    ./build_offline.sh --load-only    Skip le build, charge uniquement le
-#                                      .tar.gz existant.
-#    ./build_offline.sh --print-image  Affiche le tag de l'image et sort.
-#    ./build_offline.sh --print-sources  Liste nom|licence|version|URL source des
-#                                      binaires GPL de l'image et sort.
-#    ./build_offline.sh --help   (-h)  Affiche cette aide.
-#
-#  Correctif vs version précédente
-#  -------------------------------
-#  L'étape "pip wheel" tournait dans `bash -c "... | tail"`, ce qui
-#  masquait le code de sortie de pip (le pipe renvoyait celui de `tail`).
-#  Un échec de compilation des wheels passait donc inaperçu et le build
-#  continuait avec un dossier wheels vide → "No matching distribution".
-#  Désormais : sortie complète affichée, et garde-fou explicite si les
-#  wheels ne sont pas produites.
+#                                      Archive + immediate `docker load`.
+#    ./build_offline.sh --load-only    Skips the build, loads only the
+#                                      existing .tar.gz.
+#    ./build_offline.sh --print-image  Prints the image tag and exits.
+#    ./build_offline.sh --print-sources  Lists name|license|version|source URL of
+#                                      the image's GPL binaries and exits.
+#    ./build_offline.sh --help   (-h)  Prints this help.
 # ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 IMAGE="elpis/sandbox:1.8.1"
-# Base construite par le Dockerfile de ce dossier ; la couche du navigateur (../sandbox-browser) en dérive.
+# Base built by the Dockerfile of this folder; the browser layer (../sandbox-browser) derives from it.
 BASE_IMAGE="elpis/sandbox:1.7.1"
 ARCHIVE="elpis-sandbox-1.8.1.tar.gz"
-# Version mikefarah de yq (Go binary, ~5 MB). Bumper si une CVE sort.
+# mikefarah's yq version (Go binary, ~5 MB). Bump when a CVE is published.
 YQ_VERSION="v4.44.3"
-# Binaires DX / DB vendorisés en 1.5.0 (Go/Rust statiques). Bumper au besoin.
+# Vendored DX / DB binaries (static Go/Rust). Bump as needed.
 GH_VERSION="2.62.0"           # GitHub CLI — asset gh_${V}_linux_amd64.tar.gz
-SHFMT_VERSION="v3.10.0"       # formateur shell (binaire brut)
-HADOLINT_VERSION="v2.12.0"    # linter Dockerfile (binaire brut)
-DUCKDB_VERSION="v1.1.3"       # base analytique embarquée — CLI (zip)
-DELTA_VERSION="0.18.2"        # pager de diff git (tar.gz)
-# Reverse-eng : radare2 ET upx ont été RETIRÉS de Debian bookworm (main) →
-# plus d'`apt install`. On les vendorise comme gh/delta (build machine a le net).
-UPX_VERSION="4.2.4"           # packer/unpacker ELF/PE — binaire statique
-RADARE2_VERSION="5.9.8"       # framework de reverse — .deb self-contained (Depends: libc6)
-# Version de geckodriver. DOIT suivre la série Firefox ESR embarquée :
-# 0.37.0 est le driver apparié pour Firefox 140.* (0.36.0 déclenchait le
-# warning de compat SeleniumLibrary "geckodriver 0.37.0 is recommended").
+SHFMT_VERSION="v3.10.0"       # shell formatter (raw binary)
+HADOLINT_VERSION="v2.12.0"    # Dockerfile linter (raw binary)
+DUCKDB_VERSION="v1.1.3"       # embedded analytical database — CLI (zip)
+DELTA_VERSION="0.18.2"        # git diff pager (tar.gz)
+# Reverse engineering: radare2 AND upx were REMOVED from Debian bookworm (main),
+# so no `apt install`. They are vendored like gh/delta (the build machine has internet).
+UPX_VERSION="4.2.4"           # ELF/PE packer/unpacker — static binary
+RADARE2_VERSION="5.9.8"       # reverse engineering framework — self-contained .deb (Depends: libc6)
+# geckodriver version. MUST follow the bundled Firefox ESR series:
+# 0.37.0 is the matching driver for Firefox 140.* (0.36.0 triggered the
+# SeleniumLibrary compatibility warning "geckodriver 0.37.0 is recommended").
 GECKODRIVER_VERSION="v0.37.0"
-# Nombre minimum de wheels attendu (revu à la hausse en 1.5.0 : ajout des
-# bundles DB-analyse — sqlglot/sqlfluff/sqlparse/alembic/pyodbc/pymssql/duckdb,
-# analyse binaire — pefile/dnfile/capstone/pyelftools/oletools/yara-python/
-# python-registry, et data/dev — matplotlib/scipy/pre-commit).
+# Minimum number of wheels expected (database analysis bundles: sqlglot/
+# sqlfluff/sqlparse/alembic/pyodbc/pymssql/duckdb; binary analysis: pefile/
+# dnfile/capstone/pyelftools/oletools/yara-python/python-registry; data/dev:
+# matplotlib/scipy/pre-commit).
 MIN_WHEELS=100
 
 cd "$(dirname "$0")"
 
-# Binaires sous GPL / LGPL de l'image : nom|licence|version|archive source exacte (lue par make_release.sh).
+# GPL / LGPL binaries of the image: name|license|version|exact source archive (read by make_release.sh).
 print_sources() {
     echo "hadolint|GPL-3.0-only|${HADOLINT_VERSION}|https://github.com/hadolint/hadolint/archive/refs/tags/${HADOLINT_VERSION}.tar.gz"
-    echo "upx|GPL-2.0-or-later (exception UPX)|${UPX_VERSION}|https://github.com/upx/upx/releases/download/v${UPX_VERSION}/upx-${UPX_VERSION}-src.tar.xz"
-    echo "radare2|LGPL-3.0-only (certains modules GPL)|${RADARE2_VERSION}|https://github.com/radareorg/radare2/archive/refs/tags/${RADARE2_VERSION}.tar.gz"
+    echo "upx|GPL-2.0-or-later (UPX exception)|${UPX_VERSION}|https://github.com/upx/upx/releases/download/v${UPX_VERSION}/upx-${UPX_VERSION}-src.tar.xz"
+    echo "radare2|LGPL-3.0-only (some GPL modules)|${RADARE2_VERSION}|https://github.com/radareorg/radare2/archive/refs/tags/${RADARE2_VERSION}.tar.gz"
 }
 
 # ─── CLI parsing ─────────────────────────────────────────────────────
@@ -78,7 +69,7 @@ DO_LOAD=0
 DO_ARCHIVE=0
 
 usage() {
-    sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -98,37 +89,37 @@ while [[ $# -gt 0 ]]; do
         --load-only)
             DO_BUILD=0; DO_LOAD=1; shift ;;
         *)
-            echo "✗ option inconnue : $1" >&2
-            echo "  Voir : $0 --help" >&2
+            echo "✗ unknown option: $1" >&2
+            echo "  See: $0 --help" >&2
             exit 2 ;;
     esac
 done
 
-# Helper utilisé par --load et --load-only.
+# Helper used by --load and --load-only.
 load_archive() {
     if [[ ! -f "$ARCHIVE" ]]; then
-        echo "✗ Archive $ARCHIVE introuvable — impossible de charger." >&2
-        echo "  Construis-la d'abord : $0 (sans --load-only)." >&2
+        echo "✗ Archive $ARCHIVE not found: cannot load." >&2
+        echo "  Build it first: $0 (without --load-only)." >&2
         exit 1
     fi
     if ! command -v docker >/dev/null 2>&1; then
-        echo "✗ docker absent du PATH — installe docker pour pouvoir loader." >&2
+        echo "✗ docker is not in PATH: install docker to load the image." >&2
         exit 1
     fi
-    echo "═══ Load de l'image dans le daemon local ═══"
-    echo "    Source : $ARCHIVE ($(du -h "$ARCHIVE" | cut -f1))"
-    # `docker load` remplace toute image ayant le même tag.
+    echo "═══ Loading the image into the local daemon ═══"
+    echo "    Source: $ARCHIVE ($(du -h "$ARCHIVE" | cut -f1))"
+    # `docker load` replaces any image with the same tag.
     docker load -i "$ARCHIVE"
-    # Confirmation : on s'attend à voir IMAGE dans le `docker images`.
+    # Confirmation: IMAGE is expected in `docker images`.
     if docker image inspect "$IMAGE" >/dev/null 2>&1; then
-        echo "    ✓ $IMAGE est désormais l'image active sur ce daemon."
+        echo "    ✓ $IMAGE is now the active image on this daemon."
     else
-        echo "✗ ÉCHEC : $IMAGE n'apparaît pas après load." >&2
+        echo "✗ FAILED: $IMAGE does not appear after the load." >&2
         exit 1
     fi
 }
 
-# ─── Court-circuit pour --load-only ──────────────────────────────────
+# ─── Short circuit for --load-only ───────────────────────────────────
 if [[ "$DO_BUILD" -eq 0 ]]; then
     load_archive
     exit 0
@@ -161,8 +152,8 @@ if [[ ! -f build_assets/yq/yq-linux64 ]]; then
 fi
 echo "    ✓ $(du -h build_assets/yq/yq-linux64 | cut -f1)"
 
-# ─── 2c. Binaires DX / DB vendorisés (gh, shfmt, hadolint, duckdb, delta) ─
-echo "═══ 2c. Binaires DX / DB (gh $GH_VERSION · shfmt $SHFMT_VERSION · hadolint $HADOLINT_VERSION · duckdb $DUCKDB_VERSION · delta $DELTA_VERSION) ═══"
+# ─── 2c. Vendored DX / DB binaries (gh, shfmt, hadolint, duckdb, delta) ─
+echo "═══ 2c. DX / DB binaries (gh $GH_VERSION · shfmt $SHFMT_VERSION · hadolint $HADOLINT_VERSION · duckdb $DUCKDB_VERSION · delta $DELTA_VERSION) ═══"
 
 if [[ ! -f build_assets/gh/gh.tar.gz ]]; then
     curl -fL --retry 3 -o build_assets/gh/gh.tar.gz \
@@ -186,9 +177,9 @@ if [[ ! -f build_assets/delta/delta.tar.gz ]]; then
 fi
 echo "    ✓ gh $(du -h build_assets/gh/gh.tar.gz | cut -f1) · duckdb $(du -h build_assets/duckdb/duckdb_cli.zip | cut -f1) · delta $(du -h build_assets/delta/delta.tar.gz | cut -f1)"
 
-# ─── 2d. Reverse-eng vendorisé (radare2, upx — retirés de bookworm/main) ──
-echo "═══ 2d. Reverse-eng (radare2 $RADARE2_VERSION · upx $UPX_VERSION) ═══"
-# upx : archive tar.xz upstream = 1 binaire statique. On extrait juste ce binaire.
+# ─── 2d. Vendored reverse engineering tools (radare2, upx — removed from bookworm/main) ──
+echo "═══ 2d. Reverse engineering (radare2 $RADARE2_VERSION · upx $UPX_VERSION) ═══"
+# upx: the upstream tar.xz archive holds one static binary; only that binary is extracted.
 if [[ ! -f build_assets/upx/upx ]]; then
     curl -fL --retry 3 -o /tmp/upx.tar.xz \
         "https://github.com/upx/upx/releases/download/v${UPX_VERSION}/upx-${UPX_VERSION}-amd64_linux.tar.xz"
@@ -197,7 +188,7 @@ if [[ ! -f build_assets/upx/upx ]]; then
     chmod +x build_assets/upx/upx
     rm -rf /tmp/upx.tar.xz "/tmp/upx-${UPX_VERSION}-amd64_linux"
 fi
-# radare2 : .deb officiel self-contained (Depends: libc6 seul) → dpkg -i au build.
+# radare2: official self-contained .deb (Depends: libc6 only) → dpkg -i at build time.
 if [[ ! -f build_assets/radare2/radare2.deb ]]; then
     curl -fL --retry 3 -o build_assets/radare2/radare2.deb \
         "https://github.com/radareorg/radare2/releases/download/${RADARE2_VERSION}/radare2_${RADARE2_VERSION}_amd64.deb"
@@ -205,51 +196,50 @@ fi
 echo "    ✓ upx $(du -h build_assets/upx/upx | cut -f1) · radare2 $(du -h build_assets/radare2/radare2.deb | cut -f1)"
 
 # ─── 3. Wheels Python ────────────────────────────────────────────────
-echo "═══ 3. Wheels Python ═══"
+echo "═══ 3. Python wheels ═══"
 
-# On repart d'un dossier wheels PROPRE. Sinon des wheels périmées d'un
-# build précédent peuvent masquer un nouveau build cassé.
+# Start from a CLEAN wheels folder: stale wheels from a previous build could hide a new broken build.
 rm -rf build_assets/wheels
 mkdir -p build_assets/wheels
 
 cat > build_assets/requirements.txt << 'REQEOF'
 # ════════════════════════════════════════════════════════════════════
 #  requirements.txt — elpis/sandbox:1.7.1
-#  Tout est wheel-able en cp311 / manylinux (compilé par build_offline.sh).
+#  Everything is wheel-able as cp311 / manylinux (built by build_offline.sh).
 # ════════════════════════════════════════════════════════════════════
 
-# ─── Robot Framework — cœur ─────────────────────────────────────────
+# ─── Robot Framework — core ─────────────────────────────────────────
 robotframework>=7.0,<7.3
 robotframework-pythonlibcore>=4.4
 
 # ─── RF — Web / UI ──────────────────────────────────────────────────
 robotframework-seleniumlibrary>=6.7,<7.0
 selenium>=4.21,<5.0
-# Browser (Playwright) : NON inclus par défaut — `rfbrowser init` doit
-# télécharger Node + les navigateurs Playwright, incompatible airgap tel
-# quel. Pour l'activer : décommenter, puis ajouter dans le Dockerfile
-#   RUN rfbrowser init  (machine de build connectée).
+# Browser (Playwright): NOT included by default. `rfbrowser init` has to
+# download Node + the Playwright browsers, which does not work air-gapped
+# as is. To enable it: uncomment, then add to the Dockerfile
+#   RUN rfbrowser init  (connected build machine).
 # robotframework-browser>=18.0
 
-# ─── RF — API / HTTP / données ──────────────────────────────────────
+# ─── RF — API / HTTP / data ─────────────────────────────────────────
 robotframework-requests>=0.9.7
 robotframework-jsonlibrary>=0.5
 
-# ─── RF — systèmes / infra ──────────────────────────────────────────
+# ─── RF — systems / infra ───────────────────────────────────────────────
 robotframework-sshlibrary>=3.8
 robotframework-databaselibrary>=2.0
 robotframework-archivelibrary>=0.4
 
-# ─── RF — data-driven / utilitaires / debug ─────────────────────────
+# ─── RF — data-driven / utilities / debug ───────────────────────────
 robotframework-datadriver>=1.11
 robotframework-faker>=5.0
 robotframework-retryfailed>=0.2
 robotframework-debuglibrary>=2.4
 
-# ─── RF — exécution parallèle ───────────────────────────────────────
+# ─── RF — parallel execution ────────────────────────────────────────
 robotframework-pabot>=2.16
 
-# ─── RF — qualité de code (lint + format) ───────────────────────────
+# ─── RF — code quality (lint + format) ──────────────────────────────
 robotframework-robocop>=5.0,<6.0
 robotframework-tidy>=4.0
 
@@ -261,7 +251,7 @@ certifi
 charset-normalizer
 idna
 
-# ─── Données / parsing ──────────────────────────────────────────────
+# ─── Data / parsing ─────────────────────────────────────────────────
 PyYAML>=6.0
 lxml>=5.0
 beautifulsoup4>=4.12
@@ -272,26 +262,26 @@ pandas>=2.2
 numpy>=1.26
 tabulate>=0.9
 
-# ─── Bases de données (drivers pour DatabaseLibrary) ────────────────
+# ─── Databases (drivers for DatabaseLibrary) ────────────────────────
 psycopg2-binary>=2.9      # PostgreSQL
-PyMySQL>=1.1              # MySQL / MariaDB (pur Python)
-oracledb>=2.0            # Oracle (mode thin, pas de client natif requis)
+PyMySQL>=1.1              # MySQL / MariaDB (pure Python)
+oracledb>=2.0            # Oracle (thin mode, no native client required)
 
-# ─── SSH / crypto / réseau ──────────────────────────────────────────
+# ─── SSH / crypto / network ─────────────────────────────────────────
 paramiko>=3.4
 cryptography>=42.0
 scp>=0.15
 
-# ─── Tests / outillage ──────────────────────────────────────────────
+# ─── Tests / tooling ────────────────────────────────────────────────
 pytest>=8.0
 pytest-html>=4.1
 
-# ─── Templating / divers ────────────────────────────────────────────
+# ─── Templating / misc ──────────────────────────────────────────────
 Jinja2>=3.1
 python-dotenv>=1.0
 rich>=13.7
 
-# ─── Ansible (run_script avec .yml playbooks) ───────────────────────
+# ─── Ansible (run_script with .yml playbooks) ───────────────────────
 ansible-core>=2.16
 
 # ─── Build-time ─────────────────────────────────────────────────────
@@ -299,39 +289,39 @@ pip
 setuptools
 wheel
 
-# ─── Validation de données & ORM ────────────────────────────────────
+# ─── Data validation & ORM ──────────────────────────────────────────
 pydantic>=2.7
 SQLAlchemy>=2.0
 pymongo>=4.7
 
-# ─── Manipulation de documents & Médias ─────────────────────────────
+# ─── Document & media handling ──────────────────────────────────────
 pypdf>=4.2
 python-docx>=1.1
 Pillow>=10.3
 
-# ─── Documents / Médias / OCR — bundle 1.4.0 (PDF · image · docx · …) ─
-# Lecture/extraction/rendu PDF avancé (texte, tables, images, pages→PNG).
-PyMuPDF>=1.24          # `import fitz` — rendu + extraction texte/image rapide
-pdfplumber>=0.11       # extraction texte + tables PDF (sur pdfminer.six)
-pdf2image>=1.17        # PDF → images PIL (utilise poppler-utils, déjà apt)
-pikepdf>=9.0           # transformation/réparation PDF (qpdf, ajouté en apt)
-reportlab>=4.2         # génération de PDF
-# Bureautique : PowerPoint, écriture xlsx fine, ODF (complète python-docx/openpyxl).
+# ─── Documents / media / OCR bundle (PDF · image · docx · ...) ──────
+# Advanced PDF reading/extraction/rendering (text, tables, images, pages→PNG).
+PyMuPDF>=1.24          # `import fitz` — fast rendering + text/image extraction
+pdfplumber>=0.11       # PDF text + table extraction (on pdfminer.six)
+pdf2image>=1.17        # PDF → PIL images (uses poppler-utils, already in apt)
+pikepdf>=9.0           # PDF transformation/repair (qpdf, added in apt)
+reportlab>=4.2         # PDF generation
+# Office: PowerPoint, fine xlsx writing, ODF (complements python-docx/openpyxl).
 python-pptx>=0.6.23
 XlsxWriter>=3.2
 odfpy>=1.4
-# OCR : extraction de texte depuis images / PDF scannés (binaire tesseract en apt).
+# OCR: text extraction from images / scanned PDFs (tesseract binary in apt).
 pytesseract>=0.3.10
-# Vision / traitement d'images (variante headless = sans dépendances GUI).
+# Vision / image processing (headless variant = no GUI dependencies).
 opencv-python-headless>=4.9
 
-# ─── Web Asynchrone & Serveurs locaux (Mocking) ─────────────────────
+# ─── Async web & local servers (mocking) ────────────────────────────
 aiohttp>=3.9
 fastapi>=0.111
 uvicorn>=0.30
 requests-mock>=1.12
 
-# ─── Utilitaires système & Scripts avancés ──────────────────────────
+# ─── System utilities & advanced scripting ──────────────────────────
 tenacity>=8.3
 psutil>=5.9
 GitPython>=3.1
@@ -345,47 +335,46 @@ mypy>=1.10
 black>=24.4
 typer>=0.12
 markdown>=3.6
-pre-commit>=3.7        # hooks git (lint/format avant commit)
+pre-commit>=3.7        # git hooks (lint/format before commit)
 
-# ─── Data / calcul scientifique (1.5.0) ─────────────────────────────
-matplotlib>=3.8        # tracé (le seul plot dispo était gnuplot)
-scipy>=1.13            # calcul scientifique (complète numpy)
+# ─── Data / scientific computing ────────────────────────────────────
+matplotlib>=3.8        # plotting (gnuplot was the only plot tool available)
+scipy>=1.13            # scientific computing (complements numpy)
 
-# ─── Bases de données — analyse DDL & migration (1.5.0) ─────────────
-# Drivers pg/mysql/oracle/mongo déjà présents plus haut. On ajoute
-# SQL Server + l'outillage d'ANALYSE de schéma / DDL.
-pyodbc>=5.1            # ODBC (SQL Server & autres) — runtime unixodbc en apt
-pymssql>=2.3          # Microsoft SQL Server (embarque FreeTDS)
-duckdb>=1.1           # base analytique embarquée (lib py ; CLI = binaire 2c)
-sqlglot>=25.0         # parse/transpile SQL DDL entre dialectes (analyse schéma)
-sqlfluff>=3.0         # linter / formateur SQL
-sqlparse>=0.5         # parsing SQL non-validant
-alembic>=1.13         # migrations de schéma (avec SQLAlchemy déjà présent)
+# ─── Databases — DDL analysis & migration ───────────────────────────
+# The pg/mysql/oracle/mongo drivers are already above. Added here:
+# SQL Server + schema / DDL ANALYSIS tooling.
+pyodbc>=5.1            # ODBC (SQL Server & others) — unixodbc runtime in apt
+pymssql>=2.3          # Microsoft SQL Server (bundles FreeTDS)
+duckdb>=1.1           # embedded analytical database (py lib; CLI = binary 2c)
+sqlglot>=25.0         # parses/transpiles SQL DDL between dialects (schema analysis)
+sqlfluff>=3.0         # SQL linter / formatter
+sqlparse>=0.5         # non-validating SQL parsing
+alembic>=1.13         # schema migrations (with SQLAlchemy already present)
 
-# ─── Analyse binaire Windows / PE (DLL·EXE) & reverse (1.5.0) ────────
-# Binaires natifs (radare2, yara, binwalk, upx, objdump) posés en apt.
-pefile>=2024.8.26     # en-têtes PE, imports/exports d'une DLL/EXE
-dnfile>=0.15          # métadonnées .NET (assemblies managées)
-capstone>=5.0         # moteur de désassemblage multi-architecture
-pyelftools>=0.31      # complément ELF (binaires Linux)
-oletools>=0.60        # analyse OLE/VBA (documents Office piégés)
-yara-python>=4.5      # règles YARA depuis Python (binaire yara en apt)
-python-registry>=1.3  # lecture de ruches de registre Windows (hives) — dernière version PyPI = 1.3.1
+# ─── Windows / PE binary analysis (DLL·EXE) & reverse engineering ────
+# Native binaries (radare2, yara, binwalk, upx, objdump) installed through apt.
+pefile>=2024.8.26     # PE headers, imports/exports of a DLL/EXE
+dnfile>=0.15          # .NET metadata (managed assemblies)
+capstone>=5.0         # multi-architecture disassembly engine
+pyelftools>=0.31      # ELF complement (Linux binaries)
+oletools>=0.60        # OLE/VBA analysis (booby-trapped Office documents)
+yara-python>=4.5      # YARA rules from Python (yara binary in apt)
+python-registry>=1.3  # reading Windows registry hives — latest PyPI version = 1.3.1
 
 
 REQEOF
 
 if [[ "$DO_ARCHIVE" -eq 1 ]]; then
-    # CRITIQUE : on lance pip wheel dans un container Python 3.11 (= la version
-    # de l'image Debian bookworm-slim). On utilise l'image `python:3.11`
-    # COMPLÈTE (et non -slim) : elle embarque gcc/g++/make pour compiler les
-    # rares packages sans wheel manylinux pré-compilée. Les .whl produites
-    # restent en tag cp311.
+    # CRITICAL: pip wheel runs in a Python 3.11 container (= the version of
+    # the Debian bookworm-slim image). The FULL `python:3.11` image is used
+    # (not -slim): it ships gcc/g++/make to compile the few packages without
+    # a prebuilt manylinux wheel. The .whl files produced keep the cp311 tag.
     #
-    # IMPORTANT : pas de `| tail` ici. La sortie complète de pip est affichée
-    # et le code de sortie de `docker run` reflète bien celui de `pip wheel`,
-    # donc `set -e` arrête le script si la compilation échoue.
-    echo "    Téléchargement et compilation des wheels dans Python 3.11 (~4-6 min)…"
+    # IMPORTANT: no `| tail` here. The full pip output is displayed and the
+    # exit code of `docker run` is that of `pip wheel`, so `set -e` stops
+    # the script if the compilation fails.
+    echo "    Downloading and compiling the wheels in Python 3.11 (~4-6 min)…"
     if ! docker run --rm \
             -v "$(pwd)/build_assets/wheels:/wheels" \
             -v "$(pwd)/build_assets/requirements.txt:/req.txt:ro" \
@@ -393,64 +382,63 @@ if [[ "$DO_ARCHIVE" -eq 1 ]]; then
             pip wheel --wheel-dir /wheels -r /req.txt --no-cache-dir
     then
         echo ""
-        echo "✗ ÉCHEC : 'pip wheel' n'a pas pu produire les wheels (voir erreur ci-dessus)."
-        echo "  Cause typique : un package ne résout pas / pas de wheel compatible."
-        echo "  Ajuste build_assets/requirements.txt puis relance ce script."
+        echo "✗ FAILED: 'pip wheel' could not produce the wheels (see the error above)."
+        echo "  Typical cause: a package does not resolve / no compatible wheel."
+        echo "  Adjust build_assets/requirements.txt, then rerun this script."
         exit 1
     fi
 
-    # Garde-fou : on vérifie qu'on a bien des wheels, et notamment celle de
-    # robotframework (le package que le Dockerfile installe en premier).
+    # Guard: check that wheels were produced, robotframework's in particular (the first package the Dockerfile installs).
     WHEEL_COUNT=$(find build_assets/wheels -name "*.whl" | wc -l)
     if [[ "$WHEEL_COUNT" -lt "$MIN_WHEELS" ]]; then
-        echo "✗ ÉCHEC : seulement $WHEEL_COUNT wheel(s) produite(s) (attendu ≥ $MIN_WHEELS)."
-        echo "  Le dossier build_assets/wheels est incomplet — build interrompu."
+        echo "✗ FAILED: only $WHEEL_COUNT wheel(s) produced (expected ≥ $MIN_WHEELS)."
+        echo "  The build_assets/wheels folder is incomplete: build interrupted."
         exit 1
     fi
     if ! ls build_assets/wheels/robotframework-*.whl >/dev/null 2>&1; then
-        echo "✗ ÉCHEC : aucune wheel 'robotframework-*.whl' dans build_assets/wheels."
+        echo "✗ FAILED: no 'robotframework-*.whl' wheel in build_assets/wheels."
         exit 1
     fi
-    echo "    ✓ $WHEEL_COUNT wheels prêtes (cp311 / linux_x86_64)"
+    echo "    ✓ $WHEEL_COUNT wheels ready (cp311 / linux_x86_64)"
 else
-    echo "    Mode en ligne : pip installera depuis PyPI pendant le docker build."
+    echo "    Online mode: pip will install from PyPI during the docker build."
 fi
 
-# ─── 4. Build de l'image ─────────────────────────────────────────────
-echo "═══ 4. Build de l'image $IMAGE ═══"
-echo "    (la machine de build a internet — apt-get tournera dans le Dockerfile)"
+# ─── 4. Image build ──────────────────────────────────────────────────
+echo "═══ 4. Building the image $IMAGE ═══"
+echo "    (the build machine has internet: apt-get will run in the Dockerfile)"
 if [[ "$DO_ARCHIVE" -eq 0 ]]; then
     docker build --build-arg PIP_ONLINE=1 -t "$BASE_IMAGE" .
     docker build --build-arg BASE="$BASE_IMAGE" -t "$IMAGE" ../sandbox-browser
-    echo "✓ Image construite dans le daemon local : $IMAGE"
+    echo "✓ Image built in the local daemon: $IMAGE"
     exit 0
 fi
 docker build --build-arg PIP_ONLINE=0 -t "$BASE_IMAGE" .
 docker build --build-arg BASE="$BASE_IMAGE" -t "$IMAGE" ../sandbox-browser
 
-# ─── 5. Export en .tar.gz ────────────────────────────────────────────
-echo "═══ 5. Export en .tar.gz ═══"
+# ─── 5. Export to .tar.gz ────────────────────────────────────────────
+echo "═══ 5. Export to .tar.gz ═══"
 docker save "$IMAGE" | gzip > "$ARCHIVE"
 SIZE=$(du -h "$ARCHIVE" | cut -f1)
 
 cat <<EOF
 
 ═════════════════════════════════════════════════════════════════════════
-✓ Image construite : $IMAGE
-✓ Archive offline  : $ARCHIVE ($SIZE)
+✓ Image built:     $IMAGE
+✓ Offline archive: $ARCHIVE ($SIZE)
 
-Prochaine étape : copier l'archive sur la machine cible (rsync, clé USB,
-paquet hors-ligne de make_release.sh) puis la charger :
+Next step: copy the archive to the target machine (rsync, USB stick,
+offline package from make_release.sh), then load it:
   deploy/docker/sandbox/load_image.sh $ARCHIVE
 
-Pour remplacer l'image locale tout de suite (skip la copie ci-dessus) :
+To replace the local image right away (skipping the copy above):
   $0 --load-only
-ou en un seul appel la prochaine fois :
+or in a single call next time:
   $0 --load
 ═════════════════════════════════════════════════════════════════════════
 EOF
 
-# ─── 6. (Optionnel) Load immédiat ───────────────────────────────────
+# ─── 6. (Optional) Immediate load ───────────────────────────────────
 if [[ "$DO_LOAD" -eq 1 ]]; then
     load_archive
 fi

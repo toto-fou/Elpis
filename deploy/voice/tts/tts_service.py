@@ -1,24 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Service de synthèse vocale Elpis — Piper (ONNX, CPU) derrière HTTP.
-
-Piper n'a pas de serveur : c'est une bibliothèque Python. Ce fichier l'enveloppe
-dans le strict nécessaire pour qu'Elpis puisse lui demander un WAV.
-
-Ce qui vient d'un projet antérieur :
-
-* la voix est chargée **une fois** et gardée chaude — le premier appel à ONNX
-  Runtime coûte ~300 ms d'allocation d'arènes, on le paie au démarrage ;
-* ``normalize_audio=False`` — Piper normalise chaque appel indépendamment ; comme
-  on l'appelle une fois par phrase, la normalisation ferait varier le volume
-  d'une phrase à l'autre ;
-* la hauteur (*pitch*) n'existe pas chez Piper : on annonce un autre taux
-  d'échantillonnage et on compense la durée par ``length_scale``, pour que seule
-  la hauteur bouge ;
-* les bornes de réglages — au-delà, Piper produit du bruit ou rien.
-
-Ce qui est propre à ce service : plusieurs voix chargées à la demande, jeton
-d'accès optionnel, plafonds, et rien qui touche à une carte son.
-"""
+"""deploy/voice/tts/tts_service.py — Elpis speech synthesis service: Piper (ONNX, CPU) behind HTTP."""
 
 from __future__ import annotations
 
@@ -41,144 +22,131 @@ logging.basicConfig(level=os.environ.get("ELPIS_TTS_LOG", "info").upper())
 logger = logging.getLogger("elpis-tts")
 
 # --------------------------------------------------------------------------
-# Configuration — tout par variable d'environnement (voir elpis-tts.service)
+# Configuration — all through environment variables (see elpis-tts.service)
 # --------------------------------------------------------------------------
 
 VOICES_DIR = Path(os.environ.get("ELPIS_TTS_VOICES_DIR", "/opt/elpis-voice/voices"))
-VOICE_DEFAUT = os.environ.get("ELPIS_TTS_VOICE", "fr_FR-siwis-medium")
+DEFAULT_VOICE = os.environ.get("ELPIS_TTS_VOICE", "fr_FR-siwis-medium")
 TOKEN = os.environ.get("ELPIS_TTS_TOKEN", "").strip()
 MAX_CHARS = int(os.environ.get("ELPIS_TTS_MAX_CHARS", "4000"))
 MAX_CONCURRENT = max(1, int(os.environ.get("ELPIS_TTS_MAX_CONCURRENT", "2")))
-MAX_VOICES_EN_MEMOIRE = max(1, int(os.environ.get("ELPIS_TTS_MAX_VOICES", "2")))
-# Threads ONNX par synthèse. Par défaut ONNX Runtime prend TOUS les cœurs pour
-# chaque session : deux synthèses en parallèle (MAX_CONCURRENT) se disputaient
-# alors la machine entière et allaient chacune moins vite que seule. La moitié
-# des cœurs par synthèse, avec 2 synthèses simultanées, remplit la machine
-# sans la surcharger. 0 = laisser ONNX Runtime décider.
+MAX_LOADED_VOICES = max(1, int(os.environ.get("ELPIS_TTS_MAX_VOICES", "2")))
+# ONNX threads per synthesis: half the cores by default, so two parallel syntheses fit; 0 = ONNX Runtime decides.
 THREADS = int(os.environ.get("ELPIS_TTS_THREADS", str(max(1, (os.cpu_count() or 2) // 2))))
 
-# Au-delà de ces bornes, Piper produit du bruit ou rien (relevé sur un projet antérieur).
-BORNES = {
+# Beyond these limits Piper produces noise or nothing.
+LIMITS = {
     "speed": (0.5, 2.0),
     "pitch": (0.7, 1.4),
     "noise_scale": (0.0, 1.5),
     "noise_w": (0.0, 2.0),
 }
 
-# Catalogue des voix françaises de rhasspy/piper-voices, vérifié le 2026-09.
-CATALOGUE: List[Dict[str, Any]] = [
-    {"name": "fr_FR-siwis-medium",  "dataset": "siwis",    "quality": "medium", "sample_rate": 22050, "size_mb": 63, "speakers": [], "genre": "femme"},
-    {"name": "fr_FR-siwis-low",     "dataset": "siwis",    "quality": "low",    "sample_rate": 16000, "size_mb": 28, "speakers": [], "genre": "femme"},
-    {"name": "fr_FR-upmc-medium",   "dataset": "upmc",     "quality": "medium", "sample_rate": 22050, "size_mb": 77, "speakers": ["jessica", "pierre"], "genre": "femme et homme"},
-    {"name": "fr_FR-tom-medium",    "dataset": "tom",      "quality": "medium", "sample_rate": 44100, "size_mb": 64, "speakers": [], "genre": "homme"},
-    {"name": "fr_FR-gilles-low",    "dataset": "gilles",   "quality": "low",    "sample_rate": 16000, "size_mb": 63, "speakers": [], "genre": "homme"},
-    {"name": "fr_FR-mls-medium",    "dataset": "mls",      "quality": "medium", "sample_rate": 22050, "size_mb": 77, "speakers": ["125 locuteurs"], "genre": "variés"},
-    {"name": "fr_FR-mls_1840-low",  "dataset": "mls_1840", "quality": "low",    "sample_rate": 16000, "size_mb": 63, "speakers": [], "genre": "homme"},
+# French voices of rhasspy/piper-voices (the `genre` field name is part of the /voices answer).
+CATALOG: List[Dict[str, Any]] = [
+    {"name": "fr_FR-siwis-medium",  "dataset": "siwis",    "quality": "medium", "sample_rate": 22050, "size_mb": 63, "speakers": [], "genre": "female"},
+    {"name": "fr_FR-siwis-low",     "dataset": "siwis",    "quality": "low",    "sample_rate": 16000, "size_mb": 28, "speakers": [], "genre": "female"},
+    {"name": "fr_FR-upmc-medium",   "dataset": "upmc",     "quality": "medium", "sample_rate": 22050, "size_mb": 77, "speakers": ["jessica", "pierre"], "genre": "female and male"},
+    {"name": "fr_FR-tom-medium",    "dataset": "tom",      "quality": "medium", "sample_rate": 44100, "size_mb": 64, "speakers": [], "genre": "male"},
+    {"name": "fr_FR-gilles-low",    "dataset": "gilles",   "quality": "low",    "sample_rate": 16000, "size_mb": 63, "speakers": [], "genre": "male"},
+    {"name": "fr_FR-mls-medium",    "dataset": "mls",      "quality": "medium", "sample_rate": 22050, "size_mb": 77, "speakers": ["125 speakers"], "genre": "various"},
+    {"name": "fr_FR-mls_1840-low",  "dataset": "mls_1840", "quality": "low",    "sample_rate": 16000, "size_mb": 63, "speakers": [], "genre": "male"},
 ]
 
 
-def borne(cle: str, valeur: Any) -> float:
-    bas, haut = BORNES[cle]
+def clamp(key: str, value: Any) -> float:
+    low, high = LIMITS[key]
     try:
-        v = float(valeur)
+        v = float(value)
     except (TypeError, ValueError):
-        v = bas if cle in ("noise_scale", "noise_w") else 1.0
-    return max(bas, min(haut, v))
+        v = low if key in ("noise_scale", "noise_w") else 1.0
+    return max(low, min(high, v))
 
 
 # --------------------------------------------------------------------------
-# Les voix du disque
+# Voices on disk
 # --------------------------------------------------------------------------
 
-def voix_completes() -> List[Path]:
+def complete_voices() -> List[Path]:
     """Voices of the folder with both their model and its settings (an unfinished download is not a voice)."""
     return [onnx for onnx in sorted(VOICES_DIR.glob("*.onnx"))
             if onnx.is_file() and Path(f"{onnx}.json").is_file()]
 
 
-def chemin_voix(nom: str) -> Optional[Path]:
+def voice_path(name: str) -> Optional[Path]:
     """Model of a voice, looked up by name among those of the folder: the name received never makes a path."""
-    nom = (nom or "").strip()
-    return next((onnx for onnx in voix_completes() if onnx.name.removesuffix(".onnx") == nom), None)
+    name = (name or "").strip()
+    return next((onnx for onnx in complete_voices() if onnx.name.removesuffix(".onnx") == name), None)
 
 
-def lit_meta(onnx: Path) -> Dict[str, Any]:
+def read_meta(onnx: Path) -> Dict[str, Any]:
     try:
-        brut = json.loads(Path(f"{onnx}.json").read_text(encoding="utf-8"))
+        raw = json.loads(Path(f"{onnx}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"sample_rate": 22050, "quality": "", "speakers": []}
-    carte = brut.get("speaker_id_map") or {}
+    speaker_map = raw.get("speaker_id_map") or {}
     return {
-        "sample_rate": int((brut.get("audio") or {}).get("sample_rate", 22050)),
-        "quality": (brut.get("audio") or {}).get("quality", ""),
-        "speakers": [n for n, _ in sorted(carte.items(), key=lambda kv: kv[1])],
+        "sample_rate": int((raw.get("audio") or {}).get("sample_rate", 22050)),
+        "quality": (raw.get("audio") or {}).get("quality", ""),
+        "speakers": [n for n, _ in sorted(speaker_map.items(), key=lambda kv: kv[1])],
     }
 
 
-def installees() -> List[Dict[str, Any]]:
-    sortie = []
-    for onnx in voix_completes():
-        meta = lit_meta(onnx)
-        sortie.append({
+def installed_voices() -> List[Dict[str, Any]]:
+    result = []
+    for onnx in complete_voices():
+        meta = read_meta(onnx)
+        result.append({
             "name": onnx.name.removesuffix(".onnx"),
             "sample_rate": meta["sample_rate"],
             "quality": meta["quality"],
             "speakers": meta["speakers"],
             "size_mb": round(onnx.stat().st_size / (1024 * 1024), 1),
         })
-    return sortie
+    return result
 
 
 # --------------------------------------------------------------------------
-# Le moteur
+# The engine
 # --------------------------------------------------------------------------
 
-class Moteur:
-    """Voix Piper chargées à la demande, gardées chaudes, plafonnées en nombre.
-
-    Le chargement est bloquant et coûte quelques centaines de millisecondes :
-    il se fait dans un thread, sous verrou, et jamais deux fois pour la même
-    voix. ``MAX_VOICES_EN_MEMOIRE`` évite qu'un client qui passe en revue le
-    catalogue ne fasse gonfler le service indéfiniment.
-    """
+class Engine:
+    """Piper voices loaded on demand, kept warm, capped in number (loading runs in a thread, under a lock)."""
 
     def __init__(self) -> None:
-        self._voix: Dict[str, Any] = {}          # nom -> (PiperVoice, taux, locuteurs)
-        self._ordre: List[str] = []              # du plus ancien au plus récent
-        self._verrou = asyncio.Lock()
+        self._voices: Dict[str, Any] = {}        # name -> (PiperVoice, rate, speakers)
+        self._order: List[str] = []              # oldest first
+        self._lock = asyncio.Lock()
 
-    async def charge(self, nom: str):
-        if nom in self._voix:
-            return self._voix[nom]
-        async with self._verrou:
-            if nom in self._voix:                # quelqu'un d'autre l'a chargée pendant l'attente
-                return self._voix[nom]
-            onnx = chemin_voix(nom)
+    async def load(self, name: str):
+        if name in self._voices:
+            return self._voices[name]
+        async with self._lock:
+            if name in self._voices:             # another caller loaded it while we waited
+                return self._voices[name]
+            onnx = voice_path(name)
             if onnx is None:
-                raise HTTPException(404, f"Voix absente du disque : {nom}")
-            triplet = await asyncio.to_thread(self._charge_bloquant, onnx)
-            self._voix[nom] = triplet
-            self._ordre.append(nom)
-            while len(self._ordre) > MAX_VOICES_EN_MEMOIRE:
-                vieux = self._ordre.pop(0)
-                self._voix.pop(vieux, None)
-                logger.info("voix déchargée : %s", vieux)
-            return triplet
+                raise HTTPException(404, f"Voice not found on disk: {name}")
+            loaded = await asyncio.to_thread(self._load_blocking, onnx)
+            self._voices[name] = loaded
+            self._order.append(name)
+            while len(self._order) > MAX_LOADED_VOICES:
+                oldest = self._order.pop(0)
+                self._voices.pop(oldest, None)
+                logger.info("[tts] voice unloaded: %s", oldest)
+            return loaded
 
     @staticmethod
-    def _charge_bloquant(onnx: Path):
+    def _load_blocking(onnx: Path):
         try:
             from piper import PiperVoice
-        except ImportError as exc:               # pragma: no cover — dépend de l'installation
-            raise HTTPException(503, "piper-tts n'est pas installé dans ce venv.") from exc
-        debut = time.monotonic()
+        except ImportError as exc:               # pragma: no cover — depends on the installation
+            raise HTTPException(503, "piper-tts is not installed in this venv.") from exc
+        started = time.monotonic()
         try:
             voice = PiperVoice.load(str(onnx), config_path=f"{onnx}.json")
             if THREADS > 0:
-                # ``PiperVoice.load`` crée sa session avec des options par
-                # défaut, sans paramètre pour les threads. ``session`` est un
-                # simple champ de la dataclass : on le remplace par une session
-                # bornée. Coût : un second chargement du modèle, une fois.
+                # PiperVoice.load builds its session with default options: replace it with a thread-capped one.
                 import onnxruntime
 
                 options = onnxruntime.SessionOptions()
@@ -187,29 +155,28 @@ class Moteur:
                 voice.session = onnxruntime.InferenceSession(
                     str(onnx), sess_options=options, providers=["CPUExecutionProvider"])
         except Exception as exc:
-            raise HTTPException(500, f"Voix illisible ({onnx.name}) : {exc}") from exc
-        taux = int(voice.config.sample_rate)
-        locuteurs = {str(k): int(v) for k, v in (getattr(voice.config, "speaker_id_map", None) or {}).items()}
-        logger.info("voix chargée : %s (%d Hz, %d ms)", onnx.name, taux, (time.monotonic() - debut) * 1000)
-        return voice, taux, locuteurs
+            raise HTTPException(500, f"Cannot read voice ({onnx.name}): {exc}") from exc
+        rate = int(voice.config.sample_rate)
+        speakers = {str(k): int(v) for k, v in (getattr(voice.config, "speaker_id_map", None) or {}).items()}
+        logger.info("[tts] voice loaded: %s (%d Hz, %d ms)", onnx.name, rate, (time.monotonic() - started) * 1000)
+        return voice, rate, speakers
 
     @staticmethod
-    def _config_synthese(locuteurs: Dict[str, int], speaker: str,
-                         speed: float, pitch: float,
-                         noise_scale: float, noise_w: float):
+    def _synthesis_config(speakers: Dict[str, int], speaker: str,
+                          speed: float, pitch: float,
+                          noise_scale: float, noise_w: float):
         from piper import SynthesisConfig
 
         sid: Optional[int] = None
         speaker = (speaker or "").strip()
-        if speaker and locuteurs:
-            if speaker in locuteurs:
-                sid = locuteurs[speaker]
-            elif speaker.isdigit() and int(speaker) in locuteurs.values():
+        if speaker and speakers:
+            if speaker in speakers:
+                sid = speakers[speaker]
+            elif speaker.isdigit() and int(speaker) in speakers.values():
                 sid = int(speaker)
         return SynthesisConfig(
             speaker_id=sid,
-            # Plus aigu = joué plus vite : on allonge d'autant la synthèse pour
-            # que le débit ne bouge pas, seule la hauteur change.
+            # Higher pitch = played faster: lengthen the synthesis to match, so only the pitch changes.
             length_scale=pitch / speed,
             noise_scale=noise_scale,
             noise_w_scale=noise_w,
@@ -217,40 +184,39 @@ class Moteur:
             volume=1.0,
         )
 
-    async def synthetise(self, texte: str, nom: str, speed: float, pitch: float,
+    async def synthesize(self, text: str, name: str, speed: float, pitch: float,
                          noise_scale: float, noise_w: float, speaker: str) -> tuple[bytes, int]:
-        voice, taux_voix, locuteurs = await self.charge(nom)
-        syn = self._config_synthese(locuteurs, speaker, speed, pitch, noise_scale, noise_w)
-        taux_lecture = int(round(taux_voix * pitch))
+        voice, voice_rate, speakers = await self.load(name)
+        config = self._synthesis_config(speakers, speaker, speed, pitch, noise_scale, noise_w)
+        playback_rate = int(round(voice_rate * pitch))
 
-        def produit() -> np.ndarray:
-            morceaux = [
+        def produce() -> np.ndarray:
+            chunks = [
                 np.asarray(c.audio_float_array, dtype=np.float32).reshape(-1)
-                for c in voice.synthesize(texte, syn_config=syn)
+                for c in voice.synthesize(text, syn_config=config)
             ]
-            if not morceaux:
+            if not chunks:
                 return np.zeros(0, dtype=np.float32)
-            return np.concatenate(morceaux)
+            return np.concatenate(chunks)
 
-        pcm = await asyncio.to_thread(produit)
-        return wav_bytes(pcm, taux_lecture), taux_lecture
-
-
-def wav_bytes(pcm: np.ndarray, taux: int) -> bytes:
-    """Float32 [-1, 1] -> WAV PCM 16 bits mono. Écrêtage avant conversion :
-    sans lui, un dépassement repasse par zéro et s'entend comme un craquement."""
-    tampon = io.BytesIO()
-    plat = np.clip(np.asarray(pcm, dtype=np.float32).reshape(-1), -1.0, 1.0)
-    entiers = (plat * 32767.0).astype("<i2")
-    with wave.open(tampon, "wb") as sortie:
-        sortie.setnchannels(1)
-        sortie.setsampwidth(2)
-        sortie.setframerate(taux)
-        sortie.writeframes(entiers.tobytes())
-    return tampon.getvalue()
+        pcm = await asyncio.to_thread(produce)
+        return wav_bytes(pcm, playback_rate), playback_rate
 
 
-MOTEUR = Moteur()
+def wav_bytes(pcm: np.ndarray, rate: int) -> bytes:
+    """Float32 [-1, 1] -> 16-bit mono PCM WAV, clipped first (an overflow would wrap and crackle)."""
+    buffer = io.BytesIO()
+    flat = np.clip(np.asarray(pcm, dtype=np.float32).reshape(-1), -1.0, 1.0)
+    ints = (flat * 32767.0).astype("<i2")
+    with wave.open(buffer, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(ints.tobytes())
+    return buffer.getvalue()
+
+
+ENGINE = Engine()
 SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT)
 
 
@@ -258,7 +224,7 @@ SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT)
 # HTTP
 # --------------------------------------------------------------------------
 
-class DemandeTts(BaseModel):
+class TtsRequest(BaseModel):
     text: str
     voice: Optional[str] = None
     speed: Optional[float] = None
@@ -268,7 +234,7 @@ class DemandeTts(BaseModel):
     speaker: Optional[str] = None
 
 
-class DemandeOpenAi(BaseModel):
+class OpenAiRequest(BaseModel):
     input: str
     model: Optional[str] = None
     voice: Optional[str] = None
@@ -276,51 +242,48 @@ class DemandeOpenAi(BaseModel):
     response_format: Optional[str] = None
 
 
-def verifie_jeton(entete: Optional[str]) -> None:
-    """Jeton optionnel. Absent de la configuration = service ouvert sur le LAN,
-    ce qui est un choix assumé ; renseigné, il est exigé."""
+def check_token(header: Optional[str]) -> None:
+    """Optional token: none configured = service open on the LAN (a deliberate choice); configured = required."""
     if not TOKEN:
         return
-    attendu = f"Bearer {TOKEN}"
-    if (entete or "") != attendu:
-        raise HTTPException(401, "Jeton manquant ou invalide.")
+    expected = f"Bearer {TOKEN}"
+    if (header or "") != expected:
+        raise HTTPException(401, "Missing or invalid token.")
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    await _prechauffe()
+    await _warm_up()
     yield
 
 
-app = FastAPI(title="Elpis — synthèse vocale", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="Elpis — speech synthesis", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 
-async def _prechauffe() -> None:
-    """Première synthèse à vide : ONNX Runtime alloue ses arènes et spécialise
-    ses noyaux au premier appel. ~300 ms payés ici plutôt qu'à la première
-    réponse lue à l'utilisateur."""
-    if chemin_voix(VOICE_DEFAUT) is None:
-        logger.warning("voix par défaut absente : %s (dossier %s)", VOICE_DEFAUT, VOICES_DIR)
+async def _warm_up() -> None:
+    """Dummy first synthesis: ONNX Runtime allocates its arenas on the first call (~300 ms), paid here and not on the first reply."""
+    if voice_path(DEFAULT_VOICE) is None:
+        logger.warning("[tts] default voice missing: %s (folder %s)", DEFAULT_VOICE, VOICES_DIR)
         return
     try:
-        await MOTEUR.synthetise("Bonjour.", VOICE_DEFAUT, 1.0, 1.0, 0.667, 0.8, "")
-        logger.info("préchauffage terminé (%s)", VOICE_DEFAUT)
+        await ENGINE.synthesize("Bonjour.", DEFAULT_VOICE, 1.0, 1.0, 0.667, 0.8, "")
+        logger.info("[tts] warm-up done (%s)", DEFAULT_VOICE)
     except Exception as exc:  # pragma: no cover  # noqa: BLE001 — engine warm-up failure only logged (warm-up is optional)
-        logger.warning("préchauffage impossible : %s", exc)
+        logger.warning("[tts] warm-up failed: %s", exc)
 
 
 @app.get("/health")
 async def health() -> Dict[str, Any]:
-    onnx = chemin_voix(VOICE_DEFAUT)
-    meta = lit_meta(onnx) if onnx else {}
+    onnx = voice_path(DEFAULT_VOICE)
+    meta = read_meta(onnx) if onnx else {}
     return {
         "ok": onnx is not None,
         "service": "elpis-tts",
-        "voice": VOICE_DEFAUT,
+        "voice": DEFAULT_VOICE,
         "sample_rate": meta.get("sample_rate"),
         "voices_dir": str(VOICES_DIR),
-        "installed": len(installees()),
-        "loaded": list(MOTEUR._voix.keys()),
+        "installed": len(installed_voices()),
+        "loaded": list(ENGINE._voices.keys()),
         "max_chars": MAX_CHARS,
         "threads": THREADS,
     }
@@ -328,65 +291,64 @@ async def health() -> Dict[str, Any]:
 
 @app.get("/voices")
 async def voices(authorization: Optional[str] = Header(None)) -> Dict[str, Any]:
-    verifie_jeton(authorization)
-    presentes = {v["name"] for v in installees()}
+    check_token(authorization)
+    present = {v["name"] for v in installed_voices()}
     return {
-        "default": VOICE_DEFAUT,
-        "installed": installees(),
-        "catalogue": [dict(v, installed=v["name"] in presentes) for v in CATALOGUE],
+        "default": DEFAULT_VOICE,
+        "installed": installed_voices(),
+        "catalogue": [dict(v, installed=v["name"] in present) for v in CATALOG],
     }
 
 
-async def _synthese(texte: str, voix: Optional[str], speed: Any, pitch: Any,
-                    noise_scale: Any, noise_w: Any, speaker: Any) -> Response:
-    texte = (texte or "").strip()
-    if not texte:
-        raise HTTPException(400, "Texte vide.")
-    if len(texte) > MAX_CHARS:
-        raise HTTPException(413, f"Texte trop long ({len(texte)} > {MAX_CHARS} caractères).")
+async def _synthesize(text: str, voice: Optional[str], speed: Any, pitch: Any,
+                      noise_scale: Any, noise_w: Any, speaker: Any) -> Response:
+    text = (text or "").strip()
+    if not text:
+        raise HTTPException(400, "Empty text.")
+    if len(text) > MAX_CHARS:
+        raise HTTPException(413, f"Text too long ({len(text)} > {MAX_CHARS} characters).")
 
-    nom = (voix or VOICE_DEFAUT).strip() or VOICE_DEFAUT
-    debut = time.monotonic()
+    name = (voice or DEFAULT_VOICE).strip() or DEFAULT_VOICE
+    started = time.monotonic()
     async with SEMAPHORE:
-        wav, taux = await MOTEUR.synthetise(
-            texte, nom,
-            borne("speed", speed if speed is not None else 1.0),
-            borne("pitch", pitch if pitch is not None else 1.0),
-            borne("noise_scale", noise_scale if noise_scale is not None else 0.667),
-            borne("noise_w", noise_w if noise_w is not None else 0.8),
+        wav, rate = await ENGINE.synthesize(
+            text, name,
+            clamp("speed", speed if speed is not None else 1.0),
+            clamp("pitch", pitch if pitch is not None else 1.0),
+            clamp("noise_scale", noise_scale if noise_scale is not None else 0.667),
+            clamp("noise_w", noise_w if noise_w is not None else 0.8),
             str(speaker or ""),
         )
-    duree_ms = (time.monotonic() - debut) * 1000
-    audio_ms = max(1.0, (len(wav) - 44) / 2.0 / taux * 1000.0)
-    logger.info("synthèse : %d car. -> %.0f ms d'audio en %.0f ms (x%.1f temps réel)",
-                len(texte), audio_ms, duree_ms, audio_ms / max(duree_ms, 1.0))
+    duration_ms = (time.monotonic() - started) * 1000
+    audio_ms = max(1.0, (len(wav) - 44) / 2.0 / rate * 1000.0)
+    logger.info("[tts] synthesis: %d chars -> %.0f ms of audio in %.0f ms (x%.1f real time)",
+                len(text), audio_ms, duration_ms, audio_ms / max(duration_ms, 1.0))
     return Response(
         content=wav,
         media_type="audio/wav",
         headers={
-            "X-Elpis-Voice": nom,
-            "X-Elpis-Sample-Rate": str(taux),
-            "X-Elpis-Synth-Ms": str(int(duree_ms)),
+            "X-Elpis-Voice": name,
+            "X-Elpis-Sample-Rate": str(rate),
+            "X-Elpis-Synth-Ms": str(int(duration_ms)),
             "Cache-Control": "no-store",
         },
     )
 
 
 @app.post("/tts")
-async def tts(demande: DemandeTts, authorization: Optional[str] = Header(None)) -> Response:
-    verifie_jeton(authorization)
-    return await _synthese(demande.text, demande.voice, demande.speed, demande.pitch,
-                           demande.noise_scale, demande.noise_w, demande.speaker)
+async def tts(request: TtsRequest, authorization: Optional[str] = Header(None)) -> Response:
+    check_token(authorization)
+    return await _synthesize(request.text, request.voice, request.speed, request.pitch,
+                             request.noise_scale, request.noise_w, request.speaker)
 
 
 @app.post("/v1/audio/speech")
-async def openai_speech(demande: DemandeOpenAi, authorization: Optional[str] = Header(None)) -> Response:
-    """Alias compatible OpenAI — permet de substituer un autre moteur (Kokoro
-    FastAPI, par exemple) sans rien changer côté Elpis."""
-    verifie_jeton(authorization)
-    if demande.response_format and demande.response_format not in ("wav", "pcm"):
-        raise HTTPException(400, "Seul le format wav est rendu par ce service.")
-    return await _synthese(demande.input, demande.voice, demande.speed, 1.0, None, None, "")
+async def openai_speech(request: OpenAiRequest, authorization: Optional[str] = Header(None)) -> Response:
+    """OpenAI-compatible alias: lets another engine (Kokoro FastAPI, for example) take this one's place."""
+    check_token(authorization)
+    if request.response_format and request.response_format not in ("wav", "pcm"):
+        raise HTTPException(400, "This service only returns the wav format.")
+    return await _synthesize(request.input, request.voice, request.speed, 1.0, None, None, "")
 
 
 if __name__ == "__main__":                       # pragma: no cover

@@ -6,14 +6,14 @@ Each LLM request gets a traced identifier `[LLM_REQ xxxxxxxx]`.
 |---|---|
 | Start (plain chat) | `[LLM_REQ a1b2c3d4] START user='alice' model='GLM-4.7' thinking=… msgs=12 prompt_chars=3421 …` |
 | Start (tool call) | `[LLM_REQ a1b2c3d4] START_TOOLS user='alice' model='GLM-4.7' n_tools=15 msgs=12 prompt_chars=…` |
-| Slot | `[LLM_REQ a1b2c3d4] SLOT=2 assigné (user='alice')` (if the server exposes `id_slot`) |
+| Slot | `[LLM_REQ a1b2c3d4] SLOT=2 assigned (user='alice')` (if the server exposes `id_slot`) |
 | End (plain chat) | `[LLM_REQ a1b2c3d4] END user='alice' content_chars=… thinking_chars=… in_tok=1849 out_tok=425 resumes=0` |
 | End (tool call) | `[LLM_REQ a1b2c3d4] END_TOOLS user='alice' n_tool_calls=2 content_chars=… in_tok=… out_tok=… finish=tool_calls` |
 | Failed attempt | `[LLM_REQ a1b2c3d4] attempt=1 failed: …` |
-| Cancellation | `[LLM_REQ a1b2c3d4] CANCEL mid-stream → fermeture stream` |
+| Cancellation | `[LLM_REQ a1b2c3d4] CANCEL mid-stream → stream closed` |
 
-`stream_options.include_usage: true` is added automatically to streaming
-requests — without it, `in_tok`/`out_tok` stay at 0. (The log lines are printed in French as shown: `assigné`, `fermeture stream`.)
+`stream_options.include_usage: true` is added automatically to streaming requests — without it,
+`in_tok`/`out_tok` stay at 0.
 
 ```bash
 ./elpis logs main -f | grep a1b2c3d4         # one request

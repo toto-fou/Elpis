@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
-# deploy/systemd/elpis.target — tous les services d'Elpis, avec Caddy et le moteur vocal locaux s'ils sont installés : gabarit rendu par « sudo ./elpis service install ».
+# deploy/systemd/elpis.target — all Elpis services, with local Caddy and voice engine if installed: template rendered by "sudo ./elpis service install".
 [Unit]
-Description=Elpis (tous les services)
+Description=Elpis (all services)
 Wants=@WANTS@
 After=network-online.target
 

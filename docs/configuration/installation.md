@@ -196,7 +196,7 @@ transfer copies the tables in foreign-key order, sets aside and counts
 orphan rows, resets the identity sequences, checks counts and checksums, and
 writes a JSON report. From the console, the **Data** page does the
 same with "Migrate and switch" (writes suspended during the copy,
-automatic restart) and offers "Back to SQLite".
+automatic restart) and offers "Go back to SQLite".
 
 Backup: outside SQLite, the "database" backup produces a SQLite snapshot
 (restorable anywhere). `.db_password` (and `.db_password.pending`) is neither

@@ -12,7 +12,7 @@ if [ "${1:-}" != "--environnement-propre" ]; then
 fi
 shift
 
-log() { printf '[demarrage] %s\n' "$*" >&2; }
+log() { printf '[startup] %s\n' "$*" >&2; }
 
 # IPv4 address or network with a decimal prefix, no leading zero in the octets: any other entry is ignored.
 ipv4() {
@@ -40,23 +40,23 @@ case "$mode" in
         v6=1
         if ! ip6tables -P OUTPUT DROP 2>/dev/null; then
             # IPv6 present but not filterable: stop; kernel without IPv6: nothing to filter.
-            if [ -e /proc/net/if_inet6 ]; then log "ip6tables indisponible : IPv6 non filtrable"; exit 65; fi
+            if [ -e /proc/net/if_inet6 ]; then log "ip6tables unavailable: IPv6 cannot be filtered"; exit 65; fi
             v6=0
         fi
         # Blocklist: every range must be readable, else stop (an ignored range would stay open).
         refused=""
         if [ "$mode" = blocklist ]; then
             for net in ${ELPIS_BLOCKED:-}; do
-                if ! ipv4 "$net"; then log "plage refusée illisible : $net"; exit 65; fi
+                if ! ipv4 "$net"; then log "unreadable refused range: $net"; exit 65; fi
                 refused="$refused $net"
             done
-            if [ -z "$refused" ]; then log "liste de refus vide"; exit 65; fi
+            if [ -z "$refused" ]; then log "empty refusal list"; exit 65; fi
         fi
         # TCP ports in batches of 15 (multiport limit).
         batches=""; batch=""; n=0
         for p in $(printf '%s' "${ELPIS_ALLOWLIST_PORTS:-}" | tr ',' ' '); do
-            case "$p" in ''|*[!0-9]*|??????*) log "port ignoré : $p"; continue ;; esac
-            if [ "$p" -lt 1 ] || [ "$p" -gt 65535 ]; then log "port ignoré : $p"; continue; fi
+            case "$p" in ''|*[!0-9]*|??????*) log "port ignored: $p"; continue ;; esac
+            if [ "$p" -lt 1 ] || [ "$p" -gt 65535 ]; then log "port ignored: $p"; continue; fi
             batch="${batch:+$batch,}$p"; n=$((n + 1))
             if [ "$n" -eq 15 ]; then batches="$batches $batch"; batch=""; n=0; fi
         done
@@ -64,7 +64,7 @@ case "$mode" in
         # Ports asked but none valid: no destination, rather than all ports.
         destinations="${ELPIS_ALLOWLIST:-}"
         if [ -n "${ELPIS_ALLOWLIST_PORTS:-}" ] && [ -z "$batches" ]; then
-            log "aucun port valide : aucune destination ouverte"
+            log "no valid port: no destination opened"
             destinations=""
         fi
         # Rules applied at once: all or nothing.
@@ -76,7 +76,7 @@ case "$mode" in
             echo '-A OUTPUT -o lo -j ACCEPT'
             echo '-A OUTPUT -m state --state RELATED,ESTABLISHED -j ACCEPT'
             for ip in ${ELPIS_DNS:-}; do
-                if ! ipv4 "$ip"; then log "résolveur ignoré : $ip"; continue; fi
+                if ! ipv4 "$ip"; then log "resolver ignored: $ip"; continue; fi
                 echo "-A OUTPUT -d $ip -p udp --dport 53 -j ACCEPT"
                 echo "-A OUTPUT -d $ip -p tcp --dport 53 -j ACCEPT"
             done
@@ -85,7 +85,7 @@ case "$mode" in
                 echo '-A OUTPUT -j ACCEPT'
             else
                 for ip in $destinations; do
-                    if ! ipv4 "$ip"; then log "destination ignorée : $ip"; continue; fi
+                    if ! ipv4 "$ip"; then log "destination ignored: $ip"; continue; fi
                     if [ -n "$batches" ]; then
                         for q in $batches; do echo "-A OUTPUT -d $ip -p tcp -m multiport --dports $q -j ACCEPT"; done
                     else
@@ -101,13 +101,13 @@ case "$mode" in
             ip6tables -A OUTPUT -m state --state RELATED,ESTABLISHED -j ACCEPT
             ip6tables -A OUTPUT -j REJECT --reject-with icmp6-adm-prohibited
         fi
-        if [ "$mode" = blocklist ]; then log "protections appliquées"; else log "liste blanche appliquée"; fi
+        if [ "$mode" = blocklist ]; then log "protections applied"; else log "allow list applied"; fi
         ;;
     ''|open)
-        log "réseau du profil, sans filtre"
+        log "network of the profile, without a filter"
         ;;
     *)
-        log "mode réseau inconnu : $mode"
+        log "unknown network mode: $mode"
         exit 64
         ;;
 esac

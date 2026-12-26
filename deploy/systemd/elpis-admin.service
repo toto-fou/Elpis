@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# deploy/systemd/elpis-admin.service — admin (console d'administration) : gabarit rendu par « sudo ./elpis service install ».
+# deploy/systemd/elpis-admin.service — admin (administration console): template rendered by "sudo ./elpis service install".
 [Unit]
 Description=Elpis — admin
 PartOf=@PREFIX@.target
@@ -15,12 +15,12 @@ WorkingDirectory=@WORKDIR@
 @ENV@
 @CLES@
 Environment="ELPIS_RUNTIME_DIR=/run/@PREFIX@"
-# Journaux de tours et reprises de tâches sur disque (jusqu'à 64 Mo et 8 Mo pièce) : /run est en mémoire.
+# Turn logs and task resumptions on disk (up to 64 MB, and 8 MB each): /run is in memory.
 Environment="ELPIS_CHAT_RUNS_DIR=@DATA@/user_db/run/chat_runs"
 Environment="ELPIS_TASK_RESUME_DIR=@DATA@/user_db/run/task_resume"
 EnvironmentFile=-@ROOT@/.env
 ExecStart=@EXEC@
-# Relancé après SIGHUP (sortie 75, tenue pour un succès) ; 310 s = 300 s de générations + 5 s de fermeture forcée.
+# Restarted after SIGHUP (exit 75, counted as a success); 310 s = 300 s of generations + 5 s of forced shutdown.
 Restart=always
 SuccessExitStatus=75
 RestartSec=3
@@ -28,13 +28,13 @@ KillMode=mixed
 KillSignal=SIGTERM
 TimeoutStopSec=310
 
-# Durcissement : système en lecture seule hors de l'état d'Elpis, /tmp et /dev privés, aucun privilège ni espace de noms.
+# Hardening: read-only system apart from Elpis state, private /tmp and /dev, no privilege or namespace.
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict
 ReadWritePaths=/run/@PREFIX@
 @RW@
-# Le socket Docker (compte du groupe docker) n'est qu'à l'hôte d'outils.
+# The Docker socket (accounts in the docker group) belongs to the tool host alone.
 InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock
 ProtectHome=@PROTECT_HOME@
 PrivateTmp=yes

@@ -7,7 +7,7 @@ pytest-xdist==3.9.0           # parallel run (-n auto)
 mypy==2.5.0                   # typing (scope: [tool.mypy] of pyproject.toml)
 
 # ---- HTTP: test client of the desktop agent's tests, client of the sandbox agent's tests ----
-fastapi==0.168.1
-starlette==1.11.1
+fastapi==0.168.4
+starlette==1.11.2
 httpx==0.28.1
 Pillow==13.0.0                # screenshots of the desktop agent's tests

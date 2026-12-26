@@ -12,6 +12,7 @@ import type { DefinitionRoute } from "../../app";
 import { jsonReply, uidDe } from "../../files/common";
 import type { FilesContext } from "../../files/common";
 import { PreviewError } from "./error";
+import { lookAt } from "./look";
 import { pdfFile, prepare } from "./prepare";
 import { sheetChunk } from "./sheets";
 import { agentRefusal, kindOf } from "./source";
@@ -50,6 +51,21 @@ async function send(...args: Parameters<typeof reponseFichier>): Promise<Fastify
   if (!reply.sent && reply.raw.headersSent) reply.hijack();
   return reply;
 }
+
+/** What a model is told when the pages of a file cannot be shown; what is wrong in its request is told as it is. */
+const TOLD: Readonly<Record<string, string>> = {
+  disabled: "the previews of Office files are turned off on this server",
+  unsupported: "this format has no pages to show",
+  not_found: "file not found",
+  too_large: "the file is too large to be shown",
+  changed: "the file is being written: try again",
+  unavailable: "the sandbox is not running",
+  invalid: "the file cannot be read",
+  encrypted: "the file is protected by a password, or in a format older than 2007",
+  timeout: "drawing its pages takes too long now: try again later",
+  fonts_missing: "the server has no fonts to draw pages with: only its administrator can add them",
+  failed: "its pages could not be drawn",
+};
 
 /** Name of the folder of an account, the one that holds its /work. */
 async function accountDir(ctx: FilesContext, uid: number): Promise<string> {
@@ -118,6 +134,32 @@ async function sheetPart(
   return send(request, reply, made.file, { mediaType: "application/json", headers });
 }
 
+/** The pages of a file as one picture, for the model of the account; a refusal is told, not thrown. */
+async function look(ctx: FilesContext, request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
+  const uid = uidDe(request);
+  const { query: asked } = parseParams(request, {
+    query: { path: textParam({ min: 1, max: 1024 }), pages: textParam({ max: 200 }).optional() },
+  });
+  try {
+    const { run } = ctx.bac;
+    if (!run) throw new PreviewError("unavailable", 503, "no sandbox");
+    const { key, kind, pages } = await previewOf(ctx, uid, asked.path, "pages");
+    const file = pdfFile(await accountDir(ctx, uid), key);
+    if (file === null) throw new PreviewError("changed", 409, "gone");
+    const made = await lookAt(file, {
+      count: pages?.count ?? null,
+      asked: asked.pages ?? "",
+      isWord: kind === "docx",
+      run: (argv, pdf) => run(uid, argv, pdf),
+    });
+    const cut = pages?.truncated ? ["only the first rows of the workbook are drawn: it is too long"] : [];
+    return jsonReply(reply, { ok: true, ...made, alerts: [...cut, ...made.alerts] });
+  } catch (e) {
+    if (!(e instanceof PreviewError)) throw e;
+    return jsonReply(reply, { ok: false, error: TOLD[e.code] ?? e.message });
+  }
+}
+
 export function officeRoutes(ctx: FilesContext): DefinitionRoute[] {
   const route = (
     methode: "GET" | "POST",
@@ -132,6 +174,7 @@ export function officeRoutes(ctx: FilesContext): DefinitionRoute[] {
   });
   return [
     route("POST", "/api/sandbox/office/prepare", makeReady),
+    route("GET", "/api/sandbox/office/look", look),
     route("GET", "/api/sandbox/office/pdf/:key/:name", pdf),
     route("GET", "/api/sandbox/office/sheet/:key/:sheet/:chunk", sheetPart),
   ];

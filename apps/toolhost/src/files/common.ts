@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/common.ts — base of the host's file, Git and Office routes: the account's sandbox and agent, editor paths, agent refusals. */
-import { bacDuCompte } from "@elpis/sandbox";
+import { bacDuCompte, SYSTEM_PATH } from "@elpis/sandbox";
 
 import { envInt } from "@elpis/config";
 import { AgentClient, AgentError, parAgent as withFilesAgent } from ".";
@@ -20,7 +20,12 @@ export interface FilesSandbox extends BacDuCompte {
   agent(uid: number): Promise<AgentClient>;
   /** Stops the account's container (absent: these routes never stop the sandbox). */
   arreter?(uid: number): Promise<void>;
+  /** Runs a command in the account's container; gives all it writes. */
+  run?(uid: number, argv: readonly string[], stdin: Buffer): Promise<{ code: number; out: Buffer }>;
 }
+
+/** What a command of `run` may write: more is a command that went wrong. */
+const OUTPUT_MOST = 64 * 2 ** 20;
 
 /** Sandbox of the @elpis/sandbox registry (the account's Docker container, agent set by the composition). */
 export const REGISTRY_SANDBOX: FilesSandbox = {
@@ -32,6 +37,27 @@ export const REGISTRY_SANDBOX: FilesSandbox = {
   },
   async arreter(uid) {
     await (await bacDuCompte(uid)).stop();
+  },
+  async run(uid, argv, stdin) {
+    const parts: Buffer[] = [];
+    let size = 0;
+    const stop = new AbortController();
+    const onChunk = (stream: string, data: Buffer): void => {
+      if (stream !== "stdout" || stop.signal.aborted) return;
+      size += data.length;
+      if (size > OUTPUT_MOST) stop.abort(new Error(`${argv[0]} writes too much in the sandbox`));
+      else parts.push(Buffer.from(data));
+    };
+    const env = { PATH: SYSTEM_PATH };
+    const sandbox = await bacDuCompte(uid);
+    const { returncode } = await sandbox.exec(argv, {
+      stdin,
+      timeoutS: 60,
+      env,
+      onChunk,
+      signal: stop.signal,
+    });
+    return { code: returncode, out: Buffer.concat(parts) };
   },
 };
 

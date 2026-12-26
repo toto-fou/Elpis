@@ -45,7 +45,14 @@ export {
   browserMounts,
   browserMountSources,
 } from "./browser";
-export { isEntryAllowed, ENTRY_FORMAT, ACCOUNT_PATH, NPM_PREFIX, filteredProfile } from "./hardening";
+export {
+  isEntryAllowed,
+  ENTRY_FORMAT,
+  ACCOUNT_PATH,
+  NPM_PREFIX,
+  SYSTEM_PATH,
+  filteredProfile,
+} from "./hardening";
 export {
   adressesEpinglables,
   FORMAT_RESEAU,

@@ -39,7 +39,7 @@ Sections:
 `APP_SANDBOX_DIR`, `APP_SKILLS_DIR`, `APP_USER_SKILLS_DIR`, `APP_SKINS_DIR`, `APP_OFFICE_CACHE_DIR`: see
 [Environment variables](environment-variables.md)). Their former keys (`app.db_path`, `app.memory_dir`,
 `app.sandbox_dir`, `skills.dir`, `skills.user_dir`, `skins.dir`, `office_preview.cache_dir`) are still read until
-0.5.0 when the variable is unset, with a warning in the journal; `./elpis start`, `./elpis configure` and the
+0.6.0 when the variable is unset, with a warning in the journal; `./elpis start`, `./elpis configure` and the
 installer move them to `.env`.
 
 ## Adding a configuration setting

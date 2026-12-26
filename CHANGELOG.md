@@ -10,15 +10,16 @@ follow [SemVer](https://semver.org/).
 
 ### Upgrading
 
-- **Fonts**: Office previews and PDFs need fonts that `./elpis upgrade` does not install: `sudo apt install --no-install-recommends fonts-dejavu-core fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-symbola`. Without them, only these two are unavailable; `./elpis doctor` says so.
-- **Sandbox image 1.8.1**: `./elpis upgrade` loads or builds it; each container is recreated at its next use, so what was installed outside `/work` is lost.
-- **Installations under a single account**: the check that ends this upgrade still belongs to the previous version and may report the Office engine as missing. Run `./elpis doctor` again.
+- **From 0.3.0 or any later version**: `git pull --ff-only && ./elpis upgrade` (the code first, this once), or offline `bash <package>/upgrade.sh --dir /opt/elpis`. The fonts of the Office pages and, for older systemd units, `sudo ./elpis service install` are included (`docs/operations/upgrading.md`).
+- **Sandbox image 1.8.1**: loaded or built by the upgrade; each container is recreated at its next use, so what was installed outside `/work` is lost.
 - **LibreOffice and bubblewrap** no longer serve and can be removed by hand. `--with-office` and the LibreOffice settings of `office_preview` have no effect any more (list in `docs/operations/upgrading.md`).
 
 ### Added
 
 - **Excel tools**: `xlsx_create`, `xlsx_read` and `xlsx_edit`. Workbooks from data or from a CSV file, formulas stored with their results, tables, totals, pivots, conditional formats and charts.
 - **Word tools**: comments, tracked changes, two versions compared, templates and forms to fill, captions and references, page numbers in the table of contents.
+- **Upgrade in one command**: from now on, `./elpis upgrade` also does the steps that need root, after one question (none with `--yes`). It can be run as root, on servers without `sudo`.
+- **Offline upgrade**: the package of `make_release.sh` (`--zip` for a .zip) now holds the code, the fonts and `upgrade.sh`. From now on, `./elpis upgrade --offline <package>` does the same.
 - **Pages shown to the model**: `view_image` takes a Word, PowerPoint, Excel or PDF file, so the model can check the document it made.
 
 ### Changed

@@ -847,7 +847,7 @@ const voice = section({
   }),
 });
 
-/** Data folder paths that live in `.env`: their config.json key is read only when the variable is unset, with a warning unless it holds the default, until 0.5.0 (`./elpis configure` moves it to `.env`). Key, variable, default (`null`: computed). */
+/** Data folder paths that live in `.env`: their config.json key is read only when the variable is unset, with a warning unless it holds the default, until 0.6.0 (`./elpis configure` moves it to `.env`). Key, variable, default (`null`: computed). */
 export const RETIRED_PATH_KEYS: readonly (readonly [
   key: string,
   variable: string,

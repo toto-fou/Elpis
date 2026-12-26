@@ -9,6 +9,8 @@ export type { RefusalDetails } from "./input/error";
 export { isEmpty, isFields, nearest, Notes, plainText } from "./input/fields";
 export type { Fields } from "./input/fields";
 export { OfficePackage } from "./ooxml/package";
+export { numberContents } from "./pdf/contents";
+export { DRAWN_BY, toPdf } from "./pdf/convert";
 export { createWorkbook } from "./sheets/create";
 export { BUILT_IN_CODES } from "./sheets/formulas/number-code";
 export { editWorkbook } from "./sheets/edit";

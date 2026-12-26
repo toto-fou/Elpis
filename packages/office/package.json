@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@elpis/common": "*",
-    "marked": "17.0.6"
+    "marked": "17.0.6",
+    "reamkit": "1.40.1"
   }
 }

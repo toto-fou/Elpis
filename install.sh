@@ -133,7 +133,7 @@ ASSUME_YES=0; DRY_RUN=0; DO_CONFIGURE=""; AFTER=""; PLAIN=0   # AFTER : service 
 DATA_DIR="$ROOT"; NEW_DATA_DIR=""; CONFIGURE_ARGS=(); ARGS_INSTALL=("$@"); MODE_INSTALL=""; DEPLACE=0; HORS_STANDARD=0   # MODE_INSTALL : standard | essai ; DEPLACE : relancé après le déplacement
 while [ $# -gt 0 ]; do
     case "$1" in
-        --with-office|--no-office) echo "$1 : sans effet, les aperçus Office ne demandent plus LibreOffice." >&2 ;;  # accepted until 0.5.0
+        --with-office|--no-office) echo "$1 : sans effet, les aperçus Office ne demandent plus LibreOffice." >&2 ;;  # accepted until 0.6.0
         --with-caddy)   WITH_CADDY=1 ;;   --no-caddy)   WITH_CADDY=0 ;;
         --caddy-cert|--caddy-key)
                         [ $# -ge 2 ] && [ -n "$2" ] || { echo "$1 attend un fichier." >&2; exit 2; }
@@ -513,56 +513,6 @@ option_sans() {
     esac
 }
 
-# Groupes dont les noms valent sur ce système : tous sur Debian 12/13 et Ubuntu 24.04, le socle seul ailleurs.
-apt_groupes() {
-    local g
-    for g in "$@"; do { [ "$g" = socle ] || prerequis_os_connu; } && echo "$g"; done
-}
-
-# apt-get sans question, sous sudo s'il le faut ; le verrou de dpkg (mises à jour automatiques du premier démarrage) est attendu 5 min.
-apt_get() {
-    $SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get -y -q -o DPkg::Lock::Timeout=300 \
-        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
-}
-
-# apt-get update, réessayé 5 min tant que les listes sont verrouillées (DPkg::Lock::Timeout n'y vaut pas : mises à jour automatiques du premier démarrage).
-apt_mettre_a_jour() {
-    local essai sortie rc
-    for essai in $(seq 30); do
-        sortie="$(apt_get update 2>&1)"; rc=$?
-        printf '%s\n' "$sortie"
-        [ "$rc" -eq 0 ] && return 0
-        case "$sortie" in *"/var/lib/apt/lists/lock"*) ;; *) return "$rc" ;; esac
-        [ "$essai" -eq 1 ] && info "Listes apt verrouillées (mise à jour automatique en cours ?) : attente, 5 min au plus…"
-        sleep 10
-    done
-    return 1
-}
-
-# Installe les lignes données : apt-get update la première fois, puis la première alternative que proposent les dépôts.
-APT_A_JOUR=0; APT_MAJ_KO=0; APT_INTROUVABLES=()
-apt_installer() {
-    local choix=() paquets=() c
-    if [ "$APT_A_JOUR" -eq 0 ]; then
-        info "apt-get update…"
-        if ! apt_mettre_a_jour; then
-            APT_MAJ_KO=1
-            warn "apt-get update a échoué : listes de paquets déjà présentes utilisées."
-        fi
-        APT_A_JOUR=1
-    fi
-    mapfile -t choix < <(prerequis_choix "$@")
-    for c in "${choix[@]}"; do
-        case "$c" in
-            "!"*) APT_INTROUVABLES+=("$(prerequis_libelle "${c#!}")") ;;
-            *) case " ${paquets[*]} " in *" $c "*) ;; *) paquets+=("$c") ;; esac ;;
-        esac
-    done
-    [ "${#paquets[@]}" -gt 0 ] || return 1
-    info "apt-get install ${paquets[*]}"
-    apt_get install --no-install-recommends "${paquets[@]}"
-}
-
 # Paquets apt absents des groupes donnés, en une ligne : « aucun », ou leur nombre et leurs noms.
 apt_resume() {
     local manquants=() groupes=() l liste=""
@@ -607,6 +557,9 @@ installer_prerequis() {
     for l in "$@"; do [ "$l" = socle ] || prerequis_os_connu || autres+=("$l"); done
     [ "${#autres[@]}" -eq 0 ] \
         || note_warn "Noms de paquets de Debian 12/13 et Ubuntu 24.04 : sur $OS_NAME, seul le socle est installé ; installez l'équivalent des groupes ${autres[*]} (deploy/prerequis-apt.txt)."
+    if [[ " $* " == *" polices "* ]] && [ -n "$OFFLINE_DIR" ] && [ "$DRY_RUN" -eq 0 ] && [ "$DO_APT" -eq 1 ] && [ "$ADMIN_OK" -eq 1 ] && [ -n "$(prerequis_manquants polices)" ]; then
+        apt_from_package "$OFFLINE_DIR" || warn "Polices du paquet hors ligne non installées (voir ci-dessus)."
+    fi
     mapfile -t manquants < <(prerequis_manquants "${groupes[@]}")
     if [ "${#manquants[@]}" -eq 0 ]; then
         if [ "$DRY_RUN" -eq 1 ]; then etape "paquets apt (groupes ${groupes[*]}) : tous présents, rien à installer"
@@ -1305,20 +1258,17 @@ setup_database() {
 # =============================================================================
 # Navigateur monté dans les sandboxes (ses bibliothèques sont dans l'image) : hors ligne depuis le paquet, en ligne avec le npm de l'archive officielle, le temps de l'installation.
 install_browser() {
-    local bs="$ROOT/services/browser" chemin="$ROOT/node/bin:$PATH"
+    local o=()
     [ -x "$ROOT/node/bin/node" ] || { note_warn "Node.js du core absent (node/) : service navigateur non installé."; return 0; }
     if [ -n "$OFFLINE_DIR" ]; then
         [ -d "$OFFLINE_DIR/browser" ] || { note_warn "$OFFLINE_DIR/browser absent : navigateur non installé."; return 0; }
-        rm -rf "$bs/offline" && cp -a "$OFFLINE_DIR/browser" "$bs/offline"
-        [ "$AS_ROOT" -eq 1 ] && chown -R "$APP_USER": "$bs/offline"
-        ( cd "$bs" && as_app env PATH="$chemin" ./install_offline.sh ) || note_warn "Installation hors-ligne du navigateur incomplète."
-        return 0
+        o=(--offline "$OFFLINE_DIR")
     fi
-    as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-modules \
-        || { note_warn "npm ci a échoué (réseau ?) : navigateur indisponible."; return 0; }
-    as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur \
-        || { note_warn "Bundle du service navigateur non construit : navigateur indisponible."; return 0; }
-    if as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-shell; then ok "Service navigateur prêt."; else note_warn "Installation de Chromium incomplète (réseau ?)."; fi
+    as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-modules "${o[@]}" \
+        || { note_warn "Modules du navigateur non installés (voir ci-dessus) : navigateur indisponible."; return 0; }
+    as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur "${o[@]}" \
+        || { note_warn "Bundle du service navigateur non installé : navigateur indisponible."; return 0; }
+    if as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-shell "${o[@]}"; then ok "Service navigateur prêt."; else note_warn "Installation de Chromium incomplète (voir ci-dessus)."; fi
 }
 
 # old_docker DOCKER… : Docker older than 26 isolates the sandboxes from each other less (Debian 12): accepted, reported.

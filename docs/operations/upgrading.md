@@ -1,48 +1,91 @@
 # Upgrading
 
 ```bash
-./elpis upgrade               # full backup, then upgrade
-./elpis upgrade --no-backup   # without a prior backup
+./elpis upgrade                      # full backup, then upgrade
+./elpis upgrade --yes                # same, without a question
+./elpis upgrade --no-backup          # without a prior backup
+./elpis upgrade --offline <package>  # without network, from the offline package
 ```
 
-In order: refusal if the repository has local modifications, full backup in
-`backups/` (fails if the database could not enter it), `git pull --ff-only`,
-Python dependencies, Node.js
-runtime from `deploy/node/node.env` into `node/`, core rebuilt (`npm ci`,
-`npm run build`, with the official archive's npm for the duration of the build;
-the old bundle stays in place if the build fails), sandbox image expected by
-the code (loaded from `deploy/docker/sandbox/elpis-sandbox-<version>.tar.gz`
-if the archive is there, otherwise built — network required; on failure, the
-upgrade stops with the steps to follow; an account outside the `docker` group,
-such as the operator of one account per service, checks, loads or builds it
-through sudo, never joins the group, and gets the build files back),
-restart, then checks: the application
-and the console answer, and no database migration is pending — they are
-applied at startup, **forward only**. The command stops at the first failing
-step, prints the start and end commits (`Code : a1b2c3d → e4f5a6b`, note the
-first for a rollback) and ends with `./elpis doctor`.
+## Upgrading to 0.5.0
 
-`upgrade` goes through the package registries (pip, npm) and nodejs.org (the
-official Node.js archive, for the runtime and the build's npm): it needs the
-network. An offline server is upgraded with the code and the offline package of
-the new version: backup (`./elpis backup full`), services stopped, code files
-replaced by those of the new version (what git ignores stays in place:
-configuration, `.env`, data, `venv/`, `node/`), then `./install.sh --offline
-<package>` and `sudo systemctl start elpis.target`. Files that the new version
-deleted stay in place without bothering the core: its check covers only the
-bundle's sources, listed in `apps/core/dist/construction.json`. Before a
-restart, `./elpis restart` and `./elpis doctor` show the migrations that
-startup will apply.
+From 0.3.0 or any later version, in the Elpis folder, under the account that owns it
+(`sudo` is asked for when needed).
 
-`upgrade` redoes neither the apt packages nor the systemd units (it does
-reinstall the browser service's modules and its Chromium shell when they
-changed, which needs the network): when the release notes
-([CHANGELOG.md](../../CHANGELOG.md)) ask for it, run
-`./install.sh --yes --service` again (below).
+With network access, get the code first, this once: `./elpis upgrade` alone still runs
+the script of the version in place, which does not install the fonts and, from 0.3.0,
+can stop at the sandbox image. If it was already run, these lines finish the work.
 
-**Re-running `install.sh` on an existing installation** is the most complete
-upgrade, and the only one for the move from the Python core to the TypeScript
-core. With `--yes`, nothing is asked (except sudo, at the start) and the
+```bash
+git rev-parse --short HEAD              # commit in place, to note for a rollback
+git pull --ff-only && ./elpis upgrade
+```
+
+Without network access, with the [offline package](offline-install.md) of 0.5.0:
+
+```bash
+bash <package>/upgrade.sh --dir /opt/elpis --check   # checks only, nothing changes
+bash <package>/upgrade.sh --dir /opt/elpis
+```
+
+Both scripts also run as root, the code staying its owner's: with `sudo`, for one
+password at the start, or from `su -` on a server without it. `git pull` stays under the
+account that owns the folder.
+
+What changes on the server:
+
+- the fonts of the Office previews and PDFs are installed;
+- the sandbox image becomes 1.8.1: each sandbox is recreated at its next use, and what
+  had been installed in it outside `/work` is lost;
+- older systemd units (one account for every service, or data still in the code folder)
+  are written again by `sudo ./elpis service install`: one account per service, data in
+  `/var/lib/elpis`. In a folder closed to the other accounts, they stay as they are and
+  `./elpis doctor` says what to do first;
+- `.odt`, `.ods` and `.odp` files can no longer be exported to PDF;
+- LibreOffice and bubblewrap no longer serve. Remove them by hand if nothing else uses
+  them: `sudo apt remove 'libreoffice-*' bubblewrap`, and `/etc/apparmor.d/elpis-bwrap`
+  on Ubuntu.
+
+## What the upgrade does
+
+It stops at the first step that fails: fix the cause and run it again, with
+`--no-backup` if the backup was already made.
+
+1. Refusal if the repository has local modifications.
+2. Full backup in `backups/`, which fails if the database could not enter it.
+3. `git pull --ff-only`. The script of the new version takes over, and prints the start
+   and end commits (`Code : a1b2c3d → e4f5a6b`, note the first for a rollback).
+4. Steps that need root, listed and done after one question (none with `--yes`): the
+   missing apt packages (`deploy/prerequis-apt.txt`) and, at the restart, the systemd
+   units that still run every service under one account or keep the data in the code
+   folder. After a refusal, or without a terminal, the upgrade goes on and shows the
+   commands to run.
+5. Python dependencies, Node.js runtime of `deploy/node/node.env` in `node/`, then core,
+   tool host and interface (`npm ci`, `npm run build`, with the official archive's npm
+   for the duration of the build). The old core and tool host stay in place if their
+   build fails. The browser service's modules and its Chromium shell are reinstalled
+   when they changed.
+6. Sandbox image expected by the code, loaded from
+   `deploy/docker/sandbox/elpis-sandbox-<version>.tar.gz` if the archive is there,
+   otherwise built. An account outside the `docker` group, such as the operator of one
+   account per service, does it through sudo, never joins the group, and gets the build
+   files back.
+7. Restart. It applies the database migrations, **forward only**; `./elpis restart` and
+   `./elpis doctor` show beforehand those that wait.
+8. Checks: the application and the console answer, no migration is pending, then
+   `./elpis doctor`.
+
+These steps need the network (pip, npm, nodejs.org). With `--offline`, the package takes
+its place: `upgrade.sh` checks everything before changing anything (sums of the package,
+versions, architecture, Python, local modifications), has the version in place make the
+backup and puts the new code there, from the git history of the package; the script of
+the new version then does steps 4 to 8 from the package. A folder without git gets the
+code from an archive: the files it replaces are kept in `code-<version>-<date>.tar.gz`,
+and those the new version deleted stay in place without bothering the core, whose check
+covers only the sources listed in `apps/core/dist/construction.json`.
+
+**Re-running `install.sh` on an existing installation** also upgrades it, and is the
+only way from the Python core to the TypeScript core. With `--yes`, nothing is asked (except sudo, at the start) and the
 configuration is not redone: `config.json`, `.env` and the database
 (`user_db/`) stay as they are, and the database receives its migrations at
 startup. The script installs the missing apt packages, updates the venv, puts
@@ -158,16 +201,12 @@ itself.
 For an installation that predates the security changes of the current
 version:
 
-- Office previews and PDFs need fonts that `./elpis upgrade` does not install:
-  `./elpis doctor` gives the command. LibreOffice and bubblewrap no longer serve: they
-  can be removed by hand (`sudo apt remove 'libreoffice-*' bubblewrap`) if nothing else
-  uses them, with `/etc/apparmor.d/elpis-bwrap` on Ubuntu, and so can the
-  `profiles` and `jobs` folders of the preview cache
-  (`user_sandboxes/.office-cache`). `.odt`, `.ods` and `.odp` files can no longer
-  be exported to PDF. The LibreOffice settings of `config.json › office_preview`
+- LibreOffice no longer draws the Office previews and PDFs
+  ([above](#upgrading-to-050)). Its settings in `config.json › office_preview`
   (`isolation`, `soffice_bin`, `timeout_s`, `wait_s`, `slots`, `slots_per_user`,
-  `max_pdf_mb`, `first_pages`, `full_timeout_s`, `max_pages`, `xlsx_max_pages`)
-  no longer have any effect.
+  `max_pdf_mb`, `first_pages`, `full_timeout_s`, `max_pages`, `xlsx_max_pages`) no
+  longer have any effect, and the `profiles` and `jobs` folders of the preview cache
+  (`user_sandboxes/.office-cache`) can be removed by hand.
 - The tools' and editor's Git runs in the sandbox; its network operations go
   through the host relay, over `https` or `http` only (no more `ssh` or
   `git://`).
@@ -179,9 +218,7 @@ version:
   message); only the terminal and command execution still work. They are
   recreated on first use once the image is present. The image no longer has
   LibreOffice (`soffice`).
-- Sandbox containers are recreated on first use: whatever had been installed
-  outside `/work` is lost.
-- They keep only the capabilities they need: without `NET_RAW`, `ping` works,
+- The containers keep only the capabilities they need: without `NET_RAW`, `ping` works,
   `tcpdump` and `mtr` do not. A specific need is restored in Admin console › Sandbox ›
   Limits & policy › Advanced ("`docker run` flags", one argument per line, for
   example `--cap-add=NET_RAW`); it applies to containers created afterwards

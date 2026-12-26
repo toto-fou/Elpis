@@ -7,16 +7,20 @@ version** as the server.
 On the connected machine, at the wanted version:
 
 ```bash
-git archive --format=tar.gz -o elpis-<version>.tar.gz <tag>
-./make_release.sh <version> [--no-sandbox] [--no-browser] [--with-sources] [--sign]
+git checkout <tag>
+./make_release.sh [--zip] [--no-sandbox] [--no-browser] [--with-sources] [--sign]
 ```
 
-`make_release.sh` writes `dist/elpis-offline-<version>-<arch>.tar`: Python
-wheels, sandbox image, browser (npm dependencies, the Chromium
-headless shell and ffmpeg, about 120 MB; without the OS packages, which
-`install.sh` takes through apt from the LAN mirror, Caddy included), and for
-the core:
+`make_release.sh` writes `dist/elpis-offline-<version>-<arch>.tar` (`.zip` with
+`--zip`), for a new installation or an upgrade. It needs the whole git history (a clone
+without `--depth`). In the package:
 
+- `upgrade.sh`: upgrades an installation, from 0.3.0 or any later version;
+- `code/`: the code (an archive, and the git history);
+- `apt/`: the fonts of the Office pages. The other OS packages, Caddy included, come
+  through apt from the LAN mirror or the OS media;
+- `wheels/`, `sandbox/`, `browser/`: Python wheels, sandbox image, browser (npm
+  dependencies, the Chromium headless shell and ffmpeg, about 120 MB);
 - `node/`: the Node.js runtime, namely the official archive from nodejs.org
   (SHA-256 sum from the signed `SHASUMS256.txt`, pinned in
   `deploy/node/node.env`) **without npm, npx or corepack**. Its fingerprint
@@ -73,14 +77,15 @@ On the server, from the account that will run Elpis (`sudo` is requested for
 the services):
 
 ```bash
-mkdir elpis && tar -xzf elpis-<version>.tar.gz -C elpis && cd elpis
-tar -xf ../elpis-offline-<version>-<arch>.tar -C ..
+tar -xf elpis-offline-<version>-<arch>.tar     # or: unzip elpis-offline-<version>-<arch>.zip
+mkdir elpis && tar -xzf elpis-offline-<version>-<arch>/code/elpis.tar.gz -C elpis && cd elpis
 ./install.sh --offline ../elpis-offline-<version>-<arch> --standard
 ./elpis doctor
 ```
 
-The apt packages (above) come from the LAN mirror or the OS media, through
-`install.sh` itself. It then installs Node.js in `node/`, then the bundle in
+To upgrade an existing installation instead, see [Upgrading](upgrading.md).
+
+`install.sh` installs the apt packages, Node.js in `node/`, then the bundle in
 `apps/core/dist`. This bundle is refused if it was built for other sources than
 this repository (fingerprint of the sources listed in `construction.json`) or
 if its native module (better-sqlite3) does not load here. The application

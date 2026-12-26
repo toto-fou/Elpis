@@ -19,8 +19,8 @@
 #                               (lues dans browsers.json — pas de devinette)
 #    • MANIFEST.txt           → versions, sha256, contenu
 #
-#  Ensuite : copie tout le dossier services/browser/ sur la VM cible (offline)
-#  et lance `./install_offline.sh` là-bas — aucun accès réseau requis.
+#  Appelé par make_release.sh, qui en fait browser/ dans le paquet hors ligne ;
+#  sur la cible, deploy/node/installer.sh --offline l'installe.
 #
 #  Usage :
 #    ./fetch_offline_deps.sh            # deps npm + headless shell + ffmpeg
@@ -143,8 +143,4 @@ cat <<EOF
 
 ${C_G}✔ Bundle offline prêt dans $(pwd)/$OFFLINE${C_0}
 $(du -sh "$OFFLINE" | cut -f1) au total.
-
-PORTAGE :
-  1. Copie tout le dossier services/browser/ (offline/ inclus) sur la VM cible.
-  2. Sur la cible, SANS internet :  ./install_offline.sh
 EOF

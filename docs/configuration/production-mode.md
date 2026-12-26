@@ -8,7 +8,7 @@ sudo ./elpis service install    # or: service remove ; ./elpis service print to 
   `elpis.target`, started at boot, restarted on failure, logs in
   journald under the tag `elpis-<service>` (`./elpis logs main -f`).
   Rerun `sudo ./elpis service install` after an update that changes the units
-  (`./elpis upgrade` does not rewrite them).
+  (`./elpis upgrade` does it for those of one account for every service, before 0.4.12).
 - Service accounts: one per service (`elpis-main`, `elpis-admin`, `elpis-toolhost`,
   created by `service install`; only the tool host unit gets the `docker` group). Other accounts
   must reach the installation (`/opt/elpis` recommended; from a home folder, a first

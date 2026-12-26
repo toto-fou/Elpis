@@ -1,5 +1,5 @@
 ## SPDX-License-Identifier: MIT
-## deploy/prerequis-apt.txt — paquets apt qu'installe ./install.sh (Debian 12 et 13, Ubuntu 24.04) : « # groupe — rôle » ouvre un groupe, « a | b » accepte l'un ou l'autre et installe le premier que proposent les dépôts.
+## deploy/prerequis-apt.txt — paquets apt qu'installent ./install.sh et ./elpis upgrade (Debian 12 et 13, Ubuntu 24.04) : « # groupe — rôle » ouvre un groupe, « a | b » accepte l'un ou l'autre et installe le premier que proposent les dépôts.
 
 # socle — Python et son venv, téléchargements, certificats, mises à jour par git
 python3

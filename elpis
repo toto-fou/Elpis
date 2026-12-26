@@ -30,9 +30,13 @@
 #  ./elpis service print         affiche les unités sans rien installer
 #  ./elpis doctor                diagnostic de l'installation
 #  ./elpis backup [full|db|sandboxes]   sauvegarde dans backups/ (0600)
-#  ./elpis upgrade [--no-backup] sauvegarde, git pull --ff-only, dépendances,
-#                                core et hôte d'outils Node reconstruits,
-#                                redémarrage (migrations au démarrage), doctor
+#  ./elpis upgrade [--yes] [--no-backup]  sauvegarde, git pull --ff-only,
+#                                paquets système manquants, dépendances, core
+#                                et hôte d'outils Node reconstruits, redémarrage
+#                                (migrations au démarrage), doctor ; --yes :
+#                                actions sous sudo sans question
+#  ./elpis upgrade --offline DOSSIER [--yes] [--no-backup]  sans réseau, depuis
+#                                le paquet de make_release.sh
 #  ./elpis db info|check|transfer|use   base de données : état, test d'une
 #                                cible, copie vers une base vide, choix du
 #                                moteur (« ./elpis db use sqlite » = porte de
@@ -512,7 +516,7 @@ apt_groupe_sert() {
 _db_local_unit() { lanceur unite-base; }
 
 # mcp.json et chemins de config.json qui suivent la version, sans question ; .env relu s'il l'était : il peut avoir pris des chemins.
-migrer_mcp() { "$PY" "$ROOT/deploy/configure.py" --migrer-mcp || warn "mcp.json ou chemins de config.json non migrés : ./elpis configure"; [ "$ENV_CHARGE" != 1 ] || lire_env; }
+migrer_mcp() { as_owner "$PY" "$ROOT/deploy/configure.py" --migrer-mcp || warn "mcp.json ou chemins de config.json non migrés : ./elpis configure"; [ "$ENV_CHARGE" != 1 ] || lire_env; }
 
 svc_available() {
     case "$1" in
@@ -625,10 +629,9 @@ ecrire_env() {
 # Dossiers qu'emporte le déplacement des données : ceux que data-dir crée et l'image de sandbox déposée ; user_db en dernier, lui dit que les données sont encore dans le code.
 DOSSIERS_DONNEES=(user_sandboxes user_skills user_skins backups logs sandbox_images user_db)
 
-# deplacer_donnees DOSSIER : données du code déplacées dans DOSSIER (vu par dossier_libre), Elpis arrêté ; tout refus avant le premier déplacement, tout retour en arrière au moindre échec.
-deplacer_donnees() {
-    local d="$1" n e v faits=()
-    ! ecrivains_en_marche || die "Données non déplacées : Elpis tourne encore (./elpis stop), puis relancez."
+# move_allowed FOLDER: everything that refuses the move of the data into FOLDER (seen by dossier_libre), looked at without changing anything.
+move_allowed() {
+    local d="$1" n e v
     [ "$ENV_CHARGE" = 1 ] || lire_env
     for e in ${ENV_PAIRES[@]+"${ENV_PAIRES[@]}"}; do
         for n in "${DOSSIERS_DONNEES[@]}"; do
@@ -641,11 +644,19 @@ deplacer_donnees() {
                 || die "$ROOT/.env : ${e%%=*} nomme un chemin relatif hors des dossiers que le déplacement emporte : écrivez-le en absolu, puis relancez ; rien n'est déplacé." ;;
         esac
     done
-    mkdir -p -- "$d" || die "Dossier des données $d non créé : rien n'est déplacé."
     for n in "${DOSSIERS_DONNEES[@]}"; do
         [ ! -L "$ROOT/$n" ] || die "$ROOT/$n est un lien : remettez-y le dossier lui-même, puis relancez ; rien n'est déplacé."
     done
+    until [ -d "$d" ]; do d="$(dirname -- "$d")"; done
     place_suffisante "$d" "${DOSSIERS_DONNEES[@]/#/$ROOT/}"
+}
+
+# deplacer_donnees DOSSIER : données du code déplacées dans DOSSIER, Elpis arrêté ; tout refus avant le premier déplacement (move_allowed), tout retour en arrière au moindre échec.
+deplacer_donnees() {
+    local d="$1" n faits=()
+    ! ecrivains_en_marche || die "Données non déplacées : Elpis tourne encore (./elpis stop), puis relancez."
+    move_allowed "$d"
+    mkdir -p -- "$d" || die "Dossier des données $d non créé : rien n'est déplacé."
     arreter_conteneurs_bacs "$ROOT/user_sandboxes" >&2 || die "Conteneurs des sandboxes pas tous arrêtés (voir ci-dessus) : rien n'est déplacé."
     info "Déplacement des données dans $d…" >&2
     # Neither Ctrl-C nor a lost terminal stops the moves half-way (the mv children inherit the ignored signals).
@@ -1773,7 +1784,7 @@ cmd_service() {
     case "$action" in
         install)
             # Un compte par service ; ELPIS_USER : l'opérateur, qui administre Elpis.
-            local run_user ancien
+            local run_user ancien donnees="$SYS_PREFIXE/var/lib/$UNIT_PREFIX"
             # Root ne lance pas le core : .env vérifié et lu, Node ; les chemins viennent avec les unités.
             need_venv
             charger_env_sur
@@ -1782,9 +1793,10 @@ cmd_service() {
             run_user="${ELPIS_USER:-$(operateur)}"
             [ -n "$run_user" ] && [ "$run_user" != root ] && id "$run_user" >/dev/null 2>&1 \
                 || die "Opérateur inconnu (compte qui administre Elpis, mis dans le groupe $GROUPE_DONNEES) : lancez via sudo depuis votre compte, ou ELPIS_USER=nom."
-            # Avant d'arrêter quoi que ce soit : nom de l'opérateur (listes de comptes), chemins de .env et mémoire hors des sandboxes, vérifiés comme pour les unités.
+            # Avant d'arrêter quoi que ce soit : nom de l'opérateur (listes de comptes), chemins de .env et mémoire hors des sandboxes, vérifiés comme pour les unités ; déplacement des données encore dans le code.
             _mot_unite "Opérateur" "$run_user" nom
             ( chemins_separes && memoire_hors_des_bacs ) || exit 1
+            [ "$DATA_DIR" != "$ROOT" ] || [ ! -d "$ROOT/user_db" ] || ( dossier_libre "$donnees" && move_allowed "$donnees" ) || exit 1
             ancien="$(compte_services) $(stat -c %U -- "$AUDIT_DIR_SYS" 2>/dev/null)"  # folder absent: no extra account
             # Avant toute sonde sous un compte des services : services arrêtés (main tuerait ou tracerait les sondes de son compte) et ptrace limité ; remis tels quels si l'installation s'arrête avant de rien changer d'autre.
             RELANCER=0; if systemctl is-active --quiet "${UNIT_PREFIX}.target"; then RELANCER=1; fi
@@ -1813,7 +1825,7 @@ cmd_service() {
             # Données encore dans le code : déplacées dans /var/lib/<préfixe> après les étapes qui peuvent arrêter service install, avant celles qui suivent leurs chemins ; processus lancés à la main arrêtés d'abord.
             if [ "$DATA_DIR" = "$ROOT" ] && [ -d "$ROOT/user_db" ]; then
                 COMPTES_ARRET="$ancien $run_user" cmd_stop || true  # processes started by hand may be absent
-                (dossier_libre "$SYS_PREFIXE/var/lib/$UNIT_PREFIX" && deplacer_donnees "$SYS_PREFIXE/var/lib/$UNIT_PREFIX") \
+                (dossier_libre "$donnees" && deplacer_donnees "$donnees") \
                     || die "Données laissées dans $ROOT (voir ci-dessus) : services arrêtés ; relancez sudo ./elpis service install une fois corrigé."
                 lire_env
             fi
@@ -2070,11 +2082,11 @@ shell_present() {
     [ -f "$d/INSTALLATION_COMPLETE" ] && [ -f "$b" ] && [ -x "$b" ] && [ -s "$b" ]
 }
 
-# True if the expected headless shell revision is missing (unreadable browsers.json included) from the running account's browsers.
+# True if the expected headless shell revision is missing (unreadable browsers.json included) from the browsers of the owner of the code.
 shell_navigateur_manquant() {
     local rev pw
     rev="$(revision_shell_attendue)"
-    pw="$(_navigateurs "$(id -un)")"
+    pw="$(_navigateurs "$(stat -c %U -- "$ROOT")")"
     ! shell_present "$pw" "$rev"
 }
 
@@ -2845,6 +2857,16 @@ en_compte() {
     if [ "$(id -u)" -eq 0 ]; then (cd / && _hors_terminal runuser -u "$u" -- "$@"); else "$@"; fi
 }
 
+# as_root COMMAND…: through sudo when another account runs this script.
+as_root() { if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi; }
+
+# as_owner COMMAND…: git, pip and builds, under the owner of the code when root runs this script.
+as_owner() {
+    [ "$(id -u)" -eq 0 ] || { "$@"; return; }
+    local o; o="$(stat -c %U -- "$ROOT")"
+    en_compte "$o" env "HOME=$(getent passwd "$o" | cut -d: -f6)" "$@"
+}
+
 # Vrai si main, admin ou l'hôte d'outils tourne (unité active ou lancement à la main) : ils gardent leur dossier d'audit jusqu'à l'arrêt.
 ecrivains_en_marche() {
     local s
@@ -3071,116 +3093,179 @@ ensure_sandbox_image() {
         return 0
     fi
     arch="$dir/elpis-sandbox-${img##*:}.tar.gz"
+    [ -z "${offline:-}" ] || arch="$offline/sandbox/${arch##*/}"
     if [ -f "$arch" ]; then
         info "Image de sandbox $img : chargement de $(basename "$arch")…"
         "${par[@]}" bash "$dir/load_image.sh" "$arch" && return 0
     fi
+    [ -z "${offline:-}" ] || { warn "Image de sandbox $img absente du paquet hors ligne, ou refusée."; return 1; }
     info "Image de sandbox $img absente : construction (réseau requis, plusieurs minutes)…"
     "${par[@]}" bash "$dir/build_offline.sh" || return 1
-    # Construite par sudo : les fichiers de construction reviennent au compte du dépôt.
-    [ "${#par[@]}" -eq 0 ] || [ ! -e "$dir/build_assets" ] || sudo chown -R "$(id -u):$(id -g)" -- "$dir/build_assets" \
-        || warn "Fichiers de construction laissés à root : sudo chown -R $(id -un) $dir/build_assets"
+    # Construite par root : les fichiers de construction reviennent au compte du dépôt.
+    { [ "${#par[@]}" -eq 0 ] && [ "$(id -u)" -ne 0 ]; } || [ ! -e "$dir/build_assets" ] || as_root chown -R "$(stat -c %u:%g -- "$ROOT")" -- "$dir/build_assets" \
+        || warn "Fichiers de construction laissés à root : sudo chown -R $(stat -c %U -- "$ROOT") $dir/build_assets"
     return 0
 }
 
 # Unités relancées après une mise à jour ; unités d'une version précédente sous un seul compte (elles ne fixent pas le dossier de la mémoire) : arrêtées, mémoire des comptes déplacée sous le compte des unités (deplacer_memoire ; lancé par un autre compte : laissée, le core la recopie au premier usage), puis démarrées.
 relancer_unites() {
     local u=""
-    if [ "$(mode_installe)" = separes ]; then sudo systemctl restart "${UNIT_PREFIX}.target"; return; fi
-    sudo systemctl stop "${UNIT_PREFIX}.target" || return 1
+    if [ "$(mode_installe)" = separes ]; then as_root systemctl restart "${UNIT_PREFIX}.target"; return; fi
+    as_root systemctl stop "${UNIT_PREFIX}.target" || return 1
     if u="$(compte_services)" && [ -n "$u" ]; then
         if [ "$(id -u)" -eq 0 ]; then deplacer_memoire "${SANDBOX_DIR:-}" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$u"  # empty value: deplacer_memoire skips
         elif [ "$u" = "$(id -un)" ]; then deplacer_memoire "${SANDBOX_DIR:-}" "$(core_cmd config MEMORY_DIR 2>/dev/null)"; fi  # empty value: deplacer_memoire skips
     fi
-    sudo systemctl start "${UNIT_PREFIX}.target"
+    as_root systemctl start "${UNIT_PREFIX}.target"
 }
 
-cmd_upgrade() {
-    local backup=1 req="$ROOT/requirements.txt" nav_echec=""
-    case "${1:-}" in --no-backup) backup=0 ;; "") ;; *) die "Usage : ./elpis upgrade [--no-backup]" ;; esac
-    [ "$(id -u)" -ne 0 ] || [ "$(mode_installe)" != separes ] \
-        || die "Un compte par service : ./elpis upgrade se lance sans sudo, depuis le compte de l'opérateur (la sauvegarde et le redémarrage demandent sudo d'eux-mêmes)."
-    [ "$(id -u)" -ne 0 ] || [ "$(stat -c %U -- "$ROOT")" = root ] \
-        || die "Le dépôt appartient à $(stat -c %U -- "$ROOT") : lancez ./elpis upgrade depuis ce compte, sans sudo (la sauvegarde et le redémarrage demandent sudo d'eux-mêmes)."
-    load_runtime
-    git -C "$ROOT" diff --quiet HEAD -- \
-        || die "Modifications locales dans le dépôt (git status) : mise à jour annulée."
-    if [ "$backup" -eq 1 ]; then
-        info "Sauvegarde complète…"
-        local rc=0
-        # Un compte par service : la sauvegarde passe par root (sudo), le reste de la mise à jour reste à l'opérateur.
-        if [ "$(mode_installe)" = separes ] && [ "$(id -u)" -ne 0 ]; then sudo "$ROOT/elpis" backup full || rc=$?; else cmd_backup full || rc=$?; fi
-        # 3 : sauvegarde faite, mais des données (le /work d'un compte, un fichier) n'ont pas pu être lues : la base y est, la mise à jour continue.
-        if [ "$rc" -eq 3 ]; then
-            warn "Sauvegarde incomplète (données non lues listées ci-dessus) : la mise à jour continue."
-        elif [ "$rc" -ne 0 ]; then
-            die "Sauvegarde échouée : mise à jour annulée (--no-backup pour passer outre)."
-        fi
+# Missing apt packages that every upgrade needs (the others came with their component); offline, nothing is compiled here.
+upgrade_packages() {
+    local groups=(socle polices)
+    command -v dpkg-query >/dev/null 2>&1 || return 0
+    [ -n "$offline" ] || groups+=(construction-hote)
+    mapfile -t groups < <(apt_groupes "${groups[@]}")
+    prerequis_manquants "${groups[@]}"
+}
+
+# Steps the upgrade asks root for: packages (installed here) and units to write again (UPGRADE_SERVICES=1, done at the restart). One question, none with --yes; without a terminal or after a refusal, the commands are shown and the upgrade goes on.
+upgrade_steps() {
+    local accepted="$1" packages=() r="" SUDO=sudo
+    [ "$(id -u)" -ne 0 ] || SUDO=""
+    UPGRADE_SERVICES=0
+    mapfile -t packages < <(upgrade_packages)
+    # Older units: one account for every service (before 0.4.12), or data still in the code folder (before 0.4.10). In a folder closed to the other accounts, service install would refuse: doctor says what to do first.
+    if systemd_installed && { [ "$(mode_installe)" != separes ] || [ "$DATA_DIR" = "$ROOT" ]; } && ! dossier_ferme "$ROOT" >/dev/null; then UPGRADE_SERVICES=1; fi
+    [ "${#packages[@]}" -gt 0 ] || [ "$UPGRADE_SERVICES" -eq 1 ] || return 0
+    info "À faire par root pour cette version :"
+    [ "${#packages[@]}" -eq 0 ] || echo "  - paquets système : $(prerequis_commande "${packages[@]}")"
+    [ "$UPGRADE_SERVICES" -eq 0 ] || echo "  - services : un compte par service, données hors du code : sudo ./elpis service install"
+    if [ "$accepted" -eq 0 ] && [ -t 0 ]; then
+        read -r -p "Le faire pendant la mise à jour ? [O/n] " r
+        case "$r" in ''|[oOyY]*) accepted=1 ;; esac
     fi
-    local before; before="$(git -C "$ROOT" rev-parse --short HEAD)"
-    info "Code (git pull --ff-only)…"
-    git -C "$ROOT" pull --ff-only || die "git pull --ff-only a échoué : rien n'a été modifié."
-    . "$ROOT/deploy/node/node.env"
-    info "Code : $before → $(git -C "$ROOT" rev-parse --short HEAD)"
+    if [ "$accepted" -eq 0 ]; then
+        UPGRADE_SERVICES=0
+        warn "Non fait : lancez ces commandes après la mise à jour, ou ./elpis upgrade --yes --no-backup."
+        return 0
+    fi
+    [ -z "$offline" ] || [ "${#packages[@]}" -eq 0 ] || { apt_from_package "$offline"; mapfile -t packages < <(upgrade_packages); }
+    [ "${#packages[@]}" -eq 0 ] || { apt_installer "${packages[@]}"; mapfile -t packages < <(upgrade_packages); }
+    [ "${#packages[@]}" -eq 0 ] || warn "Paquets système non installés (voir ci-dessus) : $(prerequis_commande "${packages[@]}")"
+}
+
+# node_step STEP…: deploy/node/installer.sh under the owner of the code, from the offline package if there is one; the steps share one download of Node.js and one npm ci (CACHE_NODE).
+node_step() { as_owner env "ELPIS_NODE_CACHE=$CACHE_NODE" "$ROOT/deploy/node/installer.sh" "$@" ${offline:+--offline "$offline"}; }
+
+cmd_upgrade() {
+    local backup=1 yes=0 offline="" args=() owner again mask base rc=0 bs="$ROOT/services/browser" shell_requis=0 nav_echec="" before="${ELPIS_UPGRADE_FROM:-}"
+    unset ELPIS_UPGRADE_FROM
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --no-backup) backup=0; args+=("$1") ;;
+            --yes) yes=1; args+=("$1") ;;
+            --offline)
+                offline="${2:?--offline attend le dossier du paquet}"; [[ "$offline" == /* ]] || offline="$OLDPWD/$offline"
+                [ -f "$offline/upgrade.sh" ] || die "--offline attend le dossier du paquet hors ligne déplié (upgrade.sh absent de $offline)."
+                shift ;;
+            *) die "Usage : ./elpis upgrade [--yes] [--no-backup] [--offline DOSSIER]" ;;
+        esac
+        shift
+    done
+    # The package puts its own code in place, from any version since 0.3.0, then runs this command again (ELPIS_UPGRADE_FROM).
+    [ -z "$offline" ] || [ -n "$before" ] || exec bash "$offline/upgrade.sh" --dir "$ROOT" "${args[@]}"
+    again="relancez ./elpis upgrade --no-backup${offline:+ --offline $offline} une fois corrigé"
+    # Root runs it (no sudo on this server, or one password for everything): the operator stays the owner of the code.
+    owner="$(stat -c %U -- "$ROOT")"
+    [ "$(id -u)" -ne 0 ] || [ "$owner" = root ] || export ELPIS_USER="${ELPIS_USER:-$owner}"
+    load_runtime
+    ! systemd_installed || as_root true || die "Droits administrateur nécessaires pour les services (sudo absent ou refusé) : lancez cette commande en root (su -)."
+    if [ -z "$before" ]; then
+        as_owner git -C "$ROOT" diff --quiet HEAD -- \
+            || die "Modifications locales dans le dépôt (git status) : mise à jour annulée."
+        if [ "$backup" -eq 1 ]; then
+            info "Sauvegarde complète…"
+            # Un compte par service : root seul lit toutes les clés à sauvegarder.
+            if [ "$(mode_installe)" = separes ]; then as_root "$ROOT/elpis" backup full || rc=$?; else as_owner "$ROOT/elpis" backup full || rc=$?; fi
+            # 3 : sauvegarde faite, mais des données (le /work d'un compte, un fichier) n'ont pas pu être lues : la base y est, la mise à jour continue.
+            if [ "$rc" -eq 3 ]; then
+                warn "Sauvegarde incomplète (données non lues listées ci-dessus) : la mise à jour continue."
+            elif [ "$rc" -ne 0 ]; then
+                die "Sauvegarde échouée : mise à jour annulée (--no-backup pour passer outre)."
+            fi
+        fi
+        before="$(as_owner git -C "$ROOT" rev-parse --short HEAD)"
+        info "Code (git pull --ff-only)…"
+        (umask 022; as_owner git -C "$ROOT" pull --ff-only) || die "git pull --ff-only a échoué : rien n'a été modifié."
+        # The rest belongs to the new version: its own script does it.
+        [ "$(as_owner git -C "$ROOT" rev-parse --short HEAD)" = "$before" ] || ELPIS_UPGRADE_FROM="$before" exec "$ROOT/elpis" upgrade "${args[@]}"
+    fi
+    # Code and builds readable by the accounts of the services, whatever the umask of this session.
+    mask="$(umask)"; umask 022
+    info "Code : $before → $(as_owner git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo "$offline")"  # folder without git: the package
+    upgrade_steps "$yes"
     info "Dépendances Python…"
-    "$PY" -m pip install -q -r "$req" || die "Échec pip : relancez ./elpis upgrade --no-backup une fois corrigé."
+    # A venv made by another version of Python has no pip left: made again.
+    as_owner "$PY" -m pip -V >/dev/null 2>&1 || as_owner python3 -m venv --clear "$VENV"
+    as_owner "$PY" -m pip install -q ${offline:+--no-index --find-links "$offline/wheels"} -r "$ROOT/requirements.txt" || die "Échec pip : $again."
     info "Node.js, core et hôte d'outils…"
-    # Archive officielle de Node.js téléchargée une fois pour le runtime et le npm de la construction (dossier global, supprimé à la sortie).
-    CACHE_NODE="$(mktemp -d "$ROOT/.node-cache.XXXXXX")"
+    # Dossier global, supprimé à la sortie.
+    CACHE_NODE="$(as_owner mktemp -d "$ROOT/.node-cache.XXXXXX")"
     trap 'rm -rf "$CACHE_NODE"' EXIT
     if [ -z "${ELPIS_NODE:-}" ]; then
-        ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" node \
-            || die "Node.js du core non installé : relancez ./elpis upgrade --no-backup une fois corrigé."
+        node_step node || die "Node.js du core non installé : $again."
         NODE="$(node_bin)"
     fi
     node_ok || die "Node.js du core absent ou trop ancien (24.x, $NODE_MIN au moins) : voir ELPIS_NODE."
-    ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" bundles \
-        || die "Construction du core ou de l'hôte d'outils échouée : l'ancien bundle reste en place ; relancez ./elpis upgrade --no-backup une fois corrigé."
-    ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" web \
-        || die "Construction du frontend échouée : relancez ./elpis upgrade --no-backup une fois corrigé."
-    if [ -d "$ROOT/services/browser/node_modules" ]; then
-        local shell_requis=0
+    node_step bundles || die "Construction du core ou de l'hôte d'outils échouée : l'ancien bundle reste en place ; $again."
+    node_step web || die "Construction du frontend échouée : $again."
+    if [ -d "$bs/node_modules" ] && [ -n "$offline" ] && [ ! -d "$offline/browser" ]; then
+        nav_echec="Navigateur des sandboxes non mis à jour : absent du paquet hors ligne (--no-browser)."
+        warn "$nav_echec"
+    elif [ -d "$bs/node_modules" ]; then
         if modules_navigateur_perimes; then
             shell_requis=1
-            info "Modules du service navigateur modifiés : npm ci et headless shell de Chromium correspondant, installés avant de remplacer node_modules…"
-            ELPIS_NODE_CACHE="$CACHE_NODE" ELPIS_GARDER_MODULES=1 "$ROOT/deploy/node/installer.sh" navigateur-modules --avec-shell \
-                || die "Modules du service navigateur non installés (réseau ?) : l'ancien navigateur reste en place ; relancez ./elpis upgrade --no-backup une fois corrigé."
+            info "Modules du service navigateur modifiés : installés, avec le headless shell de Chromium correspondant, avant de remplacer node_modules…"
+            ELPIS_GARDER_MODULES=1 node_step navigateur-modules --avec-shell \
+                || die "Modules du service navigateur non installés (réseau ?) : l'ancien navigateur reste en place ; $again."
         fi
-        ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur \
-            || die "Construction du service navigateur échouée : l'ancien bundle reste en place ; relancez ./elpis upgrade --no-backup une fois corrigé."
+        node_step navigateur || die "Construction du service navigateur échouée : l'ancien bundle reste en place ; $again."
         if [ "$shell_requis" = 1 ] || shell_navigateur_manquant; then
             shell_requis=1
-            ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur-shell \
-                || die "Chromium du service navigateur non installé (réseau ?) : relancez ./elpis upgrade --no-backup une fois corrigé."
+            node_step navigateur-shell || die "Chromium du service navigateur non installé (réseau ?) : $again."
         fi
         # Separated accounts: the toolhost reads its own copy of the browsers (/var/lib/…/ms-playwright), refreshed by root before the restart.
-        if [ "$shell_requis" = 1 ] && [ "$(mode_installe)" = separes ] && ! sudo "$ROOT/elpis" service browsers; then
+        if [ "$shell_requis" = 1 ] && [ "$(mode_installe)" = separes ] && ! as_root "$ROOT/elpis" service browsers; then
             nav_echec="Navigateurs de Playwright mis à jour mais non copiés pour $UNIT_PREFIX-toolhost : le navigateur des sandboxes ne démarre pas avant sudo ./elpis service install."
             warn "$nav_echec"
         fi
     fi
     info "Image de la sandbox…"
-    ensure_sandbox_image || die "Image de sandbox indisponible : chargez son archive \
-(deploy/docker/sandbox/load_image.sh <archive>) ou construisez-la (./install.sh --sandbox build), \
-puis ./elpis restart. Sans elle, fichiers, éditeur et git des sandboxes ne marchent pas."
+    ensure_sandbox_image || die "Image de sandbox indisponible (sans elle, fichiers, éditeur et git des sandboxes ne marchent pas) : chargez son archive \
+(deploy/docker/sandbox/load_image.sh <archive>) ou construisez-la (./install.sh --sandbox build) ; $again."
+    umask "$mask"
     migrer_mcp
     info "Redémarrage (les migrations de la base s'appliquent au démarrage)…"
     if systemd_installed; then
-        info "Unités systemd inchangées : sudo ./elpis service install quand le CHANGELOG le demande."
-        relancer_unites || die "Redémarrage systemd échoué."
+        [ "$UPGRADE_SERVICES" -eq 0 ] || as_root "$ROOT/elpis" service install \
+            || { UPGRADE_SERVICES=0; warn "Services non réinstallés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."; }
+        [ "$UPGRADE_SERVICES" -eq 1 ] || relancer_unites || die "Redémarrage systemd échoué."
         { wait_port "$MAIN_PORT" 120 && wait_port "$ADMIN_PORT" 60; } \
             || die "L'application ne répond pas après la mise à jour : ./elpis logs main"
     else
-        cmd_stop
-        cmd_start || die "L'application ne répond pas après la mise à jour (voir ci-dessus) : ./elpis logs main"
+        as_owner "$ROOT/elpis" stop
+        as_owner "$ROOT/elpis" start || die "L'application ne répond pas après la mise à jour (voir ci-dessus) : ./elpis logs main"
     fi
     # Sandboxes mounted the old node_modules: removed only after the restart.
-    [ ! -d "$ROOT/services/browser/.modules-anciens" ] || rm -rf -- "$ROOT/services/browser/.modules-anciens" \
+    [ ! -d "$bs/.modules-anciens" ] || rm -rf -- "$bs/.modules-anciens" \
         || warn "Ancien node_modules du service navigateur non supprimé (services/browser/.modules-anciens) : à retirer à la main."
-    # Un compte par service : base et diagnostic vus par le core avec les clés des services, sous sudo.
     [ -z "$nav_echec" ] || warn "$nav_echec"
-    if operateur_separe; then ok "Mise à jour appliquée ; diagnostic (sudo ./elpis doctor) :"; sudo "$ROOT/elpis" doctor || true; return 0; fi  # doctor prints its own report; must not fail the upgrade
-    local base
+    # Base and diagnosis by root when it runs the upgrade or when each service has its account (their keys), in a new process: service install may have moved the data.
+    if [ "$(id -u)" -eq 0 ] || operateur_separe; then
+        ok "Mise à jour appliquée ; diagnostic :"
+        as_root "$ROOT/elpis" doctor || true  # doctor prints its own report; must not fail the upgrade
+        return 0
+    fi
     base="$(core_cmd migrations 2>/dev/null)" || die "Base après la mise à jour : ${base:-injoignable} (./elpis db info, ./elpis logs main)"  # die reports; details in the main log
     case "$base" in
         "à jour"*) ok "Base : $base" ;;

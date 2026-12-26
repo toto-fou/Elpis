@@ -1,17 +1,36 @@
 # Rolling back
 
 Migrations go forward only, so a rollback = the old version of the code **and**
-the database from before the upgrade.
+the database from before the upgrade: what was written in it since is lost. The files in
+`/work` and the memory stay as they are.
+
+In the Elpis folder, under the account that owns it:
 
 ```bash
-sudo systemctl stop elpis.target
 data="$(./elpis data-dir)"
-git update-index -q --refresh      # install.sh touched tracked files
-git reset --keep a1b2c3d           # start commit printed by upgrade
-venv/bin/pip install -r requirements.txt
-# SQLite database: the backup snapshot is a standalone file.
-unzip -p "$data"/backups/backup_complet_<horodatage>.zip db/app.db > "$data"/user_db/app.db
-sudo systemctl start elpis.target
+ls -t "$data"/backups                                 # the backup made by the upgrade
+backup="$data"/backups/backup_complet_<date>.zip
+sudo systemctl stop elpis.target                      # without systemd: ./elpis stop
+git update-index -q --refresh                         # install.sh touched tracked files
+git reset --keep a1b2c3d                              # commit in place before the upgrade
+# SQLite database: the backup holds it as one file. Its former journal must not stay beside it.
+sudo rm -f "$data"/user_db/app.db-wal "$data"/user_db/app.db-shm
+sudo sh -c "unzip -p '$backup' db/app.db > '$data/user_db/app.db'"
+./install.sh --yes --service                          # without systemd: --start
+```
+
+`install.sh` puts back the runtime, the builds and the units of that version, then starts
+it. Without network, add `--offline <package of that version>`. In a folder without git,
+`tar -xzf code-<version>-<date>.tar.gz` (the files kept by the offline upgrade) replaces
+the two `git` commands.
+
+**To a version before 0.4.9**, which reads its data in the code folder only: when
+`./elpis data-dir` answers another folder, put them back right after `git reset`.
+
+```bash
+sudo mv "$data"/{user_db,user_sandboxes,user_skills,user_skins,backups,logs} .
+sed -i '/^ELPIS_DATA_DIR=/d' .env
+backup="$PWD/backups/${backup##*/}"; data="$PWD"
 ```
 
 Since the version where the sandbox agent alone writes to `/work`, the files

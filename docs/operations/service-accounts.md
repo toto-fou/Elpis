@@ -53,8 +53,8 @@ folders is reported too: open it to main and the console with a drop-in
 regular file of root or the operator, with one link, that no service account can write or
 replace (nor its folder): otherwise these commands stop. `./elpis start` and `restart` refuse
 to run under such units, as root or as the operator (`sudo systemctl start|restart
-elpis.target`); `./elpis upgrade` refuses root and runs from the operator's account: the backup
-and the restart ask for `sudo` by themselves, and it ends with `sudo ./elpis doctor`.
+elpis.target`); `./elpis upgrade` runs from the operator's account, asking for `sudo` for the
+backup, the restart and the final `./elpis doctor`, or as root: the code stays the operator's.
 
 What root starts under another account never gets root's terminal: each command runs in a
 session of its own (`setsid`), its input is `/dev/null` when it is a terminal, and its outputs,

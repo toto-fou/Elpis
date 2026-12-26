@@ -66,7 +66,7 @@ aside.adm-rail input::placeholder { color: var(--rail-muted); }
 .elpis-rail-head > * { transition: opacity 120ms; }
 :where(.elpis-rail-row) > :not(:first-child),
 .elpis-rail-head > :not(.elpis-rail-fold) { opacity: var(--rail-label); }
-.elpis-rail-row > i { justify-self: center; margin-top: -1px; color: var(--rail-icon, var(--rail-muted)); font-size: 16px; }
+.elpis-rail-row > i { justify-self: center; margin-top: -1px; color: var(--rail-icon, var(--rail-muted)); font-size: var(--rail-glyph, 16px); }
 .elpis-rail-row > i + span { grid-area: 1 / 2; overflow: hidden; padding-left: 4px; text-overflow: ellipsis; white-space: nowrap; }
 .elpis-rail-row > :is(kbd, .elpis-beta) { grid-area: 1 / 2 / auto / 4; justify-self: end; margin-right: 8px; }
 .elpis-rail-row > .elpis-beta { border-color: var(--rail-accent); background: color-mix(in srgb, var(--rail-accent) 10%, transparent); color: var(--rail-accent-ink); }
@@ -102,7 +102,7 @@ aside.adm-rail input::placeholder { color: var(--rail-muted); }
     border-radius: calc(2px + var(--rail-radius));
     background-clip: padding-box;
     color: var(--rail-muted);
-    font-size: 16px;
+    font-size: var(--rail-glyph, 16px);
     transition: background-color 120ms, opacity 120ms;
 }
 .elpis-rail-tool:is(:hover, [aria-pressed="true"]) { background-color: var(--rail-active-bg); color: var(--rail-text-strong); }
@@ -278,6 +278,7 @@ aside.adm-rail input::placeholder { color: var(--rail-muted); }
    tip to its button: beside the rail, or above the foot. `--tip`: from its foot, or from its top with `--tip-top`. */
 .elpis-bubble {
     --rail-label: 1;
+    --rail-glyph: 16px;
     position: fixed;
     z-index: 100;
     left: 324px;
@@ -348,6 +349,7 @@ aside.adm-rail input::placeholder { color: var(--rail-muted); }
     .elpis-rail[data-folded] .elpis-rail-body { padding-left: 4px; }
     .elpis-rail[data-folded] .elpis-rail-top { width: 48px; }
     .elpis-rail[data-folded] :is(.elpis-rail-head, .elpis-rail-new, .elpis-rail-top) { --rail-label: 0; }
+    .elpis-rail[data-folded] :is(.elpis-rail-fold, .elpis-rail-top, .elpis-rail-tools) { --rail-glyph: 19px; }
     .elpis-rail[data-folded] .elpis-rail-new { grid-template-columns: 40px 234px 32px; width: 56px; margin-left: -4px; }
     .elpis-rail[data-folded] .chat-history-scroll { overflow: hidden; }
     .elpis-rail[data-folded] .elpis-rail-top { position: sticky; z-index: 2; top: 0; display: block; }

@@ -102,6 +102,7 @@ export interface ChatLinks {
   loadChat(id: string, opts?: { force?: boolean; noAttach?: boolean }): Promise<void>;
   loadAvailableModels(): Promise<void>;
   loadLlmConnectors(): Promise<void>;
+  retryConnModels(connector: string | number): void;
   resetAskUser(): void;
   openAskUser(items: QuestionAsk[]): void;
   normalizeAskUser(raw: unknown): QuestionAsk[] | null;

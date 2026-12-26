@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/types.ts — chat core shapes: mutable message and tool step, stream event applied to the view, refs and context provided by the root (app.js). */
-import type { BilanTache, MetaOutils, ResumeReveil } from "@elpis/contracts";
+import type { BetaFeature, BilanTache, MetaOutils, ResumeReveil } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import type { HttpClient } from "../../../platform/http/client";
 import type { BlockStreamState } from "../render/stream-blocks.ts";
 import type { StreamHolder } from "../render/stream-holder.ts";
-import type { AgentsSlash } from "../composer/slash.ts";
+import type { RoutinesSurface } from "../../routines/routines";
+import type { AgentsSlash } from "../composer/slash-commands.ts";
 import type { TextKey } from "../../../platform/i18n";
 
 export type Dict = Record<string, unknown>;
@@ -294,7 +295,7 @@ export interface ChatContext {
   notifyChatDone?: (id: string, title: string) => void;
   refreshNotifBadge?: () => void;
   onNotificationEvent?: (data: unknown) => void;
-  openSettingsTab?: (tab: string) => unknown;
+  openSettingsTab?: (tab?: string) => unknown;
   openHelp?: (section?: string) => unknown;
   /** Opens an image shown in the chat in the Studio's editor. */
   openInStudio?: (id: string) => Promise<void>;
@@ -317,5 +318,7 @@ export interface ChatContext {
   editorRefreshViewer?: (path: string) => Promise<unknown>;
   /** `/agents` command (Agents page and sub-agent setting of the root). */
   readonly agentsCommand?: AgentsSlash | null;
+  readonly routines?: RoutinesSurface | null;
+  isBetaAvailable?: (id: BetaFeature) => boolean;
   [key: string]: unknown;
 }

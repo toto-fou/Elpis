@@ -56,6 +56,8 @@ export function createPreferences(
 
   const persistAgentsEnabled = (): Promise<void> => {
     const val = !!settings.value.agents_enabled;
+    // Settings never opened: what « Cancel » or a failure gives back.
+    persistence.snapshot.value ||= JSON.stringify({ ...settings.value, agents_enabled: !val });
     return persistNow(
       { agents_enabled: val },
       toggleMessages("settings:preferences.label.agents", val, "plural"),

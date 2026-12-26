@@ -3,7 +3,6 @@
 import { schemaReponseArretJobs, schemaReponseJobs, schemaReponseReveilChat } from "@elpis/contracts";
 import type { ReponseArretJobs, ReponseJobs } from "@elpis/contracts";
 import type { HttpClient } from "../../../platform/http/client";
-import { valueOrNull } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
 
 export interface StopBody {
@@ -12,10 +11,10 @@ export interface StopBody {
   all?: boolean;
 }
 
-/** `GET /api/jobs`: one conversation, or the whole account (`chatId` null); null if the read fails (the failure is logged by the client). */
-export async function loadJobs(http: HttpClient, chatId: string | null): Promise<ReponseJobs | null> {
+/** `GET /api/jobs`: one conversation, or the whole account (`chatId` null). */
+export function loadJobs(http: HttpClient, chatId: string | null): Promise<ApiResult<ReponseJobs>> {
   const url = chatId ? "/api/jobs?chat_id=" + encodeURIComponent(chatId) : "/api/jobs?scope=all";
-  return valueOrNull(await http.request(url, {}, { schema: schemaReponseJobs }));
+  return http.request(url, {}, { schema: schemaReponseJobs });
 }
 
 /** `POST /api/jobs/stop`. */

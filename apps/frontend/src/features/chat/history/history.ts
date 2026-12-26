@@ -373,14 +373,15 @@ export function createChatHistory(
   const user = refs.user ?? { value: null };
   const { http, showToast, openConfirm, openPrompt, showSidebar } = ctx;
 
-  // Attachments, edit, menus and questionnaire do not follow into another chat; re-reading the same one keeps the questionnaire (answers in progress).
+  // Attachments, pinned skills, edit, menus and questionnaire do not follow into another chat; re-reading the same one keeps the message being written and the answers in progress.
   function resetComposer(sameChat: boolean): void {
-    if (!sameChat && refs.attachedFiles) refs.attachedFiles.value = [];
     callSafe(deps.cancelEditMessage);
+    callSafe(deps.closeTaskModal);
+    if (sameChat) return;
+    if (refs.attachedFiles) refs.attachedFiles.value = [];
     callSafe(deps.resetSlash);
     callSafe(deps.clearPinnedSkills);
-    if (!sameChat) callSafe(deps.resetAskUser);
-    callSafe(deps.closeTaskModal);
+    callSafe(deps.resetAskUser);
   }
 
   function clearRender(): void {

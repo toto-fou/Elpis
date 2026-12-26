@@ -50,7 +50,9 @@ const last = computed(
       :title="comp.noEngineAllowed ? t('chat:page.send.no_server') : t('chat:page.send.send_message')"
       :aria-label="t('chat:page.send.send_message')"
       class="h-8 w-8 flex items-center justify-center rounded-lg transition-colors bg-blue-600 text-white hover:bg-blue-700 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
-      @click="comp.sendMessage"
+      data-send
+      @keydown.enter="$event.repeat && $event.preventDefault()"
+      @click="$event.detail > 1 || comp.sendMessage()"
     >
       <i class="ph ph-paper-plane-right text-sm"></i>
     </button>

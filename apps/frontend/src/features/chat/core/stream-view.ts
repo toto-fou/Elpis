@@ -1195,6 +1195,9 @@ export function createStreamView(c: ChatCore) {
       case "queue_cleared":
         e.queueStatus.value = null;
         if (msgs[idx]?._modelLoad) l.patch(idx, { _modelLoad: null });
+        // The model is loaded now, not at the end of the reply: its effort and its window can be read.
+        void l.loadAvailableModels();
+        if (e.selectedConnector.value) l.retryConnModels(e.selectedConnector.value);
         return;
       case "todo_updated":
         e.todoList.value = Array.isArray(data["todos"]) ? (data["todos"] as SessionTask[]) : [];

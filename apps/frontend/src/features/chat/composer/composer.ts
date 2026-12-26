@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/composer/composer.ts — chat composer: sandbox file @mention (cache, recents, pages), keyboard cascade, "/" and template menus (slash.ts, templates.ts). */
+import type * as Vue from "vue";
 import type { Ref } from "vue";
 import { z } from "zod";
 
+import { createCatalogue } from "./catalogue.ts";
 import { createSlashMenu } from "./slash.ts";
-import type { SlashContext, SlashVueApi } from "./slash.ts";
+import type { SlashDeps } from "./slash.ts";
 import { createTemplates } from "./templates.ts";
-import type { TemplatesVueApi } from "./templates.ts";
+import type { CtxTemplates, TemplatesVueApi } from "./templates.ts";
 import { compareText } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 import { captureSession, onGenerationChange } from "../../auth/session-guard";
-import type { HttpClient } from "../../../platform/http/client";
 import { failureMessage } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
 
@@ -44,12 +45,8 @@ interface ComposerRefs {
   isStreaming?: Ref<boolean>;
 }
 
-interface ComposerCtx {
-  readonly http: HttpClient;
-  showToast(message: string, type?: string): void;
+interface ComposerCtx extends SlashDeps, CtxTemplates {
   sendMessage(): unknown;
-  readonly autoResize?: (() => void) | undefined;
-  [key: string]: unknown;
 }
 
 // Local storage key of the recent mentions (value kept as is).
@@ -119,7 +116,7 @@ export function mentionDirOf(path: string | null | undefined): string {
 }
 
 /** Same contract as the former `setupChatCompose`: refs and actions read by the chat core and the composer components. */
-type ComposerVue = SlashVueApi & TemplatesVueApi;
+type ComposerVue = Pick<typeof Vue, "ref"> & TemplatesVueApi;
 
 export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: ComposerCtx) {
   const { inputRef, inputMessage, attachedFiles, isStreaming } = refs;
@@ -292,6 +289,8 @@ export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: Compos
           inputRef.value.focus();
         }
         resize();
+        // A command around the mention gets its menu back.
+        onInput();
       });
     }
     if (attachedFiles.value.some((f) => f.name === file.path)) return;
@@ -317,14 +316,16 @@ export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: Compos
   }
 
   const templates = createTemplates(vue, { inputRef, inputMessage }, ctx);
-  const slash = createSlashMenu(
-    vue,
-    { inputRef, inputMessage, showMentionDropdown, templates },
-    ctx as ComposerCtx & SlashContext,
+  const catalogue = createCatalogue({ http, showToast, loadTemplates: templates.loadTemplates });
+  const { onInput, slashKeydown, ...slash } = createSlashMenu(
+    { inputRef, inputMessage, showMentionDropdown },
+    ctx,
   );
 
   function handleInputKeydown(e: KeyboardEvent): void {
-    if (slash.slashKeydown(e)) return;
+    // The key belongs to the input method (229: Safari, on the Enter that validates).
+    if (e.isComposing || e.keyCode === 229) return;
+    if (slashKeydown(e)) return;
     if (showMentionDropdown.value) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -351,26 +352,26 @@ export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: Compos
       }
     }
     if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-      const command = slash.slashResolve(inputMessage.value);
-      if (isStreaming && isStreaming.value && !command) return;
+      if (isStreaming?.value) {
+        if (!e.repeat && slash.slashEnter()) e.preventDefault();
+        return;
+      }
       e.preventDefault();
-      void sendMessage();
+      // The Enter that chose a row, still held, does not send what it inserted.
+      if (!e.repeat) void sendMessage();
     }
   }
 
   async function handleInputInput(): Promise<void> {
     resize();
     const c = mentionContext();
-    if (c !== null) {
-      slash.slashDismiss();
-      openMentions(c.query);
-      const before = cachedAt;
-      await loadFiles();
-      if (cachedAt !== before) refilter();
-      return;
-    }
-    if (showMentionDropdown.value) closeMentionDropdown();
-    slash.onInput();
+    if (!c && showMentionDropdown.value) closeMentionDropdown();
+    onInput();
+    if (!c) return;
+    openMentions(c.query);
+    const before = cachedAt;
+    await loadFiles();
+    if (cachedAt !== before) refilter();
   }
 
   return {
@@ -391,6 +392,7 @@ export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: Compos
     mentionFilenameOf,
     mentionDirOf,
     ...slash,
+    ...catalogue,
     ...templates,
   };
 }

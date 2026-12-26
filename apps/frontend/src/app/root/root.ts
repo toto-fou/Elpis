@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/app/root/root.ts — page root (chat or console): shared state, session and HTTP, module mounting, links between modules, life cycle; returns the object the injected domains read. */
-import type { UserSettings } from "@elpis/contracts";
+import type { BetaFeature, UserSettings } from "@elpis/contracts";
 import * as Vue from "vue";
 import { computed, nextTick, onMounted, onUnmounted, proxyRefs, ref, watch } from "vue";
 import type { Ref } from "vue";
@@ -12,7 +12,7 @@ import { t } from "../../platform/i18n";
 import { PRODUCT_VERSION } from "../../platform/version";
 import { ELPIS_LOGO } from "../../features/common/logo";
 import type { Template } from "../../features/chat/composer/templates";
-import type { AgentsSlash } from "../../features/chat/composer/slash";
+import type { AgentsSlash } from "../../features/chat/composer/slash-commands";
 import { openingChat, forgetPreload, preload } from "../../features/chat/history/opening";
 import { titleMatches } from "../../features/chat/history/search";
 import type { ChatContext, ChatMessageData, ChatRootRefs } from "../../features/chat/core/types";
@@ -421,8 +421,14 @@ function createCtx(l: CtxLinks) {
     closeSettings(skipConfirm?: boolean): unknown {
       return m.settings?.closeSettings(skipConfirm);
     },
-    openSettingsTab(tab: string): unknown {
+    openSettingsTab(tab?: string): unknown {
       return m.settings?.openSettingsTab(tab);
+    },
+    isBetaAvailable(id: BetaFeature): boolean {
+      return m.settings?.isBetaAvailable(id) ?? true;
+    },
+    get routines() {
+      return m.routines;
     },
     /** Key of the guide section matching the current screen; help opens there when no section is asked for. */
     helpContext(): string {

@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/jobs/jobs.ts — chat background job state: lists, wake queue and planned wake-ups (followed live), SSE `chat_job` / `chat_wake`, stop, switch, typing ping. */
-import type { ReponseArretJobs, ReponseJobs, ResumeJob, ResumeReveil } from "@elpis/contracts";
+import type { ReponseJobs, ResumeJob, ResumeReveil } from "@elpis/contracts";
 import { ref, watch } from "vue";
 import type { Ref } from "vue";
 
 import type { ChatJobData, ChatWakeData } from "../../auth/system-sse";
 import { serverNowSeconds } from "../../../platform/clock";
 import type { HttpClient } from "../../../platform/http/client";
-import { failureMessage } from "../../../platform/http/result";
-import type { ApiResult } from "../../../platform/http/result";
+import { failureMessage, valueOrNull } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 
 import { stopJobs, loadJobs, setWakeEnabled, reportTyping } from "./client";
 import type { StopBody } from "./client";
 import { isJobActive } from "./format";
-
-export type JobsScope = "chat" | "all";
 
 interface JobsRefs {
   readonly currentChatId: Ref<unknown>;
@@ -34,28 +31,7 @@ export interface JobsContext {
   reattachOrFollow(id: string, wake?: ResumeReveil): Promise<void>;
 }
 
-interface JobsResult {
-  ok: boolean;
-  msg: string;
-  info?: boolean;
-}
-
-/** What the `/jobs` commands read from the module. */
-export interface JobsSlash {
-  list(scope: JobsScope): Promise<JobsResult>;
-  stop(target: string): Promise<JobsResult>;
-  ids(): IdValue[];
-  refresh(): void;
-}
-
-interface IdValue {
-  value: string;
-  label: string;
-}
-
 const PING_MS = 10_000;
-
-const RE_ID = /^j-[0-9a-f]{8}$/;
 
 const serverId = (id: unknown): string | null => {
   const s = typeof id === "string" ? id : "";
@@ -71,7 +47,8 @@ function merge(list: readonly ResumeJob[], job: ResumeJob): ResumeJob[] {
 export function createJobs(refs: JobsRefs, ctx: JobsContext) {
   const { currentChatId, inputMessage, isStreaming, activeQuestionnaire } = refs;
   const jobsChat = ref<ResumeJob[]>([]);
-  const jobsAll = ref<ResumeJob[]>([]);
+  /** Tasks of the whole account, `null` before the first read. */
+  const jobsAll = ref<ResumeJob[] | null>(null);
   const open = ref(false);
   const wakeQueue = ref<ReponseJobs["wake_queue"]>([]);
   const wakeRunning = ref<ReponseJobs["wake_running"]>([]);
@@ -103,14 +80,17 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
       jobsChat.value = [];
       wakeDisabled.value = false;
     } else {
-      const reply = await loadJobs(ctx.http, id);
+      const reply = valueOrNull(await loadJobs(ctx.http, id));
       if (mine === generation && reply && id === activeChat()) applyReply(reply, false);
     }
   }
 
   async function loadAll(): Promise<void> {
-    const reply = await loadJobs(ctx.http, null);
-    if (reply) applyReply(reply, true);
+    const r = await loadJobs(ctx.http, null);
+    if (r.type === "ok") return applyReply(r.value, true);
+    jobsAll.value ??= [];
+    const message = failureMessage(r, t("chat:jobs.list_failed"));
+    if (message !== null) ctx.showToast(message, "error");
   }
 
   function plan(ids: readonly string[], on: boolean): void {
@@ -120,7 +100,7 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
   }
 
   function onChatJob(d: ChatJobData): void {
-    jobsAll.value = merge(jobsAll.value, d.job);
+    if (jobsAll.value) jobsAll.value = merge(jobsAll.value, d.job);
     if (d.chat_id === activeChat()) {
       jobsChat.value = merge(jobsChat.value, d.job);
       // Waking end (a stop by the user never wakes): the core decides the wake-up after its quiet window.
@@ -182,45 +162,9 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
     if (open.value) void reload();
   }
 
-  // `/jobs` opens the chat's dock; `/jobs all` only counts on the account.
-  async function listByCommand(scope: JobsScope): Promise<JobsResult> {
-    if (scope === "chat" && !activeChat())
-      return {
-        ok: true,
-        info: true,
-        msg: t("chat:jobs.none_unsaved"),
-      };
-    if (scope === "all") {
-      await loadAll();
-      const n = jobsAll.value.filter(isJobActive).length;
-      const queued = wakeQueue.value.length;
-      return {
-        ok: true,
-        info: true,
-        msg: t("chat:jobs.account_summary", {
-          tasks: t("chat:jobs.active", { count: n }),
-          wakes: t("chat:jobs.wakes", { count: queued }),
-        }),
-      };
-    }
-    open.value = true;
-    await reload();
-    const n = jobsChat.value.filter(isJobActive).length;
-    return {
-      ok: true,
-      info: true,
-      msg: t("chat:jobs.chat_summary", { tasks: t("chat:jobs.chat_active", { count: n }) }),
-    };
-  }
-
-  /** Asks for the stop then rereads the lists; null if the route failed. */
-  async function runStop(body: StopBody): Promise<ApiResult<ReponseArretJobs>> {
-    const reply = await stopJobs(ctx.http, body);
-    if (reply.type === "ok") void reload();
-    return reply;
-  }
-
-  function announceStop(r: ApiResult<ReponseArretJobs>): void {
+  /** Asks for the stop, rereads the list and says the result. */
+  async function stop(body: StopBody): Promise<void> {
+    const r = await stopJobs(ctx.http, body);
     if (r.type !== "ok") {
       const message = failureMessage(r, t("chat:jobs.stop_failed"), {
         unconfirmed: t("chat:jobs.stop_unconfirmed"),
@@ -228,14 +172,15 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
       if (message !== null) ctx.showToast(message, "error");
       return;
     }
+    void reload();
     const reply = r.value;
     if (reply.not_found.length)
       ctx.showToast(t("chat:jobs.not_found", { ids: reply.not_found.join(", ") }), "error");
     else ctx.showToast(t("chat:jobs.stopped", { count: reply.stopped.length }), "success");
   }
 
-  async function stopOne(id: string): Promise<void> {
-    announceStop(await runStop({ ids: [id] }));
+  async function stopChat(id = activeChat()): Promise<void> {
+    if (id) await stop({ chat_id: id });
   }
 
   /** After a single confirmation: the chat's background tasks, and the turn's agents that the dock stops with them. */
@@ -253,25 +198,7 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
       : t("chat:history.jobs_warning", { count: n });
     if (!(await ctx.openConfirm(t("chat:jobs.stop_all_title"), text, true, t("chat:page.dock.stop")))) return;
     stopAgents?.();
-    if (n && id) announceStop(await runStop({ chat_id: id }));
-  }
-
-  /** `/jobs stop` commands: the result is rendered by the command, without its own toast. */
-  async function stopByCommand(target: "all" | string): Promise<JobsResult> {
-    const id = activeChat();
-    if (target === "all" && !id) return { ok: true, info: true, msg: t("chat:jobs.none_unsaved_stop") };
-    const r = await runStop(target === "all" ? { chat_id: id as string } : { ids: [target] });
-    if (r.type !== "ok")
-      return {
-        ok: false,
-        msg:
-          failureMessage(r, t("chat:jobs.stop_failed"), { unconfirmed: t("chat:jobs.stop_unconfirmed") }) ??
-          t("chat:jobs.stop_failed"),
-      };
-    const reply = r.value;
-    if (reply.not_found.length)
-      return { ok: false, msg: t("chat:jobs.not_found", { ids: reply.not_found.join(", ") }) };
-    return { ok: true, msg: t("chat:jobs.stopped_sentence", { count: reply.stopped.length }) };
+    if (n) await stopChat(id);
   }
 
   async function toggleWake(): Promise<void> {
@@ -294,23 +221,8 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
   /** Active jobs of a chat (delete confirmation); the account list serves the bulk deletes. */
   async function countActive(chatIds: readonly string[]): Promise<number> {
     const ids = new Set(chatIds);
-    const reply = await loadJobs(ctx.http, null);
+    const reply = valueOrNull(await loadJobs(ctx.http, null));
     return reply ? reply.jobs.filter((j) => isJobActive(j) && ids.has(j.chat_id)).length : 0;
-  }
-
-  let lastRefresh = 0;
-  /** Reread triggered by typing: at most one every 3 s. */
-  function refreshLimited(): void {
-    const now = Date.now();
-    if (now - lastRefresh < 3000) return;
-    lastRefresh = now;
-    void Promise.all([reload(), loadAll()]);
-  }
-
-  /** Active ids offered by the `/jobs stop` cascade. */
-  function activeIds(): IdValue[] {
-    const src = jobsAll.value.length ? jobsAll.value : jobsChat.value;
-    return src.filter(isJobActive).map((j) => ({ value: j.id, label: j.label || j.command }));
   }
 
   // Typing in progress: the core defers the wake-ups while the draft is not empty.
@@ -340,7 +252,7 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
   function reset(): void {
     stopPing();
     jobsChat.value = [];
-    jobsAll.value = [];
+    jobsAll.value = null;
     wakeQueue.value = [];
     wakeRunning.value = [];
     plannedWakes.value = [];
@@ -349,6 +261,7 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
 
   return {
     jobsChat,
+    jobsAll,
     jobsOpen: open,
     jobsWakeQueue: wakeQueue,
     jobsWakeInProgress: wakeRunning,
@@ -359,19 +272,13 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
     jobsOnChatJob: onChatJob,
     jobsOnChatWake: onChatWake,
     jobsToggle: toggle,
-    jobsStop: stopOne,
+    jobsStop: (id: string) => stop({ ids: [id] }),
     jobsStopAll: stopAll,
-    jobsSlash: {
-      list: listByCommand,
-      stop: stopByCommand,
-      ids: activeIds,
-      refresh: refreshLimited,
-    } satisfies JobsSlash,
+    jobsStopChat: () => stopChat(),
+    jobsRefresh: () => Promise.all([reload(), loadAll()]),
     jobsToggleWake: toggleWake,
     jobsOpenLog: openLog,
     jobsCountActive: countActive,
-    jobsActiveIds: activeIds,
     jobsReset: reset,
-    jobsHasId: (s: string): boolean => RE_ID.test(s),
   };
 }

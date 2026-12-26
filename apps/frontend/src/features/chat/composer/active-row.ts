@@ -7,8 +7,10 @@ export function trackActiveRow(
   list: Readonly<ShallowRef<HTMLElement | null>>,
   index: () => number,
   selector: string,
+  typed?: () => unknown,
 ): void {
-  watch(index, async (i) => {
+  // The list too: another one may open on the same index; as a getter, or every change of the menu would scroll.
+  watch([index, () => list.value, () => typed?.()], async ([i]) => {
     await nextTick();
     const el = list.value;
     const row = el?.querySelectorAll<HTMLElement>(selector)[i];

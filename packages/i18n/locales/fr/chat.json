@@ -236,7 +236,8 @@
       "plan_unavailable": "Hors génération",
       "compact": "Compacter",
       "compact_title": "Résumer l'historique ancien",
-      "compact_unavailable": "Conversation en cours, hors génération"
+      "compact_unavailable": "Conversation en cours, hors génération",
+      "all_commands": "Toutes les commandes"
     },
     "sidebar": {
       "open_panel": "Ouvrir le panneau",
@@ -364,57 +365,53 @@
       "message": "Message"
     },
     "slash": {
-      "tab": {
-        "profile": "Profil",
-        "chat": "Chat",
-        "ai_models": "Moteurs",
-        "appearance": "Apparence",
-        "features": "Fonctions",
-        "usage": "Utilisation",
-        "memory": "Mémoire",
-        "agents": "Agents",
-        "prompts": "Prompts",
-        "skills": "Skills",
-        "archives": "Archives",
-        "sandbox": "Sandbox",
-        "secrets": "Secrets",
-        "git": "Comptes Git",
-        "tokens": "Jetons MCP"
+      "title": "Commandes",
+      "keys": {
+        "commands": "Tab compléter · Entrée lancer · Échap fermer",
+        "guess": "Entrée compléter · Échap fermer",
+        "list": "Entrée {{gesture}} · Échap fermer",
+        "boxes": "Espace cocher · Entrée valider · Échap fermer",
+        "question": "Entrée confirmer · Échap annuler"
       },
-      "header": {
-        "commands": "Commandes",
-        "values": "Valeurs",
-        "prompts": "Prompts",
-        "skills": "Skills"
+      "gesture": {
+        "insert": "insérer",
+        "open": "ouvrir",
+        "choose": "choisir",
+        "stop": "arrêter",
+        "export": "exporter",
+        "confirm": "valider"
       },
+      "confirm": "Entrée pour confirmer",
+      "no_result": "Aucun résultat pour « {{text}} »",
+      "send": "Envoyer comme message",
+      "no_chat": "Aucune conversation ouverte",
+      "not_generating": "Hors génération",
+      "failed": "Échec de /{{name}}",
       "load_failed_skills": "La liste des skills n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
       "load_failed_prompts": "La liste des prompts n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-      "not_generating": "Hors génération",
-      "unavailable": "Indisponible",
-      "unavailable_here": "Indisponible ici.",
-      "failed": "Échec de /{{name}}",
       "skills": {
-        "label": "Skills",
-        "desc": "Parcourir et épingler un skill dans le prompt"
-      },
-      "routine": {
-        "label": "Routine",
-        "desc": "Créer une routine avec l'assistant : /routine objectif",
-        "unavailable": "Assistant indisponible."
+        "desc": "Épingler des skills au message",
+        "keywords": "compétence épingler",
+        "pinned": "épinglé",
+        "pinned_count_one": "{{count}} épinglé",
+        "pinned_count_other": "{{count}} épinglés",
+        "pinned_count_many": "{{count}} épinglés"
       },
       "prompt": {
-        "label": "Prompts",
-        "desc": "Reprendre un prompt sauvegardé ou reçu"
+        "desc": "Insérer un prompt enregistré ou reçu",
+        "keywords": "texte enregistré partagé"
       },
       "template": {
-        "label": "Templates",
-        "desc": "Insérer un template de prompt, variables à remplir",
-        "arg": "nom",
+        "desc": "Insérer un template, variables à remplir",
+        "keywords": "modèle gabarit formulaire variable",
         "new": "Nouveau template"
       },
       "plan": {
-        "label": "Mode plan",
-        "desc": "Préparer un plan : outils d'écriture retirés jusqu'à la réponse",
+        "keywords": "planifier préparer",
+        "active": "actif",
+        "turn_on": "Activer le mode plan",
+        "turn_off": "Couper le mode plan",
+        "send": "Envoyer en mode plan",
         "already_on": "Mode plan déjà actif.",
         "already_off": "Mode plan déjà coupé.",
         "toggle_failed": "Bascule impossible.",
@@ -422,72 +419,93 @@
         "on": "Mode plan actif — outils d'écriture retirés jusqu'à la réponse.",
         "off": "Mode plan coupé."
       },
+      "model": {
+        "desc": "Changer de modèle",
+        "keywords": "modèles moteur llm"
+      },
+      "effort": {
+        "desc": "Régler la réflexion du modèle",
+        "keywords": "thinking raisonnement niveau",
+        "unavailable": "Non proposé par ce modèle",
+        "not_loaded": "Disponible une fois le modèle chargé"
+      },
       "secret": {
-        "label": "Secrets",
-        "desc": "Secrets de la conversation : /secret, attach <name>…, detach <name>|--all",
-        "arg_action": "action",
-        "arg_name": "name",
-        "title": "Secrets",
-        "attached": "Secrets attachés",
-        "to_attach": "Secrets à attacher",
-        "unavailable": "Secrets indisponibles."
+        "none_attached": "Aucun secret attaché",
+        "desc": "Attacher des secrets à la conversation",
+        "keywords": "identifiant mot de passe accès jeton",
+        "attached_count_one": "{{count}} attaché",
+        "attached_count_other": "{{count}} attachés",
+        "attached_count_many": "{{count}} attachés"
+      },
+      "mcp": {
+        "not_read": "Les outils n'ont pas pu être lus. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        "label": "Outils MCP",
+        "desc": "Choisir les outils de la conversation",
+        "keywords": "tools serveur fichiers terminal git navigateur",
+        "on_count_one": "{{count}} activé",
+        "on_count_other": "{{count}} activés",
+        "on_count_many": "{{count}} activés",
+        "tools_count_one": "{{count}} outil",
+        "tools_count_other": "{{count}} outils",
+        "tools_count_many": "{{count}} outils",
+        "empty": "Aucun outil"
       },
       "agents": {
-        "label": "Agents",
-        "desc": "Sous-agents : /agents on, off, open",
-        "arg_action": "action",
-        "title_on": "Sous-agents activés",
-        "title_off": "Sous-agents désactivés",
-        "on": "Activer",
-        "off": "Désactiver",
-        "open": "Ouvrir la page",
-        "unavailable": "Agents indisponibles.",
-        "usage": "Usage : /agents [on|off|open]"
+        "desc": "Activer ou désactiver",
+        "keywords": "agent délégation",
+        "state_on": "activés",
+        "state_off": "désactivés",
+        "on": "Activer les sous-agents",
+        "off": "Désactiver les sous-agents",
+        "open": "Ouvrir la page Agents"
       },
       "jobs": {
         "label": "Tâches de fond",
-        "desc": "Lister les tâches de fond : /jobs, /jobs all, /jobs stop <id|all>",
-        "arg_action": "action",
-        "arg_task": "tâche",
-        "list": "Cette conversation",
-        "all": "Toutes les conversations",
-        "stop": "Arrêter une tâche",
-        "stop_all": "Toutes celles de la conversation",
-        "unavailable": "Tâches de fond indisponibles.",
-        "invalid_id": "Identifiant de tâche invalide : {{id}}",
-        "usage": "Usage : /jobs [all] ou /jobs stop <id|all>"
+        "desc": "Suivre et arrêter les tâches",
+        "keywords": "processus arrêter stop",
+        "here": "Cette conversation",
+        "elsewhere": "Autres conversations",
+        "ask": "Arrêter « {{name}} » ?",
+        "ask_all_one": "Arrêter {{count}} tâche de la conversation ?",
+        "ask_all_other": "Arrêter les {{count}} tâches de la conversation ?",
+        "ask_all_many": "Arrêter les {{count}} tâches de la conversation ?",
+        "empty": "Aucune tâche de fond"
       },
       "compact": {
-        "label": "Compacter",
-        "desc": "Résume l'historique ancien pour libérer du contexte",
-        "unavailable": "Demande une conversation en cours, hors génération"
+        "keywords": "compaction résumer contexte"
+      },
+      "new": {
+        "desc": "Démarrer une conversation vierge",
+        "keywords": "nouvelle conversation vider"
+      },
+      "export": {
+        "desc": "Télécharger la conversation",
+        "keywords": "télécharger sauvegarder markdown pdf"
       },
       "settings": {
-        "label": "Paramètres",
-        "desc": "Ouvrir les paramètres sur un onglet",
-        "arg": "onglet",
-        "unknown_tab": "Onglet inconnu : {{tab}}"
+        "desc": "Espace ou Tab pour choisir la page",
+        "keywords": "réglages préférences configuration"
       },
       "memory": {
-        "label": "Mémoire",
-        "desc": "Ouvrir la mémoire long terme"
+        "desc": "Ouvrir la mémoire"
       },
       "usage": {
-        "label": "Utilisation",
         "desc": "Ouvrir votre consommation"
       },
+      "routine": {
+        "desc": "Ouvrir, ou créer avec un objectif",
+        "keywords": "planifier automatique cron",
+        "create": "Nouvelle routine : « {{goal}} »"
+      },
       "help": {
-        "label": "Aide",
-        "desc": "Ouvrir l'aide"
+        "desc": "Ouvrir l'aide",
+        "keywords": "guide documentation"
       }
     },
     "templates": {
       "load_failed": "La liste des templates n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
       "paste_here": "Collez le texte ici",
-      "fill_required": "À remplir : {{names}}",
-      "specify": "Précisez un template : /template <nom>.",
-      "none": "Aucun template : créez-en un dans Paramètres → Prompts.",
-      "unknown": "Template inconnu : {{name}}"
+      "fill_required": "À remplir : {{names}}"
     },
     "files": {
       "tree_load_failed": "La liste des fichiers n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
@@ -729,27 +747,12 @@
     "bulk_deleted_many": "{{count}} conversation(s) supprimée(s)"
   },
   "jobs": {
+    "list_failed": "La liste des tâches n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
     "stop_failed": "Arrêt impossible.",
     "stop_unconfirmed": "Arrêt non confirmé : vérifiez la liste ou demandez à votre administrateur.",
-    "none_unsaved": "Aucune tâche de fond : la conversation n'est pas encore enregistrée.",
-    "none_unsaved_stop": "Aucune tâche de fond dans une conversation non enregistrée.",
-    "active_one": "{{count}} tâche active",
-    "active_other": "{{count}} tâches actives",
-    "active_many": "{{count}} tâches actives",
-    "wakes_one": "{{count}} réveil en attente",
-    "wakes_other": "{{count}} réveils en attente",
-    "wakes_many": "{{count}} réveils en attente",
-    "account_summary": "{{tasks}} sur le compte, {{wakes}}.",
-    "chat_active_one": "{{count}} tâche de fond active",
-    "chat_active_other": "{{count}} tâches de fond actives",
-    "chat_active_many": "{{count}} tâches de fond actives",
-    "chat_summary": "{{tasks}} dans cette conversation.",
     "stopped_one": "{{count}} tâche arrêtée",
     "stopped_other": "{{count}} tâches arrêtées",
     "stopped_many": "{{count}} tâches arrêtées",
-    "stopped_sentence_one": "{{count}} tâche arrêtée.",
-    "stopped_sentence_other": "{{count}} tâches arrêtées.",
-    "stopped_sentence_many": "{{count}} tâches arrêtées.",
     "not_found": "Tâche introuvable : {{ids}}",
     "tasks_count_one": "{{count}} tâche de fond",
     "tasks_count_other": "{{count}} tâches de fond",

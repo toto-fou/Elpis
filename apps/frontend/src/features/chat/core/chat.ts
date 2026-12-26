@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/chat.ts — chat component: creates the core state and parts, mounts the chat modules (composer, history, models, voice, images, sampling…), links them and returns the surface read by the root and the domains. */
+import type { BetaFeature } from "@elpis/contracts";
 import * as Vue from "vue";
 import { nextTick, watch } from "vue";
 import type { ShallowUnwrapRef } from "vue";
@@ -10,6 +11,7 @@ import type { SessionManager } from "../../auth/session";
 import { setupChatSystemSSE } from "../../auth/system-sse";
 import type { CtxSse } from "../../auth/system-sse";
 import { createComposer } from "../composer/composer";
+import type { SlashContext } from "../composer/slash-commands";
 import { createChatDrop } from "../composer/drop";
 import { setupRunDetails } from "../details-run";
 import { setupChatHelpersMisc } from "../stream/helpers";
@@ -36,6 +38,7 @@ import { createMemoryCards } from "../message/effects";
 import { createFileCards, mergeFiles } from "../message/changed-files";
 import { setupChatModels } from "../models/models";
 import type { ModelsRefs } from "../models/models";
+import type { ModelsDomain } from "../page/types";
 import { markdownEngine } from "../render/instance";
 import { createChatRender } from "../render/chat-render";
 import type { ChatRenderRefs } from "../render/chat-render";
@@ -62,7 +65,7 @@ export interface ChatModules {
   sampling(refs: SamplingRefs, ctx: SamplingContext): SamplingSurface;
   voice(refs: VoiceRefs, ctx: VoiceContext): VoiceSurface;
   images(refs: ImagesRefs, ctx: ImagesContext): SurfaceImages;
-  /** Vault client (attached secrets, `/secret`); otherwise a client on the chat session. */
+  /** Vault client (attached secrets); otherwise a client on the chat session. */
   secrets?(): SecretsApi;
 }
 
@@ -134,28 +137,11 @@ export function setupChat(
       http: ctx.http,
       showToast: ctx.showToast,
       sendMessage: () => l.sendMessage(),
-      manualCompress: () => l.manualCompress(),
-      setPlanMode: (on: boolean) => tools.setPlanMode(on),
       get autoResize() {
         return ctx.autoResize;
       },
       openSettingsTab: (tab: string) => ctx.openSettingsTab?.(tab),
-      openHelp: (section?: string) => ctx.openHelp?.(section),
-      get env() {
-        return {
-          chatId: currentChatId.value,
-          isStreaming: isStreaming.value,
-          planMode: e.planMode.value,
-        };
-      },
-      openAssistant: (id: string, pre?: Record<string, string>) => send.openAssistant(id, pre),
-      get jobs() {
-        return jobs.jobsSlash;
-      },
-      secrets: secretsChat.command,
-      get agents() {
-        return ctx.agentsCommand ?? null;
-      },
+      slash: () => slashContext,
       get userName() {
         const u = user.value;
         return (u && (u.display_name || u.username)) || "";
@@ -261,13 +247,6 @@ export function setupChat(
     } as ModelsRefs,
     ctx,
   );
-  const composerTyped = composer as typeof composer & {
-    pinnedSkills: { value: { name: string; description?: string; domain?: string }[] };
-    resetSlash(): void;
-    slashResolve(text: string): unknown;
-    slashRun(entry: unknown): Promise<unknown>;
-    slashDismiss(): void;
-  };
   const history = createChatHistory(
     Vue,
     {
@@ -317,9 +296,9 @@ export function setupChat(
       activeToolCats: tools.activeToolCats,
       applyChatTools: tools.applyChatTools,
       defaultToolKeys: tools.defaultToolKeys,
-      resetSlash: composerTyped.resetSlash,
+      resetSlash: composer.slashClose,
       clearPinnedSkills: () => {
-        composerTyped.pinnedSkills.value = [];
+        composer.pinnedSkills.value = [];
       },
       resetAskUser: questionnaire.resetAskUser,
       closeTaskModal: segments.closeTaskModal,
@@ -348,10 +327,8 @@ export function setupChat(
   );
   const send = createSend(c, {
     closeMentionDropdown: composer.closeMentionDropdown,
-    slashResolve: composerTyped.slashResolve,
-    slashRun: composerTyped.slashRun,
-    slashDismiss: composerTyped.slashDismiss,
-    pinnedSkills: composerTyped.pinnedSkills,
+    slashEnter: composer.slashEnter,
+    pinnedSkills: composer.pinnedSkills,
     ensureServerChat: (s) => generation.ensureServerChat(s),
     startNewChat: () => history.startNewChat(),
   });
@@ -452,6 +429,7 @@ export function setupChat(
     loadChat: history.loadChat,
     loadAvailableModels: models.loadAvailableModels,
     loadLlmConnectors: models.loadLlmConnectors,
+    retryConnModels: models.retryConnModels,
     resetAskUser: questionnaire.resetAskUser,
     openAskUser: questionnaire.openAskUser,
     normalizeAskUser: normalizeQuestions,
@@ -488,11 +466,11 @@ export function setupChat(
     thinkingBudget: () => sampling.samplingOverride.value.thinking_budget_tokens,
     excludedNames: tools.excludedNames,
     pinnedServers: tools.pinnedServers,
-    pinnedSkillNames: () => (composerTyped.pinnedSkills.value || []).map((s) => s.name),
+    pinnedSkillNames: () => composer.pinnedSkills.value.map((s) => s.name),
     pendingSecrets: () => secretsChat.pending(),
     sentSecrets: (id: string) => secretsChat.sent(id),
     clearPinnedSkills: () => {
-      composerTyped.pinnedSkills.value = [];
+      composer.pinnedSkills.value = [];
     },
     resetDiffCardState: filesCard.resetDiffCardState,
     autoResize: chatRender.autoResize,
@@ -520,11 +498,12 @@ export function setupChat(
     runs.stopFollowRun();
     runs.forgetRuns();
     e.assistantForm.value = { open: false, id: "", values: {} };
+    composer.slashClose();
     composer.cancelTemplateFill();
     e.attachedFiles.value = [];
     questionnaire.resetAskUser();
     inputMessage.value = "";
-    composerTyped.pinnedSkills.value = [];
+    composer.pinnedSkills.value = [];
     secretsChat.clear();
     search.closeChatSearch();
     if (history.chatSelectMode.value) history.toggleChatSelectMode();
@@ -563,7 +542,7 @@ export function setupChat(
     e.chatTitleDraft.value = "";
   }
 
-  // Secrets changed in Settings › Secrets: /secret menus re-read, bullets resynced.
+  // Secrets changed in Settings › Secrets: menus re-read, chips resynced.
   const onSecrets = (): void => secretsChat.accountChanged();
   window.addEventListener("secrets:changed", onSecrets);
   Vue.onScopeDispose(() => window.removeEventListener("secrets:changed", onSecrets));
@@ -574,7 +553,7 @@ export function setupChat(
   const samplingRef = sampling;
   const v = voice;
 
-  return {
+  const surface = {
     ...moduleImages,
     ...jobs,
     ...detailsRun,
@@ -729,22 +708,15 @@ export function setupChat(
     mentionFilenameOf: composer.mentionFilenameOf,
     mentionDirOf: composer.mentionDirOf,
     showSlash: composer.showSlash,
-    slashLevel: composer.slashLevel,
-    slashList: composer.slashList,
-    slashIdx: composer.slashIdx,
-    slashRaw: composer.slashRaw,
-    pinnedSkills: composer.pinnedSkills,
-    selectSlash: composer.selectSlash,
-    removePinnedSkill: composer.removePinnedSkill,
+    slashView: composer.slashView,
+    slashCommand: composer.slashCommand,
+    slashSelect: composer.slashSelect,
+    slashChoose: composer.slashChoose,
     slashDismiss: composer.slashDismiss,
-    slashSetIdx: composer.slashSetIdx,
-    slashCmdOk: composer.slashCmdOk,
-    slashRowKey: composer.slashRowKey,
-    slashRowTitle: composer.slashRowTitle,
-    promptPreview: composer.promptPreview,
-    slashHeaderIcon: composer.slashHeaderIcon,
-    slashHeaderLabel: composer.slashHeaderLabel,
-    slashHeaderCmd: composer.slashHeaderCmd,
+    slashOpen: composer.slashOpen,
+    pinnedSkills: composer.pinnedSkills,
+    toggleSkill: composer.toggleSkill,
+    removePinnedSkill: composer.removePinnedSkill,
     templatesAll: composer.templatesAll,
     catalogueSkills: composer.catalogueSkills,
     cataloguePrompts: composer.cataloguePrompts,
@@ -902,4 +874,28 @@ export function setupChat(
     undoMemoryEffect: memoryCards.undoMemoryEffect,
     manageMemory: memoryCards.manageMemory,
   };
+
+  // The "/" menu acts on the chat its components see, and opens the pages of the application.
+  const slashRefs = {
+    ...refs,
+    ...surface,
+    loadModels: () => Promise.all([models.loadAvailableModels(), models.loadLlmConnectors()]),
+    toolChoices: tools.toolChoices,
+    detachSecrets: secretsChat.detachAll,
+    get agents() {
+      return ctx.agentsCommand ?? null;
+    },
+    get routines() {
+      return ctx.routines ?? null;
+    },
+    isBetaAvailable: (id: BetaFeature) => ctx.isBetaAvailable?.(id) ?? true,
+    openSettingsTab: (tab?: string) => ctx.openSettingsTab?.(tab),
+    openHelp: () => ctx.openHelp?.(),
+  };
+  // The models keep the looser types of their module, as for the components.
+  const slashContext: SlashContext = Vue.proxyRefs(slashRefs) satisfies Omit<
+    SlashContext,
+    keyof ModelsDomain
+  > as unknown as SlashContext;
+  return surface;
 }

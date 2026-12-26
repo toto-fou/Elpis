@@ -6,6 +6,7 @@ import { z } from "zod";
 import { failureMessage } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
+import type { TextKey } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 
 import type { McpCategory, ManifestServer } from "./state.ts";
@@ -18,6 +19,16 @@ const isObject = (v: unknown): v is Dict => !!v && typeof v === "object" && !Arr
 const consoleOnly = (): boolean => !!(window as { __ADMIN_ONLY_MODE__?: boolean }).__ADMIN_ONLY_MODE__;
 
 const schemaBody = z.unknown();
+
+/** One switch of the MCP panel: a tool category, a declared server or an external one. */
+export interface ToolChoice {
+  key: string;
+  label: string;
+  group: TextKey;
+  tools?: number | undefined;
+  on: boolean;
+  toggle(): void;
+}
 
 /** The `key` list of a registry reply `{ok, <key>: [...]}`, or null if the read failed. */
 function readList(rep: ApiResult<unknown>, key: string): unknown[] | null {
@@ -67,6 +78,46 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
       .map((n) => "-" + n)
       .sort();
     return cats.concat(ext, mf, excl);
+  }
+
+  /** The switches of the MCP panel, in its order; a server of a type no longer used has none. */
+  function toolChoices(): ToolChoice[] {
+    const external = r.config.value.active_mcp_ids || [];
+    const flip = (map: typeof e.localTools, name: string) => () => {
+      map.value = { ...map.value, [name]: !map.value[name] };
+    };
+    return [
+      ...e.mcpUserCategories.value.map((cat) => ({
+        key: cat.name,
+        label: cat.label || cat.name,
+        group: "settings:mcp.panel.internal" as const,
+        tools: cat.tools?.length,
+        on: !!e.localTools.value[cat.name],
+        toggle: flip(e.localTools, cat.name),
+      })),
+      ...e.manifestServers.value.map(({ name }) => ({
+        key: "mf:" + name,
+        label: name,
+        group: "settings:mcp.panel.declared" as const,
+        on: !!e.manifestTools.value[name],
+        toggle: flip(e.manifestTools, name),
+      })),
+      ...pinnedServers()
+        .filter((s) => s.type !== "stdio")
+        .map((s) => {
+          const id = String(s.id);
+          const on = external.includes(id);
+          return {
+            key: "ext:" + id,
+            label: s.name || id,
+            group: "settings:mcp.panel.external" as const,
+            on,
+            toggle: () => {
+              r.config.value.active_mcp_ids = on ? external.filter((x) => x !== id) : [...external, id];
+            },
+          };
+        }),
+    ];
   }
 
   function isToolOn(name: string): boolean {
@@ -195,9 +246,12 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
       { method: "PUT" },
       { json: { plan_mode: !!on } },
     );
-    if (res.type !== "ok") return false;
-    e.planMode.value = !!on;
-    return true;
+    const isDone = res.type === "ok";
+    // Another chat may have been opened meanwhile: the mode shown is its own.
+    if (r.currentChatId.value !== id) return isDone;
+    if (isDone) e.planMode.value = !!on;
+    else ctx.showToast(t("chat:composer.slash.plan.toggle_failed"), "error");
+    return isDone;
   }
 
   function schedulePut(): void {
@@ -237,8 +291,8 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     }
   }
 
-  // Visible categories of the registry; existing toggles are kept, vanished ones removed.
-  async function loadMcpUserCategories(): Promise<void> {
+  // Visible categories of the registry; existing toggles are kept, vanished ones removed; `false` when they could not be read.
+  async function loadMcpUserCategories(): Promise<boolean> {
     try {
       const list = readList(
         await ctx.http.request("/api/mcp/categories", {}, { schema: schemaBody }),
@@ -252,11 +306,16 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
         const valid = new Set(cats.map((x) => x.name));
         for (const k of Object.keys(suite)) if (!valid.has(k)) delete suite[k];
         e.localTools.value = suite;
-      } else return;
+      } else {
+        log.warn("[mcp] categories not read");
+        return false;
+      }
     } catch (err) {
       log.warn("[mcp] loadMcpUserCategories failed:", (err instanceof Error && err.message) || err);
+      return false;
     }
     await loadManifestServers();
+    return true;
   }
 
   /** Keys pre-checked for a new chat: categories and `default_on` servers of the manifest. */
@@ -293,6 +352,7 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     pinnedServers,
     excludedNames,
     activeToolCats,
+    toolChoices,
     isToolOn,
     setToolOn,
     toggleTool,

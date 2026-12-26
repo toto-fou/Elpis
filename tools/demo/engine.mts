@@ -1,24 +1,29 @@
 // SPDX-License-Identifier: MIT
-// tools/demo/engine.mts — faux moteur llama-server / OpenAI : rejoue le scénario d'une scène, mot à mot, sans modèle.
+/** tools/demo/engine.mts — fake llama-server / OpenAI engine: replays the scenario of a scene word by word, without a model. */
 import { appendFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
 
-export interface Etape {
-  reflexion?: string;
-  outil?: { nom: string; args: Record<string, unknown> };
-  texte?: string;
+import type { Page } from "playwright-core";
+
+import type { InstanceOptions } from "./instance.mts";
+import { readLanguage, type Lang } from "./language.mts";
+
+export interface Step {
+  thinking?: string;
+  tool?: { name: string; args: Record<string, unknown> };
+  text?: string;
 }
 
-/** Un tour : le message utilisateur qui le déclenche (extrait) et les étapes de la réponse. */
-export interface Tour {
+/** A turn: the user message that starts it (an excerpt) and the steps of the answer. */
+export interface Turn {
   prompt: string;
-  etapes: Etape[];
+  steps: Step[];
 }
 
 export interface Scenario {
-  titre: string;
-  tours: Tour[];
+  title: string;
+  turns: Turn[];
 }
 
 interface Message {
@@ -26,127 +31,138 @@ interface Message {
   content?: unknown;
 }
 
+/** A scene: what its instance starts with, what the engine answers, what is played on the page. */
+export interface Scene extends InstanceOptions {
+  scenario: Scenario;
+  /** Before the capture starts. */
+  before?(page: Page): Promise<void>;
+  play(page: Page): Promise<void>;
+}
+
+export interface SceneModule {
+  scene(lang: Lang): Scene;
+}
+
 export const MODEL = "team-coder-32b";
 const N_CTX = 131_072;
 
-const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function texteDe(m: Message): string {
+function textOf(m: Message): string {
   if (typeof m.content === "string") return m.content;
   if (Array.isArray(m.content)) return m.content.map((p) => (p as { text?: string }).text ?? "").join(" ");
   return "";
 }
 
-/** Étape du scénario : le tour dont le prompt est dans le dernier message utilisateur, puis autant d'étapes passées que de résultats d'outils depuis. */
-export function etapeCourante(scenario: Scenario, messages: Message[]): Etape {
-  const dernierUser = messages.map((m) => m.role).lastIndexOf("user");
-  const texteUser = texteDe(messages[dernierUser] ?? { role: "" });
-  const tour = scenario.tours.find((t) => texteUser.includes(t.prompt)) ?? scenario.tours[0]!;
-  const suite = messages.slice(dernierUser + 1);
-  const n = suite.filter((m) => m.role === "tool").length;
-  const etape = tour.etapes[Math.min(n, tour.etapes.length - 1)]!;
-  if (!etape.texte?.includes("{{chart}}")) return etape;
-  const ref = suite
-    .map(texteDe)
+/** Current step: the turn whose prompt is in the last user message, then as many steps passed as tool results since. */
+export function currentStep(scenario: Scenario, messages: Message[]): Step {
+  const lastUser = messages.map((m) => m.role).lastIndexOf("user");
+  const userText = textOf(messages[lastUser] ?? { role: "" });
+  const turn = scenario.turns.find((t) => userText.includes(t.prompt)) ?? scenario.turns[0]!;
+  const after = messages.slice(lastUser + 1);
+  const n = after.filter((m) => m.role === "tool").length;
+  const step = turn.steps[Math.min(n, turn.steps.length - 1)]!;
+  if (!step.text?.includes("{{chart}}")) return step;
+  const ref = after
+    .map(textOf)
     .join("\n")
     .match(/!([0-9a-f]{8,})/)?.[0];
-  return { ...etape, texte: etape.texte.replace("{{chart}}", ref ?? "") };
+  return { ...step, text: step.text.replace("{{chart}}", ref ?? "") };
 }
 
-function json(rep: ServerResponse, obj: unknown, statut = 200): void {
-  const corps = JSON.stringify(obj);
-  rep.writeHead(statut, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(corps) });
-  rep.end(corps);
+function json(res: ServerResponse, obj: unknown, status = 200): void {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) });
+  res.end(body);
 }
 
-async function lire(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const morceaux: Buffer[] = [];
-  for await (const m of req) morceaux.push(m as Buffer);
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const m of req) chunks.push(m as Buffer);
   try {
-    return JSON.parse(Buffer.concat(morceaux).toString("utf8") || "{}") as Record<string, unknown>;
+    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as Record<string, unknown>;
   } catch {
     return {};
   }
 }
 
-/** Mots avec leur espace, pour un flux qui ressemble à des jetons. */
-const mots = (t: string) => t.match(/\S+\s*|\s+/g) ?? [];
+/** Words with their space, for a stream that looks like tokens. */
+const words = (t: string) => t.match(/\S+\s*|\s+/g) ?? [];
 
-async function diffuser(rep: ServerResponse, etape: Etape, nPrompt: number): Promise<void> {
-  rep.writeHead(200, {
+async function stream(res: ServerResponse, step: Step, promptTokens: number): Promise<void> {
+  res.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",
     Connection: "close",
   });
-  const envoyer = (delta: unknown, fin: string | null = null, extra: object = {}) =>
-    rep.write(
-      `data: ${JSON.stringify({ id: "cmpl-demo", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model: MODEL, choices: [{ index: 0, delta, finish_reason: fin }], ...extra })}\n\n`,
+  const send = (delta: unknown, end: string | null = null, extra: object = {}) =>
+    res.write(
+      `data: ${JSON.stringify({ id: "cmpl-demo", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model: MODEL, choices: [{ index: 0, delta, finish_reason: end }], ...extra })}\n\n`,
     );
-  await attendre(200);
-  envoyer({ role: "assistant" });
+  await wait(200);
+  send({ role: "assistant" });
   let n = 0;
-  for (const m of mots(etape.reflexion ?? "")) {
-    envoyer({ reasoning_content: m });
+  for (const m of words(step.thinking ?? "")) {
+    send({ reasoning_content: m });
     n++;
-    await attendre(28);
+    await wait(28);
   }
-  let fin = "stop";
-  if (etape.outil) {
-    await attendre(200);
-    envoyer({
+  let end = "stop";
+  if (step.tool) {
+    await wait(200);
+    send({
       tool_calls: [
         {
           index: 0,
           id: `call_demo_${Date.now()}`,
           type: "function",
-          function: { name: etape.outil.nom, arguments: "" },
+          function: { name: step.tool.name, arguments: "" },
         },
       ],
     });
-    const brut = JSON.stringify(etape.outil.args);
-    // Le texte écrit (new_str, content) part lentement : l'éditeur l'affiche au fil du flux.
-    const m = /"(new_str|content)":"/.exec(brut);
-    const visible =
-      /(^|_)(edit|write)_file$/.test(etape.outil.nom) && m ? m.index + m[0].length : brut.length;
-    for (let i = 0; i < brut.length;) {
-      const lent = i >= visible;
-      const pas = lent ? 3 : 24;
-      envoyer({ tool_calls: [{ index: 0, function: { arguments: brut.slice(i, i + pas) } }] });
-      i += pas;
+    const raw = JSON.stringify(step.tool.args);
+    // The text written (new_str, content) goes slowly: the editor shows it as it streams.
+    const m = /"(new_str|content)":"/.exec(raw);
+    const visible = /(^|_)(edit|write)_file$/.test(step.tool.name) && m ? m.index + m[0].length : raw.length;
+    for (let i = 0; i < raw.length;) {
+      const slow = i >= visible;
+      const size = slow ? 3 : 24;
+      send({ tool_calls: [{ index: 0, function: { arguments: raw.slice(i, i + size) } }] });
+      i += size;
       n++;
-      await attendre(lent ? 14 : 8);
+      await wait(slow ? 14 : 8);
     }
-    fin = "tool_calls";
+    end = "tool_calls";
   } else {
-    for (const m of mots(etape.texte ?? "")) {
-      envoyer({ content: m });
+    for (const m of words(step.text ?? "")) {
+      send({ content: m });
       n++;
-      await attendre(22 + Math.floor(Math.random() * 14));
+      await wait(22 + Math.floor(Math.random() * 14));
     }
   }
   const ms = n * 30;
-  envoyer({}, fin, {
-    usage: { prompt_tokens: nPrompt, completion_tokens: n, total_tokens: nPrompt + n },
+  send({}, end, {
+    usage: { prompt_tokens: promptTokens, completion_tokens: n, total_tokens: promptTokens + n },
     timings: {
-      prompt_n: nPrompt,
+      prompt_n: promptTokens,
       predicted_n: n,
-      prompt_ms: nPrompt / 2.5,
+      prompt_ms: promptTokens / 2.5,
       predicted_ms: ms,
       predicted_per_second: (n * 1000) / ms,
       prompt_per_second: 2500,
       cache_n: 0,
     },
   });
-  rep.end("data: [DONE]\n\n");
+  res.end("data: [DONE]\n\n");
 }
 
-export function demarrer(port: number, scenario: Scenario, journal?: string): void {
-  createServer(async (req, rep) => {
-    const chemin = (req.url ?? "/").split("?")[0];
+export function startEngine(port: number, scenario: Scenario, log?: string): void {
+  createServer(async (req, res) => {
+    const route = (req.url ?? "/").split("?")[0];
     if (req.method === "GET") {
-      if (chemin === "/health" || chemin === "/v1/health") return json(rep, { status: "ok" });
-      if (chemin === "/props")
-        return json(rep, {
+      if (route === "/health" || route === "/v1/health") return json(res, { status: "ok" });
+      if (route === "/props")
+        return json(res, {
           role: "single-model",
           total_slots: 2,
           model_alias: MODEL,
@@ -157,13 +173,13 @@ export function demarrer(port: number, scenario: Scenario, journal?: string): vo
           chat_template: "",
           chat_template_caps: {},
         });
-      if (chemin === "/slots")
+      if (route === "/slots")
         return json(
-          rep,
+          res,
           [0, 1].map((id) => ({ id, id_task: -1, n_ctx: N_CTX, is_processing: false })),
         );
-      if (chemin === "/v1/models" || chemin === "/models")
-        return json(rep, {
+      if (route === "/v1/models" || route === "/models")
+        return json(res, {
           object: "list",
           data: [
             {
@@ -177,49 +193,49 @@ export function demarrer(port: number, scenario: Scenario, journal?: string): vo
           ],
           models: [{ name: MODEL, model: MODEL }],
         });
-      return json(rep, { error: { message: "not found", code: 404 } }, 404);
+      return json(res, { error: { message: "not found", code: 404 } }, 404);
     }
-    const corps = await lire(req);
-    const messages = (corps["messages"] as Message[] | undefined) ?? [];
-    const outils = (corps["tools"] as unknown[] | undefined) ?? [];
-    if (journal)
+    const body = await readBody(req);
+    const messages = (body["messages"] as Message[] | undefined) ?? [];
+    const tools = (body["tools"] as unknown[] | undefined) ?? [];
+    if (log)
       appendFileSync(
-        journal,
+        log,
         JSON.stringify({
-          p: chemin,
-          stream: corps["stream"],
-          outils: outils.map((t) => (t as { function?: { name?: string } }).function?.name),
+          p: route,
+          stream: body["stream"],
+          tools: tools.map((t) => (t as { function?: { name?: string } }).function?.name),
           roles: messages.map((m) => m.role),
-          dernier: texteDe(messages.at(-1) ?? { role: "" }).slice(0, 300),
+          last: textOf(messages.at(-1) ?? { role: "" }).slice(0, 300),
         }) + "\n",
       );
-    if (chemin === "/tokenize")
-      return json(rep, {
-        tokens: [...Array(Math.ceil(JSON.stringify(corps["content"] ?? "").length / 4)).keys()],
+    if (route === "/tokenize")
+      return json(res, {
+        tokens: [...Array(Math.ceil(JSON.stringify(body["content"] ?? "").length / 4)).keys()],
       });
-    if (chemin === "/apply-template") return json(rep, { prompt: messages.map(texteDe).join("\n") });
-    if (chemin !== "/v1/chat/completions" && chemin !== "/chat/completions")
-      return json(rep, { error: { message: "not found", code: 404 } }, 404);
-    const nPrompt = 1800 + Math.ceil(messages.map(texteDe).join("").length / 4);
-    // Requête annexe (titre du chat) : sans outils.
-    const etape: Etape = outils.length === 0 ? { texte: scenario.titre } : etapeCourante(scenario, messages);
-    if (corps["stream"]) return diffuser(rep, etape, nPrompt);
-    return json(rep, {
+    if (route === "/apply-template") return json(res, { prompt: messages.map(textOf).join("\n") });
+    if (route !== "/v1/chat/completions" && route !== "/chat/completions")
+      return json(res, { error: { message: "not found", code: 404 } }, 404);
+    const promptTokens = 1800 + Math.ceil(messages.map(textOf).join("").length / 4);
+    // Side request (title of the chat): without tools.
+    const step: Step = tools.length === 0 ? { text: scenario.title } : currentStep(scenario, messages);
+    if (body["stream"]) return stream(res, step, promptTokens);
+    return json(res, {
       id: "cmpl-demo",
       object: "chat.completion",
       created: Math.floor(Date.now() / 1000),
       model: MODEL,
       choices: [
-        { index: 0, message: { role: "assistant", content: etape.texte ?? "" }, finish_reason: "stop" },
+        { index: 0, message: { role: "assistant", content: step.text ?? "" }, finish_reason: "stop" },
       ],
-      usage: { prompt_tokens: nPrompt, completion_tokens: 8, total_tokens: nPrompt + 8 },
+      usage: { prompt_tokens: promptTokens, completion_tokens: 8, total_tokens: promptTokens + 8 },
     });
   }).listen(port, "127.0.0.1");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const [port, scene, journal] = process.argv.slice(2);
-  const { scenario } = (await import(pathToFileURL(scene!).href)) as { scenario: Scenario };
-  demarrer(Number(port), scenario, journal);
-  console.log(`demo engine on 127.0.0.1:${port} (${scene})`);
+  const [port, file, lang, log] = process.argv.slice(2) as [string, string, string, string?];
+  const { scene } = (await import(pathToFileURL(file).href)) as SceneModule;
+  startEngine(Number(port), scene(readLanguage(lang)).scenario, log);
+  console.log(`demo engine on 127.0.0.1:${port} (${file}, ${lang})`);
 }

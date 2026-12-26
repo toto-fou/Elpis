@@ -103,7 +103,7 @@ _INSECURE = os.environ.get("DESKTOP_AGENT_INSECURE", "").strip().lower() in ("1"
 
 
 def _generate_token_file() -> str:
-    """Crée ``agent_token.txt`` (0600) avec un jeton aléatoire ; vide si l'écriture échoue."""
+    """Creates ``agent_token.txt`` (0600) with a random token; empty if the write fails."""
     import secrets
 
     tok = secrets.token_hex(32)
@@ -112,7 +112,7 @@ def _generate_token_file() -> str:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(tok + "\n")
     except OSError as exc:
-        logger.error("desktop-agent : écriture de %s impossible (%s)", _TOKEN_FILE, exc)
+        logger.error("desktop-agent: %s could not be written (%s)", _TOKEN_FILE, exc)
         return ""
     return tok
 
@@ -121,16 +121,16 @@ if not _TOKEN and not _INSECURE:
     _TOKEN = _generate_token_file()
     if not _TOKEN:
         raise SystemExit(
-            "desktop-agent : aucun jeton configuré. Définir DESKTOP_AGENT_TOKEN (ou créer "
-            f"{_TOKEN_FILE.name}) et saisir le même jeton côté Elpis. "
-            "DESKTOP_AGENT_INSECURE=1 démarre sans authentification (déconseillé)."
+            "desktop-agent: no token configured. Set DESKTOP_AGENT_TOKEN (or create "
+            f"{_TOKEN_FILE.name}) and enter the same token in Elpis. "
+            "DESKTOP_AGENT_INSECURE=1 starts without authentication (not recommended)."
         )
     logger.warning(
-        "desktop-agent : aucun jeton configuré, jeton généré dans %s : %s. "
-        "À saisir côté Elpis (jeton de la machine).", _TOKEN_FILE, _TOKEN,
+        "desktop-agent: no token configured, token generated in %s: %s. "
+        "Enter it in Elpis (machine token).", _TOKEN_FILE, _TOKEN,
     )
 if not _TOKEN:
-    logger.warning("DESKTOP_AGENT_INSECURE=1 : agent SANS authentification, tout hôte du réseau peut commander cette machine")
+    logger.warning("DESKTOP_AGENT_INSECURE=1: agent WITHOUT authentication, any host on the network can control this machine")
 
 
 class _Garde:
@@ -353,7 +353,7 @@ async def _run_uia(op_name: str, thunk, *, timeout_s: float | None = None):
     hung_after = max(_HUNG_AFTER_SEC, float(_budget or 0))
     if busy_for > hung_after:
         if _EXIT_ON_HANG_SEC and busy_for > _EXIT_ON_HANG_SEC:
-            logger.error("uia-worker figé sur '%s' depuis %.0fs → sortie (EXIT_ON_HANG)",
+            logger.error("uia-worker stuck on '%s' for %.0fs → exit (EXIT_ON_HANG)",
                          stuck, busy_for)
             os._exit(1)
         raise HTTPException(503, f"agent busy: op '{stuck}' stuck for "

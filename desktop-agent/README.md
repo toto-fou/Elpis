@@ -50,7 +50,7 @@ gsettings set org.gnome.desktop.interface toolkit-accessibility true
 **Fully offline & self-contained** when the bundle was produced with `fetch_offline_deps.sh`
 (embeds a relocatable Python + all wheels). Just:
 ```
-double-clic  run.bat
+double-click  run.bat
 ```
 First launch (no internet): extracts the embedded Python (`python-win\`), creates a **real
 venv** (`.venv`), installs the bundled wheels (`wheels\windows\`) — then runs. Next launches
@@ -69,18 +69,15 @@ scheduled task → `run.ps1 -Background`).
 | `DESKTOP_AGENT_OP_TIMEOUT_SEC` | `120` | server-side wait cap per UIA op (`/wait_*` and `/launch` use `timeout_ms + 10s`) |
 | `DESKTOP_AGENT_EXIT_ON_HANG_SEC` | `0` (off) | if set, the agent process `exit(1)`s when an op stays stuck this long — see the warning below |
 
-**UIA worker & hangs.** All UI Automation endpoints run on a single dedicated
-worker thread (serialized, MTA-safe). This keeps `/health`, `/screenshot` and
-`/windows` responsive **even if a UIA op hangs** (an unresponsive
-target app can block a UIA call for a long time). While an op is stuck, further
-UIA calls return `503 agent occupé` ("agent busy", the message as the agent prints it); `GET /health` reports
-`worker: {busy, op, busy_for_s, queue}` so you can see what's wedged. It never
-carries the text of an error: the cause is in the agent's log.
-A Python thread stuck inside a COM call **cannot be killed** — the fix is to
-**restart the agent** (`run.bat` on Windows). The auto-start task only launches
-the agent *at log on*, so it will **not** revive a process that died mid-session;
-that is why `DESKTOP_AGENT_EXIT_ON_HANG_SEC` is **off by default** (enabling it
-without a supervisor that relaunches would leave the VM with no agent).
+**UIA worker & hangs.** All UI Automation endpoints run on a single dedicated worker thread (serialized,
+MTA-safe). This keeps `/health`, `/screenshot` and `/windows` responsive **even if a UIA op hangs** (an
+unresponsive target app can block a UIA call for a long time). While an op is stuck, further UIA calls return
+`503` (`agent busy: …`); `GET /health` reports `worker: {busy, op, busy_for_s, queue}` so you can see what's
+wedged. It never carries the text of an error: the cause is in the agent's log. A Python thread stuck inside a
+COM call **cannot be killed** — the fix is to **restart the agent** (`run.bat` on Windows). The auto-start
+task only launches the agent _at log on_, so it will **not** revive a process that died mid-session; that is
+why `DESKTOP_AGENT_EXIT_ON_HANG_SEC` is **off by default** (enabling it without a supervisor that relaunches
+would leave the VM with no agent).
 
 Then in the chatbot: **Admin → Models & services → Vision & machines** (control agents, VM) add a
 target `{ name, os, agent_url: http://<vm-ip>:8765 }`. Verify with

@@ -228,7 +228,8 @@
       "plan_unavailable": "Not while generating",
       "compact": "Compact",
       "compact_title": "Summarize older history",
-      "compact_unavailable": "Needs a chat in progress, not while generating"
+      "compact_unavailable": "Needs a chat in progress, not while generating",
+      "all_commands": "All commands"
     },
     "sidebar": {
       "open_panel": "Open the panel",
@@ -352,57 +353,52 @@
       "message": "Message"
     },
     "slash": {
-      "tab": {
-        "profile": "Profile",
-        "chat": "Chat",
-        "ai_models": "Engines",
-        "appearance": "Appearance",
-        "features": "Features",
-        "usage": "Usage",
-        "memory": "Memory",
-        "agents": "Agents",
-        "prompts": "Prompts",
-        "skills": "Skills",
-        "archives": "Archives",
-        "sandbox": "Sandbox",
-        "secrets": "Secrets",
-        "git": "Git accounts",
-        "tokens": "MCP tokens"
+      "title": "Commands",
+      "keys": {
+        "commands": "Tab complete · Enter run · Esc close",
+        "guess": "Enter complete · Esc close",
+        "list": "Enter {{gesture}} · Esc close",
+        "boxes": "Space check · Enter confirm · Esc close",
+        "question": "Enter confirm · Esc cancel"
       },
-      "header": {
-        "commands": "Commands",
-        "values": "Values",
-        "prompts": "Prompts",
-        "skills": "Skills"
+      "gesture": {
+        "insert": "insert",
+        "open": "open",
+        "choose": "choose",
+        "stop": "stop",
+        "export": "export",
+        "confirm": "confirm"
       },
+      "confirm": "Enter to confirm",
+      "no_result": "No results for “{{text}}”",
+      "send": "Send as a message",
+      "no_chat": "No chat open",
+      "not_generating": "Not while generating",
+      "failed": "/{{name}} failed",
       "load_failed_skills": "The skills list could not be loaded. Try again, or ask your administrator if the problem persists.",
       "load_failed_prompts": "The prompts list could not be loaded. Try again, or ask your administrator if the problem persists.",
-      "not_generating": "Not while generating",
-      "unavailable": "Unavailable",
-      "unavailable_here": "Not available here.",
-      "failed": "/{{name}} failed",
       "skills": {
-        "label": "Skills",
-        "desc": "Browse and pin a skill in the prompt"
-      },
-      "routine": {
-        "label": "Routine",
-        "desc": "Create a routine with the assistant: /routine goal",
-        "unavailable": "Assistant unavailable."
+        "desc": "Pin skills to the message",
+        "keywords": "skill ability pinned",
+        "pinned": "pinned",
+        "pinned_count_one": "{{count}} pinned",
+        "pinned_count_other": "{{count}} pinned"
       },
       "prompt": {
-        "label": "Prompts",
-        "desc": "Resume a saved or received prompt"
+        "desc": "Insert a saved or received prompt",
+        "keywords": "saved text shared"
       },
       "template": {
-        "label": "Templates",
-        "desc": "Insert a prompt template, variables to fill in",
-        "arg": "name",
+        "desc": "Insert a template, variables to fill in",
+        "keywords": "form variable",
         "new": "New template"
       },
       "plan": {
-        "label": "Plan mode",
-        "desc": "Prepare a plan: write tools removed until the answer",
+        "keywords": "prepare write tools",
+        "active": "on",
+        "turn_on": "Turn on plan mode",
+        "turn_off": "Turn off plan mode",
+        "send": "Send in plan mode",
         "already_on": "Plan mode already on.",
         "already_off": "Plan mode already off.",
         "toggle_failed": "Could not switch.",
@@ -410,72 +406,89 @@
         "on": "Plan mode on — write tools removed until the answer.",
         "off": "Plan mode off."
       },
+      "model": {
+        "desc": "Change the model",
+        "keywords": "models engine llm"
+      },
+      "effort": {
+        "desc": "Set how much the model thinks",
+        "keywords": "reasoning level",
+        "unavailable": "Not offered by this model",
+        "not_loaded": "Available once the model is loaded"
+      },
       "secret": {
-        "label": "Secrets",
-        "desc": "Secrets of this chat: /secret, attach <name>…, detach <name>|--all",
-        "arg_action": "action",
-        "arg_name": "name",
-        "title": "Secrets",
-        "attached": "Attached secrets",
-        "to_attach": "Secrets to attach",
-        "unavailable": "Secrets unavailable."
+        "none_attached": "No secrets attached",
+        "desc": "Attach secrets to the chat",
+        "keywords": "login password access token",
+        "attached_count_one": "{{count}} attached",
+        "attached_count_other": "{{count}} attached"
+      },
+      "mcp": {
+        "not_read": "The tools could not be read. Try again, or ask your administrator if the problem persists.",
+        "label": "MCP tools",
+        "desc": "Choose the chat's tools",
+        "keywords": "server files terminal git browser",
+        "on_count_one": "{{count}} on",
+        "on_count_other": "{{count}} on",
+        "tools_count_one": "{{count}} tool",
+        "tools_count_other": "{{count}} tools",
+        "empty": "No tools"
       },
       "agents": {
-        "label": "Agents",
-        "desc": "Sub-agents: /agents on, off, open",
-        "arg_action": "action",
-        "title_on": "Sub-agents on",
-        "title_off": "Sub-agents off",
-        "on": "Turn on",
-        "off": "Turn off",
-        "open": "Open the page",
-        "unavailable": "Agents unavailable.",
-        "usage": "Usage: /agents [on|off|open]"
+        "desc": "Turn on or off",
+        "keywords": "agent sub-agents delegate",
+        "state_on": "on",
+        "state_off": "off",
+        "on": "Turn on subagents",
+        "off": "Turn off subagents",
+        "open": "Open the Agents page"
       },
       "jobs": {
         "label": "Background tasks",
-        "desc": "List background tasks: /jobs, /jobs all, /jobs stop <id|all>",
-        "arg_action": "action",
-        "arg_task": "task",
-        "list": "This chat",
-        "all": "All chats",
-        "stop": "Stop a task",
-        "stop_all": "All of this chat's",
-        "unavailable": "Background tasks unavailable.",
-        "invalid_id": "Invalid task ID: {{id}}",
-        "usage": "Usage: /jobs [all] or /jobs stop <id|all>"
+        "desc": "Follow and stop tasks",
+        "keywords": "job process stop",
+        "here": "This chat",
+        "elsewhere": "Other chats",
+        "ask": "Stop “{{name}}”?",
+        "ask_all_one": "Stop the chat's {{count}} task?",
+        "ask_all_other": "Stop the chat's {{count}} tasks?",
+        "empty": "No background tasks"
       },
       "compact": {
-        "label": "Compact",
-        "desc": "Summarize older history to free up context",
-        "unavailable": "Needs a chat in progress, not while generating"
+        "keywords": "compaction summarize context"
+      },
+      "new": {
+        "desc": "Start a blank chat",
+        "keywords": "clear reset"
+      },
+      "export": {
+        "desc": "Download the chat",
+        "keywords": "download save markdown pdf"
       },
       "settings": {
-        "label": "Settings",
-        "desc": "Open settings on a tab",
-        "arg": "tab",
-        "unknown_tab": "Unknown tab: {{tab}}"
+        "desc": "Space or Tab to choose the page",
+        "keywords": "preferences configuration options"
       },
       "memory": {
-        "label": "Memory",
-        "desc": "Open long-term memory"
+        "desc": "Open memory"
       },
       "usage": {
-        "label": "Usage",
         "desc": "Open your usage"
       },
+      "routine": {
+        "desc": "Open, or create with a goal",
+        "keywords": "schedule automatic cron",
+        "create": "New routine: “{{goal}}”"
+      },
       "help": {
-        "label": "Help",
-        "desc": "Open the help"
+        "desc": "Open the help",
+        "keywords": "guide documentation"
       }
     },
     "templates": {
       "load_failed": "The templates list could not be loaded. Try again, or ask your administrator if the problem persists.",
       "paste_here": "Paste the text here",
-      "fill_required": "To fill in: {{names}}",
-      "specify": "Specify a template: /template <name>.",
-      "none": "No template: create one in Settings → Prompts.",
-      "unknown": "Unknown template: {{name}}"
+      "fill_required": "To fill in: {{names}}"
     },
     "files": {
       "tree_load_failed": "The files list could not be loaded. Try again, or ask your administrator if the problem persists.",
@@ -710,22 +723,11 @@
     "bulk_deleted_other": "{{count}} chats deleted"
   },
   "jobs": {
+    "list_failed": "The task list could not be loaded. Try again, or ask your administrator if the problem persists.",
     "stop_failed": "Could not stop.",
     "stop_unconfirmed": "Stop not confirmed: check the list or ask your administrator.",
-    "none_unsaved": "No background task: the chat is not saved yet.",
-    "none_unsaved_stop": "No background task in an unsaved chat.",
-    "active_one": "{{count}} active task",
-    "active_other": "{{count}} active tasks",
-    "wakes_one": "{{count}} wake-up waiting",
-    "wakes_other": "{{count}} wake-ups waiting",
-    "account_summary": "{{tasks}} on the account, {{wakes}}.",
-    "chat_active_one": "{{count}} active background task",
-    "chat_active_other": "{{count}} active background tasks",
-    "chat_summary": "{{tasks}} in this chat.",
     "stopped_one": "{{count}} task stopped",
     "stopped_other": "{{count}} tasks stopped",
-    "stopped_sentence_one": "{{count}} task stopped.",
-    "stopped_sentence_other": "{{count}} tasks stopped.",
     "not_found": "Task not found: {{ids}}",
     "tasks_count_one": "{{count}} background task",
     "tasks_count_other": "{{count}} background tasks",

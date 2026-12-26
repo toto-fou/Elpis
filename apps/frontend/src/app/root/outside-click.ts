@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/app/root/outside-click.ts — a click outside an open menu or panel closes it (context menu, "+", models, effort, network, images, tasks, export, notifications). */
+/** apps/frontend/src/app/root/outside-click.ts — a click outside an open menu or panel closes it (context menu, "/" and "+", models, effort, network, images, tasks, export, notifications). */
 import type { Ref } from "vue";
 
 import type { Modules } from "./types";
@@ -22,6 +22,8 @@ export function createOutsideClick(s: OutsideClickState): (e: MouseEvent) => voi
     if (s.isMenuOpen()) s.closeMenu();
     const chat = s.modules.chat;
     if (chat) {
+      if (chat.showSlash.value && outside("[data-slash-level], [data-send], .elpis-compose-col textarea"))
+        chat.slashDismiss(true);
       // The received-shares panel does not close on an outside click (Esc or its cross only).
       if (chat.showComposerPlus.value && outsideOf(chat.composerPlusRef.value))
         chat.showComposerPlus.value = false;

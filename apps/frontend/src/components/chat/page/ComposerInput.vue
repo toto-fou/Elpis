@@ -13,11 +13,11 @@ const comp = useDomain(COMPOSER_DOMAIN_KEY);
 const questionnaireOpen = computed(() => !!comp.askUserPanel?.open);
 // Open list below the input (combobox) and active option, for the screen reader.
 const openList = computed(() => {
-  if (comp.showSlash) return "slash-list";
+  if (comp.slashView) return comp.slashView.rows.length ? "slash-list" : null;
   return p.showMentionDropdown && !p.isMentionLoading && p.mentionFiles.length ? "mention-list" : null;
 });
 const optionActive = computed(() => {
-  if (openList.value === "slash-list") return `slash-opt-${comp.slashIdx}`;
+  if (openList.value === "slash-list") return `slash-opt-${comp.slashView?.index}`;
   return openList.value === "mention-list" ? `mention-opt-${p.mentionIndex}` : null;
 });
 // Ctrl+V of a screenshot: same addition as the file picker (caps, limit of ten).

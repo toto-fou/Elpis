@@ -27,7 +27,7 @@ interface TemplatesRefs {
   inputMessage: Ref<string>;
 }
 
-interface CtxTemplates {
+export interface CtxTemplates {
   readonly http: HttpClient;
   showToast(message: string, type?: string): void;
   readonly userName?: string;
@@ -43,28 +43,6 @@ interface TemplateFillState {
   fields: TemplateField[];
   values: Record<string, string>;
   error: string;
-}
-
-export interface CommandResult {
-  ok: boolean;
-  msg?: string;
-  info?: boolean;
-  silent?: boolean;
-}
-
-export interface ChatTemplates {
-  /** `null` before the first read. */
-  templatesAll: Ref<Template[] | null>;
-  loadTemplates(force?: boolean): Promise<Template[]>;
-  openTemplate(tpl: Template | null | undefined, trial?: boolean): Promise<boolean>;
-  newTemplate(): void;
-  runTemplateByName(name: string): Promise<CommandResult>;
-  templateFill: TemplateFillState;
-  /** Final text in pieces, with the values typed so far. */
-  filledTemplate(): TemplatePiece[];
-  submitTemplateFill(): void;
-  cancelTemplateFill(): void;
-  templateFillKeydown(e: KeyboardEvent, field: TemplateField): void;
 }
 
 const EMPTY_FILL = (): TemplateFillState => ({
@@ -83,7 +61,7 @@ interface WindowLike {
 }
 
 /** Same contract as the former `setupChatTemplates(vue, refs, ctx)` in chat/_templates.js. */
-export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: CtxTemplates): ChatTemplates {
+export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: CtxTemplates) {
   const { reactive, nextTick } = vue;
   const { inputRef, inputMessage } = refs;
   const win = globalThis as WindowLike;
@@ -114,7 +92,9 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
       start = el.selectionStart;
       end = el.selectionEnd;
     }
-    inputMessage.value = cur.slice(0, start) + text + cur.slice(end);
+    // Between two words, the one that follows stays apart.
+    const space = /(^|\s)$/.test(cur.slice(0, start)) && /^\S/.test(cur.slice(end)) ? " " : "";
+    inputMessage.value = cur.slice(0, start) + text + space + cur.slice(end);
     const pos = start + text.length;
     void nextTick(() => {
       if (inputRef.value) {
@@ -139,6 +119,7 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
     return null;
   }
 
+  /** Final text in pieces, with the values typed so far. */
   function filledTemplate(): TemplatePiece[] {
     const { template, values } = templateFill;
     if (!template || !system) return [];
@@ -148,8 +129,6 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
 
   async function openTemplate(tpl: Template | null | undefined, trial = false): Promise<boolean> {
     if (!tpl?.content) return false;
-    // The "/" menu moves the cursor on the next tick: insertion waits.
-    await nextTick();
     const template = { ...tpl, content: separateLists(tpl.content) };
     const read = readTemplate(template.content);
     const fields = read.fields.slice();
@@ -207,32 +186,11 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
     ctx.openSettingsTab?.("prompts:templates");
   }
 
-  async function runTemplateByName(name: string): Promise<CommandResult> {
-    const key = String(name || "")
-      .trim()
-      .replace(/^\//, "")
-      .toLowerCase();
-    if (key === "+") {
-      newTemplate();
-      return { ok: true, silent: true };
-    }
-    const list = await loadTemplates();
-    if (!key)
-      return list.length
-        ? { ok: false, msg: t("chat:composer.templates.specify") }
-        : { ok: true, info: true, msg: t("chat:composer.templates.none") };
-    const tpl = list.find((item) => String(item.name).toLowerCase() === key);
-    if (!tpl) return { ok: false, msg: t("chat:composer.templates.unknown", { name: key }) };
-    await openTemplate(tpl);
-    return { ok: true, silent: true };
-  }
-
   return {
     templatesAll,
     loadTemplates,
     openTemplate,
     newTemplate,
-    runTemplateByName,
     templateFill,
     filledTemplate,
     submitTemplateFill,

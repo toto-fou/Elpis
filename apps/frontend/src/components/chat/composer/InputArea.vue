@@ -18,14 +18,18 @@ const emit = defineEmits<{
   "update:text": [text: string];
   element: [el: HTMLTextAreaElement | null];
   key: [e: KeyboardEvent];
-  input: [e: Event];
+  input: [];
   paste: [e: ClipboardEvent];
 }>();
 
 const zone = useTemplateRef<HTMLTextAreaElement>("zone");
 const value = computed({
   get: () => props.text,
-  set: (v: string) => emit("update:text", v),
+  // Together: between two listeners of one key, Vue draws the text without its menu.
+  set: (v: string) => {
+    emit("update:text", v);
+    emit("input");
+  },
 });
 
 // Leaving the new-chat page: the height set by the fit (two lines) is returned to the single line.
@@ -58,7 +62,7 @@ onBeforeUnmount(() => emit("element", null));
     class="w-full bg-transparent px-3 py-2 outline-none resize-none max-h-40 text-slate-800 placeholder:text-slate-500 disabled:opacity-50 text-sm font-medium"
     :style="{ minHeight: props.newChat ? '60px' : '40px' }"
     @keydown="emit('key', $event)"
-    @input="emit('input', $event)"
+    @compositionupdate="emit('input')"
     @paste="emit('paste', $event)"
   ></textarea>
 </template>

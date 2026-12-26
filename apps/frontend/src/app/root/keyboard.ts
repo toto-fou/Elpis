@@ -320,6 +320,7 @@ export function createKeyboard(s: KeyboardState) {
   }
 
   function onGlobalKeydown(ev: KeyboardEvent): void {
+    if (ev.isComposing) return;
     const e = ev as CascadeEvent;
     const c = m.chat;
     const r = m.settings;

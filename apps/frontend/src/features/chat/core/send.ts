@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/core/send.ts — sending a message (ported from `app-chat.js`): typed "/" command, sealed plan mode, attachments, request of a past image turn, pre-configured chats (skill, routine, skin and agent assistants, document), copying a reply. */
+/** apps/frontend/src/features/chat/core/send.ts — sending a message (ported from `app-chat.js`): open "/" menu, sealed plan mode, attachments, request of a past image turn, pre-configured chats (skill, routine, skin and agent assistants, document), copying a reply. */
 import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
@@ -13,9 +13,8 @@ import type { ChatMessageData, Dict } from "./types.ts";
 /** What the send reads from the composer ("/" menu). */
 interface SendDeps {
   closeMentionDropdown(): void;
-  slashResolve?: (text: string) => unknown;
-  slashRun?: (entry: unknown) => Promise<unknown> | unknown;
-  slashDismiss?: () => void;
+  /** The open "/" menu takes the send: its active row runs. */
+  slashEnter(): boolean;
   pinnedSkills: { value: { name: string; description?: string; domain?: string }[] };
   ensureServerChat(source: string): Promise<string | false>;
   startNewChat(): Promise<void>;
@@ -48,16 +47,7 @@ export function createSend(c: ChatCore, dep: SendDeps) {
 
   async function sendMessage(): Promise<void> {
     dep.closeMentionDropdown();
-    // "/" command typed by hand: before the generation guard (a refusal is said), without touching the attachments.
-    const hit = dep.slashResolve ? dep.slashResolve(r.inputMessage.value) : null;
-    if (hit) {
-      r.inputMessage.value = "";
-      dep.slashDismiss?.();
-      void nextTick(() => ctx.autoResize?.());
-      await dep.slashRun?.(hit);
-      return;
-    }
-    if (r.isStreaming.value) return;
+    if (dep.slashEnter() || r.isStreaming.value) return;
     // Read-only armed on a blank chat: the chat must exist before the stream (refusal without consuming anything).
     if (e.planMode.value && !r.currentChatId.value) {
       const ok = await dep.ensureServerChat(r.inputMessage.value.trim());

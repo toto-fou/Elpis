@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/composer/server-list.ts — list read from the server for the composer menus (skills, prompts, templates): kept 30 s, expired by the Settings change event. */
-import { getCurrentScope, onScopeDispose, ref } from "vue";
+import { getCurrentScope, onScopeDispose, shallowRef } from "vue";
 import type { Ref } from "vue";
 import { log } from "../../../platform/log";
 import { captureSession, onGenerationChange } from "../../auth/session-guard";
@@ -22,7 +22,7 @@ export function serverList<T>(
   /** Session the list belongs to: a change drops it; an answer landing after the session ended is neither stored nor announced. */
   session?: SessionManager,
 ): ServerList<T> {
-  const items = ref<T[] | null>(null) as Ref<T[] | null>;
+  const items = shallowRef<T[] | null>(null);
   let readAt = 0;
   let inFlight: Promise<T[]> | null = null;
   let reported = false;

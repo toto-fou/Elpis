@@ -275,29 +275,44 @@ Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents
 
 [Taper / pour ouvrir les commandes, filtrer, puis en choisir une](../media/aide/chat-commandes.webm)
 
-1. Tapez `/` au tout début de la barre de saisie : le menu **Commandes** s'ouvre. En cours de phrase, après une espace, `/` ouvre aussi le menu : un skill choisi s'épingle et votre texte reste en place.
-2. Tapez les premières lettres pour filtrer.
-3. Choisissez avec `↑` et `↓`, validez avec `Tab` ou `Entrée`, ou cliquez. `Échap` ferme le menu sans effacer votre saisie.
+1. Tapez `/` dans la barre de saisie, au début du message ou après une espace : le menu **Commandes** s'ouvre.
+2. Tapez ce que vous cherchez. Le menu trouve les commandes, et directement les pages des paramètres, vos skills, vos prompts et vos templates : `/apparence` propose la page **Apparence**.
+3. Choisissez avec `↑` et `↓`, puis validez avec `Entrée`, ou cliquez. `Tab` complète la commande sans la lancer, `Échap` ferme le menu.
+
+Au milieu d'un message, le menu ne propose que ce dont le nom ou le titre commence par le mot tapé : un chemin comme `/var/log` reste du texte.
+
+Quand le menu ne fait que deviner la commande, d'après un nom mal tapé ou quelques lettres au milieu d'un message, le premier `Entrée` écrit seulement son nom ou ouvre sa liste.
+
+Une commande suivie d'une flèche ouvre une liste, qui se filtre de la même façon. `Retour arrière` revient aux commandes.
+
+Dans une liste à cases (skills, secrets, outils), `Espace` ou un clic coche et la liste reste ouverte ; `Entrée` valide et la ferme. Si vous n'avez rien coché, `Entrée` prend la ligne en surbrillance.
+
+Un message qui commence par une commande complète la lance à l'envoi, même si vous avez fermé le menu. Tout autre texte part tel quel.
 
 | Commande | Effet |
 |---|---|
-| `/agents` | Active ou coupe les sous-agents (`on`, `off`), ou ouvre leur page (`open`) |
-| `/compact` | Résume le début de la conversation pour libérer de la place |
-| `/help` | Ouvre cette aide |
-| `/jobs` | Ouvre la liste d'activité (`/jobs all` compte les tâches de tout votre compte, `/jobs stop` en arrête une) |
-| `/memory` | Ouvre la mémoire à long terme |
-| `/plan` | Active ou coupe le mode plan (`/plan on`, `/plan off`) |
+| `/skills` | Épingle un ou plusieurs skills au prochain message |
 | `/prompt` | Insère un prompt sauvegardé ou reçu |
-| `/routine` | Crée une routine avec l'assistant : `/routine` suivi de votre objectif |
-| `/secret` | Secrets de la conversation : `/secret`, `attach`, `detach` |
-| `/settings` | Ouvre les paramètres, sur un onglet précis si vous le nommez |
-| `/skills` | Parcourt vos skills et en épingle un au prochain message |
 | `/template` | Insère un template de prompt, après avoir rempli ses champs |
+| `/plan` | Active ou coupe le mode plan ; suivi de votre demande, l'envoie en mode plan |
+| `/model` | Change de modèle |
+| `/effort` | Règle l'effort de réflexion du modèle |
+| `/secret` | Attache des secrets à la conversation, ou les détache |
+| `/mcp` | Choisit les outils de la conversation |
+| `/agents` | Active ou coupe les sous-agents (`on`, `off`), ou ouvre leur page (`open`) |
+| `/jobs` | Liste les tâches de fond et les arrête |
+| `/compact` | Résume le début de la conversation pour libérer de la place |
+| `/new` | Démarre une nouvelle conversation |
+| `/export` | Télécharge la conversation en Markdown, JSON, texte ou PDF |
+| `/settings` | Ouvre les paramètres, sur une page précise si vous la nommez |
+| `/memory` | Ouvre la mémoire à long terme |
 | `/usage` | Ouvre le suivi de votre consommation |
+| `/routine` | Ouvre vos routines ; suivi de votre objectif, en crée une avec l'assistant |
+| `/help` | Ouvre cette aide |
 
-Le menu ne montre que les commandes disponibles chez vous : `/secret` et `/agents` dépendent de ce que l'administrateur a ouvert. Une commande grisée n'est pas utilisable à cet instant : `/compact` demande une conversation déjà commencée, et plusieurs commandes attendent la fin de la réponse en cours.
+Le menu ne montre que les commandes disponibles chez vous : `/agents` dépend de ce que l'administrateur a ouvert, `/mcp` du module **MCP** de vos paramètres. Une commande grisée n'est pas utilisable à cet instant et dit pourquoi : `/compact` et `/export` demandent une conversation déjà commencée, et plusieurs commandes attendent la fin de la réponse en cours.
 
-Pour le détail : [Les sous-agents](#les-sous-agents), [Le contexte de la conversation](#le-contexte-de-la-conversation), [Quand l'assistant agit](#quand-lassistant-agit), [La mémoire](#la-mémoire), [Les prompts](#les-prompts), [Les routines](#les-routines), [Secrets et comptes Git](#secrets-et-comptes-git), [Les skills](#les-skills).
+Pour le détail : [Modèles et fournisseurs](#modèles-et-fournisseurs), [Les outils et le panneau MCP](#les-outils-et-le-panneau-mcp), [Les sous-agents](#les-sous-agents), [Le contexte de la conversation](#le-contexte-de-la-conversation), [Quand l'assistant agit](#quand-lassistant-agit), [La mémoire](#la-mémoire), [Les prompts](#les-prompts), [Les routines](#les-routines), [Secrets et comptes Git](#secrets-et-comptes-git), [Les skills](#les-skills).
 
 ### La ligne sous une réponse
 
@@ -336,9 +351,9 @@ Sur une tâche longue, l'assistant annonce ses étapes entre deux outils (« Je 
 - **Corrigez plutôt que de répéter.** Une question mal posée se rattrape mieux avec **Éditer et renvoyer** qu'avec un second message : la conversation reste courte et l'assistant n'est pas influencé par sa première réponse.
 - **Régénérez pour comparer.** **Régénérer la réponse** donne une autre formulation. Changez d'abord de modèle si vous voulez un second avis. Voir [Modèles et fournisseurs](#modèles-et-fournisseurs).
 - **Coupez court à une réflexion inutile** avec **Répondre maintenant**, plutôt que d'arrêter puis de relancer.
-- **Le menu + mène aux mêmes fonctions que les commandes**, avec leur nom à côté : **Skills** (`/skills`), **Prompts** (`/prompt`), **Templates** (`/template`), **Mode plan** (`/plan`), **Compacter** (`/compact`).
-- **Une commande accepte des précisions.** `/settings chat` ouvre directement l'onglet **Chat** des paramètres ; tapez une espace après la commande pour voir les valeurs possibles.
-- **Pas de commande à ce nom ?** Le menu bascule sur vos skills : tapez `/` suivi du début du nom d'un skill pour l'épingler. Et un message qui commence par `/` sans correspondre à rien est simplement envoyé à l'assistant.
+- **Le menu + mène aux mêmes fonctions que les commandes**, avec leur nom à côté : **Skills** (`/skills`), **Prompts** (`/prompt`), **Templates** (`/template`), **Mode plan** (`/plan`), **Compacter** (`/compact`). **Toutes les commandes**, en bas, ouvre leur menu.
+- **Une commande accepte des précisions.** `/settings chat` ouvre directement la page **Chat** des paramètres ; tapez une espace après la commande pour voir les valeurs possibles.
+- **Cherchez par le nom, sans la commande.** `/` suivi du début du nom d'un skill l'épingle, `/` suivi d'un mot du titre d'un prompt l'insère. Un message qui commence par `/` sans correspondre à rien s'envoie à l'assistant tel quel.
 - **`@` suivi d'un bout de chemin** va plus vite que de chercher dans la liste : `@docs/` ne garde que ce dossier.
 - **Gardez vos bonnes questions.** Le signet d'un message l'enregistre ; `/prompt` le ressort dans n'importe quelle conversation.
 - **Réglez ce qui s'affiche** (réflexions, mesures sous les réponses, densité du fil) dans Paramètres › **Chat** › **Affichage** : voir [Apparence](#apparence).
@@ -425,6 +440,7 @@ Le mode plan fait préparer un travail sans rien toucher. L'assistant peut lire 
 
 À savoir :
 
+- `/plan` suivi de votre demande active le mode et l'envoie d'un seul coup.
 - Pour y renoncer, cliquez sur la croix de la puce ou tapez `/plan off`. `/plan on` l'active sans risque de l'inverser.
 - Le mode ne se change pas pendant qu'une réponse s'écrit.
 - Sur un chat vierge, il est d'abord armé : « Mode plan armé — la conversation démarrera sans outils d'écriture. »
@@ -437,11 +453,12 @@ Le mode plan fait préparer un travail sans rien toucher. L'assistant peut lire 
 Une commande longue (une suite de tests, un serveur de développement) peut tourner en tâche de fond dans votre sandbox, votre espace de travail isolé. L'assistant la lance, vous rend la main, et reprend quand elle se termine.
 
 1. Dans la réponse, la ligne « Lance la commande » note le lancement. Le nom de la tâche ouvre son journal dans l'éditeur.
-2. Au-dessus de la barre de saisie, à gauche, un onglet résume l'activité : « 1 en cours ». Cliquez dessus, ou tapez `/jobs`.
+2. Au-dessus de la barre de saisie, à gauche, un onglet résume l'activité : « 1 en cours ». Cliquez dessus.
 3. La liste d'activité montre les agents et les commandes du tour, et ce qui tourne encore d'un tour précédent : d'abord ce qui est en cours, puis ce qui est fini. L'œil ouvre le journal d'une tâche, **Arrêter** la stoppe, **Tout arrêter** stoppe tout ce qui tourne.
 
 À savoir :
 
+- `/jobs` liste les tâches sans quitter la barre de saisie : celles de la conversation, puis celles de vos autres conversations. `Entrée` sur une tâche, puis de nouveau `Entrée` pour confirmer, l'arrête.
 - Tant qu'il attend une tâche, l'assistant termine sa réponse par « En attente de « tests » · 0 min 02 s ». À la fin de la tâche, il reprend seul et continue la même réponse.
 - Si la tâche échoue, un message « « tests » s'est arrêté : code 1 » propose **Aller au message**.
 - Une tâche que vous arrêtez ne réveille pas l'assistant.
@@ -536,8 +553,8 @@ L'assistant choisit parmi une trentaine de types : barres, courbes, secteurs, en
 
 ### Pour en tirer le maximum
 
-- Sur un travail délicat, demandez d'abord un plan avec `/plan`, relisez-le, puis répondez « vas-y » : ce message s'exécute avec tous les outils.
-- `/jobs all` liste les tâches de fond de tout le compte. `/jobs stop all` arrête celles de la conversation, `/jobs stop` suivi d'un identifiant en arrête une.
+- Sur un travail délicat, demandez d'abord un plan : tapez `/plan` puis votre demande. Relisez-le, puis répondez « vas-y » : ce message s'exécute avec tous les outils.
+- `/jobs` suivi de quelques lettres retrouve une tâche de fond, même lancée depuis une autre conversation.
 - Pour voir chaque étape sans rien déplier, passez le **Déroulé** sur **Chronologie** ou **Journal**.
 - Quand une réponse a été longue à venir, **Détails** montre où le temps est passé.
 - Si un long travail s'arrête sur « Budget de tours atteint », cliquez sur **Reprendre** dans le bandeau ; pour la suite, augmentez **Tours d'outils** (menu du modèle › **Paramètres de génération…**). Le même bouton suit les autres arrêts, comme « Budget de temps atteint ».
@@ -706,7 +723,7 @@ Si des tâches de fond tournent pour cette conversation, la confirmation vous pr
 
 [Ouvrir le menu Conversation et choisir un format d'export](../media/aide/conversations-exporter.webm)
 
-1. Ouvrez le menu **Conversation**, puis cliquez sur **Exporter**.
+1. Ouvrez le menu **Conversation**, puis cliquez sur **Exporter**. Ou tapez `/export` dans la barre de saisie.
 2. Choisissez **Markdown**, **JSON**, **Texte brut** ou **PDF**.
 
 Les trois premiers formats téléchargent un fichier. **PDF** ouvre une version imprimable dans un nouvel onglet et lance l'impression : choisissez l'enregistrement en PDF dans la fenêtre de votre navigateur.
@@ -936,6 +953,7 @@ Ce qu'il faut savoir :
 - Pour laisser l'assistant lire sans rien modifier, gardez **Fichiers** et décochez `write_file`, `edit_file` et `manage_files` dans la liste de ses outils.
 - Les réglages suivent la conversation. Gardez une conversation « lecture seule » pour explorer un projet et une autre, avec **Terminal** et **Git**, pour le modifier.
 - **Contrôle d'écran** : une fois la catégorie activée, la liste **Cible** choisit la machine pilotée.
+- `/mcp`, dans la barre de saisie, coche ou décoche une catégorie ou un serveur sans ouvrir le panneau.
 - Dans la fenêtre **Serveurs MCP**, le champ **Rechercher** filtre la liste, et les flèches `↑` et `↓` passent d'un serveur à l'autre.
 - Désactiver **Afficher dans le panneau** retire un serveur du panneau sans le supprimer.
 - Une [routine](#les-routines) choisit ses propres outils, dans son onglet **Outils** : ceux de vos conversations ne s'y appliquent pas.
@@ -1302,9 +1320,11 @@ Un **skill** est une procédure écrite en Markdown : *comment* faire quelque ch
 ### L'essentiel
 
 1. Dans la barre de saisie, tapez `/skills`, puis appuyez sur `Entrée`.
-2. Choisissez un skill dans la liste. Quelques lettres suffisent à la filtrer.
-3. Le skill s'affiche en pastille au-dessus de la saisie.
+2. Choisissez un skill et appuyez sur `Entrée`. Pour en prendre plusieurs, cochez-les avec `Espace`, puis validez avec `Entrée`. Quelques lettres suffisent à filtrer la liste.
+3. Chaque skill épinglé s'affiche en pastille au-dessus de la saisie.
 4. Écrivez votre demande et envoyez : l'assistant reçoit la procédure avec votre message.
+
+Si vous connaissez son nom, `/` suivi des premières lettres du skill suffit.
 
 L'épingle vaut pour **le prochain message** seulement. La croix de la pastille la retire avant l'envoi.
 
@@ -1455,7 +1475,7 @@ Un prompt est toujours **inséré, jamais envoyé** : vous relisez, vous complé
 
 Trois chemins mènent à vos prompts :
 
-- **`/prompt`** liste vos prompts et ceux que vous avez reçus. Tapez quelques lettres pour filtrer sur le titre et le contenu. Le prompt choisi remplace ce qui se trouve dans la saisie.
+- **`/prompt`** liste vos prompts et ceux que vous avez reçus. Tapez quelques lettres pour filtrer sur le titre et le contenu. Le prompt choisi prend la place de la commande ; le reste de votre message ne bouge pas.
 - **Le bouton + de la barre de saisie**, puis **Prompts** sous **Insérer**. Le prompt choisi s'ajoute à la suite de ce que vous avez déjà écrit.
 - Paramètres › **Prompts** affiche la liste complète, avec la date de sauvegarde.
 
@@ -1486,7 +1506,7 @@ Dans ce panneau, la corbeille d'un partage le supprime, **Sélectionner** permet
 
 ### Pour en tirer le maximum
 
-- Pour compléter un texte déjà commencé, passez par **+** › **Prompts** : le prompt s'ajoute à la suite. `/prompt` remplace le contenu de la saisie.
+- Pour compléter un texte déjà commencé, tapez `/prompt` à l'endroit voulu, après une espace : le prompt s'insère là. **+** › **Prompts** l'ajoute à la suite du texte.
 - Sauvegardez un message juste après une réponse qui vous a convenu : le signet garde la demande telle que vous l'avez envoyée.
 - Dès qu'une partie d'un prompt change à chaque usage, faites-en un template avec **En faire un template** et remplacez cette partie par une variable. Voir [Les templates](#les-templates).
 - Un prompt dit **quoi** demander. Pour apprendre à l'assistant **comment** faire une tâche, écrivez plutôt un skill : voir [Les skills](#les-skills).
@@ -1680,7 +1700,7 @@ Votre administrateur peut imposer une longueur minimale et certains caractères.
 
 ### Pour en tirer le maximum
 
-- Tapez `/settings` dans la barre de saisie du chat pour ouvrir les Paramètres sans quitter le clavier. Ajoutez une espace : la liste propose les onglets et les parties, par exemple **Comptes Git** ou **Apparence**.
+- Tapez `/settings` dans la barre de saisie du chat pour ouvrir les Paramètres sans quitter le clavier. Ajoutez une espace : la liste propose les pages et leurs parties. Vous pouvez aussi taper leur nom tout de suite : `/apparence`, `/git`.
 - Un changement fait par erreur se rattrape tout de suite : cliquez sur **Annuler** dans le message **Enregistré**.
 - La fenêtre se rouvre sur la dernière partie consultée de chaque onglet.
 - La recherche comprend l'intention, pas seulement le libellé : `photo` mène à **Profil**, `consommation` à **Utilisation**, `git` à **Secrets**.
@@ -1767,7 +1787,7 @@ L'onglet **Apparence** a deux autres parties.
 - Si votre poste réduit les animations mais que vous aimez voir les volets glisser, choisissez **Complètes** : le réglage ne vaut que pour l'application.
 - Vous pouvez travailler en mode clair avec un éditeur sombre : activez **Thème sombre** dans Paramètres › **Apparence** › **Éditeur**.
 - Un essai ne coûte rien : changez d'habillage, regardez, puis cliquez sur **Annuler** dans le message **Enregistré** pour retrouver le précédent.
-- Tapez `/settings` dans la barre de saisie et choisissez **Apparence** pour arriver ici depuis le chat.
+- Tapez `/apparence` dans la barre de saisie pour arriver ici depuis le chat.
 
 ## Secrets et comptes Git
 <!-- aide: secrets -->
@@ -1814,15 +1834,14 @@ Deux réglages méritent un regard. **TLS** : **strict** exige un certificat val
 
 L'assistant n'utilise un secret que dans les conversations où vous l'avez attaché.
 
-1. Dans la barre de saisie, tapez `/secret` puis une espace.
-2. Choisissez **attach**, puis le secret dans la liste **Secrets à attacher**.
+1. Dans la barre de saisie, tapez `/secret`, puis appuyez sur `Entrée`.
+2. Choisissez le secret et appuyez sur `Entrée`. Pour en attacher plusieurs, cochez-les avec `Espace`, puis validez avec `Entrée`.
 3. Une puce `secret:intranet-rh` s'affiche au-dessus de la barre de saisie.
 4. Demandez votre tâche : « Connecte-toi à l'intranet RH et relève mon solde de congés ».
 
 L'assistant ouvre le site dans son navigateur et se connecte avec le secret, sans en connaître la valeur.
 
-- Pour détacher, cliquez la croix de la puce, ou tapez `/secret detach` suivi du nom. `/secret detach --all` détache tout.
-- `/secret` seul rappelle les secrets attachés et ceux qui sont disponibles.
+- Pour détacher, cliquez la croix de la puce, ou décochez le secret avec `Espace` dans la liste de `/secret`. **Tout détacher**, en bas de cette liste, les retire tous.
 - Seuls les types **web-login** et **http-auth** s'attachent, dix au plus par conversation.
 
 ### Comptes Git
@@ -1855,10 +1874,10 @@ Ce qu'il faut savoir :
 - Collez l'adresse complète d'une page dans **Sites** : elle est ramenée toute seule à l'adresse du site.
 - Quand un mot de passe change, utilisez la rotation plutôt que de recréer le secret : son nom et ses conversations restent.
 - Survolez le nom d'un secret : l'infobulle résume l'identifiant, le réglage TLS, la version, le nombre d'usages et le dernier.
-- `/secret attach` accepte plusieurs noms à la suite. La liste se complète pendant la frappe.
+- `/secret` suivi de quelques lettres filtre la liste sur le nom et l'adresse du site.
 - Sur un nouveau chat, attachez le secret avant d'écrire : il part avec votre premier message.
 - Cochez **routines** sur les secrets qu'une routine planifiée doit utiliser sans vous.
-- Tapez `/settings` dans la barre de saisie et choisissez **Comptes Git** pour ouvrir cette partie directement.
+- Tapez `/git` dans la barre de saisie pour ouvrir cette partie directement.
 - Donnez un jeton large à votre compte personnel et un jeton limité à l'organisation sensible : le plus précis l'emporte, sans rien avoir à choisir à chaque dépôt.
 
 ### Comment ça marche
@@ -1905,6 +1924,8 @@ Un modèle qui réfléchit donne de meilleures réponses aux questions difficile
 3. Choisissez un niveau dans **Effort de réflexion** : **Auto**, **low**, **medium**, **high**.
 
 Le niveau choisi s'affiche à droite de **Réflexion**. Les niveaux proposés sont ceux que le modèle accepte : certains modèles en offrent d'autres (**none**, **minimal**, **xhigh**, **max**), et la ligne **Réflexion** n'existe pas pour un modèle qui ne règle pas son effort. **Auto** laisse le modèle décider.
+
+Un modèle local ne donne ses niveaux qu'une fois chargé : la ligne **Réflexion** et la commande `/effort` les proposent dès ce moment, même pendant une réponse.
 
 Pendant la réponse, vous suivez la réflexion et vous pouvez l'abréger avec **Répondre maintenant**. Voir [Le chat](#le-chat).
 
@@ -1968,6 +1989,7 @@ Le panneau contient :
 - **Montez l'effort pour une question difficile, baissez-le pour une tâche simple.** **high** améliore les raisonnements longs ; **low** rend les réponses plus rapides.
 - **Demandez un second avis.** Changez de modèle, puis cliquez sur **Régénérer la réponse** sous la dernière réponse : la même question est posée au nouveau modèle.
 - **Beaucoup de modèles ?** Au-delà de six, un champ **Chercher un modèle** apparaît en haut de la liste. Il cherche dans le nom du modèle et dans celui du serveur.
+- **Changez de modèle sans quitter la saisie.** `/model` suivi de quelques lettres trouve un modèle, `/effort` règle son effort de réflexion.
 - **Tout se fait au clavier.** Dans la liste, `↑` et `↓` passent d'un modèle à l'autre, `Entrée` choisit, `→` ouvre les actions du modèle ou le menu **Réflexion**, `Échap` referme.
 - **Un modèle Disponible mais pas Chargé** répondra après un temps de chargement. Si vous en avez le droit, **Charger** le prépare pendant que vous rédigez.
 
@@ -2001,12 +2023,13 @@ Ces touches valent partout dans l'application.
 |---|---|
 | `Entrée` | Envoyer. Pendant une réponse, `Entrée` passe à la ligne : envoyez une fois la réponse finie |
 | `Maj+Entrée` | Passer à la ligne |
-| `/` au début de la saisie | Ouvrir le menu des commandes |
+| `/` au début de la saisie ou après un espace | Ouvrir le menu des commandes |
 | `@` | Choisir un fichier de la sandbox |
 | `↑` `↓` | Parcourir le menu des commandes `/` ou la liste des fichiers `@` |
 | `Entrée` | Valider la ligne choisie |
-| `Tab` | Valider la commande choisie (menu `/`) |
-| `Échap` | Fermer le menu sans effacer la saisie |
+| `Espace` | Cocher ou décocher une case du menu `/` ; la liste reste ouverte |
+| `Tab` | Compléter la ligne choisie sans la lancer (menu `/`) |
+| `Échap` | Fermer le menu. Dans la liste d'une commande, la commande s'efface ; le reste du message reste |
 
 ### Dans la conversation
 

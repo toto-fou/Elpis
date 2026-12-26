@@ -76,7 +76,7 @@ chunks (editor, language workers) imported only when the editor opens. License t
 |---|---|---|---|---|
 | Vue.js (esm-bundler build with the template compiler; `@vue/*` packages) | 3.5.48 | MIT | entry chunk (`vue`) | https://github.com/vuejs/core |
 | marked | 17.0.6 | MIT | entry chunk (`marked`) | https://github.com/markedjs/marked |
-| DOMPurify | 3.5.1 | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) | entry chunk (`dompurify`) | https://github.com/cure53/DOMPurify |
+| DOMPurify | 3.5.2 | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) | entry chunk (`dompurify`) | https://github.com/cure53/DOMPurify |
 | Zod (schemas of `@elpis/contracts`, network validation) | 4.6.7 | MIT | entry chunks (`zod`) | https://github.com/colinhacks/zod — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | i18next (interface languages, through `@elpis/i18n`) | 27.2.12 | MIT | entry chunks (`i18next`) | https://github.com/i18next/i18next — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | i18next-vue | 5.4.0 | MIT | entry chunks (`i18next-vue`) | https://github.com/i18next/i18next-vue — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
@@ -186,7 +186,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | fast-querystring | 1.1.2 | MIT |
 | fast-uri | 3.1.9 | BSD-3-Clause |
 | fast-uri | 4.2.3 | BSD-3-Clause |
-| fastify | 5.12.8 | MIT |
+| fastify | 5.12.10 | MIT |
 | fastify-plugin | 6.0.0 | MIT |
 | fastq | 1.20.3 | ISC |
 | find-my-way | 9.10.2 | MIT |
@@ -248,7 +248,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | undici | 8.14.1 | MIT |
 | util-deprecate | 1.0.2 | MIT |
 | wrappy | 1.0.2 | ISC |
-| ws | 8.23.2 | MIT |
+| ws | 8.23.4 | MIT |
 | xtend | 4.0.2 | MIT |
 | zod | 4.6.7 | MIT |
 | zod-to-json-schema | 3.25.2 | ISC |
@@ -302,7 +302,7 @@ the core bundle.
 | fast-uri | 3.1.9 | BSD-3-Clause |
 | fast-uri | 4.2.3 | BSD-3-Clause |
 | fast-xml-parser | 5.12.1 | MIT |
-| fastify | 5.12.8 | MIT |
+| fastify | 5.12.10 | MIT |
 | fastify-plugin | 6.0.0 | MIT |
 | fastq | 1.20.3 | ISC |
 | fflate | 0.8.4 | MIT |
@@ -360,7 +360,7 @@ the core bundle.
 | undici | 8.14.1 | MIT |
 | util-deprecate | 1.0.2 | MIT |
 | wrappy | 1.0.2 | ISC |
-| ws | 8.23.2 | MIT |
+| ws | 8.23.4 | MIT |
 | xml-naming | 0.3.1 | MIT |
 | xtend | 4.0.2 | MIT |
 | yaml | 2.9.1 | ISC |

@@ -1,5 +1,5 @@
 # desktop-agent — Linux dependencies
-fastapi==0.168.1
+fastapi==0.168.4
 uvicorn[standard]==0.58.0
 Pillow==13.0.0
 mss==10.2.0
@@ -17,4 +17,4 @@ pyperclip==1.11.0           # BSD-3-Clause, clipboard
 #   sudo apt install python3-gi gir1.2-atspi-2.0 at-spi2-core
 # and enable the bus:  gsettings set org.gnome.desktop.interface toolkit-accessibility true
 # Wayland screenshots: sudo apt install grim
-PyGObject==3.58.1           # optional; comment out if using the system python3-gi
+PyGObject==3.58.2           # optional; comment out if using the system python3-gi

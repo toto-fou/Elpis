@@ -14,7 +14,7 @@ interface ToolCategory {
   description?: string;
   read_only?: boolean;
 }
-interface RootToolCategory {
+export interface RootToolCategory {
   name: string;
   label: string;
   icon: string;
@@ -65,14 +65,10 @@ interface RootSettings {
   mcpUserCategories: RootToolCategory[];
   manifestServers: ManifestServer[];
   manifestTools: Record<string, boolean>;
-  catToolsCount(cat: RootToolCategory): number;
-  mcpCategoryBgClass(cat: RootToolCategory): string;
-  mcpCategoryToggleClass(cat: RootToolCategory): string;
   toggleToolCatOpen(name: string): void;
   openToolInfo(tool: ToolCategory, cat: RootToolCategory): void;
-  isToolOn(name: string): boolean;
-  toggleTool(name: string): void;
-  resetCatTools(cat: RootToolCategory): void;
+  activeTools(cat: RootToolCategory): string[];
+  setActiveTools(cat: RootToolCategory, names: string[]): void;
   loadMcpUserCategories(): unknown;
   /** Agents page: current view, opening on the grid and return to chat. */
   currentView: string;
@@ -128,14 +124,10 @@ const KEYS: Readonly<Record<keyof RootSettings | "showSamplingPanel", true>> = {
   mcpUserCategories: true,
   manifestServers: true,
   manifestTools: true,
-  catToolsCount: true,
-  mcpCategoryBgClass: true,
-  mcpCategoryToggleClass: true,
   toggleToolCatOpen: true,
   openToolInfo: true,
-  isToolOn: true,
-  toggleTool: true,
-  resetCatTools: true,
+  activeTools: true,
+  setActiveTools: true,
   loadMcpUserCategories: true,
   currentView: true,
   openAgentsPage: true,

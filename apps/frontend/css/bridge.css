@@ -91,8 +91,6 @@ body .peer:checked ~ .peer-checked\:bg-blue-600,
 body input:checked ~ .peer-checked\:bg-blue-600 { background-color: var(--accent); }
 body .peer:checked ~ .peer-checked\:border-blue-600,
 body input:checked ~ .peer-checked\:border-blue-600 { border-color: var(--accent); }
-body .peer:checked ~ .peer-checked\:bg-green-600,
-body input:checked ~ .peer-checked\:bg-green-600 { background-color: var(--ok); }
 /* OK / success (emerald and green merged); solid backgrounds: see the accent. */
 body .bg-emerald-600     { background-color: var(--ok); color: var(--ok-fg); }
 body .bg-green-600       { background-color: var(--ok); color: var(--ok-fg); }

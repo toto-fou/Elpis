@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* apps/frontend/css/style.css — feuille principale : liste ordonnée des parties ; l'ordre des @import EST la cascade, ne pas le changer. */
+/* apps/frontend/css/style.css — main sheet: ordered list of its parts; the order of the @import rules IS the cascade, do not change it. */
 @import "tokens.css";
 @import "bridge.css";
 @import "code-blocks.css";
@@ -10,6 +10,7 @@
 @import "editor-light.css";
 @import "dark-surface.css";
 @import "settings.css";
+@import "mcp-panel.css";
 @import "templates.css";
 @import "console.css";
 @import "console-metrics.css";

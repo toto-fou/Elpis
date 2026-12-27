@@ -892,7 +892,6 @@ Turning on a category gives the assistant all of its tools.
 | **Screen control** | Observe and drive a machine connected to the application |
 | **Charts** | Produce charts and tables from data |
 | **Office documents** | Create, read and edit Word documents, PowerPoint decks and Excel workbooks, export them to PDF |
-| **Skills** | Read the details of a skill and save new ones |
 
 The list depends on the installation. If a category is missing, or if the panel says "No tool category is active right now.", ask your administrator.
 
@@ -900,20 +899,22 @@ A few tools have no switch in the panel:
 
 - the task list the assistant keeps during long work (the **Session tasks** chip, in the composer);
 - delegation to [subagents](#subagents), if you have turned them on;
+- [skills](#skills), always available;
 - memory, which is set in Settings › **Memory** (see [Memory](#memory)).
 
 ### Choosing the tools of a category
 
 You can keep a category while removing some of its tools.
 
-1. Turn on the category.
-2. Click the chevron to the right of its name (**Choose tools**): the list of its tools unfolds.
-3. Clear the ones the assistant must not use. A counter, for example `5/6`, appears next to the name.
-4. **All** ticks them all again. The information icon at the end of the line opens the **Tool details**.
+1. Click the chevron to the left of its switch (**Choose tools**): the list of its tools unfolds.
+2. Clear the ones the assistant must not use. A counter, for example `5/6`, appears next to the chevron.
+3. **All** ticks them all, or clears them all and turns the category off. The information icon at the end of the line opens the **Tool details**.
+
+In a category that is off, ticking a tool turns it on with that tool only.
 
 ### External servers
 
-An external MCP server brings the tools of another service: a software forge, a wiki, an internal database. The **External** section of the panel lists the ones you chose to display. Each one is turned on with its switch, like a category, for the current chat.
+An external MCP server brings the tools of another service: a software forge, a wiki, an internal database. The **External** section of the panel lists the ones you chose to display and those your administrator offers to everyone. Each one is turned on with its switch, like a category, for the current chat.
 
 [Show a server published by the administrator in the panel, then turn it on](media/help/en/mcp-external-server.webm)
 

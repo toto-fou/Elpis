@@ -1,0 +1,112 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/mcp-panel.css — MCP panel, in the shapes and colours of the chat sidebar (rail.css): a tile, a name and a switch per row, the tools of a category on the branches of a tree. */
+
+.elpis-panel {
+    z-index: 20;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    overflow: hidden;
+    width: 280px;
+    border-left: 1px solid var(--border);
+    background: var(--rail-bg);
+}
+/* Beside a dark sidebar, or the one of an imported skin, the panel takes the colours of the page. */
+:where(body:not([class*="elpis-skin-"], .elpis-dark-surface)) .elpis-panel,
+:where(body:is(.elpis-skin-pingouins, .elpis-skin-kiki):not(.elpis-dark-surface)) .elpis-panel,
+:where(head:has(#elpis-plugin-skin) + body) .elpis-panel {
+    --rail-bg: var(--surface-2);
+    --rail-text: var(--text-700);
+    --rail-text-strong: var(--text-900);
+    --rail-muted: var(--text-500);
+    --rail-accent: var(--accent-text-strong);
+}
+.elpis-panel-head { display: flex; flex: none; align-items: center; height: 48px; padding: 0 8px 0 16px; }
+.elpis-panel-head > i { margin-right: 12px; color: var(--rail-accent); font-size: 16px; }
+.elpis-panel-head > h3 {
+    flex: 1;
+    color: var(--rail-text-strong);
+    font-family: var(--font-titre, inherit);
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.elpis-panel-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 8px 8px 16px; scrollbar-width: none; }
+.elpis-panel-list > h4 { display: flex; align-items: center; gap: 6px; height: 32px; padding-left: 9px; color: var(--rail-muted); font-size: 12px; font-weight: 500; }
+.elpis-panel-list > h4:not(:first-child) { margin-top: 16px; }
+.elpis-panel-list > h4 > small { font-size: inherit; }
+.elpis-panel-list > h4 > button { margin-left: auto; }
+.elpis-panel-list > p { padding: 6px 9px; color: var(--rail-muted); font-size: 12.5px; }
+.elpis-panel-category { position: relative; }
+
+/* Row. The tile keeps its colour; the name is muted while off; the switch and the boxes have the colour of the category (`--accent`). */
+.elpis-panel-row { display: flex; align-items: center; height: 46px; padding-right: 8px; border-radius: var(--rail-radius); color: var(--rail-muted); }
+:where(.elpis-panel-row) { transition: background-color 120ms; }
+.elpis-panel-row:hover { background-color: var(--rail-hover); }
+.elpis-panel-row:is([data-on], :hover) { color: var(--rail-text-strong); }
+.elpis-panel-row > label:first-child { display: flex; flex: 1; align-items: center; min-width: 0; height: 100%; padding-left: 8px; cursor: pointer; }
+.elpis-panel-tile {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-right: 12px;
+    border-radius: calc(var(--rail-radius) + 1px);
+    background: var(--rail-active-bg);
+    color: var(--rail-text-strong);
+    font-size: 18px;
+}
+.elpis-panel-name { overflow: hidden; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.elpis-panel-name > small { display: block; overflow: hidden; color: var(--rail-muted); font-size: 12px; line-height: 16px; text-overflow: ellipsis; }
+.elpis-panel-row > i { flex: none; margin-left: 6px; color: var(--rail-muted); font-size: 14px; }
+.elpis-panel-row > .ph-warning { color: var(--warn-text); }
+.elpis-panel-button {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: var(--rail-muted);
+    font-size: 14px;
+    transition: background-color 120ms;
+}
+.elpis-panel-button:hover { background-color: var(--rail-active-bg); color: var(--rail-text-strong); }
+.elpis-panel-open { padding: 0 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.elpis-panel-open[aria-expanded="true"] > i { rotate: 90deg; }
+
+/* Switch of the application, with an edge that stands out on a tinted panel. */
+.elpis-panel-switch { position: relative; flex: none; margin-left: 6px; cursor: pointer; }
+.elpis-panel-switch > .set-switch-track { width: 32px; height: 18px; border-color: color-mix(in srgb, var(--rail-muted) 40%, var(--surface-5)); }
+.elpis-panel-switch > .set-switch-track::after { width: 14px; height: 14px; }
+body:not(.elpis-dark-surface) .elpis-panel-switch > :checked ~ .set-switch-track { border-color: color-mix(in srgb, var(--accent) 80%, #000); }
+.elpis-panel-switch > :focus-visible ~ .set-switch-track { box-shadow: none; outline: 2px solid var(--rail-accent); outline-offset: 2px; }
+
+/* Tools: a branch goes from the tile of the category to each box. */
+.elpis-panel-tools { padding-bottom: 8px; clip-path: inset(-7px 0 0); }
+@media (prefers-reduced-motion: no-preference) {
+    .elpis-panel-open > i { transition: rotate var(--duree-courte); }
+    /* Uncovered at the pace of the rows that glide below. */
+    .elpis-panel-tools:is(.elpis-ligne-enter-active, .elpis-ligne-leave-active) { opacity: 1; transition: clip-path var(--duree-courte) var(--courbe-fondu); }
+    .elpis-panel-tools:is(.elpis-ligne-enter-from, .elpis-ligne-leave-active) { clip-path: inset(-7px 0 100%); }
+}
+.elpis-panel-tools > div { position: relative; display: flex; align-items: center; height: 26px; padding-right: 3px; }
+.elpis-panel-tools > div::before,
+.elpis-panel-tools > div::after { content: ""; position: absolute; left: 24px; border: 0 solid color-mix(in srgb, var(--rail-muted) 45%, transparent); }
+.elpis-panel-tools > div::before { top: 0; bottom: 0; border-left-width: 1px; }
+.elpis-panel-tools > :first-child::before { top: -7px; }
+.elpis-panel-tools > :last-child::before { bottom: 50%; }
+.elpis-panel-tools > div::after { top: 50%; width: 24px; border-top-width: 1px; }
+.elpis-panel-tools label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 100%; margin-left: 52px; cursor: pointer; }
+.elpis-panel-tools span { overflow: hidden; color: var(--rail-muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.elpis-panel-tools :is(:checked, :indeterminate) ~ span,
+.elpis-panel-tools label:hover > span { color: var(--rail-text-strong); }
+.elpis-panel-tools :focus-visible + .elpis-rail-check { outline: 2px solid var(--rail-accent); outline-offset: 2px; }
+
+.elpis-panel-target { display: flex; align-items: center; gap: 8px; padding: 2px 8px 8px 52px; color: var(--rail-muted); font-size: 12px; animation: fadeIn var(--duree-courte); }
+.elpis-panel-tools.elpis-ligne-leave-active + .elpis-panel-target { visibility: hidden; }
+.elpis-panel-target > select { flex: 1; min-width: 0; height: 28px; padding: 0 4px; border-radius: var(--rail-radius); background-color: var(--rail-active-bg); color: var(--rail-text-strong); font-size: 12.5px; }

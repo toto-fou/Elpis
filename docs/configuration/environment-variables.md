@@ -184,7 +184,7 @@ the variables below (legacy behavior). With a file, `LOCAL_MCP_URL`,
 `LOCAL_MCP_TOKEN` and `LOCAL_MCP_TOOL_FAMILIES` remain OVERRIDES. Admin console → Models & services → MCP tools →
 "Default tools": state of the entries + Reload (`POST /api/admin/mcp/manifest/reload`,
 no restart). Servers with `x-elpis.role: external` appear in the
-MCP panel ("Declared" block, per-chat state `mf:<name>`).
+MCP panel (under "External", per-chat state `mf:<name>`).
 
 **One server = one entry = one endpoint.** `mcp.json` declares ONE
 entry per tool family, each with its endpoint: `elpis-git` →

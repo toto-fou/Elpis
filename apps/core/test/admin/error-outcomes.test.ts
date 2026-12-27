@@ -17,7 +17,7 @@ vi.mock("../../src/relay/hotes", async (importOriginal) => ({
 }));
 vi.mock("../../src/sandbox/driver", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  appelerHote: async () => [],
+  callHost: async () => [],
 }));
 
 let core: CoreDeTest;

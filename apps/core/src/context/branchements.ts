@@ -12,7 +12,7 @@ import {
 } from "@elpis/browser/shared";
 import type { LireUrlSession } from "@elpis/browser/shared";
 
-import { appelerHote } from "../sandbox/driver";
+import { callHost } from "../sandbox";
 import { sessionIndexMessages } from "../memory/sessions";
 import { recordTurnUsage, usageScope } from "../observability/usage-contexte";
 import { sandboxHostFor } from "../relay/hotes";
@@ -42,9 +42,9 @@ function urlDeSessionParHote(base: Executeur, owner: string): LireUrlSession {
     const uid = Number(ligne.id);
     const hote = await sandboxHostFor(uid, false);
     if (hote === null) return null;
-    const r = await appelerHote(hote, uid, owner, "POST", "/api/internal/browser/session-url", {
+    const r = await callHost(hote, uid, owner, "POST", "/api/internal/browser/session-url", {
       json: { session_id: sessionId },
-      delaiS: 3,
+      timeoutS: 3,
     });
     const u = estDict(r) ? r["url"] : null;
     return typeof u === "string" && u ? u : null;

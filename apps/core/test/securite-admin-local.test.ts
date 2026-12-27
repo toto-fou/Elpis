@@ -63,9 +63,9 @@ describe.each(MOTEURS)("administrateur local (%s)", (moteur) => {
           revoquer: async () => undefined,
           publierSuspension: async (uid) => suspensions.push(uid) > 0,
           bac: {
-            retirerConteneur: async () => undefined,
-            purgerTravail: async () => undefined,
-            detruireConteneur: async () => undefined,
+            removeContainer: async () => undefined,
+            purgeWork: async () => undefined,
+            destroyContainer: async () => undefined,
           },
         }),
       ],

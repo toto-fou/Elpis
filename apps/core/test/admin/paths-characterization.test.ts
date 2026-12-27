@@ -17,7 +17,7 @@ import { HttpError } from "@elpis/common";
 import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { travailBac } from "../../src/admin/bac";
+import { sandboxWorkDir } from "../../src/sandbox";
 import { lireConfigJson, modifierConfigJson } from "../../src/admin/config-sous-verrou";
 import { lirePrompt, resoudreCategorie } from "../../src/admin/prompts-systeme";
 import { setPromptSettingsForTests } from "../../src/prompts/system";
@@ -174,7 +174,7 @@ describe("account name → sandbox /work folder", () => {
       ["linked", 5],
       ["_internal", 6],
     ] as const;
-    expect(rows.map(([n, uid]) => [n, outcome(() => travailBac(n, uid))])).toEqual([
+    expect(rows.map(([n, uid]) => [n, outcome(() => sandboxWorkDir(n, uid))])).toEqual([
       ["alice", "<R>/sb/alice/work"],
       ["", "<R>/sb/user_7/work"],
       [null, "<R>/sb/user_8/work"],

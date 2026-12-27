@@ -201,9 +201,9 @@ files of each `src`.
 | `relay` | services |  |  |
 | `root` |  |  | shell |
 | `routines` | features |  | features |
-| `sandbox` |  | services |  |
+| `sandbox` | services | services |  |
 | `secrets` | services |  | features |
-| `settings` |  |  | features |
+| `settings` | features |  | features |
 | `skills` | features |  | features |
 | `studio` |  |  | features |
 | `styles` |  |  | platform |

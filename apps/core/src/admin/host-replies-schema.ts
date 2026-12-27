@@ -45,11 +45,3 @@ export function importedFileCount(reply: unknown): number {
   if (!parsed.success) throw new Error("the host did not report a file count");
   return parsed.data.files ?? 0;
 }
-
-const hostErrorSchema = z.object({ detail: z.string() });
-
-/** `detail` of an error reply, `null` when it holds none as text. */
-export function hostErrorDetail(reply: unknown): string | null {
-  const parsed = hostErrorSchema.safeParse(reply);
-  return parsed.success ? parsed.data.detail : null;
-}

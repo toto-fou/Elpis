@@ -18,14 +18,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetManifest } from "@elpis/mcp";
 
 import {
-  mettreBacDeCoteDuCompte,
+  setAsideAccountSandbox,
   oublierOccupations,
   sandboxUsageBytes,
   tailleBac,
-  travailBac,
-} from "../src/admin/bac";
-import type { PortBac } from "../src/admin/bac";
-import { piloteBac } from "../src/sandbox/driver";
+} from "../src/admin/sandbox-set-aside";
+import { sandboxDriver, sandboxWorkDir } from "../src/sandbox";
+import type { SandboxPort } from "../src/sandbox";
 import type { SandboxHost } from "../src/relay/hotes";
 
 let dossier: string;
@@ -45,7 +44,7 @@ afterEach(() => {
 
 describe("occupation du bac", () => {
   it("absent : 0 ; fichiers : somme comptée par du (dossiers compris), mise en cache 30 s", async () => {
-    const travail = travailBac("bob", 2);
+    const travail = sandboxWorkDir("bob", 2);
     expect(travail).toBe(join(dossier, "sb", "bob", "work"));
     expect(existsSync(travail)).toBe(false);
     expect(await sandboxUsageBytes(2, travail)).toBe(0);
@@ -57,7 +56,7 @@ describe("occupation du bac", () => {
   });
 
   it("deux appels simultanés partagent le même calcul", async () => {
-    const travail = travailBac("bob", 2);
+    const travail = sandboxWorkDir("bob", 2);
     mkdirSync(travail, { recursive: true });
     writeFileSync(join(travail, "a"), "x".repeat(10));
     const [a, b] = await Promise.all([sandboxUsageBytes(2, travail), sandboxUsageBytes(2, travail)]);
@@ -65,7 +64,7 @@ describe("occupation du bac", () => {
   });
 
   it("nom vide : dossier `user_<id>`, jamais créé par la console", () => {
-    expect(travailBac(null, 9)).toBe(join(dossier, "sb", "user_9", "work"));
+    expect(sandboxWorkDir(null, 9)).toBe(join(dossier, "sb", "user_9", "work"));
     expect(existsSync(join(dossier, "sb", "user_9"))).toBe(false);
   });
 
@@ -77,7 +76,7 @@ describe("occupation du bac", () => {
 describe("suppression du bac mis de côté", () => {
   const gardes = (): string[] => readdirSync(join(dossier, "sb")).filter((n) => n.startsWith(".supprime-"));
   const supprimerBac = async (): Promise<[boolean, string | null]> =>
-    (await mettreBacDeCoteDuCompte(2, "bob")).supprimer();
+    (await setAsideAccountSandbox(2, "bob")).discard();
 
   it("dossier absent : rien à faire", async () => {
     mkdirSync(join(dossier, "sb"), { recursive: true });
@@ -115,13 +114,13 @@ describe("suppression du bac mis de côté", () => {
     writeFileSync(join(memoire, "bob", "memory", "USER.md"), "profil");
     mkdirSync(join(memoire, "alice", "memory"), { recursive: true });
     mkdirSync(join(dossier, "sb", "bob", "work"), { recursive: true });
-    const mis = await mettreBacDeCoteDuCompte(2, "bob");
+    const mis = await setAsideAccountSandbox(2, "bob");
     const gardee = readdirSync(memoire).filter((n) => n.startsWith(".supprime-2-"));
     expect([gardee.length, gardes()]).toEqual([1, gardee]);
     expect(existsSync(join(memoire, "bob"))).toBe(false);
-    await mis.remettre();
+    await mis.restore();
     expect(readdirSync(memoire).sort()).toEqual(["alice", "bob"]);
-    expect(await (await mettreBacDeCoteDuCompte(2, "bob")).supprimer()).toEqual([true, null]);
+    expect(await (await setAsideAccountSandbox(2, "bob")).discard()).toEqual([true, null]);
     expect([readdirSync(memoire), gardes()]).toEqual([["alice"], []]);
   });
 
@@ -138,7 +137,7 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
   const ICI: SandboxHost = { id: "main", url: "http://127.0.0.1:8765", token: "t", relay: false };
   const LOIN: SandboxHost = { id: "loin", url: "https://hote.example", token: "t", relay: true };
 
-  function pilote(distant: SandboxHost | null, echec = ""): [PortBac, string[]] {
+  function pilote(distant: SandboxHost | null, echec = ""): [SandboxPort, string[]] {
     const appels: string[] = [];
     const noter = (quoi: string, hote: SandboxHost): void => {
       appels.push(`${quoi} ${hote.id}`);
@@ -146,16 +145,16 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
     };
     return [
       {
-        hoteDistantDuCompte: async () => distant,
-        hoteIci: async () => ICI,
-        mettreDeCoteSurHote: async (h) => (noter("mettre", h), true),
-        remettreSurHote: async (h) => noter("remettre", h),
-        supprimerMisDeCoteSurHote: async (h) => (noter("supprimer", h), true),
-        retirerConteneur: async () => undefined,
-        purgerTravail: async () => {
+        remoteHostOf: async () => distant,
+        hostHere: async () => ICI,
+        setAsideOnHost: async (h) => (noter("mettre", h), true),
+        restoreOnHost: async (h) => noter("remettre", h),
+        discardOnHost: async (h) => (noter("supprimer", h), true),
+        removeContainer: async () => undefined,
+        purgeWork: async () => {
           throw new Error("jamais par la console");
         },
-        detruireConteneur: async () => undefined,
+        destroyContainer: async () => undefined,
       },
       appels,
     ];
@@ -169,9 +168,9 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
 
   it("mise de côté, remise et suppression par l'hôte de cette machine, puis par l'hôte distant ; dossier des bacs intact", async () => {
     const [port, appels] = pilote(LOIN);
-    const mis = await mettreBacDeCoteDuCompte(2, "bob", port);
-    await mis.remettre();
-    expect(await mis.supprimer()).toEqual([true, null]);
+    const mis = await setAsideAccountSandbox(2, "bob", port);
+    await mis.restore();
+    expect(await mis.discard()).toEqual([true, null]);
     expect(appels).toEqual([
       "mettre main",
       "mettre loin",
@@ -200,13 +199,13 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
     vi.stubEnv("LOCAL_MCP_URL", "");
     forgetManifest();
     try {
-      expect(await piloteBac().hoteIci?.()).toMatchObject({
+      expect(await sandboxDriver().hostHere?.()).toMatchObject({
         id: "ici",
         url: "http://127.0.0.1:8765",
         token: "t",
       });
       vi.stubEnv("ELPIS_GROUPE_DONNEES", "");
-      expect(await piloteBac().hoteIci?.()).toBeNull();
+      expect(await sandboxDriver().hostHere?.()).toBeNull();
     } finally {
       forgetManifest();
     }
@@ -214,14 +213,14 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
 
   it("refus de l'hôte distant : le bac de cette machine est remis par son hôte, l'erreur remonte", async () => {
     const [port, appels] = pilote(LOIN, "mettre loin");
-    await expect(mettreBacDeCoteDuCompte(2, "bob", port)).rejects.toThrow("tool host loin: refus");
+    await expect(setAsideAccountSandbox(2, "bob", port)).rejects.toThrow("tool host loin: refus");
     expect(appels).toEqual(["mettre main", "mettre loin", "remettre main"]);
   });
 
   it("suppression refusée par l'hôte de cette machine : erreur rendue, rien supprimé par la console", async () => {
     const [port] = pilote(null, "supprimer main");
-    const mis = await mettreBacDeCoteDuCompte(2, "bob", port);
-    expect(await mis.supprimer()).toEqual([
+    const mis = await setAsideAccountSandbox(2, "bob", port);
+    expect(await mis.discard()).toEqual([
       false,
       "The sandbox folder could not be deleted: the detail is in the server log.",
     ]);

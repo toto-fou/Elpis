@@ -7,7 +7,7 @@ import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 import type { McpConfig } from "@elpis/mcp";
 
-import { appelerHote } from "../../../sandbox/driver";
+import { callHost } from "../../../sandbox";
 import { sandboxHostFor } from "../../../relay/hotes";
 import { collectMcpTools } from "../../catalogue";
 import { runMcpTool } from "../../mcp/clients";
@@ -164,7 +164,7 @@ async function posterNettoyageEnfants(compte: CompteNettoyage, corps: Dict): Pro
   try {
     const hote = await sandboxHostFor(compte.id, false);
     if (hote === null || hote.token === "") return null;
-    return await appelerHote(
+    return await callHost(
       hote,
       compte.id,
       compte.username,
@@ -172,7 +172,7 @@ async function posterNettoyageEnfants(compte: CompteNettoyage, corps: Dict): Pro
       "/api/internal/browser/cleanup-children",
       {
         json: corps,
-        delaiS: 10,
+        timeoutS: 10,
       },
     );
   } catch (e) {

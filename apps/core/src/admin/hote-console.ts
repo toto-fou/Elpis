@@ -2,7 +2,7 @@
 /** apps/core/src/admin/hote-console.ts — appels de la console à l'hôte d'outils (seul à lancer docker) : hôte par défaut (celui du relevé), identité signée de l'admin ou du compte visé, erreurs claires. */
 import { HttpError } from "@elpis/common";
 
-import { appelerHote, ErreurHote } from "../sandbox/driver";
+import { callHost, HostError } from "../sandbox";
 import { journal } from "../journal";
 import { sandboxHostFor } from "../relay/hotes";
 
@@ -32,21 +32,21 @@ export async function appelerConsole(
     throw new HttpError(502, MESSAGE_INJOIGNABLE);
   }
   try {
-    return await appelerHote(
+    return await callHost(
       hote,
       signataire.id,
       signataire.username ?? `user_${signataire.id}`,
       methode,
       chemin,
       {
-        delaiS: options.delaiS,
-        tolererSuspension: options.tolererSuspension === true,
+        timeoutS: options.delaiS,
+        allowSuspended: options.tolererSuspension === true,
         ...(options.json === undefined ? {} : { json: options.json }),
       },
     );
   } catch (e) {
-    if (e instanceof ErreurHote && e.statut === 502 && e.detail) throw new HttpError(502, e.detail);
-    if (e instanceof ErreurHote && e.statut === 500) throw e;
+    if (e instanceof HostError && e.status === 502 && e.detail) throw new HttpError(502, e.detail);
+    if (e instanceof HostError && e.status === 500) throw e;
     log.warn(`[console] tool host unreachable: ${e instanceof Error ? e.message : String(e)}`);
     throw new HttpError(502, MESSAGE_INJOIGNABLE);
   }

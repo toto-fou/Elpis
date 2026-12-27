@@ -20,7 +20,7 @@ import { sandboxHostFor } from "./hotes";
 import { refuser, relayerHttp } from "./http";
 import type { ContexteHttp, Revalidation } from "./http";
 import { entetesRelais } from "./identite";
-import { guardRevalidation } from "../events/revalidation-guard";
+import { guardRevalidation } from "../events";
 import { ConnexionWs, fermee, fermerBorne } from "./ws";
 import type { PreparationWs } from "./ws";
 import { cheminDecode, decouperCible } from "@elpis/http";

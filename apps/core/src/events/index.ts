@@ -37,6 +37,7 @@ export {
 } from "./redemarrage";
 export type { Empreinte, SourceRedemarrage, StatutMain } from "./redemarrage";
 export { SOURCE_REDEMARRAGE } from "./restart-source";
+export { guardRevalidation } from "./revalidation-guard";
 export { applySessionRevocation } from "./revocation";
 export type { BilanRevocation, CiblesRevocation } from "./revocation";
 export { familleEvenements, identiteDeSession, TYPES_ADMIN, TYPES_CONTROLE } from "./routes";

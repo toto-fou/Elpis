@@ -28,7 +28,7 @@ vi.mock("../../../../src/relay/hotes", async (orig) => {
 });
 vi.mock("../../../../src/sandbox/driver", async (orig) => ({
   ...(await orig<object>()),
-  appelerHote: async (
+  callHost: async (
     h: SandboxHost,
     uid: number,
     username: string,

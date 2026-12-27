@@ -11,7 +11,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { sessionAccountId } from "../../src/accounts/http-routes";
-import { lireReglages, reglageMascottes } from "../../src/settings/document";
+import { readAccountSettings, mascotSetting } from "../../src/settings/document";
 import { journalMuet } from "../aides";
 
 describe("user id of a session", () => {
@@ -93,7 +93,7 @@ describe("config.json keys behind GET /api/settings", () => {
   ];
   it.each(SCENES)("welcome scene %s", (_name, scene, expected) => {
     useConfig(scene === undefined ? {} : { welcome: { scene } });
-    const [on, actives, defaut] = reglageMascottes();
+    const [on, actives, defaut] = mascotSetting();
     expect([on, actives.slice(0, 3), defaut]).toEqual(expected);
   });
 
@@ -107,7 +107,7 @@ describe("config.json keys behind GET /api/settings", () => {
   ];
   it.each(NAMES)("assistant name from %s", async (_name, value, expected) => {
     useConfig({ app_info: { name: value } });
-    const doc = await lireReglages(t.base, await uid("{}"), journalMuet, "main");
+    const doc = await readAccountSettings(t.base, await uid("{}"), journalMuet, "main");
     expect(doc["assistant_name"]).toBe(expected);
   });
 
@@ -127,7 +127,7 @@ describe("config.json keys behind GET /api/settings", () => {
   ];
   it.each(SELECTOR)("model selector %s", async (_name, value, expected) => {
     useConfig(value === undefined ? { app: {} } : { app: { enable_model_selector: value } });
-    const doc = await lireReglages(t.base, await uid("{}"), journalMuet, "main");
+    const doc = await readAccountSettings(t.base, await uid("{}"), journalMuet, "main");
     expect(doc["enable_model_selector"]).toBe(expected);
   });
 
@@ -146,7 +146,7 @@ describe("config.json keys behind GET /api/settings", () => {
   ];
   it.each(MASCOTS)("stored welcome mascot: %s", async (_name, settings, expected) => {
     useConfig({});
-    const doc = await lireReglages(t.base, await uid(settings), journalMuet, "main");
+    const doc = await readAccountSettings(t.base, await uid(settings), journalMuet, "main");
     expect(doc["welcome_mascot"]).toEqual(expected);
   });
 });

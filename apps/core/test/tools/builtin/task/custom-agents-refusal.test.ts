@@ -7,7 +7,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ecrireReglages } from "../../../../src/settings/document";
+import { writeAccountSettings } from "../../../../src/settings/document";
 import { journalMuet } from "../../../aides";
 
 let t: BaseDeTest;
@@ -30,7 +30,7 @@ async function refuse(value: unknown): Promise<unknown> {
   const parsed = schemaCorpsReglages.safeParse({ custom_agents: value });
   if (!parsed.success) return { status: 422 };
   try {
-    await ecrireReglages(t.base, uid, parsed.data, "main", journalMuet);
+    await writeAccountSettings(t.base, uid, parsed.data, "main", journalMuet);
   } catch (e) {
     return { status: (e as { statusCode?: number }).statusCode, detail: (e as { detail?: unknown }).detail };
   }

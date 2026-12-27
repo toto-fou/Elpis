@@ -7,7 +7,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ecrireReglages } from "../../src/settings/document";
+import { writeAccountSettings } from "../../src/settings/document";
 import { invalidateCache } from "../../src/llm/acces-moteurs";
 import { prepareTurn } from "../../src/turn/preparation";
 import type { DependancesTour } from "../../src/turn/preparation";
@@ -50,9 +50,9 @@ describe("prepareTurn : captures d'étape du navigateur", () => {
       ALICE,
     ]);
     expect(await preparer()).toBe(false);
-    await ecrireReglages(t.base, ALICE, { web_step_screenshots: true }, "main", journalMuet);
+    await writeAccountSettings(t.base, ALICE, { web_step_screenshots: true }, "main", journalMuet);
     expect(await preparer()).toBe(true);
-    await ecrireReglages(t.base, ALICE, { web_step_screenshots: false }, "main", journalMuet);
+    await writeAccountSettings(t.base, ALICE, { web_step_screenshots: false }, "main", journalMuet);
     expect(await preparer()).toBe(false);
   });
 });

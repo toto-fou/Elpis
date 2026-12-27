@@ -23,7 +23,7 @@ import { schemaCorpsConfigCompte } from "@elpis/contracts";
 import type { FastifyRequest } from "fastify";
 
 import type { Famille } from "../routes";
-import { existe } from "../skills/chemins";
+import { existe } from "@elpis/skills/chemins";
 import { parseBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 

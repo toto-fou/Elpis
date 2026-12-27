@@ -8,7 +8,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ecrireReglages, lireReglages } from "../../src/settings/document";
+import { writeAccountSettings, readAccountSettings } from "../../src/settings/document";
 import { compactionActive, resolveMaxRounds, resolveThreshold } from "../../src/context/porte-compaction";
 import { enabledIn, toolEnabledIn } from "../../src/images/acces";
 import { profilReseauDesReglages } from "../../src/relay/identite";
@@ -281,10 +281,10 @@ describe("other keys read through public functions", () => {
   });
 });
 
-describe("GET /api/settings document (lireReglages)", () => {
+describe("GET /api/settings document (readAccountSettings)", () => {
   it("defaults of an empty row, in order, with the computed keys", async () => {
     const uid = await row("{}");
-    const doc = await lireReglages(t.base, uid, journalMuet, "main");
+    const doc = await readAccountSettings(t.base, uid, journalMuet, "main");
     const keys = Object.keys(doc);
     const defaults = Object.fromEntries(
       Object.entries(doc).filter(([k]) => !["sandbox_path_display", "mascottes_catalogue"].includes(k)),
@@ -409,7 +409,7 @@ describe("GET /api/settings document (lireReglages)", () => {
     const uid = await row(
       '{"dark_mode": "yes", "editor_font_size": "14", "editor_tab_size": 2.0, "enable_mcp": 0, "hide_thinking": null, "old_key": {"a": [1.0, NaN]}, "__proto__": {"p": 1}, "assistant_icon": "x"}',
     );
-    const doc = await lireReglages(t.base, uid, journalMuet, "main");
+    const doc = await readAccountSettings(t.base, uid, journalMuet, "main");
     const picked = Object.fromEntries(
       [
         "dark_mode",
@@ -436,7 +436,7 @@ describe("GET /api/settings document (lireReglages)", () => {
   });
 });
 
-describe("PUT /api/settings (ecrireReglages)", () => {
+describe("PUT /api/settings (writeAccountSettings)", () => {
   const BOOLEENS = [
     "agents_enabled",
     "dark_mode_auto",
@@ -472,7 +472,7 @@ describe("PUT /api/settings (ecrireReglages)", () => {
   async function write(uid: number, body: unknown): Promise<"refused" | "written"> {
     const parsed = schemaCorpsReglages.safeParse(body);
     if (!parsed.success) return "refused";
-    await ecrireReglages(t.base, uid, parsed.data, "main", journalMuet);
+    await writeAccountSettings(t.base, uid, parsed.data, "main", journalMuet);
     return "written";
   }
 
@@ -539,7 +539,7 @@ describe("PUT /api/settings (ecrireReglages)", () => {
     const before =
       '{"old_key": {"a": [1.0, 2.50]}, "nan": NaN, "big": 18446744073709551616, "enable_mcp": false, "assistant_icon": "i"}';
     const uid = await row(before);
-    await ecrireReglages(t.base, uid, { dark_mode: true }, "main", journalMuet);
+    await writeAccountSettings(t.base, uid, { dark_mode: true }, "main", journalMuet);
     expect(await stored(uid)).toBe(
       '{"old_key":{"a":[1,2.5]},"nan":null,"big":18446744073709552000,"enable_mcp":false,"assistant_icon":"i","dark_mode":true}',
     );

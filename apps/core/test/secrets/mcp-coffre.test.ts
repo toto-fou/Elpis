@@ -41,7 +41,7 @@ import {
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ecrireReglages } from "../../src/settings/document";
+import { writeAccountSettings } from "../../src/settings/document";
 import { deleteUserFull } from "../../src/admin/account-deletion";
 import { Journal } from "../../src/journal";
 import { rehydrateMcpSecrets } from "../../src/routines/scheduler";
@@ -577,8 +577,8 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
         auth_secret: "ty",
       };
       await Promise.all([
-        ecrireReglages(base, alice, { mcp_servers: [x, y] }, "main", muet),
-        ecrireReglages(base, alice, { mcp_servers: [{ ...x, visible: false }] }, "main", muet),
+        writeAccountSettings(base, alice, { mcp_servers: [x, y] }, "main", muet),
+        writeAccountSettings(base, alice, { mcp_servers: [{ ...x, visible: false }] }, "main", muet),
       ]);
       const finale = (await reglages(alice))["mcp_servers"] as Dict[];
       const references = finale.map((s) => s["secret_id"]).filter((v) => v !== undefined);
@@ -614,7 +614,7 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
       expect(vue).toBeDefined();
       const v = vue ?? {};
       await expect(
-        ecrireReglages(
+        writeAccountSettings(
           t.base,
           bob,
           { mcp_servers: [{ ...v, url: "https://evil.example/mcp" }, v] },
@@ -648,12 +648,12 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
       await poser(bob, { mcp_servers: [x] });
       const [v] = await vues(bob);
       await expect(
-        ecrireReglages(t.base, bob, { mcp_servers: [{ ...v, auth_secret: "autre" }] }, "main", muet),
+        writeAccountSettings(t.base, bob, { mcp_servers: [{ ...v, auth_secret: "autre" }] }, "main", muet),
       ).rejects.toMatchObject({ statusCode: 403 });
       await supprimerSecret(t.base, bob, sid, SYSTEME);
       const [manquant] = await vues(bob);
       expect(manquant).toMatchObject({ secret_error: "missing" });
-      await ecrireReglages(
+      await writeAccountSettings(
         t.base,
         bob,
         { mcp_servers: [{ ...manquant, auth_secret: "ressaisi" }] },
@@ -682,7 +682,13 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
       });
       const [hors] = await vues(bob);
       expect(hors).toMatchObject({ has_auth: true, secret_error: "not_migrated" });
-      await ecrireReglages(t.base, bob, { mcp_servers: [{ ...hors, auth_secret: "neuf" }] }, "main", muet);
+      await writeAccountSettings(
+        t.base,
+        bob,
+        { mcp_servers: [{ ...hors, auth_secret: "neuf" }] },
+        "main",
+        muet,
+      );
       expect(await resolvePersonal(t.base, bob, await reglages(bob), "L")).toMatchObject({
         authorization: "Bearer neuf",
       });
@@ -716,7 +722,7 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
         ],
       });
       const vue = await vues(bob);
-      await ecrireReglages(
+      await writeAccountSettings(
         t.base,
         bob,
         { mcp_servers: vue.map((s, i) => (i === 1 ? { ...s, visible: false } : s)) },

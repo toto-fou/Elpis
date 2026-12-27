@@ -43,7 +43,7 @@ import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { PortBac } from "../src/admin/bac";
+import type { SandboxPort } from "../src/sandbox";
 import { reactiver, suspendre } from "../src/accounts/etat";
 import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
 import { createInternalToolhostRoutes } from "../src/relay/http-routes";
@@ -304,10 +304,10 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
   it("suspendre : état posé une fois (premier auteur gardé), min de session levé, bac détruit, publication faite ; réactiver ne baisse pas le min", async () => {
     const publies: number[] = [];
     const appels: unknown[][] = [];
-    const bac: PortBac = {
-      retirerConteneur: async () => undefined,
-      purgerTravail: async () => undefined,
-      detruireConteneur: async (uid, nom) => void appels.push([uid, nom]),
+    const bac: SandboxPort = {
+      removeContainer: async () => undefined,
+      purgeWork: async () => undefined,
+      destroyContainer: async (uid, nom) => void appels.push([uid, nom]),
     };
     const d = {
       base: t.base,
@@ -356,12 +356,12 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
         throw new Error("main injoignable");
       },
       bac: {
-        retirerConteneur: async () => undefined,
-        purgerTravail: async () => undefined,
-        detruireConteneur: async () => {
+        removeContainer: async () => undefined,
+        purgeWork: async () => undefined,
+        destroyContainer: async () => {
           throw new Error("docker absent");
         },
-      } satisfies PortBac,
+      } satisfies SandboxPort,
       journal: journalMuet,
     };
     expect(await suspendre(d, bob, "admin")).toMatchObject({
@@ -668,9 +668,9 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
               return propage;
             },
             bac: {
-              retirerConteneur: async () => undefined,
-              purgerTravail: async () => undefined,
-              detruireConteneur: async (uid) => void detruits.push(uid),
+              removeContainer: async () => undefined,
+              purgeWork: async () => undefined,
+              destroyContainer: async (uid) => void detruits.push(uid),
             },
           }),
         ],

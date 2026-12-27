@@ -13,17 +13,17 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { oublierOccupations } from "../../src/admin/bac";
-import type { PortBac } from "../../src/admin/bac";
+import { oublierOccupations } from "../../src/admin/sandbox-set-aside";
+import type { SandboxPort } from "../../src/sandbox";
 import { creerFamilleAdminComptes } from "../../src/admin/routes-comptes";
 import { appTest, journalMuet } from "../aides";
 import { journalDeTest } from "./aides-journal";
 import type { JournalDeTest } from "./aides-journal";
 
-const port: PortBac = {
-  async retirerConteneur() {},
-  async purgerTravail() {},
-  async detruireConteneur() {},
+const port: SandboxPort = {
+  async removeContainer() {},
+  async purgeWork() {},
+  async destroyContainer() {},
 };
 
 describe("journal de sécurité : comptes et groupes de la console", () => {

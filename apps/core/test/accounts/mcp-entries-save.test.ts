@@ -20,7 +20,7 @@ import {
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ecrireReglages, lireReglages } from "../../src/settings/document";
+import { writeAccountSettings, readAccountSettings } from "../../src/settings/document";
 import { Journal } from "../../src/journal";
 import { brancherCoffreMcpDuCore } from "../../src/secrets/mcp";
 
@@ -90,23 +90,23 @@ describe("personal MCP entries through the settings route", () => {
 
   it("a stored entry that reads is shown, in order, without any secret field", async () => {
     await poser([good, { ...good, id: "h", name: "H" }]);
-    const vue = (await lireReglages(t.base, uid, muet, "main"))["mcp_servers"] as Dict[];
+    const vue = (await readAccountSettings(t.base, uid, muet, "main"))["mcp_servers"] as Dict[];
     expect(vue.map((s) => s["id"])).toEqual(["g", "h"]);
     expect(vue[0]).toMatchObject({ name: "Good", has_auth: false });
   });
 
   it("a save that resends a stored entry writes it back as the client sent it", async () => {
     await poser([good]);
-    await ecrireReglages(t.base, uid, { mcp_servers: [{ ...good, name: "Renamed" }] }, "main", muet);
+    await writeAccountSettings(t.base, uid, { mcp_servers: [{ ...good, name: "Renamed" }] }, "main", muet);
     expect((await stored()).map((s) => s["name"])).toEqual(["Renamed"]);
   });
 
   const vaultCount = async (): Promise<number> =>
     Number((await t.base.get<{ n: number }>("SELECT COUNT(*) AS n FROM vault_secrets"))?.n ?? 0);
   const save = (mcp: Dict[], mode: "main" | "admin" = "main"): Promise<void> =>
-    ecrireReglages(t.base, uid, { mcp_servers: mcp }, mode, muet);
+    writeAccountSettings(t.base, uid, { mcp_servers: mcp }, mode, muet);
   const shown = async (): Promise<Dict[]> =>
-    (await lireReglages(t.base, uid, muet, "main"))["mcp_servers"] as Dict[];
+    (await readAccountSettings(t.base, uid, muet, "main"))["mcp_servers"] as Dict[];
   /** An entry with a vault secret whose address was then damaged by hand (it no longer reads). */
   async function withSecretThenDamaged(): Promise<Dict> {
     await save([
@@ -180,7 +180,7 @@ describe("personal MCP entries through the settings route", () => {
   it("omitting it deletes it and its vault secret; a body without mcp_servers leaves the document untouched", async () => {
     await withSecretThenDamaged();
     const before = JSON.stringify(await stored());
-    await ecrireReglages(t.base, uid, { dark_mode: true }, "main", muet);
+    await writeAccountSettings(t.base, uid, { dark_mode: true }, "main", muet);
     expect(JSON.stringify(await stored())).toBe(before);
     await save([good]);
     expect((await stored()).map((s) => s["id"])).toEqual(["g"]);
@@ -230,7 +230,7 @@ describe("personal MCP entries through the settings route", () => {
     ]);
     expect(await shown()).toEqual([]);
     expect(await stored()).toBe("oops");
-    await ecrireReglages(t.base, uid, { dark_mode: true }, "main", muet);
+    await writeAccountSettings(t.base, uid, { dark_mode: true }, "main", muet);
     expect(await stored()).toBe("oops");
     await save([good]);
     expect((await stored()).map((s) => s["id"])).toEqual(["g"]);

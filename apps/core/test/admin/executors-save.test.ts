@@ -4,12 +4,12 @@ import { describe, expect, it } from "vitest";
 
 import { configAssainie } from "../../src/admin/executeurs";
 import {
-  hostErrorDetail,
   importedFileCount,
   labelUserId,
   runningContainerRows,
   stoppedContainerNames,
 } from "../../src/admin/host-replies-schema";
+import { hostErrorDetail } from "../../src/sandbox/host-replies-schema";
 
 describe("configAssainie: keys the request omits come from the stored section as the sandbox reads it", () => {
   it("a stored boolean word is read as written; an unreadable one refuses sudo", () => {

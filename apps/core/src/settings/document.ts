@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/settings/document.ts — settings document of an account: augmented read (defaults, mascots, skin, sandbox, images, MCP without secrets) and filtered write (accounts/routes_settings.py). */
+/** apps/core/src/settings/document.ts — settings document of an account: augmented read (defaults, mascots, skin, sandbox, images, MCP without secrets) and filtered write. */
 import {
   getUserSettings,
   getUsernameById,
@@ -69,7 +69,7 @@ export const ADMIN_PORT_SETTINGS: ReadonlySet<string> = new Set([
   "ui_lang",
 ]);
 
-const MUTABLES_MCP = new Set([
+const MUTABLE_MCP_FIELDS = new Set([
   "visible",
   "auth_enc",
   "key_scheme",
@@ -85,12 +85,12 @@ const MUTABLES_MCP = new Set([
   "secret_id",
   "secret_error",
 ]);
-const REFUS_MODIFICATION = "Only administrators can change an MCP server.";
+const EDIT_REFUSAL = "Only administrators can change an MCP server.";
 /** Former keys of the assistant's appearance (Phosphor icon, uploaded image): no longer written or read. */
-const AVATAR_ASSISTANT = ["assistant_icon", "assistant_avatar"] as const;
+const ASSISTANT_AVATAR_KEYS = ["assistant_icon", "assistant_avatar"] as const;
 
-/** Document defaults, in the order of `api_get_settings`; the skin is the instance default of the moment. */
-function defauts(mascotte: string): [string, unknown][] {
+/** Document defaults, in the order the interface receives them; the skin is the instance default of the moment. */
+function defaults(mascot: string): [string, unknown][] {
   const d = parseStoredSettings({}).settings;
   return [
     ["mcp_servers", d.mcp_servers],
@@ -102,7 +102,7 @@ function defauts(mascotte: string): [string, unknown][] {
     ["dark_mode", false],
     ["dark_mode_auto", false],
     ["skin", defaultSkin()],
-    ["welcome_mascot", mascotte],
+    ["welcome_mascot", mascot],
     ["welcome_mascot_anime", true],
     ["auto_open_editor_on_write", true],
     ["editor_font_size", 14],
@@ -134,25 +134,25 @@ function defauts(mascotte: string): [string, unknown][] {
   ];
 }
 
-/** `_reglage_mascottes`: (on, active mascots, default) set by the administrator in `welcome.scene` of config.json; an empty list means all of them; `mascottes_on` false switches everything off. */
-export function reglageMascottes(): [boolean, string[], string] {
+/** (on, active mascots, default) set by the administrator in `welcome.scene` of config.json; an empty list means all of them; `mascottes_on` false switches everything off. */
+export function mascotSetting(): [boolean, string[], string] {
   const scene = configFile().welcome.scene;
   if (!scene.mascottes_on) return [false, [], ""];
-  const toutes = mascotIds();
-  let actives = scene.mascottes_actives.filter((m) => toutes.includes(m));
-  if (actives.length === 0) actives = [...toutes];
+  const all = mascotIds();
+  let active = scene.mascottes_actives.filter((m) => all.includes(m));
+  if (active.length === 0) active = [...all];
   const d = scene.mascotte_defaut;
-  const defaut = d !== null && actives.includes(d) ? d : d === "" ? "" : (actives[0] as string);
-  return [true, actives, defaut];
+  const fallback = d !== null && active.includes(d) ? d : d === "" ? "" : (active[0] as string);
+  return [true, active, fallback];
 }
 
 /** Assistant name: that of the application, set in the console (`app_info.name`); empty or absent: Elpis. */
-function nomAssistant(): string {
+function assistantName(): string {
   return configFile().app_info.name.trim() || "Elpis";
 }
 
-/** `str(SANDBOX_DIR / name).resolve()` of the account's real folder (`safe_sandbox_name`); "Error path" if resolution fails. */
-function cheminSandbox(username: string): string {
+/** Resolved path of the account's sandbox folder; "Error path" if resolution fails. */
+function sandboxPath(username: string): string {
   try {
     return realpathLenient(path.posix.join(config.SANDBOX_DIR, safeSandboxName(username)));
   } catch (e) {
@@ -161,70 +161,75 @@ function cheminSandbox(username: string): string {
   }
 }
 
-function selecteurDeModele(): boolean {
+function modelSelector(): boolean {
   return configFile().app.enable_model_selector;
 }
 
 /** `GET /api/settings`: saved settings completed with defaults and server-computed values. */
-export async function lireReglages(base: Base, uid: number, journal: Journal, mode: ModeApp): Promise<Dict> {
+export async function readAccountSettings(
+  base: Base,
+  uid: number,
+  journal: Journal,
+  mode: ModeApp,
+): Promise<Dict> {
   const { document: saved, settings } = await readUserSettingsDocument(base, uid, (m) => journal.error(m));
   // Deliberate: the assistant avatar is the application logo; older choices are ignored.
-  for (const k of AVATAR_ASSISTANT) delete saved[k];
-  const liste = defauts("olivia");
-  const [allumees, actives, defautAdmin] = reglageMascottes();
-  for (const [k, v] of liste)
-    if (!Object.hasOwn(saved, k)) saved[k] = k === "welcome_mascot" ? defautAdmin : v;
+  for (const k of ASSISTANT_AVATAR_KEYS) delete saved[k];
+  const list = defaults("olivia");
+  const [on, active, adminDefault] = mascotSetting();
+  for (const [k, v] of list)
+    if (!Object.hasOwn(saved, k)) saved[k] = k === "welcome_mascot" ? adminDefault : v;
   // Deliberate: the assistant name is set in the console; an older account choice is ignored.
-  saved["assistant_name"] = nomAssistant();
-  const mascotte = saved["welcome_mascot"];
-  if (typeof mascotte !== "string" || (mascotte !== "" && !actives.includes(mascotte)))
-    saved["welcome_mascot"] = defautAdmin;
-  saved["mascottes_actives"] = actives;
+  saved["assistant_name"] = assistantName();
+  const mascot = saved["welcome_mascot"];
+  if (typeof mascot !== "string" || (mascot !== "" && !active.includes(mascot)))
+    saved["welcome_mascot"] = adminDefault;
+  saved["mascottes_actives"] = active;
   saved["mascottes_catalogue"] = mascotsCatalogue();
   // Under an enforced skin, every account reads as one that chose nothing.
   const enforced = skinEnforced();
-  const skinStocke = enforced ? null : (saved["skin"] ?? null);
-  const skin = resolveSkinCompte(uid, skinStocke, mode);
+  const storedSkin = enforced ? null : (saved["skin"] ?? null);
+  const skin = resolveSkinCompte(uid, storedSkin, mode);
   saved["skin"] = skin;
   saved["skin_palette"] = paletteDuCompte(
     skin,
     enforced ? null : (saved["skin_palette"] ?? null),
-    skinStocke,
+    storedSkin,
   );
-  saved["mascottes_on"] = allumees;
-  saved["sandbox_path_display"] = cheminSandbox((await getUsernameById(base, uid)) || "guest");
-  saved["enable_model_selector"] = selecteurDeModele();
+  saved["mascottes_on"] = on;
+  saved["sandbox_path_display"] = sandboxPath((await getUsernameById(base, uid)) || "guest");
+  saved["enable_model_selector"] = modelSelector();
   saved["beta"] = betaState(saved["beta_features"], uid);
   const cfg = getImageConfig();
-  const pret = await readyFor(base, uid, cfg);
-  saved["image_ready"] = pret;
-  saved["image_available"] = pret && enabledIn(settings);
+  const ready = await readyFor(base, uid, cfg);
+  saved["image_ready"] = ready;
+  saved["image_available"] = ready && enabledIn(settings);
   saved["image_prefs"] = cleanPrefs(saved["image_prefs"] ?? null, cfg);
-  const serveurs = saved["mcp_servers"];
-  if (serveurs !== undefined && serveurs !== null) {
-    const vues: Dict[] = [];
+  const servers = saved["mcp_servers"];
+  if (servers !== undefined && servers !== null) {
+    const views: Dict[] = [];
     let ordinal = 0;
-    for (const item of storedItems(serveurs))
-      vues.push(
+    for (const item of storedItems(servers))
+      views.push(
         "entry" in item
           ? personalPublic(item.entry, await secretsPerso(base, uid, item.entry))
           : unreadablePlaceholder(item.unreadable, ordinal++),
       );
-    saved["mcp_servers"] = vues;
+    saved["mcp_servers"] = views;
   }
   return saved;
 }
 
 /** Saved secret that cannot be used (unreadable, removed from the vault, left outside it): its owner can enter it again, even without the right to edit the server. */
-function aRessaisir(ancien: StoredServer, etat: EtatSecrets | undefined): boolean {
-  return (etat?.erreur ?? null) !== null || drapeauSecret(ancien.raw) !== null;
+function needsReentry(previous: StoredServer, state: EtatSecrets | undefined): boolean {
+  return (state?.erreur ?? null) !== null || drapeauSecret(previous.raw) !== null;
 }
 
 /** A field counts as given unless absent, `null` or empty text. */
 const given = (v: unknown): boolean => v !== undefined && v !== null && v !== "";
 
 /** NEW secret in the entry: `auth_secret`, or a header or variable value. */
-function porteUneValeur(s: Dict): boolean {
+function carriesValue(s: Dict): boolean {
   if (given(s["auth_secret"])) return true;
   for (const k of ["headers", "env"]) {
     const pairs = s[k];
@@ -234,9 +239,9 @@ function porteUneValeur(s: Dict): boolean {
 }
 
 /** Entries of the merge by identifier (non-empty text or a non-zero number); an entry without one is left out. */
-function parIdentifiant(liste: readonly Dict[]): Map<string, Dict> {
+function byId(list: readonly Dict[]): Map<string, Dict> {
   const out = new Map<string, Dict>();
-  for (const s of liste) {
+  for (const s of list) {
     const id = s["id"];
     if (typeof id === "string" && id !== "") out.set(`s:${id}`, s);
     else if (typeof id === "number" && id !== 0) out.set(`n:${id}`, s);
@@ -245,31 +250,31 @@ function parIdentifiant(liste: readonly Dict[]): Map<string, Dict> {
 }
 
 /** Stored entries normalised to the shape the merge gives their returned view (type, auth mode and user, implicit mode of a legacy `authorization` or `basic_auth`, legacy keys dropped): a non-admin comparison is between normalised shapes, never against a pre-field entry. */
-async function anciennesNormalisees(
-  anciens: readonly StoredServer[],
+async function normalisedStored(
+  stored: readonly StoredServer[],
   secrets: ReadonlyMap<string, EtatSecrets>,
 ): Promise<Dict[]> {
-  const sansPaires = anciens.map((e) => {
-    const sans = Object.fromEntries(Object.entries(e.raw).filter(([k]) => k !== "headers" && k !== "env"));
+  const withoutPairs = stored.map((e) => {
+    const bare = Object.fromEntries(Object.entries(e.raw).filter(([k]) => k !== "headers" && k !== "env"));
     const mode = repriseHeritee(e.raw)?.mode;
-    return mode ? { ...sans, ...mode } : sans;
+    return mode ? { ...bare, ...mode } : bare;
   });
   try {
-    return (await mergePersonalMcp(anciens, sansPaires, { confiance: true, secrets })).map((f) => f.entree);
+    return (await mergePersonalMcp(stored, withoutPairs, { confiance: true, secrets })).map((f) => f.entree);
   } catch (e) {
     warnThrottled("[accounts] saved MCP entries not normalized", e);
-    return anciens.map((x) => ({ ...x.raw }));
+    return stored.map((x) => ({ ...x.raw }));
   }
 }
 
 /** Secrets of the saved entries, read from the vault, by id. */
-async function secretsDesEntrees(
+async function secretsOfEntries(
   base: Base,
   uid: number,
-  liste: readonly StoredServer[],
+  list: readonly StoredServer[],
 ): Promise<Map<string, EtatSecrets>> {
   const out = new Map<string, EtatSecrets>();
-  for (const e of liste) {
+  for (const e of list) {
     const key = entryKey(e);
     if (key !== null) out.set(key, await secretsPerso(base, uid, e));
   }
@@ -277,42 +282,42 @@ async function secretsDesEntrees(
 }
 
 /** Trusted configurations (secrets included) for the targeted pool invalidation; an entry that does not read gives `{}`. */
-async function configsPerso(
-  liste: readonly (StoredServer | null)[],
-  valeur: (e: StoredServer, i: number) => EtatSecrets["valeur"] | null,
+async function personalConfigs(
+  list: readonly (StoredServer | null)[],
+  valueOf: (e: StoredServer, i: number) => EtatSecrets["valeur"] | null,
 ): Promise<McpConfig[]> {
   const out: McpConfig[] = [];
-  for (const [i, e] of liste.entries())
-    out.push(e === null ? {} : await personalToConfig(e, { confiance: true, secrets: valeur(e, i) }));
+  for (const [i, e] of list.entries())
+    out.push(e === null ? {} : await personalToConfig(e, { confiance: true, secrets: valueOf(e, i) }));
   return out;
 }
 
 /** `mcp_servers` block ready to write: merge done, rights checked; secrets remain to be written to the vault. */
-interface PlanMcp {
-  anciens: StoredServer[];
+interface McpPlan {
+  stored: StoredServer[];
   /** Stored entries that do not read (as stored): kept by a received placeholder, otherwise removed like any server. */
   unreadable: Dict[];
-  fusion: FusionPerso[];
+  merged: FusionPerso[];
   secrets: Map<string, EtatSecrets>;
 }
 
-/** `mcp_servers` block of the PUT, within its transaction: shared ids renamed, duplicate ids refused (400), non-admin rights (re-entering an unusable secret allowed), "empty = unchanged" merge on secrets read from the vault; writing left to `appliquerMcp`. */
-async function serveursMcp(
+/** `mcp_servers` block of the PUT, within its transaction: shared ids renamed, duplicate ids refused (400), non-admin rights (re-entering an unusable secret allowed), "empty = unchanged" merge on secrets read from the vault; writing left to `applyMcp`. */
+async function planMcpServers(
   base: Base,
   uid: number,
-  recus: Dict[],
+  received: Dict[],
   current: Dict,
   journal: Journal,
-): Promise<PlanMcp> {
-  recus.forEach((s, i) => {
+): Promise<McpPlan> {
+  received.forEach((s, i) => {
     const id = s["id"];
     if (s["unreadable"] !== true && typeof id === "string" && id.startsWith(ID_PREFIX)) {
       s["id"] = `server_local_${i}_${id.replaceAll(":", "_")}`;
       journal.warn(`[settings] personal MCP server id in the shared space, renamed to ${s["id"]}`);
     }
   });
-  const { entries: anciens, unreadable } = splitStoredServers(current["mcp_servers"]);
-  const storedKeys = new Set(anciens.map((e) => entryKey(e)));
+  const { entries: stored, unreadable } = splitStoredServers(current["mcp_servers"]);
+  const storedKeys = new Set(stored.map((e) => entryKey(e)));
   const unreadableKeys = new Set<string>();
   for (const u of unreadable) {
     const key = objectKey(u);
@@ -324,100 +329,105 @@ async function serveursMcp(
       );
     if (key !== null) unreadableKeys.add(key);
   }
-  for (const s of recus) {
+  for (const s of received) {
     const problem = receivedEntryProblem(s);
     if (problem !== null)
       throw new HttpError(400, `MCP server refused: the ${problem} field has an invalid shape.`);
   }
-  const vus = new Set<string>();
-  for (const s of recus) {
+  const seen = new Set<string>();
+  for (const s of received) {
     const id = objectKey(s);
     if (id === null) continue;
-    if (vus.has(id)) throw new HttpError(400, `Duplicate MCP server id: "${id.slice(0, 80)}".`);
-    vus.add(id);
+    if (seen.has(id)) throw new HttpError(400, `Duplicate MCP server id: "${id.slice(0, 80)}".`);
+    seen.add(id);
   }
-  const moi = await ligneUtilisateur(base, uid);
-  const admin = moi !== undefined && moi !== null && Number(moi.is_admin) === 1;
-  const secrets = await secretsDesEntrees(base, uid, anciens);
+  const me = await ligneUtilisateur(base, uid);
+  const admin = me !== undefined && me !== null && Number(me.is_admin) === 1;
+  const secrets = await secretsOfEntries(base, uid, stored);
   if (!admin) {
-    const parId = new Map<string, StoredServer>();
-    for (const e of anciens) {
+    const storedById = new Map<string, StoredServer>();
+    for (const e of stored) {
       const key = entryKey(e);
-      if (key !== null) parId.set(key, e);
+      if (key !== null) storedById.set(key, e);
     }
-    for (const s of recus) {
+    for (const s of received) {
       const id = objectKey(s);
-      const ancien = id === null ? undefined : parId.get(id);
-      if (ancien !== undefined && id !== null && porteUneValeur(s) && !aRessaisir(ancien, secrets.get(id)))
-        throw new HttpError(403, REFUS_MODIFICATION);
+      const previous = id === null ? undefined : storedById.get(id);
+      if (
+        previous !== undefined &&
+        id !== null &&
+        carriesValue(s) &&
+        !needsReentry(previous, secrets.get(id))
+      )
+        throw new HttpError(403, EDIT_REFUSAL);
     }
   }
-  let fusion: FusionPerso[];
+  let merged: FusionPerso[];
   try {
-    fusion = await mergePersonalMcp(anciens, recus, { confiance: admin, secrets, unreadable });
+    merged = await mergePersonalMcp(stored, received, { confiance: admin, secrets, unreadable });
   } catch (e) {
     if (e instanceof StdioRefused) throw new HttpError(400, e.message);
     if (e instanceof UrlNotAllowed) throw new HttpError(403, e.message);
     throw e;
   }
   if (!admin) {
-    const avant = parIdentifiant(await anciennesNormalisees(anciens, secrets));
-    const apres = parIdentifiant(fusion.map((f) => f.entree));
-    for (const sid of avant.keys())
-      if (!apres.has(sid)) throw new HttpError(403, "Only administrators can delete an MCP server.");
-    if (fusion.filter((f) => f.asStored === true).length < unreadable.length)
+    const before = byId(await normalisedStored(stored, secrets));
+    const after = byId(merged.map((f) => f.entree));
+    for (const sid of before.keys())
+      if (!after.has(sid)) throw new HttpError(403, "Only administrators can delete an MCP server.");
+    if (merged.filter((f) => f.asStored === true).length < unreadable.length)
       throw new HttpError(403, "Only administrators can delete an MCP server.");
-    for (const [sid, ancien] of avant) {
-      const nouveau = apres.get(sid);
-      if (nouveau === undefined) continue;
+    for (const [sid, previous] of before) {
+      const next = after.get(sid);
+      if (next === undefined) continue;
       const field = (d: Dict, k: string): unknown => (Object.hasOwn(d, k) ? d[k] : null);
-      for (const k of new Set([...Object.keys(ancien), ...Object.keys(nouveau)]))
-        if (!MUTABLES_MCP.has(k) && !isDeepStrictEqual(field(ancien, k), field(nouveau, k)))
-          throw new HttpError(403, REFUS_MODIFICATION);
+      for (const k of new Set([...Object.keys(previous), ...Object.keys(next)]))
+        if (!MUTABLE_MCP_FIELDS.has(k) && !isDeepStrictEqual(field(previous, k), field(next, k)))
+          throw new HttpError(403, EDIT_REFUSAL);
     }
   }
-  return { anciens, unreadable, fusion, secrets };
+  return { stored, unreadable, merged, secrets };
 }
 
 /** Secrets written to the vault (within the PUT transaction) and list to save; returns the targeted pool invalidation, to run once the write is committed. */
-async function appliquerMcp(
+async function applyMcp(
   base: Base,
   uid: number,
-  plan: PlanMcp,
+  plan: McpPlan,
   data: UserSettings,
-  acteur: ActeurMcp,
+  actor: ActeurMcp,
 ): Promise<() => Promise<void>> {
-  const valeurAvant = (e: StoredServer): EtatSecrets["valeur"] | null => {
+  const valueBefore = (e: StoredServer): EtatSecrets["valeur"] | null => {
     const key = entryKey(e);
     return (key === null ? undefined : plan.secrets.get(key))?.valeur ?? null;
   };
-  const avant = await configsPerso(plan.anciens, valeurAvant);
-  let nouvelle: Dict[];
+  const before = await personalConfigs(plan.stored, valueBefore);
+  let toStore: Dict[];
   try {
-    nouvelle = await appliquerSecretsPerso(base, uid, plan.anciens, plan.unreadable, plan.fusion, acteur);
+    toStore = await appliquerSecretsPerso(base, uid, plan.stored, plan.unreadable, plan.merged, actor);
   } catch (e) {
     throw refusMcpEnHttp(e) ?? e;
   }
-  data.mcp_servers = nouvelle;
-  const written = plan.fusion.flatMap((f, i) =>
-    f.asStored === true ? [] : [{ f, entry: readStoredServer(nouvelle[i] ?? {}) }],
+  data.mcp_servers = toStore;
+  const written = plan.merged.flatMap((f, i) =>
+    f.asStored === true ? [] : [{ f, entry: readStoredServer(toStore[i] ?? {}) }],
   );
-  const apres = await configsPerso(
+  const after = await personalConfigs(
     written.map((w) => w.entry),
-    (e, i) => written[i]?.f.valeur ?? valeurAvant(e),
+    (e, i) => written[i]?.f.valeur ?? valueBefore(e),
   );
-  if (isDeepStrictEqual(avant, apres)) return () => Promise.resolve();
-  return () => invaliderMcp({ type: "reglages", avant, apres });
+  if (isDeepStrictEqual(before, after)) return () => Promise.resolve();
+  return () => invaliderMcp({ type: "reglages", avant: before, apres: after });
 }
 
 /** `PUT /api/settings` on the body its contract schema parsed: values brought within bounds, then an atomic merge (MCP secrets go to the vault in the same transaction). */
-export async function ecrireReglages(
+export async function writeAccountSettings(
   base: Base,
   uid: number,
   body: Readonly<UserSettings>,
   mode: ModeApp,
   journal: Journal,
-  acteur: ActeurMcp = { userId: uid, username: null },
+  actor: ActeurMcp = { userId: uid, username: null },
 ): Promise<void> {
   const data: UserSettings = { ...body };
   if (mode === "admin") {
@@ -448,20 +458,20 @@ export async function ecrireReglages(
     delete data.skin;
     delete data.skin_palette;
   }
-  const skinStocke = Object.hasOwn(current, "skin") ? current["skin"] : null;
-  const skinAvant = resolveSkinCompte(uid, skinStocke, mode);
+  const storedSkin = Object.hasOwn(current, "skin") ? current["skin"] : null;
+  const skinBefore = resolveSkinCompte(uid, storedSkin, mode);
   if (data.skin !== undefined) {
     const alias = aliasDe(data.skin);
     data.skin = resolveSkinCompte(uid, data.skin, mode);
     if (alias !== null) data.skin_palette = alias.palette;
-    else if (data.skin_palette === undefined && data.skin !== skinAvant) data.skin_palette = "";
-  } else if (data.skin_palette !== undefined && aliasDe(skinStocke) !== null) {
+    else if (data.skin_palette === undefined && data.skin !== skinBefore) data.skin_palette = "";
+  } else if (data.skin_palette !== undefined && aliasDe(storedSkin) !== null) {
     // Otherwise the stored former id, resolved on read, would bring its palette back and erase this choice.
-    data.skin = skinAvant;
+    data.skin = skinBefore;
   }
   if (data.skin_palette !== undefined)
-    data.skin_palette = paletteAdmise(data.skin ?? skinAvant, data.skin_palette);
-  if (data.welcome_mascot !== undefined && !reglageMascottes()[1].includes(data.welcome_mascot))
+    data.skin_palette = paletteAdmise(data.skin ?? skinBefore, data.skin_palette);
+  if (data.welcome_mascot !== undefined && !mascotSetting()[1].includes(data.welcome_mascot))
     data.welcome_mascot = "";
   if (data.custom_agents !== undefined) {
     try {
@@ -472,30 +482,30 @@ export async function ecrireReglages(
     }
   }
   if (data.shared_mcp_visible !== undefined) {
-    const vus: string[] = [];
+    const seen: string[] = [];
     for (const v of data.shared_mcp_visible.slice(0, 200))
-      if (typeof v === "string" && sharedId(v) !== null && !vus.includes(v)) vus.push(v);
-    data.shared_mcp_visible = vus;
+      if (typeof v === "string" && sharedId(v) !== null && !seen.includes(v)) seen.push(v);
+    data.shared_mcp_visible = seen;
   }
-  const recus = data.mcp_servers;
-  if (recus !== undefined && Number((await ligneUtilisateur(base, uid))?.is_admin ?? 0) !== 1)
-    await prechaufferGardeUrl(recus, readStoredServers(current["mcp_servers"]));
-  const invalider = await base.ecriture(async () => {
-    let apres: (() => Promise<void>) | null = null;
-    if (recus !== undefined) {
-      const actuels = await getUserSettings(base, uid, (m) => journal.error(m));
-      apres = await appliquerMcp(
+  const received = data.mcp_servers;
+  if (received !== undefined && Number((await ligneUtilisateur(base, uid))?.is_admin ?? 0) !== 1)
+    await prechaufferGardeUrl(received, readStoredServers(current["mcp_servers"]));
+  const invalidate = await base.ecriture(async () => {
+    let after: (() => Promise<void>) | null = null;
+    if (received !== undefined) {
+      const latest = await getUserSettings(base, uid, (m) => journal.error(m));
+      after = await applyMcp(
         base,
         uid,
-        await serveursMcp(base, uid, recus, actuels, journal),
+        await planMcpServers(base, uid, received, latest, journal),
         data,
-        acteur,
+        actor,
       );
     }
     await mergeUserSettings(base, uid, (s) => {
       Object.assign(s, data);
     });
-    return apres;
+    return after;
   });
-  await invalider?.();
+  await invalidate?.();
 }

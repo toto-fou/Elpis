@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/jobs/hote.ts — appels à l'hôte d'outils du compte (placement `sandboxHostFor`, jeton de service et enveloppe signée, chemin d'`appelerHote`) : arrêt des jobs, veille confiée. */
+/** apps/core/src/jobs/hote.ts — appels à l'hôte d'outils du compte (placement `sandboxHostFor`, jeton de service et enveloppe signée, chemin de `callHost`) : arrêt des jobs, veille confiée. */
 import { getUsernameById } from "@elpis/auth";
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
-import { appelerHote } from "../sandbox/driver";
+import { callHost } from "../sandbox";
 import { sandboxHostFor } from "../relay/hotes";
 
 const DELAI_ARRET_S = 30;
@@ -37,7 +37,11 @@ export function hoteJobsParDefaut(base: Base): PortHoteJobs {
     const hote = await sandboxHostFor(uid, false);
     if (hote === null) throw new HoteIndisponible("no tool host declared");
     const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
-    return appelerHote(hote, uid, nom, "POST", chemin, { json, delaiS: DELAI_ARRET_S, tolererSuspension });
+    return callHost(hote, uid, nom, "POST", chemin, {
+      json,
+      timeoutS: DELAI_ARRET_S,
+      allowSuspended: tolererSuspension,
+    });
   };
   return {
     async tuer(uid, jobIds, par, purge) {

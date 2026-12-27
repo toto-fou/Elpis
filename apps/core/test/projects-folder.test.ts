@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { ask, hostOf } = vi.hoisted(() => ({ ask: vi.fn(), hostOf: vi.fn() }));
-vi.mock("../src/sandbox/driver", () => ({ appelerHote: ask }));
+vi.mock("../src/sandbox/driver", () => ({ callHost: ask }));
 vi.mock("../src/relay/hotes", () => ({ sandboxHostFor: hostOf }));
 
 import { folderCommit, folderMissing } from "../src/projects/folder";

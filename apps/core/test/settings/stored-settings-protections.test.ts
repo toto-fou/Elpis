@@ -13,7 +13,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { lireReglages } from "../../src/settings/document";
+import { readAccountSettings } from "../../src/settings/document";
 import { invalidateCache } from "../../src/llm/acces-moteurs";
 import { profilReseauDesReglages } from "../../src/relay/identite";
 import { prepareTurn } from "../../src/turn/preparation";
@@ -111,7 +111,7 @@ describe("the readers apply the gates", () => {
   it("GET image_available is off when the image setting is off or unreadable", async () => {
     const available = async (text: string): Promise<unknown> => {
       await store(text);
-      return (await lireReglages(t.base, uid, journalMuet, "main"))["image_available"];
+      return (await readAccountSettings(t.base, uid, journalMuet, "main"))["image_available"];
     };
     expect(await available("{}")).toBe(true);
     expect(await available('{"image_enabled": true}')).toBe(true);

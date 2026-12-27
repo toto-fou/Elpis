@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/accounts/routes.ts — login, session, password, account list, settings, avatars and help. */
+/** apps/core/src/accounts/routes.ts — login, session, password, account list, avatars and help. */
 import { closeSync, fstatSync, mkdirSync, readSync, unlinkSync } from "node:fs";
 import { open as openFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
@@ -34,7 +34,7 @@ import {
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
 import { bestEffort, HttpError, isErrno, warnThrottled } from "@elpis/common";
-import { schemaCorpsChangementMotDePasse, schemaCorpsConnexion, schemaCorpsReglages } from "@elpis/contracts";
+import { schemaCorpsChangementMotDePasse, schemaCorpsConnexion } from "@elpis/contracts";
 import { config, inUserDb } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { isLanguageCode, REFERENCE_LANGUAGE } from "@elpis/i18n";
@@ -65,14 +65,11 @@ import { reportRevocationFailure, revokeAccountAccess } from "./access-revocatio
 import { DebitConnexion } from "./debit-connexion";
 import { sessionAccountId } from "./http-routes";
 import { ConnexionRefusee, etablirConnexion } from "./ouverture";
-import { ecrireReglages, lireReglages } from "../settings/document";
 import { lireReglagesAuth } from "../identity/reglages";
 import { auditerRefus, auditerRequete } from "../audit-log/auditer";
 import { typeStatique } from "../web/statiques";
 import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
-import { reglagesAgents } from "../tools/builtin/task/reglages";
-import { agentTemplates } from "../tools/builtin/task/roster";
 import type { DefinitionRoute, Famille } from "../routes";
 import {
   enregistrerBorne,
@@ -110,7 +107,6 @@ const NO_CACHE = { "cache-control": "no-cache" };
 const ROLES: Readonly<Record<number, string>> = { 0: "user", 1: "admin", 2: "moderator" };
 /** Body of `login-lite`: identifier and password, read before any session (no size limit). */
 const MAX_LOGIN_BODY = 64 * 1024;
-const MAX_SETTINGS_BODY = 2 * 1024 * 1024;
 const ASSISTANT_AVATAR_REFUSAL =
   "The assistant's avatar is the application's logo, set by the administrator in the console.";
 
@@ -652,55 +648,6 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
         // Deliberate: route kept (inventory, contracts) but refused for everyone; already uploaded files are kept.
         traiter: () => {
           throw new HttpError(403, ASSISTANT_AVATAR_REFUSAL);
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/settings/agent-templates",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          requestAccountId(req);
-          const r = reglagesAgents();
-          return {
-            templates: await agentTemplates(r),
-            read_only_policy: r.read_only,
-            thinking_policy: r.thinking,
-            user_browser_session_allowed: r.user_browser_session_allowed,
-          };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/settings",
-        processus: ["main", "admin"],
-        acces: "session",
-        traiter: async (req, rep) => {
-          const settings = await lireReglages(base, requestAccountId(req), deps.journal, deps.mode);
-          void rep.headers(NO_CACHE);
-          return settings;
-        },
-      },
-      {
-        methode: "PUT",
-        chemin: "/api/settings",
-        processus: ["main", "admin"],
-        acces: "session",
-        corps: { limite: MAX_SETTINGS_BODY },
-        traiter: async (req) => {
-          await ecrireReglages(
-            base,
-            requestAccountId(req),
-            parseBody(req, schemaCorpsReglages),
-            deps.mode,
-            deps.journal,
-            {
-              userId: req.utilisateur?.id ?? null,
-              username: req.utilisateur?.username ?? null,
-              ip: clientAddress(req, deps),
-            },
-          );
-          return { ok: true };
         },
       },
       {

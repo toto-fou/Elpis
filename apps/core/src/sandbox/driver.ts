@@ -1,34 +1,52 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/sandbox/driver.ts — pilote du bac de la console (PortBac) : bac d'un hôte distant mis de côté par cet hôte, conteneur et /work locaux par l'hôte de cette machine, jamais par Docker dans le core. */
+/** apps/core/src/sandbox/driver.ts — sandbox driver of the core: the sandbox of a remote host is set aside by that host, the local container and /work by the host of this machine, never by Docker in the core. */
 import { estDict, groupeDonnees, warnThrottled } from "@elpis/common";
 
 import { ClientHttp, delais } from "../llm/client-http";
-import { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../relay/hotes";
-import type { SandboxHost } from "../relay/hotes";
-import { entetesRelais } from "../relay/identite";
-import type { PortBac } from "../admin/bac";
-import { hostErrorDetail } from "../admin/host-replies-schema";
+import { entetesRelais, hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../relay";
+import type { SandboxHost } from "../relay";
+import { hostErrorDetail } from "./host-replies-schema";
 
-const DELAI_HOTE_S = 600;
-const CONNEXION_HOTE_S = 5;
+/** Sandbox driver (tool hosts, `sandboxDriver`: never Docker in the core): absent, the fallback branch. */
+export interface SandboxPort {
+  /** Remote tool host of the account (not loopback), resolved before its row is deleted; `null`: local sandbox. */
+  remoteHostOf?(uid: number): Promise<SandboxHost | null>;
+  /** Tool host of this machine when it alone writes the sandboxes folder (one account per service): the local sandbox goes through it; `null`: the console handles it itself. */
+  hostHere?(): Promise<SandboxHost | null>;
+  /** Sandbox of the account on this host renamed out of reach of account names under this stamp; says whether it found it. */
+  setAsideOnHost?(host: SandboxHost, uid: number, username: string, stamp: number): Promise<boolean>;
+  /** Sandbox set aside on this host put back under the name of the account. */
+  restoreOnHost?(host: SandboxHost, uid: number, username: string, stamp: number): Promise<void>;
+  /** Sandbox set aside on this host deleted by it; says whether it found it. */
+  discardOnHost?(host: SandboxHost, uid: number, username: string, stamp: number): Promise<boolean>;
+  /** Container of the account removed by the host of this machine (processes stopped) before P is set aside; nothing without a host. */
+  removeContainer(uid: number, username: string, workDir: string): Promise<void>;
+  /** /work `workDir` of the sandbox set aside under `stamp` emptied by the root of the container of this machine's host (files at the UID of the container). */
+  purgeWork(uid: number, username: string, workDir: string, stamp: number): Promise<void>;
+  /** Container of the account destroyed by its host (/work kept), when the network profile changes or the account is suspended. */
+  destroyContainer(uid: number, username: string, workDir: string, profileBefore: string): Promise<void>;
+}
 
-/** Hôte d'outils du compte (local compris), lu sans affecter le compte ; `null` : aucun hôte déclaré. */
-function hoteDuCompte(uid: number): Promise<SandboxHost | null> {
+const HOST_TIMEOUT_S = 600;
+const HOST_CONNECT_S = 5;
+
+/** Tool host of the account (the local one included), read without assigning the account; `null`: no host declared. */
+function hostOfAccount(uid: number): Promise<SandboxHost | null> {
   return sandboxHostFor(uid, false);
 }
 
-/** Hôte d'outils du compte s'il est distant (hors loopback) ; `null` : bac local. */
-async function hoteDistant(uid: number): Promise<SandboxHost | null> {
-  const hote = await hoteDuCompte(uid);
-  return hote !== null && !isLoopback(hote.url) ? hote : null;
+/** Tool host of the account when it is remote (not loopback); `null`: local sandbox. */
+async function remoteHost(uid: number): Promise<SandboxHost | null> {
+  const host = await hostOfAccount(uid);
+  return host !== null && !isLoopback(host.url) ? host : null;
 }
 
-/** Hôte d'outils qui sert le `SANDBOX_DIR` de cette machine : le premier hôte en boucle locale doté d'un jeton de service (sans lui, un hôte ne détient aucun bac), jamais un hôte distant ; `null` : aucun. */
-async function hoteDeCetteMachine(): Promise<SandboxHost | null> {
+/** Tool host that serves the `SANDBOX_DIR` of this machine: the first loopback host with a service token (without one a host holds no sandbox), never a remote host; `null`: none. */
+async function hostOfThisMachine(): Promise<SandboxHost | null> {
   try {
     for (const [id, spec] of lireHotes().hotes) {
-      const hote = hostFromSpec(id, spec);
-      if (hote?.token && isLoopback(hote.url)) return hote;
+      const host = hostFromSpec(id, spec);
+      if (host?.token && isLoopback(host.url)) return host;
     }
   } catch (e) {
     warnThrottled("[admin] tool host manifest unreadable, no local host", e);
@@ -36,35 +54,35 @@ async function hoteDeCetteMachine(): Promise<SandboxHost | null> {
   return null;
 }
 
-/** Refus d'un hôte d'outils : statut HTTP et `detail` rendus par l'hôte. */
-export class ErreurHote extends Error {
-  readonly statut: number;
+/** Refusal of a tool host: HTTP status and `detail` given by the host. */
+export class HostError extends Error {
+  readonly status: number;
   readonly detail: string;
 
-  constructor(message: string, statut: number, detail: string) {
+  constructor(message: string, status: number, detail: string) {
     super(message);
-    this.name = "ErreurHote";
-    this.statut = statut;
+    this.name = "HostError";
+    this.status = status;
     this.detail = detail;
   }
 }
 
-/** Appel de l'hôte au nom du compte (suspension tolérée seulement pour un arrêt ou un nettoyage ; nom gardé : la base n'a peut-être plus sa ligne), corps JSON rendu ; un refus est levé avec le `detail` de l'hôte. */
-export async function appelerHote(
-  hote: SandboxHost,
+/** Call of the host in the name of the account (a suspended account is accepted only for a stop or a cleanup; the name is passed: the database may no longer hold its row), JSON body returned; a refusal is thrown with the `detail` of the host. */
+export async function callHost(
+  host: SandboxHost,
   uid: number,
   username: string,
-  methode: "GET" | "POST" | "DELETE",
-  chemin: string,
-  options: { json?: unknown; delaiS?: number; tolererSuspension?: boolean } = {},
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  options: { json?: unknown; timeoutS?: number; allowSuspended?: boolean } = {},
 ): Promise<unknown> {
   const client = new ClientHttp({
-    delais: delais(options.delaiS ?? DELAI_HOTE_S, { connect: CONNEXION_HOTE_S }),
+    delais: delais(options.timeoutS ?? HOST_TIMEOUT_S, { connect: HOST_CONNECT_S }),
   });
   try {
-    const r = await client.request(methode, `${hote.url}${chemin}`, {
-      headers: await entetesRelais(hote, uid, username, {
-        tolererSuspension: options.tolererSuspension === true,
+    const r = await client.request(method, `${host.url}${path}`, {
+      headers: await entetesRelais(host, uid, username, {
+        tolererSuspension: options.allowSuspended === true,
       }),
       ...(options.json === undefined ? {} : { json: options.json }),
     });
@@ -75,82 +93,82 @@ export async function appelerHote(
     } catch (e) {
       warnThrottled("[admin] tool host error reply is not JSON", e);
     }
-    const raison = detail ? detail : `HTTP ${r.statusCode}`;
-    throw new ErreurHote(`tool host ${hote.id}: ${raison}`, r.statusCode, detail ?? "");
+    const reason = detail ? detail : `HTTP ${r.statusCode}`;
+    throw new HostError(`tool host ${host.id}: ${reason}`, r.statusCode, detail ?? "");
   } finally {
     await client.aclose();
   }
 }
 
-/** Compte supprimé purgé sur chaque hôte d'outils déclaré avec une URL et un jeton de service (les autres ne détiennent rien) ; un échec par hôte nommé, jamais levé. */
-export async function purgerCompteSurHotes(uid: number, username: string): Promise<string[]> {
-  let declares: [string, SandboxHost | null][];
+/** Deleted account purged on every tool host declared with a URL and a service token (the others hold nothing); one named failure per host, never thrown. */
+export async function purgeAccountOnHosts(uid: number, username: string): Promise<string[]> {
+  let declared: [string, SandboxHost | null][];
   try {
-    declares = [...lireHotes().hotes].map(([id, spec]) => [id, hostFromSpec(id, spec)]);
+    declared = [...lireHotes().hotes].map(([id, spec]) => [id, hostFromSpec(id, spec)]);
   } catch (e) {
     return [`tool host manifest unreadable: ${e instanceof Error ? e.message : String(e)}`];
   }
-  const essais = declares.map(async ([id, hote]): Promise<string | null> => {
-    if (hote === null || !hote.token) return null;
+  const attempts = declared.map(async ([id, host]): Promise<string | null> => {
+    if (host === null || !host.token) return null;
     try {
-      await appelerHote(hote, uid, username, "POST", "/api/internal/account/purge", {
-        delaiS: 15,
-        tolererSuspension: true,
+      await callHost(host, uid, username, "POST", "/api/internal/account/purge", {
+        timeoutS: 15,
+        allowSuspended: true,
       });
       return null;
     } catch (e) {
-      const raison = e instanceof Error ? e.message : String(e);
-      return raison.startsWith(`tool host ${id}:`) ? raison : `tool host ${id}: ${raison}`;
+      const reason = e instanceof Error ? e.message : String(e);
+      return reason.startsWith(`tool host ${id}:`) ? reason : `tool host ${id}: ${reason}`;
     }
   });
-  return (await Promise.all(essais)).filter((m): m is string => m !== null);
+  return (await Promise.all(attempts)).filter((m): m is string => m !== null);
 }
 
-/** PortBac de la console : `P` d'un hôte distant mis de côté, remis ou supprimé par l'hôte, celui de cette machine aussi quand son hôte est seul à écrire le dossier des bacs ; sinon conteneur et /work du reliquat local par l'hôte de cette machine ; profil par l'hôte du compte ; seuls les hôtes touchent Docker. */
-export function piloteBac(): PortBac {
+/** Sandbox port answered by the tool hosts: `P` of a remote host set aside, restored or deleted by that host, the one of this machine too when its host alone writes the sandboxes folder; otherwise the container and /work of the local leftover by the host of this machine; the network profile by the host of the account; only hosts touch Docker. */
+export function sandboxDriver(): SandboxPort {
   return {
-    hoteDistantDuCompte: hoteDistant,
-    hoteIci: async () => (groupeDonnees() === null ? null : hoteDeCetteMachine()),
-    async mettreDeCoteSurHote(hote, uid, username, horodatage) {
-      const r = await appelerHote(hote, uid, username, "POST", "/api/internal/sandbox/set-aside", {
-        tolererSuspension: true,
-        json: { stamp: horodatage },
+    remoteHostOf: remoteHost,
+    hostHere: async () => (groupeDonnees() === null ? null : hostOfThisMachine()),
+    async setAsideOnHost(host, uid, username, stamp) {
+      const r = await callHost(host, uid, username, "POST", "/api/internal/sandbox/set-aside", {
+        allowSuspended: true,
+        json: { stamp },
       });
       return estDict(r) && r["renamed"] === true;
     },
-    async remettreSurHote(hote, uid, username, horodatage) {
-      await appelerHote(hote, uid, username, "POST", "/api/internal/sandbox/restore", {
-        tolererSuspension: true,
-        json: { stamp: horodatage },
+    async restoreOnHost(host, uid, username, stamp) {
+      await callHost(host, uid, username, "POST", "/api/internal/sandbox/restore", {
+        allowSuspended: true,
+        json: { stamp },
       });
     },
-    async supprimerMisDeCoteSurHote(hote, uid, username, horodatage) {
-      const r = await appelerHote(hote, uid, username, "POST", "/api/internal/sandbox/discard", {
-        tolererSuspension: true,
-        json: { stamp: horodatage },
+    async discardOnHost(host, uid, username, stamp) {
+      const r = await callHost(host, uid, username, "POST", "/api/internal/sandbox/discard", {
+        allowSuspended: true,
+        json: { stamp },
       });
       return estDict(r) && r["deleted"] === true;
     },
-    async retirerConteneur(uid, username) {
-      const hote = await hoteDeCetteMachine();
-      if (hote !== null)
-        await appelerHote(hote, uid, username, "POST", "/api/internal/sandboxes/destroy", {
-          tolererSuspension: true,
+    async removeContainer(uid, username) {
+      const host = await hostOfThisMachine();
+      if (host !== null)
+        await callHost(host, uid, username, "POST", "/api/internal/sandboxes/destroy", {
+          allowSuspended: true,
         });
     },
-    async purgerTravail(uid, username, _travail, horodatage) {
-      const hote = await hoteDeCetteMachine();
-      if (hote === null) throw new Error("no tool host declared");
-      await appelerHote(hote, uid, username, "POST", "/api/internal/sandbox/purge-work", {
-        tolererSuspension: true,
-        json: { stamp: horodatage },
+    async purgeWork(uid, username, _workDir, stamp) {
+      const host = await hostOfThisMachine();
+      if (host === null) throw new Error("no tool host declared");
+      await callHost(host, uid, username, "POST", "/api/internal/sandbox/purge-work", {
+        allowSuspended: true,
+        json: { stamp },
       });
     },
-    async detruireConteneur(uid, username) {
-      const hote = await hoteDuCompte(uid);
-      if (hote === null) throw new Error("no tool host declared");
-      await appelerHote(hote, uid, username, "POST", "/api/internal/sandboxes/destroy", {
-        tolererSuspension: true,
+    async destroyContainer(uid, username) {
+      const host = await hostOfAccount(uid);
+      if (host === null) throw new Error("no tool host declared");
+      await callHost(host, uid, username, "POST", "/api/internal/sandboxes/destroy", {
+        allowSuspended: true,
       });
     },
   };

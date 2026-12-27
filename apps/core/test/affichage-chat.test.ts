@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { schemaCorpsReglages, USER_SETTING_KEYS } from "@elpis/contracts";
 
-import { ADMIN_PORT_SETTINGS, ecrireReglages } from "../src/settings/document";
+import { ADMIN_PORT_SETTINGS, writeAccountSettings } from "../src/settings/document";
 import { journalMuet } from "./aides";
 
 const WRITABLE: ReadonlySet<string> = USER_SETTING_KEYS;
@@ -28,7 +28,7 @@ const CHOICES: Readonly<Record<string, readonly string[]>> = {
 async function write(uid: number, body: unknown): Promise<boolean> {
   const parsed = schemaCorpsReglages.safeParse(body);
   if (!parsed.success) return false;
-  await ecrireReglages(t.base, uid, parsed.data, "main", journalMuet);
+  await writeAccountSettings(t.base, uid, parsed.data, "main", journalMuet);
   return true;
 }
 

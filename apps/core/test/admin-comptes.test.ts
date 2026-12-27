@@ -26,8 +26,8 @@ import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { oublierOccupations } from "../src/admin/bac";
-import type { PortBac } from "../src/admin/bac";
+import { oublierOccupations } from "../src/admin/sandbox-set-aside";
+import type { SandboxPort } from "../src/sandbox";
 import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
 import { appTest, champsAuditV0, journalMuet } from "./aides";
 
@@ -92,9 +92,9 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
   const noms = new Map<number, string>();
   const appels: unknown[][] = [];
 
-  const port: PortBac = {
-    async retirerConteneur() {},
-    async purgerTravail(uid, username, travail) {
+  const port: SandboxPort = {
+    async removeContainer() {},
+    async purgeWork(uid, username, travail) {
       appels.push([
         "purger",
         uid,
@@ -104,7 +104,7 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
       rendreDroits(travail);
       rmSync(travail, { recursive: true });
     },
-    async detruireConteneur(uid, username, travail, profil) {
+    async destroyContainer(uid, username, travail, profil) {
       appels.push(["detruire", uid, username, relative(bac, travail), profil]);
       if (username === "eve") throw new Error("docker absent");
     },

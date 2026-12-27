@@ -8,12 +8,12 @@ import type { Resource, ResourceKey, ResourceLanguage } from "i18next";
 
 import { INSTANCE_LANGUAGE_CODES, REFERENCE_LANGUAGE } from "./languages";
 import { I18N_OPTIONS, NAMESPACES, PARAMETERS } from "./namespaces";
-import type { Namespace, Translate } from "./namespaces";
+import type { Translate } from "./namespaces";
 
 /** Catalogues of one language; a namespace a language in progress lacks is left out and falls back to English. */
-function readLanguage(folder: string, namespaces: readonly Namespace[]): ResourceLanguage {
+function readLanguage(folder: string): ResourceLanguage {
   const out: ResourceLanguage = {};
-  for (const ns of namespaces) {
+  for (const ns of NAMESPACES) {
     const path = join(folder, `${ns}.json`);
     if (existsSync(path)) out[ns] = JSON.parse(readFileSync(path, "utf8")) as ResourceKey;
   }
@@ -21,12 +21,9 @@ function readLanguage(folder: string, namespaces: readonly Namespace[]): Resourc
 }
 
 /** `t` fixed to each language an instance can take, over the namespaces the process writes; an unknown code gets English. Throws when a catalogue does not parse. */
-export function createServerTranslator(
-  localesDir: string,
-  namespaces: readonly Namespace[] = NAMESPACES,
-): (code: string) => Translate {
+export function createServerTranslator(localesDir: string): (code: string) => Translate {
   const resources: Resource = Object.fromEntries(
-    INSTANCE_LANGUAGE_CODES.map((code) => [code, readLanguage(join(localesDir, code), namespaces)]),
+    INSTANCE_LANGUAGE_CODES.map((code) => [code, readLanguage(join(localesDir, code))]),
   );
   const instance = i18next.createInstance().use(PARAMETERS);
   void instance.init({ ...I18N_OPTIONS, resources, lng: REFERENCE_LANGUAGE });

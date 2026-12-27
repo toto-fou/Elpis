@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/relay/apercu.ts — jeton d'URL de l'aperçu « Web » (`/api/sandbox/pv|pvs/<jeton>/…`), port de preview_token.py. */
+/** apps/core/src/relay/apercu.ts — jeton d'URL de l'aperçu « Web » (`/api/sandbox/pv/<jeton>/…`), port de preview_token.py. */
 import { createHash, createHmac } from "node:crypto";
 
 import { integerFromText } from "@elpis/common";

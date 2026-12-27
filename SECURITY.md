@@ -199,8 +199,8 @@ runs as root there. Only the startup script, with a clean environment, and a few
 steps (ownership of `/work`, process cleanup, the sweep of stale uploads, account
 purge) run as root, with system programs. Open and allowlist sandboxes are on the
 `elpis-sandbox` network (bridge `br-elpis-sb`), with traffic between containers
-disabled (Docker 26 or later; `./elpis doctor` warns otherwise); the host still reaches
-a sandbox (server preview). An allowlist profile refuses everything, then opens its
+disabled (Docker 26 or later; `./elpis doctor` warns otherwise). The host still reaches
+a sandbox. An allowlist profile refuses everything, then opens its
 IPv4 destinations and its resolvers on port 53; with no destination left, nothing else
 is reachable. An open profile can refuse cloud metadata (169.254.0.0/16 and the other
 addresses of the main providers), the local network (private, shared, link-local,

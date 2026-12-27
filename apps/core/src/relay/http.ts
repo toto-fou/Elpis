@@ -12,7 +12,6 @@ import type { SandboxHost } from "./hotes";
 import { enregistrerChoixBac, entetesRelais } from "./identite";
 import { corpsRelaye, decouperCible, entetesFlux } from "@elpis/http";
 import { percentDecode } from "@elpis/common";
-import { currentLanguage } from "../language";
 
 const MESSAGE_INJOIGNABLE =
   "The tool host is not responding. Check that it is running and that mcp.json points to it.";
@@ -109,8 +108,6 @@ export async function relayerHttp(
     ...entetesRequete(requete.raw.rawHeaders),
     ...(await entetesRelais(hote, uid)),
   };
-  // Language of the host's own preview pages; the previewed server does not receive it.
-  if (apercu) entetes["x-elpis-language"] = currentLanguage();
   if (requete.ip) entetes["x-forwarded-for"] = requete.ip;
   const brut = reponse.raw;
   const abandon = new AbortController();

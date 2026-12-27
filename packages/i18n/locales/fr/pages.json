@@ -39,13 +39,21 @@
     "no_family": "Aucune famille d'outils permise."
   },
   "preview": {
+    "reached": {
+      "title": "Adresse joignable",
+      "text": "Fermez cet onglet, puis cliquez sur Réessayer dans l'éditeur."
+    },
+    "expired": {
+      "title": "Aperçu expiré",
+      "text": "Rechargez l'aperçu depuis l'éditeur."
+    },
     "unreachable": {
       "title": "Sandbox injoignable",
-      "text": "Le conteneur n'est pas démarré, ou son profil réseau ne lui donne aucune adresse. Choisissez un profil réseau connecté dans Paramètres › Sandbox, puis relancez le serveur."
+      "text": "Elle est arrêtée, ou le serveur a coupé la connexion. Relancez le serveur depuis le terminal, puis rechargez."
     },
     "no_server": {
-      "title": "Aucun serveur sur le port {{port}}",
-      "text": "Rien ne répond à cette adresse dans la sandbox. Démarrez un serveur sur ce port (par exemple python3 -m http.server), ou vérifiez le numéro."
+      "title": "En attente du port {{port}}",
+      "text": "Aucun serveur ne répond encore sur ce port dans la sandbox. La page s'affichera dès son démarrage."
     }
   }
 }

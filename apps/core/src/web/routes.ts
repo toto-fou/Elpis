@@ -26,6 +26,7 @@ import type { Process, RequetePublique } from "./urls-publiques";
 import type { ModeApp } from "../mode";
 import { PRODUCT_VERSION } from "../version";
 import type { DefinitionRoute, Famille } from "../routes";
+import { previewOriginFor } from "../web-preview";
 import { drapeauxVoix } from "../voice/config";
 
 const SANS_CACHE = {
@@ -195,7 +196,10 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
       // CSP of the application pages, per `security.csp` (read again at each page: switches without restart).
       return rep
         .type("text/html; charset=utf-8")
-        .headers({ ...entetes, ...enteteCsp(modeCspConfigure()) })
+        .headers({
+          ...entetes,
+          ...enteteCsp(modeCspConfigure(), mode === "main" ? previewOriginFor(req) : ""),
+        })
         .send(html);
     };
   const adminRedirige = (req: FastifyRequest, rep: FastifyReply) => {

@@ -9,6 +9,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ToolhostConfig } from "./config";
 import type { Journal } from "./journal";
 import { familleDuChemin, installerPorte, sansRoute } from "./porte";
+import { installPreviewTunnel } from "./preview-tunnel";
+import type { OpenTunnel } from "./preview-tunnel";
 
 export type ModeToolhost = "toolhost";
 /** `enveloppe` : jeton de service et enveloppe d'identité (porte de l'API) ; `mcp` : portes du service MCP des familles natives. */
@@ -21,6 +23,8 @@ export interface OptionsAppToolhost {
   readonly familles: readonly Famille[];
   readonly journal?: Journal;
   readonly arretEnCours?: () => boolean;
+  /** Connection to a server of an account's sandbox; tests: a double. */
+  readonly tunnel?: OpenTunnel;
 }
 
 /** Défense en profondeur : la porte a déjà posé l'identité de l'enveloppe. */
@@ -40,7 +44,17 @@ export async function creerAppToolhost(o: OptionsAppToolhost): Promise<FastifyIn
     mode: "toolhost",
     familles: o.familles,
     gardes: { enveloppe: gardeEnveloppe, mcp: gardeMcp },
-    extensions: [(app) => installerPorte(app, { jeton: o.tc.token, decalageMaxS: o.tc.identity_max_skew_s })],
+    extensions: [
+      (app) => {
+        const gate = { jeton: o.tc.token, decalageMaxS: o.tc.identity_max_skew_s };
+        installerPorte(app, gate);
+        const closeTunnels = installPreviewTunnel(app.server, gate, o.tunnel);
+        app.addHook("preClose", (done) => {
+          closeTunnels();
+          done();
+        });
+      },
+    ],
     introuvable: sansRoute,
     ...(o.journal ? { journal: o.journal } : {}),
     ...(o.arretEnCours ? { arretEnCours: o.arretEnCours } : {}),

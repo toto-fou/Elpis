@@ -76,6 +76,9 @@ API — JSON bodies and replies, errors ``{"error": code, "message": …}``; req
   POST /v1/jobs/watch {"since_seq", "wait_s"} → NDJSON: {"tick"} at least every
                   2 s, events with seq > since_seq (jobs-events.ndjson),
                   last line {"done", "last_seq", "running", "reset"}
+  GET  /v1/ports  → {"ports": [{"port", "name"}]}: TCP servers listening in the container
+  CONNECT localhost:PORT → 200 then raw bytes, both ways: a server of the container, its
+                  loopback included; 502 no_server, 503 busy
   POST /v1/shutdown {"if_version": v}
 
 Header ``X-Elpis-Passive: 1``: a host request that does not count as sandbox
@@ -3341,6 +3344,53 @@ class _Jobs:
                 self._close_log(job)
 
 
+_DOCKER_DNS = "0B00007F"                             # 127.0.0.11, Docker's own resolver
+
+
+def _command_name(pid: str) -> str:
+    """Program and first arguments of a process, folders removed (``node vite``)."""
+    with open(f"/proc/{pid}/cmdline", "rb") as f:
+        argv = f.read(4096).decode("utf-8", "replace").split("\0")[:3]
+    return " ".join(os.path.basename(a) for a in argv if a)[:60]
+
+
+def _socket_owners(inodes: Dict[str, int]) -> Dict[int, str]:
+    """Port → command, for the listening sockets this account may look at."""
+    names: Dict[int, str] = {}
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        with contextlib.suppress(OSError):               # process gone, or of another account
+            for fd in os.listdir(f"/proc/{pid}/fd"):
+                target = os.readlink(f"/proc/{pid}/fd/{fd}")
+                port = inodes.get(target[8:-1]) if target.startswith("socket:[") else None
+                if port is not None:
+                    names.setdefault(port, _command_name(pid))
+    return names
+
+
+def listening_ports() -> list:
+    """TCP servers of the container, by port."""
+    inodes: Dict[str, int] = {}
+    for table in ("/proc/net/tcp", "/proc/net/tcp6"):
+        with contextlib.suppress(FileNotFoundError), open(table, encoding="ascii") as f:
+            for row in list(f)[1:]:
+                cols = row.split()
+                address, port = cols[1].rsplit(":", 1)
+                if cols[3] == "0A" and address != _DOCKER_DNS:
+                    inodes[cols[9]] = int(port, 16)
+    names = _socket_owners(inodes)
+    return [{"port": p, "name": names.get(p, "")} for p in sorted(set(inodes.values()))]
+
+
+def _connect_local(port: int) -> socket.socket:
+    """Connection to a server of the container, whichever loopback it listens on."""
+    for host in ("127.0.0.1", "::1"):
+        with contextlib.suppress(OSError):
+            s = socket.create_connection((host, port), timeout=3)
+            s.settimeout(None)
+            return s
+    raise Refusal(502, "no_server", f"nothing answers on port {port}")
+
+
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 600                                        # idle connection
@@ -3367,6 +3417,31 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:
         self._handle()
+
+    def do_CONNECT(self) -> None:
+        """Tunnel to a server of the container (editor web preview)."""
+        self._headers_sent, self._body_read, self.close_connection = False, True, True
+        host, _, port = self.path.rpartition(":")
+        if host != "localhost" or not (port.isascii() and port.isdigit() and 1 <= int(port) <= 65535):
+            return self._fail(Refusal(400, "bad_request", "CONNECT localhost:PORT expected"))
+        if not self.server.tunnels.acquire(blocking=False):
+            return self._fail(Refusal(503, "busy", "too many preview connections"))
+        try:
+            with _connect_local(int(port)) as upstream:
+                self.wfile.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
+                self.connection.settimeout(None)
+                self.server.agent.mark_activity()
+                back = threading.Thread(target=_pump, args=(upstream, self.connection), daemon=True)
+                back.start()
+                _pump(self.connection, upstream)
+                # The browser is gone: a server that does not notice must not keep the tunnel.
+                with contextlib.suppress(OSError):
+                    upstream.shutdown(socket.SHUT_RDWR)
+                back.join()
+        except Refusal as r:
+            self._fail(r)
+        finally:
+            self.server.tunnels.release()
 
     def _handle(self) -> None:
         self._headers_sent = False
@@ -3516,6 +3591,8 @@ class _Handler(BaseHTTPRequestHandler):
                 raise Refusal(400, "bad_request", "since_seq: positive integer")
             wait_s = max(0.0, min(float(d.get("wait_s", _JOBS_WATCH_MAX_S)), _JOBS_WATCH_MAX_S))
             self._ndjson({"tick": True}, agent.jobs.watch(since, wait_s))
+        elif key == ("GET", "/v1/ports"):
+            self._json(200, {"ports": listening_ports()})
         elif key == ("POST", "/v1/shutdown"):
             wanted = self._json_body().get("if_version")
             if wanted and wanted != VERSION:         # already replaced by another one
@@ -3676,7 +3753,8 @@ class _Handler(BaseHTTPRequestHandler):
             os.close(fd)
 
 
-_MAX_CONNECTIONS = 128                                    # simultaneous connections at most
+_MAX_TUNNELS = 96                                         # preview connections at most
+_MAX_CONNECTIONS = 128 + _MAX_TUNNELS                     # simultaneous connections at most
 
 
 def _drain_request(request: Any) -> None:
@@ -3708,10 +3786,12 @@ def _drain_request(request: Any) -> None:
 class _Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
     block_on_close = False
+    request_queue_size = 128                          # a page opens many tunnels at once
 
     def __init__(self, socket_path: str, agent: Agent) -> None:
         self.agent = agent
         self._slots = threading.BoundedSemaphore(_MAX_CONNECTIONS)
+        self.tunnels = threading.BoundedSemaphore(_MAX_TUNNELS)
         super().__init__(socket_path, _Handler)
         # Only the host reaches the socket: the protection is <P>/.elpis-agent under the private SANDBOX_DIR (privateRoot, packages/sandbox/src/container.ts).
         os.chmod(socket_path, 0o666)                   # the host does not have the container UID

@@ -2556,6 +2556,9 @@ cmd_doctor() {
     doctor_sandbox_isolation
     if _https_enabled; then
         check "Caddy active (HTTPS)" "./install.sh --with-caddy then ./elpis configure" systemctl is-active --quiet caddy
+        local preview_port; preview_port="$(launcher preview-port)"
+        check "web preview behind Caddy (:${preview_port:-8444})" "Caddyfile older than the web preview: sudo deploy/caddy/install_caddy.sh with the names given at installation; with a public domain, sudo ./elpis configure" \
+            timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/${preview_port:-8444}"
     fi
     if [ -f /etc/systemd/system/elpis-whisper.service ]; then
         check "speech recognition (:8090)" "systemctl status elpis-whisper" curl --noproxy '*' -fsS -m 3 -o /dev/null http://127.0.0.1:8090/health

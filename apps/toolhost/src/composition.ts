@@ -6,10 +6,8 @@ import {
   arreterReadinessCache,
   definirFabriqueAgent,
   invalidateSandboxUsage,
-  ipConteneurApercu,
   sandboxUsageBytes,
 } from "@elpis/sandbox";
-import type { IpConteneurApercu } from "@elpis/sandbox";
 import { configFile } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { AgentClient } from "./files";
@@ -34,7 +32,7 @@ import { createFilesFamily } from "./files/family";
 import { metriqueHote } from "./files/metrique";
 import { boucleRepriseAx } from "./import-ax";
 import type { Journal } from "./journal";
-import { creerFamilleMandataireApercu } from "./mandataire-apercu";
+import { createWebServersFamily } from "./preview-tunnel";
 import { CHEMINS_FACADE, contexteFacade, METHODES, traiterFacade } from "./mcp/facade";
 import type { ContexteFacade } from "./mcp/facade";
 import { avertirFamillesIgnorees, creerServiceNatif } from "./mcp/natives";
@@ -62,8 +60,6 @@ export interface CompositionOptions {
   readonly cycle?: CycleDeVie;
   readonly connectTimeoutMs?: number;
   readonly startedAt?: number;
-  /** Container IP for the preview; default: `ipConteneurApercu` of @elpis/sandbox (tests: a double). */
-  readonly previewContainerIp?: IpConteneurApercu;
   /** Work folder and agent of the account's container; default: `BAC_DU_COMPTE` (@elpis/sandbox). */
   readonly accountSandbox?: BacDuCompte;
   /** Database of the terminal sessions (tests); else `baseHote()`, opened at startup. */
@@ -191,10 +187,7 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
       createScreenshotFamily({ journal: o.journal }),
       creerFamilleTrames({ journal: o.journal }),
       creerFamilleApercuFichiers(o.accountSandbox ?? o.filesSandbox ?? BAC_DU_COMPTE),
-      creerFamilleMandataireApercu({
-        journal: o.journal,
-        ipConteneur: o.previewContainerIp ?? ipConteneurApercu,
-      }),
+      createWebServersFamily(),
       creerFamilleTerminal({
         terminaux: terminals,
         sessions,

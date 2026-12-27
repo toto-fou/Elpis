@@ -10,7 +10,7 @@ export const RELAY_PREFIXES = [
   "/api/desktop/frame/",
 ] as const;
 
-export const PREVIEW_PREFIXES = ["/api/sandbox/pv/", "/api/sandbox/pvs/"] as const;
+export const PREVIEW_PREFIXES = ["/api/sandbox/pv/"] as const;
 
 export const CHEMIN_JETON_APERCU = "/api/sandbox/preview-token";
 

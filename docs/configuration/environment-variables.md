@@ -92,6 +92,7 @@ as missing.
 | `APP_MODE` | — | `main` | `main` \| `admin` (missing or invalid → `main`) |
 | `APP_SERVICE` | — | `main` | Log tag (`./elpis start` sets it per service) |
 | `ADMIN_PUBLIC_URL` / `MAIN_PUBLIC_URL` | — | — | External URLs (automatic localhost rewrite) |
+| `PREVIEW_PORT` | — | `8003` | Port of the editor web preview, behind Caddy |
 | `APP_GIT_TOOL_TIMEOUT_S` | `tools.git.timeout_s` | `60` | Local Git commands |
 | `APP_*_RETENTION_DAYS` | `maintenance.*_retention_days` | 90 or 180 depending on the table | Retention (`0` = no purge); the one for `usage_events` also applies to runs (`runs`) |
 | `APP_MAINTENANCE_HOUR` | `maintenance.hour` | `6` | Hour of the daily pass |

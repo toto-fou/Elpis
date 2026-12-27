@@ -56,6 +56,7 @@ import { module as relay } from "./relay";
 import { module as accountsWork } from "./ops/tool-host-work";
 import { module as events } from "./events";
 import { module as journalFeed } from "./observability/journal-feed";
+import { module as webPreview } from "./web-preview";
 
 /** The order is the mount order of the route families and, within each boot stage, the wiring order: wire-only modules sit where their stage needs them. */
 export const CORE_MODULES: readonly CoreModule[] = [
@@ -78,6 +79,7 @@ export const CORE_MODULES: readonly CoreModule[] = [
   events,
   metricsEngine, // wire-only, "bus" stage: before the notifications
   relay,
+  webPreview,
   notifications,
   appearance,
   charts,

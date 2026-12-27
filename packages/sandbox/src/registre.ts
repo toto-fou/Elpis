@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/registre.ts — the process's sandboxes by account (`get_user_sandbox`), the current account's sandbox from the envelope (exec_bridge, routes_lifecycle) and the preview IP. */
+/** packages/sandbox/src/registre.ts — the process's sandboxes by account (`get_user_sandbox`), the current account's sandbox from the envelope (exec_bridge, routes_lifecycle). */
 import { HttpError, realpathLenient, warnThrottled } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
 import {
@@ -12,7 +12,6 @@ import {
 
 import type { AgentBac } from "./agent";
 import { loadAdminConfig, UserSandbox } from "./container";
-import { getReadinessCache } from "./disponibilite";
 import { ensureWorkSubdir } from "./work";
 import { warnClass } from "./absence";
 
@@ -163,43 +162,3 @@ export async function ensureContainerRunning(uid: number): Promise<void> {
       "Sandbox container not started. Open the terminal to start it (POST /api/sandbox/me).",
     );
 }
-
-const IP_TTL_S = 5;
-const IP_MAX = 1024;
-const ips = new Map<number, { ip: string; expire: number; conteneur: string; signal: [boolean, number] }>();
-
-/** `_forget_preview_ip` : IP mémorisée oubliée (changement de profil, redémarrage, destruction). */
-export function forgetPreviewIp(uid: number): void {
-  ips.delete(uid);
-}
-
-/** `_preview_container_ip` : IP du conteneur pour l'aperçu, gardée 5 s tant que `docker events` ne signale rien. */
-export async function previewContainerIp(uid: number, username: string): Promise<string | null> {
-  const cache = getReadinessCache();
-  const maintenant = performance.now() / 1000;
-  const deja = ips.get(uid);
-  if (deja && deja.expire > maintenant) {
-    const s = cache.stateStamp(deja.conteneur);
-    if (s !== null && s[0] === deja.signal[0] && s[1] === deja.signal[1] && s[0]) return deja.ip;
-  }
-  ips.delete(uid);
-  const sb = await bacDuCompte(uid, username);
-  const ip = await sb.containerIp();
-  const s = cache.stateStamp(sb.containerName);
-  if (ip && s !== null && s[0]) {
-    if (ips.size >= IP_MAX) {
-      for (const [k, v] of [...ips]) if (v.expire <= maintenant) ips.delete(k);
-      if (ips.size >= IP_MAX) ips.clear();
-    }
-    ips.set(uid, { ip, expire: maintenant + IP_TTL_S, conteneur: sb.containerName, signal: [s[0], s[1]] });
-  }
-  return ip;
-}
-
-/** Port de l'aperçu (B2-05) : IP du conteneur du compte, oubliée au changement de profil ou au redémarrage. */
-export interface IpConteneurApercu {
-  ip(uid: number, username: string): Promise<string | null>;
-  oublier(uid: number): void;
-}
-
-export const ipConteneurApercu: IpConteneurApercu = { ip: previewContainerIp, oublier: forgetPreviewIp };

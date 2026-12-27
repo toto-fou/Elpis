@@ -502,26 +502,6 @@ export class UserSandbox implements BacPourAgent {
     });
   }
 
-  /** IP of the container on its Docker network; `null` without a container, stopped or isolated. */
-  async containerIp(): Promise<string | null> {
-    const [rc, out] = await this.call(
-      [
-        "container",
-        "inspect",
-        this.containerName,
-        "--format",
-        "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}",
-      ],
-      10,
-    );
-    if (rc !== 0) return null;
-    return (
-      decoderRemplace(out)
-        .split(/\s+/u)
-        .find((t) => t !== "") ?? null
-    );
-  }
-
   /** Container's /work mounted on `sandboxPath` (resolved sources); in doubt (inspection, source absent or not found): true, unless `exact`. */
   private async workMountMatches(signal?: AbortSignal, exact = false): Promise<boolean> {
     const [rc, out] = await this.call(

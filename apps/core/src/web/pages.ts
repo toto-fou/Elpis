@@ -109,10 +109,12 @@ export function modeCspConfigure(): ModeCsp {
 }
 
 /** Policy header according to the mode: enforced, report only (Report-Only), or none. */
-export function enteteCsp(mode: ModeCsp): Record<string, string> {
+export function enteteCsp(mode: ModeCsp, preview = ""): Record<string, string> {
   if (mode === "off") return {};
   const nom = mode === "enforce" ? "content-security-policy" : "content-security-policy-report-only";
-  return { [nom]: POLITIQUE_CSP };
+  // The editor frames the web preview, whose origin depends on the host name asked for.
+  const framed = preview ? `; frame-src 'self' ${preview}; connect-src 'self' ${preview}` : "";
+  return { [nom]: POLITIQUE_CSP + framed };
 }
 
 interface PageEnCache {

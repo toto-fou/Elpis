@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** tools/test/lint-boundaries.test.ts — lint guards that must never switch off silently: the core import boundary and the ban on new Python-emulation imports, static or dynamic. */
+/** tools/test/lint-boundaries.test.ts — lint guards that must never switch off silently: the core import boundary, the layers and doors inside an app, and the ban on new Python-emulation imports, static or dynamic. */
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 
 import { ESLint } from "eslint";
+import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -33,6 +34,81 @@ describe("core import boundary", () => {
     const existing = workspaceNames();
     expect(named.has("sandbox")).toBe(true);
     expect([...named].filter((n) => !existing.has(n))).toEqual([]);
+  });
+});
+
+describe("layers and doors inside an app", { timeout: 120_000 }, () => {
+  // The unlisted folder holds no file on disk: its probe is linted without type information.
+  const eslint = new ESLint({
+    cwd: ROOT,
+    overrideConfig: [{ files: ["apps/*/src/unlisted/**"], ...tseslint.configs.disableTypeChecked }],
+  });
+  const ORDER = "elpis/layer-order";
+  const DOOR = "elpis/feature-door";
+  /** Each refusal of the two rules that `lines` meet in `file`, as `<rule>:<line>`. */
+  const refusals = async (file: string, lines: readonly string[]): Promise<string[]> => {
+    const [result] = await eslint.lintText(`${lines.join("\n")}\n`, { filePath: path.join(ROOT, file) });
+    return (result?.messages ?? []).flatMap((m) =>
+      m.ruleId === ORDER || m.ruleId === DOOR ? [`${m.ruleId}:${m.line}`] : [],
+    );
+  };
+
+  it("a higher layer is refused in an import, a re-export and an import(); the same layer and the lower ones pass", async () => {
+    const source = [
+      'import { a } from "../turn/etat";',
+      'import type { B } from "../loop/boucle";',
+      'export { c } from "../turn/etat";',
+      'export * from "../chat/store";',
+      'export const d = () => import("../turn/etat");',
+      'import { e } from "../accounts/routes";',
+      'import { f } from "../journal";',
+      "export const probe = [a, e, f];",
+      "export type Probe = B;",
+    ];
+    const services = [1, 2, 3, 4, 5].map((line) => `${ORDER}:${line}`);
+    expect(await refusals("apps/core/src/llm/profils.ts", source)).toEqual(services);
+    expect(await refusals("apps/core/src/routines/scheduler.ts", source)).toEqual([]);
+  });
+
+  it("a folder that has an index.ts is entered through it only, its own files excepted", async () => {
+    const source = [
+      'import { a } from "../secrets/stockage";',
+      'import { b } from "../secrets";',
+      'import { c } from "../secrets/index";',
+      'import { d } from "./ports-jobs";',
+      "export const probe = [a, b, c, d];",
+    ];
+    expect(await refusals("apps/core/src/turn/etat.ts", source)).toEqual([`${DOOR}:1`]);
+    const inside = ['import { a } from "./stockage";', "export const probe = a;"];
+    expect(await refusals("apps/core/src/secrets/scope.ts", inside)).toEqual([]);
+  });
+
+  it("a source file in a folder the map does not list is refused", async () => {
+    expect(await refusals("apps/core/src/unlisted/probe.ts", ["export const probe = 1;"])).toEqual([
+      `${ORDER}:1`,
+    ]);
+  });
+
+  it("the interface follows its own layers, in a module and in a component", async () => {
+    const module = [
+      'import { a } from "../features/chat/page/types";',
+      'import { b } from "../utils/dom";',
+      "export const probe = [a, b];",
+    ];
+    expect(await refusals("apps/frontend/src/platform/i18n.ts", module)).toEqual([`${ORDER}:1`]);
+    const component = [
+      "<!-- SPDX-License-Identifier: MIT -->",
+      '<script setup lang="ts">',
+      'import { a } from "../../app/root/root";',
+      'import { b } from "../../features/chat/page/types";',
+      'import { c } from "../../features/settings/store";',
+      "void [a, b, c];",
+      "</script>",
+      "<template><div /></template>",
+    ];
+    expect(await refusals("apps/frontend/src/components/chat/LiveNarration.vue", component)).toEqual([
+      `${ORDER}:3`,
+    ]);
   });
 });
 

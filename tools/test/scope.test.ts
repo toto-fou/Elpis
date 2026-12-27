@@ -67,6 +67,28 @@ describe("evaluate", () => {
         .ok,
     ).toBe(false);
   });
+  it("one feature across the apps and the packages counts as one component", () => {
+    const routines = [
+      "apps/core/src/routines/a.ts",
+      "apps/toolhost/src/routines/a.ts",
+      "apps/frontend/src/components/routines/A.vue",
+      "packages/routines/src/a.ts",
+    ];
+    const one = evaluate(routines, []);
+    expect(one.unexplained).toHaveLength(4);
+    expect(one.groups).toEqual(["routines"]);
+    expect(one.ok).toBe(true);
+    const three = evaluate(
+      [...routines, "apps/core/src/memory/a.ts", "apps/frontend/src/features/skills/a.ts"],
+      [],
+    );
+    expect(three.groups).toEqual(["memory", "routines", "skills"]);
+    expect(three.ok).toBe(false);
+  });
+  it("the files outside the folders of an app are never merged across the apps", () => {
+    const roots = ["apps/core/src/main.ts", "apps/frontend/vite.config.mts", "apps/toolhost/src/app.ts"];
+    expect(evaluate(roots, []).ok).toBe(false);
+  });
   it("a label makes the verdict pass", () => {
     expect(evaluate(three, ["mechanical"]).ok).toBe(true);
     expect(evaluate(three, ["cross-component"]).ok).toBe(true);

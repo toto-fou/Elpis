@@ -111,6 +111,7 @@ describe("feuille d'éditeur d'un skin", () => {
   it("modèle exporté d'un skin intégré : sélecteurs visant le skin lui-même, Ardoise comprise", async () => {
     for (const [id, nom] of [
       ["elpis", "elpis-perso"],
+      ["olivia", "olivia-perso"],
       ["alize", "alize-perso"],
       ["", "ardoise-perso"],
     ] as const) {

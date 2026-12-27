@@ -95,15 +95,15 @@ describe("skins.user_custom and skins.user_max", () => {
 
 describe("skins.default", () => {
   const defaults: [string, unknown, string][] = [
-    ["absent", undefined, "elpis"],
+    ["absent", undefined, "olivia"],
     ["elpis", "elpis", "elpis"],
     ["built-in", "kiki", "kiki"],
     ["slate (empty id)", "", ""],
-    ["unknown", "nope", "elpis"],
-    ["padded", " kiki ", "elpis"],
-    ["number", 5, "elpis"],
-    ["null", null, "elpis"],
-    ["list", ["kiki"], "elpis"],
+    ["unknown", "nope", "olivia"],
+    ["padded", " kiki ", "olivia"],
+    ["number", 5, "olivia"],
+    ["null", null, "olivia"],
+    ["list", ["kiki"], "olivia"],
     ["merged alias", "parchemin", "elpis"],
   ];
   it.each(defaults)("default %s", (_name, value, expected) => {
@@ -148,7 +148,7 @@ describe("skins.enabled", () => {
       expect([persoActif(), persoMax(), defaultSkin(), isEnabled("kiki")]).toEqual([
         true,
         10,
-        "elpis",
+        "olivia",
         false,
       ]);
     }
@@ -163,6 +163,7 @@ describe("skins.enabled", () => {
   it("a stored value other than text for an id of the file is not an unknown skin", () => {
     writeConfig({ enabled: { "unknown-skin": true, __proto__x: 1 } });
     expect(listSkins(true).map((s) => s["id"])).toEqual([
+      "olivia",
       "elpis",
       "",
       "llamacpp",
@@ -184,7 +185,7 @@ describe("skins.enabled", () => {
       resolveUserSkin(undefined),
       resolveUserSkin("parchemin"),
       resolveUserSkin(5),
-    ]).toEqual(["kiki", "elpis", "elpis", "elpis", "elpis", "elpis"]);
+    ]).toEqual(["kiki", "olivia", "olivia", "olivia", "elpis", "olivia"]);
   });
 });
 

@@ -382,6 +382,7 @@ describe("GET /api/settings document (lireReglages)", () => {
         "image_tool_enabled": true,
         "live_shell_enabled": true,
         "mascottes_actives": [
+          "olivia",
           "boite_or",
           "flamme",
           "flamme_bleue",
@@ -392,13 +393,13 @@ describe("GET /api/settings document (lireReglages)", () => {
         "mcp_servers": [],
         "memory_enabled": false,
         "shared_mcp_visible": [],
-        "skin": "elpis",
+        "skin": "olivia",
         "skin_palette": "",
         "system_prompt": "",
         "voice_input_enabled": false,
         "voice_reply_enabled": false,
         "voice_reply_tools_enabled": false,
-        "welcome_mascot": "boite_or",
+        "welcome_mascot": "olivia",
         "welcome_mascot_anime": true,
       }
     `);

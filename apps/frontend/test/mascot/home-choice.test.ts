@@ -24,7 +24,7 @@ function monter(
   reglages: MascotSettings,
   skin: { mascot?: string; label?: string } | null = null,
 ): { m: MascotSurface; settings: Ref<MascotSettings> } {
-  const settings = ref<MascotSettings>({ mascottes_catalogue: CATALOGUE, ...reglages });
+  const settings = ref<MascotSettings>({ mascottes_catalogue: CATALOGUE, mascottes_on: true, ...reglages });
   let m: MascotSurface | undefined;
   app = createApp({
     setup() {
@@ -62,6 +62,16 @@ describe("accueil d'un nouveau chat", () => {
     m.chooseHome("");
     expect(settings.value.welcome_mascot_on).toBe(false);
     expect(m.mascotId.value).toBe("");
+  });
+
+  it("the skin's mascot waits for the account's settings: one that turned it off never sees it", () => {
+    const { m, settings } = monter({ mascottes_on: undefined } as never, { mascot: "olivia" });
+    expect(m.mascotPending.value, "no logo flashes meanwhile").toBe(true);
+    expect(m.mascotId.value).toBe("");
+    settings.value = { ...settings.value, mascottes_on: true, welcome_mascot_on: false };
+    expect(m.mascotId.value).toBe("");
+    settings.value = { ...settings.value, welcome_mascot_on: undefined } as never;
+    expect(m.mascotId.value).toBe("olivia");
   });
 
   it("ne suit que les mascottes proposées par l'administrateur", () => {

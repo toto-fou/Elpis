@@ -9,6 +9,7 @@ const CSS = join(import.meta.dirname, "../../css");
 export const THEMES = [
   "ardoise",
   "elpis",
+  "olivia",
   "argile",
   "llamacpp",
   "emeraude",

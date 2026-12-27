@@ -71,12 +71,12 @@ describe("config.json keys behind GET /api/settings", () => {
 
   // welcome.scene -> [on, active mascots (first 3), default]
   const SCENES: [string, unknown, [boolean, string[], string]][] = [
-    ["absent", undefined, [true, ["boite_or", "flamme", "flamme_bleue"], "boite_or"]],
+    ["absent", undefined, [true, ["olivia", "boite_or", "flamme"], "olivia"]],
     ["switched off", { mascottes_on: false }, [false, [], ""]],
     ["on switched by text", { mascottes_on: "false" }, [false, [], ""]],
     ["on switched by 0", { mascottes_on: 0 }, [false, [], ""]],
     ["a list of active ones", { mascottes_actives: ["flamme", "nope", 5] }, [true, ["flamme"], "flamme"]],
-    ["an empty list", { mascottes_actives: [] }, [true, ["boite_or", "flamme", "flamme_bleue"], "boite_or"]],
+    ["an empty list", { mascottes_actives: [] }, [true, ["olivia", "boite_or", "flamme"], "olivia"]],
     [
       "a default that is active",
       { mascottes_actives: ["flamme", "elpis"], mascotte_defaut: "elpis" },
@@ -87,9 +87,9 @@ describe("config.json keys behind GET /api/settings", () => {
       { mascottes_actives: ["flamme"], mascotte_defaut: "elpis" },
       [true, ["flamme"], "flamme"],
     ],
-    ["an empty default", { mascotte_defaut: "" }, [true, ["boite_or", "flamme", "flamme_bleue"], ""]],
-    ["null", null, [true, ["boite_or", "flamme", "flamme_bleue"], "boite_or"]],
-    ["a list", [1], [true, ["boite_or", "flamme", "flamme_bleue"], "boite_or"]],
+    ["an empty default", { mascotte_defaut: "" }, [true, ["olivia", "boite_or", "flamme"], ""]],
+    ["null", null, [true, ["olivia", "boite_or", "flamme"], "olivia"]],
+    ["a list", [1], [true, ["olivia", "boite_or", "flamme"], "olivia"]],
   ];
   it.each(SCENES)("welcome scene %s", (_name, scene, expected) => {
     useConfig(scene === undefined ? {} : { welcome: { scene } });
@@ -134,15 +134,15 @@ describe("config.json keys behind GET /api/settings", () => {
   // stored welcome_mascot -> served welcome_mascot
   const MASCOTS: [string, string, unknown][] = [
     ["an active mascot", '{"welcome_mascot": "flamme"}', "flamme"],
-    ["an unknown mascot", '{"welcome_mascot": "nope"}', "boite_or"],
+    ["an unknown mascot", '{"welcome_mascot": "nope"}', "olivia"],
     ["empty text", '{"welcome_mascot": ""}', ""],
-    ["a number", '{"welcome_mascot": 5}', "boite_or"],
-    ["zero", '{"welcome_mascot": 0}', "boite_or"],
-    ["false", '{"welcome_mascot": false}', "boite_or"],
-    ["null", '{"welcome_mascot": null}', "boite_or"],
-    ["an empty list", '{"welcome_mascot": []}', "boite_or"],
-    ["a list", '{"welcome_mascot": ["flamme"]}', "boite_or"],
-    ["absent", "{}", "boite_or"],
+    ["a number", '{"welcome_mascot": 5}', "olivia"],
+    ["zero", '{"welcome_mascot": 0}', "olivia"],
+    ["false", '{"welcome_mascot": false}', "olivia"],
+    ["null", '{"welcome_mascot": null}', "olivia"],
+    ["an empty list", '{"welcome_mascot": []}', "olivia"],
+    ["a list", '{"welcome_mascot": ["flamme"]}', "olivia"],
+    ["absent", "{}", "olivia"],
   ];
   it.each(MASCOTS)("stored welcome mascot: %s", async (_name, settings, expected) => {
     useConfig({});

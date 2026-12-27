@@ -9,7 +9,7 @@ import { createAppearance } from "../../src/features/settings/appearance";
 import {
   withStylesheets,
   SKIN_STORAGE_KEY,
-  readStoredSkin,
+  openingSkin,
   applySkin,
   skinSettings,
 } from "../../src/features/settings/skin";
@@ -27,8 +27,24 @@ const TERMINAL: AppliedSkin = {
   stylesheets: [],
 };
 
+/** What the core writes on the page: the instance's default skin (`pageSkin`). */
+const SERVED = { id: "elpis", p: "", b: false, f: [] as string[], enforced: false };
+
+/** The page's template, with this skin on it. */
+function template(skin: object): HTMLElement {
+  let el = document.getElementById("elpis-habillages");
+  if (!el) {
+    el = document.createElement("template");
+    el.id = "elpis-habillages";
+    document.head.append(el);
+  }
+  el.dataset["skin"] = JSON.stringify(skin);
+  return el;
+}
+
 afterEach(() => {
   document.body.className = "";
+  document.getElementById("elpis-habillages")?.remove();
   for (const l of document.head.querySelectorAll("link[data-habillage]")) l.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -52,23 +68,17 @@ function charges(): void {
   }
 }
 
-/** Classes posées par le script du cœur sur un body vierge, et le HTML qu'il écrit, placé juste après le modèle (début) ou en fin de tête (fin). */
+/** Classes posées par le script du cœur sur un body vierge, et le HTML qu'il écrit, placé juste après le modèle d'une page neuve (début) ou en fin de tête de la même page (fin). */
 function rejouerScript(
   sombreSysteme = false,
   ou: "debut" | "fin" = "debut",
+  served: object = SERVED,
 ): { classes: string[]; ecrit: string[] } {
   document.body.className = "";
   const ecrit: string[] = [];
   const ajoutes: Element[] = [];
-  let modele = document.getElementById("elpis-habillages");
-  if (!modele) {
-    modele = document.createElement("template");
-    modele.id = "elpis-habillages";
-    document.head.append(modele);
-    ajoutes.push(modele);
-  }
   const ici = document.createElement("script");
-  if (ou === "debut") modele.after(ici);
+  if (ou === "debut") template(served).after(ici);
   else {
     const avant = document.createElement("meta");
     document.head.append(avant, ici);
@@ -120,17 +130,18 @@ describe("applySkin", () => {
 });
 
 describe("mémoire du navigateur", () => {
-  it("gardée à chaque pose, relue telle quelle ; réglages de départ qui en découlent", async () => {
-    expect(readStoredSkin()).toBeNull();
+  it("gardée à chaque pose, relue telle quelle à la page suivante ; réglages de départ qui en découlent", async () => {
+    expect(openingSkin()).toBeNull();
     expect(skinSettings()).toEqual({
-      skin: "elpis",
+      skin: "olivia",
       skin_palette: "",
       dark_mode: false,
       dark_mode_auto: false,
     });
     const f = "/api/skins/perso/f/skin.css?v=1";
     await applySkin({ ...TERMINAL, palette: "nuit", mode: "system", base: true, stylesheets: [f] });
-    expect(readStoredSkin()).toEqual({ id: "terminal", p: "nuit", m: "system", b: true, f: [f] });
+    rejouerScript();
+    expect(openingSkin()).toEqual({ id: "terminal", p: "nuit", m: "system", b: true, f: [f] });
     expect(skinSettings()).toEqual({
       skin: "terminal",
       skin_palette: "nuit",
@@ -139,25 +150,53 @@ describe("mémoire du navigateur", () => {
     });
   });
 
-  it("valeur illisible ou stockage refusé : aucune mémoire, rien ne casse", async () => {
-    localStorage.setItem(SKIN_STORAGE_KEY, "{pas du json");
-    expect(readStoredSkin()).toBeNull();
+  it("valeur illisible ou stockage refusé : le défaut de l'instance, rien ne casse", async () => {
     const servie = "/api/skins/x/skin.css?v=3a";
-    localStorage.setItem(
-      SKIN_STORAGE_KEY,
-      JSON.stringify({ id: "elpis", m: "rose", f: [1, "/a.css", "https://ailleurs/x.css", servie] }),
-    );
-    expect(readStoredSkin()).toEqual({ id: "elpis", p: "", m: "light", b: false, f: [servie] });
+    template({ id: "elpis", m: "rose", f: [1, "/a.css", "https://ailleurs/x.css", servie] });
+    expect(openingSkin()).toEqual({ id: "elpis", p: "", m: "light", b: false, f: [servie] });
+    template({}).dataset["skin"] = "{pas du json";
+    expect(openingSkin()).toBeNull();
+    const emerald = { ...SERVED, id: "emeraude", b: true };
+    localStorage.setItem(SKIN_STORAGE_KEY, "{pas du json");
+    rejouerScript(false, "debut", emerald);
+    expect(openingSkin()).toMatchObject({ id: "emeraude", m: "light", b: true });
     refuserStockage();
-    expect(readStoredSkin()).toBeNull();
+    rejouerScript(false, "debut", emerald);
+    expect(skinSettings()).toMatchObject({ skin: "emeraude", dark_mode: false });
     await expect(applySkin(TERMINAL)).resolves.toBeUndefined();
     expect(document.body.classList.contains("elpis-skin-terminal")).toBe(true);
   });
 });
 
 describe("script d'avant le premier rendu (apps/core/src/web/pages.ts)", () => {
-  it("rien en mémoire : Elpis clair", () => {
+  it("nothing kept: the instance's default, in light mode, with its palette and dark base", () => {
     expect(rejouerScript()).toEqual({ classes: ["elpis-skin-elpis"], ecrit: [] });
+    expect(rejouerScript(true, "debut", { ...SERVED, p: "argile" }).classes).toEqual([
+      "elpis-palette-argile",
+      "elpis-skin-elpis",
+    ]);
+    expect(rejouerScript(false, "debut", { ...SERVED, id: "emeraude", b: true }).classes).toEqual([
+      "elpis-dark-surface",
+      "elpis-skin-emeraude",
+    ]);
+    expect(rejouerScript(false, "debut", { ...SERVED, id: "" }).classes).toEqual([]);
+  });
+
+  it("enforced default: it wins over the skin kept in the browser, whose mode stays", async () => {
+    const personal = "/api/skins/perso/x/skin.css?v=1";
+    const imported = "/api/skins/brume/skin.css?v=2";
+    await applySkin({ ...TERMINAL, id: "perso:x", palette: "nuit", base: true, stylesheets: [personal] });
+    const enforced = { ...SERVED, id: "brume", f: [imported], enforced: true };
+    expect(rejouerScript(false, "debut", enforced).classes).toEqual([
+      "elpis-app-dark",
+      "elpis-dark-surface",
+      "elpis-skin-brume",
+    ]);
+    expect(rejouerScript(false, "fin").ecrit.join()).toContain(`href="${imported}"`);
+    expect(openingSkin()).toEqual({ id: "brume", p: "", m: "dark", b: false, f: [imported] });
+    expect(rejouerScript(false, "debut", { ...enforced, enforced: false }).classes).toContain(
+      "elpis-skin-perso",
+    );
   });
 
   it("relit ce que applySkin garde : mêmes classes", async () => {
@@ -204,7 +243,7 @@ describe("script d'avant le premier rendu (apps/core/src/web/pages.ts)", () => {
     expect(rejouerScript()).toEqual({ classes: ["elpis-skin-x"], ecrit: [] });
   });
 
-  it("stockage refusé : Elpis clair, sans erreur", () => {
+  it("stockage refusé : le défaut de l'instance en clair, sans erreur", () => {
     refuserStockage();
     expect(rejouerScript().classes).toEqual(["elpis-skin-elpis"]);
   });
@@ -263,6 +302,18 @@ describe("feuilles de l'habillage actif seulement (modèle de la page)", () => {
     expect(document.body.className).toBe("elpis-skin-elpis");
   });
 
+  it("tab icon of a skin: never waited for, gone with the skin", async () => {
+    const model = document.getElementById("elpis-habillages") as HTMLTemplateElement;
+    model.innerHTML += '<link rel="icon" href="static/css/skins/olivia/icon.svg" data-habillage="olivia">';
+    await applySkin({ ...TERMINAL, id: "olivia" });
+    expect(document.body.classList.contains("elpis-skin-olivia")).toBe(true);
+    expect(poses()).toEqual(["static/css/skins/olivia/icon.svg"]);
+    const back = applySkin(TERMINAL);
+    charges();
+    await back;
+    expect(poses()).not.toContain("static/css/skins/olivia/icon.svg");
+  });
+
   it("feuilles déjà posées : bascule immédiate, aucune en double", async () => {
     const a = applySkin(TERMINAL);
     charges();
@@ -312,6 +363,16 @@ describe("feuilles de l'habillage actif seulement (modèle de la page)", () => {
     expect(document.body.className).toBe("elpis-skin-elpis");
   });
 
+  it("withStylesheets: the tab icon of the skin read is not added", async () => {
+    const model = document.getElementById("elpis-habillages") as HTMLTemplateElement;
+    model.innerHTML +=
+      '<link rel="icon" href="static/css/skins/terminal/icon.svg" data-habillage="terminal">';
+    const reading = withStylesheets("terminal", () => null);
+    charges();
+    await reading;
+    expect(document.head.querySelector('link[rel="icon"][data-habillage]')).toBeNull();
+  });
+
   it("script du cœur : écrit les liens du modèle pour le skin gardé", async () => {
     const pose = applySkin(TERMINAL);
     charges();
@@ -327,7 +388,7 @@ describe("feuilles de l'habillage actif seulement (modèle de la page)", () => {
 
 describe("createAppearance : l'habillage gardé tient jusqu'aux réglages", () => {
   async function monter(memoire: object, skin: string) {
-    localStorage.setItem(SKIN_STORAGE_KEY, JSON.stringify(memoire));
+    template(memoire);
     const settings = ref({ ...skinSettings(), skin } as unknown as AppSettings);
     const ctx = {
       http: clientSurFetch(async (url: string) =>
@@ -360,6 +421,23 @@ describe("createAppearance : l'habillage gardé tient jusqu'aux réglages", () =
     expect(mutations).toEqual([]);
   });
 
+  it("a skin not listed yet lends no name or mascot of another one", async () => {
+    const { a } = await monter({ id: "emeraude", m: "light", b: true }, "emeraude");
+    expect(a.currentSkin.value).toMatchObject({ id: "emeraude" });
+    expect([a.currentSkin.value.mascot, a.brandName.value]).toEqual([undefined, "Elpis"]);
+    await a.loadAppSkins();
+    expect(a.currentSkin.value.label).toBe("Émeraude");
+  });
+
+  it("a served stylesheet refused before sign-in is asked for again with the list", async () => {
+    const url = "/api/skins/brume/skin.css?v=1";
+    const { a } = await monter({ id: "brume", m: "light", b: false, f: [url] }, "brume");
+    const first = document.head.querySelector(`link[href="${url}"]`)!;
+    first.dispatchEvent(new Event("error"));
+    await a.loadAppSkins();
+    expect(document.head.querySelector(`link[href="${url}"]`)).not.toBe(first);
+  });
+
   it("animations : le choix du compte gouverne la page et reste gardé ; les réglages d'un autre compte le remplacent", async () => {
     vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
     const { settings } = await monter({ id: "elpis", m: "light", b: false }, "elpis");
@@ -381,6 +459,7 @@ describe("createAppearance : l'habillage gardé tient jusqu'aux réglages", () =
     settings.value = { ...settings.value, skin: "elpis", dark_mode: false, dark_mode_auto: false };
     await nextTick();
     expect(document.body.className).toBe("elpis-skin-elpis");
-    expect(readStoredSkin()).toMatchObject({ id: "elpis", m: "light", b: false });
+    rejouerScript();
+    expect(openingSkin()).toMatchObject({ id: "elpis", m: "light", b: false });
   });
 });

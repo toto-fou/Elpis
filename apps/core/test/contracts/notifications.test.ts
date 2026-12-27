@@ -62,7 +62,7 @@ describe("contrats REST : notifications (core réel)", () => {
 
 describe("contrats REST : skins (core réel)", () => {
   it("skins activés, mascottes et défaut d'instance", async () => {
-    expect(await core.appeler("GET", "/api/skins", { cookie })).toMatchObject({ default: "elpis" });
+    expect(await core.appeler("GET", "/api/skins", { cookie })).toMatchObject({ default: "olivia" });
     await core.appeler("GET", "/api/skins");
   });
 

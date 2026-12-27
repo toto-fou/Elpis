@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/css/stylesheets.test.ts — feuilles écrites à la main : aucun commentaire refermé par mégarde (un chemin en « *\/ »), accolades équilibrées ; le navigateur avalerait sinon les règles suivantes. */
+/** apps/frontend/test/css/stylesheets.test.ts — hand-written sheets: no comment closed by mistake (a path with "*\/"), balanced braces; otherwise the browser would swallow the next rules. */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -14,62 +14,63 @@ const SKINS = readdirSync(join(CSS, "skins"), { withFileTypes: true })
       .filter((f) => f.endsWith(".css"))
       .map((f) => join("skins", d.name, f)),
   );
-const FEUILLES = ["style.css", "editeur.css", ...SKINS];
+const SHEETS = ["style.css", "editeur.css", ...SKINS];
 
-describe("feuilles CSS", () => {
-  it("couvre les feuilles des skins", () => {
+describe("style sheets", () => {
+  it("covers the sheets of the skins", () => {
     expect(SKINS).toContain(join("skins", "elpis", "skin.css"));
     expect(SKINS).toContain(join("skins", "ardoise", "editeur.css"));
   });
 
-  it.each(FEUILLES)("%s : commentaires fermés une seule fois, accolades équilibrées", (nom) => {
-    const sans = readSheet(join(CSS, nom)).replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(sans).not.toContain("*/");
-    expect(sans).not.toContain("/*");
-    expect(sans.split("{").length).toBe(sans.split("}").length);
+  it.each(SHEETS)("%s : comments closed once, braces balanced", (sheet) => {
+    const bare = readSheet(join(CSS, sheet)).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(bare).not.toContain("*/");
+    expect(bare).not.toContain("/*");
+    expect(bare.split("{").length).toBe(bare.split("}").length);
   });
 
-  it.each(SKINS)("%s : chaque url() mène à un fichier livré, jamais à un serveur", (nom) => {
-    const sans = readFileSync(join(CSS, nom), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    for (const m of sans.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
-      const cible = m[1] ?? "";
-      if (cible.startsWith("data:")) continue;
-      expect(cible, nom).not.toMatch(/^(?:[a-z]+:)?\/\//i);
-      expect(existsSync(join(CSS, dirname(nom), cible)), `${nom} : ${cible}`).toBe(true);
+  it.each(SKINS)("%s : every url() leads to a shipped file, never to a server", (sheet) => {
+    const bare = readFileSync(join(CSS, sheet), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of bare.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
+      const target = m[1] ?? "";
+      if (target.startsWith("data:")) continue;
+      expect(target, sheet).not.toMatch(/^(?:[a-z]+:)?\/\//i);
+      expect(existsSync(join(CSS, dirname(sheet), target.replace(/#.*/, ""))), `${sheet} : ${target}`).toBe(
+        true,
+      );
     }
   });
 
   it.each(SKINS.filter((n) => !n.endsWith("polices.css")))(
-    "%s : aucune police ici, un export doit se réimporter",
-    (nom) => {
-      expect(readFileSync(join(CSS, nom), "utf8")).not.toContain("@font-face");
+    "%s : no font here, an export must import again",
+    (sheet) => {
+      expect(readFileSync(join(CSS, sheet), "utf8")).not.toContain("@font-face");
     },
   );
 
-  it("un menu ou une fenêtre qui s'estompe en sortant ne capte plus les clics", () => {
-    const sans = readSheet(join(CSS, "style.css")).replace(/\/\*[\s\S]*?\*\//g, "");
-    const regles = [...sans.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-    for (const classe of [".popover-leave-active", ".modal-leave-active"]) {
-      const regle = regles.find(
+  it("a menu or a window fading out no longer takes clicks", () => {
+    const bare = readSheet(join(CSS, "style.css")).replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = [...bare.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    for (const name of [".popover-leave-active", ".modal-leave-active"]) {
+      const rule = rules.find(
         (m) =>
-          (m[1] ?? "").split(",").some((s) => s.trim() === classe) &&
-          /pointer-events:\s*none/.test(m[2] ?? ""),
+          (m[1] ?? "").split(",").some((s) => s.trim() === name) && /pointer-events:\s*none/.test(m[2] ?? ""),
       );
-      expect(regle, classe).toBeDefined();
+      expect(rule, name).toBeDefined();
     }
   });
 
-  it("la règle de la carte d'état SSO OpenID Connect reste sur cette carte : aucun en-tête de carte de la console n'est visé par sa position", () => {
-    const sans = readSheet(join(CSS, "style.css")).replace(/\/\*[\s\S]*?\*\//g, "");
-    const selecteurs = [...sans.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) =>
+  it("the rule of the SSO OpenID Connect status card stays on that card: no console card header is targeted by its position", () => {
+    const bare = readSheet(join(CSS, "style.css")).replace(/\/\*[\s\S]*?\*\//g, "");
+    const selectors = [...bare.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) =>
       (m[1] ?? "").split(",").map((x) => x.trim()),
     );
-    expect(selecteurs.filter((x) => /\.adm-card__head:(?:first|last|only)-child/.test(x))).toEqual([]);
-    expect(selecteurs).toContain("#ent-etat > .adm-card__head");
+    expect(selectors.filter((x) => /\.adm-card__head:(?:first|last|only)-child/.test(x))).toEqual([]);
+    expect(selectors).toContain("#ent-etat > .adm-card__head");
   });
 
-  it("le garde-fou voit un chemin qui referme un commentaire", () => {
-    const sans = "/* skins/*/skin.css reste */ a{}".replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(sans).toContain("*/");
+  it("the guard sees a path that closes a comment", () => {
+    const bare = "/* skins/*/skin.css stays */ a{}".replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(bare).toContain("*/");
   });
 });

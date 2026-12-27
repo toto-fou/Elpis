@@ -38,7 +38,7 @@ afterAll(async () => {
 
 describe("contrats REST : skins de la console (core réel)", () => {
   it("liste, création par l'éditeur, doublon, mise à jour, détail", async () => {
-    expect(await core.appeler("GET", "/api/admin/skins", { cookie })).toMatchObject({ default: "elpis" });
+    expect(await core.appeler("GET", "/api/admin/skins", { cookie })).toMatchObject({ default: "olivia" });
     await core.appeler("GET", "/api/admin/skins", { cookie: cookieLou });
     expect(await core.appeler("POST", "/api/admin/skins", { cookie, corps: SKIN })).toMatchObject({
       ok: true,
@@ -68,6 +68,11 @@ describe("contrats REST : skins de la console (core réel)", () => {
     await core.appeler("PUT", "/api/admin/skins", { cookie, corps: { enabled: ["test"] } });
     await core.appeler("PUT", "/api/admin/skins", { cookie, corps: [] });
     await core.appeler("PUT", "/api/admin/skins", { cookie, corps: { default: "elpis" } });
+    for (const enforced of [true, false])
+      expect(await core.appeler("PUT", "/api/admin/skins", { cookie, corps: { enforced } })).toMatchObject({
+        default: "elpis",
+        enforced,
+      });
     const zip = await core.app.inject({
       method: "GET",
       url: "/api/admin/skins/test/export",

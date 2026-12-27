@@ -16,6 +16,7 @@ afterEach(() => {
 });
 
 const INSTANCE = { id: "elpis", label: "Elpis", desc: "", builtin: true, sw: [] };
+const OTHER = { ...INSTANCE, id: "terminal", label: "Terminal" };
 const PERSO = {
   id: "perso:a",
   label: "Mon A",
@@ -34,7 +35,7 @@ function monter(over: Record<string, unknown>) {
   };
   const etat = reactive({
     settings: { skin: "elpis" },
-    APP_SKINS: [INSTANCE],
+    APP_SKINS: [INSTANCE, OTHER],
     currentSkin: INSTANCE,
     themeMode: "light",
     personalAvailable: false,
@@ -87,6 +88,22 @@ describe("Paramètres › Apparence › Mes habillages", () => {
     expect(fonctions.previewSkin).toHaveBeenCalledWith(expect.objectContaining({ id: "perso:a" }));
     expect(fonctions.deleteSkin).toHaveBeenCalledWith(expect.objectContaining({ id: "perso:a" }));
     expect(fonctions.openAssistant).toHaveBeenCalledWith("apparence");
+  });
+});
+
+describe("Settings › Appearance: skin enforced by the administrator", () => {
+  it("a single skin offered: its name and who set it, no list", () => {
+    const { hote } = monter({ APP_SKINS: [INSTANCE] });
+    expect(hote.querySelector("#set-skin")).toBeNull();
+    const row = hote.querySelector("[data-skin-enforced]");
+    expect(row?.textContent).toContain("Elpis");
+    expect(row?.textContent).toContain("Imposé par l'administrateur");
+  });
+
+  it("several skins offered: the list, no such line", () => {
+    const { hote } = monter({});
+    expect(hote.querySelector("#set-skin")).not.toBeNull();
+    expect(hote.querySelector("[data-skin-enforced]")).toBeNull();
   });
 });
 

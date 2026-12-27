@@ -85,6 +85,28 @@ describe("carte de connexion", () => {
   });
 });
 
+describe("colors of the sign-in card", () => {
+  const styles = (hote: HTMLElement) => ({
+    page: (hote.firstElementChild as HTMLElement).getAttribute("style") ?? "",
+    card: hote.querySelector(".bg-white")!.getAttribute("style") ?? "",
+    button: hote.querySelector('button[type="submit"]')!.getAttribute("style") ?? "",
+  });
+
+  it("without a color of the administrator, those of the skin", () => {
+    const { page, card, button } = styles(monter({ loginConfig: { bg_color: "", card_color: "" } }).hote);
+    expect(page).toContain("var(--app-bg)");
+    expect(card + button).toBe("");
+  });
+
+  it("one color chosen: the others are completed, never mixed with the skin", () => {
+    const { page, card, button } = styles(monter({ loginConfig: { btn_color: "#123456" } }).hote);
+    expect(page).toContain("#f8fafc");
+    expect(card).toContain("--surface: #ffffff");
+    expect(card, "labels and logo follow the text color").toMatch(/--text-600: #1e293b.*--text-900: #1e293b/);
+    expect(button).toContain("#123456");
+  });
+});
+
 describe("carte de connexion avant la session", () => {
   it("rien n'est peint tant que la session n'est pas connue, puis la carte paraît", async () => {
     const { domaine, hote } = monter({ sessionPending: true });

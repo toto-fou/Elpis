@@ -90,7 +90,7 @@ describe("console (process admin)", () => {
 
   it("montre le skin d'instance à l'administrateur dont le compte est sur un habillage, sans toucher son choix", async () => {
     const lu = (await appel("GET", "/api/settings", cookieAdmin)).json<{ skin: string }>();
-    expect(lu.skin).toBe("elpis");
+    expect(lu.skin).toBe("olivia");
     const refus = await appel("PUT", "/api/settings", cookieAdmin, { skin: "perso:mon-style" });
     expect(refus.statusCode).toBe(403);
     expect((await appel("PUT", "/api/settings", cookieAdmin, { dark_mode: true })).statusCode).toBe(200);

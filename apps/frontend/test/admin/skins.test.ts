@@ -24,7 +24,7 @@ const skin = (id: string, over: Record<string, unknown> = {}) => ({
   license: "",
   ...over,
 });
-const LIST = { default: "elpis", skins: [skin("elpis"), skin("plugin")] };
+const LIST = { default: "elpis", enforced: false, skins: [skin("elpis"), skin("plugin")] };
 
 function mount(route: (u: string, o?: RequestInit) => Response, confirmed = true) {
   const vus: Array<[string, string, unknown]> = [];
@@ -67,6 +67,22 @@ describe("setupAdminSkins", () => {
     const put = vus.find((v) => v[1] === "PUT")!;
     expect(JSON.parse(put[2] as string)).toEqual({ enabled: { plugin: false } });
     expect(S.skinAdmBusy.value).toBe("");
+  });
+
+  it("enforced skin: the switch follows the click, then the server; a refused write puts it back", async () => {
+    let answer = (): Response => json({ ...LIST, enforced: true });
+    const { S, vus, toasts } = mount((_u, o) => (o?.method === "PUT" ? answer() : json(LIST)));
+    await S.loadAdminSkins();
+    expect(S.skinAdm.value.enforced).toBe(false);
+    const write = S.skinEnforce(true);
+    expect(S.skinAdm.value.enforced).toBe(true);
+    await write;
+    expect(JSON.parse(vus.at(-1)![2] as string)).toEqual({ enforced: true });
+    expect(S.skinAdm.value.enforced).toBe(true);
+    answer = () => json({ detail: "Non." }, 400);
+    await S.skinEnforce(false);
+    expect(S.skinAdm.value.enforced).toBe(true);
+    expect(toasts).toEqual(["Non."]);
   });
 
   it("suppression : rien sans confirmation, ni pour un intégré", async () => {

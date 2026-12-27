@@ -17,7 +17,7 @@ const PERSO: SkinApp = {
   label: "Mon style",
   desc: "",
   builtin: false,
-  personal: true,
+  perso: true,
   darkBase: true,
   sw: ["#000", "#111", "#0af"],
   css_url: "/api/skins/perso/mon-style/skin.css?v=1",

@@ -126,7 +126,7 @@ http.createServer(async (req, res) => {
             const content = fs.readFileSync(decodeURIComponent(new URL('../../apps/core/skills/appearance/assets/apercu.html', import.meta.url).pathname), 'utf8');
             return json(res, { id: 'appearance', path: 'assets/apercu.html', content });
         }
-        if (url === '/api/admin/skins') return json(res, { default: 'elpis', skins: [...BUILTINS, PLUGIN].map((s) => ({
+        if (url === '/api/admin/skins') return json(res, { default: 'elpis', enforced: false, skins: [...BUILTINS, PLUGIN].map((s) => ({
             ...s, darkBase: !!s.darkBase, enabled: true, source: s.builtin ? 'builtin' : 'plugin', is_default: s.id === 'elpis',
             locked: s.id === '' || s.id === 'elpis', enabled_by_default: true, version: s.builtin ? '' : '1.0.0', author: '', license: '' })) });
         if (url === '/api/admin/skins/test-plugin') return json(res, { id: 'test-plugin', label: 'Plugin test',

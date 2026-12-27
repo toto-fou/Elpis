@@ -984,7 +984,8 @@
    "corps": {
     "json": {
      "skins": [],
-     "default": "elpis"
+     "default": "olivia",
+     "enforced": false
     },
     "texte": null
    },
@@ -1327,7 +1328,8 @@
        "license": ""
       }
      ],
-     "default": "elpis"
+     "default": "olivia",
+     "enforced": false
     },
     "texte": null
    },
@@ -1426,7 +1428,8 @@
        "license": ""
       }
      ],
-     "default": "elpis"
+     "default": "olivia",
+     "enforced": false
     },
     "texte": null
    },
@@ -1511,7 +1514,8 @@
        "license": ""
       }
      ],
-     "default": "elpis"
+     "default": "olivia",
+     "enforced": false
     },
     "texte": null
    },
@@ -1673,7 +1677,8 @@
        "license": ""
       }
      ],
-     "default": "elpis"
+     "default": "olivia",
+     "enforced": false
     },
     "texte": null
    },
@@ -1828,7 +1833,8 @@
        "license": ""
       }
      ],
-     "default": "elpis"
+     "default": "olivia",
+     "enforced": false
     },
     "texte": null
    },
@@ -2213,7 +2219,7 @@
      ],
      [
       "kiki-perso/skin.css",
-      "0304d3d7f16b8b889637ca2476376358de6e5bfd"
+      "b2c403501c90dfbbf400d6faacfad09eba60de58"
      ],
      [
       "kiki-perso/editeur.css",
@@ -2347,7 +2353,8 @@
        "license": ""
       }
      ],
-     "default": "brume"
+     "default": "brume",
+     "enforced": false
     },
     "texte": null
    },
@@ -2539,7 +2546,8 @@
        "license": ""
       }
      ],
-     "default": "elpis"
+     "default": "elpis",
+     "enforced": false
     },
     "texte": null
    },
@@ -2618,7 +2626,8 @@
        "license": ""
       }
      ],
-     "default": "elpis"
+     "default": "elpis",
+     "enforced": false
     },
     "texte": null
    },
@@ -2722,7 +2731,8 @@
        "license": ""
       }
      ],
-     "default": "elpis"
+     "default": "elpis",
+     "enforced": false
     },
     "texte": null
    },
@@ -2963,7 +2973,8 @@
        "license": ""
       }
      ],
-     "default": "elpis"
+     "default": "elpis",
+     "enforced": false
     },
     "texte": null
    },
@@ -3025,7 +3036,8 @@
        "license": ""
       }
      ],
-     "default": "elpis"
+     "default": "elpis",
+     "enforced": false
     },
     "texte": null
    },
@@ -3063,7 +3075,8 @@
    "corps": {
     "json": {
      "skins": [],
-     "default": "elpis"
+     "default": "elpis",
+     "enforced": false
     },
     "texte": null
    },
@@ -3100,7 +3113,8 @@
    "corps": {
     "json": {
      "skins": [],
-     "default": "elpis"
+     "default": "elpis",
+     "enforced": false
     },
     "texte": null
    },

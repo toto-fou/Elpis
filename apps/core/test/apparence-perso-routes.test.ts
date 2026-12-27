@@ -165,9 +165,9 @@ describe("habillages personnels : routes", () => {
       skin: "perso:ardoise-perso",
     });
     await core.appeler("PUT", "/api/settings", { cookie: cookieB, corps: { skin: "perso:ardoise-perso" } });
-    expect(await core.appeler("GET", "/api/settings", { cookie: cookieB })).toMatchObject({ skin: "elpis" });
+    expect(await core.appeler("GET", "/api/settings", { cookie: cookieB })).toMatchObject({ skin: "olivia" });
     await core.appeler("PUT", "/api/settings", { cookie: cookieB, corps: { skin: "perso:inconnu" } });
-    expect(await core.appeler("GET", "/api/settings", { cookie: cookieB })).toMatchObject({ skin: "elpis" });
+    expect(await core.appeler("GET", "/api/settings", { cookie: cookieB })).toMatchObject({ skin: "olivia" });
   });
 
   it("plafond : refuse au-delà de skins.user_max, mais autorise le remplacement", async () => {
@@ -260,7 +260,7 @@ describe("habillages personnels : routes", () => {
       skins: { id: string }[];
     };
     expect(liste.skins.some((s) => s.id.startsWith("perso:"))).toBe(false);
-    expect(await core.appeler("GET", "/api/settings", { cookie: cookieA })).toMatchObject({ skin: "elpis" });
+    expect(await core.appeler("GET", "/api/settings", { cookie: cookieA })).toMatchObject({ skin: "olivia" });
     reglerSkins({});
     expect(await core.appeler("GET", "/api/settings", { cookie: cookieA })).toMatchObject({
       skin: "perso:ardoise-perso",
@@ -280,7 +280,7 @@ describe("habillages personnels : routes", () => {
         })
       ).statusCode,
     ).toBe(404);
-    expect(await core.appeler("GET", "/api/settings", { cookie: cookieA })).toMatchObject({ skin: "elpis" });
+    expect(await core.appeler("GET", "/api/settings", { cookie: cookieA })).toMatchObject({ skin: "olivia" });
   });
 
   it("la suppression du compte retire son dossier d'habillages", async () => {

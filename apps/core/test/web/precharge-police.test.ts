@@ -23,7 +23,7 @@ describe.each([
   ["admin.html", "http://elpis.test/admin"],
 ])("%s servie par le core", (page, adressePage) => {
   const html = new Pages(FRONTEND, "BUILD-TEST").rendre(page, "fr");
-  const modele = /<template id="elpis-habillages">([\s\S]*?)<\/template>/u.exec(html)?.[1] ?? "";
+  const modele = /<template id="elpis-habillages"[^>]*>([\s\S]*?)<\/template>/u.exec(html)?.[1] ?? "";
   const balises = [...html.replace(modele, "").matchAll(/<link\b[^>]*>/gu)].map((m) => m[0]);
 
   it("une seule précharge, de la police woff2, en mode anonyme (celui des polices)", () => {

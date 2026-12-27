@@ -77,7 +77,7 @@
         const r = el.getBoundingClientRect();
         if (r.width < 6 || r.height < 6) continue;
         const cs = getComputedStyle(el);
-        if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.15) continue;
+        if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.15 || cs.maskImage.includes('url(')) continue;
 
         const own = toRGBA(cs.backgroundColor);
         if (own.a > 0.55 && pageL < 0.30) {

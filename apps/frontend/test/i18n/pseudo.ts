@@ -33,7 +33,7 @@ const SIGN_KINDS = {
   generation: ["temperature|top_p|top_k|min_p|max_tokens|max_tool_iterations|repeat_penalty"],
   keyboard: [String.raw`F2|Ctrl(?: Alt)? [KPS/]|Ctrl\+(?:Alt\+)?[S/]`],
   products: [
-    String.raw`Elpis|Slate|Jenkins|Wiki\.js|MCP|VS Code|opencode|OpenAPI|curl|sse|rsync|rsyslog|runsc`,
+    String.raw`Elpis|Olivia|Slate|Jenkins|Wiki\.js|MCP|VS Code|opencode|OpenAPI|curl|sse|rsync|rsyslog|runsc`,
     "JetBrains Mono|Fira Code|Cascadia Code|Consolas|Menlo|Monaco",
   ],
   processes: ["main|admin|toolhost|cli|single|INFO"],

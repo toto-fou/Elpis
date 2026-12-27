@@ -932,9 +932,16 @@ describe("skins: the personal-skin gates and the per-skin choices", () => {
         dir: null,
         enabled: {},
         default: null,
+        enforced: false,
         user_custom: true,
         user_max: 10,
       });
+  });
+
+  it("enforced: only a readable yes enforces the default skin", () => {
+    for (const value of [true, 1, "yes"]) expect(skins({ enforced: value }).file.skins.enforced).toBe(true);
+    for (const value of [undefined, null, false, 0, "", "maybe", [], {}])
+      expect(skins({ enforced: value }).file.skins.enforced).toBe(false);
   });
 
   it("user_custom fails closed: only an absent key is on by default", () => {

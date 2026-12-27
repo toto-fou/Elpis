@@ -85,6 +85,14 @@ describe("evaluate", () => {
     expect(three.groups).toEqual(["memory", "routines", "skills"]);
     expect(three.ok).toBe(false);
   });
+  it("`common` names no feature: the package and the interface folder stay apart", () => {
+    const paths = [
+      "packages/common/src/a.ts",
+      "apps/frontend/src/components/common/A.vue",
+      "apps/core/src/routines/a.ts",
+    ];
+    expect(evaluate(paths, []).ok).toBe(false);
+  });
   it("the files outside the folders of an app are never merged across the apps", () => {
     const roots = ["apps/core/src/main.ts", "apps/frontend/vite.config.mts", "apps/toolhost/src/app.ts"];
     expect(evaluate(roots, []).ok).toBe(false);

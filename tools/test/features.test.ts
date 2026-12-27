@@ -1,42 +1,36 @@
 // SPDX-License-Identifier: MIT
-/** tools/test/features.test.ts — the map of the apps (tools/features.mts): it lists what the sources hold and nothing else, a path finds its member, an import its refusals, and ARCHITECTURE.md repeats it. */
+/** tools/test/features.test.ts — the map of the apps (tools/features.mts): it lists what the sources hold and nothing else, a path finds its member, an import its refusal, and ARCHITECTURE.md repeats it. */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { APPS, placeOf, refusals } from "../features.mts";
+import { APPS, placeOf, refusedBy } from "../features.mts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const APP_NAMES = Object.keys(APPS);
-
-/** Folders and files of the members of `app` on disk: the entries of its source, those of a container in its place. */
-function onDisk(app: string): { folders: string[]; files: string[] } {
-  const { src, containers = [] } = APPS[app]!;
-  const list = (dir: string) => readdirSync(path.join(ROOT, dir), { withFileTypes: true });
-  const entries = list(src).flatMap((e) => (containers.includes(e.name) ? list(`${src}/${e.name}`) : [e]));
-  const names = (folder: boolean) => entries.filter((e) => e.isDirectory() === folder).map((e) => e.name);
-  return { folders: [...new Set(names(true))].sort(), files: names(false).sort() };
-}
+const stem = (name: string): string => name.replace(/\.[a-z]+$/, "");
 
 describe("map of the apps", () => {
   it.each(APP_NAMES)(
     "%s: the map lists the folders and the root files of the source, nothing else",
     (app) => {
-      const { layers } = APPS[app]!;
-      expect({
-        folders: layers.flatMap((l) => l.folders ?? []).sort(),
-        files: layers.flatMap((l) => l.files ?? []).sort(),
-      }).toEqual(onDisk(app));
+      const { src, containers = [], layers } = APPS[app]!;
+      const list = (dir: string) => readdirSync(path.join(ROOT, dir), { withFileTypes: true });
+      const entries = list(src).flatMap((e) =>
+        containers.includes(e.name) ? list(`${src}/${e.name}`) : [e],
+      );
+      expect(layers.flatMap((l) => l.members).sort()).toEqual(
+        [...new Set(entries.map((e) => e.name))].sort(),
+      );
+      // In the map, a dot tells a root file from a folder.
+      expect(entries.filter((e) => e.isDirectory() === e.name.includes(".")).map((e) => e.name)).toEqual([]);
     },
   );
 
-  it.each(APP_NAMES)("%s: a name is listed once, folder or file", (app) => {
-    const names = APPS[app]!.layers.flatMap((l) => [
-      ...(l.folders ?? []),
-      ...(l.files ?? []).map((f) => f.replace(/\.[a-z]+$/, "")),
-    ]);
-    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+  it.each(APP_NAMES)("%s: no folder and root file share a name", (app) => {
+    const names = APPS[app]!.layers.flatMap((l) => l.members.map(stem));
+    expect(names.filter((n, k) => names.indexOf(n) !== k)).toEqual([]);
   });
 });
 
@@ -46,6 +40,8 @@ describe("placeOf", () => {
     ["apps/core/src/secrets", "core", "secrets", "services", "apps/core/src/secrets"],
     ["apps/core/src/journal.ts", "core", "journal", "platform", null],
     ["apps/core/src/journal", "core", "journal", "platform", null],
+    ["apps/core/src/main.js", "core", "main", "assembly", null],
+    ["apps/core/src", "core", "index", "assembly", null],
     ["apps/toolhost/src/mcp/fs/code/index.ts", "toolhost", "mcp", "engine", "apps/toolhost/src/mcp"],
     [
       "apps/frontend/src/features/chat/page/types.ts",
@@ -83,9 +79,10 @@ describe("placeOf", () => {
   );
 });
 
-describe("refusals", () => {
+describe("refusedBy", () => {
   const door = (folder: string): boolean => folder === "apps/core/src/secrets";
-  const kinds = (from: string, target: string): string[] => refusals(from, target, door).map((r) => r.kind);
+  const kinds = (from: string, target: string): string[] =>
+    (["direction", "door"] as const).filter((kind) => refusedBy(kind, placeOf(from)!, target, door) !== null);
 
   it("a higher layer is refused, the same layer and the lower ones are not", () => {
     expect(kinds("apps/core/src/llm/a.ts", "apps/core/src/turn/etat")).toEqual(["direction"]);
@@ -93,6 +90,12 @@ describe("refusals", () => {
     expect(kinds("apps/core/src/turn/a.ts", "apps/core/src/loop/boucle")).toEqual([]);
     expect(kinds("apps/core/src/journal.ts", "apps/core/src/main")).toEqual(["direction"]);
     expect(kinds("apps/frontend/src/utils/a.ts", "apps/frontend/src/features/chat/a")).toEqual(["direction"]);
+  });
+
+  it("the source folder itself is its index", () => {
+    expect(kinds("apps/core/src/journal.ts", "apps/core/src")).toEqual(["direction"]);
+    expect(kinds("apps/core/src/llm/a.ts", "apps/core/src")).toEqual(["direction"]);
+    expect(kinds("apps/core/src/main.ts", "apps/core/src")).toEqual([]);
   });
 
   it("a member with a door is entered through its index only", () => {
@@ -124,7 +127,7 @@ describe("ARCHITECTURE.md", () => {
     const rows = new Map<string, string[]>();
     for (const [i, app] of APP_NAMES.entries())
       for (const layer of APPS[app]!.layers)
-        for (const folder of layer.folders ?? []) {
+        for (const folder of layer.members.filter((m) => !m.includes("."))) {
           const row = rows.get(folder) ?? APP_NAMES.map(() => "");
           row[i] = layer.name;
           rows.set(folder, row);

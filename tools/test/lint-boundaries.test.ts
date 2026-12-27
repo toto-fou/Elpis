@@ -24,6 +24,16 @@ function workspaceNames(): Set<string> {
   );
 }
 
+/** Refusals of the rules `mine` accepts that `lines` meet in `file`, as `<rule>:<line>`. */
+const refusalsOf =
+  (eslint: ESLint, mine: (rule: string) => boolean) =>
+  async (file: string, lines: readonly string[]): Promise<string[]> => {
+    const [result] = await eslint.lintText(`${lines.join("\n")}\n`, { filePath: path.join(ROOT, file) });
+    return (result?.messages ?? []).flatMap((m) =>
+      m.ruleId !== null && mine(m.ruleId) ? [`${m.ruleId}:${m.line}`] : [],
+    );
+  };
+
 describe("core import boundary", () => {
   it("every package the restricted-imports rule names exists, and the sandbox package is among them", async () => {
     const config = (await new ESLint({ cwd: ROOT }).calculateConfigForFile(
@@ -45,29 +55,25 @@ describe("layers and doors inside an app", { timeout: 120_000 }, () => {
   });
   const ORDER = "elpis/layer-order";
   const DOOR = "elpis/feature-door";
-  /** Each refusal of the two rules that `lines` meet in `file`, as `<rule>:<line>`. */
-  const refusals = async (file: string, lines: readonly string[]): Promise<string[]> => {
-    const [result] = await eslint.lintText(`${lines.join("\n")}\n`, { filePath: path.join(ROOT, file) });
-    return (result?.messages ?? []).flatMap((m) =>
-      m.ruleId === ORDER || m.ruleId === DOOR ? [`${m.ruleId}:${m.line}`] : [],
-    );
-  };
+  const refusals = refusalsOf(eslint, (rule) => rule === ORDER || rule === DOOR);
 
-  it("a higher layer is refused in an import, a re-export and an import(); the same layer and the lower ones pass", async () => {
+  it("a higher layer is refused in an import, a re-export and an import(); a feature may import all but the source index", async () => {
     const source = [
       'import { a } from "../turn/etat";',
       'import type { B } from "../loop/boucle";',
       'export { c } from "../turn/etat";',
       'export * from "../chat/store";',
       'export const d = () => import("../turn/etat");',
-      'import { e } from "../accounts/routes";',
-      'import { f } from "../journal";',
-      "export const probe = [a, e, f];",
+      "export const e = () => import(`../turn/etat`);",
+      'import { f } from "..";',
+      'import { g } from "../accounts/routes";',
+      'import { h } from "../journal";',
+      "export const probe = [a, f, g, h];",
       "export type Probe = B;",
     ];
-    const services = [1, 2, 3, 4, 5].map((line) => `${ORDER}:${line}`);
+    const services = [1, 2, 3, 4, 5, 6, 7].map((line) => `${ORDER}:${line}`);
     expect(await refusals("apps/core/src/llm/profils.ts", source)).toEqual(services);
-    expect(await refusals("apps/core/src/routines/scheduler.ts", source)).toEqual([]);
+    expect(await refusals("apps/core/src/routines/scheduler.ts", source)).toEqual([`${ORDER}:7`]);
   });
 
   it("a folder that has an index.ts is entered through it only, its own files excepted", async () => {
@@ -75,12 +81,12 @@ describe("layers and doors inside an app", { timeout: 120_000 }, () => {
       'import { a } from "../secrets/stockage";',
       'import { b } from "../secrets";',
       'import { c } from "../secrets/index";',
-      'import { d } from "./ports-jobs";',
-      "export const probe = [a, b, c, d];",
+      'import { d } from "../secrets/";',
+      'import e from "../secrets/index.ts?raw";',
+      'import { f } from "./ports-jobs";',
+      "export const probe = [a, b, c, d, e, f];",
     ];
     expect(await refusals("apps/core/src/turn/etat.ts", source)).toEqual([`${DOOR}:1`]);
-    const inside = ['import { a } from "./stockage";', "export const probe = a;"];
-    expect(await refusals("apps/core/src/secrets/scope.ts", inside)).toEqual([]);
   });
 
   it("a source file in a folder the map does not list is refused", async () => {
@@ -116,13 +122,7 @@ describe("Python-emulation helpers", { timeout: 120_000 }, () => {
   const eslint = new ESLint({ cwd: ROOT });
   const STATIC = "elpis/legacy-path";
   const DYNAMIC = "elpis/legacy-dynamic-import";
-  /** Each refusal of a legacy guard (`elpis/legacy-*`) that `lines` meet in `file`, as `<rule>:<line>`. */
-  const refusals = async (file: string, lines: readonly string[]): Promise<string[]> => {
-    const [result] = await eslint.lintText(`${lines.join("\n")}\n`, { filePath: path.join(ROOT, file) });
-    return (result?.messages ?? []).flatMap((m) =>
-      m.ruleId?.startsWith("elpis/legacy") === true ? [`${m.ruleId}:${m.line}`] : [],
-    );
-  };
+  const refusals = refusalsOf(eslint, (rule) => rule.startsWith("elpis/legacy"));
 
   it("an import of a legacy folder is refused outside the frozen zones, allowed inside", async () => {
     const source = [

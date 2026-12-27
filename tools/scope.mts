@@ -4,6 +4,8 @@
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 
+import { APPS } from "./features.mts";
+
 /** Unexplained components allowed without a label. */
 const THRESHOLD = 2;
 /** Paths that belong to no component (generated, tracking, documentation, tests, tooling, CI and root files). */
@@ -54,9 +56,9 @@ export function componentOf(path: string): string | null {
 }
 
 const owner = (component: string): string => component.split(":")[0]!;
-/** Features of one app count as one component for the verdict. */
-const GROUPED = new Set(["core", "toolhost", "web"]);
-const grouped = (c: string): string => (GROUPED.has(owner(c)) ? owner(c) : c);
+/** The verdict counts in two ways and keeps the smaller count: the features of one app as one (`core:*` → `core`), or one feature across the apps and the packages as one (`core:chat`, `web:chat` → `chat`; `infra` and `common` name no feature). */
+const perApp = (c: string): string => (Object.hasOwn(APPS, owner(c)) ? owner(c) : c);
+const perFeature = (c: string): string => (/:(infra|common)$/.test(c) ? c : c.slice(c.indexOf(":") + 1));
 
 export type Context = {
   /** Packages by owner name (`db`, `core`, `web`...) and the owners they depend on. */
@@ -65,7 +67,7 @@ export type Context = {
   exportsChanged?: (path: string) => boolean;
 };
 
-/** Touched components and verdict: a component is explained by its own public entry change or by depending on a changed one; up to two unexplained components are fine; the features of one app (`core:*`, `toolhost:*`, `web:*`) count as one. */
+/** Touched components and verdict: a component is explained by its own public entry change or by depending on a changed one; up to two unexplained components are fine. */
 export function evaluate(paths: readonly string[], labels: readonly string[], ctx: Context = {}) {
   const touched = new Set(paths.map(componentOf).filter((c): c is string => c !== null));
   // A bare app component (top-level tests) is absorbed by the folders of the same app.
@@ -94,15 +96,11 @@ export function evaluate(paths: readonly string[], labels: readonly string[], ct
     return ctx.dependencies?.[owner(c)]?.includes(owner(from)) ?? false;
   };
   const unexplained = components.filter((c) => ![...changed].some((from) => explains(from, c)));
-  const groups = new Set(unexplained.map(grouped));
+  const groups = [perApp, perFeature]
+    .map((view) => [...new Set(unexplained.map(view))].sort())
+    .reduce((a, b) => (b.length < a.length ? b : a));
   const labelled = labels.some((l) => l === "mechanical" || l === "cross-component");
-  return {
-    components,
-    unexplained,
-    labelled,
-    groups: [...groups].sort(),
-    ok: groups.size <= THRESHOLD || labelled,
-  };
+  return { components, unexplained, labelled, groups, ok: groups.length <= THRESHOLD || labelled };
 }
 
 const git = (...args: string[]): string =>

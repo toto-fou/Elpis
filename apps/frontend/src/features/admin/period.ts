@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/admin/period.ts — period shared by the Monitoring pages (24 h, 7 d, 30 d), remembered: choosing it on one page holds for the others. */
+import { readLocal, writeLocal } from "../../platform/browser-storage";
 import type { TextKey } from "../../platform/i18n";
-import { log } from "../../platform/log";
 
 const STORAGE_KEY = "elpis_dashboard_scope_hours";
 export const PERIODS: readonly { hours: number; label: TextKey }[] = Object.freeze([
@@ -20,21 +20,11 @@ export function validPeriod(h: unknown): number {
 let current: number | null = null;
 
 export function readPeriod(): number {
-  if (current === null) {
-    try {
-      current = validPeriod(localStorage.getItem(STORAGE_KEY));
-    } catch {
-      current = 24;
-    }
-  }
+  current ??= validPeriod(readLocal(STORAGE_KEY));
   return current;
 }
 
 export function writePeriod(h: number): void {
   current = validPeriod(h);
-  try {
-    localStorage.setItem(STORAGE_KEY, String(current));
-  } catch (err) {
-    log.debug("[admin-periode] period not stored", err);
-  }
+  writeLocal(STORAGE_KEY, String(current));
 }

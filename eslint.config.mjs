@@ -9,7 +9,7 @@ import { builtinRules } from "eslint/use-at-your-own-risk";
 import tseslint from "typescript-eslint";
 import pluginVue from "eslint-plugin-vue";
 
-import { APPS, placeOf, refusals } from "./tools/features.mts";
+import { APPS, placeOf, refusedBy } from "./tools/features.mts";
 
 /** Invariant 3: only apps/core/src/context/tokens.ts counts tokens (/tokenize and /apply-template requests); the chars/token ratio is defined in @elpis/config alone. */
 const TOKEN_COUNTER = "apps/core/src/context/tokens.ts";
@@ -262,7 +262,7 @@ const boundaryRule = (kind) => ({
     messages: {
       direction:
         "{{from}} ({{fromLayer}}) must not import {{to}} ({{toLayer}}): a layer imports itself and the layers below it (tools/features.mts).",
-      door: "{{to}} has a door: import its index.ts, not a file inside it.",
+      door: "{{from}} ({{fromLayer}}) must import {{to}} ({{toLayer}}) through its index.ts, not a file inside it.",
       undeclared: "{{member}} is not in the map of {{app}}: add it to its layer in tools/features.mts.",
     },
     schema: [],
@@ -279,13 +279,16 @@ const boundaryRule = (kind) => ({
         ? { Program: (node) => context.report({ node, messageId: "undeclared", data: place }) }
         : {};
     const check = ({ source }) => {
-      if (typeof source?.value !== "string" || !source.value.startsWith(".")) return;
-      const target = path.posix.join(path.posix.dirname(file), source.value);
-      for (const { from, to } of refusals(file, target, hasDoor).filter((r) => r.kind === kind))
+      const literal = source?.type === "TemplateLiteral" && source.expressions.length === 0;
+      const spec = literal ? source.quasis[0].value.cooked : source?.value;
+      if (typeof spec !== "string" || !spec.startsWith(".")) return;
+      const target = path.posix.join(path.posix.dirname(file), spec.replace(/\?.*$/, "")).replace(/\/$/, "");
+      const to = refusedBy(kind, place, target, hasDoor);
+      if (to !== null)
         context.report({
           node: source,
           messageId: kind,
-          data: { from: from.member, fromLayer: from.layerName, to: to.member, toLayer: to.layerName },
+          data: { from: place.member, fromLayer: place.layerName, to: to.member, toLayer: to.layerName },
         });
     };
     return {

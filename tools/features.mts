@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** tools/features.mts — map of the three apps: their layers from bottom to top and the members of each (first-level folders and root files of `src`); read by the lint boundary rules, the scope check and the check of ARCHITECTURE.md. */
+/** tools/features.mts — map of the three apps: their layers from bottom to top and the members of each (first-level folders and root files of `src`); read by the lint boundary rules, the scope check and the test of ARCHITECTURE.md. */
 
 export type Layer = {
   name: string;
-  /** First-level folders of `src`, or of one of its containers. */
-  folders?: readonly string[];
-  /** Files directly in `src`, or directly in one of its containers. */
-  files?: readonly string[];
+  /** First-level folders (`turn`) and root files (`base.ts`) of `src`, or of one of its containers. */
+  members: readonly string[];
 };
 export type App = {
   /** Source folder, from the repository root. */
@@ -23,8 +21,10 @@ export const APPS: Readonly<Record<string, App>> = {
     layers: [
       {
         name: "platform",
-        folders: ["audit-log", "events", "web"],
-        files: [
+        members: [
+          "audit-log",
+          "events",
+          "web",
           "app.ts",
           "base.ts",
           "core-module.ts",
@@ -40,12 +40,12 @@ export const APPS: Readonly<Record<string, App>> = {
       },
       {
         name: "services",
-        folders: ["accounts", "git", "identity", "llm", "notifications", "observability", "relay", "secrets"],
+        members: ["accounts", "git", "identity", "llm", "notifications", "observability", "relay", "secrets"],
       },
-      { name: "engine", folders: ["chat", "context", "loop", "prompts", "tools", "turn"] },
+      { name: "engine", members: ["chat", "context", "loop", "prompts", "tools", "turn"] },
       {
         name: "features",
-        folders: [
+        members: [
           "appearance",
           "charts",
           "desktop",
@@ -58,13 +58,13 @@ export const APPS: Readonly<Record<string, App>> = {
           "skills",
           "voice",
           "web-preview",
+          "bureau.ts",
         ],
-        files: ["bureau.ts"],
       },
-      { name: "console", folders: ["admin", "cli", "ops"] },
+      { name: "console", members: ["admin", "cli", "ops"] },
       {
         name: "assembly",
-        files: [
+        members: [
           "chat-engine.ts",
           "composition.ts",
           "exploitation.ts",
@@ -81,7 +81,7 @@ export const APPS: Readonly<Record<string, App>> = {
     layers: [
       {
         name: "platform",
-        files: [
+        members: [
           "app.ts",
           "base-hote.ts",
           "base.ts",
@@ -100,12 +100,14 @@ export const APPS: Readonly<Record<string, App>> = {
           "utf8-json.ts",
         ],
       },
-      { name: "services", folders: ["files", "sandbox"], files: ["reponse-agent.ts"] },
-      { name: "engine", folders: ["mcp"] },
+      { name: "services", members: ["files", "sandbox", "reponse-agent.ts"] },
+      { name: "engine", members: ["mcp"] },
       {
         name: "features",
-        folders: ["git", "office", "terminal"],
-        files: [
+        members: [
+          "git",
+          "office",
+          "terminal",
           "apercu-fichiers.ts",
           "apercu-reecriture.ts",
           "captures.ts",
@@ -116,7 +118,7 @@ export const APPS: Readonly<Record<string, App>> = {
       },
       {
         name: "assembly",
-        files: ["composition.ts", "index.ts", "lanceur.ts", "main.ts", "self-check.ts", "stdio.ts"],
+        members: ["composition.ts", "index.ts", "lanceur.ts", "main.ts", "self-check.ts", "stdio.ts"],
       },
     ],
   },
@@ -124,11 +126,11 @@ export const APPS: Readonly<Record<string, App>> = {
     src: "apps/frontend/src",
     containers: ["components", "features"],
     layers: [
-      { name: "platform", folders: ["platform", "styles", "types", "utils"] },
-      { name: "shared", folders: ["auth", "common"] },
+      { name: "platform", members: ["platform", "styles", "types", "utils"] },
+      { name: "shared", members: ["auth", "common"] },
       {
         name: "features",
-        folders: [
+        members: [
           "admin",
           "agents",
           "chat",
@@ -147,7 +149,7 @@ export const APPS: Readonly<Record<string, App>> = {
           "voice",
         ],
       },
-      { name: "shell", folders: ["app", "entries", "root"], files: ["A11yAnnouncer.vue"] },
+      { name: "shell", members: ["app", "entries", "root", "A11yAnnouncer.vue"] },
     ],
   },
 };
@@ -165,34 +167,39 @@ export type Place = {
 
 const stem = (name: string): string => name.replace(/\.[a-z]+$/, "");
 
-/** Place of a repository path (a file, or an import target with or without its extension); `null` outside the source of every app. */
+/** Place of a repository path (a file, or an import target with or without its extension; `src` itself is its `index`); `null` outside the source of every app. */
 export function placeOf(path: string): Place | null {
   for (const [app, { src, containers = [], layers }] of Object.entries(APPS)) {
-    if (!path.startsWith(`${src}/`)) continue;
-    const parts = path.slice(src.length + 1).split("/");
+    if (path !== src && !path.startsWith(`${src}/`)) continue;
+    const parts = path === src ? ["index"] : path.slice(src.length + 1).split("/");
     const container = parts.length > 1 && containers.includes(parts[0]!) ? `/${parts.shift()!}` : "";
     const name = parts[0]!;
-    for (const [layer, l] of layers.entries()) {
-      if (l.folders?.includes(name))
-        return { app, member: name, layer, layerName: l.name, folder: `${src}${container}/${name}` };
-      const file = parts.length === 1 ? l.files?.find((f) => f === name || stem(f) === name) : undefined;
-      if (file !== undefined) return { app, member: stem(file), layer, layerName: l.name, folder: null };
+    for (const [layer, { name: layerName, members }] of layers.entries()) {
+      const found = members.find((m) => m === name || (parts.length === 1 && stem(m) === stem(name)));
+      if (found === undefined) continue;
+      const folder = found.includes(".") ? null : `${src}${container}/${name}`;
+      return { app, member: stem(found), layer, layerName, folder };
     }
     return { app, member: name, layer: -1, layerName: "", folder: null };
   }
   return null;
 }
 
-export type Refusal = { kind: "direction" | "door"; from: Place; to: Place };
-
-/** Why the file `from` may not import `target` (repository paths): `direction` when the target sits in a higher layer, `door` when it is a file inside another member that has an `index.ts` (`hasDoor`). */
-export function refusals(from: string, target: string, hasDoor: (folder: string) => boolean): Refusal[] {
-  const [a, b] = [placeOf(from), placeOf(target)];
-  if (a === null || b === null || a.app !== b.app || a.layer < 0 || b.layer < 0 || a.member === b.member)
-    return [];
-  const out: Refusal[] = [];
-  if (b.layer > a.layer) out.push({ kind: "direction", from: a, to: b });
-  const inside = b.folder !== null && !/^(\/index(\.[a-z]+)?)?$/.test(target.slice(b.folder.length));
-  if (inside && hasDoor(b.folder!)) out.push({ kind: "door", from: a, to: b });
-  return out;
+/** Member that a file of `from` may not import as `target` (repository path), else `null`: `direction` when it sits in a higher layer, `door` when `target` is a file inside a member that has an `index.ts` (`hasDoor`). */
+export function refusedBy(
+  kind: "direction" | "door",
+  from: Place,
+  target: string,
+  hasDoor: (folder: string) => boolean,
+): Place | null {
+  const to = placeOf(target);
+  if (to === null || to.app !== from.app || to.layer < 0 || to.member === from.member) return null;
+  const { folder } = to;
+  const refused =
+    kind === "direction"
+      ? to.layer > from.layer
+      : folder !== null &&
+        ![folder, `${folder}/index`, `${folder}/index.ts`].includes(target) &&
+        hasDoor(folder);
+  return refused ? to : null;
 }

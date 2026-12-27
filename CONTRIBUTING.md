@@ -72,8 +72,9 @@ the commands above on Node 24.
   package `exports`, contract schemas) touches only that component: code,
   tests. Touching more than two other components
   (counted per app or per feature, whichever is smaller; tests, tools, CI, docs
-  and root files count as none) needs a changed public entry point or the label `mechanical`
-  or `cross-component`; `tools/scope.mts` checks it and blocks the merge. See [AGENTS.md](AGENTS.md).
+  and root files count as none) needs a changed public entry point or the
+  label `mechanical` or `cross-component`; `tools/scope.mts` checks it and
+  blocks the merge. See [AGENTS.md](AGENTS.md).
 - No new dependency under a strong copyleft license (GPL/AGPL) in the
   core.
   Every shipped dependency is listed in `THIRD_PARTY_NOTICES.md`.

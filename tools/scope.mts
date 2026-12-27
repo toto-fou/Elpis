@@ -56,9 +56,9 @@ export function componentOf(path: string): string | null {
 }
 
 const owner = (component: string): string => component.split(":")[0]!;
-/** The verdict counts in two ways and keeps the smaller count: the features of one app as one (`core:*` → `core`), or one feature across the apps and the packages as one (`core:chat`, `web:chat` → `chat`). */
+/** The verdict counts in two ways and keeps the smaller count: the features of one app as one (`core:*` → `core`), or one feature across the apps and the packages as one (`core:chat`, `web:chat` → `chat`; `infra` and `common` name no feature). */
 const perApp = (c: string): string => (Object.hasOwn(APPS, owner(c)) ? owner(c) : c);
-const perFeature = (c: string): string => (c.endsWith(":infra") ? c : c.slice(c.indexOf(":") + 1));
+const perFeature = (c: string): string => (/:(infra|common)$/.test(c) ? c : c.slice(c.indexOf(":") + 1));
 
 export type Context = {
   /** Packages by owner name (`db`, `core`, `web`...) and the owners they depend on. */
@@ -67,7 +67,7 @@ export type Context = {
   exportsChanged?: (path: string) => boolean;
 };
 
-/** Touched components and verdict: a component is explained by its own public entry change or by depending on a changed one; up to two unexplained components are fine, counted per app or per feature, whichever is smaller. */
+/** Touched components and verdict: a component is explained by its own public entry change or by depending on a changed one; up to two unexplained components are fine. */
 export function evaluate(paths: readonly string[], labels: readonly string[], ctx: Context = {}) {
   const touched = new Set(paths.map(componentOf).filter((c): c is string => c !== null));
   // A bare app component (top-level tests) is absorbed by the folders of the same app.

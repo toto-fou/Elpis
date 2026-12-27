@@ -644,7 +644,6 @@ body.elpis-skin-terminal .elpis-welcome h2 {
     line-height: 1.5;
     letter-spacing: 0;
 }
-body.elpis-skin-terminal .elpis-welcome p { color: var(--text-500); font-size: 0.875rem; font-weight: 400; }
 
 /* ── Translucent backgrounds in dark ────────────────────────────────────── */
 body.elpis-skin-terminal.elpis-app-dark .bg-white\/60 { background-color: color-mix(in srgb, var(--surface) 60%, transparent); }

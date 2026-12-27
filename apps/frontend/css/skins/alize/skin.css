@@ -525,7 +525,6 @@ body.elpis-skin-alize .elpis-welcome h2 {
     line-height: 1.25;
     letter-spacing: -0.015em;
 }
-body.elpis-skin-alize .elpis-welcome p { font-size: 1rem; font-weight: 400; }
 
 /* ── Translucent backgrounds in dark: the shade of the sheet, not the grey of the base ── */
 body.elpis-skin-alize.elpis-app-dark .bg-white\/60 { background-color: color-mix(in srgb, var(--surface) 60%, transparent); }

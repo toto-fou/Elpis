@@ -2,8 +2,58 @@
   "page": {
     "welcome": {
       "logo_label": "ELPIS",
-      "greeting": "Bonjour {{name}}",
-      "prompt": "Comment puis-je vous aider aujourd'hui ?"
+      "question": {
+        "any": {
+          "p01": "Que puis-je faire pour vous ?",
+          "p02": "Sur quoi travaillez-vous ?",
+          "p03": "Par quoi commence-t-on ?",
+          "p04": "Un point vous bloque ?",
+          "p05": "De quoi avez-vous besoin ?"
+        },
+        "morning": {
+          "p01": "Qu'est-ce qu'on règle en premier ?",
+          "p02": "Quel est le programme aujourd'hui ?"
+        },
+        "afternoon": {
+          "p01": "Que reste-t-il à faire aujourd'hui ?",
+          "p02": "Qu'est-ce qu'on termine cet après-midi ?"
+        },
+        "evening": {
+          "p01": "Encore quelque chose à terminer ce soir ?",
+          "p02": "On prépare la journée de demain ?"
+        },
+        "night": {
+          "p01": "Encore debout ?",
+          "p02": "Qu'est-ce qui ne peut pas attendre demain ?"
+        },
+        "monday": {
+          "p01": "Quelle est la priorité cette semaine ?"
+        },
+        "friday": {
+          "p01": "Que faut-il boucler avant le week-end ?",
+          "p02": "Un compte rendu de la semaine à écrire ?"
+        },
+        "weekend": {
+          "p01": "Au travail un week-end ?",
+          "p02": "Un projet à vous, ou un peu d'avance sur lundi ?"
+        },
+        "spring": {
+          "p01": "Un peu de rangement de printemps ?"
+        },
+        "summer": {
+          "p01": "Un dossier à avancer cet été ?"
+        },
+        "september": {
+          "p01": "Quel est le premier dossier de la rentrée ?"
+        },
+        "year_end": {
+          "p01": "Que faut-il finir avant la nouvelle année ?",
+          "p02": "Un bilan de l'année à rédiger ?"
+        },
+        "new_year": {
+          "p01": "Quel est le premier projet de l'année ?"
+        }
+      }
     },
     "context_alert": {
       "title": "La conversation dépasse presque la fenêtre du modèle : compactez-la ou démarrez un nouveau chat.",

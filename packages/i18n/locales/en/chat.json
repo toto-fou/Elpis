@@ -2,8 +2,58 @@
   "page": {
     "welcome": {
       "logo_label": "ELPIS",
-      "greeting": "Hello {{name}}",
-      "prompt": "How can I help you today?"
+      "question": {
+        "any": {
+          "p01": "What can I do for you?",
+          "p02": "What are you working on?",
+          "p03": "Where do we start?",
+          "p04": "Stuck on something?",
+          "p05": "What do you need?"
+        },
+        "morning": {
+          "p01": "What should we sort out first?",
+          "p02": "What's on for today?"
+        },
+        "afternoon": {
+          "p01": "What's left to do today?",
+          "p02": "What do we finish this afternoon?"
+        },
+        "evening": {
+          "p01": "Anything left to finish tonight?",
+          "p02": "Shall we get tomorrow ready?"
+        },
+        "night": {
+          "p01": "Still up?",
+          "p02": "What can't wait until tomorrow?"
+        },
+        "monday": {
+          "p01": "What's the priority this week?"
+        },
+        "friday": {
+          "p01": "What needs to be done before the weekend?",
+          "p02": "Need to write up the week?"
+        },
+        "weekend": {
+          "p01": "Working on a weekend?",
+          "p02": "A project of your own, or a head start on Monday?"
+        },
+        "spring": {
+          "p01": "Time for some spring cleaning?"
+        },
+        "summer": {
+          "p01": "Something to move forward this summer?"
+        },
+        "september": {
+          "p01": "What's first on the list this September?"
+        },
+        "year_end": {
+          "p01": "What needs finishing before the new year?",
+          "p02": "Do you have a year-end review to write?"
+        },
+        "new_year": {
+          "p01": "What's the first project of the year?"
+        }
+      }
     },
     "context_alert": {
       "title": "This chat almost fills the model's window: compact it or start a new chat.",

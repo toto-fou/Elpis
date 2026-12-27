@@ -6,6 +6,30 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.5.2 — 2026-12-27
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.**
+- **Default skin**: an instance whose `config.json` names one (`skins.default`) keeps it. The others now open with Olivia; the Elpis skin is one click away in the admin console, under Appearance.
+- **Mascot**: an account that shows one without having picked another than the Chest, the former first choice, now sees Olivia. Settings › Appearance › Mascot brings the Chest back.
+
+### Added
+
+- **Olivia, a first draft of a gradual rebranding**: a new instance opens with the Olivia skin, light and dark, with its own name, logo, tab icon and animated mascot. The project, the repository, the commands and the settings keep the name Elpis for now.
+- **Enforce the default skin** (admin console › Appearance): every account gets it and keeps only the light or dark mode. The skin each one had chosen comes back when the option is turned off.
+
+### Changed
+
+- **Sign-in page** in the colors of the skin. The administrator's own colors, once chosen, still win.
+- **New chat**: it asks a short question that changes from day to day, instead of "Hello" and the user name.
+- **Mascots**: Olivia comes first in the list.
+- **Browser tab**: it shows the name of the skin when the administrator has not named the application.
+
+### Fixed
+
+- **Personal skins**: their list was always empty in Settings.
+
 ## 0.5.1 — 2026-12-26
 
 ### Upgrading

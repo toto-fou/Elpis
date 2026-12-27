@@ -19,6 +19,9 @@
     "elpis": {
       "desc": "Serif titles, warm light, editorial feel. Calm and bright."
     },
+    "olivia": {
+      "desc": "Slate blue and violet, serif titles, with the Olivia name and logo."
+    },
     "llamacpp": {
       "desc": "Bare monochrome, centered column, in the style of the llama.cpp WebUI."
     },

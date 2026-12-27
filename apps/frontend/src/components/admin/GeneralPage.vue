@@ -3,8 +3,10 @@
 <script setup lang="ts">
 import { BETA_FEATURE_IDS } from "@elpis/contracts";
 import { LANGUAGES } from "@elpis/i18n";
+import { computed } from "vue";
 
 import { useAdminDomain } from "../../features/admin/domain";
+import { LOGIN_COLORS, LOGIN_COLOR_KEYS } from "../../features/common/login-colors";
 import { PRODUCT_VERSION } from "../../platform/version";
 import ImageCropper from "../common/ImageCropper.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
@@ -16,6 +18,13 @@ const adm = useAdminDomain();
 const INSTANCE_LANGUAGES = LANGUAGES.filter((l) => l.status !== "pseudo");
 const IN_PROGRESS = LANGUAGES.some((l) => l.status === "preview");
 const ENGINE_PLACEHOLDER = "llama.cpp";
+/** On: no color chosen, the sign-in page takes those of the skin. */
+const skinColors = computed({
+  get: () => LOGIN_COLOR_KEYS.every((k) => !adm.configForm?.login_page[k]),
+  set: (on) => {
+    for (const k of LOGIN_COLOR_KEYS) adm.configForm!.login_page[k] = on ? "" : LOGIN_COLORS[k];
+  },
+});
 </script>
 
 <template>
@@ -812,39 +821,42 @@ const ENGINE_PLACEHOLDER = "llama.cpp";
               }}</span>
               <span class="sr-only">{{ t("admin:general.login.colors_help") }}</span>
             </div>
-            <div class="grid grid-cols-4 gap-3 max-w-md">
-              <label class="text-xs font-medium text-slate-500"
-                >{{ t("admin:general.identity.icon_background") }}
-                <input
-                  v-model="adm.configForm.login_page.bg_color"
-                  type="color"
-                  data-field="config:login_page.bg_color"
-                  class="mt-1 w-full h-8 rounded-md border border-slate-200 cursor-pointer p-0.5"
-              /></label>
-              <label class="text-xs font-medium text-slate-500"
-                >{{ t("admin:general.login.card") }}
-                <input
-                  v-model="adm.configForm.login_page.card_color"
-                  type="color"
-                  data-field="config:login_page.card_color"
-                  class="mt-1 w-full h-8 rounded-md border border-slate-200 cursor-pointer p-0.5"
-              /></label>
-              <label class="text-xs font-medium text-slate-500"
-                >{{ t("admin:general.login.text") }}
-                <input
-                  v-model="adm.configForm.login_page.text_color"
-                  type="color"
-                  data-field="config:login_page.text_color"
-                  class="mt-1 w-full h-8 rounded-md border border-slate-200 cursor-pointer p-0.5"
-              /></label>
-              <label class="text-xs font-medium text-slate-500"
-                >{{ t("admin:general.login.button") }}
-                <input
-                  v-model="adm.configForm.login_page.btn_color"
-                  type="color"
-                  data-field="config:login_page.btn_color"
-                  class="mt-1 w-full h-8 rounded-md border border-slate-200 cursor-pointer p-0.5"
-              /></label>
+            <div class="space-y-3 w-full max-w-md">
+              <ConsoleSwitch v-model="skinColors" :text="t('admin:general.login.skin_colors')" />
+              <div v-if="!skinColors" class="grid grid-cols-4 gap-3">
+                <label class="text-xs font-medium text-slate-500"
+                  >{{ t("admin:general.identity.icon_background") }}
+                  <input
+                    v-model="adm.configForm.login_page.bg_color"
+                    type="color"
+                    data-field="config:login_page.bg_color"
+                    class="mt-1 w-full h-8 rounded-md border border-slate-200 cursor-pointer p-0.5"
+                /></label>
+                <label class="text-xs font-medium text-slate-500"
+                  >{{ t("admin:general.login.card") }}
+                  <input
+                    v-model="adm.configForm.login_page.card_color"
+                    type="color"
+                    data-field="config:login_page.card_color"
+                    class="mt-1 w-full h-8 rounded-md border border-slate-200 cursor-pointer p-0.5"
+                /></label>
+                <label class="text-xs font-medium text-slate-500"
+                  >{{ t("admin:general.login.text") }}
+                  <input
+                    v-model="adm.configForm.login_page.text_color"
+                    type="color"
+                    data-field="config:login_page.text_color"
+                    class="mt-1 w-full h-8 rounded-md border border-slate-200 cursor-pointer p-0.5"
+                /></label>
+                <label class="text-xs font-medium text-slate-500"
+                  >{{ t("admin:general.login.button") }}
+                  <input
+                    v-model="adm.configForm.login_page.btn_color"
+                    type="color"
+                    data-field="config:login_page.btn_color"
+                    class="mt-1 w-full h-8 rounded-md border border-slate-200 cursor-pointer p-0.5"
+                /></label>
+              </div>
             </div>
           </div>
         </div>

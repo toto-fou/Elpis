@@ -72,7 +72,27 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
       </div>
       <p v-else-if="adm.skinAdm.error" class="adm-empty adm-empty--error px-5">{{ adm.skinAdm.error }}</p>
 
-      <table v-else class="adm-table">
+      <div v-else-if="adm.skinAdm.loaded" class="adm-rows">
+        <div class="adm-row">
+          <div>
+            <label
+              class="adm-row__label"
+              :title="t('admin:appearance.skins.enforce_help')"
+              for="skins-enforced"
+              >{{ t("admin:appearance.skins.enforce") }}</label
+            >
+            <span class="sr-only">{{ t("admin:appearance.skins.enforce_help") }}</span>
+          </div>
+          <ConsoleSwitch
+            id="skins-enforced"
+            :model-value="adm.skinAdm.enforced"
+            :disabled="adm.skinAdmBusy === '__enforced'"
+            @update:model-value="adm.skinEnforce"
+          />
+        </div>
+      </div>
+
+      <table v-if="adm.skinAdm.loaded && !adm.skinAdm.error" class="adm-table">
         <thead>
           <tr>
             <th scope="col">{{ t("admin:appearance.skins.col_skin") }}</th>
@@ -120,22 +140,24 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
             <td>
               <label
                 class="relative inline-flex items-center cursor-pointer w-fit"
-                :class="sk.locked ? 'opacity-50 cursor-not-allowed' : ''"
+                :class="sk.locked || adm.skinAdm.enforced ? 'opacity-50 cursor-not-allowed' : ''"
                 :title="
-                  sk.locked
-                    ? sk.id === ''
-                      ? t('admin:appearance.skins.always_available', { name: skinLabel(sk) })
-                      : t('admin:appearance.skins.default_stays_active')
-                    : sk.enabled
-                      ? t('admin:appearance.skins.offered')
-                      : t('admin:appearance.skins.hidden')
+                  adm.skinAdm.enforced
+                    ? t('admin:appearance.skins.no_effect')
+                    : sk.locked
+                      ? sk.id === ''
+                        ? t('admin:appearance.skins.always_available', { name: skinLabel(sk) })
+                        : t('admin:appearance.skins.default_stays_active')
+                      : sk.enabled
+                        ? t('admin:appearance.skins.offered')
+                        : t('admin:appearance.skins.hidden')
                 "
               >
                 <input
                   type="checkbox"
                   class="sr-only peer"
                   :checked="sk.enabled"
-                  :disabled="sk.locked || adm.skinAdmBusy === sk.id"
+                  :disabled="sk.locked || adm.skinAdm.enforced || adm.skinAdmBusy === sk.id"
                   :aria-label="t('admin:appearance.skins.enable_aria', { name: skinLabel(sk) })"
                   @change="adm.skinToggle(sk)"
                 />
@@ -145,9 +167,20 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
               </label>
             </td>
             <td>
-              <span v-if="sk.is_default" class="adm-tag" :title="t('admin:appearance.skins.default_title')">{{
-                t("admin:appearance.skins.default")
-              }}</span>
+              <span
+                v-if="sk.is_default"
+                class="adm-tag"
+                :title="
+                  adm.skinAdm.enforced
+                    ? t('admin:appearance.skins.enforce_help')
+                    : t('admin:appearance.skins.default_title')
+                "
+                >{{
+                  adm.skinAdm.enforced
+                    ? t("admin:appearance.skins.enforced")
+                    : t("admin:appearance.skins.default")
+                }}</span
+              >
               <button
                 v-else
                 type="button"
@@ -206,7 +239,12 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
           <span class="sr-only">{{ t("admin:appearance.personal.help") }}</span>
         </div>
       </header>
-      <div v-if="adm.configForm && adm.configForm.skins" class="adm-rows">
+      <div
+        v-if="adm.configForm && adm.configForm.skins"
+        class="adm-rows"
+        :class="adm.skinAdm.enforced ? 'opacity-50' : ''"
+        :title="adm.skinAdm.enforced ? t('admin:appearance.skins.no_effect') : undefined"
+      >
         <div class="adm-row">
           <div>
             <label
@@ -221,6 +259,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
             id="cfg-skins-user-custom"
             v-model="adm.configForm.skins.user_custom"
             data-field="config:skins.user_custom"
+            :disabled="adm.skinAdm.enforced"
           />
         </div>
         <div class="adm-row">
@@ -241,6 +280,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
             min="0"
             max="100"
             class="set-input adm-num"
+            :disabled="adm.skinAdm.enforced"
           />
         </div>
       </div>

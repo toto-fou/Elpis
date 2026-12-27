@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/skins/olivia/logo.css — the Olivia logo, in place of the instance's images. Apart from skin.css: an exported skin must import again. */
+
+/* Side panel: the mark in the column of the icons, the word in the ink of the panel. */
+body.elpis-skin-olivia .elpis-rail-head > img {
+    content: url(mark.svg);
+    width: 28px;
+    height: 28px;
+    margin: 0 7px 0 9px;
+    border-radius: 0;
+}
+body.elpis-skin-olivia .elpis-rail-head > b[data-brand="Olivia"] {
+    background: currentColor;
+    -webkit-mask: url(word.svg) 0 calc(50% - 2px) / auto 14px no-repeat;
+    mask: url(word.svg) 0 calc(50% - 2px) / auto 14px no-repeat;
+}
+
+/* Avatar of the assistant */
+body.elpis-skin-olivia [data-avatar-assistant] {
+    content: url(mark.svg);
+    padding: 5px;
+    border: 0;
+    background: linear-gradient(#2f2562, #231b4b);
+    object-fit: contain;
+}
+
+/* Welcome without the mascot: the size set for the instance's image is not that of this logo. */
+body.elpis-skin-olivia .elpis-welcome img {
+    content: url(mark.svg);
+    width: 96px !important;
+    height: 96px !important;
+}
+
+/* Sign-in page: the whole logo, without a tile. */
+body.elpis-skin-olivia .elpis-login-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: auto;
+    height: 56px;
+    border-radius: 0;
+    box-shadow: none !important;
+}
+body.elpis-skin-olivia .elpis-login-logo > img { content: url(mark.svg); width: 56px; height: 56px; }
+body.elpis-skin-olivia .elpis-login-logo::after {
+    content: "";
+    width: 86px;
+    height: 28px;
+    background: var(--text-900);
+    -webkit-mask: url(word.svg) center / contain no-repeat;
+    mask: url(word.svg) center / contain no-repeat;
+}

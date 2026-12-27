@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/appearance/skins.ts — registre des skins intégrés et importés : validation, état d'instance, feuille rendue, images servies (shared_infra/appearance/skins.py). */
+/** apps/core/src/appearance/skins.ts — registry of built-in and imported skins: validation, instance state, rendered sheet, served images (shared_infra/appearance/skins.py). */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -25,7 +25,7 @@ import type { AliasSkin, MascotEntry, SkinEntry } from "./skin-schema";
 
 const log = journal("skins");
 
-/** Refus lisible, rendu tel quel à l'administrateur. */
+/** Readable refusal, shown as is to the administrator. */
 export class SkinError extends Error {
   override name = "SkinError";
 }
@@ -40,7 +40,7 @@ export class SkinNotFoundError extends SkinError {
 
 export const ID_RE = /^[a-z][a-z0-9_-]{1,31}$/;
 export const TOKEN_RE = /^--[a-z0-9-]{1,48}$/;
-/** `re.I | re.A` : casse ASCII seulement (Phase 0, 676e766). */
+/** `re.I | re.A`: ASCII case only (Phase 0, 676e766). */
 export const ASSET_RE =
   /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.(?:[Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg]|[Ww][Ee][Bb][Pp]|[Gg][Ii][Ff])$/;
 const VERSION_RE = /^[0-9A-Za-z.+-]{1,20}$/;
@@ -58,13 +58,13 @@ export const MAX_ZIP_UNCOMPRESSED =
   MAX_ASSETS * MAX_ASSET_BYTES + 2 * MAX_CSS_BYTES + MAX_JSON_BYTES + 4 * MAX_EXTRA_BYTES;
 export const MAX_ZIP_FILES = MAX_ASSETS + 8;
 export const EXTRA_FILES: readonly string[] = ["README.md", "LICENSE", "LICENSE.txt", "LICENSE.md"];
-/** Feuille de l'éditeur lié au skin : facultative, sa présence suffit ; sans elle, éditeur classique. */
+/** Editor sheet tied to the skin: optional, its presence is enough; without it, the classic editor. */
 export const EDITEUR_CSS = "editeur.css";
 
-/** `.elpis-skin-self` désigne le skin lui-même dans sa feuille (réécrit au rendu). */
+/** `.elpis-skin-self` names the skin itself in its sheet (rewritten at render time). */
 const SELF_ID = "self";
 export const SELF_CLASS = `.elpis-skin-${SELF_ID}`;
-/** Classe des habillages personnels : un skin importé ne peut pas la prendre. */
+/** Class of personal skins: an imported skin cannot take it. */
 const ID_PERSO = "perso";
 
 const AT_RULES_OK: ReadonlySet<string> = new Set([
@@ -148,7 +148,7 @@ function registreMascottes(): string {
   return path.posix.join(config.PROJECT_ROOT, "apps/frontend/assets/mascotte/mascottes.json");
 }
 
-/** Dossier des skins importés, relu à chaque appel. */
+/** Folder of imported skins, read again at each call. */
 export function skinsDir(): string {
   return config.SKINS_DIR;
 }
@@ -172,13 +172,13 @@ function message(e: unknown): string {
 const cacheJson = new Map<string, [string, unknown]>();
 const cachePlugins = new Map<string, [string, SkinEntry]>();
 
-/** Aide de test : caches remis à zéro, comme `_PLUGIN_CACHE.clear()`. */
+/** Test helper: caches reset, like `_PLUGIN_CACHE.clear()`. */
 export function viderCachesSkins(): void {
   cacheJson.clear();
   cachePlugins.clear();
 }
 
-/** JSON relu seulement si le fichier a changé (mtime en ns, taille) ; rendu en copie. */
+/** JSON read again only if the file changed (mtime in ns, size); returned as a copy. */
 function lireJsonEnCache(chemin: string): unknown {
   const st = statSync(chemin, { bigint: true });
   const cle = `${st.mtimeNs}:${st.size}`;
@@ -209,7 +209,7 @@ function borner(t: string, ou: string, maxlen: number): void {
   if (t.length > maxlen) throw new SkinError(`${ou}: ${maxlen} characters at most.`);
 }
 
-/** `_detect_image` : type d'image d'après les premiers octets. */
+/** `_detect_image`: image type from the first bytes. */
 export function detectImage(tete: Uint8Array): string | null {
   const t = Buffer.from(tete.buffer, tete.byteOffset, tete.byteLength);
   const debut = (octets: string): boolean =>
@@ -226,7 +226,7 @@ export function detectImage(tete: Uint8Array): string | null {
   return null;
 }
 
-/** `png` / `jpeg` / `webp` / `gif` d'après l'extension d'un nom déjà validé par `ASSET_RE`. */
+/** `png` / `jpeg` / `webp` / `gif` from the extension of a name already validated by `ASSET_RE`. */
 export function assetType(nom: string): string {
   const extension = (nom.split(".").at(-1) ?? "").toLowerCase();
   const type = Object.hasOwn(IMAGE_EXT_TYPE, extension) ? IMAGE_EXT_TYPE[extension] : undefined;
@@ -295,7 +295,7 @@ function jetonsVerifies(raw: unknown, where: string): Record<string, string> {
   return out;
 }
 
-// Échappement CSS : seulement vers une ponctuation (`\72` = « r » écrirait `url(` sans l'écrire).
+// CSS escapes: only towards punctuation.
 const ECHAPPEMENT = /\\(?:([0-9a-fA-F]{1,6})\p{White_Space}?|(.)|$)/gsu;
 const COMMENTAIRE = /\/\*.*?\*\//gsu;
 const URL_CSS = /url\(\p{White_Space}*(['"]?)(.*?)\1\p{White_Space}*\)/gisu;
@@ -321,7 +321,7 @@ const INTERDITS_CSS: readonly (readonly [string, string])[] = [
   ["cross-fade(", "cross-fade() not allowed"],
 ];
 
-/** Feuille d'un skin validée et rendue telle quelle ; `assetNames` : images disponibles (`null` : non vérifié) ; `fichier` : nom cité dans les refus. */
+/** Skin sheet validated and returned as is; `assetNames`: available images (`null`: not checked); `fichier`: name quoted in refusals. */
 export function validateCss(
   texte: unknown,
   assetNames: ReadonlySet<string> | null = null,
@@ -374,7 +374,7 @@ export function validateCss(
   return texte;
 }
 
-/** `url(assets/…)` vers l'URL servie, `.elpis-skin-self` vers la classe du skin. */
+/** `url(assets/…)` to the served URL, `.elpis-skin-self` to the class of the skin. */
 export function reecrireCss(texte: string, skinId: string): string {
   const sortie = texte.replace(URL_CSS, (tout: string, _q: string, arg: string) => {
     const a = REF_ASSET.exec(arg.trim());
@@ -383,7 +383,7 @@ export function reecrireCss(texte: string, skinId: string): string {
   return sortie.replaceAll(SELF_CLASS, () => `.elpis-skin-${skinId}`);
 }
 
-/** Ids réservés : skins intégrés et anciens skins fusionnés. */
+/** Reserved ids: built-in skins and merged former skins. */
 function idsIntegres(): Set<string> {
   return new Set([...builtinSkins().map((s) => s.id), ...aliasIntegres().keys()]);
 }
@@ -546,7 +546,7 @@ export function validateManifest(data: unknown, options: { hasCss?: boolean } = 
   return norm;
 }
 
-/** Skins intégrés dans l'ordre du manifeste ; repli Elpis + Ardoise si le registre est illisible. */
+/** Built-in skins in manifest order; Elpis + Ardoise fallback if the registry cannot be read. */
 export function builtinSkins(): SkinEntry[] {
   try {
     const out = parseBuiltinRegistry(lireJsonEnCache(manifesteIntegres()));
@@ -557,7 +557,7 @@ export function builtinSkins(): SkinEntry[] {
   return fallbackBuiltinSkins();
 }
 
-/** Anciens skins intégrés fusionnés (`alias` du manifeste) : id → skin et palette qui le remplacent. */
+/** Former built-in skins that were merged (`alias` in the manifest): id → skin and palette that replace it. */
 function aliasIntegres(): ReadonlyMap<string, AliasSkin> {
   try {
     return parseAliasTable(lireJsonEnCache(manifesteIntegres()));
@@ -567,19 +567,19 @@ function aliasIntegres(): ReadonlyMap<string, AliasSkin> {
   }
 }
 
-/** Alias visé par une valeur de réglage, s'il y en a un. */
+/** Alias targeted by a setting value, if any. */
 export function aliasDe(valeur: unknown): AliasSkin | null {
   return typeof valeur === "string" ? (aliasIntegres().get(valeur) ?? null) : null;
 }
 
-/** Palette retenue si le skin (intégré) la propose, sinon celle par défaut (id vide) : la classe du body ne vient que du manifeste. */
+/** Palette kept if the (built-in) skin offers it, otherwise the default one (empty id): the body class comes from the manifest only. */
 export function paletteAdmise(skinId: string, palette: unknown): string {
   if (typeof palette !== "string" || palette === "") return "";
   const liste = builtinSkins().find((s) => s.id === skinId)?.palettes ?? [];
   return liste.some((p) => estDict(p) && ownValue(p, "id") === palette) ? palette : "";
 }
 
-/** Palette d'un compte : celle de son ancien skin fusionné, sinon la sienne ; sans skin choisi, celle du défaut d'instance. */
+/** Palette of an account: that of its former merged skin, otherwise its own; with no skin chosen, that of the instance default. */
 export function paletteDuCompte(skinId: string, palette: unknown, skinStocke: unknown): string {
   const alias = aliasDe(skinStocke);
   if (alias !== null) return paletteAdmise(skinId, alias.palette);
@@ -588,7 +588,7 @@ export function paletteDuCompte(skinId: string, palette: unknown, skinStocke: un
   return paletteAdmise(skinId, parDefaut ? aliasDe(configFile().skins.default)?.palette : palette);
 }
 
-/** Registre des mascottes, repli sur les cinq d'origine. */
+/** Mascot registry, falling back to the original five. */
 export function mascotsCatalogue(): MascotEntry[] {
   try {
     const out = parseMascotRegistry(lireJsonEnCache(registreMascottes()));
@@ -627,7 +627,7 @@ function nomDe(chemin: string): string {
   return chemin.split("/").at(-1) ?? "";
 }
 
-/** Vrai si le dossier a un editeur.css valide ; invalide : journalisé, le skin garde l'éditeur classique. */
+/** True if the folder has a valid editeur.css; invalid: logged, the skin keeps the classic editor. */
 function aFeuilleEditeur(d: string): boolean {
   const chemin = path.posix.join(d, EDITEUR_CSS);
   if (statIfPresent(chemin)?.isFile() !== true) return false;
@@ -653,7 +653,7 @@ function copyEntry(e: SkinEntry): SkinEntry {
   };
 }
 
-/** Plugin validé depuis son dossier, ou `null` (journalisé) ; relu seulement si ses fichiers ont changé. */
+/** Plugin validated from its folder, or `null` (logged); read again only if its files changed. */
 function chargerPlugin(d: string): SkinEntry | null {
   let cle: string;
   try {
@@ -699,12 +699,12 @@ function chargerPlugin(d: string): SkinEntry | null {
   return copyEntry(entree);
 }
 
-/** Retire un dossier du cache des plugins (suppression). */
+/** Removes a folder from the plugin cache (deletion). */
 export function oublierPlugin(d: string): void {
   cachePlugins.delete(d);
 }
 
-/** Skins importés valides, triés par nom (`label.lower()`). */
+/** Valid imported skins, sorted by name (`label.lower()`). */
 export function pluginSkins(): SkinEntry[] {
   const racine = skinsDir();
   if (statIfPresent(racine)?.isDirectory() !== true) return [];
@@ -734,7 +734,7 @@ export function pluginSkins(): SkinEntry[] {
   });
 }
 
-/** `_all_skins` : intégrés puis importés, par identifiant. */
+/** `_all_skins`: built-in then imported, by identifier. */
 export function toutesLesSkins(): Map<string, SkinEntry> {
   const out = new Map<string, SkinEntry>();
   for (const e of builtinSkins()) out.set(e.id, e);
@@ -742,7 +742,7 @@ export function toutesLesSkins(): Map<string, SkinEntry> {
   return out;
 }
 
-/** `config.json` › `skins`, relu à chaque appel : activations et défaut demandé, anciens skins fusionnés ramenés à leur cible. */
+/** `config.json` › `skins`, read again at each call: activations and requested default, merged former skins mapped to their target. */
 function etat(): [Map<string, boolean>, string | null] {
   const { enabled, default: demande } = configFile().skins;
   const activations = new Map(Object.entries(enabled));
@@ -751,13 +751,17 @@ function etat(): [Map<string, boolean>, string | null] {
 }
 
 export function defautDe(connus: ReadonlyMap<string, SkinEntry>, d: string | null): string {
-  if (d !== null && connus.has(d)) return d;
-  return connus.has("elpis") ? "elpis" : "";
+  return [d, "olivia", "elpis"].find((id) => id !== null && connus.has(id)) ?? "";
 }
 
-/** Skin par défaut de l'instance : `skins.default` s'il existe, sinon « elpis ». */
+/** Default skin of the instance: `skins.default` when it exists, otherwise Olivia (Elpis when the registry cannot be read). */
 export function defaultSkin(): string {
   return defautDe(toutesLesSkins(), etat()[1]);
+}
+
+/** `skins.enforced`: every account gets the default skin, whatever it chose. */
+export function skinEnforced(): boolean {
+  return configFile().skins.enforced;
 }
 
 function activeDans(
@@ -780,24 +784,41 @@ export function isEnabled(skinId: string): boolean {
   return activeDans(connus, en, defautDe(connus, d), skinId);
 }
 
-/** Skin effectif d'un compte : sa valeur si elle est activée, sinon le défaut. */
+/** Effective skin of an account: its value if enabled, otherwise the default. */
 export function resolveUserSkin(valeur: unknown): string {
   if (typeof valeur !== "string") return defaultSkin();
   const v = aliasDe(valeur)?.skin ?? valeur;
   return isEnabled(v) ? v : defaultSkin();
 }
 
-/** Dossier d'un skin intégré : Ardoise (id vide) a le sien, pour sa seule feuille d'éditeur. */
+/** Folder of a built-in skin: Ardoise (empty id) has its own, for its editor sheet only. */
 export function dossierIntegre(id: string): string {
   return path.posix.join(dossierCssIntegres(), id || "ardoise");
 }
 
-/** URL de la feuille d'éditeur d'un skin, si son dossier en a une : sinon l'éditeur reste classique. */
+/** URL of a skin's editor sheet, if its folder has one: otherwise the editor stays classic. */
 function urlFeuilleEditeur(e: SkinEntry): string | null {
   if (!e.builtin) return e.has_editeur === true ? `/api/skins/${e.id}/${EDITEUR_CSS}?v=${e.rev ?? ""}` : null;
   return statIfPresent(path.posix.join(dossierIntegre(e.id), EDITEUR_CSS))?.isFile() === true
     ? `/static/css/skins/${e.id || "ardoise"}/${EDITEUR_CSS}`
     : null;
+}
+
+/** Address of an imported skin's stylesheet, with its revision. */
+const sheetUrl = (e: SkinEntry): string => `/api/skins/${e.id}/skin.css?v=${e.rev ?? ""}`;
+
+/** The default skin as the pages carry it for the pre-render script: the fields the browser keeps (id, palette, dark base, served stylesheets) and whether it is enforced. */
+export function pageSkin(): Dict {
+  const connus = toutesLesSkins();
+  const id = defautDe(connus, etat()[1]);
+  const e = connus.get(id);
+  return {
+    id,
+    p: paletteDuCompte(id, null, null),
+    b: e?.darkBase === true,
+    f: e && !e.builtin ? [sheetUrl(e)] : [],
+    enforced: skinEnforced(),
+  };
 }
 
 function publique(e: SkinEntry): Dict {
@@ -812,22 +833,24 @@ function publique(e: SkinEntry): Dict {
   if (e.brand !== undefined) out["brand"] = { ...e.brand };
   if (e.mascot !== undefined) out["mascot"] = e.mascot;
   if (e.palettes !== undefined) out["palettes"] = e.palettes;
-  if (!e.builtin) out["css_url"] = `/api/skins/${e.id}/skin.css?v=${e.rev ?? ""}`;
+  if (!e.builtin) out["css_url"] = sheetUrl(e);
   const feuille = urlFeuilleEditeur(e);
   if (feuille) out["editor_css_url"] = feuille;
   return out;
 }
 
-/** Skins au format de l'interface ; `includeDisabled` (console) ajoute les désactivés et leur état. */
+/** Skins offered to the accounts (an enforced skin alone, in its own colours); `includeDisabled` (console) lists them all with their state. */
 export function listSkins(includeDisabled = false): Dict[] {
   const connus = toutesLesSkins();
   const [en, d] = etat();
   const defaut = defautDe(connus, d);
+  const enforced = !includeDisabled && skinEnforced();
   const out: Dict[] = [];
   for (const [sid, e] of connus) {
     const actif = activeDans(connus, en, defaut, sid);
-    if (!actif && !includeDisabled) continue;
+    if (enforced ? sid !== defaut : !actif && !includeDisabled) continue;
     const p = publique(e);
+    if (enforced) delete p["palettes"];
     if (includeDisabled) {
       p["enabled"] = actif;
       p["source"] = e.builtin ? "builtin" : "plugin";
@@ -843,7 +866,7 @@ export function listSkins(includeDisabled = false): Dict[] {
   return out;
 }
 
-/** Images d'un dossier de plugin (noms conformes à `ASSET_RE`), triées. */
+/** Images of a plugin folder (names matching `ASSET_RE`), sorted. */
 export function assetNames(d: string): string[] {
   const a = path.posix.join(d, "assets");
   if (statIfPresent(a)?.isDirectory() !== true) return [];
@@ -857,7 +880,7 @@ export function assetNames(d: string): string[] {
   }
 }
 
-/** Définition complète d'un skin importé (formulaire « Modifier » de la console). */
+/** Full definition of an imported skin ("Edit" form of the console). */
 export function skinDetail(skinId: string): Dict {
   const e = toutesLesSkins().get(skinId);
   if (e === undefined || e.builtin) throw new SkinNotFoundError("Unknown imported skin.");
@@ -895,7 +918,7 @@ export function skinDetail(skinId: string): Dict {
   return detail;
 }
 
-/** `_token_block` : déclarations d'un mode, échelle des rayons ajoutée si `--radius` est posé seul. */
+/** `_token_block`: declarations of one mode, radius scale added if `--radius` is set alone. */
 export function blocJetons(selecteur: string, jetons: Readonly<Record<string, string>>): string {
   const lignes = Object.entries(jetons).map(([k, v]) => `    ${k}: ${v};`);
   if (Object.hasOwn(jetons, "--radius"))
@@ -903,7 +926,7 @@ export function blocJetons(selecteur: string, jetons: Readonly<Record<string, st
   return `${selecteur} {\n${lignes.join("\n")}\n}\n`;
 }
 
-/** Feuille d'un skin : jetons clair/sombre, échelle des rayons puis skin.css revalidée ; fichier pour un intégré ; `null` si inconnu. */
+/** Sheet of a skin: light/dark tokens, radius scale then skin.css validated again; a file for a built-in one; `null` if unknown. */
 export function renderCss(skinId: string): string | null {
   const e = toutesLesSkins().get(skinId);
   if (e === undefined) return null;
@@ -937,7 +960,7 @@ export function renderCss(skinId: string): string | null {
   return parties.join("\n");
 }
 
-/** Feuille d'éditeur d'un skin importé, revalidée puis réécrite ; `null` s'il n'en a pas (les intégrés sont servis en statique). */
+/** Editor sheet of an imported skin, validated again then rewritten; `null` if it has none (built-in ones are served statically). */
 export function renderEditeur(skinId: string): string | null {
   const e = toutesLesSkins().get(skinId);
   if (e === undefined || e.builtin || e.has_editeur !== true) return null;
@@ -953,7 +976,7 @@ export function renderEditeur(skinId: string): string | null {
   }
 }
 
-/** Chemin réel d'une image d'un plugin, ou `null` (nom invalide, hors du dossier `assets`, absente). */
+/** Real path of a plugin image, or `null` (invalid name, outside the `assets` folder, missing). */
 export function assetPath(skinId: unknown, nom: unknown): string | null {
   if (typeof skinId !== "string" || !ID_RE.test(skinId)) return null;
   if (typeof nom !== "string" || !ASSET_RE.test(nom)) return null;

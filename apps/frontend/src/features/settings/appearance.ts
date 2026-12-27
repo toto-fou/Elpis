@@ -9,7 +9,7 @@ import { t } from "../../platform/i18n";
 import { setMotion } from "../../platform/motion";
 import { isObject, asString } from "../../utils/json-read";
 import { rethemeVisuals } from "../chat/render/enrichment";
-import { readStoredSkin, applySkin } from "./skin";
+import { openingSkin, applySkin } from "./skin";
 import type { AppliedSkin, ModeTheme } from "./skin";
 import type { Persistence } from "./persistence";
 import {
@@ -43,7 +43,7 @@ export interface SkinApp {
   /** Editor stylesheet of the skin; absent: classic editor. */
   editor_css_url?: string;
   /** Personal skin of the account (id `perso:<id>`). */
-  personal?: boolean;
+  perso?: boolean;
   [key: string]: unknown;
 }
 
@@ -53,8 +53,17 @@ const skinListSchema = z.looseObject({
   default: z.unknown().optional(),
 });
 
-/** The two built-in skins offered when the server's list is missing. */
+/** The built-in skins offered when the server's list is missing. */
 const FALLBACK_SKINS: readonly SkinApp[] = [
+  {
+    id: "olivia",
+    label: "Olivia",
+    desc: "",
+    builtin: true,
+    brand: { name: "Olivia" },
+    mascot: "olivia",
+    sw: ["#171d2a", "#1e2635", "#6259ee"],
+  },
   {
     id: "elpis",
     label: "Elpis",
@@ -80,7 +89,7 @@ export function createAppearance(
 ) {
   const { computed, ref, watch } = vue;
   const APP_SKINS: Ref<SkinApp[]> = ref(FALLBACK_SKINS.map((s) => ({ ...s })));
-  let defaultSkin = "elpis";
+  let defaultSkin = "olivia";
 
   /** Reads `/api/skins` (enabled skins); false if the call fails. */
   async function loadAppSkins(): Promise<boolean> {
@@ -89,13 +98,15 @@ export function createAppearance(
     const skins = r.value.skins.filter(isObject);
     if (skins.length) APP_SKINS.value = skins as SkinApp[];
     if (typeof r.value.default === "string") defaultSkin = r.value.default;
+    // A served stylesheet refused before sign-in is asked for again.
+    void applySkin(appliedSkin.value);
     return true;
   }
 
   const currentSkin = computed<SkinApp>(() => {
     const id = settings.value.skin || "";
-    const list = APP_SKINS.value;
-    return list.find((k) => k.id === id) || list[0] || (FALLBACK_SKINS[0] as SkinApp);
+    // Not listed yet: no name, logo or mascot of another skin meanwhile.
+    return APP_SKINS.value.find((k) => k.id === id) ?? { id, label: id, desc: "", builtin: false, sw: [] };
   });
 
   /** The name given to the app by the administrator wins over the skin's brand; « Elpis » and « Assistant » are the defaults. */
@@ -125,12 +136,12 @@ export function createAppearance(
     settings.value.dark_mode_auto ? "system" : settings.value.dark_mode ? "dark" : "light",
   );
 
-  // Dark base and stylesheet of a skin not listed yet: those of the last skin applied in this browser.
-  const memory = readStoredSkin();
+  // Dark base and stylesheet of a skin not listed yet: those the page opened with.
+  const opening = openingSkin();
   const appliedSkin = computed<AppliedSkin>(() => {
     const id = settings.value.skin || "";
     const sk = APP_SKINS.value.find((k) => k.id === id);
-    const known = memory?.id === id ? memory : null;
+    const known = opening?.id === id ? opening : null;
     return {
       id,
       palette: settings.value.skin_palette || "",
@@ -178,8 +189,8 @@ export function createAppearance(
   // ── Personal skins: account list, availability (403 = feature off), deletion.
   const personalAvailable = ref(false);
   const personalMax = ref(0);
-  const skinsInstance = computed(() => APP_SKINS.value.filter((k) => !k.personal));
-  const personalSkins = computed(() => APP_SKINS.value.filter((k) => k.personal));
+  const skinsInstance = computed(() => APP_SKINS.value.filter((k) => !k.perso));
+  const personalSkins = computed(() => APP_SKINS.value.filter((k) => k.perso));
   configurePersonalSkins(ctx.http);
 
   async function loadPersonalSkins(): Promise<void> {

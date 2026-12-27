@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-skins.ts — console : skins (activation, défaut, éditeur, import zip, détail) ; l'export zip n'est pas du JSON. */
+/** packages/contracts/src/rest/admin-skins.ts — console: skins (activation, default, editor, zip import, detail); the zip export is not JSON. */
 import { z } from "zod";
 
 import { schemaSkin } from "./apparence";
@@ -17,25 +17,31 @@ export const schemaSkinConsole = schemaSkin.extend({
 });
 export type SkinConsole = z.infer<typeof schemaSkinConsole>;
 
-export const schemaReponseSkinsConsole = z.object({ skins: z.array(schemaSkinConsole), default: z.string() });
-/** Réponse d'une écriture : la liste complète est rendue avec le skin touché. */
+export const schemaReponseSkinsConsole = z.object({
+  skins: z.array(schemaSkinConsole),
+  default: z.string(),
+  /** Every account gets the default skin. */
+  enforced: z.boolean(),
+});
+/** Response to a write: the full list is returned with the affected skin. */
 export const schemaReponseSkinEcrit = schemaReponseSkinsConsole.extend({
   ok: z.literal(true),
   skin: schemaSkinConsole,
 });
 export const schemaReponseSkinSupprime = schemaReponseSkinsConsole.extend({ ok: z.literal(true) });
 
-/** `enabled` : objet `{id: booléen}` ; un champ absent reste inchangé. */
+/** `enabled`: `{id: boolean}` object; an absent field is left as it is. */
 export const schemaCorpsEtatSkins = z.object({
   enabled: z.record(z.string(), z.boolean()).optional(),
   default: z.string().optional(),
+  enforced: z.boolean().optional(),
 });
 
 export const schemaJetonsSkin = z.object({
   light: z.record(z.string(), z.string()),
   dark: z.record(z.string(), z.string()).optional(),
 });
-/** `update` vrai modifie un skin existant ; `css` vide supprime la feuille de style, `editeur_css` vide celle de l'éditeur (absent : inchangée). */
+/** `update` true modifies an existing skin; empty `css` removes the stylesheet, `editeur_css` that of the editor (absent: unchanged). */
 export const schemaCorpsSkinEditeur = z.object({
   id: z.string(),
   label: z.string(),
@@ -63,7 +69,7 @@ export const schemaDetailSkin = z.object({
   tokens: schemaJetonsSkin,
   brand: dictionnaire,
   css: z.string(),
-  /** Feuille de l'éditeur lié au skin, si le dossier en a une. */
+  /** Editor sheet tied to the skin, if the folder has one. */
   editeur_css: z.string().optional(),
   assets: z.array(z.string()),
 });

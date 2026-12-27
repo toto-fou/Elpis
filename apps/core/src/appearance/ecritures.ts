@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/appearance/ecritures.ts — écritures des skins : état dans config.json sous verrou, dossiers mis en place par renommage, import et export zip, formulaire, suppression (shared_infra/appearance/skins.py). */
+/** apps/core/src/appearance/ecritures.ts — skin writes: state in config.json under lock, folders put in place by rename, zip import and export, form, deletion (shared_infra/appearance/skins.py). */
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -58,7 +58,7 @@ import {
 
 const log = journal("skins");
 
-/** config.json mis à jour sous verrou ; JSON illisible : `SkinError`. */
+/** config.json updated under lock; unreadable JSON: `SkinError`. */
 function majConfig(mutateur: (cfg: Dict) => void): Promise<void> {
   return mettreAJourConfigJson(mutateur, (message) => new SkinError(message));
 }
@@ -77,8 +77,12 @@ function sectionSkins(cfg: Dict): Dict {
   return sk;
 }
 
-/** Applique `enabled` (fusion) et/ou `default` ; le défaut est activé d'office, désactiver Ardoise ou le défaut est refusé. */
-export async function setState(enabled: unknown = null, defaut: unknown = null): Promise<void> {
+/** Applies `enabled` (merged), `default` and `enforced`, each left as it is when null; the default skin is always on, turning it off is refused. */
+export async function setState(
+  enabled: unknown = null,
+  defaut: unknown = null,
+  enforced: boolean | null = null,
+): Promise<void> {
   const connus = toutesLesSkins();
   const choix = enabled ?? null;
   const demande = defaut ?? null;
@@ -102,6 +106,7 @@ export async function setState(enabled: unknown = null, defaut: unknown = null):
       sk["default"] = demande;
       if (demande) en[demande as string] = true;
     }
+    if (enforced !== null) sk["enforced"] = enforced;
   });
 }
 
@@ -123,7 +128,7 @@ function manifesteJson(norm: Dict): string {
 
 const suffixe = (): string => randomBytes(4).toString("hex");
 
-/** Dossier complet écrit à part puis mis en place par renommage ; vrai si un skin existait (écrasé). */
+/** Complete folder written aside then put in place by rename; true if a skin existed (overwritten). */
 export async function ecrireNouveauDossier(
   norm: Dict,
   css: string | null,
@@ -167,7 +172,7 @@ function vueAdmin(skinId: string): Dict {
   throw new SkinNotFoundError("Unknown skin.");
 }
 
-/** Membres retenus de l'archive, par chemin normalisé ; refus des chemins dangereux, liens et archives chiffrées. */
+/** Members kept from the archive, by normalised path; dangerous paths, links and encrypted archives refused. */
 function membresRetenus(zf: ArchiveZip): Map<string, MembreZip> {
   const infos = zf.membres.filter((i) => !i.nom.endsWith("/"));
   if (infos.length === 0) throw new SkinError("Empty archive.");
@@ -193,7 +198,7 @@ function membresRetenus(zf: ArchiveZip): Map<string, MembreZip> {
   return membres;
 }
 
-/** Installe un skin depuis un zip (skin.json à la racine ou dans un dossier unique) ; un nouveau skin arrive désactivé. */
+/** Installs a skin from a zip (skin.json at the root or in a single folder); a new skin arrives disabled. */
 export async function importZip(octets: Uint8Array, overwrite = false): Promise<Dict> {
   if (octets.length === 0) throw new SkinError("Empty file.");
   if (octets.length > MAX_ZIP_BYTES)
@@ -292,14 +297,14 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
   return vueAdmin(id);
 }
 
-/** Création (`update` absent) ou mise à jour d'un skin importé depuis la console ; les images existantes sont gardées. */
+/** Creation (`update` absent) or update of a skin imported from the console; existing images are kept. */
 export async function saveFromEditor(payload: unknown): Promise<Dict> {
   if (!estDict(payload)) throw new SkinError("JSON object expected.");
   const miseAJour = payload["update"] === true || payload["update"] === 1;
   const cssTexte = payload["css"] ?? "";
   if (typeof cssTexte !== "string") throw new SkinError("Advanced CSS: text expected.");
   const hasCss = cssTexte.trim() !== "";
-  // Absent du corps : la feuille d'éditeur reste telle quelle ; vide : retirée.
+  // Absent from the body: the editor sheet stays as it is; empty: removed.
   const editeurTexte: unknown = payload["editeur_css"] ?? null;
   if (editeurTexte !== null && typeof editeurTexte !== "string")
     throw new SkinError("Editor CSS: text expected.");
@@ -358,7 +363,7 @@ export async function saveFromEditor(payload: unknown): Promise<Dict> {
   return vueAdmin(id);
 }
 
-/** Supprime un skin importé (jamais un intégré, jamais le skin par défaut). */
+/** Deletes an imported skin (never a built-in one, never the default skin). */
 export async function deleteSkin(skinId: string): Promise<void> {
   const e = toutesLesSkins().get(skinId);
   if (e === undefined) throw new SkinNotFoundError("Unknown skin.");
@@ -383,7 +388,7 @@ function entreeEcrite(nom: string, texte: string): EntreeZipEcrite {
   };
 }
 
-/** Fichier ordinaire (lien symbolique exclu) mis dans l'archive avec sa date et ses droits. */
+/** Regular file (symbolic link excluded) put in the archive with its date and permissions. */
 function entreeFichier(chemin: string, nom: string): EntreeZipEcrite {
   const st = statSync(chemin);
   return {
@@ -394,7 +399,7 @@ function entreeFichier(chemin: string, nom: string): EntreeZipEcrite {
   };
 }
 
-/** `Path.is_symlink()` : faux si absent, les autres erreurs d'OS lèvent. */
+/** `Path.is_symlink()`: false if absent, other OS errors throw. */
 function estLien(chemin: string): boolean {
   try {
     return lstatSync(chemin).isSymbolicLink();
@@ -405,7 +410,7 @@ function estLien(chemin: string): boolean {
   }
 }
 
-/** Feuille d'éditeur d'un skin intégré pour son modèle : ses sélecteurs visent le skin lui-même ; vide s'il n'en a pas. */
+/** Editor sheet of a built-in skin for its template: its selectors target the skin itself; empty if it has none. */
 function feuilleEditeurModele(skinId: string): string {
   let css: string;
   try {
@@ -419,7 +424,7 @@ function feuilleEditeurModele(skinId: string): string {
     : css.replaceAll('body:not([class*="elpis-skin-"])', () => `body${SELF_CLASS}`);
 }
 
-/** (nom de fichier, octets) du zip d'un skin au format d'import ; un intégré s'exporte comme modèle `<id>-perso`. */
+/** (file name, bytes) of a skin's zip in the import format; a built-in one is exported as the `<id>-perso` template. */
 export function exportZip(skinId: string): [string, Buffer] {
   const e = toutesLesSkins().get(skinId);
   if (e === undefined) throw new SkinNotFoundError("Unknown skin.");

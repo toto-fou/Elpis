@@ -101,6 +101,8 @@ interface SkinsState {
   error: string;
   list: SkinConsole[];
   default: string;
+  /** Every account gets the default skin. */
+  enforced: boolean;
 }
 
 /** Text of a failed call: the server's detail for a refusal, `unconfirmed` for a write of unknown outcome; `null` once the session guard has spoken. */
@@ -187,7 +189,14 @@ export function skinHex(v: unknown): string {
 
 export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
-  const skinAdm: Ref<SkinsState> = ref({ loading: false, loaded: false, error: "", list: [], default: "" });
+  const skinAdm: Ref<SkinsState> = ref({
+    loading: false,
+    loaded: false,
+    error: "",
+    list: [],
+    default: "",
+    enforced: false,
+  });
   const skinAdmBusy = ref("");
   const skinImportInput: Ref<HTMLInputElement | null> = ref(null);
   const skinImportErr = ref("");
@@ -199,9 +208,10 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     body: JSON.stringify(body),
   });
 
-  function apply(d: { skins: SkinConsole[]; default: string }): void {
+  function apply(d: { skins: SkinConsole[]; default: string; enforced: boolean }): void {
     skinAdm.value.list = d.skins;
     skinAdm.value.default = d.default;
+    skinAdm.value.enforced = d.enforced;
   }
   function rereadAccount(): void {
     try {
@@ -254,6 +264,11 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     sk.locked ? undefined : putState({ enabled: { [sk.id]: !sk.enabled } }, sk.id);
   const skinSetDefault = (sk: SkinConsole): Promise<boolean> | undefined =>
     sk.is_default ? undefined : putState({ default: sk.id }, sk.id);
+  /** The switch follows the click, and goes back if the write fails. */
+  async function skinEnforce(on: boolean | undefined): Promise<void> {
+    skinAdm.value.enforced = on === true;
+    if (!(await putState({ enforced: on === true }, "__enforced"))) skinAdm.value.enforced = on !== true;
+  }
 
   function skinExport(sk: SkinConsole): void {
     const a = document.createElement("a");
@@ -421,7 +436,7 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
       id: "",
       label: "",
       description: "",
-      base: skinAdm.value.default || "elpis",
+      base: skinAdm.value.default || "olivia",
       darkBase: false,
       swatch: ["#0f172a", "#f8fafc", "#2563eb"],
       tokens: { light: {}, dark: {} },
@@ -576,6 +591,7 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     loadAdminSkins,
     skinToggle,
     skinSetDefault,
+    skinEnforce,
     skinExport,
     skinDelete,
     skinImportPick,

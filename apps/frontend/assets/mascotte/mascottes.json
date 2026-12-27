@@ -1,6 +1,7 @@
 {
   "_doc": "The ONLY registry of the mascots offered on the home page (display order). Read by the server (apps/core/src/appearance/skins.ts, check of the welcome_mascot setting) and by the interface (Settings, console). `label`: English, translated by the interface (apps/frontend/src/utils/look-names.ts). `apercu` false: left out of the characters of the console preview. The mascots of a skin (kiki) are not listed here.",
   "mascottes": [
+    {"id": "olivia", "label": "Olivia", "apercu": false},
     {"id": "boite_or", "label": "Chest"},
     {"id": "flamme", "label": "Flame"},
     {"id": "flamme_bleue", "label": "Blue flame", "apercu": false},

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-skins.ts — console › Système › Apparence : liste, état, import, formulaire, export et suppression des skins (routes/admin/skins.py). */
+/** apps/core/src/admin/routes-skins.ts — console › System › Appearance: list, state, import, form, export and deletion of skins (routes/admin/skins.py). */
 import { open } from "node:fs/promises";
 
 import { schemaCorpsEtatSkins, schemaCorpsSkinEditeur } from "@elpis/contracts";
@@ -15,6 +15,7 @@ import {
   SkinExistsError,
   SkinNotFoundError,
   skinDetail,
+  skinEnforced,
 } from "../appearance/skins";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { HttpError } from "@elpis/common";
@@ -33,10 +34,10 @@ import type { FichierRecu } from "@elpis/http";
 const CODES_REQUALIFIES = new Set(["ENAMETOOLONG", "ELOOP", "EINVAL", "EILSEQ"]);
 
 function charge(): Record<string, unknown> {
-  return { skins: listSkins(true), default: defaultSkin() };
+  return { skins: listSkins(true), default: defaultSkin(), enforced: skinEnforced() };
 }
 
-/** `_err` : introuvable 404, existe déjà 409, autre refus 400 ; une erreur d'E/S reste une panne 500. */
+/** `_err`: not found 404, already exists 409, other refusal 400; an I/O error remains a 500 failure. */
 async function moteur<T>(f: () => T | Promise<T>): Promise<T> {
   try {
     return await f();
@@ -65,7 +66,7 @@ function idDe(req: FastifyRequest): string {
 /** The import form: `file` (required) and `overwrite`: `overwrite` is a boolean word, absent or empty meaning false. */
 const IMPORT_FORM = z.object({ file: receivedFile, overwrite: boolParam().optional() });
 
-/** `await file.read(MAX_ZIP_BYTES + 1)` : au plus un octet de plus que le plafond, l'import refuse alors l'archive. */
+/** `await file.read(MAX_ZIP_BYTES + 1)`: at most one byte over the cap, the import then refuses the archive. */
 async function lireBorne(f: FichierRecu, max: number): Promise<Buffer> {
   const fd = await open(f.chemin, "r");
   try {
@@ -97,7 +98,7 @@ export function creerFamilleAdminSkins(): Famille {
       ),
       route("PUT", "/api/admin/skins", async (req) => {
         const c = parseBody(req, schemaCorpsEtatSkins);
-        await moteur(() => setState(c.enabled ?? null, c.default ?? null));
+        await moteur(() => setState(c.enabled ?? null, c.default ?? null, c.enforced ?? null));
         return charge();
       }),
       route("POST", "/api/admin/skins/import", async (req) => {

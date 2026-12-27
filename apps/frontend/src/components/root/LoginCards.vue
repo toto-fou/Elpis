@@ -4,10 +4,24 @@
 import { computed, nextTick, ref, watch } from "vue";
 
 import { LOGIN_KEY, rootDomain } from "../../app/root/domain";
+import { chosenLoginColors } from "../../features/common/login-colors";
 import { t } from "../../platform/i18n";
 
 const a = rootDomain(LOGIN_KEY);
 const lc = computed(() => a.loginConfig as Record<string, string | undefined>);
+const colors = computed(() => chosenLoginColors(a.loginConfig));
+/** The administrator's colors take the place of the skin's tokens on the whole card: labels, fields and logo included. */
+const cardStyle = computed(() => {
+  if (!colors.value) return null;
+  const { card_color: card, text_color: text } = colors.value;
+  return {
+    "--surface": card,
+    "--surface-2": card,
+    "--border": `color-mix(in srgb, ${text} 25%, transparent)`,
+    ...Object.fromEntries([500, 600, 700, 800, 900].map((n) => [`--text-${n}`, text])),
+  };
+});
+const buttonStyle = computed(() => colors.value && { background: colors.value.btn_color, color: "#ffffff" });
 // Logo served by the backend: path left as is (no Vite asset import).
 const LOGO = "static/elpis-256.png";
 
@@ -64,30 +78,21 @@ async function applyForcedChange(): Promise<void> {
   <div
     v-if="!a.sessionPending && !a.user && !a.mustChangePassword"
     class="fixed inset-0 z-[9990] flex items-center justify-center p-4"
-    :style="lc.bg_color ? 'background:' + lc.bg_color : 'background:#f8fafc'"
+    :style="{ background: colors?.bg_color ?? 'var(--app-bg)' }"
   >
-    <div
-      class="rounded-2xl shadow-xl ring-1 ring-slate-200 p-8 w-full max-w-sm"
-      :style="'background:' + (lc.card_color || '#ffffff')"
-    >
+    <div class="bg-white rounded-2xl shadow-xl ring-1 ring-slate-200 p-8 w-full max-w-sm" :style="cardStyle">
       <div class="text-center mb-6">
-        <div
-          v-if="lc.icon_type === 'image' && lc.logo_b64"
-          class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-4 overflow-hidden shadow-md"
-        >
-          <img :src="lc.logo_b64" class="w-full h-full object-cover" />
+        <div class="elpis-login-logo w-16 h-16 rounded-2xl mx-auto mb-4 overflow-hidden shadow-md">
+          <img
+            :src="(lc.icon_type === 'image' && lc.logo_b64) || LOGO"
+            alt=""
+            class="w-full h-full object-cover"
+          />
         </div>
-        <div v-else class="w-16 h-16 rounded-2xl mx-auto mb-4 overflow-hidden shadow-md">
-          <img :src="LOGO" alt="Elpis" class="w-full h-full object-cover" />
-        </div>
-        <h1 class="text-2xl font-bold" :style="lc.text_color ? 'color:' + lc.text_color : 'color:#1e293b'">
+        <h1 class="text-2xl font-bold text-slate-800">
           {{ lc.title || t("auth:login.title") }}
         </h1>
-        <p
-          v-if="lc.subtitle"
-          class="text-sm mt-1"
-          :style="lc.text_color ? 'color:' + lc.text_color + ';opacity:.65' : 'color:#64748b'"
-        >
+        <p v-if="lc.subtitle" class="text-sm mt-1 text-slate-500" :style="colors && { opacity: 0.75 }">
           {{ lc.subtitle }}
         </p>
       </div>
@@ -132,8 +137,8 @@ async function applyForcedChange(): Promise<void> {
         <button
           type="submit"
           :disabled="a.proofBusy || !a.proofPassword"
-          class="w-full text-white font-medium py-2.5 rounded-lg transition-colors shadow-sm flex items-center justify-center gap-2 disabled:opacity-60"
-          :style="'background:' + (lc.btn_color || '#0f172a')"
+          class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition-colors shadow-sm flex items-center justify-center gap-2 disabled:opacity-60"
+          :style="buttonStyle"
         >
           <i v-if="a.proofBusy" class="ph ph-spinner animate-spin"></i
           ><span>{{ t("auth:proof.submit") }}</span>
@@ -232,8 +237,8 @@ async function applyForcedChange(): Promise<void> {
           <button
             type="submit"
             :disabled="a.isLoading"
-            class="w-full text-white font-medium py-2.5 rounded-lg transition-colors shadow-sm flex items-center justify-center gap-2"
-            :style="'background:' + (lc.btn_color || '#0f172a')"
+            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition-colors shadow-sm flex items-center justify-center gap-2"
+            :style="buttonStyle"
           >
             <i v-if="a.isLoading" class="ph ph-spinner animate-spin"></i
             ><span>{{ a.isLoading ? t("auth:login.busy") : t("auth:login.submit") }}</span>
@@ -245,7 +250,8 @@ async function applyForcedChange(): Promise<void> {
 
   <div
     v-else-if="!a.user && a.mustChangePassword"
-    class="fixed inset-0 z-[9990] flex items-center justify-center bg-slate-50 p-4"
+    class="fixed inset-0 z-[9990] flex items-center justify-center p-4"
+    style="background: var(--app-bg)"
   >
     <div
       class="bg-white rounded-2xl shadow-xl ring-1 ring-slate-200 p-8 w-full max-w-sm animate-[slideUp_0.2s]"
@@ -321,7 +327,7 @@ async function applyForcedChange(): Promise<void> {
         <button
           type="submit"
           :disabled="a.isLoading"
-          class="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-2.5 rounded-lg transition-colors shadow-sm flex items-center justify-center gap-2"
+          class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition-colors shadow-sm flex items-center justify-center gap-2"
         >
           <i v-if="a.isLoading" class="ph ph-spinner animate-spin"></i
           ><span>{{ t("auth:force_change.submit") }}</span>

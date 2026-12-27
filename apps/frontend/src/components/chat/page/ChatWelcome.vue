@@ -24,6 +24,7 @@ publishElement(useTemplateRef<HTMLDivElement>("host"), (el) => emit("host", el))
       role="img"
       :aria-label="t('chat:page.welcome.logo_label')"
     ></div>
+    <div v-else-if="conv.mascotPending" class="h-24 mb-4"></div>
     <div
       v-else-if="conv.welcomeConfig && conv.welcomeConfig.type === 'image' && conv.welcomeConfig.image_b64"
       class="mb-4"

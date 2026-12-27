@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/accounts/reglages.ts — document de réglages d'un compte : lecture augmentée (défauts, mascottes, skin, sandbox, images, MCP sans secret) et écriture filtrée (accounts/routes_settings.py). */
+/** apps/core/src/accounts/reglages.ts — settings document of an account: augmented read (defaults, mascots, skin, sandbox, images, MCP without secrets) and filtered write (accounts/routes_settings.py). */
 import {
   getUserSettings,
   getUsernameById,
@@ -49,6 +49,7 @@ import {
   mascotsCatalogue,
   paletteAdmise,
   paletteDuCompte,
+  skinEnforced,
 } from "../appearance/skins";
 import { clampMaxRounds, clampThresholdPct, clampThresholdTokens } from "../context/porte-compaction";
 import { cleanPrefs, enabledIn, readyFor } from "../images/acces";
@@ -60,7 +61,7 @@ import { CustomAgentsError, validateCustomAgents } from "../tools/builtin/task/r
 import { refusMcpEnHttp } from "../secrets/mcp";
 import { betaState } from "./beta";
 
-/** Seules clés que le processus admin accepte en écriture (menu « Compte et apparence » de la console). */
+/** The only keys the admin process accepts to write ("Account and appearance" menu of the console). */
 export const ADMIN_PORT_SETTINGS: ReadonlySet<string> = new Set([
   "skin",
   "dark_mode",
@@ -85,10 +86,10 @@ const MUTABLES_MCP = new Set([
   "secret_error",
 ]);
 const REFUS_MODIFICATION = "Only administrators can change an MCP server.";
-/** Anciennes clés de l'apparence de l'assistant (icône Phosphor, image chargée) : plus écrites ni relues. */
+/** Former keys of the assistant's appearance (Phosphor icon, uploaded image): no longer written or read. */
 const AVATAR_ASSISTANT = ["assistant_icon", "assistant_avatar"] as const;
 
-/** Défauts du document, dans l'ordre de `api_get_settings` ; le skin est le défaut d'instance du moment. */
+/** Document defaults, in the order of `api_get_settings`; the skin is the instance default of the moment. */
 function defauts(mascotte: string): [string, unknown][] {
   const d = parseStoredSettings({}).settings;
   return [
@@ -145,12 +146,12 @@ export function reglageMascottes(): [boolean, string[], string] {
   return [true, actives, defaut];
 }
 
-/** Nom de l'assistant : celui de l'application, réglé dans la console (`app_info.name`) ; vide ou absent : Elpis. */
+/** Assistant name: that of the application, set in the console (`app_info.name`); empty or absent: Elpis. */
 function nomAssistant(): string {
   return configFile().app_info.name.trim() || "Elpis";
 }
 
-/** `str(SANDBOX_DIR / nom).resolve()` du dossier réel du compte (`safe_sandbox_name`) ; « Error path » si la résolution échoue. */
+/** `str(SANDBOX_DIR / name).resolve()` of the account's real folder (`safe_sandbox_name`); "Error path" if resolution fails. */
 function cheminSandbox(username: string): string {
   try {
     return realpathLenient(path.posix.join(config.SANDBOX_DIR, safeSandboxName(username)));
@@ -164,12 +165,12 @@ function selecteurDeModele(): boolean {
   return configFile().app.enable_model_selector;
 }
 
-/** `GET /api/settings` : réglages enregistrés complétés des défauts et des valeurs calculées côté serveur. */
+/** `GET /api/settings`: saved settings completed with defaults and server-computed values. */
 export async function lireReglages(base: Base, uid: number, journal: Journal, mode: ModeApp): Promise<Dict> {
   const { document: saved, settings } = await readUserSettingsDocument(base, uid, (m) => journal.error(m));
   // Deliberate: the assistant avatar is the application logo; older choices are ignored.
   for (const k of AVATAR_ASSISTANT) delete saved[k];
-  const liste = defauts("boite_or");
+  const liste = defauts("olivia");
   const [allumees, actives, defautAdmin] = reglageMascottes();
   for (const [k, v] of liste)
     if (!Object.hasOwn(saved, k)) saved[k] = k === "welcome_mascot" ? defautAdmin : v;
@@ -180,10 +181,16 @@ export async function lireReglages(base: Base, uid: number, journal: Journal, mo
     saved["welcome_mascot"] = defautAdmin;
   saved["mascottes_actives"] = actives;
   saved["mascottes_catalogue"] = mascotsCatalogue();
-  const skinStocke = saved["skin"] ?? null;
+  // Under an enforced skin, every account reads as one that chose nothing.
+  const enforced = skinEnforced();
+  const skinStocke = enforced ? null : (saved["skin"] ?? null);
   const skin = resolveSkinCompte(uid, skinStocke, mode);
   saved["skin"] = skin;
-  saved["skin_palette"] = paletteDuCompte(skin, saved["skin_palette"] ?? null, skinStocke);
+  saved["skin_palette"] = paletteDuCompte(
+    skin,
+    enforced ? null : (saved["skin_palette"] ?? null),
+    skinStocke,
+  );
   saved["mascottes_on"] = allumees;
   saved["sandbox_path_display"] = cheminSandbox((await getUsernameById(base, uid)) || "guest");
   saved["enable_model_selector"] = selecteurDeModele();
@@ -208,7 +215,7 @@ export async function lireReglages(base: Base, uid: number, journal: Journal, mo
   return saved;
 }
 
-/** Secret enregistré inutilisable (illisible, retiré du coffre, resté hors du coffre) : son propriétaire peut le ressaisir, même sans droit de modifier le serveur. */
+/** Saved secret that cannot be used (unreadable, removed from the vault, left outside it): its owner can enter it again, even without the right to edit the server. */
 function aRessaisir(ancien: StoredServer, etat: EtatSecrets | undefined): boolean {
   return (etat?.erreur ?? null) !== null || drapeauSecret(ancien.raw) !== null;
 }
@@ -216,7 +223,7 @@ function aRessaisir(ancien: StoredServer, etat: EtatSecrets | undefined): boolea
 /** A field counts as given unless absent, `null` or empty text. */
 const given = (v: unknown): boolean => v !== undefined && v !== null && v !== "";
 
-/** Secret NEUF dans l'entrée : `auth_secret`, ou une valeur d'en-tête ou de variable. */
+/** NEW secret in the entry: `auth_secret`, or a header or variable value. */
 function porteUneValeur(s: Dict): boolean {
   if (given(s["auth_secret"])) return true;
   for (const k of ["headers", "env"]) {
@@ -255,7 +262,7 @@ async function anciennesNormalisees(
   }
 }
 
-/** Secrets des entrées enregistrées, lus au coffre, par id. */
+/** Secrets of the saved entries, read from the vault, by id. */
 async function secretsDesEntrees(
   base: Base,
   uid: number,
@@ -280,7 +287,7 @@ async function configsPerso(
   return out;
 }
 
-/** Bloc `mcp_servers` prêt à écrire : fusion faite, droits vérifiés ; les secrets restent à écrire au coffre. */
+/** `mcp_servers` block ready to write: merge done, rights checked; secrets remain to be written to the vault. */
 interface PlanMcp {
   anciens: StoredServer[];
   /** Stored entries that do not read (as stored): kept by a received placeholder, otherwise removed like any server. */
@@ -289,7 +296,7 @@ interface PlanMcp {
   secrets: Map<string, EtatSecrets>;
 }
 
-/** Bloc `mcp_servers` du PUT, dans sa transaction : ids partagés renommés, ids en double refusés (400), droits d'un non-admin (ressaisie d'un secret inutilisable permise), fusion « vide = inchangé » sur les secrets lus au coffre ; écriture laissée à `appliquerMcp`. */
+/** `mcp_servers` block of the PUT, within its transaction: shared ids renamed, duplicate ids refused (400), non-admin rights (re-entering an unusable secret allowed), "empty = unchanged" merge on secrets read from the vault; writing left to `appliquerMcp`. */
 async function serveursMcp(
   base: Base,
   uid: number,
@@ -372,7 +379,7 @@ async function serveursMcp(
   return { anciens, unreadable, fusion, secrets };
 }
 
-/** Secrets écrits au coffre (dans la transaction du PUT) et liste à enregistrer ; rend l'invalidation ciblée du pool, à lancer une fois l'écriture validée. */
+/** Secrets written to the vault (within the PUT transaction) and list to save; returns the targeted pool invalidation, to run once the write is committed. */
 async function appliquerMcp(
   base: Base,
   uid: number,
@@ -436,6 +443,11 @@ export async function ecrireReglages(
     data.compression_max_rounds = clampMaxRounds(data.compression_max_rounds);
   if (data.sampling_override !== undefined)
     data.sampling_override = sanitizeStoredOverride(data.sampling_override);
+  if (skinEnforced()) {
+    // The account's own choice stays stored: it comes back when the skin is no longer enforced.
+    delete data.skin;
+    delete data.skin_palette;
+  }
   const skinStocke = Object.hasOwn(current, "skin") ? current["skin"] : null;
   const skinAvant = resolveSkinCompte(uid, skinStocke, mode);
   if (data.skin !== undefined) {
@@ -444,7 +456,7 @@ export async function ecrireReglages(
     if (alias !== null) data.skin_palette = alias.palette;
     else if (data.skin_palette === undefined && data.skin !== skinAvant) data.skin_palette = "";
   } else if (data.skin_palette !== undefined && aliasDe(skinStocke) !== null) {
-    // Sinon l'ancien id stocké, résolu à la lecture, ramènerait sa palette et effacerait ce choix.
+    // Otherwise the stored former id, resolved on read, would bring its palette back and erase this choice.
     data.skin = skinAvant;
   }
   if (data.skin_palette !== undefined)

@@ -2,22 +2,6 @@
   "apps/core/src/accounts/etat.ts": {
     "elpis/feature-door": {
       "count": 1
-    },
-    "elpis/layer-order": {
-      "count": 2
-    }
-  },
-  "apps/core/src/accounts/http-routes.ts": {
-    "elpis/layer-order": {
-      "count": 1
-    }
-  },
-  "apps/core/src/settings/document.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    },
-    "elpis/layer-order": {
-      "count": 6
     }
   },
   "apps/core/src/accounts/routes.ts": {
@@ -25,20 +9,12 @@
       "count": 1
     },
     "elpis/layer-order": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/admin/account-deletion.ts": {
     "elpis/feature-door": {
       "count": 1
-    },
-    "elpis/layer-order": {
-      "count": 5
-    }
-  },
-  "apps/core/src/admin/sandbox-set-aside.ts": {
-    "elpis/feature-door": {
-      "count": 2
     }
   },
   "apps/core/src/admin/hote-console.ts": {
@@ -49,11 +25,6 @@
   "apps/core/src/admin/hotes-outils.ts": {
     "elpis/feature-door": {
       "count": 5
-    }
-  },
-  "apps/core/src/sandbox/driver.ts": {
-    "elpis/feature-door": {
-      "count": 3
     }
   },
   "apps/core/src/admin/routes-comptes.ts": {
@@ -96,11 +67,6 @@
       "count": 1
     }
   },
-  "apps/core/src/admin/config-diff.ts": {
-    "elpis/layer-order": {
-      "count": 2
-    }
-  },
   "apps/core/src/base.ts": {
     "elpis/feature-door": {
       "count": 3
@@ -120,9 +86,6 @@
     }
   },
   "apps/core/src/chat/routes-controle.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    },
     "elpis/layer-order": {
       "count": 2
     }
@@ -152,7 +115,7 @@
       "count": 3
     },
     "elpis/layer-order": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/core-module.ts": {
@@ -161,11 +124,8 @@
     }
   },
   "apps/core/src/events/routes.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    },
     "elpis/layer-order": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/git/connectors.ts": {
@@ -191,11 +151,6 @@
   "apps/core/src/identity/fournisseurs.ts": {
     "elpis/feature-door": {
       "count": 4
-    }
-  },
-  "apps/core/src/identity/routes.ts": {
-    "elpis/layer-order": {
-      "count": 2
     }
   },
   "apps/core/src/images/cle.ts": {
@@ -226,9 +181,6 @@
   "apps/core/src/jobs/hote.ts": {
     "elpis/feature-door": {
       "count": 1
-    },
-    "elpis/layer-order": {
-      "count": 1
     }
   },
   "apps/core/src/jobs/routes-interne.ts": {
@@ -254,32 +206,12 @@
       "count": 1
     }
   },
-  "apps/core/src/llm/jetons-raisonnement.ts": {
-    "elpis/layer-order": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/providers/anthropic.ts": {
-    "elpis/layer-order": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/providers/llamacpp.ts": {
-    "elpis/layer-order": {
-      "count": 1
-    }
-  },
   "apps/core/src/llm/routes.ts": {
     "elpis/feature-door": {
       "count": 2
     },
     "elpis/layer-order": {
       "count": 3
-    }
-  },
-  "apps/core/src/llm/sonde-moteur.ts": {
-    "elpis/layer-order": {
-      "count": 1
     }
   },
   "apps/core/src/loop/branchements.ts": {
@@ -365,9 +297,6 @@
   "apps/core/src/projects/folder.ts": {
     "elpis/feature-door": {
       "count": 1
-    },
-    "elpis/layer-order": {
-      "count": 1
     }
   },
   "apps/core/src/projects/routes.ts": {
@@ -416,6 +345,11 @@
       "count": 1
     }
   },
+  "apps/core/src/sandbox/driver.ts": {
+    "elpis/feature-door": {
+      "count": 3
+    }
+  },
   "apps/core/src/secrets/annonce.ts": {
     "elpis/layer-order": {
       "count": 1
@@ -434,6 +368,11 @@
   "apps/core/src/secrets/routes.ts": {
     "elpis/feature-door": {
       "count": 2
+    }
+  },
+  "apps/core/src/settings/document.ts": {
+    "elpis/feature-door": {
+      "count": 1
     }
   },
   "apps/core/src/skills/bibliotheque.ts": {
@@ -463,9 +402,6 @@
   },
   "apps/core/src/tools/builtin/task/controles.ts": {
     "elpis/feature-door": {
-      "count": 1
-    },
-    "elpis/layer-order": {
       "count": 1
     }
   },

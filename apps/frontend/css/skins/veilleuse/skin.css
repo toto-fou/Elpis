@@ -595,7 +595,6 @@ body.elpis-skin-veilleuse .elpis-welcome h2 {
     line-height: 1.2;
     letter-spacing: -0.02em;
 }
-body.elpis-skin-veilleuse .elpis-welcome p { color: var(--text-400); font-size: 1rem; font-weight: 400; }
 
 /* ── Translucent backgrounds in dark: the shade of the field, not the grey of the base ── */
 body.elpis-skin-veilleuse.elpis-app-dark .bg-white\/60 { background-color: color-mix(in srgb, var(--surface) 60%, transparent); }

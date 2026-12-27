@@ -44,7 +44,7 @@ Pour ouvrir l'aide, cliquez sur votre nom en bas de la barre latérale, puis sur
 
 1. Saisissez votre **Identifiant** et votre **Mot de passe**.
 2. Cliquez sur **Se connecter**, ou appuyez sur `Entrée`.
-3. L'accueil s'affiche : « Bonjour », suivi de votre nom, au-dessus de la barre de saisie.
+3. L'accueil s'affiche : une question, au-dessus de la barre de saisie.
 
 Ce qu'il faut savoir :
 
@@ -101,7 +101,7 @@ L'application tient dans un seul écran : une barre latérale à gauche pour nav
 3. En bas, écrivez dans la barre de saisie et appuyez sur `Entrée`.
 4. Pour ouvrir un outil de travail (**MCP**, **Sandbox**, **Routines**, **Projets**, **Plus**), cliquez sur son nom dans la barre latérale.
 
-Sur un nouveau chat, la barre de saisie est au milieu de la page, sous « Bonjour » et votre nom. Elle descend en bas de l'écran dès votre premier message.
+Sur un nouveau chat, la barre de saisie est au milieu de la page, sous une question qui change d'un jour à l'autre. Elle descend en bas de l'écran dès votre premier message.
 
 ### La barre latérale
 

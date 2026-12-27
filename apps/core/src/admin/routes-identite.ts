@@ -49,7 +49,7 @@ import {
   validerReglagesGeneraux,
 } from "../identity/reglages";
 import type { Fournisseur } from "../identity/reglages";
-import { diffConfig } from "../audit-log/diff-config";
+import { diffConfig } from "./config-diff";
 import type { Journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
 import { acteurDe } from "../secrets/routes";

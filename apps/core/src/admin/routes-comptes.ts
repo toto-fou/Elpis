@@ -27,7 +27,7 @@ import {
   validerNomUtilisateur,
   ErreurNomUtilisateur,
 } from "@elpis/auth";
-import { chargerConfigBac } from "@elpis/sandbox/shared";
+import { chargerConfigBac, sandboxUsageBytes } from "@elpis/sandbox/shared";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
 import { fixedText, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -47,14 +47,13 @@ import type { Base, Executeur } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { auditer } from "./aides";
-import { mettreBacDeCoteDuCompte, sandboxUsageBytes, travailBac } from "./bac";
-import type { BacMisDeCote, PortBac } from "./bac";
-import { purgerCompteSurHotes } from "./pilote-bac";
+import { setAsideAccountSandbox } from "./sandbox-set-aside";
+import type { SetAsideSandbox } from "./sandbox-set-aside";
 import { definirAccesBureau, lireCorpsAccesLlm, vueAccesLlm, vueCiblesBureau } from "./comptes";
 import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { validerMotDePasse } from "../accounts/aides";
 import { reactiver, suspendre } from "../accounts/etat";
-import { bacDuNomMisDeCote, deleteUserFull } from "../accounts/suppression";
+import { bacDuNomMisDeCote, deleteUserFull } from "./account-deletion";
 import { estPlusHaut, roleDuNiveau } from "../identity/correspondance";
 import { fournisseursAuRoleGere } from "../identity/droits";
 import { exigerAdminLocal } from "../identity/etat";
@@ -70,10 +69,11 @@ import {
 } from "../llm/acces-moteurs";
 import { profilReseauDesReglages } from "../relay/identite";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { purgeAccountOnHosts, sandboxDriver, sandboxWorkDir } from "../sandbox";
+import type { SandboxPort } from "../sandbox";
 import { requestAccountId } from "../accounts/routes";
 import { boolParam, intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
-import { piloteBac } from "./pilote-bac";
 import { brancherPurgeRevocations } from "../ops/purge-revocations";
 
 interface DependancesAdminComptes {
@@ -84,7 +84,7 @@ interface DependancesAdminComptes {
   readonly revoquer: (uid: number | null) => Promise<unknown>;
   /** Suspension propagée aux process (flux, terminaux, exécutions) ; absente : une simple révocation. */
   readonly publierSuspension?: (uid: number) => Promise<boolean>;
-  readonly bac?: PortBac;
+  readonly bac?: SandboxPort;
 }
 
 const MO = 1024 * 1024;
@@ -133,20 +133,20 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     } catch (e) {
       dep.journal.error({ err: e }, "[admin] session_revoked publish failed (delete)");
     }
-    let misDeCote: BacMisDeCote | null = null;
+    let misDeCote: SetAsideSandbox | null = null;
     try {
       if (parti && (await bacDuNomMisDeCote(base, cible, parti)))
-        misDeCote = await mettreBacDeCoteDuCompte(cible, parti, dep.bac);
+        misDeCote = await setAsideAccountSandbox(cible, parti, dep.bac);
     } catch (e) {
       dep.journal.error({ err: e }, "[admin] account workspace not set aside, deletion refused");
       throw new HttpError(502, "Deletion not possible right now: ask your administrator.");
     }
     const remettre = async (): Promise<void> => {
       await misDeCote
-        ?.remettre()
+        ?.restore()
         .catch((e: unknown) => dep.journal.error({ err: e }, "[admin] workspace set aside not restored"));
     };
-    const echecsHotes = parti ? await purgerCompteSurHotes(cible, parti) : [];
+    const echecsHotes = parti ? await purgeAccountOnHosts(cible, parti) : [];
     if (echecsHotes.length) {
       for (const echec of echecsHotes) dep.journal.error(`[admin] account purge failed: ${echec}`);
       await remettre();
@@ -169,7 +169,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     }
     let supprime = false;
     let erreur: string | null = null;
-    if (avecBac && misDeCote !== null) [supprime, erreur] = await misDeCote.supprimer();
+    if (avecBac && misDeCote !== null) [supprime, erreur] = await misDeCote.discard();
     auditer(req, "admin.user.delete", { target_user_id: cible, target_username: parti });
     const reponse: Dict = { ok: true, sandbox_deleted: supprime };
     if (erreur) reponse["sandbox_error"] = erreur;
@@ -351,7 +351,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       u["network_profile_id"] = profilReseauDesReglages(s);
       u["forced_network_profile_id"] = s.forced_network_profile_id;
       const id = u["id"] as number;
-      const octets = await sandboxUsageBytes(id, travailBac(u["username"] as string, id));
+      const octets = await sandboxUsageBytes(id, sandboxWorkDir(u["username"] as string, id));
       u["sandbox_used_mb"] = Number(fixedText(octets / MO, 2));
       const identite = identites.get(id);
       u["identity"] = identite
@@ -441,7 +441,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     if (apres !== avant) {
       try {
         if (!dep.bac) throw new Error("no sandbox driver in this process");
-        await dep.bac.detruireConteneur(cible, username, travailBac(username, cible), avant);
+        await dep.bac.destroyContainer(cible, username, sandboxWorkDir(username, cible), avant);
         detruit = true;
       } catch (e) {
         dep.journal.warn(
@@ -676,6 +676,6 @@ export const module: CoreModule = {
       journal: ctx.journal.child({ domaine: "admin" }),
       revoquer: (uid) => ctx.events.revoquer(uid),
       publierSuspension: async (uid) => (await ctx.events.suspendre(uid)).propage,
-      bac: piloteBac(),
+      bac: sandboxDriver(),
     }),
 };

@@ -201,9 +201,9 @@ files of each `src`.
 | `relay` | services |  |  |
 | `root` |  |  | shell |
 | `routines` | features |  | features |
-| `sandbox` |  | services |  |
+| `sandbox` | services | services |  |
 | `secrets` | services |  | features |
-| `settings` |  |  | features |
+| `settings` | features |  | features |
 | `skills` | features |  | features |
 | `studio` |  |  | features |
 | `styles` |  |  | platform |
@@ -386,7 +386,7 @@ secret relay in the tool host (`packages/browser/src/relay.ts`).
   order (`apps/core/src/context/assemblage.ts`), for the engine's prefix cache;
   the set of tools does not vary from one message to the next; compaction
   summaries are never merged into the base.
-- **A single counting authority**: `apps/core/src/context/tokens.ts`.
+- **A single counting authority**: `apps/core/src/llm/tokens.ts`.
   No decision relies on a characters/token ratio.
 - **Pruning** (`apps/core/src/context/elagage.ts`): never modifies the
   working messages, never separates a tool call from its result, does not

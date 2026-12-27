@@ -11,7 +11,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { argumentsTooDeep } from "../context/history-message";
+import { argumentsTooDeep } from "../llm/history-message";
 import { journal } from "../journal";
 
 const log = journal("boucle.analyse-appels");

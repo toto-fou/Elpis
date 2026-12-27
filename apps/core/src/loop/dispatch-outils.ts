@@ -35,7 +35,7 @@ import {
   roleOf,
   toolCallsOf,
   tooDeepArgument,
-} from "../context/history-message";
+} from "../llm/history-message";
 import {
   ephemeral,
   mergeUserSuffix,

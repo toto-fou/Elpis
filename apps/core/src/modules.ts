@@ -48,6 +48,7 @@ import { module as projects } from "./projects/routes";
 import { module as prompts } from "./prompts/routes";
 import { module as routines } from "./routines/routes";
 import { module as secrets } from "./secrets/routes";
+import { module as settings } from "./settings";
 import { module as skills } from "./skills/routes";
 import { module as usage } from "./observability/routes-usage";
 import { module as voice, ports as voicePorts } from "./voice/routes";
@@ -63,6 +64,7 @@ export const CORE_MODULES: readonly CoreModule[] = [
   defaultRoutes,
   identity,
   accounts,
+  settings,
   tokens,
   oauth,
   mcpBridge,

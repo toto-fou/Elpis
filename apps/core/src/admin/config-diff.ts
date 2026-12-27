@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/audit-log/diff-config.ts — différence feuille par feuille de deux config.json pour le journal de sécurité, secrets masqués à toute profondeur (clés, `env`, `headers`, lignes de commande, URL) et valeurs longues résumées. */
+/** apps/core/src/admin/config-diff.ts — différence feuille par feuille de deux config.json pour le journal de sécurité, secrets masqués à toute profondeur (clés, `env`, `headers`, lignes de commande, URL) et valeurs longues résumées. */
 import { createHash } from "node:crypto";
 
 import { estDict, suffixSignatureJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { estSecretMasque, sameValue } from "../admin/config";
+import { estSecretMasque, sameValue } from "./config";
 import {
   isCommandKey,
   isSecretContainer,
@@ -12,7 +12,7 @@ import {
   presentedArgv,
   presentedText,
   secretLevel,
-} from "../admin/config-secrets";
+} from "./config-secrets";
 
 export const DIFF_MAX = 50;
 /** Budget des changements sérialisés (octets UTF-8) : la ligne du journal reste sous 4096 octets avec son enveloppe. */

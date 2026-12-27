@@ -6,7 +6,7 @@ import { ADDRESS_ROLES } from "@elpis/contracts";
 import type { RapportMoteur } from "@elpis/contracts";
 import { REFERENCE_LANGUAGE } from "@elpis/i18n";
 
-import { sonderTokenisation } from "../context/tokens";
+import { sonderTokenisation } from "./tokens";
 import { journal } from "../journal";
 import { englishText, inLanguage, t } from "../language";
 import {

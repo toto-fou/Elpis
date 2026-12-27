@@ -42,7 +42,7 @@ import {
   roleOf,
   textContent,
   toolCallsOf,
-} from "./history-message";
+} from "../llm/history-message";
 import {
   buildStateSystemMessage,
   countTurns,
@@ -63,7 +63,7 @@ import {
   imageForfaitTokens,
   measuredPromptTokens,
   tokensToChars,
-} from "./tokens";
+} from "../llm/tokens";
 
 const log = journal("elpis.compressor");
 

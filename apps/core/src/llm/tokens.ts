@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/context/tokens.ts — SEUL compteur de tokens : exact via la tokenisation du moteur de la cible (selon son profil), repli estimé (chars pondérés, ratio mesuré). */
+/** apps/core/src/llm/tokens.ts — SEUL compteur de tokens : exact via la tokenisation du moteur de la cible (selon son profil), repli estimé (chars pondérés, ratio mesuré). */
 import { createHash } from "node:crypto";
 
 import { bestEffort, estDict, safeSlice } from "@elpis/common";
@@ -7,10 +7,10 @@ import { CHARS_PER_TOKEN, config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
-import { engineUrlHeaders, llamaPost, loadedRouterModel, monotonic } from "../llm/llama-http";
-import { currentEngine } from "../llm/moteurs";
-import type { EngineRef } from "../llm/moteurs";
-import { surChangementDeModele } from "../llm/registre-caches";
+import { engineUrlHeaders, llamaPost, loadedRouterModel, monotonic } from "./llama-http";
+import { currentEngine } from "./moteurs";
+import type { EngineRef } from "./moteurs";
+import { surChangementDeModele } from "./registre-caches";
 import {
   callArguments,
   callId,

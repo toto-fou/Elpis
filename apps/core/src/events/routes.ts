@@ -5,7 +5,7 @@ import type { DependancesAuth, LigneUtilisateur } from "@elpis/auth";
 import type { FastifyRequest } from "fastify";
 
 import type { Journal } from "../journal";
-import { guardRevalidation } from "../relay/revalidation-guard";
+import { guardRevalidation } from "./revalidation-guard";
 import { LIVE_BODY_MAX } from "../notifications/envoi";
 import type { DefinitionRoute, Famille } from "../routes";
 import { servirCanal } from "./canal";

@@ -5,7 +5,7 @@ import { setTimeout as after } from "node:timers/promises";
 import { warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
-import { appelerHote } from "../admin/pilote-bac";
+import { callHost } from "../sandbox";
 import { sandboxHostFor } from "../relay/hotes";
 
 const DELAY_S = 2;
@@ -27,7 +27,7 @@ async function folderState(uid: number, username: string, folder: string, commit
     const path = `/api/sandbox/git/folder?${query}`;
     // The delay of the call does not cover the connection.
     const reply = await Promise.race([
-      appelerHote(host, uid, username, "GET", path, { delaiS: DELAY_S }),
+      callHost(host, uid, username, "GET", path, { timeoutS: DELAY_S }),
       after(DELAY_S * 1000, null, { ref: false }),
     ]);
     if (reply === null) throw new Error("no answer in time");

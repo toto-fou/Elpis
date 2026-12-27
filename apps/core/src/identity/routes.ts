@@ -13,7 +13,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { DebitConnexion } from "../accounts/debit-connexion";
 import { ConnexionRefusee } from "../accounts/ouverture";
-import type { PortBac } from "../admin/bac";
+import type { SandboxPort } from "../sandbox";
 import { ligneUtilisateur } from "@elpis/auth";
 import { groupesUtiles } from "./correspondance";
 import { empreinteFournisseur, fournisseursActifs, enregistrerTestReussi } from "./fournisseurs";
@@ -59,7 +59,7 @@ import { t } from "../language";
 import type { CoreModule } from "../core-module";
 import { oidcConfigurations } from "./oidc/configuration";
 import { accountsDeps } from "../accounts/routes";
-import { piloteBac } from "../admin/pilote-bac";
+import { sandboxDriver } from "../sandbox";
 
 interface DependancesIdentite {
   readonly auth: DependancesAuth & DependancesJetons;
@@ -71,7 +71,7 @@ interface DependancesIdentite {
   readonly publierSuspension?: (uid: number) => Promise<boolean>;
   /** Flux ouverts d'un compte rattaché coupés dans tous les process. */
   readonly revoquer: (uid: number, sid?: string) => Promise<unknown>;
-  readonly bac?: PortBac;
+  readonly bac?: SandboxPort;
 }
 
 const CORPS_DEPART_MAX = 4096;
@@ -588,7 +588,7 @@ export const module: CoreModule = {
       logMetric: accounts.logMetric,
       publierSuspension: async (uid) => (await ctx.events.suspendre(uid)).propage,
       revoquer: (uid, sid) => ctx.events.revoquer(uid, sid),
-      bac: piloteBac(),
+      bac: sandboxDriver(),
     });
   },
 };

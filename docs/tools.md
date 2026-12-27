@@ -67,7 +67,7 @@ copy removes it (response, code block, subagent report, routine output). The
 assistant's text is never restored before its Markdown rendering, neither live nor
 reloaded: a `<s>` or a `<think>` it quotes stays the same text in both cases. Results of an interrupted batch and job events
 go through the same function. Token counting sees the text as sent (one more character
-per marker, `context/tokens.ts` needs no change). `read_file` is
+per marker, `llm/tokens.ts` needs no change). `read_file` is
 neutralized like the rest (a cloned repository is the most common injection path).
 **Argument restoration**: what the model copies from a result into a tool
 must get its text back, otherwise the file, command or page written carries an

@@ -10,8 +10,8 @@ import {
   resultId,
   roleOf,
   toolCallsOf,
-} from "../context/history-message";
-import { estTokensText, toolPromptTokens } from "../context/tokens";
+} from "../llm/history-message";
+import { estTokensText, toolPromptTokens } from "../llm/tokens";
 import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import type { ReportedTimings, ReportedUsage } from "../llm/usage";
 import { avecPartDuCompte } from "../llm/part-compte";

@@ -11,7 +11,7 @@ import { categorize } from "../tools/categories";
 import { CTX } from "./config-contexte";
 import { neutraliserBalisesHarnais, sanitizeMessageHistory } from "./elagage";
 import { isSummaryCarrier } from "./etat-compression";
-import { contentParts, partText, roleOf, textContent } from "./history-message";
+import { contentParts, partText, roleOf, textContent } from "../llm/history-message";
 import { portMemoireAx, portProfilReseau, portPromptsCapacites } from "./ports";
 import { capaciteReseau, texteReseau } from "./reseau";
 

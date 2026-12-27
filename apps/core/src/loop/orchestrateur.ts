@@ -6,7 +6,7 @@ import { bestEffort, CancelledError, estDict, estErreurAnnulation, safeSlice } f
 
 import { ephemeral, mergeUserSuffix } from "../context/elagage";
 import { assembleOperationalContext } from "../context/assemblage";
-import { contentText, roleOf } from "../context/history-message";
+import { contentText, roleOf } from "../llm/history-message";
 import type { CompactionThreshold } from "../context/porte-compaction";
 import { LLAMA_MAX_TOOL_ITERATIONS } from "../llm/constantes";
 import { resolveContextWindow } from "../llm/fenetre-contexte";

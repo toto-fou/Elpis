@@ -45,7 +45,7 @@ installer move them to `.env`.
 ## Adding a configuration setting
 
 For a key of `config.json` (an instance setting an administrator edits). A setting of one
-account is another path: `apps/core/src/accounts/reglages.ts` and `packages/contracts/src/rest/reglages.ts`.
+account is another path: `apps/core/src/settings/document.ts` and `packages/contracts/src/rest/reglages.ts`.
 
 1. **Schema.** Declare the key in `packages/config/src/config-file-schema.ts`, in its section's
    object: the forms it accepts, its default, and (`failClosed`) the value a protection takes

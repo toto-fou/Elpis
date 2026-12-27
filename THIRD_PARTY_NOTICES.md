@@ -307,7 +307,6 @@ the core bundle.
 | fastq | 1.20.3 | ISC |
 | fflate | 0.8.4 | MIT |
 | find-my-way | 9.10.2 | MIT |
-| i18next | 27.2.12 | MIT |
 | inherits | 2.0.4 | ISC |
 | ipaddr.js | 2.5.0 | MIT |
 | is-unsafe | 2.0.4 | MIT |

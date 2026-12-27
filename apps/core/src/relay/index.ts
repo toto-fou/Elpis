@@ -126,9 +126,8 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
     return typeof sid === "string" && sid !== "" ? sid : undefined;
   }
 
-  /** Revalidation de la session lue à l'ouverture ; aucune pour un aperçu, dont l'identité est celle de son jeton. */
-  function revalidation(requete: FastifyRequest, uid: number, apercu: boolean): Revalidation {
-    if (apercu) return undefined;
+  /** Revalidation de la session lue à l'ouverture. */
+  function revalidation(requete: FastifyRequest, uid: number): Revalidation {
     const loginTs = requete.session.get("_login_ts");
     const sid = requete.session.get("_sid");
     const meta = metaSession(requete.session);
@@ -144,26 +143,33 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
     const hote = await sandboxHostFor(uid);
     if (hote === null) return refuser(reponse, 503, AUCUN_HOTE);
     if (!hote.token) return refuser(reponse, 503, SANS_JETON);
-    return relayerHttp(requete, reponse, hote, uid, ctx, apercu, revalidation(requete, uid, apercu));
+    return relayerHttp(
+      requete,
+      reponse,
+      hote,
+      uid,
+      ctx,
+      apercu,
+      apercu ? undefined : revalidation(requete, uid),
+    );
   };
 
   /** Contrôles d'avant l'upgrade, dans l'ordre de `_relay_ws` ; tout refus devient un 403 à la poignée de main (comme uvicorn). */
   async function preparerWs(requete: FastifyRequest): Promise<PreparationWs | null> {
-    const { uid, apercu, emisLe } = uidDeLaRequete(requete);
-    if (uid === null || !isRelayedPath(cheminDecode(requete))) return null;
-    if (apercu && !(await apercuAutorise(uid, emisLe))) return null;
+    const { uid, apercu } = uidDeLaRequete(requete);
+    if (uid === null || apercu || !isRelayedPath(cheminDecode(requete))) return null;
     const hote = await sandboxHostFor(uid);
     if (hote === null || !hote.token || estInterSite(requete.headers, requete.host)) return null;
     const { chemin, requete: query } = decouperCible(requete.originalUrl);
-    const url = urlAmont(wsUrl(hote.url), chemin, query, apercu);
+    const url = urlAmont(wsUrl(hote.url), chemin, query);
     if (url === null) return null;
     return {
       uid,
       url,
       entetes: await entetesRelais(hote, uid),
       chemin: percentDecode(chemin),
-      sid: apercu ? undefined : sidDeSession(requete),
-      revalider: revalidation(requete, uid, apercu),
+      sid: sidDeSession(requete),
+      revalider: revalidation(requete, uid),
     };
   }
 
@@ -249,7 +255,14 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
       contexte,
       routes: [
         ...RELAY_PREFIXES.flatMap((p) => routes(p, "session")),
-        ...PREVIEW_PREFIXES.flatMap((p) => routes(p, "public")),
+        // Files only: read, never written nor kept open.
+        ...PREVIEW_PREFIXES.map((p): DefinitionRoute => ({
+          methode: ["GET", "HEAD"],
+          chemin: `${p}*`,
+          processus: ["main"],
+          acces: "public",
+          traiter,
+        })),
       ],
     },
     fermerTerminauxDuCompte(uid, sid) {

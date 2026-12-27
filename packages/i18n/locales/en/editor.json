@@ -465,7 +465,6 @@
     "preview_markdown_svg_only": "Preview available for Markdown and SVG",
     "give_html_file": "Enter an .html file",
     "page_preview": "Page preview",
-    "no_file_short": "No file",
     "preview_in_left": "Preview available in the left pane",
     "fitted": "Fit"
   },
@@ -909,5 +908,16 @@
     "reload_text": "Your unsaved changes to “{{name}}” will be replaced.",
     "unreadable_version": "Version on disk unreadable",
     "restored_unsaved": "Your changes are restored (not saved)"
+  },
+  "web_preview": {
+    "restricted": "Isolated network",
+    "restricted_title": "The page loads nothing from outside your sandbox, as its network profile asks.",
+    "unreachable": "Your browser does not reach the preview's address. Open it in a tab to accept its certificate, then try again. If the tab does not open either, ask your administrator.",
+    "unreachable_http": "Your browser does not reach the preview's address. Its port is probably closed on the way: ask your administrator.",
+    "failed": "The preview could not be opened. Try again, or ask your administrator.",
+    "servers": "Running servers",
+    "width_full": "Width: full",
+    "width_tablet": "Width: tablet",
+    "width_phone": "Width: phone"
   }
 }

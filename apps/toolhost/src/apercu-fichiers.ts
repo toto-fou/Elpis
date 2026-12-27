@@ -52,7 +52,7 @@ export const BAC_DU_COMPTE: BacDuCompte = {
 };
 
 /** Jeton du chemin réinjecté dans la page (résolveur, Location) seulement sous la forme émise par main ; sinon 403 comme un jeton refusé. */
-export function exigerJetonCanonique(jeton: string): void {
+function exigerJetonCanonique(jeton: string): void {
   if (!JETON_CANONIQUE.test(jeton)) throw new HttpError(403, "Preview expired: reload it");
 }
 

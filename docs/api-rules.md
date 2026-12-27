@@ -178,9 +178,13 @@ assistant's avatar is the application logo (`POST /api/settings/assistant-avatar
   (60%) of the capacity or of the remaining space.
 - `GET /api/sandbox/serve/{path}` serves an active document with `CSP: sandbox`. The preview
   (`/api/sandbox/pv/{token}/{path}`) has an opaque origin and identity by token (1 h), `/x`
-  references are rewritten to the `~r/d<folder>/` resolver; `/api/sandbox/pvs/…` and
-  `/api/sandbox/preview/…` proxy to a server running in the sandbox (identity by token and by
-  session respectively).
+  references are rewritten to the `~r/d<folder>/` resolver.
+- A server running in the sandbox is shown on the preview's own origin, never on Elpis's:
+  `POST /api/web-preview/open` returns a single-use ticket (60 s) that only the Elpis page can
+  trade, on that origin, for an `HttpOnly` cookie tied to the session. Requests and WebSockets
+  reach `localhost:<port>` of the account's container through a `CONNECT` tunnel of the tool
+  host; no other machine can be named.
+  `GET /api/sandbox/web-servers` lists the listening ports.
 - Terminal: PTY served by the tool host (`apps/toolhost/src/terminal/`, node-pty), `umask 0022` (files 0644, directories 0755, like the agent and commands),
 quota checked during execution (the PTY is killed if the quota blows up), reaper
 for inactive sessions.

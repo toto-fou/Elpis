@@ -44,8 +44,8 @@ const CHECK_EVERY_LINES = 256;
 /** Inode revalidated at most 2 s apart (`_REVAL_EVERY_S`). */
 const REVALIDATE_MS = 2_000;
 
-/** Segment carrying a preview path (`/api/sandbox/pv|pvs/<token>`): a secret, never written to the log the staff reads. */
-const PREVIEW_TOKEN = /(\/api\/sandbox\/pvs?\/)[^/\s"'?#\\]+/gu;
+/** Segment carrying a preview path (`/api/sandbox/pv/<token>`): a secret, never written to the log the staff reads. */
+const PREVIEW_TOKEN = /(\/api\/sandbox\/pv\/)[^/\s"'?#\\]+/gu;
 
 export function maskPreviewTokens(input: string): string {
   return input.replace(PREVIEW_TOKEN, "$1<token>");

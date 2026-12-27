@@ -37,8 +37,10 @@
     "https": {
       "enabled": false,
       "main_port": 443,
-      "admin_port": 8443
+      "admin_port": 8443,
+      "preview_port": 8444
     },
+    "preview_url": "",
     "listen": "local"
   },
   "skins": {

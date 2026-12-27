@@ -3,8 +3,10 @@
 import { createHash } from "node:crypto";
 import { closeSync, createReadStream, readFileSync, statSync } from "node:fs";
 import { mkdtemp, open, rm } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
+import type { Duplex } from "node:stream";
 import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 
@@ -62,6 +64,7 @@ import {
   jobEventSchema,
   listDoneSchema,
   listEntrySchema,
+  portsReplySchema,
   readManyDoneSchema,
   readManyItemSchema,
   readStatSchema,
@@ -803,6 +806,51 @@ export class AgentClient implements AgentBac {
   /** Folder of the host's Git relay (`RELAY_DIR`, next to the accounts), mounted on `RELAY_MOUNT`. */
   get relayDir(): string {
     return path.posix.join(path.posix.dirname(path.posix.dirname(this.bac.sandboxPath)), RELAY_DIR);
+  }
+
+  /** Raw connection to a server of the container (its loopback included); a stopped sandbox is not started. */
+  async tunnel(port: number): Promise<Duplex> {
+    if (!this.versionOk) await this.checkVersion(true);
+    let fd: number;
+    try {
+      fd = grabSocket(this.socketPath);
+    } catch {
+      throw new AgentError("agent_unavailable", "no agent to reach");
+    }
+    try {
+      return await new Promise<Duplex>((resolve, reject) => {
+        const req = httpRequest({
+          socketPath: `/proc/self/fd/${fd}`,
+          method: "CONNECT",
+          path: `localhost:${port}`,
+          agent: false,
+        });
+        // Whole duration, not silence: an agent that answers byte by byte is cut too.
+        const late = setTimeout(() => req.destroy(new Error("no answer from the agent")), 10_000);
+        req.once("close", () => clearTimeout(late));
+        req.once("connect", (res, socket, head) => {
+          clearTimeout(late);
+          if (res.statusCode === 200) {
+            if (head.length > 0) socket.unshift(head);
+            return resolve(socket);
+          }
+          socket.destroy();
+          reject(new AgentError(res.statusCode === 502 ? "no_server" : "busy", `port ${port}`));
+        });
+        req.once("error", (e) => reject(new AgentError("agent_unavailable", message(e))));
+        req.end();
+      });
+    } finally {
+      closeSync(fd);
+    }
+  }
+
+  /** TCP servers listening in the container. */
+  async ports(): Promise<z.infer<typeof portsReplySchema>["ports"]> {
+    const d = await this.json("GET", "/v1/ports", SMALL, portsReplySchema, "invalid ports response", {
+      passive: true,
+    });
+    return d.ports;
   }
 
   hello(): Promise<Hello> {

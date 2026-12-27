@@ -44,7 +44,7 @@ optional and linked by HTTP.
 | **whisper.cpp / Piper** | 8090 / 8091 (loopback) | `deploy/voice/` | speech to text and text to speech — optional |
 | **desktop-agent** | 8765 (on the controlled machine) | `desktop-agent/` | Windows (pywinauto) / Linux (AT-SPI) screen control — optional |
 | **llama-server** | 8080 | llama.cpp, outside the repository | local inference; or any OpenAI-compatible engine, or a remote provider |
-| **Caddy** | 443 / 8443 | `deploy/caddy/` | HTTPS front end — optional |
+| **Caddy** | 443 / 8443 / 8444 | `deploy/caddy/` | HTTPS front end — optional |
 
 `./elpis start` launches toolhost, main and admin (the browser
 starts in each sandbox when its account first uses it);

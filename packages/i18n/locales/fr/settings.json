@@ -204,7 +204,6 @@
       "target_active": "Cible active : {{name}}",
       "target_default": "Cible : défaut",
       "target_change_failed": "Échec changement de cible",
-      "declared": "Déclarés",
       "external": "Externes",
       "manage": "Gérer / ajouter un serveur",
       "stdio_title": "{{name}} — type plus pris en charge : ce serveur n'est pas utilisé",

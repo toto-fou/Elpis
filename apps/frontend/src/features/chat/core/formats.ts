@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/core/formats.ts — pure chat formats and labels (ported from `app-chat.js`): message metrics, live status, tool pills, compaction and tool-loop labels, category tints. */
+/** apps/frontend/src/features/chat/core/formats.ts — pure chat formats and labels (ported from `app-chat.js`): message metrics, live status, tool pills, compaction and tool-loop labels. */
 import { fmtElapsed, fmtTokenCount, tokenBreakdown } from "../../../utils/pure-utils.ts";
 import { fmtDuration } from "../tools/format.ts";
 import type { TokenDetail } from "../../../utils/pure-utils.ts";
@@ -375,74 +375,4 @@ export function mdSnippet(t: unknown, max: number): string {
   s = s.replace(/(\*{1,3}|_{1,3}|~~)([^*_~]+)\1/g, "$2");
   s = s.replace(/\s+/g, " ").trim();
   return s.length > max ? s.slice(0, max - 1).trimEnd() + "…" : s;
-}
-
-interface StyleCategory {
-  bg: string;
-  toggle: string;
-}
-
-// Classes written in full: the precompiled Tailwind sheet only reads literals.
-const MCP_CAT_STYLES: Readonly<Record<string, StyleCategory>> = {
-  blue: { bg: "bg-blue-50 text-blue-600", toggle: "peer-checked:bg-blue-600 peer-checked:border-blue-600" },
-  sky: { bg: "bg-sky-50 text-sky-600", toggle: "peer-checked:bg-sky-600 peer-checked:border-sky-600" },
-  cyan: { bg: "bg-cyan-50 text-cyan-600", toggle: "peer-checked:bg-cyan-600 peer-checked:border-cyan-600" },
-  teal: { bg: "bg-teal-50 text-teal-600", toggle: "peer-checked:bg-teal-600 peer-checked:border-teal-600" },
-  emerald: {
-    bg: "bg-emerald-50 text-emerald-600",
-    toggle: "peer-checked:bg-emerald-600 peer-checked:border-emerald-600",
-  },
-  green: {
-    bg: "bg-green-50 text-green-600",
-    toggle: "peer-checked:bg-green-600 peer-checked:border-green-600",
-  },
-  lime: { bg: "bg-lime-50 text-lime-600", toggle: "peer-checked:bg-lime-600 peer-checked:border-lime-600" },
-  amber: {
-    bg: "bg-amber-50 text-amber-600",
-    toggle: "peer-checked:bg-amber-600 peer-checked:border-amber-600",
-  },
-  orange: {
-    bg: "bg-orange-50 text-orange-600",
-    toggle: "peer-checked:bg-orange-600 peer-checked:border-orange-600",
-  },
-  yellow: {
-    bg: "bg-yellow-50 text-yellow-600",
-    toggle: "peer-checked:bg-yellow-600 peer-checked:border-yellow-600",
-  },
-  red: { bg: "bg-red-100 text-red-600", toggle: "peer-checked:bg-red-600 peer-checked:border-red-600" },
-  rose: { bg: "bg-rose-100 text-rose-600", toggle: "peer-checked:bg-rose-600 peer-checked:border-rose-600" },
-  pink: { bg: "bg-pink-50 text-pink-600", toggle: "peer-checked:bg-pink-600 peer-checked:border-pink-600" },
-  fuchsia: {
-    bg: "bg-fuchsia-50 text-fuchsia-600",
-    toggle: "peer-checked:bg-fuchsia-600 peer-checked:border-fuchsia-600",
-  },
-  purple: {
-    bg: "bg-purple-50 text-purple-600",
-    toggle: "peer-checked:bg-purple-600 peer-checked:border-purple-600",
-  },
-  violet: {
-    bg: "bg-violet-50 text-violet-600",
-    toggle: "peer-checked:bg-violet-600 peer-checked:border-violet-600",
-  },
-  indigo: {
-    bg: "bg-indigo-50 text-indigo-600",
-    toggle: "peer-checked:bg-indigo-600 peer-checked:border-indigo-600",
-  },
-};
-const BLUE: StyleCategory = {
-  bg: "bg-blue-50 text-blue-600",
-  toggle: "peer-checked:bg-blue-600 peer-checked:border-blue-600",
-};
-
-function styleCategory(cat: { color?: unknown } | null | undefined): StyleCategory | null {
-  const c = typeof cat?.color === "string" ? cat.color.toLowerCase() : "";
-  return Object.prototype.hasOwnProperty.call(MCP_CAT_STYLES, c) ? (MCP_CAT_STYLES[c] ?? null) : null;
-}
-
-export function mcpCategoryBgClass(cat: { color?: unknown } | null | undefined): string {
-  return styleCategory(cat)?.bg ?? "bg-slate-100 text-slate-600";
-}
-
-export function mcpCategoryToggleClass(cat: { color?: unknown } | null | undefined): string {
-  return (styleCategory(cat) ?? BLUE).toggle;
 }

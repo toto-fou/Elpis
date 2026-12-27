@@ -18,7 +18,8 @@ aside.adm-rail input::placeholder { color: var(--rail-muted); }
    gradient) and --rail-radius. A transparent border insets a shape, whose
    background and focus ring stop at the padding. */
 .elpis-rail,
-.elpis-bubble {
+.elpis-bubble,
+.elpis-panel {
     --rail-fill: var(--rail-bg);
     --rail-radius: 8px;
     --rail-tint: color-mix(in srgb, var(--rail-text) 42%, var(--accent-500));
@@ -33,7 +34,7 @@ aside.adm-rail input::placeholder { color: var(--rail-muted); }
     line-height: 20px;
 }
 .elpis-rail { position: relative; z-index: 50; flex: none; width: 314px; height: 100%; overflow: clip; background: var(--rail-fill); }
-:where(body[class*="elpis-skin-"]:not(.elpis-dark-surface)) :is(.elpis-rail, .elpis-bubble) { --rail-accent: var(--accent-text-strong); }
+:where(body[class*="elpis-skin-"]:not(.elpis-dark-surface)) :is(.elpis-rail, .elpis-bubble, .elpis-panel) { --rail-accent: var(--accent-text-strong); }
 /* Skin made by people: its own fills, and an accent that leans on its text, readable whatever the colour of the rail. */
 :where(head:has(#elpis-plugin-skin) + body) :is(.elpis-rail, .elpis-bubble) {
     --rail-hover: inherit;
@@ -44,7 +45,7 @@ aside.adm-rail input::placeholder { color: var(--rail-muted); }
     color: var(--rail-text);
 }
 .elpis-rail-body { display: flex; flex-direction: column; width: 314px; height: 100%; background: var(--rail-fill); }
-:is(.elpis-rail, .elpis-bubble) :focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--rail-accent); }
+:is(.elpis-rail, .elpis-bubble, .elpis-panel) :focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--rail-accent); }
 :is(.elpis-rail, .elpis-bubble) b { color: var(--rail-text-strong); font-weight: 600; }
 
 /* Row: page or conversation. Icon, label, then what lines up on the right. */
@@ -201,7 +202,7 @@ aside.adm-rail input::placeholder { color: var(--rail-muted); }
     54% { transform: rotate(8deg); }
     74% { transform: rotate(-3deg); }
 }
-.elpis-rail-row > .elpis-rail-check {
+:is(.elpis-rail-row, label) > .elpis-rail-check {
     display: grid;
     place-items: center;
     width: 16px;
@@ -211,7 +212,8 @@ aside.adm-rail input::placeholder { color: var(--rail-muted); }
     color: transparent;
     font-size: 11px;
 }
-.elpis-rail-row[aria-pressed="true"] > .elpis-rail-check { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+.elpis-rail-row[aria-pressed="true"] > .elpis-rail-check,
+:is(:checked, :indeterminate) + .elpis-rail-check { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
 
 /* Foot: account, notifications, settings, console; the actions of a selection take its place. */
 .elpis-rail-foot { display: flex; flex: none; align-items: center; height: 48px; padding: 0 8px; }

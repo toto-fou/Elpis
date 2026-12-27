@@ -11,6 +11,15 @@
     "task": "Tasks",
     "skill": "Skills"
   },
+  "tool_category_hints": {
+    "fs": "Read and write",
+    "shell": "Run commands",
+    "git": "Track and publish",
+    "chart": "Curves, diagrams",
+    "office": "Word, Excel, slides",
+    "browser": "Read the web",
+    "desktop": "Drive a PC"
+  },
   "skins": {
     "slate": {
       "label": "Slate",

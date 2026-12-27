@@ -11,6 +11,15 @@
     "task": "Tâches",
     "skill": "Skills"
   },
+  "tool_category_hints": {
+    "fs": "Lire et écrire",
+    "shell": "Lancer des commandes",
+    "git": "Suivre et publier",
+    "chart": "Courbes, diagrammes",
+    "office": "Word, Excel, diapos",
+    "browser": "Lire le web",
+    "desktop": "Piloter un PC"
+  },
   "skins": {
     "slate": {
       "label": "Ardoise",

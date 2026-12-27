@@ -203,7 +203,6 @@
       "target_active": "Active target: {{name}}",
       "target_default": "Target: default",
       "target_change_failed": "Could not change the target",
-      "declared": "Declared",
       "external": "External",
       "manage": "Manage or add a server",
       "stdio_title": "{{name}} — type no longer supported: this server is not used",

@@ -38,7 +38,7 @@ const SIGN_KINDS = {
   ],
   processes: ["main|admin|toolhost|cli|single|INFO"],
   dates: [
-    "Mon|Tue|Wed|Thu|Fri|Sun|Saturday|Jan 1|Jan 1, 1970, 1:00 AM|Jan 01, 1970|01/01, 01:00 AM|1:00:01 AM",
+    "(?:Mon|Tues?|Wed(?:nes)?|Thu(?:rs)?|Fri|Sat(?:ur)?|Sun)(?:day)?|Jan 1|Jan 1, 1970, 1:00 AM|Jan 01, 1970|01/01, 01:00 AM|1:00:01 AM",
     String.raw`1/1/70, 1:00 AM|1/1/1970, 1:00:01 AM|1970-01-01T[\d:.]+Z|[\d,]+ days(?: ago)?`,
     String.raw`\d* ?m?s(?: \+ \d+ ms)?`,
   ],

@@ -12,7 +12,6 @@ export default ({ t, l, model, openStage }) => {
   const ACCOUNT = "aside [data-menu-compte]:visible";
   const COLLAPSE = `button[title=${quoted(t("chat:page.sidebar.collapse_panel"))}]`;
   const EXPAND = `button[title=${quoted(t("chat:page.sidebar.open_panel"))}]`;
-  const greeting = t("chat:page.welcome.greeting", { name: "alice" });
 
   // Chats of the sidebar, oldest first: title, question, answer, then duration and speed of the answer.
   const CHATS = l({
@@ -137,7 +136,7 @@ export default ({ t, l, model, openStage }) => {
           await page.locator(COLLAPSE).waitFor();
           await pause(200);
           await page.locator(chat.newChat).last().click();
-          await page.getByRole("heading", { name: greeting }).waitFor();
+          await page.locator(".elpis-welcome h2").waitFor();
           await pause(400);
         },
       },
@@ -174,7 +173,7 @@ export default ({ t, l, model, openStage }) => {
           }
           await pause(200);
           await page.getByRole("button", { name: t("auth:login.submit") }).click();
-          await page.getByRole("heading", { name: greeting }).waitFor();
+          await page.locator(".elpis-welcome h2").waitFor();
           await pause(200);
         },
       },

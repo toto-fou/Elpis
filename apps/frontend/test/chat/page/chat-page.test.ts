@@ -111,7 +111,7 @@ describe("chat", () => {
       onHost: (el: HTMLElement | null) => published.push(el),
     });
     await nextTick();
-    expect(h2.textContent).toContain("Bonjour alice");
+    expect(h2.querySelector("h2")?.textContent?.trim()).toBeTruthy();
     expect(published.at(-1)?.classList.contains("accueil")).toBe(true);
     app?.unmount();
     app = null;

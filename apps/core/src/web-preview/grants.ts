@@ -77,7 +77,7 @@ export class Grant {
   }
 }
 
-const secret = (): string => randomBytes(32).toString("base64url");
+const randomId = (): string => randomBytes(32).toString("base64url");
 /** The account is written in the name of a grant: the browser still tells whose data it keeps once the grant is gone. */
 const accountOf = (id: string): string => id.split(".")[1] ?? "";
 
@@ -90,7 +90,7 @@ export class Grants {
     const mine = [...this.tickets].filter(([, t]) => t.target.uid === target.uid);
     for (const [id] of mine.slice(0, Math.max(0, mine.length + 1 - MAX_TICKETS_PER_ACCOUNT)))
       this.tickets.delete(id);
-    const id = secret();
+    const id = randomId();
     this.tickets.set(id, { target, expires: now + TICKET_MS });
     return id;
   }
@@ -120,7 +120,7 @@ export class Grants {
     this.end(held);
     const mine = [...this.grants].filter(([, g]) => g.target.uid === target.uid);
     for (const [id] of mine.slice(0, Math.max(0, mine.length + 1 - MAX_GRANTS_PER_ACCOUNT))) this.end(id);
-    const id = `${secret()}.${target.uid}`;
+    const id = `${randomId()}.${target.uid}`;
     this.grants.set(id, new Grant(target, now));
     return { id, target, otherAccount };
   }

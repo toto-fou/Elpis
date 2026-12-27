@@ -6,6 +6,27 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.5.3 — 2026-12-27
+
+### Upgrading
+
+- **Web preview behind Caddy**: it needs port 8444, which `./elpis upgrade` does not open. With a local or company certificate, run `sudo deploy/caddy/install_caddy.sh` again, with the same extra names or addresses as at installation. With a public domain, run `sudo ./elpis configure`. `./elpis doctor` says when the port is missing.
+- **Web preview without Caddy**: open port 8003. Behind another front end, relay a second address to `127.0.0.1:8003` and set `security.preview_url` in `config.json`.
+
+### Changed
+
+- **Web preview of the editor**: an application running in the sandbox is shown as a browser would open it. Absolute paths, local storage, cookies, WebSockets and hot reload work.
+- **Running servers** are listed above the page: pick one, or wait for yours to start.
+- **Width** of the page: full, tablet or phone. The page also opens in a browser tab.
+- **Network profiles**: the preview works with all of them. With a restricted one, the page loads nothing from outside the sandbox.
+- **MCP panel**: it takes the look of the conversation sidebar and keeps its switches. Each category shows a colored icon, its name and a few words on what it does; its tools unfold under it on a tree, with one box each and one for all.
+- **Tools of a category that is off**: ticking one turns the category on with that tool only.
+- **Servers declared by the administrator** are listed under **External** with the others, in the MCP panel and in the `/mcp` menu.
+
+### Fixed
+
+- **Veilleuse skin**: the composer hid the bottom of the MCP and Generation panels.
+
 ## 0.5.2 — 2026-12-27
 
 ### Upgrading

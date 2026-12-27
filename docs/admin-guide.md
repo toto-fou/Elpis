@@ -167,6 +167,7 @@ Each limit has its own page. This table says where to go.
 | Root rights in the sandbox | **Limits & policy** › **Advanced** | Depends on the network profile |
 | Controlling a computer | **Vision & machines**, then **Accounts** | Administrators only, or everyone, for each machine |
 | Tools from another application | **MCP tools** › **Tool tokens** | Allowed |
+| The choice of skin | **Appearance** › **Enforce the default skin** | Each account chooses |
 | Skins created by accounts | **Appearance** › **Allow personal skins** | Allowed, 10 per account |
 
 ### External providers
@@ -448,13 +449,15 @@ In **System** › **Instance**:
 - **Identity**: the **Name** and **Logo** replace those of the application and of the assistant, for everyone.
 - **Language**: the **Default language** is that of the sign-in page and of accounts that have not chosen one. Everyone chooses theirs in their settings.
 - **Welcome screen**: image or pictogram shown before the first message, and the mascots offered.
-- **Sign-in page**: title, subtitle, logo and colors. This is the only page visible without an account: write nothing internal there.
+- **Sign-in page**: title, subtitle, logo and colors, those of the default skin unless you turn off **Skin colors**; a browser that has already opened the application keeps the last skin used there, unless you enforce the default one. This is the only page visible without an account: write nothing internal there.
 - **Recent chats**: beyond this number of chats per account, the oldest are archived (100 by default).
 
 ### Skins
 
 In **Appearance**, **Active** offers a skin to accounts and **Set** chooses the one of accounts that have not chosen any.
 
+- **Enforce the default skin** gives it to everyone. Accounts keep only the light or dark mode; the skin each one had chosen comes back when you turn this off.
+- **Olivia**, the default skin of a new instance, shows its own name, logo and animated mascot: the logo replaces your images in the side panel, the conversations, the new chat and the sign-in page.
 - **Create** starts from an existing skin, with a live preview.
 - **Import** adds a package, turned off until you have looked at it.
 - If you delete a skin, the accounts that use it go back to the default one.

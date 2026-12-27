@@ -351,6 +351,7 @@
     },
     "skin": {
       "label": "Skin",
+      "set_by_admin": "Set by the administrator",
       "instance": "Instance skins",
       "mine": "My skins",
       "mine_count": "My skins ({{n}}/{{max}})",
@@ -364,7 +365,7 @@
       "label": "New chat welcome",
       "animate": "Animate the welcome.",
       "reduced": "Animations are reduced: uncheck to keep the scene still.",
-      "plays": "The mascot plays around the word; uncheck for a still image."
+      "plays": "The mascot is animated; uncheck for a still image."
     }
   },
   "generation": {

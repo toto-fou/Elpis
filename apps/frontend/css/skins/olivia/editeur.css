@@ -1,0 +1,99 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/skins/olivia/editeur.css — slate night or white page, violet for the open view; tabs and rows marked by a line, as in the Elpis skin. */
+body.elpis-skin-olivia .ed2 {
+  --ed-r: 6px;
+  --ed-r-lg: 9px;
+  --ed-arbre-hauteur: 27px;
+}
+body.elpis-skin-olivia .ed2--encre {
+  --ed-code-bg: #171d2a;
+  --ed-code-fg: #dfe4f2;
+  --ed-code-muted: #9ba6bc;
+  --ed-code-accent: #ab9afb;
+  --ed-plan: #171d2a;
+  --ed-bande: #111621;
+  --ed-releve: #222b3d;
+  --ed-champ: #1e2635;
+  --ed-ink: #dfe4f2;
+  --ed-ink-2: #bcc5d8;
+  --ed-muted: #9ba6bc;
+  --ed-line: rgb(223 228 242 / 0.11);
+  --ed-line-soft: rgb(223 228 242 / 0.06);
+  --ed-hover: rgb(223 228 242 / 0.06);
+  --ed-press: rgb(223 228 242 / 0.11);
+  --ed-select: rgb(171 154 251 / 0.16);
+  --ed-select-ink: #c4b8fd;
+  --ed-accent: #ab9afb;
+  --ed-accent-fg: #171d2a;
+  --ed-ring: #ab9afb;
+  --ed-ok: #8fcf9f;
+  --ed-warn: #e2bd74;
+  --ed-danger: #f29488;
+  --ed-ic-dossier: #8f83f5;
+  --ed-syn-mot: #b9a8ff;
+  --ed-syn-texte: #9fd6a8;
+  --ed-syn-nombre: #e8b78a;
+  --ed-syn-com: #8792aa;
+  --ed-syn-type: #8fd0ff;
+  --ed-syn-var: #dfe4f2;
+  --ed-syn-op: #aab4c9;
+}
+body.elpis-skin-olivia .ed2--papier {
+  --ed-code-bg: #fbfbfe;
+  --ed-code-fg: #1e2636;
+  --ed-code-muted: #5c6680;
+  --ed-code-accent: #574eea;
+  --ed-plan: #fbfbfe;
+  --ed-bande: #eef0f7;
+  --ed-releve: #ffffff;
+  --ed-champ: #f3f4fa;
+  --ed-ink: #1e2636;
+  --ed-ink-2: #465069;
+  --ed-muted: #5c6680;
+  --ed-line: #d8dcea;
+  --ed-line-soft: #e6e9f3;
+  --ed-hover: rgb(30 38 54 / 0.05);
+  --ed-press: rgb(30 38 54 / 0.09);
+  --ed-voile: rgb(30 38 54 / 0.18);
+  --ed-select: rgb(87 78 234 / 0.12);
+  --ed-select-ink: #463ccb;
+  --ed-accent: #574eea;
+  --ed-accent-fg: #ffffff;
+  --ed-ring: #574eea;
+  --ed-ok: #1f7a43;
+  --ed-warn: #8f5a00;
+  --ed-danger: #b8322a;
+  --ed-ic-dossier: #6b62ee;
+  --ed-syn-mot: #5a3fd6;
+  --ed-syn-texte: #1f7a43;
+  --ed-syn-nombre: #9a4d12;
+  --ed-syn-com: #626d87;
+  --ed-syn-type: #1a639c;
+  --ed-syn-var: #1e2636;
+  --ed-syn-op: #465069;
+}
+body.elpis-skin-olivia .ed2 .elpis-ed-barre [role="tablist"] {
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
+}
+body.elpis-skin-olivia .ed2 .elpis-ed-barre .elpis-editor-tab {
+  height: auto;
+  border-radius: 0;
+  box-shadow: inset -1px 0 0 var(--ed-line-soft);
+}
+body.elpis-skin-olivia .ed2 .elpis-ed-barre .elpis-editor-tab[aria-selected="true"] {
+  box-shadow: inset 0 2px 0 var(--ed-accent), inset -1px 0 0 var(--ed-line-soft);
+}
+body.elpis-skin-olivia .ed2 .elpis-ed-barre .elpis-editor-tab[aria-selected="true"]::before,
+body.elpis-skin-olivia .ed2 .elpis-ed-barre .elpis-editor-tab[aria-selected="true"]::after {
+  display: none;
+}
+body.elpis-skin-olivia .ed2 .elpis-ed-explorateur [role="treeitem"].elpis-tree-active {
+  border-radius: 2px var(--ed-r) var(--ed-r) 2px;
+  box-shadow: inset 2px 0 0 var(--ed-accent);
+}
+body.elpis-skin-olivia .ed2 .elpis-zone-vide__titre {
+  font-family: var(--font-titre);
+  font-weight: 500;
+}

@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/apparence.ts — skins visibles par l'utilisateur (`/api/skins`) ; la forme de la console en dérive. */
+/** packages/contracts/src/rest/apparence.ts — skins visible to the user (`/api/skins`); the console shape derives from it. */
 import type { TextKey } from "@elpis/i18n";
 import { z } from "zod";
 
 import { dictionnaire } from "./commun";
 import { schemaMascotteCatalogue } from "./reglages";
 
-/** Jeu de couleurs d'une même structure ; id vide : les jetons de base du skin. */
+/** Colour set of one same structure; empty id: the skin's base tokens. */
 export const schemaPaletteSkin = z.object({
   id: z.string(),
   label: z.string(),
   desc: z.string().optional(),
   sw: z.array(z.string()),
 });
-/** `css_url` n'existe que pour un skin de plugin ; `brand` et `mascot` seulement s'ils sont définis. */
+/** `css_url` exists only for a plugin skin; `brand` and `mascot` only if they are defined. */
 export const schemaSkin = z.object({
   id: z.string(),
   label: z.string(),
@@ -25,9 +25,9 @@ export const schemaSkin = z.object({
   mascot: z.unknown().optional(),
   palettes: z.array(schemaPaletteSkin).optional(),
   css_url: z.string().optional(),
-  /** Feuille d'éditeur, présente seulement si le skin a un editeur.css ; sinon éditeur classique. */
+  /** Editor sheet, present only if the skin has an editeur.css; otherwise the classic editor. */
   editor_css_url: z.string().optional(),
-  /** Habillage personnel du compte (id `perso:<id>`). */
+  /** Personal skin of the account (id `perso:<id>`). */
   perso: z.boolean().optional(),
 });
 export type Skin = z.infer<typeof schemaSkin>;
@@ -41,6 +41,7 @@ export const SHIPPED_SKIN_TEXTS: ReadonlyMap<string, { readonly label?: TextKey;
     ["emeraude", { label: "content:skins.emerald.label", desc: "content:skins.emerald.desc" }],
     ["kiki", { desc: "content:skins.kiki.desc" }],
     ["llamacpp", { desc: "content:skins.llamacpp.desc" }],
+    ["olivia", { desc: "content:skins.olivia.desc" }],
     ["pingouins", { label: "content:skins.penguins.label", desc: "content:skins.penguins.desc" }],
     ["terminal", { desc: "content:skins.terminal.desc" }],
     ["veilleuse", { label: "content:skins.night_light.label", desc: "content:skins.night_light.desc" }],
@@ -53,7 +54,7 @@ export const schemaReponseSkins = z.object({
 });
 const schemaJetonsPerso = z.record(z.string(), z.string());
 
-/** Corps de `POST /api/skins/perso` et `/verifier` : un `skin.json` de jetons seuls (`overwrite` ignoré par `/verifier`). */
+/** Body of `POST /api/skins/perso` and `/verifier`: a tokens-only `skin.json` (`overwrite` ignored by `/verifier`). */
 export const schemaCorpsPerso = z.object({
   id: z.string(),
   label: z.string(),
@@ -73,7 +74,7 @@ export const schemaContrastePerso = z.object({
   ok: z.boolean(),
 });
 
-/** Rapport de vérification ; `css` est vide s'il reste une erreur de structure (clé, valeur, requis). */
+/** Check report; `css` is empty if a structure error remains (key, value, required). */
 export const schemaRapportPerso = z.object({
   ok: z.boolean(),
   erreurs: z.array(z.string()),
@@ -83,10 +84,10 @@ export const schemaRapportPerso = z.object({
 });
 export type RapportPerso = z.infer<typeof schemaRapportPerso>;
 
-/** Préfixe des ids d'habillage personnel (`perso:<id>`), commun au serveur et à l'interface. */
+/** Prefix of personal skin ids (`perso:<id>`), common to the server and the interface. */
 export const PREFIXE_PERSO = "perso:";
 
-/** Habillage du compte : forme d'un skin de `/api/skins`, sans le préfixe `perso:` dans `id`. */
+/** Account skin: shape of an `/api/skins` skin, without the `perso:` prefix in `id`. */
 export const schemaSkinPerso = z.object({
   id: z.string(),
   label: z.string(),

@@ -49,6 +49,8 @@ interface NotificationsDeps {
   announce(message: string): void;
   openChatById(id: unknown): void;
   routines(): NotificationRoutines | null;
+  /** Name shown in the tab; absent: the title of the page (console). */
+  readonly appName?: Readonly<Ref<string>> | undefined;
 }
 
 const PAGE_SIZE = 50;
@@ -502,16 +504,17 @@ export function createNotifications(dep: NotificationsDeps) {
   }
 
   // "(N) Elpis" badge in the background tab's title, removed on return or at zero.
-  const baseTitle = typeof document !== "undefined" ? document.title || "Elpis" : "Elpis";
+  const pageTitle = typeof document !== "undefined" ? document.title || "Elpis" : "Elpis";
   function applyTitleBadge(): void {
     if (typeof document === "undefined") return;
     const n = notifUnread.value || 0;
+    const baseTitle = dep.appName?.value ?? pageTitle;
     document.title =
       n > 0 && document.visibilityState === "hidden"
         ? "(" + (n > 99 ? "99+" : String(n)) + ") " + baseTitle
         : baseTitle;
   }
-  watch(notifUnread, applyTitleBadge);
+  watch([notifUnread, () => dep.appName?.value], applyTitleBadge, { immediate: true });
   watch(showNotifPanel, (open) => {
     if (open) startClock();
     else stopClock();

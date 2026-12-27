@@ -7,7 +7,9 @@ import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { readMotionChoice, reducedMotionFor } from "../../platform/motion";
 import { SHIPPED_MASCOTS } from "../../utils/look-names";
-import type { HomeScene, showHome } from "./home";
+import { showDrawn } from "./drawn";
+import type { MascotScene } from "./drawn";
+import type { showHome } from "./home";
 
 interface CatalogueEntry {
   id: string;
@@ -50,6 +52,9 @@ const SLEEP_DELAY_MS = 3 * 60 * 1000;
 const WANDER_DELAY_MS = 45 * 1000;
 const WANDERS = ["vol", "souffle", "ronde", "foudre", "pouvoir"];
 const KIKI_WANDERS = ["fusillade", "coupe"];
+/** The mascot drawn in one animated SVG, and what she does when nothing happens. */
+const DRAWN = "olivia";
+const DRAWN_WANDERS = ["danse"];
 
 /** Scene id (see scenes.ts) played for each state. */
 const SCENARIOS: Readonly<Record<MascotStateName, string>> = {
@@ -119,10 +124,15 @@ export function createMascot(refs: MascotRefs, ctx: MascotCtx) {
   let wanderTimer: Timer | undefined;
   let wanderCount = 0;
 
+  /** The skin's mascot waits for the account's settings (`mascottes_on` comes with them): the account may have turned it off. */
+  const mascotPending = computed(
+    () => (settings.value || {}).mascottes_on === undefined && !!ctx.currentSkin?.value?.mascot,
+  );
+
   /** Mascot the account wants: off by default, except a skin that brings its own while the account has not turned it off. */
   const mascotActive = computed(() => {
     const s = settings.value || {};
-    if (s.mascottes_on === false) return false;
+    if (s.mascottes_on === false || mascotPending.value) return false;
     return s.welcome_mascot_on ?? !!ctx.currentSkin?.value?.mascot;
   });
 
@@ -221,7 +231,7 @@ export function createMascot(refs: MascotRefs, ctx: MascotCtx) {
   function armWander(): void {
     clearTimeout(wanderTimer);
     wanderTimer = setTimeout(() => {
-      const list = skinKiki.value ? KIKI_WANDERS : WANDERS;
+      const list = skinKiki.value ? KIKI_WANDERS : mascotId.value === DRAWN ? DRAWN_WANDERS : WANDERS;
       mascotWander.value = list[wanderCount++ % list.length] ?? "";
     }, WANDER_DELAY_MS);
   }
@@ -289,9 +299,10 @@ export function createMascot(refs: MascotRefs, ctx: MascotCtx) {
   }
 
   const homeHost = ref<HTMLElement | null>(null);
-  let scene: HomeScene | null = null;
+  let scene: MascotScene | null = null;
   let mounting = 0;
 
+  const animatedHome = computed(() => (settings.value || {}).welcome_mascot_anime !== false);
   const motionReduced = computed(() => reducedMotionFor(readMotionChoice((settings.value || {}).ui_motion)));
 
   function unmountScene(): void {
@@ -303,6 +314,17 @@ export function createMascot(refs: MascotRefs, ctx: MascotCtx) {
     const host = homeHost.value;
     if (!host || !mascotVisible.value) return;
     const token = ++mounting;
+    if (mascotId.value === DRAWN) {
+      unmountScene();
+      scene = showDrawn(host, {
+        character: DRAWN,
+        scenario: scenarioFor(mascotState.value),
+        animated: animatedHome.value,
+        intro: first && !motionReduced.value,
+        onDone: onSceneDone,
+      });
+      return;
+    }
     let mod: { showHome: typeof showHome };
     try {
       mod = await import("./home");
@@ -312,10 +334,9 @@ export function createMascot(refs: MascotRefs, ctx: MascotCtx) {
     }
     if (token !== mounting || !mascotVisible.value) return;
     unmountScene();
-    const setting = (settings.value || {}).welcome_mascot_anime;
-    const animated = setting !== false;
+    const animated = animatedHome.value;
     const style = adminStyle();
-    scene = mod.showHome(host, {
+    const home = mod.showHome(host, {
       base: BASE,
       character: mascotId.value,
       word: skinKiki.value ? "kiki" : "elpis",
@@ -328,16 +349,14 @@ export function createMascot(refs: MascotRefs, ctx: MascotCtx) {
       wordScale: style.word_scale,
       characterScale: style.mascot_scale,
     });
+    scene = home;
     log.info(
       "[mascot] home scene mounted:",
-      scene.choice,
+      home.choice,
       "· animated:",
       animated,
-      "(setting:",
-      String(setting),
       "· reduced motion:",
       motionReduced.value,
-      ")",
     );
   }
 
@@ -369,7 +388,7 @@ export function createMascot(refs: MascotRefs, ctx: MascotCtx) {
     }
   });
 
-  watch([() => (settings.value || {}).welcome_mascot_anime, motionReduced], () => {
+  watch([animatedHome, motionReduced], () => {
     if (homeHost.value) void mountScene(false);
   });
 
@@ -379,7 +398,7 @@ export function createMascot(refs: MascotRefs, ctx: MascotCtx) {
       return `${s.motif}|${s.word_scale}|${s.mascot_scale}`;
     },
     () => {
-      if (homeHost.value) void mountScene(false);
+      if (homeHost.value && mascotId.value !== DRAWN) void mountScene(false);
     },
   );
 
@@ -403,6 +422,7 @@ export function createMascot(refs: MascotRefs, ctx: MascotCtx) {
     perchX,
     perchDuration,
     mascotVisible,
+    mascotPending,
     mascotState,
     homeHost,
     motionReduced,

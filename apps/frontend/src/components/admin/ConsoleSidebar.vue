@@ -206,7 +206,7 @@ const {
                 </div>
               </div>
               <button
-                v-for="sk in adm.APP_SKINS"
+                v-for="sk in adm.APP_SKINS.length > 1 ? adm.APP_SKINS : []"
                 :key="'skin-' + sk.id"
                 type="button"
                 class="adm-menu__item"

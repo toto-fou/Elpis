@@ -1,0 +1,94 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- The Olivia mascot, every state in one drawing: the address picks it ("olivia.svg#salut"); without one, she rests. Asleep, she stops moving after three minutes: a forgotten tab costs nothing. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><style>
+.all{transform-origin:128px 236px;animation:breathe 3.4s ease-in-out infinite}
+.leaf{transform-origin:190px 117px;animation:sway 3.4s ease-in-out infinite}.r.leaf{animation-name:sway-r}
+.eyes{transform-origin:191px 222px;animation:idle 7s ease-in-out infinite}
+.shut,.joy,.zzz{display:none}
+
+#salut:target .all{animation:greet 2.6s infinite}
+#salut:target .leaf{animation:flap 2.6s infinite}#salut:target .r.leaf{animation-name:flap-r}
+#salut:target .eyes{animation:none}#salut:target .eyes .r{animation:wink 2.6s step-end infinite}
+#salut:target .joy{display:inline}#salut:target .joy .l{display:none}#salut:target .joy .r{animation:winked 2.6s step-end infinite}
+
+#reveil:target .all{animation:wake 3.6s infinite}
+#reveil:target .leaf{animation:perk 3.6s ease-in-out infinite}#reveil:target .r.leaf{animation-name:perk-r}
+#reveil:target .shut{display:inline;animation:rouse 3.6s step-end infinite}#reveil:target .eyes{animation:open 3.6s ease-out infinite}
+
+#sommeil:target .all,#sieste:target .all{animation:doze 4s ease-in-out 45 forwards}
+#sommeil:target .leaf,#sieste:target .leaf{animation:none;transform:rotate(-20deg)}
+#sommeil:target .r.leaf,#sieste:target .r.leaf{transform:rotate(26deg)}
+#sommeil:target .shut,#sieste:target .shut,#danse:target .joy,#sieste:target .zzz{display:inline}
+#sommeil:target .eyes,#sieste:target .eyes,#danse:target .eyes{display:none}
+.zzz path{animation:rise 3.6s ease-out 50;opacity:0}.zzz path+path{animation-delay:1.2s}.zzz path+path+path{animation-delay:2.4s}
+
+#chantier:target .eyes{animation:look 3.6s ease-in-out infinite}
+#marche:target .all{animation:hop .54s infinite}
+#marche:target .leaf,#elan:target .leaf{animation:flutter .54s ease-in-out infinite}#marche:target .r.leaf,#elan:target .r.leaf{animation-name:flutter-r}
+#marche:target .eyes,#elan:target .eyes{animation:none;transform:translateX(16px)}
+#elan:target .all{animation:none}
+#danse:target .all{animation:dance 1.1s infinite}
+#danse:target .leaf{animation:flutter .55s ease-in-out infinite}#danse:target .r.leaf{animation-name:flutter-r}
+
+#still:target *{animation:none!important}
+
+@keyframes breathe{50%{transform:scale(1.018,.975)}}
+@keyframes sway{50%{transform:rotate(-5deg)}}
+@keyframes sway-r{50%{transform:rotate(6deg)}}
+@keyframes idle{0%,27%,33%,48%,62%,78%,84%,100%{transform:none}30%,81%{transform:scaleY(.08)}51%,59%{transform:translateX(9px)}}
+@keyframes greet{
+0%,48%,54%,92%,100%{transform:none;animation-timing-function:ease-in-out}
+8%{transform:scale(1.12,.84);animation-timing-function:ease-in}
+13%{transform:scale(.93,1.11);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+23%{transform:translateY(-38px);animation-timing-function:cubic-bezier(.6,0,.8,.3)}
+33%{transform:scale(.94,1.09);animation-timing-function:ease-out}
+37%{transform:scale(1.14,.82);animation-timing-function:ease-in-out}
+43%{transform:scale(.97,1.04)}
+62%,84%{transform:rotate(9deg)}}
+@keyframes flap{0%,8%,50%,100%{transform:none}15%{transform:rotate(-20deg)}30%{transform:rotate(20deg)}38%{transform:rotate(-16deg)}44%{transform:rotate(6deg)}}
+@keyframes flap-r{0%,8%,50%,100%{transform:none}15%{transform:rotate(22deg)}30%{transform:rotate(-18deg)}38%{transform:rotate(18deg)}44%{transform:rotate(-6deg)}}
+@keyframes wink{0%,84%{opacity:1}62%{opacity:0}}
+@keyframes winked{0%,84%{opacity:0}62%{opacity:1}}
+@keyframes rouse{0%{opacity:1}26%{opacity:0}}
+@keyframes open{0%,25.9%{opacity:0;transform:scaleY(.1)}26%{opacity:1;transform:scaleY(.1)}32%,72%,78%,100%{opacity:1;transform:none}34%{opacity:1;transform:scale(1.08,1.12)}75%{opacity:1;transform:scaleY(.08)}}
+@keyframes wake{
+0%,22%{transform:scale(1.05,.92);animation-timing-function:ease-in}
+30%{transform:scale(1.12,.84);animation-timing-function:ease-in}
+34%{transform:scale(.93,1.1);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+41%{transform:translateY(-30px);animation-timing-function:cubic-bezier(.6,0,.8,.3)}
+48%{transform:scale(.95,1.08);animation-timing-function:ease-out}
+51%{transform:scale(1.12,.85);animation-timing-function:ease-in-out}
+56%{transform:scale(.97,1.04)}61%,100%{transform:none}}
+@keyframes perk{0%,28%{transform:rotate(-20deg)}40%{transform:rotate(14deg)}50%{transform:rotate(-14deg)}58%{transform:rotate(6deg)}66%,100%{transform:none}}
+@keyframes perk-r{0%,28%{transform:rotate(26deg)}40%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}58%{transform:rotate(-6deg)}66%,100%{transform:none}}
+@keyframes doze{0%,100%{transform:scale(1.03,.95)}50%{transform:scale(1.07,.89)}}
+@keyframes rise{0%{transform:translate(0,14px) scale(.6);opacity:0}30%{opacity:1}100%{transform:translate(22px,-34px) scale(1.15);opacity:0}}
+@keyframes look{0%,100%{transform:translate(-13px,5px)}45%,60%{transform:translate(13px,5px)}}
+@keyframes hop{
+0%,100%{transform:scale(1.1,.87);animation-timing-function:ease-in}
+14%{transform:scale(.94,1.09);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+50%{transform:translateY(-34px);animation-timing-function:cubic-bezier(.6,0,.8,.3)}
+86%{transform:scale(.95,1.08);animation-timing-function:ease-out}}
+@keyframes flutter{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(12deg)}}
+@keyframes flutter-r{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-12deg)}}
+@keyframes dance{
+0%,100%{transform:translateX(-18px) rotate(-9deg) scale(1.09,.88);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+25%{transform:translateY(-24px);animation-timing-function:cubic-bezier(.6,0,.8,.3)}
+50%{transform:translateX(18px) rotate(9deg) scale(1.09,.88);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+75%{transform:translateY(-24px);animation-timing-function:cubic-bezier(.6,0,.8,.3)}}
+</style>
+<defs>
+<linearGradient id="berry" x1="18%" y1="4%" x2="82%" y2="100%"><stop stop-color="#D77BFF"/><stop offset=".38" stop-color="#A43CEB"/><stop offset=".76" stop-color="#7023CF"/><stop offset="1" stop-color="#4B159E"/></linearGradient>
+<linearGradient id="leaf" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#B9F52D"/><stop offset=".48" stop-color="#55D42E"/><stop offset="1" stop-color="#079B57"/></linearGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1CA95B"/><stop offset="1" stop-color="#006B51"/></linearGradient>
+</defs>
+<g id="still"><g id="salut"><g id="reveil"><g id="sommeil"><g id="sieste"><g id="chantier"><g id="marche"><g id="elan"><g id="danse">
+<g class="all"><g transform="translate(17.8 52.1) scale(.58)">
+<g class="leaf l"><path d="M190 117C143 107 88 83 63 31C119 24 174 47 190 117Z" fill="url(#leaf)"/><path d="M190 117C151 83 111 57 63 31C94 83 143 109 190 117Z" fill="url(#shade)" opacity=".88"/><path d="M68 34C117 48 158 77 188 113" fill="none" stroke="#D7FF76" stroke-width="3" stroke-linecap="round" opacity=".75"/></g><g class="leaf r"><path d="M190 119C188 59 218 12 273 0C281 58 250 104 190 119Z" fill="url(#leaf)"/><path d="M190 119C218 75 246 39 273 0C266 61 235 102 190 119Z" fill="url(#shade)" opacity=".9"/><path d="M192 115C215 72 244 34 270 3" fill="none" stroke="#D7FF76" stroke-width="3" stroke-linecap="round" opacity=".72"/></g>
+<path d="M190 104C278 104 326 151 326 222C326 287 277 317 190 317C103 317 54 287 54 222C54 151 102 104 190 104Z" fill="url(#berry)"/><path d="M322 172C333 236 300 296 236 311C286 308 326 281 326 222C326 203 325 186 322 172Z" fill="#351078" opacity=".28"/><path d="M80 185C88 150 117 126 157 121C127 137 109 158 97 188C92 201 76 198 80 185Z" fill="#FFF" opacity=".58"/>
+<g class="eyes"><g class="l"><ellipse cx="145" cy="220" rx="23" ry="37" fill="#1C104B"/><circle cx="153" cy="205" r="8" fill="#FFF"/></g><g class="r"><ellipse cx="237" cy="220" rx="23" ry="37" fill="#1C104B"/><circle cx="245" cy="205" r="8" fill="#FFF"/></g></g>
+<g class="shut" fill="none" stroke="#1C104B" stroke-width="11" stroke-linecap="round"><path class="l" d="M-22 -4Q0 18 22 -4" transform="translate(145 222)"/><path class="r" d="M-22 -4Q0 18 22 -4" transform="translate(237 222)"/></g>
+<g class="joy" fill="none" stroke="#1C104B" stroke-width="11" stroke-linecap="round"><path class="l" d="M-22 9Q0 -20 22 9" transform="translate(145 222)"/><path class="r" d="M-22 9Q0 -20 22 9" transform="translate(237 222)"/></g>
+</g></g>
+<g class="zzz" fill="none" stroke="#B98AF5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path transform-origin="204 96" d="M194 86H214L194 108H214"/><path transform-origin="204 96" d="M194 86H214L194 108H214"/><path transform-origin="204 96" d="M194 86H214L194 108H214"/></g>
+</g></g></g></g></g></g></g></g></g></svg>

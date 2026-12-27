@@ -8,6 +8,7 @@ The characters of the welcome screen and avatars, in pixel art.
 | `boite_or/` | a chest |
 | `flamme/`, `flamme_bleue/` | a flame |
 | `fantome/` | a ghost |
+| `olivia/` | the olive of the `olivia` skin, drawn in one animated SVG |
 | `kiki/`, `kiki_face/`, `kiki_dodo/`, `kiki_guerriere/` | the welcome scene of the `kiki` skin |
 
 ## Files served to the browser
@@ -23,6 +24,9 @@ The characters of the welcome screen and avatars, in pixel art.
 - `<perso>/*.png`, `<perso>/atlas.webp`: the sprite sheets. Each sheet carries a
   copy of its first frame at the end, which makes the animation independent of
   the display size.
+- `olivia/olivia.svg`: every state of Olivia in one drawing, animated by its own styles; the
+  address picks the state (`olivia.svg#salut`, `#still` for a still image). On the welcome screen,
+  `src/features/mascot/drawn.ts` times the states.
 - `kiki/marionnette.json`: the articulated limbs of the Kiki scene.
 - `accueil.css` (the engine is in `src/features/mascot/`): the animated welcome screen (the word
   ELPIS and the mascot that lives in it).
@@ -46,8 +50,8 @@ one (`welcome_mascot_on`, Settings › Appearance › Mascot). A skin that bring
 preview characters of the console). The server uses it to validate the
 `welcome_mascot` setting (`apps/core/src/appearance/skins.ts`) and serves it to the
 interface (`mascottes_catalogue` in `GET /api/settings`); the console
-reads it statically. Mascots specific to a skin (`kiki`) are not listed there:
-they come from the `mascot` field of the skin registry
+reads it statically. `olivia` comes first: it is the default. The mascot
+of a skin comes from the `mascot` field of the skin registry
 (`apps/frontend/css/skins/skins.json`).
 
 ## Adding a character
@@ -63,6 +67,7 @@ The server refuses any identifier absent from `mascottes.json`.
 
 - Pixel art (chest, flames, ghost, Elpis bust): drawn by script from
   the grids in `source.json`, under the project license (MIT).
+- Olivia: drawn as SVG paths, under the project license (MIT).
 - Elpis logo (`apps/frontend/elpis-*.png`) and Kiki skin illustrations
   (`kiki*/`, cut out with the tools in the folder): produced by image
   generation. Their copyright protection is uncertain: no right

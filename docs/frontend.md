@@ -113,7 +113,9 @@ One inline script only, allowed by its hash: `SCRIPT_HABILLAGE`, written by the
 server in place of the `<!-- @habillage -->` marker, sets the body classes (and
 the skin's stylesheets) of the last appearance remembered by the browser
 (`apps/frontend/src/features/settings/skin.ts`, `localStorage` key
-`elpis-habillage`) before the first paint. No other inline script, no evaluated
+`elpis-habillage`), otherwise of the instance's default skin, before the first paint. That default
+is data on the template (`data-skin`, `pageSkin` in `apps/core/src/appearance/skins.ts`), so the
+script and its hash never change. No other inline script, no evaluated
 script (`eval`, `new Function`): Zod runs in
 `jitless` mode, set by `src/platform/zod-no-eval.ts`, imported first by
 the entry points (a schema built earlier would read `jitless` as false and probe
@@ -169,7 +171,7 @@ the other colors are semantic (status).
   `enabled_by_default`, `brand`, `mascot`); their stylesheet
   `css/skins/<id>/skin.css` is listed in the inert `<template id="elpis-habillages">` of
   `index.html` and `admin.html`: only the active skin's sheets are linked, before the first
-  paint from the appearance remembered by the browser (`@habillage` script), then on demand,
+  paint from the appearance the `@habillage` script settles on, then on demand,
   loaded before the body classes switch (`apps/frontend/src/features/settings/skin.ts`).
   Slate (empty `id`) is `style.css` with no class. `css/skins/<id>/editeur.css`
   (`ardoise/` for Slate) carries the skin's editor style; its presence is enough.
@@ -201,10 +203,15 @@ darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   sets `.ed2` on the editor root and derives the Monaco and terminal theme from its
   tokens (`features/editor/editor-theme.ts`). An imported stylesheet follows
   the validation of `skin.css`.
-- **State.** `config.json` › `skins`: `{"enabled": {id: bool}, "default": id}`,
+- **State.** `config.json` › `skins`: `{"enabled": {id: bool}, "default": id, "enforced": bool}`,
   reread on each call. A plugin arrives disabled; Kiki is disabled by
   default; Slate and the default stay enabled. The user setting `skin`
   is reset to the default if it points to a disabled skin (GET and PUT).
+- **Enforced skin.** With `enforced`, every account is read as one that chose nothing
+  (`accounts/reglages.ts`): the default skin, in its own colors. `GET /api/skins` then lists that
+  skin alone, without palettes, and personal skins are off; the interface takes a list of one as
+  "no choice" and shows its name. The skin sent by a `PUT` is ignored and the stored one is kept,
+  so it comes back when the option is turned off. The mode stays the account's.
 - **Routes.** `GET /api/skins` (enabled skins, default, mascots),
   `GET /api/skins/{id}/skin.css`, `GET /api/skins/{id}/editeur.css`,
   `GET /api/skins/{id}/assets/{nom}`, on `main` and the console; a disabled skin

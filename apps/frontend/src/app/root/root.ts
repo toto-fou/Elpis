@@ -314,8 +314,9 @@ function createCtx(l: CtxLinks) {
     get currentSkin() {
       return m.settings ? m.settings.currentSkin : null;
     },
+    /** Skins changed in the console: the list, and the skin this account now gets. */
     reloadAppSkins(): unknown {
-      return m.settings ? m.settings.loadAppSkins() : Promise.resolve(false);
+      return m.settings ? m.settings.loadSettingsData(undefined, false) : Promise.resolve(null);
     },
     get pinnedServers() {
       return m.settings ? m.settings.pinnedServers : undefined;
@@ -791,6 +792,7 @@ export function createRoot(options: RootOptions = {}) {
     announce: announcer.announce,
     openChatById: openChat,
     routines: () => m.routines,
+    appName: consoleOnly ? undefined : m.settings?.brandName,
   });
   const n = notifs;
 

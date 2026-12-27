@@ -2,6 +2,22 @@
   "_doc": "BUILT-IN skins (single registry, read by apps/core/src/appearance/skins.ts and served by GET /api/skins). To add one: an entry here, apps/frontend/css/skins/<id>/skin.css, a <link data-habillage> in the elpis-habillages template of index.html and admin.html, and its texts in apps/frontend/src/utils/look-names.ts. Its editor sheet, apps/frontend/css/skins/<id>/editeur.css, is optional: without it, the classic editor. Imported skins live in SKINS_DIR (user_skins/). `label` and `desc`: English, translated by the interface. `palettes`: colour sets of one structure, under the class elpis-palette-<id> (empty id: the base tokens). `alias`: a former skin merged into another → the skin and palette that replace it.",
   "skins": [
     {
+      "id": "olivia",
+      "label": "Olivia",
+      "desc": "Slate blue and violet, serif titles, with the Olivia name and logo.",
+      "sw": [
+        "#171d2a",
+        "#1e2635",
+        "#6259ee"
+      ],
+      "brand": {
+        "name": "Olivia"
+      },
+      "mascot": "olivia",
+      "builtin": true,
+      "enabled_by_default": true
+    },
+    {
       "id": "elpis",
       "label": "Elpis",
       "desc": "Serif titles, warm light, editorial feel. Calm and bright.",

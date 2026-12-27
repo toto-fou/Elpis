@@ -24,6 +24,11 @@
   <img src="docs/media/elpis-demo.gif" alt="Elpis demo: the agent charts a latency regression, then fixes it live in the sandbox editor and runs the tests" width="100%">
 </p>
 
+> **From Elpis to Olivia.** A new instance now opens with the **Olivia** skin: a new
+> name, logo and mascot on screen. This is a first draft of a gradual rebranding.
+> For now the project, the repository, the commands (`./elpis`) and the settings keep
+> the name Elpis, and the Elpis skin stays available in the admin console.
+
 Elpis brings everything you need to work on code with an agent onto your own
 server:
 

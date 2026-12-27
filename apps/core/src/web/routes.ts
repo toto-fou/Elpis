@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/web/routes.ts — pages (`/`, `/admin`), fichiers statiques, configuration publique, logo d'accueil et logo de l'application. */
+/** apps/core/src/web/routes.ts — pages (`/`, `/admin`), static files, public configuration, welcome logo and application logo. */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
@@ -16,6 +16,7 @@ import {
   adminSeparatedPage,
   enteteCsp,
   modeCspConfigure,
+  withDefaultSkin,
 } from "./pages";
 import { currentLanguage } from "../language";
 import { adresseEcoute, hotePourConfig } from "../ecoute";
@@ -36,7 +37,7 @@ const PAGE_ABSENTE = (fichier: string): string =>
   `<h1>${fichier} missing</h1><p>Run <code>./elpis start</code> from the project root.</p>`;
 type Dict = Record<string, unknown>;
 
-/** Méthodes de connexion SSO actives vues par la page de connexion (`login_methods`, `auth_origin`). */
+/** Active SSO login methods as seen by the login page (`login_methods`, `auth_origin`). */
 export type MethodesConnexion = () => Promise<Record<string, unknown>>;
 
 function dict(v: unknown): Dict | undefined {
@@ -51,7 +52,7 @@ function requetePublique(req: FastifyRequest): RequetePublique {
   return { entete, hoteClient: req.ip, schema: req.protocol };
 }
 
-/** Vrai si les process du core n'écoutent que la boucle locale (`security.listen`, HTTPS, `BIND`) ; illisible → faux. */
+/** True if the core processes listen only on the local loopback (`security.listen`, HTTPS, `BIND`); unreadable → false. */
 function ecouteEnBouclage(): boolean {
   try {
     const defaut = hotePourConfig(configView() as Record<string, unknown>);
@@ -77,12 +78,12 @@ interface ImageStockee {
   empreinte: string;
 }
 
-/** Logo par défaut d'Elpis : image de l'accueil, du panneau latéral et avatar de l'assistant. */
+/** Default Elpis logo: image of the welcome screen and side panel, and assistant avatar. */
 const LOGO_ELPIS = "static/elpis-256.png";
-/** Types servis pour le logo de l'application (le recadrage de l'interface produit du PNG ou du WebP). */
+/** Types served for the application logo (the interface cropping produces PNG or WebP). */
 const TYPES_LOGO = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"]);
 
-/** `(mimetype, octets, empreinte)` d'une image stockée en data-URI (base64 décodé comme `b64decode`), ou rien. */
+/** `(mimetype, bytes, fingerprint)` of an image stored as a data URI (base64 decoded like `b64decode`), or nothing. */
 function imageDataUri(brut: string): ImageStockee | undefined {
   if (!brut.startsWith("data:")) return undefined;
   const virgule = brut.indexOf(",");
@@ -102,7 +103,7 @@ function logoAccueil(): ImageStockee | undefined {
   return imageDataUri(configFile().welcome.image_b64);
 }
 
-/** Logo chargé par l'administrateur (`app_info.logo_b64`), d'un type d'image servi seulement ; c'est aussi l'avatar de l'assistant. */
+/** Logo uploaded by the administrator (`app_info.logo_b64`), of a served image type only; it is also the assistant avatar. */
 function logoApplication(): ImageStockee | undefined {
   const logo = imageDataUri(configFile().app_info.logo_b64);
   return logo && logo.octets.length > 0 && TYPES_LOGO.has(logo.type.toLowerCase()) ? logo : undefined;
@@ -162,9 +163,9 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
             icon_bg: "#2563eb",
             logo_b64: "",
             bg_color: "",
-            card_color: "#ffffff",
+            card_color: "",
             text_color: "",
-            btn_color: "#0f172a",
+            btn_color: "",
           },
     admin_url: urlPublique("ADMIN_PUBLIC_URL", req, "admin"),
     main_url: urlPublique("MAIN_PUBLIC_URL", req, "main"),
@@ -178,7 +179,7 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
   };
 }
 
-/** Routes de l'interface d'un process ; le dossier `apps/frontend/` et le BUILD_ID viennent de la config. */
+/** Interface routes of a process; the `apps/frontend/` folder and the BUILD_ID come from the config. */
 export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexion): Famille {
   const frontend = join(config.PROJECT_ROOT, "apps", "frontend");
   const pages = new Pages(frontend, config.BUILD_ID);
@@ -186,12 +187,12 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
     (fichier: string, entetes: Record<string, string>) => (req: FastifyRequest, rep: FastifyReply) => {
       let html: string;
       try {
-        html = pages.rendre(fichier, currentLanguage());
+        html = withDefaultSkin(pages.rendre(fichier, currentLanguage()));
       } catch (e) {
         if (mode !== "admin" || (e as { code?: string }).code !== "ENOENT") throw e;
         return rep.code(500).type("text/html; charset=utf-8").send(PAGE_ABSENTE(fichier));
       }
-      // CSP des pages de l'application, selon `security.csp` (relu à chaque page : bascule sans redémarrage).
+      // CSP of the application pages, per `security.csp` (read again at each page: switches without restart).
       return rep
         .type("text/html; charset=utf-8")
         .headers({ ...entetes, ...enteteCsp(modeCspConfigure()) })
@@ -215,7 +216,7 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
       traiter: servirStatique(frontend),
     },
     {
-      // Aperçu HTML des blocs de code : sa propre politique (about:srcdoc hériterait de celle de la page).
+      // HTML preview of code blocks: its own policy (about:srcdoc would inherit that of the page).
       methode: "GET",
       chemin: CHEMIN_APERCU_CODE,
       processus: ["main", "admin"],
@@ -251,7 +252,7 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
       },
     },
     {
-      // Propre au TS : logo de l'application servi à part (le data-URI ne se répète pas dans chaque bulle).
+      // Specific to TS: application logo served separately (the data URI is not repeated in each bubble).
       methode: "GET",
       chemin: "/api/app-logo",
       processus: ["main", "admin"],

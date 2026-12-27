@@ -67,6 +67,7 @@ export interface ChatDomain {
   readonly showEditor: boolean;
   readonly settings: PageSettings;
   readonly mascotVisible: boolean;
+  readonly mascotPending: boolean;
   readonly welcomeConfig: WelcomeConfig | null;
   readonly user: { username?: string };
   /** Conversation being opened: the thread on screen is the one being left, inert. */

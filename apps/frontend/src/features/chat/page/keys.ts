@@ -127,6 +127,7 @@ const CONVERSATION: Keys<ChatDomain> = {
   showEditor: true,
   settings: true,
   mascotVisible: true,
+  mascotPending: true,
   welcomeConfig: true,
   user: true,
   openingChat: true,

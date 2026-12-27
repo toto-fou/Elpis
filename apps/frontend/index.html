@@ -17,13 +17,16 @@
     <link rel="stylesheet" href="static/css/style.css?v=1784227200">
     <!-- Built-in skins: inert template, after style.css (specificity ties on the tokens). The @habillage script
          that follows (apps/core/src/web/pages.ts, allowed by its hash in the CSP) takes from it, before the first
-         render, the sheets and font of this browser's last skin; features/settings/skin.ts takes those of
-         another one, loaded before the switch. -->
-    <template id="elpis-habillages">
+         render, the sheets and font of this browser's last skin, otherwise of the instance's default (data-skin,
+         written by the core); features/settings/skin.ts takes those of another one, loaded before the switch. -->
+    <template id="elpis-habillages" data-skin="@skin">
         <link rel="stylesheet" href="static/css/skins/llamacpp/skin.css?v=1784227200" data-habillage="llamacpp">
         <link rel="stylesheet" href="static/css/skins/emeraude/skin.css?v=1784227200" data-habillage="emeraude">
         <link rel="stylesheet" href="static/css/skins/pingouins/skin.css?v=1784227200" data-habillage="pingouins">
         <link rel="stylesheet" href="static/css/skins/elpis/skin.css?v=1784227200" data-habillage="elpis">
+        <link rel="stylesheet" href="static/css/skins/olivia/skin.css?v=1784227200" data-habillage="olivia">
+        <link rel="stylesheet" href="static/css/skins/olivia/logo.css?v=1784227200" data-habillage="olivia">
+        <link rel="icon" type="image/svg+xml" href="static/css/skins/olivia/icon.svg?v=1784227200" data-habillage="olivia">
         <link rel="preload" href="static/css/skins/alize/polices/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin data-habillage="alize">
         <link rel="stylesheet" href="static/css/skins/alize/polices.css?v=1784227200" data-habillage="alize">
         <link rel="stylesheet" href="static/css/skins/alize/skin.css?v=1784227200" data-habillage="alize">

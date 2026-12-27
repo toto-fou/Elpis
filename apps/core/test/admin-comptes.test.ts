@@ -26,7 +26,7 @@ import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { oublierOccupations } from "../src/admin/sandbox-set-aside";
+import { oublierOccupations } from "@elpis/sandbox/shared";
 import type { SandboxPort } from "../src/sandbox";
 import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
 import { appTest, champsAuditV0, journalMuet } from "./aides";

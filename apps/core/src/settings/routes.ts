@@ -5,17 +5,17 @@ import { schemaCorpsReglages } from "@elpis/contracts";
 import { parseBody } from "@elpis/http";
 
 import { accountsDeps, requestAccountId } from "../accounts/routes";
-import type { AccountsDeps } from "../accounts/routes";
-import type { CoreModule } from "../core-module";
+import type { CoreContext, CoreModule } from "../core-module";
 import type { Famille } from "../routes";
 import { reglagesAgents } from "../tools/builtin/task/reglages";
 import { agentTemplates } from "../tools/builtin/task/roster";
-import { writeAccountSettings, readAccountSettings } from "./document";
+import { readAccountSettings, writeAccountSettings } from "./document";
 
 const NO_CACHE = { "cache-control": "no-cache" };
 const MAX_SETTINGS_BODY = 2 * 1024 * 1024;
 
-export function createSettingsFamily(deps: AccountsDeps): Famille {
+function createSettingsFamily(ctx: CoreContext): Famille {
+  const deps = accountsDeps(ctx);
   const base = deps.auth.base;
   return {
     nom: "settings",
@@ -42,7 +42,7 @@ export function createSettingsFamily(deps: AccountsDeps): Famille {
         processus: ["main", "admin"],
         acces: "session",
         traiter: async (req, rep) => {
-          const settings = await readAccountSettings(base, requestAccountId(req), deps.journal, deps.mode);
+          const settings = await readAccountSettings(base, requestAccountId(req), deps.journal, ctx.mode);
           void rep.headers(NO_CACHE);
           return settings;
         },
@@ -58,7 +58,7 @@ export function createSettingsFamily(deps: AccountsDeps): Famille {
             base,
             requestAccountId(req),
             parseBody(req, schemaCorpsReglages),
-            deps.mode,
+            ctx.mode,
             deps.journal,
             {
               userId: req.utilisateur?.id ?? null,
@@ -75,5 +75,5 @@ export function createSettingsFamily(deps: AccountsDeps): Famille {
 
 export const module: CoreModule = {
   name: "settings",
-  routes: (ctx) => createSettingsFamily(accountsDeps(ctx)),
+  routes: createSettingsFamily,
 };

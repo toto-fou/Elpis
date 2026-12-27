@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/host-replies-schema.ts — replies of the tool host's console routes: an item that does not read is skipped with a warning; a reply without its list gives `null` (running containers), no names (stopped containers) or a refusal (imported file count), and an error reply without text detail gives `null`. */
+/** apps/core/src/admin/host-replies-schema.ts — replies of the tool host's console routes: an item that does not read is skipped with a warning; a reply without its list gives `null` (running containers), no names (stopped containers) or a refusal (imported file count). */
 import { estDict, integerFromText, readEach, warnThrottled } from "@elpis/common";
 import { z } from "zod";
 

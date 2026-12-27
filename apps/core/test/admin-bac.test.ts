@@ -16,13 +16,9 @@ import { join } from "node:path";
 import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetManifest } from "@elpis/mcp";
+import { oublierOccupations, sandboxUsageBytes, tailleBac } from "@elpis/sandbox/shared";
 
-import {
-  setAsideAccountSandbox,
-  oublierOccupations,
-  sandboxUsageBytes,
-  tailleBac,
-} from "../src/admin/sandbox-set-aside";
+import { setAsideAccountSandbox } from "../src/admin/sandbox-set-aside";
 import { sandboxDriver, sandboxWorkDir } from "../src/sandbox";
 import type { SandboxPort } from "../src/sandbox";
 import type { SandboxHost } from "../src/relay/hotes";

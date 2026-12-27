@@ -3,8 +3,9 @@
 import { estDict, groupeDonnees, warnThrottled } from "@elpis/common";
 
 import { ClientHttp, delais } from "../llm/client-http";
-import { entetesRelais, hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../relay";
-import type { SandboxHost } from "../relay";
+import { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../relay/hotes";
+import type { SandboxHost } from "../relay/hotes";
+import { entetesRelais } from "../relay/identite";
 import { hostErrorDetail } from "./host-replies-schema";
 
 /** Sandbox driver (tool hosts, `sandboxDriver`: never Docker in the core): absent, the fallback branch. */
@@ -30,14 +31,9 @@ export interface SandboxPort {
 const HOST_TIMEOUT_S = 600;
 const HOST_CONNECT_S = 5;
 
-/** Tool host of the account (the local one included), read without assigning the account; `null`: no host declared. */
-function hostOfAccount(uid: number): Promise<SandboxHost | null> {
-  return sandboxHostFor(uid, false);
-}
-
 /** Tool host of the account when it is remote (not loopback); `null`: local sandbox. */
 async function remoteHost(uid: number): Promise<SandboxHost | null> {
-  const host = await hostOfAccount(uid);
+  const host = await sandboxHostFor(uid, false);
   return host !== null && !isLoopback(host.url) ? host : null;
 }
 
@@ -93,7 +89,7 @@ export async function callHost(
     } catch (e) {
       warnThrottled("[admin] tool host error reply is not JSON", e);
     }
-    const reason = detail ? detail : `HTTP ${r.statusCode}`;
+    const reason = detail || `HTTP ${r.statusCode}`;
     throw new HostError(`tool host ${host.id}: ${reason}`, r.statusCode, detail ?? "");
   } finally {
     await client.aclose();
@@ -165,7 +161,7 @@ export function sandboxDriver(): SandboxPort {
       });
     },
     async destroyContainer(uid, username) {
-      const host = await hostOfAccount(uid);
+      const host = await sandboxHostFor(uid, false);
       if (host === null) throw new Error("no tool host declared");
       await callHost(host, uid, username, "POST", "/api/internal/sandboxes/destroy", {
         allowSuspended: true,

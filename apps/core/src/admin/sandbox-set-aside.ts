@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/sandbox-set-aside.ts — sandbox of an account seen from the console: its usage (`sandbox_usage_bytes`), and its folder set aside with the account's memory when the account is deleted, then restored or deleted. */
+/** apps/core/src/admin/sandbox-set-aside.ts — sandbox and memory of an account set aside when the account is deleted, then restored or deleted. */
 import { rename } from "node:fs/promises";
 import path from "node:path";
 
@@ -16,7 +16,7 @@ import { config, safeSandboxName } from "@elpis/config";
 import { deleteEntryUnder } from "@elpis/security";
 
 import { journal } from "../journal";
-import { safeUsername } from "../memory/portee";
+import { safeUsername } from "../memory";
 import type { SandboxPort } from "../sandbox";
 
 const log = journal("admin");
@@ -28,9 +28,6 @@ function deletionFailure(e: unknown): string {
   log.warn(`[admin] sandbox folder not removed: ${messageSuppression(e)}`);
   return DELETION_ERROR;
 }
-
-/** `_sandbox_size_bytes`, `sandbox_usage_bytes`: shared with the tool host (@elpis/sandbox). */
-export { oublierOccupations, sandboxUsageBytes, tailleBac } from "@elpis/sandbox/shared";
 
 /** Kept sandbox and memory of a deleted account: set aside (`.supprime-<uid>-<stamp>`), then restored or deleted together. */
 export interface SetAsideSandbox {

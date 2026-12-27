@@ -27,7 +27,7 @@ import {
   validerNomUtilisateur,
   ErreurNomUtilisateur,
 } from "@elpis/auth";
-import { chargerConfigBac } from "@elpis/sandbox/shared";
+import { chargerConfigBac, sandboxUsageBytes } from "@elpis/sandbox/shared";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
 import { fixedText, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -47,10 +47,8 @@ import type { Base, Executeur } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { auditer } from "./aides";
-import { setAsideAccountSandbox, sandboxUsageBytes } from "./sandbox-set-aside";
+import { setAsideAccountSandbox } from "./sandbox-set-aside";
 import type { SetAsideSandbox } from "./sandbox-set-aside";
-import { sandboxDriver, purgeAccountOnHosts, sandboxWorkDir } from "../sandbox";
-import type { SandboxPort } from "../sandbox";
 import { definirAccesBureau, lireCorpsAccesLlm, vueAccesLlm, vueCiblesBureau } from "./comptes";
 import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { validerMotDePasse } from "../accounts/aides";
@@ -71,6 +69,8 @@ import {
 } from "../llm/acces-moteurs";
 import { profilReseauDesReglages } from "../relay/identite";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { purgeAccountOnHosts, sandboxDriver, sandboxWorkDir } from "../sandbox";
+import type { SandboxPort } from "../sandbox";
 import { requestAccountId } from "../accounts/routes";
 import { boolParam, intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";

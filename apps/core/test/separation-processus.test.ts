@@ -16,7 +16,8 @@ import { dependancesAuth } from "./cli/aides";
 const PARTAGEES: Readonly<Record<string, string>> = {
   systeme: "santé et configuration publique",
   interface: "pages et statiques",
-  comptes: "connexion, session et réglages du compte sur les deux ports",
+  comptes: "connexion et session du compte sur les deux ports",
+  settings: "réglages du compte sur les deux ports",
   ax: "mémoire d'accessibilité lue par la console et le chat",
   evenements: "flux d'événements de chaque process",
   apparence: "skins et mascottes de chaque page",

@@ -69,7 +69,6 @@ import { lireReglagesAuth } from "../identity/reglages";
 import { auditerRefus, auditerRequete } from "../audit-log/auditer";
 import { typeStatique } from "../web/statiques";
 import type { Journal } from "../journal";
-import type { ModeApp } from "../mode";
 import type { DefinitionRoute, Famille } from "../routes";
 import {
   enregistrerBorne,
@@ -97,8 +96,6 @@ export interface AccountsDeps {
   readonly logMetric?: (name: string, valeur: number, etiquettes: Record<string, unknown>) => void;
   readonly demarrerHistoriqueFichiers?: (uid: number) => Promise<void>;
   readonly libellesCategories?: () => Readonly<Record<string, string>>;
-  /** Process served (`APP_MODE`): the console only writes the appearance. */
-  readonly mode: ModeApp;
   /** End of session at the OIDC provider that opened this `_sid`: logout address or `null`, without an outgoing call. */
   readonly finDeSessionSso?: (sid: string) => Promise<string | null>;
 }
@@ -732,7 +729,6 @@ export function accountsDeps(ctx: CoreContext): AccountsDeps {
       auth: ctx.auth,
       mandataires: mandatairesDuJournal(),
       journal: ctx.journal.child({ domaine: "comptes" }),
-      mode: ctx.mode,
       libellesCategories: () =>
         Object.fromEntries(getCategories(true).map((c) => [c.name, c.label || c.name])),
       demarrerHistoriqueFichiers: async (uid) =>

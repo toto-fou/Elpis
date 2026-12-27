@@ -2,6 +2,7 @@ systeme
 interface
 identite
 comptes
+settings
 jetons
 oauth
 pont-mcp

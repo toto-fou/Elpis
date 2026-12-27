@@ -137,7 +137,6 @@ async function mainApp(): Promise<FastifyInstance> {
         auth,
         mandataires: [],
         journal: root.child({ domaine: "comptes" }),
-        mode: "main",
       }),
     ],
     gardes: creerGardes(auth),

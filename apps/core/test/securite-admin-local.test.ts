@@ -17,7 +17,7 @@ import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fa
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { suspendre } from "../src/accounts/etat";
-import { deleteUserFull } from "../src/accounts/suppression";
+import { deleteUserFull } from "../src/admin/account-deletion";
 import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
 import { compterAdminsLocaux, exigerAdminLocal } from "../src/identity/etat";
 import { appTest, journalMuet } from "./aides";

@@ -50,7 +50,7 @@ function compter(messages: readonly unknown[]): number[] {
   });
 }
 
-vi.mock("../../src/context/tokens", async (importOriginal) => {
+vi.mock("../../src/llm/tokens", async (importOriginal) => {
   const reel = await importOriginal<object>();
   return {
     ...reel,

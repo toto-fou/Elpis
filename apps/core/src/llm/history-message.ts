@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/context/history-message.ts — readers of the model-facing history over the original objects, which stay what is serialised, pruned, signed and stored; none of them copies. */
+/** apps/core/src/llm/history-message.ts — readers of the model-facing history over the original objects, which stay what is serialised, pruned, signed and stored; none of them copies. */
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { nestedDeeperThan } from "@elpis/contracts";

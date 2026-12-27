@@ -4,7 +4,7 @@ import { resolveRel } from "./raw";
 import { envText } from "./env";
 import { bootConfigFile, config } from "./instance";
 
-/** Ratio chars/token du repli, défini ici seulement : le compteur (`apps/core/src/context/tokens.ts`) et le débord du shell de l'hôte le partagent. */
+/** Ratio chars/token du repli, défini ici seulement : le compteur (`apps/core/src/llm/tokens.ts`) et le débord du shell de l'hôte le partagent. */
 export const CHARS_PER_TOKEN = 3.3;
 
 /** env `APP_CONTEXT_CONFIG` > `app.context_config_path` de config.json > défaut, sous la racine du dépôt. */

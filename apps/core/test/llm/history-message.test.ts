@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/history-message.test.ts — the history readers over 10,000 seeded values decoded by the stored-chat reader: no throw, no mutation, originals returned, the documented reading. */
+/** apps/core/test/llm/history-message.test.ts — the history readers over 10,000 seeded values decoded by the stored-chat reader: no throw, no mutation, originals returned, the documented reading. */
 import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -24,7 +24,7 @@ import {
   roleOf,
   textContent,
   toolCallsOf,
-} from "../../src/context/history-message";
+} from "../../src/llm/history-message";
 
 let db: BaseDeTest;
 let chatNo = 0;

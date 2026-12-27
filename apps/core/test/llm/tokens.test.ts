@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/tokens.test.ts — compteur de tokens : repli estimé (vecteurs multilingues enregistrés) et comptage exact sur un faux llama-server. */
-import "../llm/environnement-fournisseurs";
+/** apps/core/test/llm/tokens.test.ts — compteur de tokens : repli estimé (vecteurs multilingues enregistrés) et comptage exact sur un faux llama-server. */
+import "./environnement-fournisseurs";
 
 import { readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
@@ -9,10 +9,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { attendre, FauxServeur, fauxLlama, portFerme } from "../llm/faux-serveur";
-import type { RequeteRecue } from "../llm/faux-serveur";
-import { moteurFrais, urlLlama } from "../llm/moteur-frais";
-import type { Moteur } from "../llm/moteur-frais";
+import { attendre, FauxServeur, fauxLlama, portFerme } from "./faux-serveur";
+import type { RequeteRecue } from "./faux-serveur";
+import { moteurFrais, urlLlama } from "./moteur-frais";
+import type { Moteur } from "./moteur-frais";
 
 interface VecteursJetons {
   constantes: { CHARS_PER_TOKEN: number; MSG_OVERHEAD_TOKENS: number; IMAGE_TOKEN_COST: number };

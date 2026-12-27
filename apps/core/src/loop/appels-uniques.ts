@@ -16,7 +16,7 @@ import { llamaChatWithToolsStream } from "./flux-llm";
 import type { SurTexte } from "./flux-llm";
 import { recordTurnUsage } from "./ports";
 import { reconcileThinkingContent } from "./reconciliation-raisonnement";
-import { contentText } from "../context/history-message";
+import { contentText } from "../llm/history-message";
 
 const log = journal("boucle.appels-uniques");
 

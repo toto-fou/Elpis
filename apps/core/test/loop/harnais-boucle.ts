@@ -14,7 +14,7 @@ import {
   installerProfilReseau,
   installerPromptsCapacites,
 } from "../../src/context/ports";
-import { measuredRatio } from "../../src/context/tokens";
+import { measuredRatio } from "../../src/llm/tokens";
 import { ConnectError, HTTPStatusError, ReponseHttp } from "../../src/llm/client-http";
 import { continueFinalCache } from "../../src/llm/parametres";
 import type { OutilIntegre } from "../../src/tools/catalogue";

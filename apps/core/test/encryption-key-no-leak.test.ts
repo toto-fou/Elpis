@@ -17,7 +17,7 @@ import { brancherJournal, cleFernetPresente } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { diffConfig } from "../src/audit-log/diff-config";
+import { diffConfig } from "../src/admin/config-diff";
 import { creerFamilleAdminConfig } from "../src/admin/routes-config";
 import { digests, pending } from "../src/events/redemarrage";
 import { configurerSecuriteDuCore } from "../src/securite";

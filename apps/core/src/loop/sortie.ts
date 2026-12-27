@@ -4,7 +4,7 @@ import { config } from "@elpis/config";
 import { estErreurAnnulation } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { contentText, reasoningContent } from "../context/history-message";
+import { contentText, reasoningContent } from "../llm/history-message";
 import { indexPrunedToolOutputs } from "../context/compresseur";
 import { fitContext, pruneDue, selectPruneKeys } from "../context/elagage";
 import { compactionGate, resolveThreshold } from "../context/porte-compaction";

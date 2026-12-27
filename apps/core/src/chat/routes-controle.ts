@@ -16,7 +16,7 @@ import { ouvrirFlux, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { getChat } from "./stockage";
-import { guardRevalidation } from "../relay/revalidation-guard";
+import { guardRevalidation } from "../events/revalidation-guard";
 import { journal } from "../journal";
 import { getLlmClient } from "../llm/client-http";
 import { engineCaps } from "../llm/providers/llama-capacites";

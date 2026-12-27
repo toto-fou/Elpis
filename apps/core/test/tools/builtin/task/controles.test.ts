@@ -26,7 +26,7 @@ vi.mock("../../../../src/relay/hotes", async (orig) => {
     },
   };
 });
-vi.mock("../../../../src/admin/pilote-bac", async (orig) => ({
+vi.mock("../../../../src/sandbox/driver", async (orig) => ({
   ...(await orig<object>()),
   appelerHote: async (
     h: SandboxHost,

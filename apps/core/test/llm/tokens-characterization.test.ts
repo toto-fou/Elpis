@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/tokens-characterization.test.ts — how the token counter reads a history: estimates, measured counts, texts sent to the tokenizer and per-message counts, outcome per form. */
+/** apps/core/test/llm/tokens-characterization.test.ts — how the token counter reads a history: estimates, measured counts, texts sent to the tokenizer and per-message counts, outcome per form. */
 import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -28,7 +28,7 @@ import {
   tokenizeCache,
   tokenizeDownUntil,
   toolPromptTokens,
-} from "../../src/context/tokens";
+} from "../../src/llm/tokens";
 import { corpsJsonSortant } from "../../src/llm/client-http";
 
 vi.mock("../../src/llm/llama-http", async (importOriginal) => ({

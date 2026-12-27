@@ -12,7 +12,7 @@ import {
 } from "@elpis/browser/shared";
 import type { LireUrlSession } from "@elpis/browser/shared";
 
-import { appelerHote } from "../admin/pilote-bac";
+import { appelerHote } from "../sandbox/driver";
 import { sessionIndexMessages } from "../memory/sessions";
 import { recordTurnUsage, usageScope } from "../observability/usage-contexte";
 import { sandboxHostFor } from "../relay/hotes";

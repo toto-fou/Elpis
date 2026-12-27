@@ -11,7 +11,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { sessionAccountId } from "../../src/accounts/http-routes";
-import { lireReglages, reglageMascottes } from "../../src/accounts/reglages";
+import { lireReglages, reglageMascottes } from "../../src/settings/document";
 import { journalMuet } from "../aides";
 
 describe("user id of a session", () => {

@@ -7,7 +7,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ecrireReglages } from "../../../../src/accounts/reglages";
+import { ecrireReglages } from "../../../../src/settings/document";
 import { journalMuet } from "../../../aides";
 
 let t: BaseDeTest;

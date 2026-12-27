@@ -40,7 +40,7 @@ import { assainirCharge, rendreEvenement } from "../../src/jobs/rendu";
 import { rendreTache } from "../../src/tools/builtin/task/bilan";
 import type { Bilan } from "../../src/tools/builtin/task/bilan";
 
-vi.mock("../../src/context/tokens", async (importOriginal) => {
+vi.mock("../../src/llm/tokens", async (importOriginal) => {
   const reel = await importOriginal<object>();
   return {
     ...reel,

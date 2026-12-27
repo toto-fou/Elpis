@@ -99,7 +99,7 @@ The rules for changing them and for adding a tool action are in
   `PERF_PORT=8940 node tests/frontend/tailwind-verify.mjs`.
 - Invariants checked by named tests: main/admin separation
   (`apps/core/test/separation-processus.test.ts`), token authority
-  (`apps/core/test/context/token-counting.test.ts`), cancellation outside
+  (`apps/core/test/llm/token-counting.test.ts`), cancellation outside
   events (`apps/core/test/turn/annulation-hors-evenements.test.ts`), stream
   order (`apps/core/test/turn/goldens-flux-route.test.ts`,
   `readme-flux.test.ts`), live settings (`packages/config/test/live-settings.test.ts`),

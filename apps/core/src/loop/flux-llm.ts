@@ -14,7 +14,7 @@ import {
 import type { Dict } from "@elpis/common";
 
 import { stripInternalKeys } from "../context/elagage";
-import { measuredRequestTokens } from "../context/tokens";
+import { measuredRequestTokens } from "../llm/tokens";
 
 import { currentTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
@@ -49,7 +49,7 @@ import {
   resolveSampling,
   sanitizeReasoningEffort,
 } from "../llm/parametres";
-import { contentText, textContent } from "../context/history-message";
+import { contentText, textContent } from "../llm/history-message";
 import { aDialecteEtendu, texteReflexion } from "../llm/profils";
 import { noterObservation } from "../llm/sonde-moteur";
 import { cacheTrace } from "../llm/usage";

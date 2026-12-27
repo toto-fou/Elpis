@@ -65,7 +65,7 @@ import { reportRevocationFailure, revokeAccountAccess } from "./access-revocatio
 import { DebitConnexion } from "./debit-connexion";
 import { sessionAccountId } from "./http-routes";
 import { ConnexionRefusee, etablirConnexion } from "./ouverture";
-import { ecrireReglages, lireReglages } from "./reglages";
+import { ecrireReglages, lireReglages } from "../settings/document";
 import { lireReglagesAuth } from "../identity/reglages";
 import { auditerRefus, auditerRequete } from "../audit-log/auditer";
 import { typeStatique } from "../web/statiques";

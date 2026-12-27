@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/accounts/stored-settings-protections.test.ts — the settings that relax a protection never read wider than before: a stored `null`, a non-finite literal, and the gates the readers apply. */
+/** apps/core/test/settings/stored-settings-protections.test.ts — the settings that relax a protection never read wider than before: a stored `null`, a non-finite literal, and the gates the readers apply. */
 import "../moteur-environnement";
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { lireReglages } from "../../src/accounts/reglages";
+import { lireReglages } from "../../src/settings/document";
 import { invalidateCache } from "../../src/llm/acces-moteurs";
 import { profilReseauDesReglages } from "../../src/relay/identite";
 import { prepareTurn } from "../../src/turn/preparation";

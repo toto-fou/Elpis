@@ -12,7 +12,7 @@ import { installerPortCompresseur } from "../../src/context/ports";
 import { creerBanc, creerChat, lancerJob } from "./aides";
 import type { Banc } from "./aides";
 
-vi.mock("../../src/context/tokens", async (importOriginal) => {
+vi.mock("../../src/llm/tokens", async (importOriginal) => {
   const reel = await importOriginal<object>();
   const compter = (messages: readonly unknown[]): number[] =>
     messages.map((m) => {

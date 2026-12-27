@@ -41,8 +41,8 @@ import {
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ecrireReglages } from "../../src/accounts/reglages";
-import { deleteUserFull } from "../../src/accounts/suppression";
+import { ecrireReglages } from "../../src/settings/document";
+import { deleteUserFull } from "../../src/admin/account-deletion";
 import { Journal } from "../../src/journal";
 import { rehydrateMcpSecrets } from "../../src/routines/scheduler";
 import {

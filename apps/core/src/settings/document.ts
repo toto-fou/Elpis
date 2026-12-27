@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/accounts/reglages.ts — settings document of an account: augmented read (defaults, mascots, skin, sandbox, images, MCP without secrets) and filtered write (accounts/routes_settings.py). */
+/** apps/core/src/settings/document.ts — settings document of an account: augmented read (defaults, mascots, skin, sandbox, images, MCP without secrets) and filtered write (accounts/routes_settings.py). */
 import {
   getUserSettings,
   getUsernameById,
@@ -59,7 +59,7 @@ import type { ModeApp } from "../mode";
 import { sanitizeStoredOverride } from "../llm/parametres";
 import { CustomAgentsError, validateCustomAgents } from "../tools/builtin/task/roster";
 import { refusMcpEnHttp } from "../secrets/mcp";
-import { betaState } from "./beta";
+import { betaState } from "../accounts/beta";
 
 /** The only keys the admin process accepts to write ("Account and appearance" menu of the console). */
 export const ADMIN_PORT_SETTINGS: ReadonlySet<string> = new Set([

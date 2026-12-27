@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/accounts/stored-settings-contract.test.ts — the stored settings schema and the PUT contract never declare one key with two types. */
+/** apps/core/test/settings/stored-settings-contract.test.ts — the stored settings schema and the PUT contract never declare one key with two types. */
 import { parseStoredSettings } from "@elpis/auth";
 import { schemaCorpsReglages } from "@elpis/contracts";
 import { describe, expect, it } from "vitest";

@@ -38,7 +38,7 @@ const count = (messages: readonly unknown[]): number[] =>
     return 4 + (typeof c === "string" ? Array.from(c).length : 50);
   });
 
-vi.mock("../../src/context/tokens", async (importOriginal) => ({
+vi.mock("../../src/llm/tokens", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   countTokensForMessages: async (messages: readonly unknown[]) => count(messages).reduce((a, b) => a + b, 0),
   countMessagesTokensPerMsg: async (messages: readonly unknown[]) => count(messages),

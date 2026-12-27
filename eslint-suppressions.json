@@ -12,7 +12,7 @@
       "count": 1
     }
   },
-  "apps/core/src/accounts/reglages.ts": {
+  "apps/core/src/settings/document.ts": {
     "elpis/feature-door": {
       "count": 1
     },
@@ -28,7 +28,7 @@
       "count": 3
     }
   },
-  "apps/core/src/accounts/suppression.ts": {
+  "apps/core/src/admin/account-deletion.ts": {
     "elpis/feature-door": {
       "count": 1
     },
@@ -51,7 +51,7 @@
       "count": 5
     }
   },
-  "apps/core/src/admin/pilote-bac.ts": {
+  "apps/core/src/sandbox/driver.ts": {
     "elpis/feature-door": {
       "count": 3
     }
@@ -96,7 +96,7 @@
       "count": 1
     }
   },
-  "apps/core/src/audit-log/diff-config.ts": {
+  "apps/core/src/admin/config-diff.ts": {
     "elpis/layer-order": {
       "count": 2
     }

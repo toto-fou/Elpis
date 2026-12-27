@@ -5,7 +5,7 @@ import type { DependancesAuth } from "@elpis/auth";
 import { estErreurAnnulation, warnThrottled } from "@elpis/common";
 import type { FastifyRequest } from "fastify";
 
-import { guardRevalidation } from "./revalidation-guard";
+import { guardRevalidation } from "../events/revalidation-guard";
 
 export const SESSION_CHECK_MS = 60_000;
 

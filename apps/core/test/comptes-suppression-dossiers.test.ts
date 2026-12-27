@@ -10,7 +10,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { deleteUserFull } from "../src/accounts/suppression";
+import { deleteUserFull } from "../src/admin/account-deletion";
 
 let t: BaseDeTest;
 let dossier = "";

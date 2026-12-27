@@ -44,7 +44,7 @@ vi.mock("../../src/relay/hotes", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   sandboxHostFor: async () => ({ url: "http://127.0.0.1:1", token: "t", name: "h" }),
 }));
-vi.mock("../../src/admin/pilote-bac", async (importOriginal) => ({
+vi.mock("../../src/sandbox/driver", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   appelerHote: async () => [],
 }));

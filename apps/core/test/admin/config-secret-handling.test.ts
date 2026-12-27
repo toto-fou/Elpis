@@ -18,7 +18,7 @@ import {
   touchesOwned,
 } from "../../src/admin/config";
 import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
-import { diffConfig } from "../../src/audit-log/diff-config";
+import { diffConfig } from "../../src/admin/config-diff";
 import { appTest, journalMuet } from "../aides";
 
 /** Every marker starts with this text: a body that contains it carries a secret. */

@@ -16,7 +16,7 @@ import { applyPruneMarks, selectPruneKeys } from "../../src/context/elagage";
 import { installerPortCompresseur } from "../../src/context/ports";
 import { sessionSearch } from "../../src/memory/outil";
 
-vi.mock("../../src/context/tokens", async (importOriginal) => {
+vi.mock("../../src/llm/tokens", async (importOriginal) => {
   const reel = await importOriginal<object>();
   const compter = (messages: readonly unknown[]): number[] =>
     messages.map((m) => {

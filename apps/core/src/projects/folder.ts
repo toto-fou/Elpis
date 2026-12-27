@@ -5,7 +5,7 @@ import { setTimeout as after } from "node:timers/promises";
 import { warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
-import { appelerHote } from "../admin/pilote-bac";
+import { appelerHote } from "../sandbox/driver";
 import { sandboxHostFor } from "../relay/hotes";
 
 const DELAY_S = 2;

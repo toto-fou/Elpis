@@ -49,12 +49,12 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { auditer } from "./aides";
 import { mettreBacDeCoteDuCompte, sandboxUsageBytes, travailBac } from "./bac";
 import type { BacMisDeCote, PortBac } from "./bac";
-import { purgerCompteSurHotes } from "./pilote-bac";
+import { purgerCompteSurHotes } from "../sandbox/driver";
 import { definirAccesBureau, lireCorpsAccesLlm, vueAccesLlm, vueCiblesBureau } from "./comptes";
 import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { validerMotDePasse } from "../accounts/aides";
 import { reactiver, suspendre } from "../accounts/etat";
-import { bacDuNomMisDeCote, deleteUserFull } from "../accounts/suppression";
+import { bacDuNomMisDeCote, deleteUserFull } from "./account-deletion";
 import { estPlusHaut, roleDuNiveau } from "../identity/correspondance";
 import { fournisseursAuRoleGere } from "../identity/droits";
 import { exigerAdminLocal } from "../identity/etat";
@@ -73,7 +73,7 @@ import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import { boolParam, intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
-import { piloteBac } from "./pilote-bac";
+import { piloteBac } from "../sandbox/driver";
 import { brancherPurgeRevocations } from "../ops/purge-revocations";
 
 interface DependancesAdminComptes {

@@ -99,7 +99,7 @@ Règles de modification et ajout d'une action d'outil : [docs/testing.md](../doc
   `PERF_PORT=8940 node tests/frontend/tailwind-verify.mjs`.
 - Invariants vérifiés par des tests nommés : séparation main/admin
   (`apps/core/test/separation-processus.test.ts`), autorité des tokens
-  (`apps/core/test/context/token-counting.test.ts`), annulation hors
+  (`apps/core/test/llm/token-counting.test.ts`), annulation hors
   événements (`apps/core/test/turn/annulation-hors-evenements.test.ts`), ordre
   du flux (`apps/core/test/turn/goldens-flux-route.test.ts`,
   `readme-flux.test.ts`), réglages vifs (`packages/config/test/live-settings.test.ts`),

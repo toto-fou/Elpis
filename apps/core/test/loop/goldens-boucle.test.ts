@@ -21,7 +21,7 @@ import type {
 import type {
   countTokensForMessages as countTokensForMessagesReel,
   noteRealUsage as noteRealUsageReel,
-} from "../../src/context/tokens";
+} from "../../src/llm/tokens";
 import type { categorize as categorizeReel } from "../../src/tools/categories";
 
 const etat = vi.hoisted(() => ({
@@ -71,7 +71,7 @@ vi.mock("../../src/llm/providers/openai-compat", async (orig) => {
     ],
   };
 });
-vi.mock("../../src/context/tokens", async (orig) => {
+vi.mock("../../src/llm/tokens", async (orig) => {
   const reel = await orig<{
     countTokensForMessages: typeof countTokensForMessagesReel;
     noteRealUsage: typeof noteRealUsageReel;

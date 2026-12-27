@@ -31,7 +31,7 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { deleteUserFull } from "../src/accounts/suppression";
+import { deleteUserFull } from "../src/admin/account-deletion";
 import { root as racineImages } from "../src/images/magasin";
 import { deletePrincipalRows } from "../src/llm/acces-moteurs";
 

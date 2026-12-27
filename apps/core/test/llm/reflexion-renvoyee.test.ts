@@ -224,7 +224,7 @@ describe("historique : réflexion enregistrée et rejouée", () => {
 
 describe("comptage : réflexion renvoyée au moteur", () => {
   it("comptée dans les caractères, l'estimation et le texte à tokeniser seulement quand le message la porte", async () => {
-    const T = await import("../../src/context/tokens");
+    const T = await import("../../src/llm/tokens");
     const sans: Dict = { role: "assistant", content: "ok", tool_calls: [] };
     const avec: Dict = { ...sans, reasoning_content: "x".repeat(400) };
     expect(T.payloadChars([avec])).toBeGreaterThan(T.payloadChars([sans]) + 300);

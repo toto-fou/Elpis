@@ -36,9 +36,9 @@ import {
   roleOf,
   textContent,
   toolCallsOf,
-} from "./history-message";
-import type { HistoryMessage } from "./history-message";
-import { countMessagesTokensPerMsg, measuredPromptTokens, tokensToCharsStable } from "./tokens";
+} from "../llm/history-message";
+import type { HistoryMessage } from "../llm/history-message";
+import { countMessagesTokensPerMsg, measuredPromptTokens, tokensToCharsStable } from "../llm/tokens";
 
 const log = journal("uvicorn.error");
 

@@ -2,7 +2,7 @@
 /** apps/core/src/admin/hote-console.ts — appels de la console à l'hôte d'outils (seul à lancer docker) : hôte par défaut (celui du relevé), identité signée de l'admin ou du compte visé, erreurs claires. */
 import { HttpError } from "@elpis/common";
 
-import { appelerHote, ErreurHote } from "./pilote-bac";
+import { appelerHote, ErreurHote } from "../sandbox/driver";
 import { journal } from "../journal";
 import { sandboxHostFor } from "../relay/hotes";
 

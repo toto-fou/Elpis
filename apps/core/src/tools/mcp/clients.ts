@@ -77,7 +77,7 @@ import { toolTraits } from "../traits";
 import { agentEpingle, CODE_REFUS, fetchPar, MESSAGE_REFUS } from "@elpis/http";
 import type { VerdictHote } from "@elpis/http";
 import type { Dict } from "@elpis/common";
-import { idText } from "../../context/history-message";
+import { idText } from "../../llm/history-message";
 import { toolText } from "../tool-descriptor-schema";
 import type { ToolDescriptor } from "../tool-descriptor-schema";
 

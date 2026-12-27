@@ -23,7 +23,7 @@ import {
   stripSummaryMessages,
 } from "../context/etat-compression";
 import { resolveMaxRounds } from "../context/porte-compaction";
-import { measuredPromptTokens } from "../context/tokens";
+import { measuredPromptTokens } from "../llm/tokens";
 import { runScope } from "../executions/registre";
 import { journal } from "../journal";
 import { useLlmTarget } from "../llm/cible";

@@ -59,7 +59,7 @@ import { t } from "../language";
 import type { CoreModule } from "../core-module";
 import { oidcConfigurations } from "./oidc/configuration";
 import { accountsDeps } from "../accounts/routes";
-import { piloteBac } from "../admin/pilote-bac";
+import { piloteBac } from "../sandbox/driver";
 
 interface DependancesIdentite {
   readonly auth: DependancesAuth & DependancesJetons;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/token-counting.test.ts — invariant 3: the lint refused a /tokenize or /apply-template request (absolute path or relative URL) outside context/tokens.ts, and a chars/token ratio defined again outside @elpis/config; a message that quotes /tokenize passes. */
+/** apps/core/test/llm/token-counting.test.ts — invariant 3: the lint refused a /tokenize or /apply-template request (absolute path or relative URL) outside llm/tokens.ts, and a chars/token ratio defined again outside @elpis/config; a message that quotes /tokenize passes. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -26,7 +26,7 @@ describe("invariant 3: a single module counts tokens", { timeout: 120_000 }, () 
       "invariant 3",
       "invariant 3",
     ]);
-    expect(await refusals("apps/core/src/context/tokens.ts", request)).toEqual([]);
+    expect(await refusals("apps/core/src/llm/tokens.ts", request)).toEqual([]);
     expect(
       await refusals(
         "apps/core/src/llm/cible.ts",
@@ -39,7 +39,7 @@ describe("invariant 3: a single module counts tokens", { timeout: 120_000 }, () 
     const url =
       'export const _u = (b: string) => [new URL("tokenize", b), new URL(`./apply-template?x=${b}`, b)];';
     expect(await refusals("apps/core/src/llm/cible.ts", url)).toEqual(["invariant 3", "invariant 3"]);
-    expect(await refusals("apps/core/src/context/tokens.ts", url)).toEqual([]);
+    expect(await refusals("apps/core/src/llm/tokens.ts", url)).toEqual([]);
     expect(
       await refusals(
         "apps/core/src/llm/cible.ts",
@@ -54,7 +54,7 @@ describe("invariant 3: a single module counts tokens", { timeout: 120_000 }, () 
       'export const _b = (b: string) => [new URL(`${b}tokenize`), new URL(b + "apply-template"), URL.parse("tokenize", b), new globalThis.URL("detokenize", b)];',
     ].join("\n");
     expect(await refusals("apps/core/src/llm/cible.ts", refused)).toEqual(Array(7).fill("invariant 3"));
-    expect(await refusals("apps/core/src/context/tokens.ts", refused)).toEqual([]);
+    expect(await refusals("apps/core/src/llm/tokens.ts", refused)).toEqual([]);
     expect(
       await refusals(
         "apps/core/src/llm/cible.ts",
@@ -67,7 +67,7 @@ describe("invariant 3: a single module counts tokens", { timeout: 120_000 }, () 
     expect(
       await refusals("apps/toolhost/src/mcp/shell/budget.ts", "export const CHARS_PER_TOKEN_SHELL = 4;"),
     ).toEqual(["invariant 3"]);
-    expect(await refusals("apps/core/src/context/tokens.ts", "export const TOKENS_PER_CHAR = 0.3;")).toEqual([
+    expect(await refusals("apps/core/src/llm/tokens.ts", "export const TOKENS_PER_CHAR = 0.3;")).toEqual([
       "invariant 3",
     ]);
     expect(await refusals("apps/core/src/llm/cible.ts", "export const charsPerToken = 4;")).toEqual([

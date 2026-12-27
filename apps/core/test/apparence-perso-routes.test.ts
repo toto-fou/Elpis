@@ -10,7 +10,7 @@ import { CONTRATS_REST } from "@elpis/contracts/test";
 import { cle, creerCompte, demarrerCore } from "./contracts/aides";
 import type { CoreDeTest } from "./contracts/aides";
 import { dossierCompte } from "../src/appearance/comptes-perso";
-import { deleteUserFull } from "../src/accounts/suppression";
+import { deleteUserFull } from "../src/admin/account-deletion";
 
 let core: CoreDeTest;
 let cookieA = "";

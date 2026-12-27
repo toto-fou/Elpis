@@ -3,7 +3,7 @@
 import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { appelerHote } from "../../src/admin/pilote-bac";
+import { appelerHote } from "../../src/sandbox/driver";
 import { makePreviewToken, TTL_S } from "../../src/relay/apercu";
 import { entetesRelais, identiteRelais } from "../../src/relay/identite";
 import { FauxToolhost, JETON, monterBanc } from "./aides";

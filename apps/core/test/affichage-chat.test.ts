@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { schemaCorpsReglages, USER_SETTING_KEYS } from "@elpis/contracts";
 
-import { ADMIN_PORT_SETTINGS, ecrireReglages } from "../src/accounts/reglages";
+import { ADMIN_PORT_SETTINGS, ecrireReglages } from "../src/settings/document";
 import { journalMuet } from "./aides";
 
 const WRITABLE: ReadonlySet<string> = USER_SETTING_KEYS;

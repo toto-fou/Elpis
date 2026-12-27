@@ -11,8 +11,8 @@ import pluginVue from "eslint-plugin-vue";
 
 import { APPS, placeOf, refusedBy } from "./tools/features.mts";
 
-/** Invariant 3: only apps/core/src/context/tokens.ts counts tokens (/tokenize and /apply-template requests); the chars/token ratio is defined in @elpis/config alone. */
-const TOKEN_COUNTER = "apps/core/src/context/tokens.ts";
+/** Invariant 3: only apps/core/src/llm/tokens.ts counts tokens (/tokenize and /apply-template requests); the chars/token ratio is defined in @elpis/config alone. */
+const TOKEN_COUNTER = "apps/core/src/llm/tokens.ts";
 /** The table of engine profiles declares the tokenization addresses; only TOKEN_COUNTER calls them (probe included). */
 const ENGINE_PROFILES = "apps/core/src/llm/profils.ts";
 const RATIO = "packages/config/src/contexte.ts";

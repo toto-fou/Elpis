@@ -29,7 +29,7 @@ import {
 } from "./prompts-systeme";
 import { transportsParFamille } from "./hotes-outils";
 import { modelesVoix, testerVoix } from "./voix";
-import { countTokensExact, estTokensText } from "../context/tokens";
+import { countTokensExact, estTokensText } from "../llm/tokens";
 import type { Journal } from "../journal";
 import { getToolCategoriesDict } from "../tools/categories";
 import { isServiceReachable } from "../tools/mcp/clients";

@@ -7,7 +7,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ecrireReglages } from "../../src/accounts/reglages";
+import { ecrireReglages } from "../../src/settings/document";
 import { invalidateCache } from "../../src/llm/acces-moteurs";
 import { prepareTurn } from "../../src/turn/preparation";
 import type { DependancesTour } from "../../src/turn/preparation";

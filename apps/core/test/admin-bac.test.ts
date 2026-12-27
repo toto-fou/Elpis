@@ -25,7 +25,7 @@ import {
   travailBac,
 } from "../src/admin/bac";
 import type { PortBac } from "../src/admin/bac";
-import { piloteBac } from "../src/admin/pilote-bac";
+import { piloteBac } from "../src/sandbox/driver";
 import type { SandboxHost } from "../src/relay/hotes";
 
 let dossier: string;

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { verrousChat, viderEtatPourTests } from "../../src/turn/etat";
 import type { JetonVerrou } from "../../src/turn/etat";
-import { guardRevalidation } from "../../src/relay/revalidation-guard";
+import { guardRevalidation } from "../../src/events/revalidation-guard";
 import { reglerJournalPourTests, RunJournal } from "../../src/turn/journal-run";
 import { ligneNdjson } from "../../src/turn/ndjson";
 import { evenementsDuRun, preparerSuivi, reglerSuiviPourTests } from "../../src/turn/suivi-run";

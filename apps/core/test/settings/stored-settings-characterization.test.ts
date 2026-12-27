@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/accounts/stored-settings-characterization.test.ts — pins how `users.settings_json` is read and written today: the decode of the column, the boolean readings of each gate, GET and PUT of /api/settings. */
+/** apps/core/test/settings/stored-settings-characterization.test.ts — pins how `users.settings_json` is read and written today: the decode of the column, the boolean readings of each gate, GET and PUT of /api/settings. */
 import { getUserSettings, mergeUserSettings, readUserSettings, reglagesEnJson } from "@elpis/auth";
 import { overrideConfig } from "@elpis/config";
 import { schemaCorpsReglages } from "@elpis/contracts";
@@ -8,7 +8,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ecrireReglages, lireReglages } from "../../src/accounts/reglages";
+import { ecrireReglages, lireReglages } from "../../src/settings/document";
 import { compactionActive, resolveMaxRounds, resolveThreshold } from "../../src/context/porte-compaction";
 import { enabledIn, toolEnabledIn } from "../../src/images/acces";
 import { profilReseauDesReglages } from "../../src/relay/identite";

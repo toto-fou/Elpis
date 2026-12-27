@@ -21,8 +21,8 @@ import {
   resultName,
   roleOf,
   textContent,
-} from "../history-message";
-import { tokensToChars } from "../tokens";
+} from "../../llm/history-message";
+import { tokensToChars } from "../../llm/tokens";
 
 const LEDGER_START = "[ARTIFACTS v=1]";
 const LEDGER_END = "[/ARTIFACTS]";

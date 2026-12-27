@@ -340,7 +340,7 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
         details: { target_user_id: alice, provider_id: "sso" },
       });
       await preparer(alice, "alice");
-      const { deleteUserFull } = await import("../src/accounts/suppression");
+      const { deleteUserFull } = await import("../src/admin/account-deletion");
       await deleteUserFull(b.t.base, alice);
       expect(await lignes()).toEqual([]);
     });

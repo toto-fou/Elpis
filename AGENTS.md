@@ -299,7 +299,7 @@ short, a change must never:
   separation is done at mount time, by `APP_MODE`;
 - vary the system head between two iterations (a single `role: system`,
   fixed order, same set of tools): the engine's prefix cache depends on it;
-- count tokens anywhere but in `apps/core/src/context/tokens.ts`
+- count tokens anywhere but in `apps/core/src/llm/tokens.ts`
   (`/tokenize` or `/apply-template` request, `new URL("tokenize", base)`
   included), nor redefine the chars/token ratio (`@elpis/config`);
 - separate a tool call from its result, nor modify the working messages

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/audit-log/diff-config.test.ts — différence de config.json pour le journal : feuilles, ajouts, suppressions, secrets à toute profondeur (env, en-têtes, arguments, query d'URL), URL, valeurs longues, plafonds. */
+/** apps/core/test/admin/config-diff.test.ts — différence de config.json pour le journal : feuilles, ajouts, suppressions, secrets à toute profondeur (env, en-têtes, arguments, query d'URL), URL, valeurs longues, plafonds. */
 import { describe, expect, it } from "vitest";
 
-import { cheminLisible, diffConfig, DIFF_MAX, DIFF_OCTETS_MAX } from "../../src/audit-log/diff-config";
+import { cheminLisible, diffConfig, DIFF_MAX, DIFF_OCTETS_MAX } from "../../src/admin/config-diff";
 
 describe("diffConfig", () => {
   it("liste les feuilles modifiées, ajoutées et supprimées, dicts parcourus", () => {

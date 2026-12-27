@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/relay/revalidation-guard.ts — a stream's session check that closes the stream on a persistent or non-transient failure. */
+/** apps/core/src/events/revalidation-guard.ts — a stream's session check that closes the stream on a persistent or non-transient failure. */
 import { journalDe } from "@elpis/common";
 
 export const MAX_CONSECUTIVE_FAILURES = 3;

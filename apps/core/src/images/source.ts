@@ -5,7 +5,7 @@ import type { Executeur } from "@elpis/db";
 import { UPLOAD_MAX_BYTES } from "@elpis/images";
 import { SandboxPathError, lexicalRel } from "@elpis/security";
 
-import { contentParts, hasFlag, isImageUrlPart, roleOf } from "../context/history-message";
+import { contentParts, hasFlag, isImageUrlPart, roleOf } from "../llm/history-message";
 import { fetchRelayedBytes } from "../relay/services";
 import { dataUrlBytes, ImageError } from "./base";
 import { lastImageId, readSource, validId } from "./magasin";

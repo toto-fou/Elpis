@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/relay/revalidation-guard.test.ts — a stream's session check tolerates transient failures a few periods, then closes. */
+/** apps/core/test/events/revalidation-guard.test.ts — a stream's session check tolerates transient failures a few periods, then closes. */
 import { describe, expect, it, vi } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
 import { ErreurOperation } from "@elpis/db";
 
-import { guardRevalidation, isTransient, MAX_CONSECUTIVE_FAILURES } from "../../src/relay/revalidation-guard";
+import { guardRevalidation, isTransient, MAX_CONSECUTIVE_FAILURES } from "../../src/events/revalidation-guard";
 
 const error = vi.fn();
 brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error }));

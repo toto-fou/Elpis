@@ -23,7 +23,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { deleteUserFull } from "../../src/accounts/suppression";
+import { deleteUserFull } from "../../src/admin/account-deletion";
 import { createGitFamily } from "../../src/git/routes";
 import { createInternalToolhostRoutes } from "../../src/relay/http-routes";
 import { creerFamilleSecrets } from "../../src/secrets/routes";

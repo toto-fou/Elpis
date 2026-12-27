@@ -19,7 +19,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { readInstanceConfig, readJsonValue } from "../../src/accounts/http-routes";
-import { deleteUserFull } from "../../src/accounts/suppression";
+import { deleteUserFull } from "../../src/admin/account-deletion";
 
 let t: BaseDeTest;
 let R = "";

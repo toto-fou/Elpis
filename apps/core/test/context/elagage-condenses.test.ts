@@ -24,7 +24,7 @@ import {
 import { expandHistoryForLlm } from "../../src/turn/historique";
 import { messageAssistant } from "../../src/turn/persistance";
 
-vi.mock("../../src/context/tokens", async (importOriginal) => {
+vi.mock("../../src/llm/tokens", async (importOriginal) => {
   const reel = await importOriginal<object>();
   return {
     ...reel,

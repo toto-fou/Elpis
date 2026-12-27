@@ -41,7 +41,7 @@ import {
 } from "../../src/context/ports";
 import { corpsJsonSortant } from "../../src/llm/client-http";
 
-vi.mock("../../src/context/tokens", async (importOriginal) => {
+vi.mock("../../src/llm/tokens", async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>();
   return {
     ...real,

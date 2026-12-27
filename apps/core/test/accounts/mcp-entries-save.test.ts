@@ -20,7 +20,7 @@ import {
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ecrireReglages, lireReglages } from "../../src/accounts/reglages";
+import { ecrireReglages, lireReglages } from "../../src/settings/document";
 import { Journal } from "../../src/journal";
 import { brancherCoffreMcpDuCore } from "../../src/secrets/mcp";
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/accounts/suppression.ts — suppression complète d'un compte et de ce qui lui appartient en base (users.delete_user_full). */
+/** apps/core/src/admin/account-deletion.ts — suppression complète d'un compte et de ce qui lui appartient en base (users.delete_user_full). */
 import path from "node:path";
 
 import { nomCanonique, supprimerJetonsCompte, supprimerOauthCompte } from "@elpis/auth";

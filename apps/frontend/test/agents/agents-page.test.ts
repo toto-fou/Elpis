@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/agents/agents-page.test.ts — page Agents rendue : grille (groupes, cartes, bande, interrupteurs, assistant de création), ouverture d'un agent, onglets, droits imposés, actions de l'en-tête, retour. */
+/** apps/frontend/test/agents/agents-page.test.ts — rendered Agents page: grid (groups, cards, strip, switches, creation assistant), opening of an agent, tabs, enforced rights, header actions, way back. */
 import { DEFAUTS_REGLAGES_AGENTS } from "@elpis/contracts";
 import { createApp, h, nextTick, proxyRefs, ref } from "vue";
 import type { App } from "vue";
@@ -35,36 +35,36 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-async function monter(
+async function mountPage(
   agents: PersonalAgent[] = [],
   forced: Record<string, boolean> = {},
   enabled = true,
-  fonctionAgents = true,
-  opts: { modelesKo?: boolean; confirme?: boolean } = {},
+  agentsFeature = true,
+  opts: { templatesFail?: boolean; confirm?: boolean } = {},
 ) {
   const toasts: string[] = [];
   const confirmations: string[] = [];
   const puts: Record<string, unknown>[] = [];
-  const pagesOuvertes: number[] = [];
+  const openedPages: number[] = [];
   const assistants: string[] = [];
-  const pol = JSON.parse(
+  const policy = JSON.parse(
     JSON.stringify(DEFAUTS_REGLAGES_AGENTS.read_only),
   ) as typeof DEFAUTS_REGLAGES_AGENTS.read_only;
-  Object.assign(pol.forced, forced);
+  Object.assign(policy.forced, forced);
   const route = (url: string, init?: RequestInit): Response => {
-    if (url === "/api/settings/agent-templates" && opts.modelesKo) return json({}, 500);
+    if (url === "/api/settings/agent-templates" && opts.templatesFail) return json({}, 500);
     if (url === "/api/settings/agent-templates")
       return json({
         templates: Object.keys(CATS).map((name) => ({
           name,
-          summary: "résumé " + name,
+          summary: "summary " + name,
           prompt: "persona " + name,
           tool_categories: CATS[name],
           max_iters: 20,
-          read_only_default: pol.defaults[name as keyof typeof pol.defaults],
-          read_only_forced: pol.forced[name as keyof typeof pol.forced],
+          read_only_default: policy.defaults[name as keyof typeof policy.defaults],
+          read_only_forced: policy.forced[name as keyof typeof policy.forced],
         })),
-        read_only_policy: pol,
+        read_only_policy: policy,
         thinking_policy: DEFAUTS_REGLAGES_AGENTS.thinking,
       });
     if (url === "/api/settings" && init?.method === "PUT") {
@@ -73,7 +73,7 @@ async function monter(
     }
     return json({});
   };
-  const fetchFaux = (url: string, init?: RequestInit): Promise<Response> => Promise.resolve(route(url, init));
+  const fakeFetch = (url: string, init?: RequestInit): Promise<Response> => Promise.resolve(route(url, init));
   const settings = ref<AppSettings>({ custom_agents: agents, agents_enabled: enabled });
   const refs: SettingsRefs = {
     user: ref({ username: "alice" }),
@@ -82,21 +82,21 @@ async function monter(
     inputMessage: ref(""),
     inputRef: ref(null),
   };
-  const http = new HttpClient(new SessionManager(), fetchFaux);
+  const http = new HttpClient(new SessionManager(), fakeFetch);
   const ctx: SettingsContext = {
     showToast: (message) => void toasts.push(message),
     http,
-    openConfirm: (titre) => {
-      confirmations.push(titre);
-      return Promise.resolve(opts.confirme ?? true);
+    openConfirm: (title) => {
+      confirmations.push(title);
+      return Promise.resolve(opts.confirm ?? true);
     },
     openPrompt: () => Promise.resolve(null),
-    openAgentsPage: () => void pagesOuvertes.push(1),
+    openAgentsPage: () => void openedPages.push(1),
   };
   const R = setupSettings(Vue, refs, ctx, http);
   await R.loadAgentTemplates(true);
   const currentView = ref("agents");
-  const domaine = proxyRefs({
+  const domain = proxyRefs({
     ...R,
     settings,
     currentView,
@@ -105,55 +105,54 @@ async function monter(
     },
     openAgentsPage: () => undefined,
     openAssistant: (id: string) => void assistants.push(id),
-    features: { agents: fonctionAgents },
+    features: { agents: agentsFeature },
     mcpUserCategories: [
       { name: "fs", label: "Fichiers", icon: "ph-folder", color: "", default_on: true },
       { name: "shell", label: "Terminal", icon: "ph-terminal", color: "", default_on: true },
       { name: "git", label: "Git", icon: "ph-git-branch", color: "", default_on: true },
     ],
     agentMcpChoices: [{ id: "wiki", name: "wiki" }],
-    mcpCategoryBgClass: () => "",
     appLogo: "",
   }) as unknown as SettingsDomain;
-  const hote = document.createElement("div");
-  document.body.appendChild(hote);
+  const host = document.createElement("div");
+  document.body.appendChild(host);
   app = createApp({ render: () => h(AgentsPage) });
-  app.provide(SETTINGS_DOMAIN_KEY, domaine);
-  app.mount(hote);
+  app.provide(SETTINGS_DOMAIN_KEY, domain);
+  app.mount(host);
   await nextTick();
-  const q = <T extends Element = HTMLElement>(s: string): T => hote.querySelector(s) as T;
-  const carte = (n: string): HTMLElement => q(`[data-agent-card="${n}"]`);
-  const clic = async (el: Element | null): Promise<void> => {
+  const q = <T extends Element = HTMLElement>(s: string): T => host.querySelector(s) as T;
+  const card = (n: string): HTMLElement => q(`[data-agent-card="${n}"]`);
+  const click = async (el: Element | null): Promise<void> => {
     (el as HTMLElement).click();
     await nextTick();
   };
-  const attendre = async (): Promise<void> => {
+  const settle = async (): Promise<void> => {
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
     await nextTick();
   };
-  const ouvrir = async (n: string): Promise<void> => clic(q(`[data-agent-open="${n}"]`));
+  const openAgent = async (n: string): Promise<void> => click(q(`[data-agent-open="${n}"]`));
   return {
     toasts,
     confirmations,
-    hote,
+    host,
     R,
     puts,
-    pagesOuvertes,
+    openedPages,
     assistants,
     q,
-    carte,
-    clic,
-    attendre,
-    ouvrir,
+    card,
+    click,
+    settle,
+    openAgent,
     currentView,
   };
 }
 
-describe("page Agents : grille", () => {
-  it("en-tête : retour, titre, sous-titre, interrupteur global écrit ; création par la seule carte en pointillés", async () => {
-    const { hote, q } = await monter();
-    expect(hote.querySelector("h2")?.textContent).toBe("Agents");
-    expect(hote.textContent).toContain("Sous-missions confiées par l'assistant");
+describe("Agents page: grid", () => {
+  it("header: way back, title, subtitle, global switch spelled out; creation by the dashed card only", async () => {
+    const { host, q } = await mountPage();
+    expect(host.querySelector("h2")?.textContent).toBe("Agents");
+    expect(host.textContent).toContain("Sous-missions confiées par l'assistant");
     expect(q("[data-agents-global-etat]").textContent).toBe("Activés");
     expect(q("[data-agents-global]").getAttribute("role")).toBe("switch");
     expect(q("[data-agent-new-entete]")).toBeNull();
@@ -161,59 +160,61 @@ describe("page Agents : grille", () => {
     expect(q("[data-agents-retour]").getAttribute("aria-label")).toBe("Retour au chat");
   });
 
-  it("assistant : bouton de l'en-tête, carte tant qu'aucun agent personnel ; les deux ouvrent l'assistant agent", async () => {
-    const vide = await monter();
-    expect(vide.q("[data-agents-assistant]").textContent).toContain("Assistant");
-    expect(vide.q("[data-agents-assistant-vide]").textContent).toContain("Créer avec l'assistant");
-    await vide.clic(vide.q("[data-agents-assistant]"));
-    await vide.clic(vide.q("[data-agents-assistant-vide]"));
-    expect(vide.assistants).toEqual(["agent", "agent"]);
+  it("assistant: header button, card while there is no personal agent; both open the agent assistant", async () => {
+    const empty = await mountPage();
+    expect(empty.q("[data-agents-assistant]").textContent).toContain("Assistant");
+    expect(empty.q("[data-agents-assistant-vide]").textContent).toContain("Créer avec l'assistant");
+    await empty.click(empty.q("[data-agents-assistant]"));
+    await empty.click(empty.q("[data-agents-assistant-vide]"));
+    expect(empty.assistants).toEqual(["agent", "agent"]);
     app?.unmount();
     document.body.innerHTML = "";
-    const garni = await monter([{ name: "docs", description: "d", prompt: "p", tool_categories: ["fs"] }]);
-    expect(garni.q("[data-agents-assistant]")).not.toBeNull();
-    expect(garni.q("[data-agents-assistant-vide]")).toBeNull();
+    const filled = await mountPage([
+      { name: "docs", description: "d", prompt: "p", tool_categories: ["fs"] },
+    ]);
+    expect(filled.q("[data-agents-assistant]")).not.toBeNull();
+    expect(filled.q("[data-agents-assistant-vide]")).toBeNull();
   });
 
-  it("interrupteur global : l'état change d'écriture et part en PUT mono-clé", async () => {
-    const { q, clic, puts, attendre } = await monter();
-    await clic(q("[data-agents-global]"));
-    await attendre();
+  it("global switch: the written state changes and goes out as a single-key PUT", async () => {
+    const { q, click, puts, settle } = await mountPage();
+    await click(q("[data-agents-global]"));
+    await settle();
     expect(q("[data-agents-global-etat]").textContent).toBe("Désactivés");
     expect(puts.at(-1)).toEqual({ agents_enabled: false });
   });
 
-  it("groupes Livrés puis Personnels · n sur MAX ; carte « Nouvel agent » en pointillés", async () => {
-    const { hote, q } = await monter([
+  it("groups: built-in, then personal with n of MAX; dashed card for a new agent", async () => {
+    const { host, q } = await mountPage([
       { name: "docs", description: "d", prompt: "p", tool_categories: ["fs"] },
     ]);
-    const titres = [...hote.querySelectorAll("h3")].map((h) => h.textContent?.trim());
-    expect(titres).toEqual(["Livrés", "Personnels · 1 sur 30"]);
-    expect(hote.querySelectorAll('[data-agent-groupe="livres"] [data-agent-card]').length).toBe(5);
-    expect(hote.querySelectorAll('[data-agent-groupe="perso"] [data-agent-card]').length).toBe(1);
+    const titles = [...host.querySelectorAll("h3")].map((h) => h.textContent?.trim());
+    expect(titles).toEqual(["Livrés", "Personnels · 1 sur 30"]);
+    expect(host.querySelectorAll('[data-agent-groupe="livres"] [data-agent-card]').length).toBe(5);
+    expect(host.querySelectorAll('[data-agent-groupe="perso"] [data-agent-card]').length).toBe(1);
     expect(q("[data-agent-new]").className).toContain("border-dashed");
   });
 
-  it("carte : nom, genre, état écrit, description, bande de cinq cases, budget et réflexion", async () => {
-    const { carte } = await monter([{ name: "implement", thinking: "on" }]);
-    const c = carte("implement");
+  it("card: name, kind, written state, description, strip of five boxes, budget and thinking", async () => {
+    const { card } = await mountPage([{ name: "implement", thinking: "on" }]);
+    const c = card("implement");
     expect(c.querySelector("[data-agent-open]")?.textContent?.trim()).toBe("implement");
     expect(c.querySelector("[data-agent-genre]")?.textContent).toBe("Livré · personnalisé");
     expect(c.querySelector("[data-agent-etat]")?.textContent).toBe("Actif");
-    expect(c.querySelector("[data-agent-desc]")?.textContent).toContain("résumé implement");
-    const cles = [...c.querySelectorAll("[data-capacite]")].map(
+    expect(c.querySelector("[data-agent-desc]")?.textContent).toContain("summary implement");
+    const keys = [...c.querySelectorAll("[data-capacite]")].map(
       (e) => (e as HTMLElement).dataset["capacite"],
     );
-    expect(cles).toEqual(["lire", "modifier", "terminal", "git", "web"]);
+    expect(keys).toEqual(["lire", "modifier", "terminal", "git", "web"]);
     expect(c.querySelector("[data-agent-meta]")?.textContent).toBe("20 appels · réflexion");
   });
 
-  it("bande : accordée, absente en pointillé, cadenas pour Modifier en lecture seule, texte pour lecteurs d'écran", async () => {
-    const { carte } = await monter();
-    const explore = carte("explore");
-    const etat = (c: string): string | undefined =>
+  it("strip: granted, dashed when missing, padlock on edit when read-only, text for screen readers", async () => {
+    const { card } = await mountPage();
+    const explore = card("explore");
+    const state = (c: string): string | undefined =>
       (explore.querySelector(`[data-capacite="${c}"]`) as HTMLElement).dataset["etat"];
-    expect([etat("lire"), etat("modifier"), etat("terminal"), etat("git"), etat("web")]).toEqual([
+    expect([state("lire"), state("modifier"), state("terminal"), state("git"), state("web")]).toEqual([
       "oui",
       "verrou",
       "non",
@@ -229,49 +230,49 @@ describe("page Agents : grille", () => {
     );
   });
 
-  it("interrupteur d'une carte : état écrit, role=switch, PUT de la surcharge, la carte ne s'ouvre pas", async () => {
-    const { carte, clic, puts, attendre, q } = await monter();
-    const sw = carte("pr").querySelector("[data-agent-enabled]") as HTMLInputElement;
+  it("switch of a card: written state, role=switch, PUT of the override, the card does not open", async () => {
+    const { card, click, puts, settle, q } = await mountPage();
+    const sw = card("pr").querySelector("[data-agent-enabled]") as HTMLInputElement;
     expect(sw.getAttribute("role")).toBe("switch");
     expect(sw.getAttribute("aria-checked")).toBe("true");
-    await clic(sw);
-    await attendre();
+    await click(sw);
+    await settle();
     expect(puts.at(-1)).toEqual({ custom_agents: [{ name: "pr", enabled: false }] });
-    expect(carte("pr").querySelector("[data-agent-etat]")?.textContent).toBe("Inactif");
+    expect(card("pr").querySelector("[data-agent-etat]")?.textContent).toBe("Inactif");
     expect(q("[data-agent-fiche]")).toBeNull();
   });
 
-  it("avertissements : aucun agent actif", async () => {
-    const tous = Object.keys(CATS).map((name) => ({ name, enabled: false }));
-    const { q } = await monter(tous);
+  it("warnings: no active agent", async () => {
+    const all = Object.keys(CATS).map((name) => ({ name, enabled: false }));
+    const { q } = await mountPage(all);
     expect(q("[data-agents-none-active]").textContent).toContain("Aucun agent actif");
   });
 
-  it("interrupteur global : désactivé et écrit « Désactivés par l'administrateur » quand features.agents est coupé", async () => {
-    const { q } = await monter([], {}, true, false);
+  it("global switch: disabled and marked as turned off by the administrator when features.agents is off", async () => {
+    const { q } = await mountPage([], {}, true, false);
     expect(q<HTMLInputElement>("[data-agents-global]").disabled).toBe(true);
     expect(q<HTMLInputElement>("[data-agents-global]").checked).toBe(false);
     expect(q("[data-agents-global]").getAttribute("aria-checked")).toBe("false");
     expect(q("[data-agents-global-etat]").textContent).toBe("Désactivés par l'administrateur");
   });
 
-  it("échec du chargement des modèles livrés : un toast le dit, les cartes gardent le repli", async () => {
-    const { toasts, carte } = await monter([], {}, true, true, { modelesKo: true });
+  it("failure to load the built-in templates: a toast says so, the cards keep the fallback", async () => {
+    const { toasts, card } = await mountPage([], {}, true, true, { templatesFail: true });
     expect(toasts.some((t) => t.includes("Modèles d'agents indisponibles"))).toBe(true);
-    expect(carte("explore")).not.toBeNull();
+    expect(card("explore")).not.toBeNull();
   });
 
-  it("retour : ramène au chat", async () => {
-    const { q, clic, currentView } = await monter();
-    await clic(q("[data-agents-retour]"));
+  it("way back: returns to the chat", async () => {
+    const { q, click, currentView } = await mountPage();
+    await click(q("[data-agents-retour]"));
     expect(currentView.value).toBe("chat");
   });
 });
 
-describe("page Agents : fiche", () => {
-  it("ouvrir une carte : chemin, nom, actions d'un livré non modifié, onglet Général", async () => {
-    const { q, ouvrir } = await monter();
-    await ouvrir("explore");
+describe("Agents page: agent sheet", () => {
+  it("opening a card: path, name, actions of an unchanged built-in agent, General tab", async () => {
+    const { q, openAgent } = await mountPage();
+    await openAgent("explore");
     expect(q("[data-agents-chemin]").textContent?.trim()).toBe("Agents › Livrés");
     expect(q("h2").textContent?.trim()).toBe("explore");
     expect(q("[data-agent-dup]")).not.toBeNull();
@@ -284,209 +285,204 @@ describe("page Agents : fiche", () => {
     expect(q("[data-agent-etat-bandeau]").textContent).toBe("Actif");
   });
 
-  it("livré modifié : Réinitialiser ; personnel : Supprimer, pas de Réinitialiser", async () => {
-    const { q, ouvrir, clic } = await monter([
-      { name: "implement", description: "autre" },
+  it("changed built-in agent: Reset; personal agent: Delete, no Reset", async () => {
+    const { q, openAgent, click } = await mountPage([
+      { name: "implement", description: "other" },
       { name: "docs", description: "d", prompt: "p", tool_categories: ["fs"] },
     ]);
-    await ouvrir("implement");
+    await openAgent("implement");
     expect(q("[data-agent-reset]")).not.toBeNull();
-    await clic(q("[data-agents-retour]"));
-    await ouvrir("docs");
+    await click(q("[data-agents-retour]"));
+    await openAgent("docs");
     expect(q("[data-agents-chemin]").textContent?.trim()).toBe("Agents › Personnels");
     expect(q("[data-agent-delete]")).not.toBeNull();
     expect(q("[data-agent-reset]")).toBeNull();
     expect(q<HTMLInputElement>("[data-agent-nom]").readOnly).toBe(false);
   });
 
-  it("onglets : quatre mots avec infobulle, aria-selected, panneau suivant, flèches", async () => {
-    const { hote, q, ouvrir, clic } = await monter();
-    await ouvrir("explore");
-    const onglets = [...hote.querySelectorAll('[role="tab"]')] as HTMLElement[];
-    expect(onglets.map((o) => o.textContent?.trim())).toEqual([
-      "Général",
-      "Outils",
-      "Droits",
-      "Instructions",
-    ]);
-    expect(onglets.every((o) => !!o.title)).toBe(true);
-    expect(onglets[0]?.getAttribute("aria-selected")).toBe("true");
-    await clic(onglets[1] ?? null);
-    expect(onglets[1]?.getAttribute("aria-selected")).toBe("true");
-    expect(onglets[0]?.getAttribute("aria-selected")).toBe("false");
+  it("tabs: four words with a tooltip, aria-selected, next panel, arrow keys", async () => {
+    const { host, q, openAgent, click } = await mountPage();
+    await openAgent("explore");
+    const tabs = [...host.querySelectorAll('[role="tab"]')] as HTMLElement[];
+    expect(tabs.map((o) => o.textContent?.trim())).toEqual(["Général", "Outils", "Droits", "Instructions"]);
+    expect(tabs.every((o) => !!o.title)).toBe(true);
+    expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
+    await click(tabs[1] ?? null);
+    expect(tabs[1]?.getAttribute("aria-selected")).toBe("true");
+    expect(tabs[0]?.getAttribute("aria-selected")).toBe("false");
     expect(q("[data-agent-panneau]").dataset["agentPanneau"]).toBe("outils");
     q('[role="tablist"]').dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     await nextTick();
     expect(q("[data-agent-fichiers]")).not.toBeNull();
-    await clic(onglets[3] ?? null);
+    await click(tabs[3] ?? null);
     expect(q("[data-agent-prompt]")).not.toBeNull();
   });
 
-  it("Droits : lecture seule et réflexion s'enregistrent par Enregistrer ; Défaut les retire", async () => {
-    const { q, ouvrir, clic, puts, attendre, carte } = await monter();
-    await ouvrir("implement");
-    await clic(q('[data-agent-onglet="droits"]'));
+  it("Rights: read-only and thinking are kept by Save; Default removes them", async () => {
+    const { q, openAgent, click, puts, settle, card } = await mountPage();
+    await openAgent("implement");
+    await click(q('[data-agent-onglet="droits"]'));
     expect(q('[data-agent-refl="inherit"]').textContent).toContain("Comme la conversation");
-    await clic(q('[data-agent-ro="ro"]'));
-    await clic(q('[data-agent-refl="inherit"]'));
+    await click(q('[data-agent-ro="ro"]'));
+    await click(q('[data-agent-refl="inherit"]'));
     expect(q('[data-agent-ro="ro"]').getAttribute("aria-pressed")).toBe("true");
     expect(q("[data-agent-ro-defaut]")).not.toBeNull();
     expect(puts).toEqual([]);
-    await clic(q("[data-agent-save]"));
-    await attendre();
+    await click(q("[data-agent-save]"));
+    await settle();
     expect(puts.at(-1)).toEqual({
       custom_agents: [expect.objectContaining({ name: "implement", read_only: true, thinking: "inherit" })],
     });
     expect(q("[data-agent-fiche]")).toBeNull();
-    expect(carte("implement").querySelector('[data-capacite="modifier"]')?.getAttribute("data-etat")).toBe(
+    expect(card("implement").querySelector('[data-capacite="modifier"]')?.getAttribute("data-etat")).toBe(
       "verrou",
     );
-    await ouvrir("implement");
-    await clic(q('[data-agent-onglet="droits"]'));
-    await clic(q("[data-agent-ro-defaut]"));
-    await clic(q("[data-agent-refl-defaut]"));
+    await openAgent("implement");
+    await click(q('[data-agent-onglet="droits"]'));
+    await click(q("[data-agent-ro-defaut]"));
+    await click(q("[data-agent-refl-defaut]"));
     expect(q('[data-agent-ro="rw"]').getAttribute("aria-pressed")).toBe("true");
-    await clic(q("[data-agent-save]"));
-    await attendre();
+    await click(q("[data-agent-save]"));
+    await settle();
     expect(puts.at(-1)).toEqual({ custom_agents: [] });
   });
 
-  it("Droits : effet du choix écrit sous chaque groupe, session du navigateur pour un agent web", async () => {
-    const { q, ouvrir, clic, hote } = await monter();
-    await ouvrir("web");
-    await clic(q('[data-agent-onglet="droits"]'));
+  it("Rights: effect of the choice written under each group, browser session for a web agent", async () => {
+    const { q, openAgent, click, host } = await mountPage();
+    await openAgent("web");
+    await click(q('[data-agent-onglet="droits"]'));
     expect(q("[data-agent-ro-effet]").textContent).toContain("Terminal est retiré");
     expect(q("[data-agent-session-effet]").textContent).toContain("session vide");
-    expect(hote.querySelector("[data-agent-sans-web]")).toBeNull();
-    await clic(q('[data-agent-ro="rw"]'));
+    expect(host.querySelector("[data-agent-sans-web]")).toBeNull();
+    await click(q('[data-agent-ro="rw"]'));
     expect(q("[data-agent-ro-effet]").textContent).toContain("Peut créer et modifier");
   });
 
-  it("Droits : Navigateur sans objet pour un agent sans outil web", async () => {
-    const { q, ouvrir, clic, hote } = await monter();
-    await ouvrir("explore");
-    await clic(q('[data-agent-onglet="droits"]'));
-    expect(hote.querySelector("[data-agent-navigateur]")).toBeNull();
+  it("Rights: the browser does not apply to an agent without web tools", async () => {
+    const { q, openAgent, click, host } = await mountPage();
+    await openAgent("explore");
+    await click(q('[data-agent-onglet="droits"]'));
+    expect(host.querySelector("[data-agent-navigateur]")).toBeNull();
     expect(q("[data-agent-sans-web]").textContent).toContain("pas d'outil web");
   });
 
-  it("Droits : lecture seule imposée par l'administrateur, boutons désactivés et mention", async () => {
-    const { q, ouvrir, clic } = await monter([], { explore: true });
-    await ouvrir("explore");
-    await clic(q('[data-agent-onglet="droits"]'));
+  it("Rights: read-only enforced by the administrator, buttons disabled and a mention", async () => {
+    const { q, openAgent, click } = await mountPage([], { explore: true });
+    await openAgent("explore");
+    await click(q('[data-agent-onglet="droits"]'));
     expect(q<HTMLButtonElement>('[data-agent-ro="rw"]').disabled).toBe(true);
     expect(q('[data-agent-ro="ro"]').getAttribute("aria-pressed")).toBe("true");
     expect(q("[data-agent-ro-impose]").getAttribute("title")).toBe("Imposé par l'administrateur");
   });
 
-  it("Outils : catégories cochables et serveurs MCP ; la bande du bandeau suit", async () => {
-    const { q, hote, ouvrir, clic } = await monter();
-    await ouvrir("pr");
+  it("Tools: categories to tick and MCP servers; the strip of the banner follows", async () => {
+    const { q, host, openAgent, click } = await mountPage();
+    await openAgent("pr");
     expect(q('[data-capacite="terminal"][data-etat="non"]')).not.toBeNull();
-    await clic(q('[data-agent-onglet="outils"]'));
+    await click(q('[data-agent-onglet="outils"]'));
     const shell = q('[data-agent-cat="shell"]');
-    const cases = hote.querySelectorAll("[data-agent-categories] input");
-    expect(cases.length).toBe(3);
-    await clic(shell.querySelector("input"));
-    await clic(shell.querySelector("input"));
+    const boxes = host.querySelectorAll("[data-agent-categories] input");
+    expect(boxes.length).toBe(3);
+    await click(shell.querySelector("input"));
+    await click(shell.querySelector("input"));
     expect(q('[data-capacite="terminal"]').getAttribute("data-etat")).toBe("non");
-    await clic(q('[data-agent-cat="shell"] input'));
+    await click(q('[data-agent-cat="shell"] input'));
     expect(q('[data-agent-fiche] [data-capacite="terminal"]').getAttribute("data-etat")).toBe("oui");
     expect(q('[data-agent-mcp="wiki"]')).not.toBeNull();
   });
 
-  it("Instructions : Gabarit remplit un texte vide, Rétablir rend le texte livré", async () => {
-    const { q, ouvrir, clic } = await monter([{ name: "explore", prompt: "mon texte" }]);
-    await ouvrir("explore");
-    await clic(q('[data-agent-onglet="instructions"]'));
-    expect(q<HTMLTextAreaElement>("[data-agent-prompt]").value).toBe("mon texte");
+  it("Instructions: Template fills an empty text, Restore brings the built-in text back", async () => {
+    const { q, openAgent, click } = await mountPage([{ name: "explore", prompt: "my text" }]);
+    await openAgent("explore");
+    await click(q('[data-agent-onglet="instructions"]'));
+    expect(q<HTMLTextAreaElement>("[data-agent-prompt]").value).toBe("my text");
     expect(q("[data-agent-gabarit]")).toBeNull();
-    await clic(q("[data-agent-prompt-restore]"));
+    await click(q("[data-agent-prompt-restore]"));
     expect(q<HTMLTextAreaElement>("[data-agent-prompt]").value).toBe("persona explore");
   });
 
-  it("nouvel agent : ouvre la fiche vide, Gabarit disponible, Enregistrer ajoute et revient à la grille", async () => {
-    const { q, clic, puts, attendre, hote } = await monter();
-    await clic(q("[data-agent-new]"));
+  it("new agent: opens the empty sheet, Template available, Save adds it and returns to the grid", async () => {
+    const { q, click, puts, settle, host } = await mountPage();
+    await click(q("[data-agent-new]"));
     expect(q("h2").textContent?.trim()).toBe("Nouvel agent");
     expect(q("[data-agents-chemin]").textContent?.trim()).toBe("Agents › Personnels");
     expect(q("[data-agent-dup]")).toBeNull();
     expect(q("[data-agent-etat-bandeau]").textContent).toBe("Nouveau");
-    const nom = q<HTMLInputElement>("[data-agent-nom]");
-    expect(nom.value).toBe("");
-    nom.value = "docs-writer";
-    nom.dispatchEvent(new Event("input"));
-    await clic(q('[data-agent-onglet="instructions"]'));
-    await clic(q("[data-agent-gabarit]"));
-    await clic(q("[data-agent-save]"));
-    await attendre();
+    const nameField = q<HTMLInputElement>("[data-agent-nom]");
+    expect(nameField.value).toBe("");
+    nameField.value = "docs-writer";
+    nameField.dispatchEvent(new Event("input"));
+    await click(q('[data-agent-onglet="instructions"]'));
+    await click(q("[data-agent-gabarit]"));
+    await click(q("[data-agent-save]"));
+    await settle();
     expect(puts.at(-1)).toEqual({
       custom_agents: [
         expect.objectContaining({ name: "docs-writer", tool_categories: ["fs", "shell", "git"] }),
       ],
     });
-    expect(hote.querySelector('[data-agent-card="docs-writer"]')).not.toBeNull();
+    expect(host.querySelector('[data-agent-card="docs-writer"]')).not.toBeNull();
   });
 
-  it("erreur de validation affichée dans la fiche, quel que soit l'onglet", async () => {
-    const { q, clic } = await monter();
-    await clic(q("[data-agent-new]"));
-    await clic(q('[data-agent-onglet="outils"]'));
-    await clic(q("[data-agent-save]"));
+  it("validation error shown in the sheet, whatever the tab", async () => {
+    const { q, click } = await mountPage();
+    await click(q("[data-agent-new]"));
+    await click(q('[data-agent-onglet="outils"]'));
+    await click(q("[data-agent-save]"));
     expect(q("[data-agent-erreur]").textContent).toContain("Nom invalide");
   });
 
-  it("Dupliquer ouvre un nouvel agent personnel pré-rempli ; Supprimer demande confirmation et revient à la grille", async () => {
-    const { q, ouvrir, clic, attendre, hote, puts } = await monter([
+  it("Duplicate opens a new personal agent already filled in; Delete asks for confirmation and returns to the grid", async () => {
+    const { q, openAgent, click, settle, host, puts } = await mountPage([
       { name: "docs", description: "d", prompt: "p", tool_categories: ["fs"] },
     ]);
-    await ouvrir("explore");
-    await clic(q("[data-agent-dup]"));
+    await openAgent("explore");
+    await click(q("[data-agent-dup]"));
     expect(q<HTMLInputElement>("[data-agent-nom]").value).toBe("explore-2");
     expect(q("[data-agents-chemin]").textContent?.trim()).toBe("Agents › Personnels");
-    await clic(q("[data-agents-retour]"));
-    await ouvrir("docs");
-    await clic(q("[data-agent-delete]"));
-    await attendre();
+    await click(q("[data-agents-retour]"));
+    await openAgent("docs");
+    await click(q("[data-agent-delete]"));
+    await settle();
     expect(puts.at(-1)).toEqual({ custom_agents: [] });
     expect(q("[data-agent-fiche]")).toBeNull();
-    expect(hote.querySelector('[data-agent-card="docs"]')).toBeNull();
+    expect(host.querySelector('[data-agent-card="docs"]')).toBeNull();
   });
 
-  it("retour de la fiche : revient à la grille sans enregistrer", async () => {
-    const { q, ouvrir, clic, puts } = await monter();
-    await ouvrir("web");
-    await clic(q("[data-agents-retour]"));
+  it("way back from the sheet: returns to the grid without saving", async () => {
+    const { q, openAgent, click, puts } = await mountPage();
+    await openAgent("web");
+    await click(q("[data-agents-retour]"));
     expect(q("[data-agent-fiche]")).toBeNull();
     expect(q('[data-agent-card="web"]')).not.toBeNull();
     expect(puts).toEqual([]);
   });
 });
 
-describe("Paramètres : l'ancien onglet Agents", () => {
-  it("openSettingsTab('agents') ouvre la page Agents sans ouvrir la modale ; l'onglet n'est plus au rail", async () => {
-    const { R, pagesOuvertes } = await monter();
+describe("Settings: the former Agents tab", () => {
+  it("openSettingsTab('agents') opens the Agents page without the settings window; the tab is no longer in the rail", async () => {
+    const { R, openedPages } = await mountPage();
     await R.openSettingsTab("agents");
-    expect(pagesOuvertes).toEqual([1]);
+    expect(openedPages).toEqual([1]);
     expect(R.showSettingsModal.value).toBe(false);
     const { RAIL_GROUPS } = await import("../../src/features/settings/rail");
     expect(RAIL_GROUPS.flatMap((g) => g.entries).some((e) => e.id === "agents")).toBe(false);
   });
 
-  it("retour de la fiche modifiée : confirmation ; refusée, la fiche reste ouverte", async () => {
-    const { q, ouvrir, clic, confirmations, attendre } = await monter([], {}, true, true, {
-      confirme: false,
+  it("way back from a changed sheet: confirmation; when refused, the sheet stays open", async () => {
+    const { q, openAgent, click, confirmations, settle } = await mountPage([], {}, true, true, {
+      confirm: false,
     });
-    await ouvrir("web");
-    await clic(q("[data-agents-retour]"));
+    await openAgent("web");
+    await click(q("[data-agents-retour]"));
     expect(confirmations).toEqual([]);
-    await ouvrir("web");
+    await openAgent("web");
     const desc = q<HTMLTextAreaElement>("[data-agent-description]");
-    desc.value = "modifiée";
+    desc.value = "changed";
     desc.dispatchEvent(new Event("input"));
-    await attendre();
-    await clic(q("[data-agents-retour]"));
-    await attendre();
+    await settle();
+    await click(q("[data-agents-retour]"));
+    await settle();
     expect(confirmations).toEqual(["Abandonner les modifications ?"]);
     expect(q("[data-agent-fiche]")).not.toBeNull();
   });

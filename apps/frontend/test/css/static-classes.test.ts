@@ -30,7 +30,7 @@ const COLOR_PREFIXES = [
 ];
 const LITERAL_TABLES: readonly [string, string][] = [
   ["KV_TONES", "src/features/chat/models/models.ts"],
-  ["MCP_CAT_STYLES", "src/features/chat/core/formats.ts"],
+  ["COLORS", "src/utils/tool-categories.ts"],
   ["STATUS_DOTS", "src/features/settings/sandbox.ts"],
   ["EXPORT_ICONS", "src/features/chat/composer/slash-commands.ts"],
 ];
@@ -47,7 +47,7 @@ const ENTRIES: Record<(typeof PAGES)[number], [string, string]> = {
 
 const read = (p: string): string => readFileSync(p, "utf8");
 
-/** Strips // and blockk comments: a comment describing the trap must not trigger it. */
+/** Strips // and block comments: a comment describing the trap must not trigger it. */
 function stripComments(src: string): string {
   return src
     .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -83,7 +83,7 @@ describe("no Tailwind class composed on the fly", () => {
     }
     expect(
       offenders,
-      "the sheet is precompiled: write the class out in full (KV_TONES, MCP_CAT_STYLES, STATUS_DOTS)",
+      "the sheet is precompiled: write the class out in full (KV_TONES, COLORS, STATUS_DOTS)",
     ).toEqual([]);
   });
 

@@ -53,7 +53,7 @@ try {
         await pause(300);
     };
     const panelRow = (name) => panel.locator('label', { hasText: name }).first();
-    const checked = async (name) => panelRow(name).locator('input[type="checkbox"]').isChecked().catch(() => null);
+    const checked = async (name) => panel.getByRole('switch', { name }).isChecked({ timeout: 3000 }).catch(() => null);
     const turn = async (text) => {
         await page.locator('textarea[placeholder]').last().fill(text);
         await page.locator('button:has(i.ph-paper-plane-right)').last().click();
@@ -178,10 +178,10 @@ try {
     await pause(600);
     await pa.keyboard.press('Escape');
     await pause(300);
-    const sharedRow = pa.locator('.elpis-slide-panel label', { hasText: 'Shared docs' }).first();
+    const sharedRow = pa.locator('.elpis-panel-row[title*="publié pour tous"]', { hasText: 'Shared docs' });
     await sharedRow.waitFor({ timeout: 5000 }).catch(() => {});
-    v.ok('alice: shared server shown in the panel, marked as published for everyone', await sharedRow.count() === 1 && (await sharedRow.locator('[title*="publié pour tous"]').count()) === 1, JSON.stringify(published).slice(0, 120));
-    await sharedRow.click();
+    v.ok('alice: shared server shown in the panel, marked as published for everyone', await sharedRow.count() === 1, JSON.stringify(published).slice(0, 120));
+    await sharedRow.locator('label').first().click();
     await pause(1100);
     core.llm.scripter(callTool(/read_shared/, 'charter'), 'Answer based on SHARED-DONE.');
     await pa.locator('textarea[placeholder]').last().fill('Read the shared charter.');

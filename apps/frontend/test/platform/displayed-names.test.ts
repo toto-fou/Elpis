@@ -14,7 +14,7 @@ import {
 } from "../../src/utils/look-names";
 import { profileName, readableProfile, storedTexts } from "../../src/utils/network-profile";
 import { snapshotName } from "../../src/utils/snapshot-name";
-import { categoryLabel } from "../../src/utils/tool-categories";
+import { categoryColors, categoryHint, categoryLabel } from "../../src/utils/tool-categories";
 
 afterEach(() => changeLanguage("fr"));
 
@@ -116,5 +116,21 @@ describe("tool categories", () => {
     expect(categoryLabel({ name: "desktop", label: "Contrôle d'écran" })).toBe("Screen control");
     expect(categoryLabel({ name: "météo", label: "Météo" })).toBe("Météo");
     expect(categoryLabel({ name: "x" })).toBe("x");
+  });
+
+  it("what a built-in one is for, in the language; nothing for a third-party server's", async () => {
+    expect(categoryHint({ name: "fs" })).toBe("Lire et écrire");
+    await changeLanguage("en");
+    expect(categoryHint({ name: "fs" })).toBe("Read and write");
+    expect(categoryHint({ name: "météo" })).toBe("");
+  });
+
+  it("the color the administrator chose; the skin's for blue, slate or an unknown one", () => {
+    expect(categoryColors({ color: "Orange" })).toEqual({
+      tile: "bg-orange-50 text-orange-600",
+      accent: "#ea580c",
+    });
+    expect(categoryColors({ color: "blue" })).toEqual({ tile: "bg-blue-50 text-blue-600" });
+    for (const color of ["slate", "mauve", ""]) expect(categoryColors({ color })).toEqual({});
   });
 });

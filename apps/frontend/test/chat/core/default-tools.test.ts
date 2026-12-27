@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/core/default-tools.test.ts — tools checked by default: applied on the home page as soon as the account is loaded, like “New chat”; never on an open or resumed chat, nor when the MCP panel reads the list again; built-in categories named in the language of the interface. */
+/** apps/frontend/test/chat/core/default-tools.test.ts — tools checked by default: applied on the home page as soon as the account is loaded, like “New chat”; never on an open or resumed chat, nor when the MCP panel reads the list again; built-in categories named in the language of the interface; tools of a category chosen one by one. */
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -99,5 +99,30 @@ describe("tools checked by default at load", () => {
     } finally {
       await changeLanguage("fr");
     }
+  });
+});
+
+describe("tools of a category, one by one", () => {
+  it("what is kept; without any it goes off and forgets its choice; the first one turns it on, alone", async () => {
+    const { e, tools, signIn } = mount();
+    await signIn();
+    const cat = { name: "fs", tools: [{ name: "read" }, { name: "write" }, { name: "edit" }] };
+    const state = (): unknown[] => [e.localTools.value["fs"], tools.activeTools(cat), e.excludedTools.value];
+    expect(state()).toEqual([true, ["read", "write", "edit"], {}]);
+    tools.setActiveTools(cat, ["read", "write"]);
+    expect(state()).toEqual([true, ["read", "write"], { edit: true }]);
+    tools.setActiveTools(cat, []);
+    expect(state()).toEqual([false, [], {}]);
+    tools.setActiveTools(cat, ["edit"]);
+    expect(state()).toEqual([true, ["edit"], { read: true, write: true }]);
+  });
+
+  it("the choice of another category stays", async () => {
+    const { e, tools, signIn } = mount();
+    await signIn();
+    e.excludedTools.value = { chart_bar: true };
+    tools.setActiveTools({ name: "fs", tools: [{ name: "read" }] }, []);
+    expect(e.excludedTools.value).toEqual({ chart_bar: true });
+    expect(e.localTools.value).toEqual({ fs: false, chart: true, web: false });
   });
 });

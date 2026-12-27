@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: MIT
-// Vérif de la logique PER-CHAT des toggles MCP (panneau Outils), route-mock :
+// tests/frontend/mcptoggles-verify.mjs — MCP panel, what each chat keeps (route mock): categories, external servers (`ext:<id>` in its tools), tools left out of a category (`-<tool>`); the former global state (settings.active_mcp_ids) is ignored.
 //   PERF_PORT=8922 node tests/frontend/mcptoggles-server.mjs &
 //   PERF_PORT=8922 node tests/frontend/mcptoggles-verify.mjs
-// Bug corrigé : les serveurs EXTERNES suivaient un état GLOBAL
-// (settings.active_mcp_ids persisté via saveSettings) — jamais mémorisés par
-// chat et « collants » sur les nouveaux chats. Attendu désormais : même
-// logique que les catégories locales — restore par chat (entrées ``ext:<id>``
-// de meta_json["tools"]), PUT /tools débouncé au toggle, reset au nouveau
-// chat, hydratation legacy des settings IGNORÉE.
 import { launch, gotoApp, BASE_URL } from '../perf/lib/harness.mjs';
 
 const checks = [];
@@ -15,159 +9,106 @@ const ok = (name, cond) => { checks.push([cond ? 'PASS' : 'FAIL', name]); if (!c
 
 const { browser, page, errors } = await launch({ reducedMotion: 'reduce' });
 
-// Panneau Outils : rangée par libellé → son input (sr-only, :checked lisible).
-const row   = (label) => page.locator('.elpis-slide-panel label', { hasText: label }).first();
-const isOn  = async (label) => await row(label).locator('input').isChecked();
-const getPuts = () => fetch(BASE_URL + '/__puts').then(r => r.json());
+const panel = page.locator('.elpis-slide-panel');
+const isOn = (name) => panel.getByRole('switch', { name, exact: true }).isChecked();
+const click = (name) => panel.locator('.elpis-panel-name', { hasText: name }).click();
+const row = (name) => panel.locator('.elpis-panel-row', { hasText: name });
+const box = (name) => panel.getByRole('checkbox', { name, exact: true });
+const clickBox = (name) => panel.locator('.elpis-panel-tools label', { hasText: name }).click();
+const partial = (name) => box(name).evaluate((b) => b.indeterminate);
+const openChat = async (title) => { await page.locator(`text=${title}`).first().click(); await page.waitForTimeout(800); };
+const newChat = async () => { await page.locator('button:has-text("Nouveau chat")').first().click(); await page.waitForTimeout(500); };
+const getPuts = () => fetch(BASE_URL + '/__puts').then((r) => r.json());
+/** Last tools saved for a chat, once the 600 ms wait before saving is over. */
+const saved = async (id) => { await page.waitForTimeout(1000); return (await getPuts()).puts.filter((p) => p.chatId === id).at(-1)?.tools ?? []; };
 
 try {
     page.setDefaultTimeout(45000);
     await gotoApp(page, '/');
     page.setDefaultTimeout(8000);
-
-    // Ouvre le panneau Outils (bouton sidebar ph-plug).
     await page.locator('button:has(i.ph-plug):visible').first().click();
     await page.waitForTimeout(400);
 
-    // ── Boot, aucun chat chargé : l'hydratation LEGACY (settings.active_mcp_ids
-    //    = ['srv1']) ne doit PLUS allumer le serveur externe. ──
-    ok('boot : serveur externe OFF malgré settings.active_mcp_ids legacy', !(await isOn('Qdrant distant')));
-    ok('boot : serveur non visible absent du panneau', (await page.locator('.elpis-slide-panel label', { hasText: 'Caché' }).count()) === 0);
+    // ── At start, no chat open ──
+    ok('start: external server off despite the former settings.active_mcp_ids', !(await isOn('Qdrant distant')));
+    ok('start: a server that is not visible is not in the panel', (await row('Caché').count()) === 0);
 
-    // ── Chat c1 (tools: ["fs","ext:srv1"]) : restore per-chat des DEUX types ──
-    await page.locator('text=Chat outillé').first().click();
-    await page.waitForTimeout(800);
-    ok('c1 : catégorie locale « Fichiers » restaurée ON', await isOn('Fichiers'));
-    ok('c1 : externe « Qdrant distant » restauré ON (ext:srv1)', await isOn('Qdrant distant'));
-    ok('c1 : « Terminal » resté OFF', !(await isOn('Terminal')));
+    // ── Each chat finds its own state ──
+    await openChat('Chat outillé');
+    ok('c1: category « Fichiers » restored on', await isOn('Fichiers'));
+    ok('c1: external server restored on (ext:srv1)', await isOn('Qdrant distant'));
+    ok('c1: « Terminal » still off', !(await isOn('Terminal')));
+    await openChat('Chat nu');
+    ok('c2: external server off, nothing left from c1', !(await isOn('Qdrant distant')));
+    ok('c2: category off', !(await isOn('Fichiers')));
+    await click('Qdrant distant');
+    ok('external server turned on: saved with the chat', (await saved('c2')).includes('ext:srv1'));
+    ok('external server turned on: nothing saved in the settings', (await getPuts()).settingsPuts.length === 0);
+    await openChat('Chat outillé');
+    ok('back to c1: external server on', await isOn('Qdrant distant'));
+    await openChat('Chat nu');
+    ok('back to c2: state read from the server (off)', !(await isOn('Qdrant distant')));
+    await openChat('Chat outillé');
+    await newChat();
+    ok('new chat: external server off', !(await isOn('Qdrant distant')));
+    ok('new chat: category off', !(await isOn('Fichiers')));
 
-    // ── Chat c2 (tools: []) : TOUT décoché — l'externe ne « colle » plus ──
-    await page.locator('text=Chat nu').first().click();
-    await page.waitForTimeout(800);
-    ok('c2 : externe OFF (état per-chat, ne colle pas depuis c1)', !(await isOn('Qdrant distant')));
-    ok('c2 : locale OFF', !(await isOn('Fichiers')));
-
-    // ── Toggle de l'externe sur c2 → PUT /tools du chat avec ``ext:srv1`` ──
-    await row('Qdrant distant').click();
-    await page.waitForTimeout(1000);   // debounce 600 ms
-    let d = await getPuts();
-    ok('toggle externe : PUT /tools per-chat avec « ext:srv1 »',
-       d.puts.some(p => p.chatId === 'c2' && Array.isArray(p.tools) && p.tools.includes('ext:srv1')));
-    ok('toggle externe : AUCUN PUT /api/settings (plus d\'état global)', d.settingsPuts.length === 0);
-
-    // ── Retour c1 puis c2 : chaque chat retrouve SON état ──
-    await page.locator('text=Chat outillé').first().click();
-    await page.waitForTimeout(800);
-    ok('retour c1 : externe ON (son propre état)', await isOn('Qdrant distant'));
-    // NB : le mock GET c2 renvoie toujours tools:[] (pas de vraie DB) — le
-    // point vérifié est la NON-contamination entre chats, pas le round-trip.
-    await page.locator('text=Chat nu').first().click();
-    await page.waitForTimeout(800);
-    ok('retour c2 : état re-seedé depuis le serveur (OFF)', !(await isOn('Qdrant distant')));
-
-    // ── Nouveau chat : reset COMPLET (locaux + externes) ──
-    await page.locator('text=Chat outillé').first().click();   // c1 : tout ON
-    await page.waitForTimeout(800);
-    await page.locator('button:has-text("Nouveau chat")').first().click();
-    await page.waitForTimeout(500);
-    ok('nouveau chat : externe OFF (ne reste plus activé)', !(await isOn('Qdrant distant')));
-    ok('nouveau chat : locale OFF', !(await isOn('Fichiers')));
-
-    // ── Cases à cocher PAR OUTIL (2026-09-12) ───────────────────────────
-    // Chat c3 : « Fichiers » cochée, ``-edit_file`` dans meta_json["tools"].
-    await page.locator('text=Chat filtré').first().click();
-    await page.waitForTimeout(800);
-    ok('c3 : catégorie « Fichiers » restaurée ON', await isOn('Fichiers'));
-    // Déplier la catégorie : le chevron ne doit PAS basculer la catégorie.
-    await row('Fichiers').locator('[title="Choisir les outils"]').click();
+    // ── Tools one by one: c3 has « Fichiers » without edit_file ──
+    await openChat('Chat filtré');
+    ok('c3: category restored on', await isOn('Fichiers'));
+    ok('c3: the row counts « 1/2 »', (await row('Fichiers').textContent()).includes('1/2'));
+    await row('Fichiers').locator('.elpis-panel-open').click();
     await page.waitForTimeout(300);
-    ok('déplier : la catégorie reste ON', await isOn('Fichiers'));
-    const caseOutil = (titre) => page.locator('.elpis-slide-panel label', { hasText: titre })
-                                     .first().locator('input[type=checkbox]');
-    ok('c3 : « Lire un fichier » coché par défaut', await caseOutil('Lire un fichier').isChecked());
-    ok('c3 : « Modifier un fichier » DÉcoché (restauré depuis -edit_file)',
-       !(await caseOutil('Modifier un fichier').isChecked()));
-    ok('c3 : compteur « 1/2 » affiché', (await row('Fichiers').textContent()).includes('1/2'));
+    ok('unfolded: the category stays on', await isOn('Fichiers'));
+    ok('c3: « Lire un fichier » ticked', await box('Lire un fichier').isChecked());
+    ok('c3: « Modifier un fichier » not ticked (-edit_file)', !(await box('Modifier un fichier').isChecked()));
+    ok('c3: « Tout » half ticked', await partial('Tout'));
+    await clickBox('Modifier un fichier');
+    let tools = await saved('c3');
+    ok('ticked again: saved without « -edit_file », category kept', !tools.includes('-edit_file') && tools.includes('fs'));
+    ok('ticked again: « Tout » ticked, nothing left to count', await box('Tout').isChecked() && !(await row('Fichiers').textContent()).includes('/2'));
+    await clickBox('Lire un fichier');
+    ok('unticked: saved with « -read_file »', (await saved('c3')).includes('-read_file'));
 
-    // Recocher l'outil → le PUT du chat ne porte plus l'exclusion.
-    await caseOutil('Modifier un fichier').click();
-    await page.waitForTimeout(1000);   // debounce 600 ms
-    let d3 = await getPuts();
-    const dernier = (id) => [...d3.puts].reverse().find(p => p.chatId === id);
-    ok('recocher : PUT /tools sans « -edit_file »',
-       !!dernier('c3') && !dernier('c3').tools.includes('-edit_file'));
-    ok('recocher : la catégorie « fs » reste dans le PUT', dernier('c3').tools.includes('fs'));
-
-    // Décocher un outil → l'exclusion part dans le PUT.
-    await caseOutil('Lire un fichier').click();
-    await page.waitForTimeout(1000);
-    d3 = await getPuts();
-    ok('décocher : PUT /tools avec « -read_file »', dernier('c3').tools.includes('-read_file'));
-
-    // ── Fiche d'un outil (bouton « i ») ─────────────────────────────────
-    const ligneOutil = (titre) => page.locator('.elpis-slide-panel label', { hasText: titre }).first();
-    ok('aucune icône « œil » muette dans le panneau',
-       (await page.locator('.elpis-slide-panel i.ph-eye').count()) === 0);
-    const avant = await caseOutil('Lire un fichier').isChecked();
-    await ligneOutil('Lire un fichier').locator('[title="Détail de l\'outil"]').click();
+    // ── Sheet of a tool (« i » button) ──
+    const sheet = page.getByRole('dialog', { name: "Détail de l'outil" });
+    await panel.locator('.elpis-panel-tools > div', { hasText: 'Lire un fichier' }).getByRole('button').click();
     await page.waitForTimeout(300);
-    ok('« i » : la fiche s\'ouvre', await page.locator('[role=dialog][aria-label="Détail de l\'outil"]').isVisible());
-    ok('« i » : la description du registre est affichée',
-       (await page.locator('[role=dialog][aria-label="Détail de l\'outil"]').textContent())
-           .includes('Lecteur de fichiers'));
-    ok('« i » : la case n\'a PAS basculé au passage',
-       (await caseOutil('Lire un fichier').isChecked()) === avant);
+    ok('« i »: the sheet opens on the description of the tool', (await sheet.textContent()).includes('Lecteur de fichiers'));
+    ok('« i »: the box has not changed', !(await box('Lire un fichier').isChecked()));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
-    ok('« i » : Échap referme la fiche',
-       (await page.locator('[role=dialog][aria-label="Détail de l\'outil"]').count()) === 0);
+    ok('« i »: Escape closes the sheet', (await sheet.count()) === 0);
 
-    // ── « Tout » recoche la catégorie ; pas de « Aucun » en face ────────
-    ok('pas de bouton « Aucun »',
-       (await page.locator('.elpis-slide-panel button', { hasText: 'Aucun' }).count()) === 0);
-    ok('« Tout » proposé tant qu\'il manque un outil',
-       (await page.locator('.elpis-slide-panel button', { hasText: 'Tout' }).count()) === 1);
-    await page.locator('.elpis-slide-panel button', { hasText: 'Tout' }).first().click();
-    await page.waitForTimeout(1000);
-    ok('« Tout » : tous les outils recochés', await caseOutil('Modifier un fichier').isChecked()
-                                              && await caseOutil('Lire un fichier').isChecked());
-    ok('« Tout » disparaît quand plus rien ne manque',
-       (await page.locator('.elpis-slide-panel button', { hasText: 'Tout' }).count()) === 0);
+    // ── « Tout », then none, then a first tool ──
+    await clickBox('Tout');
+    tools = await saved('c3');
+    ok('« Tout »: every tool ticked, nothing left out', await box('Lire un fichier').isChecked() && await box('Modifier un fichier').isChecked() && !tools.some((x) => x.startsWith('-')));
+    await clickBox('Tout');
+    tools = await saved('c3');
+    ok('« Tout » cleared: the category goes off, its tools stay in view', !(await isOn('Fichiers')) && !(await box('Lire un fichier').isChecked()) && !tools.includes('fs'));
+    await clickBox('Modifier un fichier');
+    tools = await saved('c3');
+    ok('first tool ticked: the category goes on with it alone', await isOn('Fichiers') && tools.includes('fs') && tools.includes('-read_file') && !tools.includes('-edit_file'));
+    await click('Fichiers');
+    ok('category turned off: nothing left out is saved', !(await saved('c3')).some((x) => x.startsWith('-')));
 
-    // Décocher la CATÉGORIE : ses exclusions n'ont plus rien à dire. On en
-    // repose une d'abord, sinon la vérif passerait sur un état déjà vide.
-    await caseOutil('Modifier un fichier').click();
-    await page.waitForTimeout(1000);
-    d3 = await getPuts();
-    ok('re-décoché : « -edit_file » de retour dans le PUT',
-       dernier('c3').tools.includes('-edit_file'));
-    await row('Fichiers').click();
-    await page.waitForTimeout(1000);
-    d3 = await getPuts();
-    ok('catégorie éteinte : plus aucune exclusion dans le PUT',
-       !dernier('c3').tools.some(x => x.startsWith('-')));
+    // ── What is left out does not outlive its chat ──
+    await newChat();
+    await openChat('Chat filtré');
+    ok('back to c3: category read from the server (on)', await isOn('Fichiers'));
+    ok('back to c3: « Modifier un fichier » not ticked, « Lire un fichier » ticked', !(await box('Modifier un fichier').isChecked()) && await box('Lire un fichier').isChecked());
 
-    // Nouveau chat : aucune exclusion ne survit.
-    await page.locator('button:has-text("Nouveau chat")').first().click();
-    await page.waitForTimeout(500);
-    await page.locator('text=Chat filtré').first().click();
-    await page.waitForTimeout(800);
-    ok('retour c3 : catégorie re-seedée depuis le serveur', await isOn('Fichiers'));
-    ok('retour c3 : « Modifier un fichier » de nouveau décoché (-edit_file)',
-       !(await caseOutil('Modifier un fichier').isChecked()));
-    ok('retour c3 : « Lire un fichier » de nouveau coché',
-       await caseOutil('Lire un fichier').isChecked());
-
-    ok('aucune erreur JS de page', errors.length === 0);
-    if (errors.length) console.log('  erreurs:', errors.slice(0, 5));
+    ok('no page error', errors.length === 0);
+    if (errors.length) console.log('  errors:', errors.slice(0, 5));
 } catch (e) {
-    ok('exécution sans exception', false);
-    console.log('  ! ' + String(e && e.message || e).split('\n')[0]);
+    ok('run without exception', false);
+    console.log('  ! ' + String(e && e.message || e).split('\n').slice(0, 6).join('\n    '));
 } finally {
     await browser.close();
 }
 
-const pass = checks.filter(c => c[0] === 'PASS').length;
+const pass = checks.filter((c) => c[0] === 'PASS').length;
 console.log(`\n${pass}/${checks.length} checks PASS`);
 checks.forEach(([s, n]) => console.log(`  ${s === 'PASS' ? '✓' : '✗'} ${n}`));
 process.exit(pass === checks.length ? 0 : 1);

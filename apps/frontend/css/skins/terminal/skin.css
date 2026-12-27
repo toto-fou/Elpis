@@ -288,20 +288,14 @@ body.elpis-skin-terminal .elpis-slide-panel.rounded-l-\[10px\] {
     background: var(--surface);
 }
 /* Each pane has its own filled title bar, all at the same height: one band from edge to edge. */
-body.elpis-skin-terminal .elpis-slide-panel > .h-16,
+body.elpis-skin-terminal .elpis-slide-panel > :is(.h-16, .elpis-panel-head),
 body.elpis-skin-terminal .elpis-rail-head {
     height: 2.75rem;
     border-bottom: 1px solid var(--tm-line);
     background: var(--tm-relief);
 }
 body.elpis-skin-terminal .elpis-rail-head > img { border-radius: 2px; }
-body.elpis-skin-terminal .elpis-rail-head > b { font-size: 14px; font-weight: 700; letter-spacing: 0; }
-body.elpis-skin-terminal .elpis-slide-panel .bg-white.rounded-xl.border {
-    border-color: var(--tm-line);
-    background: var(--surface);
-    --tw-shadow: 0 0 #0000;
-    --tw-shadow-colored: 0 0 #0000;
-}
+body.elpis-skin-terminal :is(.elpis-rail-head > b, .elpis-panel-head > h3) { font-size: 14px; font-weight: 700; letter-spacing: 0; }
 /* Status bar of the conversation pane: filled, opaque, title on the left. */
 body.elpis-skin-terminal main > header {
     height: 2.75rem;
@@ -322,7 +316,8 @@ body.elpis-skin-terminal main > header > .relative > :first-child > span {
 body.elpis-skin-terminal main > header button { width: 1.75rem; height: 1.75rem; }
 
 /* ── The sidebar: square corners; "New chat" is a line like the others, its plus sign in cyan ── */
-body.elpis-skin-terminal :is(.elpis-rail, .elpis-bubble) { --rail-radius: 2px; font-size: 13px; }
+body.elpis-skin-terminal :is(.elpis-rail, .elpis-bubble, .elpis-panel) { --rail-radius: 2px; font-size: 13px; }
+body.elpis-skin-terminal .elpis-panel-open { padding: 0 2px; }
 body.elpis-skin-terminal :is(.elpis-rail-account, .elpis-rail-disc, .elpis-rail-unread) { border-radius: 2px; }
 body.elpis-skin-terminal .elpis-rail-new { --rail-icon: var(--accent-text); height: 32px; background-color: transparent; color: var(--rail-text-strong); font-size: inherit; }
 

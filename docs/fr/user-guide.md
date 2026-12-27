@@ -892,7 +892,6 @@ Activer une catégorie donne à l'assistant tous ses outils.
 | **Contrôle d'écran** | Observer et piloter une machine reliée à l'application |
 | **Graphiques** | Produire des graphiques et des tableaux à partir de données |
 | **Documents Office** | Créer, lire et modifier des documents Word, des présentations PowerPoint et des classeurs Excel, les exporter en PDF |
-| **Skills** | Lire le détail d'un skill et en enregistrer de nouveaux |
 
 La liste dépend de l'installation. Si une catégorie manque, ou si le panneau indique « Aucune catégorie d'outils active pour le moment », demandez à votre administrateur.
 
@@ -900,20 +899,22 @@ Quelques outils n'ont pas d'interrupteur dans le panneau :
 
 - la liste de tâches que l'assistant tient pendant un travail long (puce **Tâches de la session**, dans la barre de saisie) ;
 - la délégation à des [sous-agents](#les-sous-agents), si vous les avez activés ;
+- les [skills](#les-skills), toujours disponibles ;
 - la mémoire, qui se règle dans Paramètres › **Mémoire** (voir [La mémoire](#la-mémoire)).
 
 ### Choisir les outils d'une catégorie
 
 Vous pouvez garder une catégorie tout en lui retirant certains outils.
 
-1. Activez la catégorie.
-2. Cliquez sur le chevron à droite de son nom (**Choisir les outils**) : la liste de ses outils se déplie.
-3. Décochez ceux que l'assistant ne doit pas utiliser. Un compteur, par exemple `5/6`, s'affiche à côté du nom.
-4. **Tout** les recoche tous. L'icône d'information en bout de ligne ouvre le **Détail de l'outil**.
+1. Cliquez sur le chevron à gauche de son interrupteur (**Choisir les outils**) : la liste de ses outils se déplie.
+2. Décochez ceux que l'assistant ne doit pas utiliser. Un compteur, par exemple `5/6`, s'affiche à côté du chevron.
+3. **Tout** les coche tous, ou les décoche tous et désactive la catégorie. L'icône d'information en bout de ligne ouvre le **Détail de l'outil**.
+
+Dans une catégorie désactivée, cocher un outil l'active avec ce seul outil.
 
 ### Les serveurs externes
 
-Un serveur MCP externe apporte les outils d'un autre service : une forge logicielle, un wiki, une base interne. La section **Externes** du panneau liste ceux que vous avez choisi d'afficher. Chacun s'active par son interrupteur, comme une catégorie, pour la conversation en cours.
+Un serveur MCP externe apporte les outils d'un autre service : une forge logicielle, un wiki, une base interne. La section **Externes** du panneau liste ceux que vous avez choisi d'afficher et ceux que votre administrateur propose à tous. Chacun s'active par son interrupteur, comme une catégorie, pour la conversation en cours.
 
 [Afficher dans le panneau un serveur publié par l'administrateur, puis l'activer](../media/help/fr/mcp-external-server.webm)
 

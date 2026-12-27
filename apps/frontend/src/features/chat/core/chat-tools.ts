@@ -99,7 +99,7 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
       ...e.manifestServers.value.map(({ name }) => ({
         key: "mf:" + name,
         label: name,
-        group: "settings:mcp.panel.declared" as const,
+        group: "settings:mcp.panel.external" as const,
         on: !!e.manifestTools.value[name],
         toggle: flip(e.manifestTools, name),
       })),
@@ -121,36 +121,25 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     ];
   }
 
-  function isToolOn(name: string): boolean {
-    return !e.excludedTools.value[name];
+  /** Tools of a category this chat may use: none while it is off. */
+  function activeTools(cat: McpCategory): string[] {
+    if (!e.localTools.value[cat.name]) return [];
+    return (cat.tools || []).map((tool) => tool.name).filter((name) => !e.excludedTools.value[name]);
   }
 
-  function setToolOn(name: string, on: boolean): void {
-    const suite = { ...e.excludedTools.value };
-    if (on) delete suite[name];
-    else suite[name] = true;
-    e.excludedTools.value = suite;
-  }
-
-  function toggleTool(name: string): void {
-    setToolOn(name, !isToolOn(name));
-  }
-
-  function catToolsCount(cat: McpCategory | null | undefined): string {
-    const tools = cat?.tools || [];
-    if (!tools.length) return "";
-    const on = tools.filter((t) => isToolOn(t.name)).length;
-    return on === tools.length ? "" : on + "/" + tools.length;
+  /** Tools a category keeps: the first one turns it on; without any, it goes off and forgets its choice. */
+  function setActiveTools(cat: McpCategory, names: string[]): void {
+    const excluded = { ...e.excludedTools.value };
+    for (const { name } of cat.tools || []) {
+      if (!names.length || names.includes(name)) delete excluded[name];
+      else excluded[name] = true;
+    }
+    e.excludedTools.value = excluded;
+    e.localTools.value = { ...e.localTools.value, [cat.name]: names.length > 0 };
   }
 
   function toggleToolCatOpen(name: string): void {
     e.openToolCats.value = { ...e.openToolCats.value, [name]: !e.openToolCats.value[name] };
-  }
-
-  function resetCatTools(cat: McpCategory | null | undefined): void {
-    const suite = { ...e.excludedTools.value };
-    for (const t of cat?.tools || []) delete suite[t.name];
-    e.excludedTools.value = suite;
   }
 
   function openToolInfo(tool: Dict | null | undefined, cat: McpCategory | null | undefined): void {
@@ -354,12 +343,9 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     excludedNames,
     activeToolCats,
     toolChoices,
-    isToolOn,
-    setToolOn,
-    toggleTool,
-    catToolsCount,
+    activeTools,
+    setActiveTools,
     toggleToolCatOpen,
-    resetCatTools,
     openToolInfo,
     closeToolInfo,
     applyChatTools,

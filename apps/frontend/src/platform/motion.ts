@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/platform/motion.ts — interface animations: the account's choice (follow the system, full, reduced) applied to the code and the style sheets, kept in the browser for the next load. */
 
+import { readLocal, writeLocal } from "./browser-storage";
 import { log } from "./log";
 
 export type MotionChoice = "system" | "full" | "reduced";
@@ -51,12 +52,7 @@ export function reducedMotion(): boolean {
 
 /** The choice this browser kept: set at load, the account settings confirm it. */
 export function storedMotionChoice(): MotionChoice {
-  try {
-    return readMotionChoice(localStorage.getItem(MOTION_STORAGE_KEY));
-  } catch (err) {
-    log.debug("[motion] stored choice unreadable", err);
-    return "system";
-  }
+  return readMotionChoice(readLocal(MOTION_STORAGE_KEY));
 }
 
 /** Inverts the motion preference read by the media queries of these rules, groups and nested rules included. */
@@ -112,11 +108,6 @@ function apply(): void {
 /** Applies the account's choice and keeps it for the next page load. */
 export function setMotion(v: unknown): void {
   choice = readMotionChoice(v);
-  try {
-    if (choice === "system") localStorage.removeItem(MOTION_STORAGE_KEY);
-    else localStorage.setItem(MOTION_STORAGE_KEY, choice);
-  } catch (err) {
-    log.debug("[motion] choice not stored", err);
-  }
+  writeLocal(MOTION_STORAGE_KEY, choice === "system" ? null : choice);
   apply();
 }

@@ -4,6 +4,7 @@ import { schemaReponseNouveauChat } from "@elpis/contracts";
 import { nextTick } from "vue";
 import { z } from "zod";
 
+import { writeLocal } from "../../../platform/browser-storage";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 
@@ -260,11 +261,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       ctx.showToast(em, "error");
       if (e.selectedConnector.value) {
         e.selectedConnector.value = "";
-        try {
-          localStorage.setItem("selected_connector", "");
-        } catch (err) {
-          log.debug("[chat] selected connector not stored", err);
-        }
+        writeLocal("selected_connector", "");
       }
       void l.loadLlmConnectors();
       void l.loadAvailableModels();

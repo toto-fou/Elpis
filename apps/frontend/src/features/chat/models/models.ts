@@ -4,6 +4,7 @@ import type * as Vue from "vue";
 import type { Ref } from "vue";
 import { z } from "zod";
 
+import { readLocal, writeLocal } from "../../../platform/browser-storage";
 import type { HttpClient } from "../../../platform/http/client";
 import { failureMessage } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
@@ -151,23 +152,6 @@ function isConsoleMode(): boolean {
   return !!(globalThis as { window?: { __ADMIN_ONLY_MODE__?: boolean } }).window?.__ADMIN_ONLY_MODE__;
 }
 
-function store(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch (err) {
-    log.debug("[chat] storage unavailable", err);
-  }
-}
-
-function readStored(key: string): string {
-  try {
-    return localStorage.getItem(key) || "";
-  } catch (err) {
-    log.debug("[chat] storage unavailable", err);
-    return "";
-  }
-}
-
 /** Context gauge tint; the "blue" step follows the skin accent (warning). */
 export function kvColor(pct: number): string {
   if (pct >= 90) return "red";
@@ -274,14 +258,14 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
 
   // Pair restored from the key sealed to the connector (never a local model with a remote connector).
   function restoreConnector(): void {
-    const saved = readStored("selected_connector");
+    const saved = readLocal("selected_connector");
     if (!saved || !selectedConnector || selectedConnector.value) return;
     const conn = pickerConnectors.value.find((c) => String(c.id) === String(saved));
     if (!conn) {
-      store("selected_connector", "");
+      writeLocal("selected_connector", "");
       return;
     }
-    const model = readStored("selected_conn_model") || conn.default_model || "";
+    const model = readLocal("selected_conn_model") || conn.default_model || "";
     if (model) {
       selectedConnector.value = conn.id;
       selectedModel.value = model;
@@ -321,7 +305,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     const chosen = chosenConnector();
     if (chosen && !pickerConnectors.value.some((c) => String(c.id) === String(chosen))) {
       chooseConnector("");
-      store("selected_connector", "");
+      writeLocal("selected_connector", "");
     }
     if (!builtinAllowed.value && !chosenConnector()) firstAllowedConnector();
     for (const c of pickerConnectors.value) void loadConnModels(c.id);
@@ -418,8 +402,8 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
   function pickLocalModel(m: string): void {
     selectedModel.value = m;
     chooseConnector("");
-    store("selected_connector", "");
-    store("selected_model", m);
+    writeLocal("selected_connector", "");
+    writeLocal("selected_model", m);
     showModelManager.value = false;
     try {
       ctx.announce?.(t("chat:models.announce_selected", { model: m }));
@@ -431,9 +415,9 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
   function pickConnectorModel(conn: ModelConnector, model: string, opts?: { silent?: boolean }): void {
     selectedModel.value = model;
     chooseConnector(conn.id);
-    store("selected_connector", String(conn.id));
-    store("selected_model", model);
-    store("selected_conn_model", model);
+    writeLocal("selected_connector", String(conn.id));
+    writeLocal("selected_model", model);
+    writeLocal("selected_conn_model", model);
     if (opts?.silent) return;
     showModelManager.value = false;
     try {
@@ -631,16 +615,16 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     llmHealth.value = health;
     // Active connector: the chosen model belongs to it, the local poll does not touch it.
     if (chosenConnector()) return;
-    const saved = readStored("selected_model");
+    const saved = readLocal("selected_model");
     if (!selectedModel.value) {
       if (saved && availableModels.value.includes(saved)) selectedModel.value = saved;
       else selectedModel.value = activeModelIds.value[0] || availableModels.value[0] || "";
-      if (selectedModel.value) store("selected_model", selectedModel.value);
+      if (selectedModel.value) writeLocal("selected_model", selectedModel.value);
     }
     // The chosen model stays selected even if not loaded: it loads on send.
     if (selectedModel.value && !availableModels.value.includes(selectedModel.value)) {
       selectedModel.value = activeModelIds.value[0] || availableModels.value[0] || "";
-      if (selectedModel.value) store("selected_model", selectedModel.value);
+      if (selectedModel.value) writeLocal("selected_model", selectedModel.value);
     }
   }
 
@@ -856,8 +840,8 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
             // Loading a local model selects it and returns to the local engine.
             selectedModel.value = modelId;
             chooseConnector("");
-            store("selected_model", modelId);
-            store("selected_connector", "");
+            writeLocal("selected_model", modelId);
+            writeLocal("selected_connector", "");
             void readModelCtx(modelId);
           } else showToast(t("chat:models.timeout"), "warning");
         } else showToast(modelError(data, t("chat:models.failed")), "error");
@@ -988,11 +972,11 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
   // Never a persisted empty string: a transient clear keeps the preference.
   watch(selectedModel, (val) => {
     if (!val) return;
-    store("selected_model", val);
-    if (chosenConnector()) store("selected_conn_model", val);
+    writeLocal("selected_model", val);
+    if (chosenConnector()) writeLocal("selected_conn_model", val);
   });
   if (selectedConnector)
-    watch(selectedConnector, (val) => store("selected_connector", val ? String(val) : ""));
+    watch(selectedConnector, (val) => writeLocal("selected_connector", val ? String(val) : ""));
 
   return {
     modelLoadPct,

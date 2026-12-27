@@ -13,6 +13,7 @@ import {
 
 import { captureSession } from "../../features/auth/session-guard";
 import { runReason } from "../../features/routines/run-log";
+import { readLocal, writeLocal } from "../../platform/browser-storage";
 import type { HttpClient } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/result";
 import { serverNowSeconds } from "../../platform/clock";
@@ -106,13 +107,7 @@ export function createNotifications(dep: NotificationsDeps) {
   const notifyOSSupported = typeof window !== "undefined" && "Notification" in window;
   // System notifications require a secure context (HTTPS or localhost).
   const notifyOSSecure = typeof window === "undefined" || window.isSecureContext !== false;
-  const notifyOSEnabled = ref(false);
-  try {
-    notifyOSEnabled.value =
-      typeof localStorage !== "undefined" && localStorage.getItem("elpis.notifyOS") === "1";
-  } catch (err) {
-    log.debug("[app] system notification preference unreadable", err);
-  }
+  const notifyOSEnabled = ref(readLocal("elpis.notifyOS") === "1");
   const notifLoading = ref(false);
   const notifError = ref(false);
   const notifHasMore = ref(false);
@@ -427,11 +422,7 @@ export function createNotifications(dep: NotificationsDeps) {
   async function toggleNotifyOS(): Promise<void> {
     if (notifyOSEnabled.value) {
       notifyOSEnabled.value = false;
-      try {
-        localStorage.setItem("elpis.notifyOS", "0");
-      } catch (err) {
-        log.debug("[app] system notification preference not stored", err);
-      }
+      writeLocal("elpis.notifyOS", "0");
       return;
     }
     if (!notifyOSSupported) {
@@ -458,11 +449,7 @@ export function createNotifications(dep: NotificationsDeps) {
     }
     if (perm === "granted") {
       notifyOSEnabled.value = true;
-      try {
-        localStorage.setItem("elpis.notifyOS", "1");
-      } catch (err) {
-        log.debug("[app] system notification preference not stored", err);
-      }
+      writeLocal("elpis.notifyOS", "1");
       dep.showToast(t("shell:notifications.os_enabled"), "success");
     } else {
       notifyOSEnabled.value = false;

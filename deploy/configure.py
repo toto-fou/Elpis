@@ -58,7 +58,7 @@ LAUNCH_FLAGS = {
                ("metrics", "--enable-metrics", "")],
 }
 APP_MCP_PORT = 8766
-PORTS = {"application": 8001, "admin": 8002, "MCP tool host": 8765}
+PORTS = {"application": 8001, "admin": 8002, "web preview": 8003, "MCP tool host": 8765}
 LANGUAGES_FILE = Path("packages") / "i18n" / "languages.json"
 NEW_CONFIG_LANGUAGE = "en"   # interface language of a new configuration
 LEGACY_LANGUAGE = "fr"       # effective language of a config.json without an i18n section
@@ -841,7 +841,7 @@ def step_access(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any], env: Di
         host = p.ask("Host name or IP to reach Elpis (empty = automatic)", host or "")
 
     enabled = mode != "off"
-    https.update({"enabled": enabled, "main_port": 443, "admin_port": 8443})
+    https.update({"enabled": enabled, "main_port": 443, "admin_port": 8443, "preview_port": 8444})
     section(sec, "session")["https_only"] = enabled
     env_updates: Dict[str, Optional[str]] = {
         "ELPIS_HTTPS_MODE": mode, "ELPIS_PUBLIC_HOST": host or None,

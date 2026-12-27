@@ -16,6 +16,7 @@ import {
 export const QUESTIONS = [
   "ecoute",
   "https",
+  "preview-port",
   "postgres-local",
   "sauvegarde-ssh",
   "unite-base",
@@ -79,6 +80,14 @@ export function httpsActive(s: LauncherSources): boolean {
       isSwitchSet(readListenSettings(load(s.env))?.https?.enabled, "security.https.enabled"),
     ) ?? false
   );
+}
+
+/** `security.https.preview_port`, 8444 when it is not a port. */
+function previewPort(s: LauncherSources): number {
+  const port = Number(
+    readQuietly("[launcher] read preview port", () => readListenSettings(load(s.env))?.https?.preview_port),
+  );
+  return Number.isInteger(port) && port > 0 && port <= 65535 ? port : 8444;
 }
 
 /** Database engine and host (APP_DB_* first); `null` on failure. */
@@ -181,6 +190,8 @@ export function answerQuestion(question: Question, s: LauncherSources): string {
       return listenAddress(s);
     case "https":
       return httpsActive(s) ? "oui" : "non";
+    case "preview-port":
+      return String(previewPort(s));
     case "postgres-local":
       return isPostgresLocal(s) ? "oui" : "non";
     case "sauvegarde-ssh":

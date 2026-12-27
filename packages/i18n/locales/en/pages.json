@@ -39,13 +39,21 @@
     "no_family": "No tool family is allowed."
   },
   "preview": {
+    "reached": {
+      "title": "Address reached",
+      "text": "Close this tab, then press Retry in the editor."
+    },
+    "expired": {
+      "title": "Preview expired",
+      "text": "Reload the preview from the editor."
+    },
     "unreachable": {
       "title": "Sandbox unreachable",
-      "text": "The container is not started, or its network profile gives it no address. Choose a connected network profile in Settings › Sandbox, then start the server again."
+      "text": "It is stopped, or the server closed the connection. Start the server again from the terminal, then reload."
     },
     "no_server": {
-      "title": "No server on port {{port}}",
-      "text": "Nothing answers at this address in the sandbox. Start a server on this port (for example python3 -m http.server), or check the number."
+      "title": "Waiting for port {{port}}",
+      "text": "No server answers on this port in the sandbox yet. The page appears as soon as it starts."
     }
   }
 }

@@ -78,6 +78,15 @@
 	}
 }
 
+# Editor web preview: its own port, hence its own origin; the previewed
+# server answers for its compression.
+:8444 {
+	tls /etc/caddy/elpis-pki/fullchain.pem /etc/caddy/elpis-pki/server.key
+	reverse_proxy 127.0.0.1:8003 {
+		flush_interval -1
+	}
+}
+
 # Port 80: the user can type just the IP (http) and is redirected to
 # https. /ca.crt stays available for the OPTIONAL import of the local CA
 # (removes the browser warning for anyone who wants a clean padlock).

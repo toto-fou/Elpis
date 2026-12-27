@@ -476,7 +476,6 @@
     "preview_markdown_svg_only": "Aperçu disponible pour Markdown et SVG",
     "give_html_file": "Indiquez un fichier .html",
     "page_preview": "Aperçu de la page",
-    "no_file_short": "Aucun fichier",
     "preview_in_left": "Aperçu disponible dans le panneau gauche",
     "fitted": "Ajusté"
   },
@@ -937,5 +936,16 @@
     "reload_text": "Vos modifications non enregistrées de « {{name}} » seront remplacées.",
     "unreadable_version": "Version disque illisible",
     "restored_unsaved": "Vos modifications sont restaurées (non enregistrées)"
+  },
+  "web_preview": {
+    "restricted": "Réseau isolé",
+    "restricted_title": "La page ne charge rien hors de votre sandbox, comme le demande son profil réseau.",
+    "unreachable": "Votre navigateur n'atteint pas l'adresse de l'aperçu. Ouvrez-la dans un onglet pour accepter son certificat, puis réessayez. Si l'onglet ne s'ouvre pas non plus, demandez à votre administrateur.",
+    "unreachable_http": "Votre navigateur n'atteint pas l'adresse de l'aperçu. Son port est sans doute fermé sur le trajet : demandez à votre administrateur.",
+    "failed": "L'aperçu n'a pas pu s'ouvrir. Réessayez, ou demandez à votre administrateur.",
+    "servers": "Serveurs lancés",
+    "width_full": "Largeur : entière",
+    "width_tablet": "Largeur : tablette",
+    "width_phone": "Largeur : téléphone"
   }
 }

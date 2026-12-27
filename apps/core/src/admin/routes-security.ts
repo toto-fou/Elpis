@@ -232,6 +232,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
       for (const [key, fallback] of [
         ["main_port", 443],
         ["admin_port", 8443],
+        ["preview_port", 8444],
       ] as const)
         if (!Object.hasOwn(https, key)) https[key] = fallback;
       const sess = sectionDict(sec, "session");

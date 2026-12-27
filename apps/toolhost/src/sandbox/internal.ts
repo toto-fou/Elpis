@@ -4,7 +4,6 @@ import path from "node:path";
 
 import {
   ExecError,
-  forgetPreviewIp,
   getUserSandbox,
   mettreBacDeCote,
   nomMisDeCote,
@@ -49,7 +48,6 @@ async function setAsideAccountSandbox(request: FastifyRequest, reply: FastifyRep
   const uid = uidDe(request);
   const stamp = stampFromBody(request, false);
   const username = await usernameFor(uid);
-  forgetPreviewIp(uid);
   const root = realpathLenient(config.SANDBOX_DIR);
   const sb = getUserSandbox(uid, username, path.posix.join(root, safeSandboxName(username), WORK_SUBDIR));
   try {

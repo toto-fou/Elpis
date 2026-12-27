@@ -7,7 +7,7 @@
 #  reachable from the internet (HTTP-01 challenge).
 #
 #  Same ports as Caddyfile.template (config.json › security.https):
-#  443 = application, 8443 = administration.
+#  443 = application, 8443 = administration, 8444 = web preview.
 #  admin off: any configuration change goes through a Caddy restart.
 #  Same compression as Caddyfile.template (see its header).
 # =====================================================================
@@ -48,6 +48,14 @@ __DOMAIN__ {
 __DOMAIN__:8443 {
 	import compression
 	reverse_proxy 127.0.0.1:8002 {
+		flush_interval -1
+	}
+}
+
+# Editor web preview: its own port, hence its own origin; the previewed
+# server answers for its compression.
+__DOMAIN__:8444 {
+	reverse_proxy 127.0.0.1:8003 {
 		flush_interval -1
 	}
 }

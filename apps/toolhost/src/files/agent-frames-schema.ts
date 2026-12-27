@@ -56,6 +56,11 @@ export const statEntrySchema = z.discriminatedUnion("kind", [
 export type StatEntry = z.infer<typeof statEntrySchema>;
 export const statReplySchema = z.object({ entries: z.array(statEntrySchema) });
 
+/** `GET /v1/ports`: TCP servers listening in the container. */
+export const portsReplySchema = z.object({
+  ports: z.array(z.object({ port: z.int().min(1).max(65535), name: z.string().max(60) })).max(1000),
+});
+
 /** Header `X-Elpis-Stat` of every successful `GET /v1/read` (one code path in the agent). */
 export const readStatSchema = z.object({
   size: unsignedDecimal,

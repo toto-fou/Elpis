@@ -8,7 +8,6 @@ import {
   containerName,
   decoderRemplace,
   findImageArchive,
-  forgetPreviewIp,
   labelFilter,
   labelTpl,
   resetUserSandboxCache,
@@ -153,7 +152,6 @@ async function actOnSandbox(
     await sousVerrouDeCycle(uid, () => callDocker(args, timeoutMs));
   } finally {
     if (action === "destroy") {
-      forgetPreviewIp(uid);
       resetUserSandboxCache(uid);
     }
   }

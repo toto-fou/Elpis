@@ -5,6 +5,7 @@ import { computed } from "vue";
 
 import OfficeGrid from "./OfficeGrid.vue";
 import CodeMenu from "./CodeMenu.vue";
+import WebPreview from "./WebPreview.vue";
 import { useEditorDomain } from "../../features/editor/domain";
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
@@ -459,13 +460,6 @@ const QUICK_OPEN_KEY = "Ctrl P";
             <i class="ph ph-arrow-clockwise text-[11px]"></i>
           </button>
           <button
-            :title="t('editor:area.open_in_browser_tab')"
-            class="shrink-0 w-5 h-5 flex items-center justify-center rounded hover:bg-white/5 hover:text-white"
-            @click="ed.openPreviewInNewTab()"
-          >
-            <i class="ph ph-arrow-square-out text-[11px]"></i>
-          </button>
-          <button
             :title="t('editor:area.close_preview')"
             class="shrink-0 w-5 h-5 flex items-center justify-center rounded hover:bg-white/5 hover:text-white"
             @click="ed.exitSplit"
@@ -506,46 +500,13 @@ const QUICK_OPEN_KEY = "Ctrl P";
             </div>
           </div>
 
-          <div v-if="ed.splitView && ed.splitMode === 'preview'" class="absolute inset-0 bg-white">
-            <div
-              v-if="ed.previewSource === 'file' && !ed.previewPath"
-              class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 bg-slate-50"
-            >
-              <i class="ph ph-browser text-3xl mb-2"></i>
-              <p class="text-xs">{{ t("editor:area.give_html_file") }}</p>
-            </div>
-
-            <iframe
-              v-else
-              :key="ed.previewKey"
-              :src="ed.previewSrc"
-              sandbox="allow-scripts allow-forms allow-popups allow-modals"
-              :title="t('editor:area.page_preview')"
-              class="w-full h-full border-none bg-white"
-            ></iframe>
-          </div>
+          <WebPreview v-if="ed.splitView && ed.splitMode === 'preview' && ed.editorMode === 'code'" />
         </div>
       </div>
     </div>
 
     <CodeMenu />
 
-    <div v-if="ed.editorMode === 'preview'" class="w-full h-full bg-white relative">
-      <div
-        v-if="ed.previewSource === 'file' && !ed.previewPath"
-        class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 bg-slate-50"
-      >
-        <i class="ph ph-browser text-4xl mb-2"></i>
-        <p class="text-sm">{{ t("editor:area.no_file_short") }}</p>
-      </div>
-
-      <iframe
-        v-else
-        :key="ed.previewKey"
-        :src="ed.previewSrc"
-        sandbox="allow-scripts allow-forms allow-popups allow-modals"
-        class="w-full h-full border-none bg-white"
-      ></iframe>
-    </div>
+    <div v-if="ed.editorMode === 'preview'" class="w-full h-full relative"><WebPreview /></div>
   </div>
 </template>

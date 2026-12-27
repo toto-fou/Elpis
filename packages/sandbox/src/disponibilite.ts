@@ -55,12 +55,6 @@ export class ReadinessCache {
     return this.horloge() - e[1] <= this.ttlS;
   }
 
-  /** Dernier signal `[en marche, horodatage]`, ou `null` si le flux n'est pas sain (cache dérivé : IP d'aperçu). */
-  stateStamp(nom: string): [boolean, number] | null {
-    if (!nom || !this.sain) return null;
-    return this.etats.get(nom) ?? null;
-  }
-
   applyEvent(nom: string, action: string): void {
     if (!nom || !action) return;
     const a = action.trim().toLowerCase();

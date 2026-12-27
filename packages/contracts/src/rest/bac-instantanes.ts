@@ -7,6 +7,20 @@ import { dictionnaire, entier, horodatage } from "./commun";
 
 export const schemaReponseJetonApercu = z.object({ token: z.string(), expires: entier });
 
+/** Server of the sandbox to show in the editor. */
+export const webPreviewBodySchema = z.object({ port: z.int().min(1).max(65535) });
+/** Origin of the preview, and the address where the Elpis page trades the single-use ticket for access; `restricted`: the network profile keeps the page from the rest of the network. */
+export const webPreviewReplySchema = z.object({
+  origin: z.string(),
+  claim: z.string(),
+  ticket: z.string(),
+  restricted: z.boolean(),
+});
+/** TCP servers running in the sandbox. */
+export const webServersReplySchema = z.object({
+  servers: z.array(z.object({ port: entier, name: z.string() })),
+});
+
 /** État du chargement de l'image du bac (`elapsed_s` en cours, `duration_s` une fois fini). */
 export const schemaEtatImageBac = z.object({
   status: z.string(),

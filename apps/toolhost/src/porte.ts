@@ -32,7 +32,7 @@ const SSE_PREFIXES: readonly string[] = ["/sse", "/messages"];
 export const MCP_PREFIXES: readonly string[] = [HTTP_MOUNT_PATH, ...SSE_PREFIXES];
 const MESSAGE_SANS_JETON = "tool host without a service token: sandbox API closed";
 
-interface ReglagesPorte {
+export interface ReglagesPorte {
   readonly jeton: string;
   readonly decalageMaxS: number;
 }

@@ -37,9 +37,9 @@ onMounted(() => {
   if (root.value) stopTracking = trackWidth(root.value, (l) => (narrow.value = l > 0 && l < 600));
 });
 onBeforeUnmount(() => stopTracking?.());
-// Narrow window: the explorer is overlaid on the code, it folds as soon as a file opens.
+// Narrow window: the explorer is overlaid on the code, it folds as soon as a file or the web preview opens.
 watch(
-  () => ed.activeTabPath,
+  () => [ed.activeTabPath, ed.editorMode],
   () => {
     if (skinned.value && explorerOverlaid()) ed.showExplorer = false;
   },

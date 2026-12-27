@@ -7,7 +7,6 @@ import {
   decoderRemplace,
   ensureImageLoaded,
   ExecError,
-  forgetPreviewIp,
   profilRetenu,
   getImageLoadState,
   imageStateDict,
@@ -252,7 +251,6 @@ async function journauxConteneur(username: string, log: Journal): Promise<string
 /** `POST /api/sandbox/me` : mode (toujours docker) et profil réseau ; l'imposition de l'admin fait autorité (403). */
 async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const uid = uidDe(requete);
-  forgetPreviewIp(uid);
   const corps = parseBody(requete, schemaCorpsBacMoi);
   let mode = corps.mode ?? "docker";
   const requestedProfile = corps.network_profile_id;
@@ -345,7 +343,6 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
 /** `POST /api/sandbox/me/restart` : conteneur détruit puis recréé (état corrompu, OOM). */
 async function meRestart(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const uid = uidDe(requete);
-  forgetPreviewIp(uid);
   const username = await usernameFor(uid);
   const cfg = loadAdminConfig();
   const sb = await bacDuCompte(uid, username);
@@ -378,7 +375,6 @@ async function meRestart(requete: FastifyRequest, log: Journal): Promise<Dict> {
 /** `DELETE /api/sandbox/me` : conteneur détruit (RAM libérée), dossier gardé. */
 async function meDelete(requete: FastifyRequest): Promise<Dict> {
   const uid = uidDe(requete);
-  forgetPreviewIp(uid);
   const username = await usernameFor(uid);
   const sb = await bacDuCompte(uid, username);
   try {

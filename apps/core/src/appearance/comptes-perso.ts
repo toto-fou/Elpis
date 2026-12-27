@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/appearance/comptes-perso.ts — habillages personnels d'un compte : réglages admin, stockage `_comptes/<uid>/<id>/skin.json`, lecture revérifiée, feuille, suppression, résolution du skin choisi. */
+/** apps/core/src/appearance/comptes-perso.ts — personal skins of an account: admin settings, storage `_comptes/<uid>/<id>/skin.json`, checked again on read, sheet, deletion, resolution of the chosen skin. */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -14,7 +14,7 @@ import { estErreurOs, rmtree } from "../skills/chemins";
 import { ecrireNouveauDossier } from "./ecritures";
 import { evaluerSkinPerso } from "./perso";
 import type { RapportPerso } from "./perso";
-import { defaultSkin, ID_RE, resolveUserSkin, skinsDir } from "./skins";
+import { defaultSkin, ID_RE, resolveUserSkin, skinEnforced, skinsDir } from "./skins";
 
 const DOSSIER_COMPTES = "_comptes";
 
@@ -27,9 +27,9 @@ export interface SkinPerso {
   rev: string;
 }
 
-/** `skins.user_custom`: personal skins are on unless the administrator turned them off; an unreadable value turns them off. */
+/** `skins.user_custom`: personal skins are on unless the administrator turned them off or enforces a skin; an unreadable value turns them off. */
 export function persoActif(): boolean {
-  return configFile().skins.user_custom;
+  return configFile().skins.user_custom && !skinEnforced();
 }
 
 /** `skins.user_max`: personal skins allowed per account, 10 by default; an unreadable or negative value allows none. */
@@ -37,7 +37,7 @@ export function persoMax(): number {
   return Math.max(0, configFile().skins.user_max);
 }
 
-/** Dossier d'un compte (l'identifiant numérique ne sort jamais d'un chemin arbitraire). */
+/** Folder of an account (the numeric identifier never comes from an arbitrary path). */
 export function dossierCompte(uid: number): string {
   if (!Number.isSafeInteger(uid) || uid < 0) throw new Error("invalid account id");
   return path.posix.join(skinsDir(), DOSSIER_COMPTES, String(uid));
@@ -49,7 +49,7 @@ interface Lu {
   rev: string;
 }
 
-/** Habillage relu sur disque et revérifié (un fichier modifié à la main n'est jamais servi) ; `null` si absent ou refusé. */
+/** Skin read from disk and checked again (a hand-edited file is never served); `null` if absent or refused. */
 function lire(uid: number, id: string): Lu | null {
   if (!ID_RE.test(id)) return null;
   let octets: Buffer;
@@ -80,7 +80,7 @@ function vue({ manifeste, rev }: Lu): SkinPerso {
   };
 }
 
-/** Identifiants des dossiers valides du compte, triés. */
+/** Identifiers of the account's valid folders, sorted. */
 function identifiants(uid: number): string[] {
   const racine = dossierCompte(uid);
   if (statIfPresent(racine)?.isDirectory() !== true) return [];
@@ -94,7 +94,7 @@ function identifiants(uid: number): string[] {
   }
 }
 
-/** Habillages valides du compte, par nom. */
+/** Valid skins of the account, by name. */
 export function listerPerso(uid: number): SkinPerso[] {
   return identifiants(uid)
     .map((id) => lire(uid, id))
@@ -103,13 +103,13 @@ export function listerPerso(uid: number): SkinPerso[] {
     .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
 }
 
-/** Feuille régénérée depuis le fichier du compte, avec sa révision ; `null` si l'habillage n'existe pas pour ce compte. */
+/** Sheet regenerated from the account's file, with its revision; `null` if the skin does not exist for this account. */
 export function feuillePerso(uid: number, id: string): { css: string; rev: string } | null {
   const l = lire(uid, id);
   return l === null ? null : { css: l.rapport.css, rev: l.rev };
 }
 
-/** Écrit l'habillage (manifeste déjà vérifié) de façon atomique ; renvoie `true` s'il en remplace un, `null` si le plafond (habillages lisibles seuls) est atteint. */
+/** Writes the skin (manifest already checked) atomically; returns `true` if it replaces one, `null` if the cap (readable skins only) is reached. */
 export async function enregistrerPerso(
   uid: number,
   manifeste: Record<string, unknown>,
@@ -121,7 +121,7 @@ export async function enregistrerPerso(
   return ecrireNouveauDossier(manifeste as Dict, null, new Map(), new Map(), ecraser, dossierCompte(uid));
 }
 
-/** Supprime un habillage du compte, lisible ou non (dossier à l'id valide) ; `false` s'il n'existait pas. */
+/** Deletes a skin of the account, readable or not (folder with a valid id); `false` if it did not exist. */
 export async function supprimerPerso(uid: number, id: string): Promise<boolean> {
   const d = path.posix.join(dossierCompte(uid), id);
   if (!ID_RE.test(id) || statIfPresent(d) === undefined) return false;
@@ -129,12 +129,12 @@ export async function supprimerPerso(uid: number, id: string): Promise<boolean> 
   return true;
 }
 
-/** Retire tout le dossier d'un compte supprimé. */
+/** Removes the whole folder of a deleted account. */
 export async function purgerPersoCompte(uid: number): Promise<void> {
   await rmtree(dossierCompte(uid), true);
 }
 
-/** Skin effectif d'un compte : `perso:<id>` dans `main` si l'habillage est à lui et la fonction active, sinon la résolution commune ; la console ne voit que les skins de l'instance. */
+/** Effective skin of an account: `perso:<id>` in `main` if the skin is its own and the feature is on, otherwise the common resolution; the console sees only the instance skins. */
 export function resolveSkinCompte(uid: number, valeur: unknown, mode: ModeApp): string {
   if (typeof valeur === "string" && valeur.startsWith(PREFIXE_PERSO)) {
     const id = valeur.slice(PREFIXE_PERSO.length);

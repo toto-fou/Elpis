@@ -921,6 +921,8 @@ export const configFileSchema = z.object({
     enabled: table(z.preprocess(offUnlessReadable, BOOLEAN_FORMS), { keepUnsetEntries: true }),
     // The empty text is a value (the slate skin has the empty id).
     default: textAsWritten(null),
+    // Every account gets `default`; its own choice stays stored.
+    enforced: flag(false),
     // Personal skins: an unreadable value turns them off and allows none.
     user_custom: guardFlag(true, false),
     user_max: failClosed(int(10), 0),

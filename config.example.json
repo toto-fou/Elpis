@@ -44,7 +44,8 @@
   "skins": {
     "dir": "user_skins",
     "enabled": { "kiki": false },
-    "default": "elpis",
+    "default": "olivia",
+    "enforced": false,
     "user_custom": true,
     "user_max": 10
   }

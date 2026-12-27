@@ -174,7 +174,7 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
         () => theme.toggleThemeMode(),
         t("admin:palette.actions.toggle_dark.keywords"),
       );
-      for (const sk of theme.skins || []) {
+      for (const sk of theme.skins.length > 1 ? theme.skins : []) {
         add(
           t("admin:palette.actions.skin", { name: skinLabel(sk) }),
           "ph-palette",

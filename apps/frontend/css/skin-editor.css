@@ -352,7 +352,7 @@ body:has([data-studio-create]) .elpis-toasts { bottom: 10.5rem; }
 .elpis-ask-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 12px 8px; }
 .elpis-compose-card.elpis-ask-ouvert:focus-within { border-color: var(--accent-border); }
 /* Skins with an opaque composer card: no blur behind it (nothing shows through). */
-body:is(.elpis-skin-elpis, .elpis-skin-kiki, .elpis-skin-llamacpp, .elpis-skin-emeraude, .elpis-skin-pingouins) .elpis-compose-card {
+body:is(.elpis-skin-elpis, .elpis-skin-olivia, .elpis-skin-kiki, .elpis-skin-llamacpp, .elpis-skin-emeraude, .elpis-skin-pingouins) .elpis-compose-card {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
 }

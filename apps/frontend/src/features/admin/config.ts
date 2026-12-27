@@ -6,6 +6,7 @@ import { shallowRef } from "vue";
 import type { Ref } from "vue";
 
 import { isObject, asObjectArray, asObject, asString } from "../../utils/json-read";
+import { chosenLoginColors } from "../common/login-colors";
 import { SHIPPED_MASCOTS } from "../../utils/look-names";
 import { objectSchema, reportFailure } from "./failure";
 import type { BaseAdmin } from "./state";
@@ -46,7 +47,7 @@ interface HomeModule {
 }
 
 const BASE_MASCOT = "/static/assets/mascotte/";
-const ALL_MASCOTS = ["boite_or", "flamme", "flamme_bleue", "fantome", "elpis"];
+const ALL_MASCOTS = SHIPPED_MASCOTS.map((m) => m.id);
 // Beyond that, opening a settings page re-reads config.json (changed elsewhere).
 const CONFIG_FRESH_MS = 30_000;
 
@@ -92,7 +93,7 @@ function completeConfig(raw: Tree): ConfigAdmin {
     word_scale: Number(sc["word_scale"]) || 1,
     mascot_scale: Number(sc["mascot_scale"]) || 0.78,
     mascottes_actives: active.length ? active : ALL_MASCOTS,
-    mascotte_defaut: asString(sc["mascotte_defaut"]) || "boite_or",
+    mascotte_defaut: asString(sc["mascotte_defaut"]) || active[0] || "olivia",
   };
 
   const maintenance = section(c, "maintenance");
@@ -127,21 +128,15 @@ function completeConfig(raw: Tree): ConfigAdmin {
       icon_color: "#ffffff",
       icon_bg: "#2563eb",
       logo_b64: "",
-      bg_color: "#ffffff",
-      card_color: "#ffffff",
-      text_color: "#0f172a",
-      btn_color: "#0f172a",
+      bg_color: "",
+      card_color: "",
+      text_color: "",
+      btn_color: "",
     };
   } else {
-    fillEmpty(section(c, "login_page"), {
-      icon: "ph-robot",
-      icon_color: "#ffffff",
-      icon_bg: "#2563eb",
-      bg_color: "#ffffff",
-      card_color: "#ffffff",
-      text_color: "#0f172a",
-      btn_color: "#0f172a",
-    });
+    const page = section(c, "login_page");
+    fillEmpty(page, { icon: "ph-robot", icon_color: "#ffffff", icon_bg: "#2563eb" });
+    Object.assign(page, chosenLoginColors(page));
   }
 
   if (!c["app_info"]) {

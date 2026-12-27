@@ -24,6 +24,12 @@
   <img src="docs/media/elpis-demo-fr.gif" alt="Démo d'Elpis : l'agent trace une régression de latence, puis la corrige en direct dans l'éditeur de la sandbox et lance les tests" width="100%">
 </p>
 
+> **D'Elpis à Olivia.** Une nouvelle instance s'ouvre maintenant avec l'habillage
+> **Olivia** : un nouveau nom, un nouveau logo et une mascotte à l'écran. C'est une
+> première ébauche d'un changement de marque progressif. Pour l'instant, le projet, le
+> dépôt, les commandes (`./elpis`) et les réglages gardent le nom Elpis, et l'habillage
+> Elpis reste disponible dans la console d'administration.
+
 Elpis réunit, sur votre serveur, tout ce qu'il faut pour travailler sur du code
 avec un agent :
 

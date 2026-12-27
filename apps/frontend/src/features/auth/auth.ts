@@ -130,9 +130,9 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     icon_bg: "#2563eb",
     logo_b64: "",
     bg_color: "",
-    card_color: "#ffffff",
+    card_color: "",
     text_color: "",
-    btn_color: "#0f172a",
+    btn_color: "",
   });
 
   const env = dep.ssoEnv ?? browserEnv;

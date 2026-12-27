@@ -1,0 +1,167 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/skins/olivia/skin.css — the shape of the Elpis skin in the slate blue and violet of the Olivia logo; the logo itself is in logo.css. */
+
+/* ── Tokens: light ──────────────────────────────────────────────────────── */
+body.elpis-skin-olivia {
+    --ol-float: 0 8px 30px rgb(30 38 54 / 0.1);
+    --ol-selection: rgb(87 78 234 / 0.2);
+    --font-titre: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+
+    --radius:    0.85rem;
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+
+    --app-bg:    #eef0f7;
+    --surface:   #fbfbfe;
+    --surface-2: #f3f4fa;
+    --surface-3: #e8ebf4;
+    --surface-4: #dde1ee;
+    --surface-5: #c9cfe0;
+    --border:            rgb(81 69 214 / 0.22);
+    --border-soft:       rgb(81 69 214 / 0.14);
+    --table-cell-border: rgb(81 69 214 / 0.14);
+
+    --text-900: #1e2636;
+    --text-800: #1e2636;
+    --text-700: #2c364c;
+    --text-600: #465069;
+    --text-500: #566079;
+    --text-400: #5c6680;
+    --text-max: #10162a;
+
+    --prose-body:       var(--text-700);
+    --prose-heading:    var(--text-900);
+    --prose-strong:     var(--text-900);
+    --prose-link:       var(--accent-text);
+    --prose-link-hover: var(--accent-text-strong);
+
+    --code-inline-bg:     var(--surface-2);
+    --code-inline-fg:     var(--accent-text);
+    --code-inline-border: var(--border-soft);
+    --code-bg:        #1e2636;
+    --code-fg:        #dfe4f2;
+    --code-border:    var(--border-soft);
+    --code-header-bg: #263044;
+    --code-header-fg: #a4adc4;
+
+    --scrollbar-thumb:        #c9cfe0;
+    --scrollbar-thumb-hover:  #aab3c9;
+    --scrollbar-thumb-custom: #c9cfe0;
+
+    --accent:             #574eea;
+    --accent-strong:      #463ccb;
+    --accent-500:         #574eea;
+    --accent-400:         #7d76f2;
+    --accent-300:         #a8a3f7;
+    --accent-fg:          #ffffff;
+    --accent-text:        #5145d6;
+    --accent-text-strong: #3d32b4;
+    --accent-surface:     rgb(81 69 214 / 0.08);
+    --accent-surface-2:   rgb(81 69 214 / 0.14);
+    --accent-border:      #7d76f2;
+    --accent-ring:        #7d76f2;
+
+    --rail-bg:           var(--app-bg);
+    --rail-bg-2:         var(--surface-3);
+    --rail-border:       var(--border);
+    --rail-text:         var(--text-900);
+    --rail-text-strong:  var(--text-900);
+    --rail-muted:        var(--text-500);
+    --rail-hover:        rgb(81 69 214 / 0.09);
+    --rail-chip:         var(--surface-3);
+    --rail-active-bg:    rgb(81 69 214 / 0.17);
+    --rail-input-bg:     var(--surface);
+    --rail-input-border: var(--border);
+    --rail-ok:           #047857;
+    --rail-ok-strong:    #065f46;
+}
+
+/* ── Tokens: dark ───────────────────────────────────────────────────────── */
+body.elpis-skin-olivia.elpis-app-dark {
+    --ol-float: 0 8px 30px rgb(0 0 0 / 0.42);
+    --ol-selection: rgb(171 154 251 / 0.28);
+
+    --app-bg:    #171d2a;
+    --surface:   #1e2635;
+    --surface-2: #263044;
+    --surface-3: #2c374e;
+    --surface-4: #37435d;
+    --surface-5: #465472;
+    --border:            rgb(171 154 251 / 0.22);
+    --border-soft:       rgb(171 154 251 / 0.14);
+    --table-cell-border: rgb(171 154 251 / 0.14);
+
+    --text-900: #e9ecf5;
+    --text-800: #e9ecf5;
+    --text-700: #d3d9e7;
+    --text-600: #b9c2d5;
+    --text-500: #a0abc1;
+    --text-400: #9ba6bc;
+    --text-max: #ffffff;
+
+    --code-bg:        #141a26;
+    --code-header-bg: #1a2130;
+
+    --scrollbar-thumb:        rgb(171 154 251 / 0.2);
+    --scrollbar-thumb-hover:  rgb(171 154 251 / 0.34);
+    --scrollbar-thumb-custom: rgb(171 154 251 / 0.16);
+
+    --accent:             #6259ee;
+    --accent-strong:      #5249d8;
+    --accent-500:         #6259ee;
+    --accent-400:         #8f83f5;
+    --accent-300:         #ab9afb;
+    --accent-text:        #ab9afb;
+    --accent-text-strong: #c4b8fd;
+    --accent-surface:     rgb(171 154 251 / 0.1);
+    --accent-surface-2:   rgb(171 154 251 / 0.16);
+    --accent-border:      rgb(171 154 251 / 0.5);
+    --accent-ring:        #ab9afb;
+
+    --rail-hover:     rgb(171 154 251 / 0.09);
+    --rail-active-bg: rgb(171 154 251 / 0.17);
+    --rail-ok:        #34d399;
+    --rail-ok-strong: #6ee7b7;
+}
+
+/* ── Shape ──────────────────────────────────────────────────────────────── */
+body.elpis-skin-olivia :is(.shadow-lg, .shadow-xl, .shadow-2xl) { box-shadow: var(--ol-float) !important; }
+body.elpis-skin-olivia :is(.shadow, .shadow-sm, .shadow-md) { box-shadow: 0 1px 3px rgb(30 38 54 / 0.07) !important; }
+body.elpis-skin-olivia :is(.markdown-body :is(h1, h2, h3), .elpis-welcome :is(h1, h2)) {
+    font-family: var(--font-titre);
+    font-weight: 500;
+    letter-spacing: 0.005em;
+}
+/* Indigo utilities: too rare for a token. */
+body.elpis-skin-olivia :is(.text-indigo-600, .text-indigo-500) { color: var(--accent-text) !important; }
+body.elpis-skin-olivia .bg-indigo-50 { background-color: var(--accent-surface) !important; }
+body.elpis-skin-olivia ::selection { background: var(--ol-selection); color: var(--text-900); }
+body.elpis-skin-olivia :is(input, textarea)::placeholder { color: var(--text-400); }
+body.elpis-skin-olivia :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) { border-radius: var(--radius-md); }
+
+/* Side panel */
+body.elpis-skin-olivia .elpis-rail-tool:not(.elpis-rail-admin):hover { color: var(--accent-text); }
+body.elpis-skin-olivia .elpis-rail-row.elpis-rail-new { background-color: var(--accent); }
+
+/* Conversation: the message of the user on a card, the answer on the page. */
+body.elpis-skin-olivia .elpis-msg-user > .flex-1 {
+    background: var(--surface-2);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-lg);
+    padding: 0.6rem 1rem;
+}
+body.elpis-skin-olivia .elpis-compose-card {
+    background: var(--surface) !important;
+    border-color: var(--border) !important;
+    border-radius: var(--radius-xl) !important;
+    box-shadow: 0 1px 2px rgb(30 38 54 / 0.05), 0 8px 20px rgb(30 38 54 / 0.07) !important;
+}
+body.elpis-skin-olivia.elpis-app-dark .elpis-compose-card { background: var(--surface-2) !important; }
+body.elpis-skin-olivia [data-think] {
+    background: var(--surface-3);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-md);
+    padding: 0.4rem 0.7rem;
+}

@@ -34,6 +34,7 @@ const MASCOTS: ReadonlyMap<string, TextKey> = new Map([
 
 /** Mascots of the home page while the server's list is not known, in the order of `mascottes.json`. */
 export const SHIPPED_MASCOTS: readonly { id: string; label: string; preview?: boolean }[] = [
+  { id: "olivia", label: "Olivia", preview: false },
   { id: "boite_or", label: "" },
   { id: "flamme", label: "" },
   { id: "flamme_bleue", label: "", preview: false },

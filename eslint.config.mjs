@@ -351,7 +351,7 @@ const UI_PROPERTIES =
 const UI_CALLS = "/^(showToast|toast|openConfirm|openTypedConfirm|openPrompt)$/";
 /** A literal with a letter, except a catalogue key, a toast's kind and the product name. */
 const UI_TEXT =
-  "Literal[value=/\\p{L}/u]:not([value=/^[a-z]+:[\\w.-]+$/]):not([value=/^(error|success|info|warning|Elpis)$/])";
+  "Literal[value=/\\p{L}/u]:not([value=/^[a-z]+:[\\w.-]+$/]):not([value=/^(error|success|info|warning|Elpis|Olivia)$/])";
 const UI_TEMPLATE_TEXT = "TemplateLiteral > TemplateElement[value.raw=/\\p{L}/u]";
 const UI_LITERAL_RULES = [
   `Property[key.name=${UI_PROPERTIES}] > ${UI_TEXT}`,
@@ -420,6 +420,7 @@ const BARE_STRINGS_ALLOWED = [
   "✗",
   "⚠",
   "Elpis",
+  "Olivia",
 ];
 
 const ELPIS_PLUGIN = {

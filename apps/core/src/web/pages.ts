@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/web/pages.ts — pages HTML de l'application (coquilles) : entrées Vite `@entree` développées depuis le manifeste, fichiers statiques versionnés à leur empreinte, en cache tant que le disque ne bouge pas ; politique de sécurité du contenu (CSP) des pages. */
+/** apps/core/src/web/pages.ts — HTML pages of the application (shells): Vite `@entree` entries expanded from the manifest, static files versioned by their fingerprint, cached while the disk does not change; content security policy (CSP) of the pages. */
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -10,15 +10,16 @@ import { SCRIPT_HABILLAGE } from "@elpis/contracts";
 import { findLanguage } from "@elpis/i18n";
 import type { TextKey, Translate } from "@elpis/i18n";
 
+import { pageSkin } from "../appearance/skins";
 import { serverTexts, t } from "../language";
 import { escapeHtml, htmlSentence } from "./html";
 import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
 import { empreinteFichier } from "./statiques";
 
-/** Manifeste du build Vite (`npm run build -w @elpis/web`), relatif à `apps/frontend/`. */
+/** Manifest of the Vite build (`npm run build -w @elpis/web`), relative to `apps/frontend/`. */
 export const MANIFESTE_WEB = "dist/.vite/manifest.json";
 
-/** Fichier de `apps/frontend/` lié par la page, avec sa version éventuelle. */
+/** File of `apps/frontend/` linked by the page, with its version if any. */
 const STATIQUE = /((?:src|href)=")(static\/([^"?]+))(\?v=[\p{L}\p{N}_.-]+)?(")/gu;
 const ENTREE = /<!--\s*@entree\s+(\S+)\s*-->/g;
 const NOM_ENTREE = /^[a-z][a-z0-9-]*$/;
@@ -31,10 +32,10 @@ const LANGUAGE_ATTRIBUTE = /"@(lang|dir)"/g;
 const TEXT = /<!--\s*@text\s+"([a-z]+:[\w.-]+)"\s*-->/g;
 const DIAGNOSTIC_TEXTS = /<!--\s*@diagnostic-texts\s*-->/g;
 
-/** Mode de la CSP des pages (`security.csp` de config.json) : appliquée, signalée seulement, ou absente. */
+/** CSP mode of the pages (`security.csp` of config.json): enforced, report only, or absent. */
 type ModeCsp = "enforce" | "report-only" | "off";
 
-/** Politique des pages : tout vient de l'origine, aucun script évalué, un seul script en ligne (l'habillage, par son empreinte) ; styles en ligne, images data:/blob: et audio blob: prouvés par le relevé L10. */
+/** Page policy: everything comes from the origin, no evaluated script, a single inline script (the appearance one, by its fingerprint); inline styles, data:/blob: images and blob: audio shown necessary by the L10 survey. */
 export const POLITIQUE_CSP = [
   "default-src 'self'",
   `script-src 'self' 'sha256-${createHash("sha256").update(SCRIPT_HABILLAGE).digest("base64")}'`,
@@ -47,10 +48,10 @@ export const POLITIQUE_CSP = [
   "form-action 'self'",
 ].join("; ");
 
-/** Chemin du document d'aperçu HTML des blocs de code (iframe du chat). */
+/** Path of the HTML preview document of code blocks (chat iframe). */
 export const CHEMIN_APERCU_CODE = "/apercu-code";
 
-/** Politique propre de l'aperçu : bac à sable même ouvert seul, scripts et styles du contenu en ligne, aucun accès réseau. */
+/** The preview's own policy: sandboxed even when opened alone, inline scripts and styles of the content, no network access. */
 export const POLITIQUE_APERCU_CODE = [
   "sandbox allow-scripts allow-modals allow-popups",
   "default-src 'none'",
@@ -64,7 +65,7 @@ export const POLITIQUE_APERCU_CODE = [
   "frame-ancestors 'self'",
 ].join("; ");
 
-/** Amorce de l'aperçu : annonce qu'elle est prête, puis écrit le seul HTML reçu de la fenêtre parente. */
+/** Preview bootstrap: announces it is ready, then writes only the HTML received from the parent window. */
 export const PAGE_APERCU_CODE = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Elpis</title></head><body><script>
 addEventListener("message", function recevoir(e) {
@@ -102,12 +103,12 @@ export function adminSeparatedPage(): string {
   );
 }
 
-/** Mode lu dans la configuration vivante (relue quand config.json change). */
+/** Mode read from the live configuration (read again when config.json changes). */
 export function modeCspConfigure(): ModeCsp {
   return configFile().security.csp;
 }
 
-/** En-tête de la politique selon le mode : appliquée, signalée seulement (Report-Only), ou aucun. */
+/** Policy header according to the mode: enforced, report only (Report-Only), or none. */
 export function enteteCsp(mode: ModeCsp): Record<string, string> {
   if (mode === "off") return {};
   const nom = mode === "enforce" ? "content-security-policy" : "content-security-policy-report-only";
@@ -148,6 +149,11 @@ export function localizePage(html: string, code: string, t: Translate): string {
     );
 }
 
+/** The page with the instance's default skin for the pre-render script; written at each request, the console changes it at any time. */
+export function withDefaultSkin(html: string): string {
+  return html.replace('"@skin"', () => `"${escapeHtml(JSON.stringify(pageSkin()))}"`);
+}
+
 const MISSING_FILE = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
 
 function cleSources(chemins: readonly string[]): string {
@@ -164,7 +170,7 @@ function cleSources(chemins: readonly string[]): string {
     .join("|");
 }
 
-/** Balises d'une entrée du manifeste : feuilles de style et préchargements de tout son graphe statique, puis le module. */
+/** Tags of a manifest entry: stylesheets and preloads of its whole static graph, then the module. */
 export function balisesEntree(manifeste: Readonly<Record<string, Morceau>>, nom: string): string | null {
   const entree = manifeste[`src/entries/${nom}.ts`];
   if (!entree) return null;
@@ -192,7 +198,7 @@ export function balisesEntree(manifeste: Readonly<Record<string, Morceau>>, nom:
   ].join("\n");
 }
 
-/** Manifeste lu tel quel ; `null` s'il est absent ou illisible (frontend non construit). */
+/** Manifest read as is; `null` if absent or unreadable (frontend not built). */
 function lireManifeste(chemin: string): Record<string, Morceau> | null {
   const brut = bestEffort(
     "[web] manifest read",
@@ -258,7 +264,7 @@ export class Pages {
     return localized;
   }
 
-  /** Fichier versionné ou vendor à son empreinte (relu s'il change), script d'habillage, puis les entrées Vite ; un build absent laisse un commentaire. */
+  /** Versioned or vendor file at its fingerprint (read again if it changes), appearance script, then the Vite entries; a missing build leaves a comment. */
   assembler(contenu: string, lus: string[] = []): string {
     const texte = contenu
       .replace(STATIQUE, (tout, a: string, chemin: string, rel: string, v: string | undefined, b: string) => {

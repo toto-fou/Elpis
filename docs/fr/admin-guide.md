@@ -167,6 +167,7 @@ Chaque limite a sa page. Ce tableau dit où aller.
 | Les droits root dans la sandbox | **Limites & politique** › **Avancé** | Selon le profil réseau |
 | Le pilotage d'un ordinateur | **Vision & machines**, puis **Comptes** | Administrateurs seulement, ou tout le monde, pour chaque machine |
 | Les outils depuis une autre application | **Outils MCP** › **Jetons d'outils** | Permis |
+| Le choix de l'habillage | **Apparence** › **Imposer le skin par défaut** | Au choix du compte |
 | Les habillages créés par les comptes | **Apparence** › **Autoriser les habillages personnels** | Permis, 10 par compte |
 
 ### Fournisseurs externes
@@ -448,13 +449,15 @@ Dans **Système** › **Instance** :
 - **Identité** : le **Nom** et le **Logo** remplacent ceux de l'application et de l'assistant, pour tout le monde.
 - **Langue** : la **Langue par défaut** est celle de la page de connexion et des comptes qui n'en ont pas choisi. Chacun choisit la sienne dans ses paramètres.
 - **Écran d'accueil** : image ou pictogramme montré avant le premier message, et mascottes proposées.
-- **Page de connexion** : titre, sous-titre, logo et couleurs. C'est la seule page visible sans compte : n'y écrivez rien d'interne.
+- **Page de connexion** : titre, sous-titre, logo et couleurs, celles de l'habillage par défaut tant que **Couleurs du skin** est activé ; un navigateur qui a déjà ouvert l'application garde le dernier habillage utilisé, sauf si vous imposez celui par défaut. C'est la seule page visible sans compte : n'y écrivez rien d'interne.
 - **Conversations récentes** : au-delà de ce nombre par compte, les plus anciennes sont archivées (100 par défaut).
 
 ### Habillages
 
 Dans **Apparence**, **Actif** propose un habillage aux comptes et **Définir** choisit celui des comptes qui n'en ont pas choisi.
 
+- **Imposer le skin par défaut** le donne à tout le monde. Les comptes ne gardent que le choix du mode clair ou sombre ; chacun retrouve l'habillage qu'il avait choisi quand vous désactivez l'option.
+- **Olivia**, habillage par défaut d'une nouvelle instance, affiche son propre nom, son propre logo et sa mascotte animée : ce logo remplace vos images dans le panneau latéral, les conversations, le nouveau chat et la page de connexion.
 - **Créer** part d'un habillage existant, avec un aperçu en direct.
 - **Importer** ajoute un paquet, désactivé tant que vous ne l'avez pas regardé.
 - Si vous supprimez un habillage, les comptes qui l'utilisent reviennent à celui par défaut.

@@ -1,9 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 
-/* De 0 a 100 % : le bord droit de la planche s'aligne sur le bord droit de la
-   boite. C'est ce qui rend l'animation INDEPENDANTE DE LA TAILLE d'affichage,
-   la ou un decalage en pixels imposerait une regle par taille. Chaque planche
-   porte pour cela une copie de sa premiere frame a la fin. */
+/* From 0 to 100 %: the right edge of the sheet lines up with that of the box, so the animation does not depend on the size. Each sheet ends with a copy of its first frame. */
 @keyframes socle-defile {
     from { background-position-x: 0%; }
     to   { background-position-x: 100%; }
@@ -34,8 +31,7 @@
     background-size: 100% 100%;
 }
 
-/* AVEC `data-etat` : la planche defile. Cette regle vient APRES les avatars et
-   a la meme specificite -- c'est l'ordre qui la fait gagner. */
+/* With `data-etat` the sheet runs. Same specificity as the avatars above: the order decides. */
 .socle-mascotte[data-etat] {
     background-size: auto 100%;
     animation-name: socle-defile;
@@ -782,25 +778,7 @@
     animation-timing-function: steps(8);
 }
 
-/* RALENTIE, PAS COUPEE -- et c'est une decision, pas un oubli.
-
-   Couper net paraissait le bon reflexe : mouvement decoratif, reglage systeme,
-   WCAG 2.3.3. Sauf qu'a l'usage une mascotte figee ne se lit pas comme une
-   preference respectee, elle se lit comme une image cassee -- c'est exactement
-   ce qui s'est passe.
-   Same trade-off as the loading spinner in `style.css` (`.animate-spin`, kept
-   at 2 s per turn).
-
-   Le ralenti marche particulierement bien ici : ces planches sont deja les
-   animations CALMES du socle -- rien ne clignote, rien ne pulse, rien ne
-   tourne. A moitie vitesse elles respirent, elles ne saccadent pas.
-
-   ATTENTION AU PIEGE DE SPECIFICITE. Une media query N'EN AJOUTE PAS :
-   `.socle-mascotte` (0,1,0) perd contre `.socle-mascotte[data-etat]` (0,2,0)
-   declare plus haut. Ces regles-ci reprennent donc le selecteur COMPLET de
-   chaque etat (0,3,0) -- a egalite, c'est l'ordre qui tranche.
-
-   L'avatar sans `data-etat`, lui, n'a jamais bouge : rien a faire pour lui. */
+/* Slowed, not stopped: a frozen mascot reads as a broken image. A media query adds no specificity, so each rule repeats the full selector of its state. */
 @media (prefers-reduced-motion: reduce) {
     .socle-mascotte[data-perso="boite_or"][data-etat="repos"] {
         animation-duration: 9200ms;
@@ -1171,4 +1149,27 @@
     .socle-mascotte[data-perso="kiki"][data-etat="vise"] {
         animation-duration: 1760ms;
     }
+}
+
+/* Olivia: one animated drawing, sharp at any size; the address picks the state (olivia/olivia.svg). */
+.socle-mascotte[data-perso="olivia"] {
+    background: url("olivia/olivia.svg#still") center / contain no-repeat;
+    image-rendering: auto;
+}
+.socle-mascotte[data-perso="olivia"][data-etat] {
+    background-image: url("olivia/olivia.svg");
+    background-size: contain;
+    animation: none;
+}
+.socle-mascotte[data-perso="olivia"][data-etat="salut"] { background-image: url("olivia/olivia.svg#salut"); }
+.socle-mascotte[data-perso="olivia"][data-etat="reveil"] { background-image: url("olivia/olivia.svg#reveil"); }
+.socle-mascotte[data-perso="olivia"][data-etat="sommeil"] { background-image: url("olivia/olivia.svg#sommeil"); }
+.socle-mascotte[data-perso="olivia"][data-etat="sieste"] { background-image: url("olivia/olivia.svg#sieste"); }
+.socle-mascotte[data-perso="olivia"][data-etat="chantier"] { background-image: url("olivia/olivia.svg#chantier"); }
+.socle-mascotte[data-perso="olivia"][data-etat="elan"] { background-image: url("olivia/olivia.svg#elan"); }
+.socle-mascotte[data-perso="olivia"][data-etat="danse"] { background-image: url("olivia/olivia.svg#danse"); }
+.socle-mascotte[data-perso="olivia"][data-etat="run-right"] { background-image: url("olivia/olivia.svg#marche"); }
+/* Reduced motion: she stands still; only her slow breathing asleep remains. */
+@media (prefers-reduced-motion: reduce) {
+    .socle-mascotte[data-perso="olivia"][data-etat]:not([data-etat="sommeil"], [data-etat="sieste"]) { background-image: url("olivia/olivia.svg#still"); }
 }

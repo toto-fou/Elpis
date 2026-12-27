@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/skin.ts — skin applied to the page: stylesheets of the active skin only (loaded before the switch), body classes, and the last known state kept in the browser, read again before the first render by the script of apps/core/src/web/pages.ts. */
+/** apps/frontend/src/features/settings/skin.ts — skin applied to the page: stylesheets of the active skin only (loaded before the switch), body classes, and the last known state kept in the browser for the pre-render script of the next page (packages/contracts/src/habillage-script.ts). */
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { log } from "../../platform/log";
 
@@ -20,7 +20,7 @@ export interface AppliedSkin {
   readonly stylesheets: readonly string[];
 }
 
-/** Shape kept in the browser: skin id, palette, mode, dark base, served stylesheets. */
+/** Shape kept in the browser and on the page's template: skin id, palette, mode, dark base, served stylesheets. */
 interface StoredSkin {
   id: string;
   p: string;
@@ -47,10 +47,10 @@ export function skinClass(id: string): string {
   return id.startsWith(PREFIXE_PERSO) ? "perso" : id;
 }
 
-/** Last skin applied in this browser; `null` without storage or with an unreadable value. */
-export function readStoredSkin(): StoredSkin | null {
+/** Skin the page opened with, as the pre-render script left it on the template; `null` when it does not read. */
+export function openingSkin(): StoredSkin | null {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(SKIN_STORAGE_KEY) ?? "null");
+    const raw: unknown = JSON.parse(document.getElementById(ID_MODEL)?.dataset["skin"] ?? "null");
     if (!raw || typeof raw !== "object") return null;
     const o = raw as Record<string, unknown>;
     if (typeof o["id"] !== "string") return null;
@@ -65,16 +65,16 @@ export function readStoredSkin(): StoredSkin | null {
         : [],
     };
   } catch (err) {
-    log.debug("[settings] stored theme unreadable", err);
+    log.debug("[settings] opening skin unreadable", err);
     return null;
   }
 }
 
-/** Starting appearance settings: those of the last skin applied, otherwise Elpis light. */
+/** Starting appearance settings: those of the skin the page opened with, otherwise Olivia light. */
 export function skinSettings() {
-  const m = readStoredSkin();
+  const m = openingSkin();
   return {
-    skin: m?.id ?? "elpis",
+    skin: m?.id ?? "olivia",
     skin_palette: m?.p ?? "",
     dark_mode: m?.m === "dark",
     dark_mode_auto: m?.m === "system",
@@ -94,18 +94,20 @@ function link(href: string, rel: string, model?: Element): HTMLLinkElement {
     l.setAttribute("href", href);
     l.dataset["habillage"] = "";
   }
-  loads.set(
-    l,
-    new Promise<void>((done) => {
-      const finish = (): void => {
-        loads.delete(l);
-        if (l.sheet && !active.has(l)) l.sheet.disabled = true;
-        done();
-      };
-      l.addEventListener("load", finish, { once: true });
-      l.addEventListener("error", finish, { once: true });
-    }),
-  );
+  // The tab icon never tells when it is loaded.
+  if (rel !== "icon")
+    loads.set(
+      l,
+      new Promise<void>((done) => {
+        const finish = (): void => {
+          loads.delete(l);
+          if (l.sheet && !active.has(l)) l.sheet.disabled = true;
+          done();
+        };
+        l.addEventListener("load", finish, { once: true });
+        l.addEventListener("error", finish, { once: true });
+      }),
+    );
   const anchor = model ? document.getElementById(ID_MODEL) : null;
   if (anchor) anchor.after(l);
   else document.head.append(l);
@@ -113,12 +115,14 @@ function link(href: string, rel: string, model?: Element): HTMLLinkElement {
 }
 
 /** Links of a skin: those of the page template for a built-in skin (stylesheets, font), then its served stylesheets. */
-function links(id: string, stylesheets: readonly string[]): HTMLLinkElement[] {
+function links(id: string, stylesheets: readonly string[], icon = true): HTMLLinkElement[] {
   const klass = skinClass(id);
   const model = document.getElementById(ID_MODEL);
   const builtin =
     klass && model instanceof HTMLTemplateElement
-      ? Array.from(model.content.querySelectorAll("link")).filter((m) => m.dataset["habillage"] === klass)
+      ? Array.from(model.content.querySelectorAll("link")).filter(
+          (m) => m.dataset["habillage"] === klass && (icon || m.rel !== "icon"),
+        )
       : [];
   return [
     ...builtin.map((m) => link(m.getAttribute("href") ?? "", m.rel, m)),
@@ -143,7 +147,7 @@ function setClasses(h: AppliedSkin): void {
   for (const c of wanted) if (!cls.contains(c)) cls.add(c);
 }
 
-/** Stylesheets and classes switched together; the stylesheets of other skins are disabled, served ones removed. */
+/** Stylesheets and classes switched together; the stylesheets of other skins are disabled, served ones and the tab icon removed. */
 function switchTo(h: AppliedSkin, placed: readonly HTMLLinkElement[]): void {
   active.clear();
   for (const l of placed) {
@@ -153,7 +157,7 @@ function switchTo(h: AppliedSkin, placed: readonly HTMLLinkElement[]): void {
   setClasses(h);
   for (const l of document.head.querySelectorAll<HTMLLinkElement>("link[data-habillage]")) {
     if (active.has(l)) continue;
-    if (l.getAttribute("href")?.startsWith("/api/")) l.remove();
+    if (l.rel === "icon" || l.getAttribute("href")?.startsWith("/api/")) l.remove();
     else if (l.sheet) l.sheet.disabled = true;
   }
   const served = placed.find((l) => l.getAttribute("href")?.startsWith("/api/"));
@@ -178,7 +182,7 @@ export async function applySkin(h: AppliedSkin): Promise<void> {
 
 /** Reads under the stylesheets of a built-in skin, loaded if needed, without changing the applied skin (console skin editor). */
 export async function withStylesheets<T>(id: string, read: () => T): Promise<T> {
-  const placed = links(id, []);
+  const placed = links(id, [], false);
   await Promise.all(waits(placed));
   for (const l of placed) if (l.sheet) l.sheet.disabled = false;
   try {

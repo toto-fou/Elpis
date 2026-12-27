@@ -85,7 +85,7 @@ const currentPage = (view: string): "page" | undefined => (b.currentView === vie
           <span class="socle-mascotte elpis-kiki-marche" data-perso="kiki" data-etat="running"></span>
         </span>
         <img v-else :src="b.appLogo" alt="" />
-        <b>{{ b.brandName }}</b>
+        <b :data-brand="b.brandName">{{ b.brandName }}</b>
         <button
           type="button"
           class="elpis-rail-tool elpis-rail-fold"

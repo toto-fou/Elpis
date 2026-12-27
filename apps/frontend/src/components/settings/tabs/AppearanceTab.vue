@@ -21,6 +21,8 @@ import {
 
 const settings = useSettingsDomain();
 const section = computed(() => currentSection(settings, "appearance"));
+/** A single skin offered (the one the administrator enforces) is no choice. */
+const skinChoice = computed(() => settings.APP_SKINS.length > 1);
 const motion = computed(() => readMotionChoice(settings.settings.ui_motion));
 const MOTIONS: readonly { v: MotionChoice; l: TextKey }[] = [
   { v: "system", l: "settings:appearance.system" },
@@ -95,9 +97,17 @@ onMounted(() => void settings.loadPersonalSkins());
           </button>
         </div>
       </div>
+      <div v-if="!skinChoice" class="set-row" data-skin-enforced>
+        <i class="ph ph-palette text-slate-400 text-lg w-5" aria-hidden="true"></i>
+        <div class="flex-1 min-w-0">
+          <div class="text-sm text-slate-800">{{ t("settings:appearance.skin.label") }}</div>
+          <div class="text-xs text-slate-500">{{ t("settings:appearance.skin.set_by_admin") }}</div>
+        </div>
+        <span class="text-sm text-slate-600">{{ skinLabel(settings.currentSkin) }}</span>
+      </div>
     </div>
 
-    <div v-if="section?.id === 'theme'">
+    <div v-if="section?.id === 'theme' && skinChoice">
       <label class="block text-xs font-medium text-slate-600 mb-2" for="set-skin">{{
         t("settings:appearance.skin.label")
       }}</label>

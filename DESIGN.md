@@ -63,8 +63,9 @@ default dark.
 A theme can set `--font-titre` (Elpis: Georgia); without it, the
 questionnaire headings inherit the theme's font (Penguins keeps its own).
 
-Bundled themes: **Slate** (no theme class), **Elpis** (default, palettes
-**Gold** and **Clay**), **llama.cpp**, **Emerald** (dark base), **Penguins**,
+Bundled themes: **Slate** (no theme class), **Olivia** (default: the shape of
+Elpis in slate blue and violet, with its own name, logo and animated mascot, an
+olive), **Elpis** (palettes **Gold** and **Clay**), **llama.cpp**, **Emerald** (dark base), **Penguins**,
 **Kiki**, **Veilleuse** (dark first: a plum night, an amber lamp under the prompt
 bar), **Terminal** (all monospace: ruled panels, selection in reverse video),
 **Alizé** (a single sheet on a sea-air background, bundled fonts).
@@ -98,10 +99,12 @@ tokens under `body.elpis-skin-<id>` (and `.elpis-app-dark` for dark), an
 entry in the registry `apps/frontend/css/skins/skins.json` (served by `/api/skins`), its `<link data-habillage="<id>">`
 (and that of its `polices.css`, with a preload of its text font) in the inert `<template id="elpis-habillages">`
 of `index.html` and `admin.html`, after `style.css`. Only the active theme's sheets are loaded: before the
-first paint for the last appearance remembered by the browser (the `@habillage` script), on demand and before
+first paint for the last appearance remembered by the browser, otherwise the instance's default (the `@habillage` script), on demand and before
 the class switch otherwise. For its editor, a file
 `apps/frontend/css/skins/<id>/editeur.css`: no `<link>`, the frontend links it
-on demand. Fonts stay local (no download: the application must
+on demand. A skin that carries a logo puts it in a sheet of its own (`olivia/logo.css`:
+`content: url()` over the images of the instance), since an exported `skin.css` must import again,
+and its tab icon as a `<link rel="icon" data-habillage>` of the same template. Fonts stay local (no download: the application must
 work offline).
 
 **Skin-linked editor.** A skin is a folder: `skin.css` for the application, and

@@ -1744,7 +1744,7 @@ A skin changes the colors, the fonts and sometimes the layout: **Alizé** is lig
 2. Choose a name: the application changes right away. A line under the list describes the skin.
 3. If the skin offers several palettes, a **Colors** list appears. The Elpis skin offers **Gold** and **Clay**.
 
-The list shows the skins that your administrator has enabled, then your own. The name and image of the assistant are those of the application: they are chosen by the administrator.
+The list shows the skins that your administrator has enabled, then your own. When your administrator enforces one, its name replaces the list and only the mode remains your choice. The name and image of the assistant are those of the application: they are chosen by the administrator.
 
 #### My skins
 
@@ -1783,7 +1783,7 @@ The thread's **Width** is set in Settings › **Chat** › **Chat**. The llama.c
 The **Appearance** tab has two other parts.
 
 - **Editor look**: **Follow the skin** (the default) gives the code editor the skin's style, **Classic** keeps the original editor; a skin with no editor style keeps the classic editor. **Dark theme** applies to the editor alone, independently of the page's mode.
-- **Mascot**: **New chat welcome** chooses what is shown above the composer. **Logo** keeps the logo; a character from the list animates it. Untick **Animate the welcome** for a still image. A skin that brings its own mascot shows it as long as you have not turned it off. If your administrator has removed the mascots, this part shows a padlock.
+- **Mascot**: **New chat welcome** chooses what is shown above the composer. **Logo** keeps the logo; a character from the list animates it, Olivia first. Untick **Animate the welcome** for a still image. A skin that brings its own mascot shows it as long as you have not turned it off. If your administrator has removed the mascots, this part shows a padlock.
 
 ### Getting the most out of it
 

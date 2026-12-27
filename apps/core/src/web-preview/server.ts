@@ -232,11 +232,14 @@ export function createPreviewServer(deps: PreviewDeps): Server {
         ticket += String(chunk);
         if (ticket.length > TICKET_MAX_BYTES) break;
       }
-    const done = grants.exchange(ticket, heldId(req), req.headers.origin ?? "");
-    if (done === null) return void res.writeHead(403, { "cache-control": "no-store" }).end();
+    const page = req.headers.origin ?? "";
+    const done = grants.exchange(ticket, heldId(req), page);
+    const isAllowed = (origin: string): boolean => origin === done?.target.embedder;
+    if (done === null || !isAllowed(page))
+      return void res.writeHead(403, { "cache-control": "no-store" }).end();
     const secure = done.target.origin.startsWith("https:");
     res.writeHead(204, {
-      "access-control-allow-origin": done.target.embedder,
+      "access-control-allow-origin": page,
       "access-control-allow-credentials": "true",
       "set-cookie":
         `${secure ? "__Host-" : ""}${COOKIE}=${done.id}; Path=/; Max-Age=${COOKIE_MAX_AGE_S}; HttpOnly; SameSite=Lax` +

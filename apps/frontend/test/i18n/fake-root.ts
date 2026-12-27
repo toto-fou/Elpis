@@ -52,7 +52,7 @@ export interface Root {
 }
 
 /** happy-dom draws nothing: every 2D context call is accepted and returns itself. */
-function stubCanvas(): void {
+export function stubCanvas(): void {
   const context: unknown = new Proxy(function () {}, {
     get: (_, key) =>
       key === "data" ? new Uint8ClampedArray(4) : key === Symbol.toPrimitive ? () => 0 : context,

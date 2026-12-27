@@ -129,11 +129,10 @@ function serveResolved(res, rest) {
 }
 
 const PREVIEW_TOK = '1-9999999999-harnais';
-// Aperçu à jeton (audit 2026-09-22, H1) : /api/sandbox/pv/<jeton>/… et
-// /api/sandbox/pvs/<jeton>/<port>/… ramenés aux formes historiques du mock.
+// Aperçu à jeton (audit 2026-09-22, H1) : /api/sandbox/pv/<jeton>/…
+// ramené à la forme historique du mock.
 function normPreviewUrl(u) {
-    return u.replace(/^\/api\/sandbox\/pv\/[^/]+\//, '/api/sandbox/serve/')
-            .replace(/^\/api\/sandbox\/pvs\/[^/]+\//, '/api/sandbox/preview/');
+    return u.replace(/^\/api\/sandbox\/pv\/[^/]+\//, '/api/sandbox/serve/');
 }
 
 http.createServer(async (req, res) => {
@@ -146,24 +145,6 @@ http.createServer(async (req, res) => {
         }
         // ── Contrôle harnais ────────────────────────────────────────────
         if (url === '/__saves') return json(res, { items: saveLog });
-
-        // ── Aperçu : serveur qui tourne DANS la sandbox ─────────────────
-        // Miroir du proxy sandbox_preview_proxy : /api/sandbox/preview/<port>/<chemin>.
-        // La page renvoyée affiche ce que le proxy a reçu, pour que le verify
-        // contrôle le port ET le chemin+query dérivés du champ d'adresse.
-        if (url.startsWith('/api/sandbox/preview/')) {
-            const rest  = url.slice('/api/sandbox/preview/'.length);
-            const slash = rest.indexOf('/');
-            const port  = slash === -1 ? rest : rest.slice(0, slash);
-            const p     = slash === -1 ? '' : rest.slice(slash);
-            const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
-            res.setHeader('content-type', 'text/html');
-            res.setHeader('cache-control', 'no-store');
-            res.end('<!doctype html><meta charset="utf-8">' +
-                    `<p id="port">${port}</p>` +
-                    `<p id="chemin">${p + query}</p>`);
-            return;
-        }
 
         // ── Aperçu : fichier de la sandbox ──────────────────────────────
         const _rv = `/api/sandbox/serve/~r/`;

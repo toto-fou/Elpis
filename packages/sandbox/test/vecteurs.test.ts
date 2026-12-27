@@ -201,8 +201,6 @@ async function jouer(sc: Scenario, sb: UserSandbox, cli: FauxCli): Promise<unkno
       return sb.ensureRunningLocked(sc.st as EtatBac);
     case "_config_matches":
       return sb.configMatches();
-    case "container_ip":
-      return sb.containerIp();
     case "daemon_reachable":
       return sb.daemonReachable();
     case "start_agent":

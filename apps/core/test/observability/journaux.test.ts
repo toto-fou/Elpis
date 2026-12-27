@@ -303,10 +303,10 @@ describe("descripteur gardé et copie des journaux du process", () => {
     const historique: string[] = [];
     setLogHistory((niveau, message) => void historique.push(`${niveau} ${message}`));
     journal("relais").warn(
-      "hôte h1 injoignable (http://h1:8090/api/sandbox/pvs/2-1792783291-abcdef/8080/a.js)",
+      "hôte h1 injoignable (http://h1:8090/api/sandbox/pv/2-1792783291-abcdef/8080/a.js)",
     );
     logEvent("http", "INFO", "GET /api/sandbox/pv/7-1792783291-0123/index.html → 200", {
-      extras: { path: "/api/sandbox/pv/7-1792783291-0123/x", imbrique: { url: "/api/sandbox/pvs/9-1-f/1/" } },
+      extras: { path: "/api/sandbox/pv/7-1792783291-0123/x", imbrique: { url: "/api/sandbox/pv/9-1-f/1/" } },
     });
     logEvent("http", "INFO", "GET /api/sandbox/files/list → 200");
     const texte = readFileSync(chemin, "utf8");
@@ -317,15 +317,15 @@ describe("descripteur gardé et copie des journaux du process", () => {
       .slice(1)
       .map((l) => JSON.parse(l) as Kw);
     expect(recs.map((r) => [r["message"], r["extras"]])).toEqual([
-      ["[relais] hôte h1 injoignable (http://h1:8090/api/sandbox/pvs/<token>/8080/a.js)", undefined],
+      ["[relais] hôte h1 injoignable (http://h1:8090/api/sandbox/pv/<token>/8080/a.js)", undefined],
       [
         "GET /api/sandbox/pv/<token>/index.html → 200",
-        { path: "/api/sandbox/pv/<token>/x", imbrique: { url: "/api/sandbox/pvs/<token>/1/" } },
+        { path: "/api/sandbox/pv/<token>/x", imbrique: { url: "/api/sandbox/pv/<token>/1/" } },
       ],
       ["GET /api/sandbox/files/list → 200", undefined],
     ]);
     expect(historique).toEqual([
-      "WARNING [relais] hôte h1 injoignable (http://h1:8090/api/sandbox/pvs/<token>/8080/a.js)",
+      "WARNING [relais] hôte h1 injoignable (http://h1:8090/api/sandbox/pv/<token>/8080/a.js)",
     ]);
   });
 

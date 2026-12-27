@@ -15,7 +15,6 @@ import { remoteUrl } from "../src/files/git";
 import { fileEntry, recordMove, recordWrite } from "../src/files/history";
 import { readPushCommands } from "../src/files/git-relay";
 import { preparerRemplaceur, remplacement, remplacerDansTexte } from "../src/files/remplacement";
-import { cibleAmont } from "../src/mandataire-apercu";
 import { lineStats } from "../src/mcp/changes";
 import { fmtDate, Format } from "../src/office/xlsx";
 import { dateHttp } from "../src/reponse-agent";
@@ -144,16 +143,6 @@ const HEADS: [html: string, before: string][] = [
 ];
 
 // prettier-ignore
-const UPSTREAM_TARGETS: [path: string, outcome: string][] = [
-  ["a/b c", "/a/b%20c"], ["a\u009fb", "/a%C2%9Fb"],
-  // behaviour change: the character is named by its code point
-  ["a\x01b", "Invalid non-printable ASCII character in URL: U+0001"],
-  ["a\x7fb", "Invalid non-printable ASCII character in URL: U+007F"],
-  ["a\tb", "Invalid non-printable ASCII character in URL: U+0009"],
-  ["a\nb", "Invalid non-printable ASCII character in URL: U+000A"],
-];
-
-// prettier-ignore
 const ELAPSED: [serial: number, text: string][] = [
   [0.25, "6:00:00"], [1 / 3, "8:00:00"], [0.5 / 86400, "0:00:00"], [1.5 / 86400, "0:00:01"],
   [2.5 / 86400, "0:00:03"], [59.5 / 86400, "0:00:59"], [3599.5 / 86400, "0:59:60"],
@@ -240,16 +229,6 @@ describe("preview rewrite", () => {
 });
 
 describe("texts that quote a value", () => {
-  it.each(UPSTREAM_TARGETS)("upstream target %j", (p, outcome) => {
-    let got: string;
-    try {
-      got = cibleAmont(p, "");
-    } catch (e) {
-      got = (e as Error).message;
-    }
-    expect(got).toBe(outcome);
-  });
-
   it("toolhost.json naming an unknown family (behaviour change: the name in JSON quotes)", () => {
     const p = path.join(folder, "toolhost.json");
     writeFileSync(p, JSON.stringify({ families: ["fs", "pirate", "l'autre", 'dit "x"'] }));

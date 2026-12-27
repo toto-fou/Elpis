@@ -17,6 +17,7 @@ skills
 evenements
 relais
 jeton-apercu
+web-preview
 notifications
 apparence
 graphiques

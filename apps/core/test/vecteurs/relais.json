@@ -7,8 +7,7 @@
   "/api/desktop/frame/"
  ],
  "prefixes_apercu": [
-  "/api/sandbox/pv/",
-  "/api/sandbox/pvs/"
+  "/api/sandbox/pv/"
  ],
  "servis_par_main": [
   "/api/sandbox/preview-token"
@@ -366,15 +365,15 @@
    }
   },
   {
-   "brut": "/api/sandbox/pvs/7-1-abc/3000/",
+   "brut": "/api/sandbox/pv/7-1-abc/3000/",
    "requete": "",
-   "decode": "/api/sandbox/pvs/7-1-abc/3000/",
+   "decode": "/api/sandbox/pv/7-1-abc/3000/",
    "relaye": true,
    "apercu": true,
-   "upstream_path": "/api/sandbox/pvs/7-1-abc/3000/",
+   "upstream_path": "/api/sandbox/pv/7-1-abc/3000/",
    "url": {
     "valeur": {
-     "chemin": "/api/sandbox/pvs/7-1-abc/3000/",
+     "chemin": "/api/sandbox/pv/7-1-abc/3000/",
      "requete": ""
     }
    }
@@ -1833,7 +1832,7 @@
     "valeur": 7
    },
    {
-    "chemin": "/api/sandbox/pvs/7-1791334800-878261b8e79f9864d08670f632e5a274/3000/a",
+    "chemin": "/api/sandbox/pv/7-1791334800-878261b8e79f9864d08670f632e5a274/3000/a",
     "valeur": 7
    },
    {
@@ -1861,7 +1860,7 @@
     "valeur": null
    },
    {
-    "chemin": "/api/sandbox/pvs/7-1791334800-878261b8e79f9864d08670f632e5a274",
+    "chemin": "/api/sandbox/pv/7-1791334800-878261b8e79f9864d08670f632e5a274",
     "valeur": 7
    }
   ]

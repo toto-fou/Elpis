@@ -134,7 +134,13 @@ const MERGE_ABORT_ROUTES: readonly string[] = ["POST /api/sandbox/git/merge-abor
 const ADDRESS_ROUTES: readonly string[] = ["POST /api/git/connectors/parse"];
 /** Author written in a repository, which no page asks for: its recorded state stays "ts". */
 const GIT_CONFIG_ROUTES: readonly string[] = ["POST /api/sandbox/git/config"];
+/** Servers of the sandbox shown under Elpis's own origin, replaced by the preview on its own origin (`/api/web-preview/open`): their recorded state stays "ts". */
+const SERVER_PREVIEW_ROUTES: readonly string[] = [
+  "GET,HEAD,POST /api/sandbox/preview/{port}/{path:path}",
+  "GET,HEAD,OPTIONS,POST /api/sandbox/pvs/{token}/{port}/{path:path}",
+];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
+  ...SERVER_PREVIEW_ROUTES,
   ...RAG_ROUTES,
   ...DAILY_REPORT_ROUTES,
   ...LLM_QUEUE_ROUTES,
@@ -174,6 +180,9 @@ const RETIREES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(MERGE_ABORT_ROUTES.map((k) => [k, "any stopped Git operation is aborted by /abort"])),
   ...Object.fromEntries(ADDRESS_ROUTES.map((k) => [k, "the page reads the address itself"])),
   ...Object.fromEntries(GIT_CONFIG_ROUTES.map((k) => [k, "the panel commits under the name of the account"])),
+  ...Object.fromEntries(
+    SERVER_PREVIEW_ROUTES.map((k) => [k, "a server is shown on the preview's own origin"]),
+  ),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 
@@ -189,6 +198,7 @@ const ADDED_RELAYED: Readonly<Record<string, { acces: string; ecart: string }>> 
   [
     ["downloads in place", "POST /api/sandbox/download/job", "GET /api/sandbox/download/job/{id}"],
     ["tree read by folder", "POST /api/sandbox/tree"],
+    ["running servers, for the web preview", "GET /api/sandbox/web-servers"],
     ["project folder", "GET /api/sandbox/git/folder"],
     ["pages of a document as one picture", "GET /api/sandbox/office/look"],
     ["stopped Git operation", "POST /api/sandbox/git/abort", "POST /api/sandbox/git/continue"],
@@ -403,7 +413,7 @@ describe("inventaire des routes du Python sur l'app composée", () => {
                   : "relayé"
                 : "relais inattendu",
             );
-            if (!gardesAdmises(r, k).includes(montee.acces))
+            if (RETIREES[k] === undefined && !gardesAdmises(r, k).includes(montee.acces))
               ecarts.push(
                 `${mode} ${m} ${r.chemin} : relayée sous la garde ${montee.acces} pour une route « ${classeDeGarde(r)} »`,
               );

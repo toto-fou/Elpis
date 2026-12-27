@@ -18,6 +18,9 @@ startup: session revocation purge modes=main background
 startup: SSO provider discovery background
 abort listener: abort
 stop: relay to the tool host
+startup: web preview
+abort listener: abort
+stop: web preview
 stop: desktop agent connections
 abort listener: abort
 stop: shared log

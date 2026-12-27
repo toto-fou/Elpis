@@ -29,10 +29,12 @@ import { SessionManager } from "../../src/features/auth/session";
 import { HttpClient } from "../../src/platform/http/client";
 import { changeLanguage, installI18n, t } from "../../src/platform/i18n";
 import { json } from "../aides";
+import { stubCanvas } from "./fake-root";
 import { LANGUAGE_NAMES, unmarked } from "./pseudo";
 
 let app: App | null = null;
 beforeEach(async () => {
+  stubCanvas();
   await changeLanguage("en-XA");
 });
 afterEach(async () => {

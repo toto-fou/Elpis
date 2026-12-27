@@ -162,63 +162,63 @@ const PORT_ROWS: [unknown, unknown][] = [
   [
     { main_port: 443 },
     {
-      ports: { main: 443, admin: 8443 },
+      ports: { main: 443, admin: 8443, preview: 8444 },
       urls: { main: "http://127.0.0.1:8001/", admin: "http://127.0.0.1:8002/admin" },
     },
   ],
   [
     { main_port: "8443" },
     {
-      ports: { main: 8443, admin: 8443 },
+      ports: { main: 8443, admin: 8443, preview: 8444 },
       urls: { main: "http://127.0.0.1:8001/", admin: "http://127.0.0.1:8002/admin" },
     },
   ],
   [
     { main_port: 8443.5 },
     {
-      ports: { main: 8443, admin: 8443 },
+      ports: { main: 8443, admin: 8443, preview: 8444 },
       urls: { main: "http://127.0.0.1:8001/", admin: "http://127.0.0.1:8002/admin" },
     },
   ],
   [
     { main_port: null },
     {
-      ports: { main: 443, admin: 8443 },
+      ports: { main: 443, admin: 8443, preview: 8444 },
       urls: { main: "http://127.0.0.1:8001/", admin: "http://127.0.0.1:8002/admin" },
     },
   ],
   [
     { main_port: "x" },
     {
-      ports: { main: 443, admin: 8443 },
+      ports: { main: 443, admin: 8443, preview: 8444 },
       urls: { main: "http://127.0.0.1:8001/", admin: "http://127.0.0.1:8002/admin" },
     },
   ],
   [
     { main_port: true },
     {
-      ports: { main: 443, admin: 8443 },
+      ports: { main: 443, admin: 8443, preview: 8444 },
       urls: { main: "http://127.0.0.1:8001/", admin: "http://127.0.0.1:8002/admin" },
     },
   ],
   [
     { admin_port: "9000" },
     {
-      ports: { main: 443, admin: 9000 },
+      ports: { main: 443, admin: 9000, preview: 8444 },
       urls: { main: "http://127.0.0.1:8001/", admin: "http://127.0.0.1:8002/admin" },
     },
   ],
   [
     { main_port: "x", admin_port: 9000 },
     {
-      ports: { main: 443, admin: 9000 },
+      ports: { main: 443, admin: 9000, preview: 8444 },
       urls: { main: "http://127.0.0.1:8001/", admin: "http://127.0.0.1:8002/admin" },
     },
   ],
   [
     { enabled: true, main_port: 4430, admin_port: 9000 },
     {
-      ports: { main: 4430, admin: 9000 },
+      ports: { main: 4430, admin: 9000, preview: 8444 },
       urls: { main: "https://127.0.0.1:4430/", admin: "https://127.0.0.1:9000/admin" },
     },
   ],

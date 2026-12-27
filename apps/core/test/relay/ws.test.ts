@@ -178,15 +178,12 @@ describe("relais WebSocket : messages et identité", () => {
     );
   });
 
-  it("aperçu : identité du jeton du chemin, sans session", async () => {
+  it("preview of a file: no WebSocket, even with its token", async () => {
     const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const [jeton] = makePreviewToken(2);
-      const c = await ouvrirWs(banc, `/api/sandbox/pvs/${jeton}/3000/hmr`);
-      await attendreQue(() => c.messages.length === 1);
-      expect(c.messages[0]).toBe(`hello bob /api/sandbox/pvs/${jeton}/3000/hmr`);
-      c.ws.close();
-      expect(await statutRefus(banc, "/api/sandbox/pv/7-1-faux/x")).toBe(403);
+      expect(await statutRefus(banc, `/api/sandbox/pv/${jeton}/a`)).not.toBe(101);
+      expect(hote.ws).toHaveLength(0);
     } finally {
       restaurer();
     }
@@ -444,19 +441,5 @@ describe("relais WebSocket : session revalidée par main", () => {
       throw new Error("settings unavailable");
     };
     expect((await c.fermeture).code).toBe(4001);
-  });
-
-  it("aperçu (pvs) : jamais revalidé, son identité est celle du jeton", async () => {
-    const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
-    try {
-      const [jeton] = makePreviewToken(2);
-      const c = await ouvrirWs(banc, `/api/sandbox/pvs/${jeton}/5173/hmr`);
-      await attendre(450);
-      expect([c.ws.readyState, c.messages.length]).toEqual([WebSocket.OPEN, 1]);
-      c.ws.close();
-      expect((await hote.ws[0]?.fermeture)?.code).toBe(1000);
-    } finally {
-      restaurer();
-    }
   });
 });

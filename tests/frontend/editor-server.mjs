@@ -67,11 +67,10 @@ const TREE = [
 ];
 
 const PREVIEW_TOK = '1-9999999999-harnais';
-// Aperçu à jeton (audit 2026-09-22, H1) : /api/sandbox/pv/<jeton>/… et
-// /api/sandbox/pvs/<jeton>/<port>/… ramenés aux formes historiques du mock.
+// Aperçu à jeton (audit 2026-09-22, H1) : /api/sandbox/pv/<jeton>/…
+// ramené à la forme historique du mock.
 function normPreviewUrl(u) {
-    return u.replace(/^\/api\/sandbox\/pv\/[^/]+\//, '/api/sandbox/serve/')
-            .replace(/^\/api\/sandbox\/pvs\/[^/]+\//, '/api/sandbox/preview/');
+    return u.replace(/^\/api\/sandbox\/pv\/[^/]+\//, '/api/sandbox/serve/');
 }
 
 http.createServer(async (req, res) => {
@@ -171,17 +170,13 @@ http.createServer(async (req, res) => {
             editor_persist_tabs: PERSIST_TABS,
             mcp_servers: [], active_mcp_ids: [],
         });
-        // Aperçu localhost (proxy vers un serveur du conteneur) — mock du
-        // vrai backend /api/sandbox/preview/{port}/{path} (user_sandbox.py).
-        if (url.startsWith('/api/sandbox/preview/8080/')) {
-            res.setHeader('content-type', 'text/html');
-            res.setHeader('content-security-policy', 'sandbox allow-scripts allow-forms');
-            res.end('<h1 id="srv">serveur sandbox OK</h1>'); return;
+        // Serveur de la sandbox : ici sur l'origine du mock, le vrai core en donne une autre.
+        if (url === '/api/sandbox/web-servers') return json(res, { servers: [{ port: 8080, name: 'node' }] });
+        if (url === '/api/web-preview/open') {
+            const origin = `http://${req.headers.host}`;
+            return json(res, { origin, claim: origin + '/__elpis/claim', ticket: 't', restricted: false });
         }
-        if (url.startsWith('/api/sandbox/preview/')) {
-            res.statusCode = 502; res.setHeader('content-type', 'text/html');
-            res.end('<div>Aucun serveur sur ce port</div>'); return;
-        }
+        if (url === '/__elpis/claim') { res.statusCode = 204; res.end(); return; }
         if (url === '/api/llm/models') return json(res, { models: ['m1'], models_with_status: [{ id: 'm1', status: 'loaded' }], server_reachable: true, status: 'ok' });
         if (url === '/api/mcp/categories') return json(res, { ok: true, categories: [] });
         if (url === '/api/saved/chats') return json(res, { items: [] });

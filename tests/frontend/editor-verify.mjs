@@ -143,20 +143,17 @@ try {
     await page.waitForTimeout(400);
     // Champ d'adresse unique depuis 2026-08-01 : il accepte un port nu, un
     // « hôte:port/chemin » ou une URL complète collée (cf.
-    // preview-server-url-verify.mjs). Il s'affiche sur la cible par défaut.
+    // apps/frontend/test/editor/preview.test.ts). Il s'affiche sur la cible par défaut.
     const adresseSrv = page.locator('input[aria-label="Adresse du serveur dans la sandbox"]:visible').first();
     ok('mode Serveur : champ d\'adresse affiché',
        await adresseSrv.isVisible().catch(() => false));
     ok('mode Serveur : adresse par défaut localhost:8080/',
        (await adresseSrv.inputValue().catch(() => '')) === 'localhost:8080/');
     const iframeSrc = await page.locator('iframe').first().getAttribute('src').catch(() => '');
-    ok('iframe pointe le proxy à jeton /api/sandbox/pvs/<jeton>/8080/',
-       iframeSrc === '/api/sandbox/pvs/1-9999999999-harnais/8080/');
+    ok('iframe sur la racine du serveur choisi', new URL(iframeSrc || 'about:blank').pathname === '/');
     const iframeSb = await page.locator('iframe').first().getAttribute('sandbox').catch(() => '');
-    ok('iframe d\'aperçu sandboxée (sans allow-same-origin)',
-       /allow-scripts/.test(iframeSb || '') && !/allow-same-origin/.test(iframeSb || ''));
-    const frameTxt = await page.frameLocator('iframe').locator('#srv').innerText().catch(() => '');
-    ok('contenu du serveur sandbox rendu dans l\'iframe', frameTxt === 'serveur sandbox OK');
+    ok('serveur : son origine à lui, sans navigation du haut',
+       /allow-same-origin/.test(iframeSb || '') && !/allow-top-navigation/.test(iframeSb || ''));
     await page.screenshot({ path: path.join(SHOTS, 'ed6-preview-server.png') });
     // Retour au mode Code pour la suite (badge +X sur les onglets).
     // Scopé .h-9 : le bouton « Code » de la barre de l'éditeur, pas un autre texte « Code » de la page.

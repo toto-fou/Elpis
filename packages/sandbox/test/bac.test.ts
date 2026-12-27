@@ -27,8 +27,6 @@ import {
   getImageLoadState,
   getUserSandbox,
   imageStateDict,
-  ipConteneurApercu,
-  previewContainerIp,
   profilRetenu,
   ReadinessCache,
   loadSettings,
@@ -139,21 +137,6 @@ describe("ReadinessCache (test_readiness_cache.py)", () => {
       c.applyEvent("x", action);
       expect(c.confirmedRunning("x"), action).toBe(attendu);
     }
-  });
-
-  it("stateStamp suit les événements et la santé du flux (cache d'IP d'aperçu)", () => {
-    const h = horloge();
-    h.t = 100;
-    const c = new ReadinessCache(15, h.f);
-    c.applyEvent("sb", "start");
-    expect(c.stateStamp("sb")).toBeNull();
-    c.setEventsHealthy(true);
-    const premier = c.stateStamp("sb");
-    expect(premier).toEqual([true, 100]);
-    h.t = 101;
-    c.applyEvent("sb", "die");
-    c.applyEvent("sb", "start");
-    expect(c.stateStamp("sb")).not.toEqual(premier);
   });
 });
 
@@ -591,17 +574,10 @@ describe("CLI Docker", () => {
   });
 });
 
-describe("compte courant, IP d'aperçu", () => {
+describe("compte courant", () => {
   it("ensureContainerRunning : 503 si le conteneur ne tourne pas", async () => {
     fauxDocker({});
     await expect(ensureContainerRunning(5)).rejects.toMatchObject({ statusCode: 503 });
     expect(existsSync(path.join(tmp, "sb", "user_5", "work"))).toBe(true);
-  });
-
-  it("previewContainerIp : pas de mémoire sans flux d'événements sain", async () => {
-    fauxDocker({});
-    expect(await previewContainerIp(6, "zoe")).toBeNull();
-    expect(await ipConteneurApercu.ip(6, "zoe")).toBeNull();
-    expect(ipConteneurApercu.oublier(6)).toBeUndefined();
   });
 });

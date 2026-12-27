@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/http-layer-host.ts — the tool host's routes that read a body or parameters, on fakes (an agent that refuses every call, a fake terminal and jobs, no preview container): what a request gets before any container, process or network. */
+/** apps/toolhost/test/http-layer-host.ts — the tool host's routes that read a body or parameters, on fakes (an agent that refuses every call, a fake terminal and jobs): what a request gets before any container, process or network. */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import type { IpConteneurApercu } from "@elpis/sandbox";
 import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import type { FastifyInstance } from "fastify";
 
@@ -18,7 +17,6 @@ import { writeRoutes } from "../src/files/write";
 import { routesLecture } from "../src/files/lecture";
 import { routesOutils } from "../src/files/outils";
 import { routesRecherche } from "../src/files/recherche";
-import { creerFamilleMandataireApercu } from "../src/mandataire-apercu";
 import { creerFamilleJobs } from "../src/mcp/shell/jobs/routes";
 import type { AgentJobs } from "../src/mcp/shell/jobs/outil";
 import type { VeilleurJobs } from "../src/mcp/shell/jobs/veilleur";
@@ -119,7 +117,6 @@ export async function layerHost(): Promise<LayerHost> {
     rappel: NO_CALLBACK,
     journal: journalMuet,
   };
-  const preview: IpConteneurApercu = { ip: () => Promise.resolve(null), oublier: () => undefined };
   const app: FastifyInstance = await creerAppToolhost({
     tc: configTest(),
     journal: journalMuet,
@@ -148,7 +145,6 @@ export async function layerHost(): Promise<LayerHost> {
       createBaseFamily({ tc: configTest() }),
       creerFamilleTrames({ journal: journalMuet, strict: () => true }),
       createScreenshotFamily({ journal: journalMuet }),
-      creerFamilleMandataireApercu({ journal: journalMuet, ipConteneur: preview }),
     ],
   });
   return {

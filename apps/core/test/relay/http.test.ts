@@ -270,14 +270,6 @@ describe("relais HTTP : refus au format FastAPI", () => {
     const preflight = { origin: origine, "access-control-request-method": "POST" };
     r = await brut(banc.url, "/api/sandbox/save", { methode: "OPTIONS", entetes: preflight });
     expect([r.statut, r.corps.toString()]).toEqual([401, '{"detail":"not logged in"}']);
-    const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
-    try {
-      const [jeton] = makePreviewToken(2);
-      r = await brut(banc.url, `/api/sandbox/pvs/${jeton}/8000/`, { methode: "OPTIONS", entetes: preflight });
-      expect([r.statut, hote.requetes.at(-1)?.methode]).toEqual([200, "OPTIONS"]);
-    } finally {
-      restaurer();
-    }
     r = await brut(banc.url, "/test/connexion/1", { methode: "OPTIONS", entetes: preflight });
     expect([r.statut, r.corps.toString(), r.entetes["access-control-allow-origin"]]).toEqual([
       200,
@@ -349,11 +341,11 @@ describe("relais HTTP : chemins (traversée refusée)", () => {
     expect(urlAmont(base, "/api/sandbox/pv/1-2-ab/site/index.html", "x=1", true)?.href).toBe(
       "http://hote:1/api/sandbox/pv/1-2-ab/site/index.html?x=1",
     );
-    expect(urlAmont(base, "/api/sandbox/pvs/1-2-ab", "", true)?.pathname).toBe("/api/sandbox/pvs/1-2-ab");
+    expect(urlAmont(base, "/api/sandbox/pv/1-2-ab", "", true)?.pathname).toBe("/api/sandbox/pv/1-2-ab");
     for (const chemin of [
       "/api/sandbox/pv/1-2-ab/.\t./.\t./tree",
       "/api/sandbox/pv/1-2-ab/.\n./autre/x",
-      "/api/sandbox/pvs/1-2-ab/.\r./.\r./pv/1-2-ab/x",
+      "/api/sandbox/pv/1-2-ab/.\r./.\r./pv/9-9-cd/x",
     ]) {
       expect(urlAmont(base, chemin, "", true)).toBeNull();
     }
@@ -613,12 +605,12 @@ describe("jeton d'aperçu signé par main", () => {
     }
   });
 
-  it("jeton de main accepté sur pv/pvs (vérifié par main, identité relayée dans l'enveloppe)", async () => {
+  it("jeton de main accepté sur pv (vérifié par main, identité relayée dans l'enveloppe)", async () => {
     const r = await brut(banc.url, "/api/sandbox/preview-token", { entetes: { cookie } });
     const { token } = JSON.parse(r.corps.toString()) as { token: string };
-    const p = await brut(banc.url, `/api/sandbox/pvs/${token}/3000/index.html`);
+    const p = await brut(banc.url, `/api/sandbox/pv/${token}/site/index.html`);
     expect(JSON.parse(p.corps.toString())).toMatchObject({ uid: 1, nom: "alice" });
-    expect(hote.requetes.map((v) => v.url)).toEqual([`/api/sandbox/pvs/${token}/3000/index.html`]);
+    expect(hote.requetes.map((v) => v.url)).toEqual([`/api/sandbox/pv/${token}/site/index.html`]);
   });
 
   it("refus de la garde de session tels quels (pas ceux du relais) ; autres méthodes : 404 JSON (D5), rien vers l'hôte", async () => {
@@ -642,7 +634,7 @@ describe("jeton d'aperçu signé par main", () => {
 });
 
 describe("relais HTTP : aperçus et placement", () => {
-  it("pv/pvs : identité du jeton du chemin, cookie d'un autre compte ignoré ; jeton invalide → 403", async () => {
+  it("pv : identité du jeton du chemin, cookie d'un autre compte ignoré ; jeton invalide → 403", async () => {
     const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const [jeton] = makePreviewToken(2);
@@ -652,13 +644,10 @@ describe("relais HTTP : aperçus et placement", () => {
         nom: "bob",
         url: `/api/sandbox/pv/${jeton}/site/index.html`,
       });
-      const p = await brut(banc.url, `/api/sandbox/pvs/${jeton}/3000/api`, {
-        methode: "POST",
-        corps: Buffer.from("x"),
-      });
-      expect(JSON.parse(p.corps.toString())).toMatchObject({ uid: 2, methode: "POST", taille: 1 });
-      const o = await brut(banc.url, `/api/sandbox/pvs/${jeton}/3000/`, { methode: "OPTIONS" });
-      expect(JSON.parse(o.corps.toString())).toMatchObject({ uid: 2, methode: "OPTIONS" });
+      for (const methode of ["POST", "PUT", "DELETE", "OPTIONS"])
+        expect((await brut(banc.url, `/api/sandbox/pv/${jeton}/a`, { methode })).statut, methode).not.toBe(
+          200,
+        );
       for (const faux of ["7-1-faux", `${jeton}x`, "", "a-b-c"]) {
         const x = await brut(banc.url, `/api/sandbox/pv/${faux}/a.css`, { entetes: { cookie } });
         expect([x.statut, x.corps.toString()], faux).toEqual([
@@ -671,7 +660,7 @@ describe("relais HTTP : aperçus et placement", () => {
         403,
         '{"detail":"Preview expired: reload it"}',
       ]);
-      expect(hote.requetes).toHaveLength(3);
+      expect(hote.requetes).toHaveLength(1);
     } finally {
       restaurer();
     }
@@ -788,8 +777,8 @@ describe("relais HTTP : session revalidée sur les flux SSE", () => {
     const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const [jeton] = makePreviewToken(2);
-      hote.traitements.set(`/api/sandbox/pvs/${jeton}/3000/sse`, emettre("text/event-stream"));
-      r = await lire(`/api/sandbox/pvs/${jeton}/3000/sse`, {}, 450);
+      hote.traitements.set(`/api/sandbox/pv/${jeton}/sse`, emettre("text/event-stream"));
+      r = await lire(`/api/sandbox/pv/${jeton}/sse`, {}, 450);
       expect([r.fini, r.corps.split("data: x").length > 8]).toEqual([false, true]);
     } finally {
       restaurer();

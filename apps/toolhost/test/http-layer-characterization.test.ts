@@ -330,9 +330,6 @@ const PARAMS: readonly (readonly [string, string, string])[] = [
   ["console health without image", "GET", "/api/internal/sandboxes/health"],
   ["console gc without hours", "POST", "/api/internal/sandboxes/gc"],
   ["console gc hours=abc", "POST", "/api/internal/sandboxes/gc?idle_kill_hours=abc"],
-  ...["abc", "5.0", "%205", "%2B5", "0", "70000", "9007199254740993", "8080"].map(
-    (v) => [`preview port=${v}`, "GET", `/api/sandbox/preview/${v}/x`] as const,
-  ),
 ];
 
 const GIT_BODIES: Readonly<Record<string, BodyRoute>> = {
@@ -1063,14 +1060,6 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "console health without image": [422, [{"type": "invalid_type", "loc": ["query", "image"], "msg": "field required", "input": null}]],
     "console gc without hours": [422, [{"type": "invalid_type", "loc": ["query", "idle_kill_hours"], "msg": "field required", "input": null}]],
     "console gc hours=abc": [422, [{"type": "invalid_type", "loc": ["query", "idle_kill_hours"], "msg": "invalid type (number expected)", "input": null}]],
-    "preview port=abc": [422, [{"type": "invalid_type", "loc": ["path", "port"], "msg": "invalid type (integer expected)", "input": null}]],
-    "preview port=5.0": [422, [{"type": "invalid_type", "loc": ["path", "port"], "msg": "invalid type (integer expected)", "input": null}]],
-    "preview port=%205": [422, [{"type": "invalid_type", "loc": ["path", "port"], "msg": "invalid type (integer expected)", "input": null}]],
-    "preview port=%2B5": [422, [{"type": "invalid_type", "loc": ["path", "port"], "msg": "invalid type (integer expected)", "input": null}]],
-    "preview port=0": [400, "Invalid port"],
-    "preview port=70000": [400, "Invalid port"],
-    "preview port=9007199254740993": [422, [{"type": "too_big", "loc": ["path", "port"], "msg": "out of bounds", "input": null}]],
-    "preview port=8080": [409, "<!doctype html><meta charset='utf-8'><body style=\"margin:0;d"],
   },
   "git init": {
     base: OK,

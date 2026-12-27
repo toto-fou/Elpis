@@ -25,6 +25,8 @@ const vectors = JSON.parse(
   fichiers: { cas: string; contenu: string | null; hote: string }[];
 };
 
+/** Policy of the chat page: the web preview, on its own port of the same host, may be framed. */
+const CHAT_CSP = `${POLITIQUE_CSP}; frame-src 'self' http://localhost:8003; connect-src 'self' http://localhost:8003`;
 const dir = mkdtempSync(join(tmpdir(), "elpis-interface-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -89,7 +91,7 @@ describe("interface routes", () => {
     expect(home.headers["content-type"]).toBe("text/html; charset=utf-8");
     expect(home.headers["cache-control"]).toBe("no-cache, no-store, must-revalidate");
     expect(home.headers["pragma"]).toBe("no-cache");
-    expect(home.headers["content-security-policy"]).toBe(POLITIQUE_CSP);
+    expect(home.headers["content-security-policy"]).toBe(CHAT_CSP);
     onlySkinInlineScript(home.body, String(home.headers["content-security-policy"]));
     const admin = await app.inject({ method: "GET", url: "/admin", headers: { host: "elpis.lan:8001" } });
     expect(admin.statusCode).toBe(302);
@@ -119,16 +121,14 @@ describe("interface routes", () => {
     await withConfig({ security: { csp: "report-only" } }, async () => {
       const r = await app.inject({ method: "GET", url: "/" });
       expect(r.headers["content-security-policy"]).toBe(common);
-      expect(r.headers["content-security-policy-report-only"]).toBe(POLITIQUE_CSP);
+      expect(r.headers["content-security-policy-report-only"]).toBe(CHAT_CSP);
     });
     await withConfig({ security: { csp: "off" } }, async () => {
       const r = await app.inject({ method: "GET", url: "/" });
       expect(r.headers["content-security-policy"]).toBe(common);
       expect(r.headers["content-security-policy-report-only"]).toBeUndefined();
     });
-    expect((await app.inject({ method: "GET", url: "/" })).headers["content-security-policy"]).toBe(
-      POLITIQUE_CSP,
-    );
+    expect((await app.inject({ method: "GET", url: "/" })).headers["content-security-policy"]).toBe(CHAT_CSP);
     await app.close();
   });
 

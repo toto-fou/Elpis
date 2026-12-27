@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/interop/core-apercu.test.ts — essai réel core TS → hôte TS des aperçus : jeton d'aperçu signé par main, pv/pvs/preview, capture Playwright et trame du bureau servis par l'hôte TS derrière le relais. */
+/** apps/toolhost/test/interop/core-apercu.test.ts — essai réel core TS → hôte TS des aperçus : jeton d'aperçu signé par main, pv, capture Playwright et trame du bureau servis par l'hôte TS derrière le relais. */
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
@@ -35,24 +35,15 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
   let h: HoteTest;
   let t: BaseDeTest;
   let app: FastifyInstance;
-  let amont: Server;
   let navigateur: Server;
   let restaurer: () => void;
   let core = "";
   let cookie = "";
   let uid = 0;
-  let portAmont = 0;
   const uidsVus: number[] = [];
 
   beforeAll(async () => {
     dossier = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-core-apercu-")));
-    amont = createServer((req, rep) => {
-      rep
-        .writeHead(200, { "content-type": "text/plain", "set-cookie": "vol=1" })
-        .end(`amont ${req.url ?? ""}`);
-    });
-    await new Promise<void>((fin) => amont.listen(0, "127.0.0.1", fin));
-    portAmont = (amont.address() as AddressInfo).port;
     // Service navigateur du bac d'alice (socket) : ses captures.
     navigateur = createServer((req, rep) => {
       if ((req.url ?? "").startsWith("/screenshots/"))
@@ -85,7 +76,6 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
         racine: async (u) => (uidsVus.push(u), bac.sandboxPath),
         agent: async () => agent,
       },
-      previewContainerIp: { ip: () => Promise.resolve("127.0.0.1"), oublier: () => undefined },
     });
     await h.app.listen({ port: 0, host: "127.0.0.1" });
     const hote = `http://127.0.0.1:${(h.app.server.address() as AddressInfo).port}`;
@@ -138,7 +128,6 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
       await h?.fermer();
     } finally {
       await bac?.arreter();
-      await new Promise<void>((fin) => (amont ? amont.close(() => fin()) : fin()));
       await new Promise<void>((fin) => (navigateur ? navigateur.close(() => fin()) : fin()));
       browserOverrides.service = null;
       vi.unstubAllEnvs();
@@ -175,16 +164,6 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
     expect(await p.text()).toContain(`src="/api/sandbox/pv/${tok}/~r/d/logo.png"`);
     const faux = await fetch(`${core}/api/sandbox/pv/7-1-${"0".repeat(32)}/data.json`);
     expect([faux.status, await faux.json()]).toEqual([403, { detail: "Preview expired: reload it" }]);
-  }, 30_000);
-
-  it("pvs et preview : relayés jusqu'au serveur du conteneur, en-têtes réseau retirés ; preview sans session : 401", async () => {
-    const tok = await jeton();
-    const s = await fetch(`${core}/api/sandbox/pvs/${tok}/${portAmont}/page?x=1`);
-    expect([s.status, await s.text(), s.headers.get("set-cookie")]).toEqual([200, "amont /page?x=1", null]);
-    expect(s.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-forms");
-    const p = await fetch(`${core}/api/sandbox/preview/${portAmont}/direct`, { headers: { cookie } });
-    expect([p.status, await p.text()]).toEqual([200, "amont /direct"]);
-    expect((await fetch(`${core}/api/sandbox/preview/${portAmont}/direct`)).status).toBe(401);
   }, 30_000);
 
   it("capture Playwright et trame du bureau : servies par l'hôte TS au propriétaire ; sans session : 401", async () => {

@@ -137,7 +137,14 @@ describe("HTTPS switch off: a session cookie that is SameSite=None goes back to 
       other: { a: [1, "2"] },
       security: {
         foo: 1,
-        https: { rag_port: 9, extra: "k", enabled: true, main_port: 443, admin_port: 8443 },
+        https: {
+          rag_port: 9,
+          extra: "k",
+          enabled: true,
+          main_port: 443,
+          admin_port: 8443,
+          preview_port: 8444,
+        },
         session: { cookie_name: "c", unknown: [], https_only: true },
       },
     });

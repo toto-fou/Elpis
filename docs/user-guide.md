@@ -44,7 +44,7 @@ To open the help, click your name at the bottom of the sidebar, then **Help**. Y
 
 1. Enter your **Username** and your **Password**.
 2. Click **Sign in**, or press `Enter`.
-3. The home screen appears: "Hello", followed by your name, above the composer.
+3. The home screen appears: a question, above the composer.
 
 Good to know:
 
@@ -101,7 +101,7 @@ The application fits on a single screen: a sidebar on the left to navigate, the 
 3. At the bottom, write in the composer and press `Enter`.
 4. To open a work tool (**MCP**, **Sandbox**, **Routines**, **Projects**, **More**), click its name in the sidebar.
 
-On a new chat, the composer is in the middle of the page, under "Hello" and your name. It moves down to the bottom of the screen with your first message.
+On a new chat, the composer is in the middle of the page, under a question that changes from day to day. It moves down to the bottom of the screen with your first message.
 
 ### The sidebar
 

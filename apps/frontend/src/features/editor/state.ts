@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/state.ts — editor component state: UI refs, Monaco editors (non-reactive), per-path tables (disk content, view states, streams in progress). */
 import type { SessionManager } from "../auth/session";
+import { readLocal } from "../../platform/browser-storage";
 import type { HttpClient } from "../../platform/http/client";
-import { log } from "../../platform/log";
 import { computed, markRaw, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
 import type * as M from "monaco-editor";
@@ -113,12 +113,7 @@ export function setIn<T>(r: Ref<Record<string, T>>, path: string, value: T | nul
 
 export function createEditorState() {
   const activeTabPath = ref<string | null>(null);
-  const showHiddenFiles = ref(false);
-  try {
-    showHiddenFiles.value = localStorage.getItem("elpis.showHiddenFiles") === "1";
-  } catch (err) {
-    log.debug("[editor] hidden files preference unreadable:", err);
-  }
+  const showHiddenFiles = ref(readLocal("elpis.showHiddenFiles") === "1");
   return {
     showEditor: ref(false),
     showExplorer: ref(true),

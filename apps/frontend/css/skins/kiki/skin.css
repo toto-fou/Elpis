@@ -299,7 +299,7 @@ body.elpis-skin-kiki .elpis-rail-tool:not(.elpis-rail-admin):hover { color: var(
 /*  The trio is the SUBJECT of this welcome screen (source.json: `grandir` 1.3):
  *  the scene needs more height than the 208 px of the usual block. The welcome
  *  block is 44dvh - 4rem high, its content at the bottom: 28dvh leave room for
- *  the greeting and its subtitle. */
+ *  the question. */
 body.elpis-skin-kiki .accueil--bloc { height: clamp(140px, 25dvh, 270px); }
 
 /*  On the composer, the trio at 96 px instead of 48 (an inline size, hence the

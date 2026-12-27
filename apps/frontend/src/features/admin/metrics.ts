@@ -4,6 +4,7 @@ import type { Chart as ChartJs, ChartOptions } from "chart.js";
 import { shallowRef } from "vue";
 import type { Ref } from "vue";
 
+import { readLocal, writeLocal } from "../../platform/browser-storage";
 import { formatNumber } from "../../platform/format";
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
@@ -23,7 +24,7 @@ declare global {
   }
 }
 
-interface WidgetMetrique {
+interface MetricWidget {
   id: string;
   title: string;
   type: string;
@@ -51,7 +52,7 @@ interface WidgetData {
 }
 
 interface DashboardData {
-  layout: WidgetMetrique[];
+  layout: MetricWidget[];
   data: Record<string, WidgetData>;
   [key: string]: unknown;
 }
@@ -89,40 +90,24 @@ const PURGE_LABELS: Readonly<Record<string, TextKey>> = Object.freeze({
   editor_routine_runs: "admin:metrics.purge.editor_routine_runs",
 });
 
-function readStorage(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch (err) {
-    log.debug("[admin-metriques] storage unreadable", err);
-    return null;
-  }
-}
-function writeStorage(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch (err) {
-    log.debug("[admin-metriques] storage not written", err);
-  }
-}
-
 function readWidgetPrefs(): Record<string, boolean> {
   let prefs: Record<string, boolean>;
   try {
-    const brut = asObject(JSON.parse(readStorage(WIDGET_PREFS_KEY) || "{}"));
-    prefs = Object.fromEntries(Object.entries(brut).map(([k, v]) => [k, !!v]));
+    const raw = asObject(JSON.parse(readLocal(WIDGET_PREFS_KEY) || "{}"));
+    prefs = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, !!v]));
   } catch {
     prefs = {};
   }
   try {
     // The old list of hidden widgets becomes as many explicit "no", migrated only once.
-    const previous: unknown = JSON.parse(readStorage(MASKS_KEY) || "null");
+    const previous: unknown = JSON.parse(readLocal(MASKS_KEY) || "null");
     if (Array.isArray(previous)) {
       for (const id of previous) if (typeof id === "string" && prefs[id] === undefined) prefs[id] = false;
-      writeStorage(WIDGET_PREFS_KEY, JSON.stringify(prefs));
-      localStorage.removeItem(MASKS_KEY);
+      writeLocal(WIDGET_PREFS_KEY, JSON.stringify(prefs));
+      writeLocal(MASKS_KEY, null);
     }
   } catch (err) {
-    log.warn("[admin-metriques] widget prefs migration failed", err);
+    log.warn("[admin-metrics] widget prefs migration failed", err);
   }
   return prefs;
 }
@@ -188,7 +173,7 @@ function shortLabels(labels: readonly string[], granularity: string | undefined)
 }
 
 /** Chart.js options of a dashboard chart (type, scales, legend, time zone): Metrics page. */
-function chartOptions(widget: Pick<WidgetMetrique, "id" | "type">, data: GraphData): ChartOptions {
+function chartOptions(widget: Pick<MetricWidget, "id" | "type">, data: GraphData): ChartOptions {
   const meta = data.meta ?? {};
   const options: Record<string, unknown> = {
     responsive: true,
@@ -268,7 +253,7 @@ function chartOptions(widget: Pick<WidgetMetrique, "id" | "type">, data: GraphDa
 /** Chart.js chart of a widget on `canvas`, with the Metrics page options; `null` until Chart.js is loaded (`ensureVendor("chart")`). */
 function newGraph(
   canvas: HTMLCanvasElement,
-  widget: Pick<WidgetMetrique, "id" | "type">,
+  widget: Pick<MetricWidget, "id" | "type">,
   data: GraphData,
 ): ChartJs | null {
   const Builder = window.Chart;
@@ -302,11 +287,11 @@ export function createMetrics(b: BaseAdmin) {
   const lastUpdate: Ref<number | null> = ref(null);
   const updateFailure = ref(false);
   const scopeLoading = ref(false);
-  const refreshAuto = ref(readStorage(AUTO_KEY) !== "0");
+  const refreshAuto = ref(readLocal(AUTO_KEY) !== "0");
 
   // ── Cadences ─────────────────────────────────────────────────────────────
   const storedCount = (key: string, valid: readonly number[], fallback: number): number => {
-    const v = parseInt(readStorage(key) ?? "", 10);
+    const v = parseInt(readLocal(key) ?? "", 10);
     return valid.includes(v) ? v : fallback;
   };
   const dashboardPollMs = ref(storedCount(POLLING_KEY, POLLING_STEP, 15000));
@@ -321,7 +306,7 @@ export function createMetrics(b: BaseAdmin) {
   function setPollInterval(ms: number): void {
     if (!POLLING_STEP.includes(ms)) return;
     dashboardPollMs.value = ms;
-    writeStorage(POLLING_KEY, String(ms));
+    writeLocal(POLLING_KEY, String(ms));
     if (pollingTimer) {
       clearInterval(pollingTimer);
       pollingTimer = null;
@@ -331,7 +316,7 @@ export function createMetrics(b: BaseAdmin) {
   function setLiveInterval(ms: number): void {
     if (!LIVE_STEP.includes(ms)) return;
     livePollMs.value = ms;
-    writeStorage(LIVE_POLLING_KEY, String(ms));
+    writeLocal(LIVE_POLLING_KEY, String(ms));
     if (liveTimer) {
       stopLivePolling();
       startLivePolling();
@@ -360,10 +345,10 @@ export function createMetrics(b: BaseAdmin) {
   };
 
   // ── Automatic opening of the console after sign-in ──────────────────
-  const adminAutoOpen = ref(!(readStorage(AUTO_OPEN_KEY) === "0" || readStorage(AUTO_OPEN_KEY) === "false"));
+  const adminAutoOpen = ref(!(readLocal(AUTO_OPEN_KEY) === "0" || readLocal(AUTO_OPEN_KEY) === "false"));
   function toggleAdminAutoOpen(): void {
     adminAutoOpen.value = !adminAutoOpen.value;
-    writeStorage(AUTO_OPEN_KEY, adminAutoOpen.value ? "1" : "0");
+    writeLocal(AUTO_OPEN_KEY, adminAutoOpen.value ? "1" : "0");
     showToast(adminAutoOpen.value ? t("admin:metrics.auto_open_console") : t("admin:metrics.auto_open_chat"));
   }
 
@@ -393,18 +378,14 @@ export function createMetrics(b: BaseAdmin) {
     if (next === defaultWidget(id)) delete widgetPrefs.value[id];
     else widgetPrefs.value[id] = next;
     widgetPrefs.value = { ...widgetPrefs.value };
-    writeStorage(WIDGET_PREFS_KEY, JSON.stringify(widgetPrefs.value));
+    writeLocal(WIDGET_PREFS_KEY, JSON.stringify(widgetPrefs.value));
     if (wasVisible) destroy(id);
     else void loadWidgets([id]);
   }
   function resetWidgetPrefs(): void {
     const before = new Set(dashboardData.value.layout.filter((w) => isWidgetVisible(w.id)).map((w) => w.id));
     widgetPrefs.value = {};
-    try {
-      localStorage.removeItem(WIDGET_PREFS_KEY);
-    } catch (err) {
-      log.debug("[admin-metriques] prefs not cleared", err);
-    }
+    writeLocal(WIDGET_PREFS_KEY, null);
     destroyAllCharts();
     const missing = dashboardData.value.layout
       .map((w) => w.id)
@@ -414,11 +395,11 @@ export function createMetrics(b: BaseAdmin) {
     showToast(t("admin:metrics.toast.default_restored"));
   }
 
-  const kpisInCategory = (catId: string): WidgetMetrique[] =>
+  const kpisInCategory = (catId: string): MetricWidget[] =>
     dashboardData.value.layout.filter(
       (w) => w.type === "value" && isWidgetVisible(w.id) && (w.category || "general") === catId,
     );
-  const chartsInCategory = (catId: string): WidgetMetrique[] =>
+  const chartsInCategory = (catId: string): MetricWidget[] =>
     dashboardData.value.layout.filter(
       (w) => w.type !== "value" && isWidgetVisible(w.id) && (w.category || "general") === catId,
     );
@@ -432,11 +413,7 @@ export function createMetrics(b: BaseAdmin) {
       (g) => g.items.length,
     ),
   );
-  try {
-    localStorage.removeItem("elpis_metrics_subtab");
-  } catch (err) {
-    log.debug("[admin-metriques] subtab key not cleared", err);
-  }
+  writeLocal("elpis_metrics_subtab", null);
 
   /** State of an indicator: the server sets `state` only on an abnormal value. */
   function kpiState(id: string): "" | "warn" | "danger" {
@@ -444,7 +421,7 @@ export function createMetrics(b: BaseAdmin) {
     return s === "danger" || s === "warn" ? s : "";
   }
 
-  const chartSummary = (widget: WidgetMetrique): string =>
+  const chartSummary = (widget: MetricWidget): string =>
     chartDescription(widget.title, dashboardData.value.data[widget.id]);
 
   const allWidgetsList = (): {
@@ -515,7 +492,7 @@ export function createMetrics(b: BaseAdmin) {
     await loadAdminStats();
     return true;
   }
-  async function resetWidget(widget: WidgetMetrique | null | undefined): Promise<void> {
+  async function resetWidget(widget: MetricWidget | null | undefined): Promise<void> {
     const spec = widget?.purge;
     if (!widget || !spec || !spec.target) return;
     await purge(
@@ -554,7 +531,7 @@ export function createMetrics(b: BaseAdmin) {
   function reportCharts(err: unknown): void {
     if (reportedCharts) return;
     reportedCharts = true;
-    log.warn("[admin-metriques] chart library failed to load", err);
+    log.warn("[admin-metrics] chart library failed to load", err);
     showToast(t("admin:metrics.charts_unavailable"), "error");
   }
 
@@ -583,7 +560,7 @@ export function createMetrics(b: BaseAdmin) {
         if (maSequence !== sequenceStats) return;
         if (res.type !== "ok") return failure(res);
         const json = res.value;
-        dashboardData.value = { layout: asObjectArray(json["layout"]) as WidgetMetrique[], data: {} };
+        dashboardData.value = { layout: asObjectArray(json["layout"]) as MetricWidget[], data: {} };
         mergeData(json);
       }
       const first = lastUpdate.value === null;
@@ -621,7 +598,7 @@ export function createMetrics(b: BaseAdmin) {
   /** Automatic refresh paused or resumed (remembered); the Refresh button always stays available. */
   function toggleRefreshAuto(): void {
     refreshAuto.value = !refreshAuto.value;
-    writeStorage(AUTO_KEY, refreshAuto.value ? "1" : "0");
+    writeLocal(AUTO_KEY, refreshAuto.value ? "1" : "0");
     if (!wantedPolling) return;
     if (refreshAuto.value) {
       startDashboardPolling();
@@ -750,7 +727,7 @@ export function createMetrics(b: BaseAdmin) {
     try {
       instances[id]?.destroy();
     } catch (err) {
-      log.debug("[admin-metriques] chart already destroyed", err);
+      log.debug("[admin-metrics] chart already destroyed", err);
     }
     delete instances[id];
   }

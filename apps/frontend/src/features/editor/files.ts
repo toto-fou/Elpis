@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/files.ts — sandbox file operations for the editor explorer: tree, quota, CRUD, search, replace, import, snapshots. */
+import { writeLocal } from "../../platform/browser-storage";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
@@ -325,11 +326,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
   function toggleHiddenFiles(): void {
     if (!showHiddenFiles) return;
     showHiddenFiles.value = !showHiddenFiles.value;
-    try {
-      localStorage.setItem("elpis.showHiddenFiles", showHiddenFiles.value ? "1" : "0");
-    } catch (err) {
-      log.debug("[editor] hidden files preference not stored:", err);
-    }
+    writeLocal("elpis.showHiddenFiles", showHiddenFiles.value ? "1" : "0");
     folders.clear();
     void loadSandboxFiles();
   }

@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 import { brancherJournal } from "@elpis/common";
 import { ErreurOperation } from "@elpis/db";
 
-import { guardRevalidation, isTransient, MAX_CONSECUTIVE_FAILURES } from "../../src/events/revalidation-guard";
+import {
+  guardRevalidation,
+  isTransient,
+  MAX_CONSECUTIVE_FAILURES,
+} from "../../src/events/revalidation-guard";
 
 const error = vi.fn();
 brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error }));

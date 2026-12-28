@@ -50,9 +50,9 @@ import {
 import { ResumeState } from "./reprise";
 import { RunContext, RunRecord } from "./run";
 import type { PreparedCall } from "./prepared-call";
-import type { LoopDeps, RunUsageAcc } from "./run";
-import { finishOk, finishOnError, finishOnLimit } from "./sortie";
-import type { SortieRun } from "./sortie";
+import type { LoopDeps } from "./run";
+import { finishOk, finishOnError, finishOnLimit, usageCumule } from "./sortie";
+import type { SortieRun, StopCause } from "./sortie";
 import { callLlm, garderGenerationCoupee, LLMTurnState } from "./tour-llm";
 import { travailCanonique } from "./travail";
 import type { UsageRun } from "./usage-requete";
@@ -201,43 +201,36 @@ export function derniereDemandeUtilisateur(messages: readonly unknown[]): string
 }
 
 /** Usage d'un run mort annulé ou sur une exception, s'il a consommé quelque chose et n'est pas déjà enregistré. */
-function usageRunInterrompu(acc: RunUsageAcc, t0: number, status: string, errorKind = ""): void {
-  if (!Object.keys(acc).length || acc.recorded) return;
-  const input = (acc.in ?? 0) + (acc.inflight_in ?? 0);
-  const output = acc.out ?? 0;
-  if (input <= 0 && output <= 0) return;
+function usageRunInterrompu(rec: RunRecord, t0: number, status: string, errorKind = ""): void {
+  const input = rec.cumulIn + rec.inflightIn;
+  if (rec.usageRecorded || (input <= 0 && rec.cumulOut <= 0)) return;
   recordTurnUsage({
-    model: acc.model || config.LLAMA_MODEL,
+    model: rec.lastModel || config.LLAMA_MODEL,
     path: "tools",
     inputTokens: input,
-    outputTokens: output,
+    outputTokens: rec.cumulOut,
     submittedTokens: input,
     thinkingTokens: 0,
-    usage: {
-      cache_read_input_tokens: acc.cache_read ?? 0,
-      cache_creation_input_tokens: acc.cache_creation ?? 0,
-      tool_input_tokens: acc.tool_in ?? 0,
-    },
-    cacheReportedCalls: acc.cache_reported ?? 0,
-    cacheHitCalls: acc.cache_hits ?? 0,
+    usage: usageCumule(rec),
+    cacheReportedCalls: rec.cumulCacheReported,
+    cacheHitCalls: rec.cumulCacheHits,
     durationMs: Math.trunc((Date.now() / 1000 - t0) * 1000),
-    iterations: acc.iterations ?? 0,
+    iterations: rec.lastIter,
     status,
     errorKind,
   });
-  acc.recorded = true;
 }
 
 /** La boucle agentique : `[texte final, mutations de fichiers, métriques]` ; tracée parmi les runs du compte (attribution des fichiers des sous-agents), usage d'un run interrompu enregistré, capture libérée. */
 export async function runChatMultiMcp(o: OptionsRun): Promise<SortieRun> {
-  const acc: RunUsageAcc = {};
+  const rec = new RunRecord();
   const t0 = Date.now() / 1000;
   const finBoucle = o.subagent ? null : debutBoucle(o.username ?? "guest", o.chatId ?? null, !o.readOnly);
   try {
-    return await runImpl(o, acc);
+    return await runImpl(o, rec);
   } catch (e) {
-    if (estErreurAnnulation(e) || o.signal?.aborted) usageRunInterrompu(acc, t0, "cancelled");
-    else usageRunInterrompu(acc, t0, "error", e instanceof Error ? e.name : typeof e);
+    if (estErreurAnnulation(e) || o.signal?.aborted) usageRunInterrompu(rec, t0, "cancelled");
+    else usageRunInterrompu(rec, t0, "error", e instanceof Error ? e.name : typeof e);
     throw e;
   } finally {
     finBoucle?.();
@@ -247,7 +240,7 @@ export async function runChatMultiMcp(o: OptionsRun): Promise<SortieRun> {
   }
 }
 
-async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
+async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
   const onEvent = o.onEvent ?? null;
   const username = o.username ?? "guest";
   const model = o.model ?? null;
@@ -297,9 +290,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       await emit(onEvent, { type: "llm_user_suffix", text: suffixe });
     } else if (roleOf(queue) !== "assistant") workingMessages.push(ephemeral("user", suffixe));
   }
-  const rec = new RunRecord();
   rec.demande = demande;
-  rec.usageAcc = acc;
   rec.surUsage = o.surUsage ?? null;
   rec.travail = workingMessages;
 
@@ -334,7 +325,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     compactionMaxRounds: o.compactionMaxRounds ?? null,
     maxIter,
   });
-  let emptyChoicesStop = false;
+  let stop: StopCause | null = null;
   const murS = Number(config.LLAMA_TOOL_LOOP_MAX_S || 0);
   const debutBoucle = performance.now() / 1000;
   const echeanceMs = o.echeanceMs && o.echeanceMs > 0 ? o.echeanceMs : null;
@@ -345,16 +336,12 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     return relatif === null || (absolu !== null && absolu < relatif) ? absolu : relatif;
   };
   const cycle = new CycleGuard();
-  let cycleHardStopped = false;
   rec.runPruneKeys = new Set((o.pruneKeys ?? []).filter((k): k is string => typeof k === "string"));
   let malformedRetry = 0;
   let dernierJalon: string | null = null;
   const runLogTok = tokenHex(4);
   const trunc = new TruncationGuard();
-  let forcedStop = false;
   const resume = new ResumeState();
-  let wallclockStop = false;
-  let wrapUpStop = false;
   const conclure = o.canal?.conclure ?? null;
   /** Messages du parent posés en `user` (gardés dans l'historique de reprise) avant la prochaine requête au moteur. */
   const poserMessagesParent = (): void => {
@@ -399,7 +386,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     liveShell: o.liveShell ?? false,
     webCaptures: o.webCaptures ?? false,
     subagent: o.subagent ?? null,
-    conclure: o.canal?.conclure ?? null,
+    conclure,
     wrapupSuffix: o.wrapupSuffix ?? null,
     surTexteSynthese: o.surTexteSynthese ?? null,
     slotKey: o.slotKey ?? null,
@@ -431,20 +418,19 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
   o.exposerTravail?.(() => travailCanonique(ctx, rec, o.messages));
 
   /** Mur d'horloge atteint ou conclusion demandée par le parent : plus d'outil ni de génération, sortie par le tour de synthèse sans outils. */
-  const arretMur = async (): Promise<void> => {
-    forcedStop = true;
-    wrapUpStop = conclure?.aborted === true;
-    wallclockStop = !wrapUpStop;
+  const arretMur = async (): Promise<StopCause> => {
+    const wrapUp = conclure?.aborted === true;
     await emit(onEvent, {
       type: "notice",
       level: "warn",
-      message: t(wrapUpStop ? "server:turn.wrap_up_asked" : "server:turn.time_budget"),
+      message: t(wrapUp ? "server:turn.wrap_up_asked" : "server:turn.time_budget"),
     });
     log.warn(
-      wrapUpStop
+      wrapUp
         ? "[run_chat_multi_mcp] conclusion requested by the parent → summary"
         : `[run_chat_multi_mcp] wall-clock budget reached (wall ${murS}s, deadline ${echeanceMs ?? "none"}) → summary`,
     );
+    return wrapUp ? "wrap_up" : "wallclock";
   };
 
   /** Compte suspendu (état relu en base) : arrêt propre comme une annulation ; une lecture en échec compte comme suspendu (fail closed) et est journalisée en erreur. */
@@ -455,7 +441,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     throw new CancelledError("account suspended");
   };
 
-  while (effectiveIter < budget && hardIter < capDur && !forcedStop) {
+  while (effectiveIter < budget && hardIter < capDur && stop === null) {
     await rec.guardCancel(onEvent, Promise.resolve(), signal);
     if (ctx.cancelled()) {
       log.info("[run_chat_multi_mcp] Cancellation requested by the user → stop");
@@ -465,7 +451,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     await arretSiSuspendu();
     poserMessagesParent();
     if (conclure?.aborted || ((murRestantS() ?? 1) < 0 && (effectiveIter > 0 || hardIter > 0))) {
-      await arretMur();
+      stop = await arretMur();
       continue;
     }
     const iteration = hardIter;
@@ -482,14 +468,13 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       iteration,
       effectiveIter,
       murRestantS,
-      conclure,
     });
     workingMessages = turn.messages;
     rec.travail = workingMessages;
     if (turn.outcome === "echeance") {
       await garderGenerationCoupee(ctx, rec, workingMessages, turn);
       hardIter += 1;
-      await arretMur();
+      stop = await arretMur();
       continue;
     }
     if (turn.outcome === "retry") continue;
@@ -498,7 +483,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       continue;
     }
     if (turn.outcome === "stop_empty") {
-      emptyChoicesStop = true;
+      stop = "empty_choices";
       break;
     }
     if (turn.outcome === "fatal")
@@ -516,8 +501,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     let iterClean = turn.iterClean;
     if (finish === "length" && toolCalls.length) {
       await live.flush();
-      if (await trunc.cut(NATIF.name, ctx, rec, workingMessages, { usage, iterClean, iteration }))
-        forcedStop = true;
+      stop = await trunc.cut(NATIF.name, ctx, rec, workingMessages, { usage, iterClean, iteration });
       hardIter += 1;
       continue;
     }
@@ -540,15 +524,12 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       const legacy = reply.calls;
       if (finish === "length" && (legacy || reply.appelOuvert)) {
         await live.flush();
-        if (
-          await trunc.cut(TEXTE.name, ctx, rec, workingMessages, {
-            usage,
-            iterClean,
-            iteration,
-            citationPossible: reply.appelOuvert,
-          })
-        )
-          forcedStop = true;
+        stop = await trunc.cut(TEXTE.name, ctx, rec, workingMessages, {
+          usage,
+          iterClean,
+          iteration,
+          citationPossible: reply.appelOuvert,
+        });
         hardIter += 1;
         continue;
       }
@@ -609,10 +590,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       iteration,
       cycle,
     });
-    if (issue.cycleHardStopped) {
-      cycleHardStopped = true;
-      forcedStop = true;
-    }
+    if (issue.cycleHardStopped) stop = "cycle";
     hardIter += 1;
     if (issue.hadSuccess) {
       effectiveIter += 1;
@@ -626,14 +604,5 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     injecterPointEtape(channel === NATIF);
   }
   poserMessagesParent();
-  return finishOnLimit(ctx, rec, resume, deps, workingMessages, {
-    effectiveIter,
-    hardIter,
-    wallclockStop,
-    wrapUpStop,
-    ctxSaturatedStop: trunc.stop === "ctx_saturated",
-    genCapStop: trunc.stop === "gen_cap",
-    cycleHardStopped,
-    emptyChoicesStop,
-  });
+  return finishOnLimit(ctx, rec, resume, deps, workingMessages, { effectiveIter, hardIter, stop });
 }

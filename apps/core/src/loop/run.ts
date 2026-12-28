@@ -245,24 +245,8 @@ export const SENTINELLE = JSON.stringify({
     "interrupted before completion: execution NOT confirmed (the tool may have partly acted); check the state before running it again",
 });
 
-/** Usage of a run as it builds up, read when the run dies before it could be recorded. */
-export interface RunUsageAcc {
-  in?: number;
-  out?: number;
-  cache_read?: number;
-  cache_creation?: number;
-  tool_in?: number;
-  cache_reported?: number;
-  cache_hits?: number;
-  iterations?: number;
-  model?: string | null;
-  inflight_in?: number;
-  recorded?: boolean;
-}
-
 /** Trace d'un run, complétée par chaque phase de la boucle. */
 export class RunRecord {
-  usageAcc: RunUsageAcc | null = null;
   events: Dict[] = [];
   runToolHistory: Dict[] = [];
   /** Liste de travail courante de la boucle (tête assemblée comprise), posée à chaque remplacement : compaction, aplatissement. */
@@ -285,6 +269,11 @@ export class RunRecord {
   cumulCacheHits = 0;
   toolDefsTokens: number | null = null;
   cumulReasoning: number | null = null;
+  /** Input of the request in flight, then model and iterations as of the last answered one: a run that dies is recorded with them. */
+  inflightIn = 0;
+  lastModel: string | null = null;
+  lastIter = 0;
+  usageRecorded = false;
   /** Requêtes coupées (échéance, délai, annulation) : usage rapporté par le moteur, hors des cumuls des requêtes abouties. */
   coupees: UsageRequete = { entree: 0, sortie: 0, cache: 0 };
   /** Reçoit l'usage cumulé après chaque requête (`OptionsRun.surUsage`). */
@@ -334,21 +323,10 @@ export class RunRecord {
     if (usage.cacheRead > 0) this.cumulCacheHits += 1;
   }
 
-  usageNote(o: { effectiveIter: number; model: string | null | undefined; recorded?: boolean }): void {
-    if (this.usageAcc === null) return;
-    Object.assign(this.usageAcc, {
-      in: this.cumulIn,
-      out: this.cumulOut,
-      cache_read: this.cumulCacheRead,
-      cache_creation: this.cumulCacheCreation,
-      tool_in: this.cumulToolIn,
-      cache_reported: this.cumulCacheReported,
-      cache_hits: this.cumulCacheHits,
-      iterations: o.effectiveIter,
-      model: o.model,
-      inflight_in: 0,
-    });
-    if (o.recorded) this.usageAcc.recorded = true;
+  usageNote(o: { effectiveIter: number; model: string | null }): void {
+    this.lastIter = o.effectiveIter;
+    this.lastModel = o.model;
+    this.inflightIn = 0;
     this.publierUsage();
   }
 

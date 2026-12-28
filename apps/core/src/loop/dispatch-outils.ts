@@ -620,21 +620,20 @@ async function handleTruncatedToolCall(
 export class TruncationGuard {
   streak = 0;
   ctxFull = false;
-  stop: "ctx_saturated" | "gen_cap" | null = null;
 
   reset(): void {
     this.streak = 0;
     this.ctxFull = false;
   }
 
-  /** Appel coupé, traité sans exécution ; vrai à la troisième coupe d'affilée (cause dans `stop`). */
+  /** A call cut off, handled without running it; the third in a row gives the cause that stops the run. */
   async cut(
     channel: string,
     ctx: RunContext,
     rec: RunRecord,
     workingMessages: Dict[],
     o: { usage: ReportedUsage; iterClean: string; iteration: number; citationPossible?: boolean },
-  ): Promise<boolean> {
+  ): Promise<"ctx_saturated" | "gen_cap" | null> {
     const plein = lengthCutIsCtxFull(o.usage, rec.ctxSize);
     await handleTruncatedToolCall(ctx, workingMessages, o.iterClean, o.iteration, {
       channel,
@@ -644,31 +643,17 @@ export class TruncationGuard {
     });
     this.streak += 1;
     if (plein === true) this.ctxFull = true;
-    if (this.streak < TRUNC_STREAK_MAX) return false;
-    if (this.ctxFull) {
-      this.stop = "ctx_saturated";
-      await emit(ctx.c.onEvent, {
-        type: "notice",
-        level: "warn",
-        message: t("server:turn.context_full"),
-      });
-      log.warn(
-        `[run_chat_multi_mcp] ${this.streak} tool calls cut off in a row (finish=length, ${channel}) → ` +
-          "context full, exit through the tool-limit path",
-      );
-      return true;
-    }
-    this.stop = "gen_cap";
+    if (this.streak < TRUNC_STREAK_MAX) return null;
     await emit(ctx.c.onEvent, {
       type: "notice",
       level: "warn",
-      message: t("server:turn.generation_cap"),
+      message: t(this.ctxFull ? "server:turn.context_full" : "server:turn.generation_cap"),
     });
     log.warn(
-      `[run_chat_multi_mcp] ${this.streak} tool calls cut off in a row (finish=length, ${channel}) by ` +
-        "the generation cap — window NOT full, exit through the tool-limit path",
+      `[run_chat_multi_mcp] ${this.streak} tool calls cut off in a row (finish=length, ${channel}) ` +
+        `${this.ctxFull ? "→ context full" : "by the generation cap — window NOT full"}, exit through the tool-limit path`,
     );
-    return true;
+    return this.ctxFull ? "ctx_saturated" : "gen_cap";
   }
 }
 

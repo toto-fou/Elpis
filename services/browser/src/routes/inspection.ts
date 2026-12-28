@@ -7,8 +7,8 @@ import { VISION_WIDTH, writeScreenshot, visionRequested } from "../captures.ts";
 import type { ServiceContext } from "../context.ts";
 import { documentWithoutFragment } from "../events.ts";
 import { getAllFrames } from "../locator.ts";
-import { uniqueSelector, sourceOf } from "../page_util.ts";
-import type { Box } from "../page_util.ts";
+import { collectCandidates, interactiveQuery, uniqueSelector, sourceOf } from "../page_util.ts";
+import type { Box, PageField } from "../page_util.ts";
 import { GESTURE_BUDGET_MS, changedSince, interceptors } from "../request.ts";
 import { compactConsole } from "../result_util.ts";
 
@@ -29,13 +29,10 @@ interface CollectArgs {
   viewportOnly: boolean;
   maxItems: number;
   pierceShadow: boolean;
+  query: string;
+  srcCandidates: string;
   srcUnique: string;
 }
-
-/** Element read in the page: the form control fields are undefined on the other elements. */
-type Field = Element &
-  Partial<Pick<HTMLInputElement, "type" | "value" | "disabled" | "checked" | "required">> &
-  Partial<Pick<HTMLSelectElement, "options" | "multiple">> & { onclick?: unknown };
 
 /** Element listed by inspect; `frame` and `frame_hint` are added by the service for the elements of an iframe. */
 interface ItemInspect {
@@ -92,8 +89,17 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
       const includeFrames = req.query.include_frames === "true";
       const pierceShadow = req.query.pierce_shadow !== "false"; // default true
 
-      const collectFn = ({ level, viewportOnly, maxItems, pierceShadow, srcUnique }: CollectArgs) => {
+      const collectFn = ({
+        level,
+        viewportOnly,
+        maxItems,
+        pierceShadow,
+        query,
+        srcCandidates,
+        srcUnique,
+      }: CollectArgs) => {
         const unique: typeof uniqueSelector = new Function(`return (${srcUnique})`)();
+        const collect: typeof collectCandidates = new Function(`return (${srcCandidates})`)();
         function toHex(rgb: string) {
           const m = rgb?.match(/[\d.]+/g);
           if (!m || m.length < 3) return null;
@@ -287,7 +293,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
         }
         // A name of more than 80 characters is cut with "…" (never emptied): name=<start>… stays a target (prefix).
         const boundName = (t: string) => (t.length > 80 ? `${t.slice(0, 79)}…` : t);
-        function axName(el: Field) {
+        function axName(el: PageField) {
           // Accessible name, by priority: aria-label, aria-labelledby, associated <label>, text of the control, placeholder/title/alt.
           try {
             const al = el.getAttribute("aria-label");
@@ -335,104 +341,28 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           }
         }
 
-        // Two passes: the semantic query first, then a heuristic one (`cursor:pointer`, `onclick` set in JS, widget class of a known framework) marked `detected_by:"heuristic"`, since the apps that use addEventListener declare nothing in the HTML.
-        const interactiveQuery = [
-          "a[href]",
-          "a[onclick]",
-          "button",
-          'input:not([type="hidden"])',
-          "select",
-          "textarea",
-          '[role="button"]',
-          '[role="link"]',
-          '[role="checkbox"]',
-          '[role="radio"]',
-          '[role="tab"]',
-          '[role="menuitem"]',
-          '[role="option"]',
-          '[role="combobox"]',
-          '[role="switch"]',
-          '[role="slider"]',
-          '[role="spinbutton"]',
-          '[role="treeitem"]',
-          '[role="gridcell"]',
-          '[role="listbox"]',
-          '[role="menuitemcheckbox"]',
-          "[onclick]",
-          '[tabindex]:not([tabindex="-1"])',
-          // Columns of a drag and drop.
-          '[draggable="true"]',
-        ].join(", ");
-
-        // Widget classes of the most common <div> frameworks.
-        const WIDGET_CLASS =
-          /(^|\s)(gwt-|x-btn|x-grid|x-tool|x-tab|v-button|v-select|dijit|z-button|ui-button|ui-menu-item|mdc-button|mat-button|ant-btn|el-button|btn|button|clickable|link|menu-item|list-item|option|tab)/i;
-
-        function heuristicallyInteractive(el: Field, cs: CSSStyleDeclaration) {
-          if (cs.cursor === "pointer") return "cursor";
-          if (typeof el.onclick === "function") return "onclick-prop";
-          const cls = typeof el.className === "string" ? el.className : "";
-          if (cls && WIDGET_CLASS.test(cls)) return "widget-class";
-          return null;
-        }
-
         const seen = new WeakSet<Element>();
         const interactives: ItemInspect[] = [];
-        const heuristicPool: { el: Field; why: string }[] = [];
         let idx = 0;
-        const _semantic = Array.from(document.querySelectorAll<Field>(interactiveQuery));
-        // Open shadow roots, which querySelectorAll never crosses; Playwright does, so their targets stay usable.
-        const _shadowHosts: Element[] = [];
-        const _inShadow = new WeakMap<Element, string>(); // el → selector of the host
         const _shadowContent: { hostSel: string; text: string; interCount: number }[] = []; // one per host
-        if (pierceShadow) {
-          const shadowText = (sr: ShadowRoot) => {
-            let t = "";
-            try {
-              const it = document.createTreeWalker(sr, NodeFilter.SHOW_TEXT, {
-                acceptNode: (n) => {
-                  const p = n.parentElement;
-                  return p && /^(STYLE|SCRIPT|TEMPLATE|NOSCRIPT)$/.test(p.tagName)
-                    ? NodeFilter.FILTER_REJECT
-                    : NodeFilter.FILTER_ACCEPT;
-                },
-              });
-              let n: Node | null;
-              while ((n = it.nextNode())) t += n.textContent + " ";
-            } catch (e) {
-              if (!(e instanceof DOMException)) throw e;
-            }
-            return t.replace(/\s+/g, " ").trim();
-          };
-          const walkShadow = (root: Document | ShadowRoot, depth: number) => {
-            if (depth > 4) return;
-            for (const host of root.querySelectorAll("*")) {
-              const sr = host.shadowRoot;
-              if (!sr) continue;
-              _shadowHosts.push(host);
-              const hostSel = selUnique(host);
-              const inter = sr.querySelectorAll<Field>(interactiveQuery);
-              for (const el of inter) {
-                if (!_inShadow.has(el)) {
-                  _inShadow.set(el, hostSel);
-                  _semantic.push(el);
-                }
-              }
-              _shadowContent.push({
-                hostSel,
-                text: shadowText(sr).slice(0, 160),
-                interCount: inter.length,
-              });
-              walkShadow(sr, depth + 1);
-            }
-          };
+        const shadowText = (sr: ShadowRoot) => {
+          let t = "";
           try {
-            walkShadow(document, 0);
+            const it = document.createTreeWalker(sr, NodeFilter.SHOW_TEXT, {
+              acceptNode: (n) => {
+                const p = n.parentElement;
+                return p && /^(STYLE|SCRIPT|TEMPLATE|NOSCRIPT)$/.test(p.tagName)
+                  ? NodeFilter.FILTER_REJECT
+                  : NodeFilter.FILTER_ACCEPT;
+              },
+            });
+            let n: Node | null;
+            while ((n = it.nextNode())) t += n.textContent + " ";
           } catch (e) {
-            if (!(e instanceof DOMException || e instanceof RangeError)) throw e;
+            if (!(e instanceof DOMException)) throw e;
           }
-        }
-        const _semanticSet = new WeakSet(_semantic);
+          return t.replace(/\s+/g, " ").trim();
+        };
         // Scrollable containers: an app may scroll INSIDE panels, never the page, and the model must see them to aim at one.
         const SCROLL_TAGS = new Set([
           "DIV",
@@ -468,43 +398,17 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           }
           noteScrollable(el, cs);
         }
-        // Only plausible containers are swept, and what already holds a semantic candidate is left out: a <div> around a <button> would be listed in its place.
-        for (const el of document.querySelectorAll<Field>(
-          "div, span, td, li, i, img, p, label, section, a",
-        )) {
-          let cs: CSSStyleDeclaration;
-          try {
-            cs = window.getComputedStyle(el);
-          } catch {
-            continue;
-          }
-          noteScrollable(el, cs);
-          if (_semanticSet.has(el)) continue;
-          const why = heuristicallyInteractive(el, cs);
-          if (!why) continue;
-          if (el.querySelector(interactiveQuery)) continue; // the real button is inside
-          heuristicPool.push({ el, why });
-        }
-        // The OUTERMOST node of each heuristic chain is kept: the container that carries the handler, not its cell.
-        const _hSet = new WeakSet<Element>(heuristicPool.map((h) => h.el));
-        const _why = new WeakMap<Element, string>(heuristicPool.map((h) => [h.el, h.why]));
-        const _heuristic = heuristicPool
-          .filter((h) => {
-            let p = h.el.parentElement,
-              hops = 0;
-            while (p && hops < 8) {
-              if (_hSet.has(p)) return false; // an ancestor already covers this node
-              p = p.parentElement;
-              hops++;
-            }
-            return true;
-          })
-          .map((h) => h.el);
-
-        const _allCandidates = _semantic.concat(_heuristic);
+        const { candidates, inShadow, shadowHosts, why } = collect(
+          query,
+          pierceShadow,
+          selUnique,
+          (hostSel, sr, interCount) =>
+            _shadowContent.push({ hostSel, text: shadowText(sr).slice(0, 160), interCount }),
+          noteScrollable,
+        );
         // What is LEFT OUT is counted: the model would otherwise conclude that it does not exist.
         const omitted = { offscreen: 0, hidden: 0, too_small: 0, over_max: 0 };
-        for (const el of _allCandidates) {
+        for (const el of candidates) {
           if (seen.has(el)) continue;
           seen.add(el);
           const rect = el.getBoundingClientRect();
@@ -562,12 +466,12 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             in_viewport: rect.top >= -50 && rect.top < window.innerHeight + 50,
           };
           // Found by heuristic, not by a declared role: it is said, so that the model aims by TEXT rather than by role=/name=.
-          if (_why.has(el)) {
-            item.detected_by = _why.get(el);
+          if (why.has(el)) {
+            item.detected_by = why.get(el);
           }
-          if (_inShadow.has(el)) {
+          if (inShadow.has(el)) {
             item.in_shadow = true;
-            item.shadow_host = _inShadow.get(el);
+            item.shadow_host = inShadow.get(el);
           }
           if (el.getAttribute("draggable") === "true") item.draggable = true;
 
@@ -649,7 +553,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           level === "lite"
             ? []
             : Array.from(document.querySelectorAll("form")).map((form, i) => {
-                const fields = Array.from(form.querySelectorAll<Field>("input, select, textarea")).map(
+                const fields = Array.from(form.querySelectorAll<PageField>("input, select, textarea")).map(
                   (f) => ({
                     tag: f.tagName.toLowerCase(),
                     name: f.getAttribute("name"),
@@ -785,7 +689,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           title: document.title,
           viewport: { w: window.innerWidth, h: window.innerHeight },
           scroll: { x: window.scrollX, y: window.scrollY, maxY },
-          candidates_total: _allCandidates.length,
+          candidates_total: candidates.length,
           omitted,
           scrollables,
           ...(scrollables.length
@@ -794,20 +698,22 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                   'scroll inside one with pw_act(action="scroll", target="css=<selector>", direction="down")',
               }
             : {}),
-          shadow_hosts: _shadowHosts.length,
+          shadow_hosts: shadowHosts,
           ...(shadow.length ? { shadow } : {}),
         };
       };
 
       type Collection = ReturnType<typeof collectFn> & { frames_read?: number; frames_total?: number };
-      const srcUnique = sourceOf(uniqueSelector);
-      const data: Collection = await page.evaluate(collectFn, {
+      const args: CollectArgs = {
         level,
         viewportOnly,
         maxItems,
         pierceShadow,
-        srcUnique,
-      });
+        query: interactiveQuery("slider", "spinbutton", "menuitemcheckbox"),
+        srcCandidates: sourceOf(collectCandidates),
+        srcUnique: sourceOf(uniqueSelector),
+      };
+      const data: Collection = await page.evaluate(collectFn, args);
 
       // Content of the iframes, on request (one evaluate each): only their interactive elements, each with its `frame`, since a CSS selector of the main frame does not reach them.
       if (includeFrames) {
@@ -819,13 +725,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           let sub: Collection | null;
           try {
             sub = await Promise.race([
-              f.evaluate(collectFn, {
-                level,
-                viewportOnly: false,
-                maxItems: budget,
-                pierceShadow,
-                srcUnique,
-              }),
+              f.evaluate(collectFn, { ...args, viewportOnly: false, maxItems: budget }),
               new Promise<null>((r) => setTimeout(() => r(null), 3000)),
             ]);
           } catch {

@@ -8,8 +8,8 @@ import { explicitScreenshotName, screenshotOnFailure } from "../captures.ts";
 import type { ServiceContext } from "../context.ts";
 import { locatorFromParams } from "../locator.ts";
 import { compilerMotif } from "../motif.ts";
-import { uniqueSelector, sourceOf } from "../page_util.ts";
-import type { Box } from "../page_util.ts";
+import { collectCandidates, interactiveQuery, uniqueSelector, sourceOf } from "../page_util.ts";
+import type { Box, PageField } from "../page_util.ts";
 import { SCREENSHOT_DIR } from "../settings.ts";
 import { changedSince, interceptors } from "../request.ts";
 import { echapperDsl, paramsOf } from "../result_util.ts";
@@ -48,11 +48,6 @@ interface QueryObserve {
   since_step?: string;
   pierce_shadow?: string;
 }
-
-/** Element read in the page: the form control fields are undefined on the other elements. */
-type Field = Element &
-  Partial<Pick<HTMLInputElement, "type" | "value">> &
-  Partial<Pick<HTMLSelectElement, "options">> & { onclick?: unknown };
 
 /** Element listed by /observe. */
 interface ItemObserve {
@@ -180,9 +175,11 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
               case "value-equals": {
                 // Value and nature of the field read together: the mask does not depend on a second reading.
                 const lu = await loc
-                  .evaluate((el: Field) => ({ v: el.value ?? "", pw: el.type === "password" }), undefined, {
-                    timeout: POLL,
-                  })
+                  .evaluate(
+                    (el: PageField) => ({ v: el.value ?? "", pw: el.type === "password" }),
+                    undefined,
+                    { timeout: POLL },
+                  )
                   .catch(() => ({ v: "", pw: false }));
                 secretField = lu.pw;
                 actual = lu.v;
@@ -204,7 +201,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 // Value attribute of a password field (copied by React): masked, and masked too when the check fails.
                 if (String(attrName).toLowerCase() === "value" && got !== null) {
                   secretField = await loc
-                    .evaluate((el: Field) => el.type === "password", undefined, { timeout: POLL })
+                    .evaluate((el: PageField) => el.type === "password", undefined, { timeout: POLL })
                     .catch(tolerated("observation.evaluate", true));
                 }
                 actual = got;
@@ -280,8 +277,9 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
       const wantAnnotation = mode === "som";
 
       const data = await page.evaluate(
-        ({ viewportOnly, maxItems, wantAnnotation, pierceShadow, srcUnique }) => {
+        ({ viewportOnly, maxItems, wantAnnotation, pierceShadow, query, srcCandidates, srcUnique }) => {
           const unique: typeof uniqueSelector = new Function(`return (${srcUnique})`)();
+          const collect: typeof collectCandidates = new Function(`return (${srcCandidates})`)();
           // Mirror buildBestSelector from smart_inspect (kept inline for self-containment).
           function buildSel(el: Element) {
             const tag = el.tagName.toLowerCase();
@@ -303,104 +301,12 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
             }
             return tag;
           }
-          const interactiveQuery = [
-            "a[href]",
-            "a[onclick]",
-            "button",
-            'input:not([type="hidden"])',
-            "select",
-            "textarea",
-            '[role="button"]',
-            '[role="link"]',
-            '[role="checkbox"]',
-            '[role="radio"]',
-            '[role="tab"]',
-            '[role="menuitem"]',
-            '[role="option"]',
-            '[role="combobox"]',
-            '[role="treeitem"]',
-            '[role="gridcell"]',
-            '[role="listbox"]',
-            '[role="switch"]',
-            "[onclick]",
-            '[tabindex]:not([tabindex="-1"])',
-            '[draggable="true"]',
-          ].join(", ");
-          // Same heuristic pass as smart_inspect, for the apps built on <div>.
-          const WIDGET_CLASS =
-            /(^|\s)(gwt-|x-btn|x-grid|x-tool|x-tab|v-button|v-select|dijit|z-button|ui-button|ui-menu-item|mdc-button|mat-button|ant-btn|el-button|btn|button|clickable|link|menu-item|list-item|option|tab)/i;
-          const _semantic = Array.from(document.querySelectorAll<Field>(interactiveQuery));
-          // Open shadow roots, as in smart_inspect.
-          const _shadowHosts: Element[] = [];
-          const _inShadow = new WeakMap<Element, string>();
-          if (pierceShadow) {
-            const walkShadow = (root: Document | ShadowRoot, depth: number) => {
-              if (depth > 4) return;
-              for (const host of root.querySelectorAll("*")) {
-                const sr = host.shadowRoot;
-                if (!sr) continue;
-                _shadowHosts.push(host);
-                const hostSel = buildSel(host);
-                for (const el of sr.querySelectorAll<Field>(interactiveQuery)) {
-                  if (!_inShadow.has(el)) {
-                    _inShadow.set(el, hostSel);
-                    _semantic.push(el);
-                  }
-                }
-                walkShadow(sr, depth + 1);
-              }
-            };
-            try {
-              walkShadow(document, 0);
-            } catch (e) {
-              if (!(e instanceof DOMException || e instanceof RangeError)) throw e;
-            }
-          }
-          const _semSet = new WeakSet<Element>(_semantic);
-          const _pool: { el: Field; why: string }[] = [];
-          for (const el of document.querySelectorAll<Field>(
-            "div, span, td, li, i, img, p, label, section, a",
-          )) {
-            if (_semSet.has(el)) continue;
-            let cs2: CSSStyleDeclaration;
-            try {
-              cs2 = window.getComputedStyle(el);
-            } catch {
-              continue;
-            }
-            const why =
-              cs2.cursor === "pointer"
-                ? "cursor"
-                : typeof el.onclick === "function"
-                  ? "onclick-prop"
-                  : typeof el.className === "string" && WIDGET_CLASS.test(el.className)
-                    ? "widget-class"
-                    : null;
-            if (!why) continue;
-            if (el.querySelector(interactiveQuery)) continue;
-            _pool.push({ el, why });
-          }
-          const _pSet = new WeakSet<Element>(_pool.map((p) => p.el));
-          const _why = new WeakMap<Element, string>(_pool.map((p) => [p.el, p.why]));
-          const _heur = _pool
-            .filter((p) => {
-              let a = p.el.parentElement,
-                h = 0;
-              while (a && h < 8) {
-                if (_pSet.has(a)) return false;
-                a = a.parentElement;
-                h++;
-              }
-              return true;
-            })
-            .map((p) => p.el);
-
+          const { candidates, inShadow, shadowHosts, why } = collect(query, pierceShadow, buildSel);
           const seen = new WeakSet<Element>();
           const items: ItemObserve[] = [];
           let i = 0;
-          const _all = _semantic.concat(_heur);
           const omitted = { offscreen: 0, hidden: 0, too_small: 0, over_max: 0 };
-          for (const el of _all) {
+          for (const el of candidates) {
             if (seen.has(el)) continue;
             seen.add(el);
             const r = el.getBoundingClientRect();
@@ -453,10 +359,10 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
               },
               in_viewport: r.top >= 0 && r.top < window.innerHeight,
             };
-            if (_why.has(el)) it.detected_by = _why.get(el);
-            if (_inShadow.has(el)) {
+            if (why.has(el)) it.detected_by = why.get(el);
+            if (inShadow.has(el)) {
               it.in_shadow = true;
-              it.shadow_host = _inShadow.get(el);
+              it.shadow_host = inShadow.get(el);
             }
             if (el.getAttribute("draggable") === "true") it.draggable = true;
             const _e = el.getAttribute("aria-expanded");
@@ -482,9 +388,9 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
           return {
             items,
             url: location.href,
-            candidates_total: _all.length,
+            candidates_total: candidates.length,
             omitted,
-            shadow_hosts: _shadowHosts.length,
+            shadow_hosts: shadowHosts,
           };
         },
         {
@@ -492,6 +398,8 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
           maxItems,
           wantAnnotation,
           pierceShadow,
+          query: interactiveQuery(),
+          srcCandidates: sourceOf(collectCandidates),
           srcUnique: sourceOf(uniqueSelector),
         },
       );

@@ -8,7 +8,6 @@ import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { lireEvenementsRecents } from "../../src/admin/journaux";
-import { lignesAudit } from "../../src/memory/routes";
 
 let dir: string;
 let warnings: string[];
@@ -28,14 +27,6 @@ afterEach(() => {
 });
 
 describe("skipped log lines are traced", () => {
-  it("memory audit file", async () => {
-    const path = join(dir, ".audit.jsonl");
-    writeFileSync(path, '{"op":"a"}\nsecret-token garbage\n{"op":"b"}\n');
-    expect(await lignesAudit(path, 10)).toEqual([{ op: "a" }, { op: "b" }]);
-    expect(warnings.join("\n")).toContain("[memory] audit line skipped");
-    expect(warnings.join("\n")).not.toContain("secret-token");
-  });
-
   it("admin log file", async () => {
     const path = join(dir, "main.log");
     writeFileSync(path, '{"service":"x"}\nsecret-token garbage\n');

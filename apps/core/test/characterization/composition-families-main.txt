@@ -30,7 +30,6 @@ chat
 chat-compression
 voix
 desktop
-outils
 interne-toolhost
 interne-jobs
 jobs

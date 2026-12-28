@@ -149,6 +149,11 @@ const UNUSED_ROUTES: readonly string[] = [
   "POST /api/chat/compress",
   "GET /api/runs/{run_id}",
   "GET /api/llm/health",
+  "GET /api/ax/sites/{site}/stats",
+  "GET /api/ax/sites/{site}/tree",
+  "GET /api/memory/audit",
+  "GET /api/admin/observability/audit-recent",
+  "POST /api/tools/extract-text",
 ];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...SERVER_PREVIEW_ROUTES,

@@ -168,7 +168,6 @@ http.createServer((req, res) => {
             });
             return;
         }
-        if (url === '/api/memory/audit') return json(res, { count: 0, summary: {}, entries: [] });
         // Le backend rend les prompts déjà triés par date DESC ; le tri de la
         // page doit donc pouvoir INVERSER cet ordre, pas seulement le refléter.
         if (url === '/api/prompts' && req.method === 'GET') return json(res, { items: PROMPTS });

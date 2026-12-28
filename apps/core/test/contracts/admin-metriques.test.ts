@@ -141,7 +141,7 @@ describe("contrats REST : tableau de bord et collecte (core réel)", () => {
 });
 
 describe("contrats REST : observabilité (core réel)", () => {
-  it("observabilité des outils : synthèse, erreurs, audit récent filtré", async () => {
+  it("observabilité des outils : synthèse, erreurs", async () => {
     expect(
       await core.appeler("GET", "/api/admin/observability/tool-summary?hours=48&limit=5", { cookie }),
     ).toMatchObject({
@@ -159,16 +159,6 @@ describe("contrats REST : observabilité (core réel)", () => {
     });
     await core.appeler("GET", "/api/admin/observability/tool-failures?status=timeout", { cookie });
     await core.appeler("GET", "/api/admin/observability/tool-failures?status=autre", { cookie });
-    expect(
-      await core.appeler("GET", "/api/admin/observability/audit-recent?action_prefix=admin.&limit=5", {
-        cookie,
-        entetes: { "x-elpis-console": "1" },
-      }),
-    ).toMatchObject({ hours: 24 });
-    await core.appeler("GET", "/api/admin/observability/audit-recent", {
-      cookie: cookieLou,
-      entetes: { "x-elpis-console": "1" },
-    });
   });
 
   it("toutes les routes du domaine admin-metriques ont été interrogées", () => {

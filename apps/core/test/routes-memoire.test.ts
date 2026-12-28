@@ -20,14 +20,7 @@ import { upsertChat } from "../src/chat/stockage";
 import { composeCore } from "../src/composition";
 import { creerFamilleAx } from "../src/memory/http-routes";
 import { creerFamilleMemoire } from "../src/memory/routes";
-import {
-  getSiteStats,
-  getTreeJson,
-  listSitesWithStats,
-  normalizeUrl,
-  renderFullDomForPrompt,
-  renderSelector,
-} from "@elpis/browser";
+import { listSitesWithStats, normalizeUrl, renderFullDomForPrompt, renderSelector } from "@elpis/browser";
 import {
   comptesMemoire,
   indexSessions,
@@ -40,8 +33,8 @@ import { partiesRelatives, rglobTrie } from "../src/skills/chemins";
 import { appTest, journalMuet } from "./aides";
 
 type Contenu = string | { lien: string };
-/** [compte, méthode, chemin, corps, statut PostgreSQL si la réponse est propre à SQLite]. */
-type Etape = [string, string, string, unknown, number?];
+/** [account, method, path, body, status on PostgreSQL when the reply is SQLite's own]; `null`: a route removed since, its turn in the clock kept. */
+type Etape = [string, string, string, unknown, number?] | null;
 
 const V = JSON.parse(readFileSync(new URL("./vecteurs/routes-memoire.json", import.meta.url), "utf-8")) as {
   comptes: [string, number][];
@@ -54,13 +47,11 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/routes-memoire.json", impo
   urls: string[];
   selecteurs: [string, string, number, number][];
   ids: Record<string, number>;
-  reponses: { statut: number; corps: string }[];
+  reponses: ({ statut: number; corps: string } | null)[];
   fonctions: {
     normalize: [string, string][][];
     selecteurs: string[];
     rendus: [string, number, string, string][];
-    arbres: [string, unknown][];
-    stats: [string, string, unknown][];
     listes: [string, unknown][];
   };
   fichiers_finaux: [string, string][];
@@ -191,21 +182,19 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
     rmSync(racine, { recursive: true, force: true });
   });
 
-  it("fonctions AX sur la base des vecteurs : arbres, rendus tronqués, statistiques par propriétaire", async () => {
+  it("fonctions AX sur la base des vecteurs : rendus tronqués, liste des sites", async () => {
     const b = t.base;
     for (const [s, m, o, attendu] of V.fonctions.rendus)
       expect(await renderFullDomForPrompt(b, s, m, o), `${s} ${m} ${o}`).toBe(attendu);
-    for (const [s, attendu] of V.fonctions.arbres)
-      expect(JSON.stringify(await getTreeJson(b, s)), s).toBe(JSON.stringify(attendu));
-    for (const [s, o, attendu] of V.fonctions.stats)
-      expect(JSON.stringify(await getSiteStats(b, s)), `${s} ${o}`).toBe(JSON.stringify(attendu));
     for (const [o, attendu] of V.fonctions.listes)
       expect(JSON.stringify(await listSitesWithStats(b)), o).toBe(JSON.stringify(attendu));
   });
 
   it("rejoue les étapes et rend les réponses enregistrées, au texte près", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    for (const [i, [nom, methode, chemin, corps, statutPg]] of V.etapes.entries()) {
+    for (const [i, etape] of V.etapes.entries()) {
+      if (etape === null) continue;
+      const [nom, methode, chemin, corps, statutPg] = etape;
       vi.setSystemTime((T0 + 10 * i) * 1000);
       const entetes: Record<string, string> = { "x-uid": String(V.ids[nom]) };
       let payload: Buffer | undefined;

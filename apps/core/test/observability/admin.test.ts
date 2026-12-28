@@ -34,7 +34,8 @@ const { entrees: E, sorties: S } = JSON.parse(
     runs: [number, string][];
     appels: [number, string, string, number, string | null, string | null][];
     chats: [string, number, number][];
-    etapes: [string | null, string, string, Record<string, string>, string | null, string?][];
+    /** `null`: a route removed since, its place kept. */
+    etapes: ([string | null, string, string, Record<string, string>, string | null, string?] | null)[];
     systeme: {
       memoire: MemoireVirtuelle;
       disque: UsageDisque;
@@ -242,19 +243,17 @@ describe.each(MOTEURS)("console Métriques rejouée (%s)", (moteur) => {
   });
 
   it("chaque étape : statut, corps, Content-Type, Cache-Control, Content-Disposition", async () => {
-    for (const [i, [nom, methode, url, entetes, recorded, suite]] of E.etapes.entries()) {
-      // Écart voulu : le journal de sécurité est réservé aux admins (ANSSI R27), rejoué ici en admin.
-      const qui = nom === "modo" && url.startsWith("/api/admin/observability/audit-recent") ? "admin" : nom;
+    for (const [i, etape] of E.etapes.entries()) {
+      if (etape === null) continue;
+      const [qui, methode, url, entetes, recorded, suite] = etape;
       const send = (corps: string | null) =>
         app.inject({
           method: methode as "GET",
           url,
           headers: {
             ...entetes,
-            // Écart voulu : la lecture du journal exige l'en-tête de la console.
-            ...(/^\/api\/admin\/(observability\/audit-recent|export-metrics)/u.test(url)
-              ? { "x-elpis-console": "1" }
-              : {}),
+            // Intended difference: the export requires the header of the console.
+            ...(url.startsWith("/api/admin/export-metrics") ? { "x-elpis-console": "1" } : {}),
             ...(qui ? { "x-uid": String(S.ids[qui]) } : {}),
           },
           ...(corps === null ? {} : { payload: corps }),
@@ -285,15 +284,6 @@ describe.each(MOTEURS)("console Métriques rejouée (%s)", (moteur) => {
     }
   });
 
-  it("journal de sécurité récent : refusé au modérateur", async () => {
-    const r = await app.inject({
-      method: "GET",
-      url: "/api/admin/observability/audit-recent",
-      headers: { "x-uid": String(S.ids["modo"]) },
-    });
-    expect([r.statusCode, r.json()]).toEqual([403, { detail: "Admin required" }]);
-  });
-
   it("après coup : journal d'audit, config.json, lignes restantes", async () => {
     const toutes = readdirSync(path.join(dossier, "audit"))
       .filter((f) => f.endsWith(".jsonl"))
@@ -312,13 +302,6 @@ describe.each(MOTEURS)("console Métriques rejouée (%s)", (moteur) => {
       user_id: expect.any(Number),
       ip: expect.any(String),
     });
-    // Lectures du journal par `audit-recent` : tracées comme une recherche de la page Audit.
-    expect(toutes.filter((r) => r["action"] === "admin.audit.search")).toContainEqual(
-      expect.objectContaining({
-        user_id: S.ids["admin"],
-        details: expect.objectContaining({ source: "audit-recent", filters: { action: "admin." } }),
-      }),
-    );
     const audit = toutes.map((r) => [r["action"], r["details"], r["user_id"], r["username"]]);
     const config: unknown = JSON.parse(readFileSync(path.join(dossier, "config.json"), "utf8"));
     const restants: Record<string, number> = {};
@@ -329,24 +312,5 @@ describe.each(MOTEURS)("console Métriques rejouée (%s)", (moteur) => {
     expect(audit).toEqual(S.audit);
     expect(JSON.stringify(config)).toBe(JSON.stringify(S.config));
     expect(restants).toEqual(S.restants);
-  });
-
-  it("journal de sécurité récent : sans l'en-tête de la console ou venu d'un autre site, 403 et aucune trace écrite", async () => {
-    const lignes = (): number =>
-      readdirSync(path.join(dossier, "audit"))
-        .filter((f) => f.endsWith(".jsonl"))
-        .reduce((n, f) => n + readFileSync(path.join(dossier, "audit", f), "utf8").split("\n").length, 0);
-    const avant = lignes();
-    const url = "/api/admin/observability/audit-recent?action_prefix=admin.";
-    const base = { "x-uid": String(S.ids["admin"]) };
-    for (const entetes of [
-      base,
-      { ...base, "x-elpis-console": "0" },
-      { ...base, "x-elpis-console": "1", "sec-fetch-site": "cross-site" },
-    ]) {
-      const r = await app.inject({ method: "GET", url, headers: entetes });
-      expect(r.statusCode).toBe(403);
-    }
-    expect(lignes()).toBe(avant);
   });
 });

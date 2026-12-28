@@ -497,54 +497,14 @@
       "/api/memory/state",
       null
     ],
-    [
-      "bob",
-      "GET",
-      "/api/memory/audit",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/memory/audit?limit=2",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/memory/audit?limit=0",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/memory/audit?limit=-3",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/memory/audit?limit=abc",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/memory/audit?limit=99999999999999999999",
-      null
-    ],
-    [
-      "eve",
-      "GET",
-      "/api/memory/audit",
-      null
-    ],
-    [
-      "fred",
-      "GET",
-      "/api/memory/audit",
-      null
-    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     [
       "eve",
       "GET",
@@ -1269,12 +1229,7 @@
       "/api/memory/state",
       null
     ],
-    [
-      "bob",
-      "GET",
-      "/api/memory/audit?limit=5",
-      null
-    ],
+    null,
     [
       "carol",
       "GET",
@@ -1315,12 +1270,7 @@
         ]
       }
     ],
-    [
-      "dave",
-      "GET",
-      "/api/memory/audit",
-      null
-    ],
+    null,
     [
       "bob",
       "GET",
@@ -1339,48 +1289,13 @@
       "/api/ax/sites",
       null
     ],
-    [
-      "bob",
-      "GET",
-      "/api/ax/sites/shop.example.com/stats",
-      null
-    ],
-    [
-      "carol",
-      "GET",
-      "/api/ax/sites/shop.example.com/stats",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/ax/sites/%3A1010/stats",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/ax/sites/inconnu/stats",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/ax/sites/shop.example.com/tree",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/ax/sites/vide.example/tree",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/ax/sites/inconnu/tree",
-      null
-    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     [
       "bob",
       "GET",
@@ -1794,38 +1709,14 @@
       "statut": 200,
       "corps": "{\"username\":\"dave\",\"user_md\":{\"exists\":true,\"path\":\"<R>/memoire/dave/memory/USER.md\",\"limit\":200,\"chars\":29,\"usage_pct\":14.5,\"n_entries\":2,\"entries\":[\"Ancien profil\",\"Deuxi\u00e8me note\"],\"entry_ids\":[\"1594\",\"a45b\"],\"last_modified\":\"<mtime>\",\"origins\":[null,null]},\"memory_md\":{\"exists\":false,\"path\":\"<R>/memoire/dave/memory/MEMORY.md\",\"limit\":300,\"chars\":0,\"usage_pct\":0,\"entries\":[],\"entry_ids\":[],\"last_modified\":null,\"origins\":[]},\"scopes\":[]}"
     },
-    {
-      "statut": 200,
-      "corps": "{\"username\":\"bob\",\"count\":8,\"summary\":{\"add\":3,\"replace\":1,\"remove\":1,\"rewrite\":1,\"ok\":4,\"failed\":4,\"over_limit\":1,\"ambiguous\":1,\"no_match\":1,\"store_busy\":1},\"entries\":[{\"ts\":1,\"action\":\"add\",\"store\":\"memory\",\"ok\":true,\"error\":null,\"error_code\":null},{\"ts\":2,\"action\":\"add\",\"ok\":false,\"error\":\"Memory at 2200/2200 chars, Over Char Limit\"},{\"ts\":3,\"action\":\"replace\",\"ok\":false,\"error\":\"Ambiguous match\"},{\"ts\":4,\"action\":\"remove\",\"ok\":false,\"error\":\"No entry matched\"},{\"ts\":5,\"action\":\"rewrite\",\"ok\":false,\"error_code\":\"store_busy\"},{\"ts\":6,\"action\":\"ok\",\"ok\":1},{\"1\":\"cl\u00e9 enti\u00e8re\",\"ts\":7,\"action\":\"add\",\"ok\":true,\"n\":1,\"big\":18446744073709552000},{\"ts\":8,\"action\":5,\"ok\":0,\"error\":null,\"error_code\":\"inconnu\"}]}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"username\":\"bob\",\"count\":2,\"summary\":{\"add\":1,\"replace\":0,\"remove\":0,\"rewrite\":0,\"ok\":1,\"failed\":0,\"over_limit\":0,\"ambiguous\":0,\"no_match\":0,\"store_busy\":0},\"entries\":[{\"1\":\"cl\u00e9 enti\u00e8re\",\"ts\":7,\"action\":\"add\",\"ok\":true,\"n\":1,\"big\":18446744073709552000},{\"ts\":8,\"action\":5,\"ok\":0,\"error\":null,\"error_code\":\"inconnu\"}]}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"username\":\"bob\",\"count\":1,\"summary\":{\"add\":0,\"replace\":0,\"remove\":0,\"rewrite\":0,\"ok\":0,\"failed\":0,\"over_limit\":0,\"ambiguous\":0,\"no_match\":0,\"store_busy\":0},\"entries\":[{\"ts\":8,\"action\":5,\"ok\":0,\"error\":null,\"error_code\":\"inconnu\"}]}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"username\":\"bob\",\"count\":1,\"summary\":{\"add\":0,\"replace\":0,\"remove\":0,\"rewrite\":0,\"ok\":0,\"failed\":0,\"over_limit\":0,\"ambiguous\":0,\"no_match\":0,\"store_busy\":0},\"entries\":[{\"ts\":8,\"action\":5,\"ok\":0,\"error\":null,\"error_code\":\"inconnu\"}]}"
-    },
-    {
-      "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
-    },
-    {
-      "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"query\",\"limit\"],\"msg\":\"out of bounds\",\"input\":null}]}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"username\":\"eve\",\"count\":0,\"summary\":{\"add\":0,\"replace\":0,\"remove\":0,\"rewrite\":0,\"ok\":0,\"failed\":0,\"over_limit\":0,\"ambiguous\":0,\"no_match\":0,\"store_busy\":0},\"entries\":[]}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"username\":\"fred\",\"count\":1,\"summary\":{\"add\":0,\"replace\":0,\"remove\":0,\"rewrite\":0,\"ok\":0,\"failed\":0,\"over_limit\":0,\"ambiguous\":0,\"no_match\":0,\"store_busy\":0},\"entries\":[[1]]}"
-    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     {
       "statut": 200,
       "corps": "{\"username\":\"eve\",\"user_md\":{\"exists\":true,\"path\":\"<R>/memoire/eve/memory/USER.md\",\"limit\":200,\"chars\":23,\"usage_pct\":11.5,\"n_entries\":2,\"entries\":[\"Note d'eve\",\"Autre note\"],\"entry_ids\":[\"8d15\",\"3b66\"],\"last_modified\":\"<mtime>\",\"origins\":[{\"ts\":2,\"source\":\"tool\",\"chat_id\":\"chat-3\",\"op\":\"eeee0001\",\"chat_title\":\"\",\"chat_exists\":false},null]},\"memory_md\":{\"exists\":false,\"path\":\"<R>/memoire/eve/memory/MEMORY.md\",\"limit\":300,\"chars\":0,\"usage_pct\":0,\"entries\":[],\"entry_ids\":[],\"last_modified\":null,\"origins\":[]},\"scopes\":[]}"
@@ -1950,10 +1841,7 @@
       "statut": 200,
       "corps": "{\"username\":\"bob\",\"user_md\":{\"exists\":true,\"path\":\"<R>/memoire/bob/memory/USER.md\",\"limit\":200,\"chars\":11,\"usage_pct\":5.5,\"n_entries\":1,\"entries\":[\"Autre chose\"],\"entry_ids\":[\"738f\"],\"last_modified\":\"<mtime>\",\"origins\":[{\"ts\":1800000360,\"source\":\"settings\",\"chat_id\":null,\"op\":\"000000a4\"}]},\"memory_md\":{\"exists\":true,\"path\":\"<R>/memoire/bob/memory/MEMORY.md\",\"limit\":300,\"chars\":56,\"usage_pct\":18.7,\"n_entries\":2,\"entries\":[\"Le serveur de build est jenkins-01\",\"Note ---\\navec trait\"],\"entry_ids\":[\"e0c1\",\"561e\"],\"last_modified\":\"<mtime>\",\"origins\":[{\"ts\":1700000200.25,\"source\":\"settings\",\"chat_id\":null,\"op\":\"aaaa0003\"},{\"ts\":1700000300,\"source\":\"tool\",\"chat_id\":\"chat-2\",\"op\":\"bbbb0001\",\"chat_title\":\"\",\"chat_exists\":true}]},\"scopes\":[{\"exists\":true,\"path\":\"<R>/memoire/bob/memory/scopes/abc123def456/MEMORY.md\",\"limit\":60000,\"chars\":25,\"usage_pct\":0,\"n_entries\":2,\"entries\":[\"Note de port\u00e9e\",\"Deuxi\u00e8me\"],\"entry_ids\":[\"d24b\",\"7efe\"],\"last_modified\":\"<mtime>\",\"scope_hash\":\"abc123def456\"}]}"
     },
-    {
-      "statut": 200,
-      "corps": "{\"username\":\"bob\",\"count\":5,\"summary\":{\"add\":0,\"replace\":0,\"remove\":0,\"rewrite\":4,\"ok\":5,\"failed\":0,\"over_limit\":0,\"ambiguous\":0,\"no_match\":0,\"store_busy\":0},\"entries\":[{\"ts\":1800000290,\"action\":\"rewrite\",\"store\":\"user\",\"scope\":\"user\",\"source\":\"settings\",\"ok\":true,\"error\":null,\"error_code\":null,\"chars\":107,\"limit\":200,\"usage_pct\":53.5,\"n_entries\":7},{\"ts\":1800000310,\"action\":\"rewrite\",\"store\":\"memory\",\"scope\":\"user\",\"source\":\"settings\",\"ok\":true,\"error\":null,\"error_code\":null,\"chars\":0,\"n_entries\":0,\"cleared\":true},{\"ts\":1800000320,\"action\":\"rewrite\",\"store\":\"memory\",\"scope\":\"user\",\"source\":\"settings\",\"ok\":true,\"error\":null,\"error_code\":null,\"chars\":0,\"n_entries\":0,\"cleared\":false},{\"ts\":1800000330,\"action\":\"undo\",\"store\":\"memory\",\"scope\":\"user\",\"source\":\"undo\",\"ok\":true,\"error\":null,\"error_code\":null,\"chars\":56,\"limit\":300,\"usage_pct\":18.7,\"n_entries\":2,\"undo_of\":\"000000a2\"},{\"ts\":1800000360,\"action\":\"rewrite\",\"store\":\"user\",\"scope\":\"user\",\"source\":\"settings\",\"ok\":true,\"error\":null,\"error_code\":null,\"chars\":11,\"limit\":200,\"usage_pct\":5.5,\"n_entries\":1}]}"
-    },
+    null,
     {
       "statut": 404,
       "corps": "{\"detail\":\"unknown write (journal cleared or too old)\"}"
@@ -1978,10 +1866,7 @@
       "statut": 200,
       "corps": "{\"ok\":true,\"state\":{\"exists\":true,\"path\":\"<R>/memoire/dave/memory/USER.md\",\"limit\":200,\"chars\":14,\"usage_pct\":7,\"n_entries\":1,\"entries\":[\"Nouveau profil\"],\"entry_ids\":[\"863b\"],\"last_modified\":\"<mtime>\"}}"
     },
-    {
-      "statut": 200,
-      "corps": "{\"username\":\"dave\",\"count\":2,\"summary\":{\"add\":1,\"replace\":0,\"remove\":0,\"rewrite\":1,\"ok\":2,\"failed\":0,\"over_limit\":0,\"ambiguous\":0,\"no_match\":0,\"store_busy\":0},\"entries\":[{\"ts\":9,\"action\":\"add\",\"ok\":true},{\"ts\":1800000480,\"action\":\"rewrite\",\"store\":\"user\",\"scope\":\"user\",\"source\":\"settings\",\"ok\":true,\"error\":null,\"error_code\":null,\"chars\":14,\"limit\":200,\"usage_pct\":7,\"n_entries\":1}]}"
-    },
+    null,
     {
       "statut": 200,
       "corps": "{\"sites\":[{\"site\":\":1010\",\"elements\":1,\"regions\":0,\"paths\":1,\"transitions\":0,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"last_activity\":1700000400},{\"site\":\"shop.example.com\",\"elements\":6,\"regions\":3,\"paths\":2,\"transitions\":1,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"last_activity\":1700000300},{\"site\":\"jira\",\"elements\":2,\"regions\":1,\"paths\":2,\"transitions\":1,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"last_activity\":1700000202},{\"site\":\"vide.example\",\"elements\":0,\"regions\":0,\"paths\":1,\"transitions\":0,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"last_activity\":1699999999}],\"count\":4}"
@@ -1994,34 +1879,13 @@
       "statut": 200,
       "corps": "{\"sites\":[{\"site\":\":1010\",\"elements\":1,\"regions\":0,\"paths\":1,\"transitions\":0,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"last_activity\":1700000400},{\"site\":\"shop.example.com\",\"elements\":6,\"regions\":3,\"paths\":2,\"transitions\":1,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"last_activity\":1700000300},{\"site\":\"jira\",\"elements\":2,\"regions\":1,\"paths\":2,\"transitions\":1,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"last_activity\":1700000202},{\"site\":\"vide.example\",\"elements\":0,\"regions\":0,\"paths\":1,\"transitions\":0,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"last_activity\":1699999999}],\"count\":4}"
     },
-    {
-      "statut": 200,
-      "corps": "{\"site\":\"shop.example.com\",\"elements_ok\":6,\"elements_stale\":1,\"regions\":3,\"paths\":2,\"transitions\":1,\"selectors\":10,\"first_activity\":1700000000.5,\"last_activity\":1700000300,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"cred_last_ok\":null}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"site\":\"shop.example.com\",\"elements_ok\":6,\"elements_stale\":1,\"regions\":3,\"paths\":2,\"transitions\":1,\"selectors\":10,\"first_activity\":1700000000.5,\"last_activity\":1700000300,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"cred_last_ok\":null}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"site\":\":1010\",\"elements_ok\":1,\"elements_stale\":0,\"regions\":0,\"paths\":1,\"transitions\":0,\"selectors\":1,\"first_activity\":1700000400,\"last_activity\":1700000400,\"has_credentials\":false,\"cred_username\":null,\"cred_origin\":null,\"cred_use_count\":0,\"cred_last_ok\":null}"
-    },
-    {
-      "statut": 404,
-      "corps": "{\"detail\":\"Site 'inconnu' not found\"}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"site\":\"shop.example.com\",\"paths\":[{\"path\":\"/\",\"roots\":[{\"id\":1,\"role\":\"banner\",\"name\":\"En-t\u00eate\",\"node_type\":\"region\",\"region_tag\":\"banner\",\"verified_count\":3,\"stale\":false,\"selectors\":[],\"children\":[{\"id\":3,\"role\":\"button\",\"name\":\"Panier \u2615\",\"node_type\":\"element\",\"region_tag\":null,\"verified_count\":1,\"stale\":false,\"selectors\":[{\"strategy\":\"text\",\"value\":\"Panier\",\"success_count\":1,\"failure_count\":1}],\"children\":[]},{\"id\":2,\"role\":\"link\",\"name\":\"Accueil\",\"node_type\":\"element\",\"region_tag\":\"banner\",\"verified_count\":5,\"stale\":false,\"selectors\":[{\"strategy\":\"test_id\",\"value\":\"nav-home\",\"success_count\":5,\"failure_count\":0},{\"strategy\":\"xpath\",\"value\":\"//a[1]\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"role_name\",\"value\":\"link|Accueil\",\"success_count\":3,\"failure_count\":1}],\"children\":[]}]},{\"id\":4,\"role\":\"navigation\",\"name\":\"\",\"node_type\":\"region\",\"region_tag\":null,\"verified_count\":0,\"stale\":false,\"selectors\":[],\"children\":[{\"id\":5,\"role\":\"link\",\"name\":\"Promotions\",\"node_type\":\"element\",\"region_tag\":null,\"verified_count\":2,\"stale\":true,\"selectors\":[{\"strategy\":\"test_id\",\"value\":\"promo\",\"success_count\":1,\"failure_count\":0}],\"children\":[{\"id\":6,\"role\":\"link\",\"name\":\"Soldes\",\"node_type\":\"element\",\"region_tag\":null,\"verified_count\":0,\"stale\":false,\"selectors\":[],\"children\":[]}]}]}]},{\"path\":\"/cart\",\"roots\":[{\"id\":7,\"role\":\"main\",\"name\":\"Contenu\",\"node_type\":\"region\",\"region_tag\":null,\"verified_count\":2,\"stale\":false,\"selectors\":[],\"children\":[{\"id\":8,\"role\":\"button\",\"name\":\"Payer\",\"node_type\":\"element\",\"region_tag\":null,\"verified_count\":4,\"stale\":false,\"selectors\":[{\"strategy\":\"label\",\"value\":\"Payer maintenant\",\"success_count\":2,\"failure_count\":1}],\"children\":[]},{\"id\":9,\"role\":\"textbox\",\"name\":\"Code promo\",\"node_type\":\"element\",\"region_tag\":null,\"verified_count\":1,\"stale\":false,\"selectors\":[{\"strategy\":\"placeholder\",\"value\":\"CODE\",\"success_count\":0,\"failure_count\":0}],\"children\":[{\"id\":10,\"role\":\"button\",\"name\":\"Appliquer\",\"node_type\":\"element\",\"region_tag\":null,\"verified_count\":2,\"stale\":false,\"selectors\":[{\"strategy\":\"ref\",\"value\":\"e42\",\"success_count\":7,\"failure_count\":3},{\"strategy\":\"role_name\",\"value\":\"button\",\"success_count\":1,\"failure_count\":1}],\"children\":[]}]}]}]}]}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"site\":\"vide.example\",\"paths\":[{\"path\":\"/\",\"roots\":[{\"id\":40,\"role\":\"link\",\"name\":\"Ancien\",\"node_type\":\"element\",\"region_tag\":null,\"verified_count\":1,\"stale\":true,\"selectors\":[],\"children\":[]}]}]}"
-    },
-    {
-      "statut": 404,
-      "corps": "{\"detail\":\"Site 'inconnu' not found\"}"
-    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     {
       "statut": 200,
       "corps": "{\"site\":\"shop.example.com\",\"ascii\":\"KNOWN UI: shop.example.com\\n(6 elements across 2 paths, full DOM hierarchy)\\n\\n[/]\\n  |- banner \\\"En-t\u00eate\\\" [used 3x]\\n  |  |- button \\\"Panier \u2615\\\"\\n  |  |  - text=\\\"Panier\\\" (1/2, 50%)\\n  |  `- link \\\"Accueil\\\" [used 5x]\\n  |     - test_id=nav-home (5/5, 100%)\\n  |     - xpath=//a[1]\\n  |     - role=link name=\\\"Accueil\\\" (3/4, 75%)\\n  |- navigation\\n  `- link \\\"Soldes\\\"\\n\\n[/cart]\\n  `- main \\\"Contenu\\\" [used 2x]\\n     |- button \\\"Payer\\\" [used 4x]\\n     |  - label=\\\"Payer maintenant\\\" (2/3, 66%)\\n     `- textbox \\\"Code promo\\\"\\n        - placeholder=\\\"CODE\\\"\\n        `- button \\\"Appliquer\\\" [used 2x]\\n           - ref=e42 (7/10, 70%)\\n           - role=button name=\\\"\\\" (1/2, 50%)\"}"
@@ -3228,691 +3092,6 @@
         6000,
         "personne",
         ""
-      ]
-    ],
-    "arbres": [
-      [
-        "shop.example.com",
-        {
-          "site": "shop.example.com",
-          "paths": [
-            {
-              "path": "/",
-              "roots": [
-                {
-                  "id": 1,
-                  "role": "banner",
-                  "name": "En-t\u00eate",
-                  "node_type": "region",
-                  "region_tag": "banner",
-                  "verified_count": 3,
-                  "stale": false,
-                  "selectors": [],
-                  "children": [
-                    {
-                      "id": 3,
-                      "role": "button",
-                      "name": "Panier \u2615",
-                      "node_type": "element",
-                      "region_tag": null,
-                      "verified_count": 1,
-                      "stale": false,
-                      "selectors": [
-                        {
-                          "strategy": "text",
-                          "value": "Panier",
-                          "success_count": 1,
-                          "failure_count": 1
-                        }
-                      ],
-                      "children": []
-                    },
-                    {
-                      "id": 2,
-                      "role": "link",
-                      "name": "Accueil",
-                      "node_type": "element",
-                      "region_tag": "banner",
-                      "verified_count": 5,
-                      "stale": false,
-                      "selectors": [
-                        {
-                          "strategy": "test_id",
-                          "value": "nav-home",
-                          "success_count": 5,
-                          "failure_count": 0
-                        },
-                        {
-                          "strategy": "xpath",
-                          "value": "//a[1]",
-                          "success_count": 1,
-                          "failure_count": 0
-                        },
-                        {
-                          "strategy": "role_name",
-                          "value": "link|Accueil",
-                          "success_count": 3,
-                          "failure_count": 1
-                        }
-                      ],
-                      "children": []
-                    }
-                  ]
-                },
-                {
-                  "id": 4,
-                  "role": "navigation",
-                  "name": "",
-                  "node_type": "region",
-                  "region_tag": null,
-                  "verified_count": 0,
-                  "stale": false,
-                  "selectors": [],
-                  "children": [
-                    {
-                      "id": 5,
-                      "role": "link",
-                      "name": "Promotions",
-                      "node_type": "element",
-                      "region_tag": null,
-                      "verified_count": 2,
-                      "stale": true,
-                      "selectors": [
-                        {
-                          "strategy": "test_id",
-                          "value": "promo",
-                          "success_count": 1,
-                          "failure_count": 0
-                        }
-                      ],
-                      "children": [
-                        {
-                          "id": 6,
-                          "role": "link",
-                          "name": "Soldes",
-                          "node_type": "element",
-                          "region_tag": null,
-                          "verified_count": 0,
-                          "stale": false,
-                          "selectors": [],
-                          "children": []
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "path": "/cart",
-              "roots": [
-                {
-                  "id": 7,
-                  "role": "main",
-                  "name": "Contenu",
-                  "node_type": "region",
-                  "region_tag": null,
-                  "verified_count": 2,
-                  "stale": false,
-                  "selectors": [],
-                  "children": [
-                    {
-                      "id": 8,
-                      "role": "button",
-                      "name": "Payer",
-                      "node_type": "element",
-                      "region_tag": null,
-                      "verified_count": 4,
-                      "stale": false,
-                      "selectors": [
-                        {
-                          "strategy": "label",
-                          "value": "Payer maintenant",
-                          "success_count": 2,
-                          "failure_count": 1
-                        }
-                      ],
-                      "children": []
-                    },
-                    {
-                      "id": 9,
-                      "role": "textbox",
-                      "name": "Code promo",
-                      "node_type": "element",
-                      "region_tag": null,
-                      "verified_count": 1,
-                      "stale": false,
-                      "selectors": [
-                        {
-                          "strategy": "placeholder",
-                          "value": "CODE",
-                          "success_count": 0,
-                          "failure_count": 0
-                        }
-                      ],
-                      "children": [
-                        {
-                          "id": 10,
-                          "role": "button",
-                          "name": "Appliquer",
-                          "node_type": "element",
-                          "region_tag": null,
-                          "verified_count": 2,
-                          "stale": false,
-                          "selectors": [
-                            {
-                              "strategy": "ref",
-                              "value": "e42",
-                              "success_count": 7,
-                              "failure_count": 3
-                            },
-                            {
-                              "strategy": "role_name",
-                              "value": "button",
-                              "success_count": 1,
-                              "failure_count": 1
-                            }
-                          ],
-                          "children": []
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      [
-        "jira",
-        {
-          "site": "jira",
-          "paths": [
-            {
-              "path": "/",
-              "roots": [
-                {
-                  "id": 32,
-                  "role": "link",
-                  "name": "Tableaux",
-                  "node_type": "element",
-                  "region_tag": null,
-                  "verified_count": 1,
-                  "stale": false,
-                  "selectors": [],
-                  "children": []
-                }
-              ]
-            },
-            {
-              "path": "/browse/*",
-              "roots": [
-                {
-                  "id": 30,
-                  "role": "main",
-                  "name": "Ticket",
-                  "node_type": "region",
-                  "region_tag": null,
-                  "verified_count": 1,
-                  "stale": false,
-                  "selectors": [],
-                  "children": [
-                    {
-                      "id": 31,
-                      "role": "textbox",
-                      "name": "Titre",
-                      "node_type": "element",
-                      "region_tag": null,
-                      "verified_count": 3,
-                      "stale": false,
-                      "selectors": [
-                        {
-                          "strategy": "custom",
-                          "value": "  spaced ",
-                          "success_count": 0,
-                          "failure_count": 1
-                        }
-                      ],
-                      "children": []
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      [
-        ":1010",
-        {
-          "site": ":1010",
-          "paths": [
-            {
-              "path": "/",
-              "roots": [
-                {
-                  "id": 20,
-                  "role": "button",
-                  "name": "Cr\u00e9er",
-                  "node_type": "element",
-                  "region_tag": null,
-                  "verified_count": 1,
-                  "stale": false,
-                  "selectors": [
-                    {
-                      "strategy": "test_id",
-                      "value": "create",
-                      "success_count": 2,
-                      "failure_count": 0
-                    }
-                  ],
-                  "children": []
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      [
-        "vide.example",
-        {
-          "site": "vide.example",
-          "paths": [
-            {
-              "path": "/",
-              "roots": [
-                {
-                  "id": 40,
-                  "role": "link",
-                  "name": "Ancien",
-                  "node_type": "element",
-                  "region_tag": null,
-                  "verified_count": 1,
-                  "stale": true,
-                  "selectors": [],
-                  "children": []
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      [
-        "inconnu",
-        {
-          "site": "inconnu",
-          "paths": []
-        }
-      ],
-      [
-        "",
-        {
-          "site": "",
-          "paths": []
-        }
-      ]
-    ],
-    "stats": [
-      [
-        "shop.example.com",
-        "",
-        {
-          "site": "shop.example.com",
-          "elements_ok": 6,
-          "elements_stale": 1,
-          "regions": 3,
-          "paths": 2,
-          "transitions": 1,
-          "selectors": 10,
-          "first_activity": 1700000000.5,
-          "last_activity": 1700000300,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "shop.example.com",
-        "bob",
-        {
-          "site": "shop.example.com",
-          "elements_ok": 6,
-          "elements_stale": 1,
-          "regions": 3,
-          "paths": 2,
-          "transitions": 1,
-          "selectors": 10,
-          "first_activity": 1700000000.5,
-          "last_activity": 1700000300,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "shop.example.com",
-        "carol",
-        {
-          "site": "shop.example.com",
-          "elements_ok": 6,
-          "elements_stale": 1,
-          "regions": 3,
-          "paths": 2,
-          "transitions": 1,
-          "selectors": 10,
-          "first_activity": 1700000000.5,
-          "last_activity": 1700000300,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "shop.example.com",
-        "personne",
-        {
-          "site": "shop.example.com",
-          "elements_ok": 6,
-          "elements_stale": 1,
-          "regions": 3,
-          "paths": 2,
-          "transitions": 1,
-          "selectors": 10,
-          "first_activity": 1700000000.5,
-          "last_activity": 1700000300,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "jira",
-        "",
-        {
-          "site": "jira",
-          "elements_ok": 2,
-          "elements_stale": 0,
-          "regions": 1,
-          "paths": 2,
-          "transitions": 1,
-          "selectors": 1,
-          "first_activity": 1700000200,
-          "last_activity": 1700000202,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "jira",
-        "bob",
-        {
-          "site": "jira",
-          "elements_ok": 2,
-          "elements_stale": 0,
-          "regions": 1,
-          "paths": 2,
-          "transitions": 1,
-          "selectors": 1,
-          "first_activity": 1700000200,
-          "last_activity": 1700000202,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "jira",
-        "carol",
-        {
-          "site": "jira",
-          "elements_ok": 2,
-          "elements_stale": 0,
-          "regions": 1,
-          "paths": 2,
-          "transitions": 1,
-          "selectors": 1,
-          "first_activity": 1700000200,
-          "last_activity": 1700000202,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "jira",
-        "personne",
-        {
-          "site": "jira",
-          "elements_ok": 2,
-          "elements_stale": 0,
-          "regions": 1,
-          "paths": 2,
-          "transitions": 1,
-          "selectors": 1,
-          "first_activity": 1700000200,
-          "last_activity": 1700000202,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        ":1010",
-        "",
-        {
-          "site": ":1010",
-          "elements_ok": 1,
-          "elements_stale": 0,
-          "regions": 0,
-          "paths": 1,
-          "transitions": 0,
-          "selectors": 1,
-          "first_activity": 1700000400,
-          "last_activity": 1700000400,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        ":1010",
-        "bob",
-        {
-          "site": ":1010",
-          "elements_ok": 1,
-          "elements_stale": 0,
-          "regions": 0,
-          "paths": 1,
-          "transitions": 0,
-          "selectors": 1,
-          "first_activity": 1700000400,
-          "last_activity": 1700000400,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        ":1010",
-        "carol",
-        {
-          "site": ":1010",
-          "elements_ok": 1,
-          "elements_stale": 0,
-          "regions": 0,
-          "paths": 1,
-          "transitions": 0,
-          "selectors": 1,
-          "first_activity": 1700000400,
-          "last_activity": 1700000400,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        ":1010",
-        "personne",
-        {
-          "site": ":1010",
-          "elements_ok": 1,
-          "elements_stale": 0,
-          "regions": 0,
-          "paths": 1,
-          "transitions": 0,
-          "selectors": 1,
-          "first_activity": 1700000400,
-          "last_activity": 1700000400,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "vide.example",
-        "",
-        {
-          "site": "vide.example",
-          "elements_ok": 0,
-          "elements_stale": 1,
-          "regions": 0,
-          "paths": 1,
-          "transitions": 0,
-          "selectors": 0,
-          "first_activity": 1699999999,
-          "last_activity": 1699999999,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "vide.example",
-        "bob",
-        {
-          "site": "vide.example",
-          "elements_ok": 0,
-          "elements_stale": 1,
-          "regions": 0,
-          "paths": 1,
-          "transitions": 0,
-          "selectors": 0,
-          "first_activity": 1699999999,
-          "last_activity": 1699999999,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "vide.example",
-        "carol",
-        {
-          "site": "vide.example",
-          "elements_ok": 0,
-          "elements_stale": 1,
-          "regions": 0,
-          "paths": 1,
-          "transitions": 0,
-          "selectors": 0,
-          "first_activity": 1699999999,
-          "last_activity": 1699999999,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "vide.example",
-        "personne",
-        {
-          "site": "vide.example",
-          "elements_ok": 0,
-          "elements_stale": 1,
-          "regions": 0,
-          "paths": 1,
-          "transitions": 0,
-          "selectors": 0,
-          "first_activity": 1699999999,
-          "last_activity": 1699999999,
-          "has_credentials": false,
-          "cred_username": null,
-          "cred_origin": null,
-          "cred_use_count": 0,
-          "cred_last_ok": null
-        }
-      ],
-      [
-        "inconnu",
-        "",
-        null
-      ],
-      [
-        "inconnu",
-        "bob",
-        null
-      ],
-      [
-        "inconnu",
-        "carol",
-        null
-      ],
-      [
-        "inconnu",
-        "personne",
-        null
-      ],
-      [
-        "",
-        "",
-        null
-      ],
-      [
-        "",
-        "bob",
-        null
-      ],
-      [
-        "",
-        "carol",
-        null
-      ],
-      [
-        "",
-        "personne",
-        null
       ]
     ],
     "listes": [

@@ -78,12 +78,10 @@ describe("contrats REST : mémoire AX (core réel)", () => {
   it("base vide : sites, sites inconnus, refus sans session", async () => {
     expect(await core.appeler("GET", "/api/ax/sites", { cookie })).toEqual({ sites: [], count: 0 });
     await core.appeler("GET", "/api/ax/sites");
-    await core.appeler("GET", "/api/ax/sites/absent.fr/stats", { cookie });
-    await core.appeler("GET", "/api/ax/sites/absent.fr/tree", { cookie });
     await core.appeler("GET", "/api/ax/sites/absent.fr/tree-ascii", { cookie });
   });
 
-  it("lecture : sites, statistiques, arbre, arbre texte, identifiants du coffre du seul propriétaire", async () => {
+  it("lecture : sites, arbre texte, identifiants du coffre du seul propriétaire", async () => {
     await remplir();
     expect(await core.appeler("GET", "/api/ax/sites", { cookie })).toMatchObject({
       count: 2,
@@ -100,15 +98,11 @@ describe("contrats REST : mémoire AX (core réel)", () => {
         },
       ],
     });
-    expect(await core.appeler("GET", "/api/ax/sites/ex.fr/stats", { cookie: cookieLou })).toMatchObject({
-      elements_ok: 1,
-      elements_stale: 1,
-      selectors: 1,
-      has_credentials: false,
-    });
-    expect(await core.appeler("GET", "/api/ax/sites/ex.fr/tree", { cookie })).toMatchObject({
-      site: "ex.fr",
-      paths: [{ path: "/" }, { path: "/vieux" }],
+    expect(await core.appeler("GET", "/api/ax/sites", { cookie: cookieLou })).toMatchObject({
+      sites: [
+        { site: "b.fr", has_credentials: false },
+        { site: "ex.fr", elements: 1, has_credentials: false, cred_username: null, cred_origin: null },
+      ],
     });
     expect(await core.appeler("GET", "/api/ax/sites/ex.fr/tree-ascii", { cookie })).toMatchObject({
       site: "ex.fr",

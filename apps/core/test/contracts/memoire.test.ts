@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/contracts/memoire.test.ts — contrats de la mémoire long terme (état, écriture, audit, annulation, effacement) rejoués contre le core TS réel. */
+/** apps/core/test/contracts/memoire.test.ts — contracts of the long-term memory (state, writing, undo, erasing) replayed against the real core. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CONTRATS_REST, schemaReponseEtatMemoire } from "@elpis/contracts";
@@ -20,7 +20,7 @@ afterAll(async () => {
 });
 
 describe("contrats REST : mémoire (core réel)", () => {
-  it("état vide, écriture, origine de chaque note, audit, annulation, effacement", async () => {
+  it("état vide, écriture, origine de chaque note, annulation, effacement", async () => {
     const vide = schemaReponseEtatMemoire.parse(await core.appeler("GET", "/api/memory/state", { cookie }));
     expect(vide.memory_md.exists).toBe(false);
     expect(
@@ -32,10 +32,6 @@ describe("contrats REST : mémoire (core réel)", () => {
     const etat = schemaReponseEtatMemoire.parse(await core.appeler("GET", "/api/memory/state", { cookie }));
     const op = etat.memory_md.origins?.[0]?.op ?? "";
     expect(op).toMatch(/^[0-9a-f]+$/u);
-    expect(await core.appeler("GET", `/api/memory/audit?limit=5`, { cookie })).toMatchObject({
-      count: 1,
-      summary: { rewrite: 1, ok: 1 },
-    });
     expect(await core.appeler("GET", `/api/memory/ops/${op}`, { cookie })).toMatchObject({
       op,
       can_undo: true,

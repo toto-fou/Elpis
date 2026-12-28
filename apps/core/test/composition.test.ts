@@ -334,19 +334,19 @@ describe("composition du core", () => {
       "shared_infra/routes/admin/observability.py",
       "shared_infra/observability/routes_usage.py",
     ];
-    // The daily report's five routes stay recorded in the inventory, retired since.
+    // The daily report's five routes and the recent audit stay recorded in the inventory, retired since.
     const attendues = inventaire.routes.filter(
-      (r) => modules.includes(r.module) && !r.chemin.startsWith("/api/admin/report/daily"),
+      (r) =>
+        modules.includes(r.module) &&
+        !/^\/api\/admin\/(report\/daily|observability\/audit-recent)/u.test(r.chemin),
     );
-    expect(attendues).toHaveLength(10);
+    expect(attendues).toHaveLength(9);
     const ACCES: Readonly<Record<string, string>> = {
       "GET /api/usage/me": "session",
       "GET /api/admin/metrics/prometheus": "public",
       "GET /api/admin/metrics/scrape-token": "admin",
       "POST /api/admin/metrics/scrape-token": "admin",
       "POST /api/admin/metrics/purge": "admin",
-      // Écart voulu : journal de sécurité réservé aux admins (ANSSI R27).
-      "GET /api/admin/observability/audit-recent": "admin",
     };
     for (const mode of ["main", "admin"] as const) {
       const c = await composeCore(mode, t.base, journalMuet, dep);

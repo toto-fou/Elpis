@@ -605,7 +605,6 @@ http.createServer((req, res) => {
                 && (!mot || JSON.stringify(e).toLowerCase().includes(mot)));
             return json(res, { items: liste, total: liste.length, offset: 0, limit: 50, hours: 24 });
         }
-        if (url === '/api/admin/observability/audit-recent') return json(res, { items: [], total: 0, hours: 24 });
         // Journal de sécurité (admins) : toute requête est comptée ; la lecture exige l'en-tête de la console.
         if (url.startsWith('/api/admin/audit/')) {
             const entete = req.headers['x-elpis-console'] === '1';

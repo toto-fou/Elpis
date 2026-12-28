@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/contracts/divers.test.ts — contrats de l'extraction de texte et du webhook de routine rejoués contre le core TS réel. */
+/** apps/core/test/contracts/divers.test.ts — contract of the routine webhook replayed against the real core. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CONTRATS_REST } from "@elpis/contracts";
@@ -19,25 +19,7 @@ afterAll(async () => {
   await core.fermer();
 });
 
-describe("contrats REST : extraction de texte, webhook (core réel)", () => {
-  it("extraction de texte : UTF-8, latin-1, fichier vide refusé, sans session", async () => {
-    expect(
-      await core.televerser("/api/tools/extract-text", {
-        cookie,
-        fichier: Buffer.from("héllo"),
-        nom: "a.txt",
-      }),
-    ).toEqual({ ok: true, filename: "a.txt", content: "héllo", size: 5 });
-    expect(
-      await core.televerser("/api/tools/extract-text", {
-        cookie,
-        fichier: Buffer.from([0x68, 0xe9]),
-        nom: "b.txt",
-      }),
-    ).toMatchObject({ content: "hé", size: 2 });
-    await core.televerser("/api/tools/extract-text", { cookie: "", fichier: Buffer.from("x"), nom: "c.txt" });
-  });
-
+describe("contrats REST : webhook (core réel)", () => {
   it("webhook : toujours 202, filtre appliqué après authentification par jeton", async () => {
     await core.appeler("POST", "/api/routines", { cookie, corps: { name: "R", cron_expr: "0 8 * * *" } });
     const rot = (await core.appeler("POST", "/api/routines/1/webhook/rotate", { cookie })) as {
@@ -58,7 +40,7 @@ describe("contrats REST : extraction de texte, webhook (core réel)", () => {
 
   it("toutes les routes des domaines interrogées", () => {
     const manquantes = CONTRATS_REST.filter(
-      (r) => ["opencode", "outils", "webhooks"].includes(r.domaine) && !core.couvertes.has(cle(r)),
+      (r) => ["opencode", "webhooks"].includes(r.domaine) && !core.couvertes.has(cle(r)),
     );
     expect(manquantes.map(cle)).toEqual([]);
   });

@@ -7,7 +7,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brancherJournal, readEach } from "@elpis/common";
 
-import { auditLineSchema } from "../../src/memory/audit-schema";
 import { append, isUndone, JOURNAL_NAME, MAX_RECORDS, records } from "../../src/memory/journal";
 import { journalRecordSchema, undoLinkSchema } from "../../src/memory/journal-schema";
 import { passageRowSchema, snippetRowSchema } from "../../src/memory/session-rows-schema";
@@ -111,25 +110,6 @@ describe("journal file", () => {
   });
 });
 
-describe("audit line", () => {
-  it.each([
-    [{ ok: true }, true],
-    [{ ok: 1 }, true],
-    [{ ok: 0 }, false],
-    [{ ok: false }, false],
-    [{}, false],
-    [{ ok: null }, false],
-  ])("ok %j reads %s", (raw, ok) => {
-    expect(auditLineSchema.parse(raw).ok).toBe(ok);
-  });
-  it.each([{ ok: "yes" }, { ok: 2 }, { action: 5 }, { error_code: [] }, { error: {} }, [1], "x"])(
-    "refuses %j",
-    (raw) => {
-      expect(auditLineSchema.safeParse(raw).success).toBe(false);
-    },
-  );
-});
-
 describe("session rows", () => {
   const row = { id: 4, app: "chat", session_id: "s", role: "user", content: "c", ts: 1.5 };
   it("reads the columns of a row and drops what is not a column", () => {
@@ -187,7 +167,6 @@ describe("proof over 10,000 seeded values", () => {
   it.each([
     ["journalRecordSchema", journalRecordSchema],
     ["undoLinkSchema", undoLinkSchema],
-    ["auditLineSchema", auditLineSchema],
     ["passageRowSchema", passageRowSchema],
     ["snippetRowSchema", snippetRowSchema],
   ] as const)("%s never throws, never changes its input and re-reads its own output", (_n, schema) => {

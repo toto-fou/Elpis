@@ -1016,23 +1016,6 @@ describe("memory", () => {
       }
     `);
     expect(await send("PUT", "/api/memory/state/x", user, "{}")).toMatchInlineSnapshot('"404 unknown store"');
-    expect(
-      await forms(INT_QUERY_FORMS, async (v) =>
-        (await send("GET", `/api/memory/audit?limit=${v}`, user)).slice(0, 80),
-      ),
-    ).toMatchInlineSnapshot(`
-      {
-        "": "422 invalid_type query.limit: invalid type (integer expected)",
-        "%205": "422 invalid_type query.limit: invalid type (integer expected)",
-        "%2B5": "422 invalid_type query.limit: invalid type (integer expected)",
-        "-5": "200 {"username":"ada","count":1,"summary":{"add":0,"replace":0,"remove":0,"rewri",
-        "1_000": "422 invalid_type query.limit: invalid type (integer expected)",
-        "5": "200 {"username":"ada","count":3,"summary":{"add":0,"replace":0,"remove":0,"rewri",
-        "5.0": "422 invalid_type query.limit: invalid type (integer expected)",
-        "99999999999999999999": "422 too_big query.limit: out of bounds",
-        "abc": "422 invalid_type query.limit: invalid type (integer expected)",
-      }
-    `);
     expect(await forms(["ABCD", "zz", "%20abcd"], (op) => send("GET", `/api/memory/ops/${op}`, user)))
       .toMatchInlineSnapshot(`
       {

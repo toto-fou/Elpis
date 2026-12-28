@@ -111,27 +111,9 @@
         {},
         null
       ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/observability/audit-recent",
-        {},
-        null
-      ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/observability/audit-recent?hours=0&limit=9999&action_prefix=%20admin.%20",
-        {},
-        null
-      ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/observability/audit-recent?filter_user_id=abc",
-        {},
-        null
-      ],
+      null,
+      null,
+      null,
       [
         "modo",
         "GET",
@@ -558,20 +540,8 @@
         "cache": "no-cache",
         "fichier": null
       },
-      {
-        "statut": 200,
-        "corps": "{\"items\":[],\"total\":0,\"hours\":24}",
-        "type": "application/json; charset=utf-8",
-        "cache": "no-cache",
-        "fichier": null
-      },
-      {
-        "statut": 200,
-        "corps": "{\"items\":[{\"ref\":\"2027-01-15:0\",\"v\":1,\"time\":\"2027-01-15T08:00:00.000Z\",\"ts\":1800000000,\"host\":\"-\",\"service\":\"admin\",\"boot\":\"-\",\"seq\":1,\"action\":\"admin.audit.search\",\"outcome\":\"success\",\"user_id\":1,\"username\":\"admin\",\"ip\":\"127.0.0.1\",\"details\":{\"filters\":{},\"from\":\"2027-01-14\",\"source\":\"audit-recent\",\"to\":\"2027-01-15\"},\"signed\":false,\"kid\":null}],\"total\":1,\"hours\":1}",
-        "type": "application/json; charset=utf-8",
-        "cache": "no-cache",
-        "fichier": null
-      },
+      null,
+      null,
       null,
       {
         "statut": 403,
@@ -815,30 +785,6 @@
     ],
     "audit": [
       [
-        "admin.audit.search",
-        {
-          "filters": {},
-          "from": "2027-01-14",
-          "source": "audit-recent",
-          "to": "2027-01-15"
-        },
-        1,
-        "admin"
-      ],
-      [
-        "admin.audit.search",
-        {
-          "filters": {
-            "action": "admin."
-          },
-          "from": "2027-01-15",
-          "source": "audit-recent",
-          "to": "2027-01-15"
-        },
-        1,
-        "admin"
-      ],
-      [
         "admin.metrics.scrape_token.generate",
         {},
         1,
@@ -926,10 +872,6 @@
       "5": [
         422,
         "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"scope_hours\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
-      ],
-      "9": [
-        422,
-        "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"filter_user_id\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}"
       ],
       "15": [422, "{\"detail\":[{\"type\":\"invalid_value\",\"loc\":[\"body\",\"action\"],\"msg\":\"value not allowed\",\"input\":null}]}"],
       "16": [422, "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}"],

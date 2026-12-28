@@ -95,8 +95,6 @@ describe("console metrics request forms", () => {
         "/api/admin/observability/tool-failures?status=",
         "/api/admin/observability/tool-summary?fresh=true",
         "/api/admin/observability/tool-summary?fresh=1",
-        "/api/admin/observability/audit-recent?filter_user_id=abc",
-        "/api/admin/observability/audit-recent?filter_user_id=",
       ]),
     ).toEqual({
       "/api/admin/stats-dynamic?layout=1": 200,
@@ -113,8 +111,6 @@ describe("console metrics request forms", () => {
       "/api/admin/observability/tool-failures?status=": 200,
       "/api/admin/observability/tool-summary?fresh=true": 422,
       "/api/admin/observability/tool-summary?fresh=1": 200,
-      "/api/admin/observability/audit-recent?filter_user_id=abc": 422,
-      "/api/admin/observability/audit-recent?filter_user_id=": 422,
     });
   });
 

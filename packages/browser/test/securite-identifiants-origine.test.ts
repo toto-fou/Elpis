@@ -14,7 +14,6 @@ import {
   deleteCredentials,
   deleteOwnerCredentials,
   deleteSite,
-  getSiteStats,
   listSitesWithStats,
   normalizeUrl,
   renderFullDomForPrompt,
@@ -77,7 +76,7 @@ describe.each(MOTEURS)("identifiants de sites liés à l'origine exacte (%s)", (
       }),
     ]);
     const coffre = (site: string) =>
-      site === ":8080" ? { username: "admin", origin: JENKINS, use_count: 5, last_ok: 1700.5 } : undefined;
+      site === ":8080" ? { username: "admin", origin: JENKINS, use_count: 5 } : undefined;
     expect(await listSitesWithStats(t.base, coffre)).toEqual([
       expect.objectContaining({
         site: ":8080",
@@ -87,13 +86,6 @@ describe.each(MOTEURS)("identifiants de sites liés à l'origine exacte (%s)", (
         cred_use_count: 5,
       }),
     ]);
-    expect(await getSiteStats(t.base, ":8080", coffre)).toMatchObject({
-      has_credentials: true,
-      cred_username: "admin",
-      cred_origin: JENKINS,
-      cred_use_count: 5,
-    });
-    expect(await getSiteStats(t.base, ":8080")).toMatchObject({ has_credentials: false, cred_last_ok: null });
     expect(JSON.stringify(await listSitesWithStats(t.base, coffre))).not.toContain("mdp");
   });
 

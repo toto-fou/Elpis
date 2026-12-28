@@ -167,7 +167,7 @@ describe("configuration (shared_infra/image/config.py)", () => {
     for (const c of sous<V[]>("config.dalle"))
       expect(
         effectiveMaxN({
-          provider: c["provider"] as string,
+          provider: c["provider"] as "openai" | "sdcpp",
           model: c["model"] as string,
           max_n: c["max_n"] as number,
         }),

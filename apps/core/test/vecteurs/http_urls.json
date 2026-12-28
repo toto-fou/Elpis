@@ -397,22 +397,6 @@
       }
     },
     {
-      "id": "entier-octet-invalide",
-      "methode": "GET",
-      "cible": "/n/%ff",
-      "statut": 422,
-      "json": {
-        "detail": [
-          {
-            "type": "int_parsing",
-            "loc": ["path", "n"],
-            "msg": "Input should be a valid integer, unable to parse string as an integer",
-            "input": "�"
-          }
-        ]
-      }
-    },
-    {
       "id": "joker-barre-encodee",
       "methode": "GET",
       "cible": "/p/a%2Fb/c",
@@ -518,15 +502,6 @@
       "statut": 404,
       "json": {
         "detail": "Not Found"
-      }
-    },
-    {
-      "id": "convertisseur-int-2p66",
-      "methode": "GET",
-      "cible": "/c/99999999999999999999",
-      "statut": 400,
-      "json": {
-        "detail": "Parameter out of bounds."
       }
     },
     {

@@ -131,7 +131,7 @@ export function outilsMemoire(): DefinitionOutil[] {
       nom: "memory",
       famille: "memory",
       definition: definition("memory", CATEGORIE_MEMOIRE),
-      signature: { action: py.literal("add", "remove") },
+      signature: { action: py.str() },
       traiter: (a) => ok({ action: a["action"] }),
     },
   ];

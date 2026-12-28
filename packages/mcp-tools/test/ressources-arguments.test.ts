@@ -2,7 +2,7 @@
 /** packages/mcp-tools/test/ressources-arguments.test.ts — ressources à gabarit d'URI (templates/list, read), arguments gardant leur forme Python (1.0, entiers longs), non finis en null, paramètres en mots-clés seuls. */
 import type { Dict } from "@elpis/common";
 import { clesOrdonnees, noterOrdreDesCles } from "@elpis/common/legacy";
-import { py } from "@elpis/http/legacy";
+import { SchemaPy } from "@elpis/http/legacy";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ok, tokenIdentity } from "../src/boite";
@@ -36,6 +36,8 @@ function ressource(nom: string, modele: string): DefinitionRessource {
   };
 }
 
+const ANY = new SchemaPy<unknown>((v) => v);
+
 function outilBrut(brutes: Dict[]): DefinitionOutil {
   return {
     nom: "forme",
@@ -46,7 +48,7 @@ function outilBrut(brutes: Dict[]): DefinitionOutil {
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       _meta: { category: CATEGORIE_TACHES, fastmcp: { tags: ["task"] } },
     },
-    signature: { a: py.any(), b: py.any().defaut(null) },
+    signature: { a: ANY, b: ANY.defaut(null) },
     motsClesSeuls: true,
     traiter: (_valeurs, _ctx, brut) => {
       brutes.push(brut);

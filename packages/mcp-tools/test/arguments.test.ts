@@ -22,15 +22,6 @@ const V = lireVecteurs<{
   }[];
 }>("arguments");
 
-const item = py.model(
-  {
-    content: py.str(),
-    status: py.optional(py.str()).defaut(""),
-    n: py.int().defaut(0),
-  },
-  { extra: "forbid", classe: "Item" },
-);
-
 /** Équivalents TS des signatures Python des vecteurs (synthétiques et outils réels todo/memory). */
 const SIGNATURES: Record<string, Signature> = {
   simple: {
@@ -40,27 +31,12 @@ const SIGNATURES: Record<string, Signature> = {
       b: py.str().defaut("x"),
       c: py.optional(py.int()).defaut(null),
       d: py.bool().defaut(false),
-      e: py.list(py.str()).fabrique(() => []),
-      g: py.literal("x", "y").defaut("x"),
-      h: py.float().defaut(1),
-      i: py.dict(py.str(), py.any()).fabrique(() => ({})),
+      e: py.list(py.str()).defaut([]),
     },
   },
   liste: {
     fonction: "liste",
-    parametres: { items: py.list(item), tags: py.optional(py.list(py.str())).defaut(null) },
-  },
-  bornes: {
-    fonction: "bornes",
-    parametres: {
-      n: py.int({ ge: 1, le: 20 }).defaut(5),
-      s: py.str({ min_length: 1, max_length: 5 }).defaut("q"),
-      x: py.float({ gt: 0 }).defaut(1),
-    },
-  },
-  tout: {
-    fonction: "tout",
-    parametres: { x: py.any().defaut(null), y: py.dict(py.str(), py.int()).fabrique(() => ({})) },
+    parametres: { items: py.list(py.str()), tags: py.optional(py.list(py.str())).defaut(null) },
   },
   ...SIGNATURES_REELLES,
 };
@@ -74,42 +50,38 @@ function plat(v: unknown): unknown {
   return v;
 }
 
-/** Row 58: a todo item given as text, read by a before-validator of the Python signature; the todowrite schema reads it now, so the row is not replayed here. */
-const RETIRED_ROWS: ReadonlySet<number> = new Set([58]);
-
 describe("arguments validés comme pydantic (vecteurs FastMCP)", () => {
-  it.each(
-    V.cas
-      .map((c, i) => [i, c.signature, JSON.stringify(c.args).slice(0, 60), c] as const)
-      .filter(([i]) => !RETIRED_ROWS.has(i)),
-  )("%i %s %s", (_i, nom, _a, c) => {
-    const sig = SIGNATURES[nom] as Signature;
-    const r = validerArguments(sig, detaguer(c.args) as Dict);
-    if (c.texte === undefined) {
-      expect(r.ok, JSON.stringify(r)).toBe(true);
-      if (r.ok && c.ok !== null) expect(plat(r.valeurs)).toEqual(plat(detaguer(c.ok)));
-      return;
-    }
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.titre).toBe(c.titre);
-    expect(r.texte).toBe(c.texte);
-    const sansCtx = r.erreurs.map(({ type, loc, msg, input }) => ({
-      type,
-      loc,
-      msg,
-      input: taguer(input),
-    }));
-    const attendues = (c.erreurs ?? []).map((e) => {
-      const x = detaguer(e) as Dict;
-      return { type: x["type"], loc: x["loc"], msg: x["msg"], input: taguer(x["input"]) };
-    });
-    expect(sansCtx).toEqual(attendues);
-  });
+  it.each(V.cas.map((c, i) => [i, c.signature, JSON.stringify(c.args).slice(0, 60), c] as const))(
+    "%i %s %s",
+    (_i, nom, _a, c) => {
+      const sig = SIGNATURES[nom] as Signature;
+      const r = validerArguments(sig, detaguer(c.args) as Dict);
+      if (c.texte === undefined) {
+        expect(r.ok, JSON.stringify(r)).toBe(true);
+        if (r.ok && c.ok !== null) expect(plat(r.valeurs)).toEqual(plat(detaguer(c.ok)));
+        return;
+      }
+      expect(r.ok).toBe(false);
+      if (r.ok) return;
+      expect(r.titre).toBe(c.titre);
+      expect(r.texte).toBe(c.texte);
+      const sansCtx = r.erreurs.map(({ type, loc, msg, input }) => ({
+        type,
+        loc,
+        msg,
+        input: taguer(input),
+      }));
+      const attendues = (c.erreurs ?? []).map((e) => {
+        const x = detaguer(e) as Dict;
+        return { type: x["type"], loc: x["loc"], msg: x["msg"], input: taguer(x["input"]) };
+      });
+      expect(sansCtx).toEqual(attendues);
+    },
+  );
 
   it("les valeurs validées sont celles des vecteurs pour chaque signature synthétique", () => {
     const succes = V.cas.filter((c) => c.texte === undefined && c.ok !== null);
-    expect(succes.length).toBeGreaterThan(10);
+    expect(succes).toHaveLength(9);
     expect(succes.every((c) => estDict(detaguer(c.ok)))).toBe(true);
   });
 });

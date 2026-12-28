@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/legacy/urls.test.ts — raw URLs and JSON reply bodies replayed from the recording, on routes that read their parameters with the old HTTP layer. */
+/** apps/core/test/legacy/urls.test.ts — raw URLs and JSON reply bodies replayed from the recording, on routes that read their parameters as text. */
 import { readFileSync } from "node:fs";
 import { connect } from "node:net";
 import type { AddressInfo } from "node:net";
@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { DefinitionRoute } from "../../src/routes";
 import { appTest } from "../aides";
-import { entrees, py } from "@elpis/http/legacy";
+import { parametreChemin, parseParams, textParam } from "@elpis/http";
 
 interface Reponse {
   statut: number;
@@ -39,13 +39,13 @@ const route = (chemin: string, traiter: DefinitionRoute["traiter"]): DefinitionR
 
 /** Les routes de l'app de référence, écrites comme un porteur de routes les écrirait. */
 const ROUTES: DefinitionRoute[] = [
-  route("/f/:nom", (r) => entrees(r, { path: { nom: py.str() } }).path),
-  route("/f/:nom/g", (r) => ({ nom_g: entrees(r, { path: { nom: py.str() } }).path.nom })),
-  route("/n/:n", (r) => entrees(r, { path: { n: py.int() } }).path),
-  route("/p/*", (r) => ({ x: entrees(r, { path: { x: py.str().alias("*") } }).path.x })),
-  route("/c/:call_id([0-9]+)", (r) => entrees(r, { path: { call_id: py.int() } }).path),
+  route("/f/:nom", (r) => ({ nom: parametreChemin(r, "nom") })),
+  route("/f/:nom/g", (r) => ({ nom_g: parametreChemin(r, "nom") })),
+  route("/n/:n", (r) => ({ n: Number(parametreChemin(r, "n")) })),
+  route("/p/*", (r) => ({ x: parametreChemin(r, "*") })),
+  route("/c/:call_id([0-9]+)", (r) => ({ call_id: Number(parametreChemin(r, "call_id")) })),
   route("/statique", () => ({ ok: true })),
-  route("/q", (r) => entrees(r, { query: { v: py.str().defaut("") } }).query),
+  route("/q", (r) => parseParams(r, { query: { v: textParam() } }).query),
   route("/nan", () => ({ x: NaN })),
   route("/inf", () => ({ x: [1, { y: -Infinity }] })),
   route("/demi", () => ({ x: "a\ud800" })),

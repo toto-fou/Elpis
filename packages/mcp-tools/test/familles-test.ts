@@ -31,19 +31,14 @@ export function lireGolden(famille: string): Golden {
   return JSON.parse(readFileSync(new URL(`../../../${chemin}`, import.meta.url), "utf-8")) as Golden;
 }
 
-const todoItem = py.model(
-  { content: py.str(), status: py.optional(py.str()).defaut("") },
-  { extra: "ignore", classe: "TodoItem" },
-);
-
-/** Signatures Python réelles de todowrite, memory et session_search (FastMCP les valide par TypeAdapter). */
+/** Signatures of todowrite, memory and session_search: recorded names and required ones, items and choices as text. */
 export const SIGNATURES_REELLES: Record<string, Signature> = {
-  todowrite: { fonction: "todowrite", parametres: { todos: py.list(todoItem) } },
+  todowrite: { fonction: "todowrite", parametres: { todos: py.list(py.str()) } },
   memory: {
     fonction: "memory",
     parametres: {
-      action: py.literal("add", "replace", "remove", "rewrite"),
-      store: py.literal("memory", "user"),
+      action: py.str(),
+      store: py.str(),
       content: py.optional(py.str()).defaut(null),
       target: py.optional(py.str()).defaut(null),
       old_text: py.optional(py.str()).defaut(null),

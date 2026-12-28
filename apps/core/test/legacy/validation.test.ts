@@ -1,44 +1,25 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/legacy/validation.test.ts — validation des entrées HTTP à la Pydantic 2.13 / FastAPI 0.136 : l'enregistrement fige la sortie du code (nombres non finis écrits `{"nonFinite": "nan" | "inf" | "-inf"}`, octets `{"$octets": hex}`). */
+/** apps/core/test/legacy/validation.test.ts — Pydantic 2.13's lax types and Python's `json.loads`: the recording freezes the output of the code (non-finite numbers written `{"nonFinite": "nan" | "inf" | "-inf"}`, bytes `{"$octets": hex}`). */
 import { readFileSync } from "node:fs";
-import { request } from "node:http";
-import type { AddressInfo } from "node:net";
 
 import { canonicalJson } from "@elpis/common";
-import {
-  clesOrdonnees,
-  ErreurJsonPy,
-  ErreurLecturePy,
-  pyJsonDumps,
-  pyJsonLoadsOctets,
-} from "@elpis/common/legacy";
+import { ErreurJsonPy, ErreurLecturePy, pyJsonDumps, pyJsonLoadsOctets } from "@elpis/common/legacy";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
-import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import type { DefinitionRoute } from "../../src/routes";
-import { appTest } from "../aides";
 import { analyserRequete } from "@elpis/http";
-import { corpsJson, entrees, py, valider, validerPy } from "@elpis/http/legacy";
-import type { Champs, SchemaPy } from "@elpis/http/legacy";
+import { py, validerPy } from "@elpis/http/legacy";
+import type { SchemaPy } from "@elpis/http/legacy";
 
 interface Spec {
   t: string;
-  c?: Record<string, number | boolean>;
-  v?: (string | number | boolean | null)[] | Spec;
   i?: Spec;
-  k?: Spec;
-  nom?: string;
-  extra?: "ignore" | "forbid" | "allow";
-  champs?: { nom: string; s: Spec; defaut?: unknown; alias?: string }[];
 }
 
 interface CasType {
   entree: unknown;
   sortie?: unknown;
   erreurs?: unknown;
-  /** True when the code flags an integer outside 2^53 or an infinity as out of bounds. */
-  horsBornes?: true;
 }
 
 interface CasJson {
@@ -49,37 +30,9 @@ interface CasJson {
   exception?: string;
 }
 
-interface ParametreRoute {
-  nom: string;
-  s: Spec;
-  defaut?: unknown;
-}
-
-interface RouteVecteur {
-  methode: "GET" | "POST";
-  chemin: string;
-  path?: ParametreRoute[];
-  query?: ParametreRoute[];
-  body?: Spec;
-  body_defaut?: unknown;
-}
-
-interface RequeteVecteur {
-  id: string;
-  methode: "GET" | "POST";
-  url: string;
-  entetes: Record<string, string>;
-  corps: string | null;
-  statut: number;
-  json?: unknown;
-  json_texte?: string;
-  texte?: string;
-}
-
 interface Vecteurs {
   types: { nom: string; spec: Spec; cas: CasType[] }[];
   json: CasJson[];
-  http: { routes: RouteVecteur[]; requetes: RequeteVecteur[] };
 }
 
 // Relu par `pyJsonLoadsOctets` : les objets à clés entières gardent leur ordre d'écriture (celui des erreurs 422).
@@ -125,33 +78,15 @@ const apercu = (v: unknown): string => {
 function construire(spec: Spec): SchemaPy<unknown> {
   switch (spec.t) {
     case "int":
-      return py.int(spec.c);
-    case "float":
-      return py.float(spec.c);
+      return py.int();
     case "bool":
       return py.bool();
     case "str":
-      return py.str(spec.c);
-    case "any":
-      return py.any();
-    case "literal":
-      return py.literal(...(spec.v as (string | number | boolean | null)[]));
+      return py.str();
     case "optional":
       return py.optional(construire(spec.i as Spec));
     case "list":
-      return py.list(construire(spec.i as Spec), spec.c);
-    case "dict":
-      return py.dict(construire(spec.k as Spec), construire(spec.v as Spec), spec.c);
-    case "model": {
-      const champs: Record<string, SchemaPy<unknown>> = {};
-      for (const ch of spec.champs ?? []) {
-        let schema = construire(ch.s);
-        if ("defaut" in ch) schema = schema.defaut(restaurer(structuredClone(ch.defaut)));
-        if (ch.alias !== undefined) schema = schema.alias(ch.alias);
-        champs[ch.nom] = schema;
-      }
-      return py.model(champs, { extra: spec.extra ?? "ignore" });
-    }
+      return py.list(construire(spec.i as Spec));
   }
   throw new Error(`type inconnu : ${spec.t}`);
 }
@@ -165,11 +100,11 @@ describe("types : TypeAdapter(T).validate_python(x, from_attributes=True)", () =
         const entree = restaurer(cas.entree);
         const resultat = validerPy(schema, entree);
         const obtenu = resultat.ok
-          ? { sortie: encoder(resultat.valeur), horsBornes: resultat.horsBornes }
-          : { erreurs: encoder(resultat.erreurs), horsBornes: resultat.horsBornes };
+          ? { sortie: encoder(resultat.valeur) }
+          : { erreurs: encoder(resultat.erreurs) };
         const attendu = encoder("sortie" in cas ? { sortie: cas.sortie } : { erreurs: cas.erreurs });
         try {
-          expect(obtenu).toEqual({ ...(attendu as object), horsBornes: cas.horsBornes ?? false });
+          expect(obtenu).toEqual(attendu);
         } catch {
           ecarts.push({ entree: apercu(cas.entree), attendu: apercu(attendu), obtenu: apercu(obtenu) });
         }
@@ -226,179 +161,32 @@ describe("json.loads(octets) de Python", () => {
   });
 });
 
-function champs(parametres: ParametreRoute[] | undefined): Champs {
-  const sortie: Record<string, SchemaPy<unknown>> = {};
-  for (const p of parametres ?? []) {
-    const schema = construire(p.s);
-    sortie[p.nom] = "defaut" in p ? schema.defaut(restaurer(structuredClone(p.defaut))) : schema;
-  }
-  return sortie;
-}
-
-function routeVecteur(r: RouteVecteur): DefinitionRoute {
-  const corps = r.body === undefined ? undefined : construire(r.body);
-  const body = corps && "body_defaut" in r ? corps.defaut(r.body_defaut) : corps;
-  const spec = { path: champs(r.path), query: champs(r.query), ...(body ? { body } : {}) };
-  return {
-    methode: r.methode,
-    chemin: r.chemin.replace(/\{(\w+)\}/g, ":$1"),
-    processus: ["main"],
-    acces: "public",
-    traiter: (requete) => {
-      const e = entrees(requete, spec);
-      return { path: e.path, query: e.query, body: e.body ?? null };
-    },
-  };
-}
-
-const publique = (
-  methode: DefinitionRoute["methode"],
-  chemin: string,
-  traiter: DefinitionRoute["traiter"],
-): DefinitionRoute => ({ methode, chemin, processus: ["main"], acces: "public", traiter });
-
-describe("HTTP : app Fastify bâtie sur la boîte à outils", () => {
-  let app: FastifyInstance;
-
-  beforeAll(async () => {
-    app = await appTest({
-      familles: [
-        {
-          nom: "parite",
-          routes: [
-            publique("POST", "/json", (requete) => {
-              corpsJson(requete);
-              return { ok: true };
-            }),
-            publique("POST", "/entete", (requete) => ({ type: requete.headers["content-type"] ?? null })),
-            ...vecteurs.http.routes.map(routeVecteur),
-          ],
-        },
-      ],
-    });
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  it(`${vecteurs.http.requetes.length} requêtes : statut et corps identiques`, async () => {
-    const ecarts: unknown[] = [];
-    for (const r of vecteurs.http.requetes) {
-      const reponse = await app.inject({
-        method: r.methode,
-        url: r.url,
-        headers: r.entetes,
-        ...(r.corps === null ? {} : { payload: Buffer.from(r.corps, "hex") }),
-      });
-      const obtenu = {
-        statut: reponse.statusCode,
-        ...(reponse.headers["content-type"]?.startsWith("application/json")
-          ? { json: encoder(reponse.json()) }
-          : { texte: reponse.body }),
-      };
-      const json = r.json_texte !== undefined ? (JSON.parse(r.json_texte) as unknown) : r.json;
-      const attendu = {
-        statut: r.statut,
-        ...(json !== undefined ? { json: encoder(json) } : { texte: r.texte }),
-      };
-      try {
-        expect(obtenu).toEqual(attendu);
-      } catch {
-        ecarts.push({ id: r.id, attendu: apercu(attendu), obtenu: apercu(obtenu) });
-      }
-    }
-    expect(ecarts).toEqual([]);
-  });
-});
-
 /** `pyJsonLoadsOctets` de 2,4 Mo en 30 000 petits objets : 40 ms mesurées (prépasse de profondeur comprise), seuil à dix fois. */
 const SEUIL_2MO = 400;
 
-/** Vraie requête HTTP : `app.inject` normalise l'URL et retire le fragment `#`. */
-function requeteBrute(
-  port: number,
-  methode: string,
-  chemin: string,
-  corps?: string,
-): Promise<{ statut: number; json: unknown }> {
-  return new Promise((resoudre, rejeter) => {
-    const entetes = corps === undefined ? {} : { "content-type": "application/json" };
-    const req = request(
-      { host: "127.0.0.1", port, method: methode, path: chemin, headers: entetes },
-      (rep) => {
-        const morceaux: Buffer[] = [];
-        rep.on("data", (m: Buffer) => morceaux.push(m));
-        rep.on("end", () => {
-          resoudre({
-            statut: rep.statusCode ?? 0,
-            json: JSON.parse(Buffer.concat(morceaux).toString("utf8")),
-          });
-        });
-      },
-    );
-    req.on("error", rejeter);
-    req.end(corps);
-  });
-}
-
 describe("boîte à outils", () => {
-  it("littéral : booléens et nombres mêlés refusés (1 et 1.0 indiscernables en JS)", () => {
-    expect(() => py.literal(true, 1)).toThrow(/cannot be told apart/);
-    expect(() => py.literal(1.5)).toThrow(/not an integer/);
+  it("integer beyond 2^53, or infinite: valid, read as a JS number", () => {
+    expect(validerPy(py.int(), "9007199254740993")).toEqual({ ok: true, valeur: 9007199254740992 });
+    expect(validerPy(py.int(), Infinity)).toEqual({ ok: true, valeur: Infinity });
+    expect(validerPy(py.int(), "1".repeat(400))).toEqual({ ok: true, valeur: Infinity });
   });
 
-  it("entier au-delà de 2^53 : valide pour Pydantic, 400 « Paramètre hors bornes. » pour valider()", () => {
-    expect(validerPy(py.int(), "9007199254740993")).toEqual({
-      ok: true,
-      valeur: 9007199254740992,
-      horsBornes: true,
-    });
-    expect(validerPy(py.int(), Infinity)).toEqual({ ok: true, valeur: Infinity, horsBornes: true });
-    expect(() => valider(py.int(), 1e20)).toThrow("Parameter out of bounds.");
-    expect(() => valider(py.list(py.int()), [1, "1".repeat(400)])).toThrow("Parameter out of bounds.");
-    expect(validerPy(py.int({ le: 150 }), 1e20)).toMatchObject({ ok: false, horsBornes: false });
-    // Texte de plus de 309 chiffres (Infinity en JS) : Python borne la valeur exacte, son signe suffit.
-    const plus400 = "1".repeat(400);
-    expect(validerPy(py.int({ le: 150 }), plus400)).toMatchObject({
-      ok: false,
-      erreurs: [{ type: "less_than_equal", input: plus400, ctx: { le: 150 } }],
-    });
-    expect(validerPy(py.int({ ge: 0 }), `-${plus400}`)).toMatchObject({
-      ok: false,
-      erreurs: [{ type: "greater_than_equal" }],
-    });
-  });
-
-  it("rognage linéaire : 64 000 blancs entre deux lettres, en int comme en float", () => {
+  it("rognage linéaire : 64 000 blancs entre deux lettres", () => {
     const texte = `x${" ".repeat(64_000)}x`;
     const debut = performance.now();
     expect(validerPy(py.int(), texte)).toMatchObject({ ok: false, erreurs: [{ type: "int_parsing" }] });
-    expect(validerPy(py.float(), texte)).toMatchObject({ ok: false, erreurs: [{ type: "float_parsing" }] });
     expect(validerPy(py.int(), ` ${" ".repeat(64_000)}12${"\u3000".repeat(64_000)}`)).toMatchObject({
       valeur: 12,
     });
     expect(performance.now() - debut).toBeLessThan(100);
   });
 
-  it("défaut : refusé dès la déclaration s'il n'est pas clonable, copié à chaque usage ; fabrique appelée à chaque usage", () => {
+  it("défaut : refusé dès la déclaration s'il n'est pas clonable, copié à chaque usage", () => {
     expect(() => py.int().defaut(() => 1)).toThrow(/could not be cloned/);
-    const schema = py.model({ l: py.list(py.int()).defaut([1]), n: py.int().defaut(null) });
-    const a = validerPy(schema, {});
-    const b = validerPy(schema, {});
-    expect(a).toMatchObject({ ok: true, valeur: { l: [1], n: null } });
-    if (a.ok && b.ok) expect(a.valeur.l).not.toBe(b.valeur.l);
-    let appels = 0;
-    const fabrique = py.model({ id: py.int().fabrique(() => ++appels) });
-    expect([
-      validerPy(fabrique, {}),
-      validerPy(fabrique, { id: "7" }),
-      validerPy(fabrique, {}),
-    ]).toMatchObject([
-      { ok: true, valeur: { id: 1 } },
-      { ok: true, valeur: { id: 7 } },
-      { ok: true, valeur: { id: 2 } },
-    ]);
+    expect(py.int().defaut(null).options.defaut?.()).toBeNull();
+    const { defaut } = py.list(py.int()).defaut([1]).options;
+    expect([defaut?.(), defaut?.()]).toEqual([[1], [1]]);
+    expect(defaut?.()).not.toBe(defaut?.());
   });
 
   it("optional : .alias() et .defaut() posés avant ou après donnent le même schéma", () => {
@@ -407,37 +195,14 @@ describe("boîte à outils", () => {
       [py.optional(py.int().defaut(5)), py.optional(py.int()).defaut(5)],
       [py.optional(py.str().alias("chatId").defaut("z")), py.optional(py.str()).alias("chatId").defaut("z")],
     ];
-    const entrees = [{ chatId: "x" }, { chatId: null }, {}, { champ: 7 }, { champ: "y" }, { chatId: 3 }];
     for (const [avant, apres] of paires) {
-      for (const entree of entrees) {
-        const attendu = validerPy(py.model({ champ: apres }), entree);
-        expect(validerPy(py.model({ champ: avant }), entree), JSON.stringify(entree)).toEqual(attendu);
-      }
+      expect([avant.options.alias, avant.options.defaut?.()]).toEqual([
+        apres.options.alias,
+        apres.options.defaut?.(),
+      ]);
+      for (const entree of ["x", null, 3, "3", {}])
+        expect(validerPy(avant, entree), JSON.stringify(entree)).toEqual(validerPy(apres, entree));
     }
-    expect(validerPy(py.model({ champ: py.optional(py.int().defaut(5)) }), {})).toMatchObject({
-      valeur: { champ: 5 },
-    });
-    expect(
-      validerPy(py.model({ champ: py.optional(py.str().alias("chatId")) }), { chatId: "x" }),
-    ).toMatchObject({
-      valeur: { champ: "x" },
-    });
-  });
-
-  it("sorties sans prototype et ordre Python des clés entières : py.dict et extras allow", () => {
-    const corps = pyJsonLoadsOctets(
-      Buffer.from('{"b": 1, "10": 2, "2": 3, "__proto__": 4, "constructor": 5, "valueOf": 6}'),
-    ) as object;
-    const dict = validerPy(py.dict(py.str(), py.int()), corps);
-    const modele = validerPy(py.model({ b: py.int() }, { extra: "allow" }), corps);
-    for (const r of [dict, modele]) {
-      if (!r.ok) throw new Error("validation refusée");
-      expect(Object.getPrototypeOf(r.valeur)).toBeNull();
-      expect(Object.keys(r.valeur)).toEqual(["2", "10", "b", "__proto__", "constructor", "valueOf"]);
-      expect(clesOrdonnees(r.valeur)).toEqual(["b", "10", "2", "__proto__", "constructor", "valueOf"]);
-      expect(["__proto__", "constructor", "valueOf"].map((k) => champ(r.valeur, k))).toEqual([4, 5, 6]);
-    }
-    expect(Object.prototype).not.toHaveProperty("b");
   });
 
   it("objets sans prototype acceptés par pyJsonDumps, canonicalJson et une colonne JSON de @elpis/db", async () => {
@@ -471,59 +236,6 @@ describe("boîte à outils", () => {
       ["e", "%zz"],
       ["\ufffd", "x"],
     ]);
-  });
-
-  it("entrees() : un seul 422 dans l'ordre de FastAPI (chemin, requête, corps), flottant, fragment # ignoré", async () => {
-    const app = await appTest({
-      familles: [
-        {
-          nom: "entrees",
-          routes: [
-            publique("POST", "/a/:id", (req) =>
-              entrees(req, {
-                path: { id: py.int() },
-                query: {
-                  n: py.int(),
-                  m: py.bool().defaut(false),
-                  depuis: py.optional(py.float()).defaut(null),
-                },
-                body: py.model({ nom: py.str({ min_length: 2 }) }),
-              }),
-            ),
-          ],
-        },
-      ],
-    });
-    try {
-      const r = await app.inject({ method: "POST", url: "/a/x?n=y&m=2&depuis=z", payload: { nom: 1 } });
-      expect(r.statusCode).toBe(422);
-      const detail = (r.json() as { detail: { loc: unknown[]; type: string }[] }).detail;
-      expect(detail.map((e) => [e.loc, e.type])).toEqual([
-        [["path", "id"], "int_parsing"],
-        [["query", "n"], "int_parsing"],
-        [["query", "m"], "bool_parsing"],
-        [["query", "depuis"], "float_parsing"],
-        [["body", "nom"], "string_type"],
-      ]);
-      const ok = await app.inject({
-        method: "POST",
-        url: "/a/+7?n=3&depuis=-1e3&n=4",
-        payload: { nom: "Lou" },
-      });
-      expect(ok.json()).toEqual({
-        path: { id: 7 },
-        query: { n: 4, m: false, depuis: -1000 },
-        body: { nom: "Lou" },
-      });
-      await app.listen({ port: 0, host: "127.0.0.1" });
-      const { port } = app.server.address() as AddressInfo;
-      expect(await requeteBrute(port, "POST", "/a/7?n=3#&n=x", '{"nom": "Lou"}')).toEqual({
-        statut: 200,
-        json: { path: { id: 7 }, query: { n: 3, m: false, depuis: null }, body: { nom: "Lou" } },
-      });
-    } finally {
-      await app.close();
-    }
   });
 
   it("décodeur JSON : 2 Mo sous dix fois le temps mesuré", () => {

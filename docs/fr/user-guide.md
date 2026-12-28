@@ -729,9 +729,9 @@ Si des tâches de fond tournent pour cette conversation, la confirmation vous pr
 
 Les trois premiers formats téléchargent un fichier. **PDF** ouvre une version imprimable dans un nouvel onglet et lance l'impression : choisissez l'enregistrement en PDF dans la fenêtre de votre navigateur.
 
-### Le nombre de conversations gardées
+### La limite des conversations actives
 
-L'application garde un nombre limité de conversations actives, fixé par l'administrateur. Au-delà, les plus anciennes sont supprimées. Les conversations archivées ne comptent pas dans cette limite : archiver est le moyen de garder une conversation aussi longtemps que vous le voulez.
+L'administrateur fixe le nombre de conversations qui restent actives, 100 par défaut. Au-delà, celles qui n'ont pas servi depuis le plus longtemps sont archivées. Rien n'est supprimé : Paramètres › **Outils et données** › **Archives** les liste, et **Restaurer** en ramène une.
 
 ### Pour en tirer le maximum
 
@@ -758,7 +758,7 @@ Un projet regroupe des conversations et leur donne les mêmes instructions, une 
 - Pour ranger une conversation existante, ouvrez son menu, puis **Déplacer vers**.
 - Sous une conversation vide, la puce **Projet** choisit le projet avant le premier message.
 - **Nouveau chat** commence sans projet, même depuis une conversation de projet. Seul le bouton d'un projet la commence dans le projet.
-- Les conversations d'un projet ne comptent pas dans la limite des conversations actives : elles ne sont pas supprimées automatiquement. Sorties du projet, elles comptent de nouveau ; au-delà de la limite, les plus anciennes sont archivées.
+- Les conversations d'un projet ne comptent pas dans la limite des conversations actives : elles ne sont pas archivées automatiquement. Sorties du projet, elles comptent de nouveau.
 - À la suppression d'un projet, ses instructions et sa mémoire sont effacées, ses fichiers sont gardés, et vous choisissez de garder ses conversations ou de les supprimer. Celles qui sont archivées sont gardées.
 
 ## Les sous-agents
@@ -2189,7 +2189,7 @@ Sous chaque réponse, une ligne indique la durée, la vitesse, les jetons de ré
 
 #### Une conversation a disparu
 
-Au-delà du nombre de conversations fixé par l'administrateur, les plus anciennes sont supprimées : archivez celles que vous voulez garder. Voir [Les conversations](#les-conversations).
+Elle est sans doute archivée : au-delà du nombre de conversations fixé par l'administrateur, celles qui n'ont pas servi depuis le plus longtemps passent dans Paramètres › **Outils et données** › **Archives**. Cliquez sur **Restaurer** pour la ramener. Voir [Les conversations](#les-conversations).
 
 #### Un outil a échoué. Est-ce un bug ?
 

@@ -19,7 +19,7 @@ import type { OptionsRun } from "../loop/orchestrateur";
 import { logMetric, tokenHex } from "../loop/ports";
 import type { SortieRun } from "../loop/sortie";
 import {
-  enforceRecentChatsCap,
+  archiveChatsBeyondCap,
   finalizeTurnMeta,
   getChat,
   isChatSaveRefusal,
@@ -669,7 +669,7 @@ export async function* runTurn(
               `chat_id=${court(chatId)} — not overwritten`,
           );
         } else {
-          await enforceRecentChatsCap(db, uid);
+          await archiveChatsBeyondCap(db, uid);
           persisted = true;
           issueJobs.message = issueJobs.reponse = true;
         }
@@ -682,7 +682,7 @@ export async function* runTurn(
           );
           try {
             await res.persistChat(uid, nouveau, finalTitle, full, Date.now() / 1000, null);
-            await enforceRecentChatsCap(db, uid);
+            await archiveChatsBeyondCap(db, uid);
             chatEffectif = nouveau;
             persisted = true;
           } catch (e2) {

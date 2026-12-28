@@ -125,7 +125,7 @@ Reference schemas:
 | `messages_json` | TEXT | Full history (thinking **stripped** — live only) |
 | `meta_json` | TEXT | Chat tool toggles (categories + `ext:<id>` + `shared:<n>`) |
 | `updated_at` | REAL | Also serves as the optimistic concurrency token |
-| `archived` / `archived_at` | INTEGER / REAL | |
+| `archived` / `archived_at` | INTEGER / REAL | Date of the last archive or restore |
 
 #### `editor_routines` / `editor_routine_runs`
 

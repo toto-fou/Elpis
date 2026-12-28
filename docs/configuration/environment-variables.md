@@ -82,7 +82,7 @@ as missing.
 | `APP_SESSION_SECRET_FILE` | — | — | File holding the session secret, after `APP_SESSION_SECRET` and before `app.session_secret`, then ignored: read only, never created nor replaced; missing, unreadable or shorter than 40 characters, the start is refused. Set by the units to the key handed by systemd (`%d/session.secret`) |
 | `APP_ENCRYPTION_KEY` | `app.encryption_key` | `.encryption_key` next to the database | Legacy (Fernet) encryption key |
 | `APP_ENCRYPTION_KEY_PATH` | — | — | File holding the legacy encryption key, after `APP_ENCRYPTION_KEY` and before `app.encryption_key`, then ignored: read only, never created (`.encryption_key` is then ignored); missing or invalid, encryption is unavailable (`CRITICAL` in the log). Set by the units to the key handed by systemd (`%d/encryption.key`) |
-| `APP_MAX_RECENT_CHATS` | `app.max_recent_chats` | `100` | Max active conversations — **destructive** beyond it (see below); re-read live |
+| `APP_MAX_RECENT_CHATS` | `app.max_recent_chats` | `100` | Max active conversations per account: the ones used longest ago are archived beyond it; re-read live |
 | `APP_SANDBOX_DIR` | — | `user_sandboxes` | Sandbox root (propagated as an absolute path) |
 | `APP_SKILLS_DIR` / `APP_USER_SKILLS_DIR` | — | `user_db/global_skills` / `user_skills` | Skill stores: instance library of the administrators (with the `learned/` drafts) / personal stores |
 | `APP_SHIPPED_SKILLS_DIR` | — | `apps/core/skills` | Skills shipped with the application, read only, under the instance library (the tests point it elsewhere) |

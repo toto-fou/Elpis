@@ -729,9 +729,9 @@ Good to know:
 
 The first three formats download a file. **PDF** opens a printable version in a new tab and starts printing: choose to save as PDF in your browser's print window.
 
-### The number of chats kept
+### The limit of active chats
 
-The application keeps a limited number of active chats, set by the administrator. Beyond it, the oldest are deleted. Archived chats do not count toward this limit: archiving is the way to keep a chat as long as you want.
+The administrator sets how many chats stay active, 100 by default. Beyond it, the ones used longest ago are archived. Nothing is deleted: Settings › **Tools and data** › **Archives** lists them, and **Restore** brings one back.
 
 ### Getting the most out of it
 
@@ -758,7 +758,7 @@ Good to know:
 - To file an existing chat, open its menu, then **Move to**.
 - Under an empty chat, the **Project** chip picks the project before the first message.
 - **New chat** starts without a project, even from a chat of a project. Only the button of a project starts it in the project.
-- The chats of a project do not count in the limit of active chats: they are not deleted automatically. Out of the project, they count again; beyond the limit, the oldest ones are archived.
+- The chats of a project do not count in the limit of active chats: they are not archived automatically. Out of the project, they count again.
 - When you delete a project, its instructions and its memory are erased, its files are kept, and you choose to keep its chats or delete them. Archived ones are kept.
 
 ## Subagents
@@ -2189,7 +2189,7 @@ Under each answer, a line shows the duration, the speed, the thinking tokens and
 
 #### A chat has disappeared
 
-Beyond the number of chats set by the administrator, the oldest ones are deleted: archive the ones you want to keep. See [Managing chats](#managing-chats).
+It is probably archived: beyond the number of chats set by the administrator, the ones used longest ago go to Settings › **Tools and data** › **Archives**. Click **Restore** to bring it back. See [Managing chats](#managing-chats).
 
 #### A tool failed. Is it a bug?
 

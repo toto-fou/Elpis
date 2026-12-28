@@ -3,13 +3,13 @@
 
 import type { Application, Request, Response } from "express";
 
-import { VISION_WIDTH, writeScreenshot, callStep, visionRequested } from "../captures.ts";
+import { VISION_WIDTH, writeScreenshot, visionRequested } from "../captures.ts";
 import type { ServiceContext } from "../context.ts";
 import { documentWithoutFragment } from "../events.ts";
 import { getAllFrames } from "../locator.ts";
 import { uniqueSelector, sourceOf } from "../page_util.ts";
 import type { Box } from "../page_util.ts";
-import { GESTURE_BUDGET_MS, interceptors } from "../request.ts";
+import { GESTURE_BUDGET_MS, changedSince, interceptors } from "../request.ts";
 import { compactConsole } from "../result_util.ts";
 
 /** Query of /smart_inspect. */
@@ -845,38 +845,12 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
       }
 
       // since_step: only the elements that are new, or whose (selector|type|text) key changed, since the snapshot of that step.
-      const s = req.session!;
-      s._inspectSnapshots = s._inspectSnapshots || {}; // step -> Set<key>
-      const currentKeys = new Set(data.interactives.map((it) => `${it.selector}|${it.type}|${it.text}`));
-      // Snapshot the current state under the step of this call for future diffs.
-      const upcomingStep = callStep(req);
-      s._inspectSnapshots[upcomingStep] = currentKeys;
-      // Bound the snapshot history so it can't grow forever (keep last 20)
-      const snapKeys = Object.keys(s._inspectSnapshots)
-        .map(Number)
-        .sort((a, b) => a - b);
-      while (snapKeys.length > 20) {
-        delete s._inspectSnapshots[snapKeys.shift()!];
-      }
-
-      let filteredInteractives = data.interactives;
-      let diffMeta = null;
-      if (sinceStep > 0 && s._inspectSnapshots[sinceStep]) {
-        const prev = s._inspectSnapshots[sinceStep];
-        filteredInteractives = data.interactives.filter(
-          (it) => !prev.has(`${it.selector}|${it.type}|${it.text}`),
-        );
-        diffMeta = {
-          since_step: sinceStep,
-          total_now: data.interactives.length,
-          added_or_changed: filteredInteractives.length,
-        };
-      }
+      const { step, items, diff } = changedSince(req, data.interactives, sinceStep);
       // Vision of the model asked for by the tool host: one image reduced to 1024 px, taken before the reply in what remains of the client's time (no margin: no image, rather than a late inspection); the core reads it back by its name.
       const remainingMs = (req.receivedAt || Date.now()) + GESTURE_BUDGET_MS - VISION_MARGIN_MS - Date.now();
       const vision =
         visionRequested(req) && remainingMs >= VISION_MIN_DELAY_MS
-          ? await writeScreenshot(ctx, page, req.sessionId, `vision_${req.sessionId}_${upcomingStep}.jpg`, {
+          ? await writeScreenshot(ctx, page, req.sessionId, `vision_${req.sessionId}_${step}.jpg`, {
               width: VISION_WIDTH,
               timeoutMs: Math.min(VISION_MAX_DELAY_MS, remainingMs),
             })
@@ -884,9 +858,9 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
 
       res.json({
         ...data,
-        interactives: filteredInteractives,
-        diff: diffMeta,
-        step: upcomingStep,
+        interactives: items,
+        diff,
+        step,
         level,
         viewport_only: viewportOnly,
         max_items: maxItems,

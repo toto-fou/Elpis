@@ -4,14 +4,14 @@ import path from "path";
 
 import type { Application, Request, Response } from "express";
 
-import { explicitScreenshotName, callStep, screenshotOnFailure } from "../captures.ts";
+import { explicitScreenshotName, screenshotOnFailure } from "../captures.ts";
 import type { ServiceContext } from "../context.ts";
 import { locatorFromParams } from "../locator.ts";
 import { compilerMotif } from "../motif.ts";
 import { uniqueSelector, sourceOf } from "../page_util.ts";
 import type { Box } from "../page_util.ts";
 import { SCREENSHOT_DIR } from "../settings.ts";
-import { interceptors } from "../request.ts";
+import { changedSince, interceptors } from "../request.ts";
 import { echapperDsl, paramsOf } from "../result_util.ts";
 import type { TargetParams } from "../result_util.ts";
 import { bestEffort, tolerated, transient } from "../best-effort.ts";
@@ -488,7 +488,6 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
           };
         },
         {
-          mode,
           viewportOnly,
           maxItems,
           wantAnnotation,
@@ -512,26 +511,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
       }
 
       // since_step diff (uses smart_inspect's snapshot store for cross-tool consistency)
-      const s = req.session!;
-      s._inspectSnapshots = s._inspectSnapshots || {};
-      const upcomingStep = callStep(req);
-      s._inspectSnapshots[upcomingStep] = new Set(
-        data.items.map((it) => `${it.selector}|${it.type}|${it.text}`),
-      );
-      const snapKeys = Object.keys(s._inspectSnapshots)
-        .map(Number)
-        .sort((a, b) => a - b);
-      while (snapKeys.length > 20) {
-        delete s._inspectSnapshots[snapKeys.shift()!];
-      }
-
-      let items = data.items;
-      let diff = null;
-      if (sinceStep > 0 && s._inspectSnapshots[sinceStep]) {
-        const prev = s._inspectSnapshots[sinceStep];
-        items = data.items.filter((it) => !prev.has(`${it.selector}|${it.type}|${it.text}`));
-        diff = { since_step: sinceStep, total_now: data.items.length, added_or_changed: items.length };
-      }
+      const { step, items, diff } = changedSince(req, data.items, sinceStep);
 
       // Render an indexed text view if asked
       const indexedText = items
@@ -548,7 +528,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         indexed: mode === "indexed" ? indexedText : undefined,
         screenshot,
         diff,
-        step: upcomingStep,
+        step,
         count: items.length,
         candidates_total: data.candidates_total,
         omitted: data.omitted,

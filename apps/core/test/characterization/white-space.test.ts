@@ -164,7 +164,7 @@ describe("skin CSS checks", () => {
   /** "ok" when the sheet is accepted, else the refusal. */
   const check = (css: string): string => {
     try {
-      validateCss(css);
+      validateCss(css, new Set(["a.png"]));
       return "ok";
     } catch (e) {
       if (!(e instanceof SkinError)) throw e;

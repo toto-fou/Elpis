@@ -573,10 +573,8 @@
       ],
       "cible": "[f876]",
       "index": 1,
-      "matched_by": "id",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -585,10 +583,8 @@
       ],
       "cible": "[9a9b] texte totalement p\u00e9rim\u00e9",
       "index": 0,
-      "matched_by": "id",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -597,10 +593,8 @@
       ],
       "cible": "[ffff] uses sqlite",
       "index": 1,
-      "matched_by": "substring",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -608,10 +602,8 @@
       ],
       "cible": "[ffff]",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -620,10 +612,8 @@
       ],
       "cible": "9a9b",
       "index": 0,
-      "matched_by": "id",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -632,10 +622,8 @@
       ],
       "cible": "  9a9b  ",
       "index": 0,
-      "matched_by": "id",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -644,10 +632,8 @@
       ],
       "cible": "9A9B",
       "index": 0,
-      "matched_by": "id",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -656,10 +642,8 @@
       ],
       "cible": "pr\u00e9f\u00e9rences de codage python : - indentation",
       "index": 0,
-      "matched_by": "substring",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -668,13 +652,11 @@
       ],
       "cible": "apple",
       "index": null,
-      "matched_by": "",
       "candidates": [
         0,
         1
       ],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -683,10 +665,8 @@
       ],
       "cible": "pr\u00e9f\u00e8re des r\u00e9ponses concises svp",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": 0,
-      "closest_score": 0.91
+      "closest_index": 0
     },
     {
       "entries": [
@@ -695,10 +675,8 @@
       ],
       "cible": "quelque chose\n\u00a7\nd'autre",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -707,10 +685,8 @@
       ],
       "cible": "fade",
       "index": 0,
-      "matched_by": "substring",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -719,10 +695,8 @@
       ],
       "cible": "abcd",
       "index": 0,
-      "matched_by": "substring",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -730,19 +704,15 @@
       ],
       "cible": "",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [],
       "cible": "x",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -750,10 +720,8 @@
       ],
       "cible": "   ",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -761,10 +729,8 @@
       ],
       "cible": "STRASSE",
       "index": 0,
-      "matched_by": "substring",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -772,10 +738,8 @@
       ],
       "cible": "a\u2026",
       "index": 0,
-      "matched_by": "substring",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -784,10 +748,8 @@
       ],
       "cible": "note sur le deploiement jenkins",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": 0,
-      "closest_score": 0.97
+      "closest_index": 0
     },
     {
       "entries": [
@@ -796,10 +758,8 @@
       ],
       "cible": "serveur ecoute port 8443 svp",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": 0,
-      "closest_score": 0.82
+      "closest_index": 0
     },
     {
       "entries": [
@@ -808,10 +768,8 @@
       ],
       "cible": "aaxbbxcc",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -820,13 +778,11 @@
       ],
       "cible": "m\u00eame",
       "index": null,
-      "matched_by": "",
       "candidates": [
         0,
         1
       ],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -835,13 +791,11 @@
       ],
       "cible": "[f685fdfe33dc]",
       "index": null,
-      "matched_by": "",
       "candidates": [
         0,
         1
       ],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -850,10 +804,8 @@
       ],
       "cible": "[abc]",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": 0,
-      "closest_score": 0.6
+      "closest_index": 0
     },
     {
       "entries": [
@@ -862,10 +814,8 @@
       ],
       "cible": "[0123456789abcdef0123456789abcdef01234567]",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -874,10 +824,8 @@
       ],
       "cible": "\ud83d\ude00 emoji",
       "index": 0,
-      "matched_by": "substring",
       "candidates": [],
-      "closest_index": null,
-      "closest_score": 0
+      "closest_index": null
     },
     {
       "entries": [
@@ -885,10 +833,8 @@
       ],
       "cible": "abcxyzdefghij",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": 0,
-      "closest_score": 0.77
+      "closest_index": 0
     },
     {
       "entries": [
@@ -897,10 +843,8 @@
       ],
       "cible": "aa bb cc dd ee fg zz",
       "index": null,
-      "matched_by": "",
       "candidates": [],
-      "closest_index": 0,
-      "closest_score": 0.8
+      "closest_index": 0
     }
   ],
   "blocs": [

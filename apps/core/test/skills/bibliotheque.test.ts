@@ -20,6 +20,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
 import { ArchiveZip, ecrireZip } from "@elpis/common";
 import type { EntreeZipEcrite } from "@elpis/common";
+import { SCAN_CACHE_TTL_S } from "@elpis/skills";
 
 import {
   preparerFichiers,
@@ -46,7 +47,6 @@ import {
   saveGlobalSkill,
   saveLearnedSkill,
   saveUserSkill,
-  SCAN_CACHE_TTL_S,
   SKILL_FILE_MAX_BYTES,
   SKILL_ZIP_MAX_BYTES,
   SKILL_ZIP_MAX_FILES,

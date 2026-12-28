@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { JETONS_PERSO, verifierSkinPerso } from "../src/appearance/perso";
+import { evaluerSkinPerso, JETONS_PERSO } from "../src/appearance/perso";
 
 const DOSSIER = resolve(__dirname, "../skills/appearance");
 const lire = (rel: string): string => readFileSync(resolve(DOSSIER, rel), "utf8");
@@ -19,7 +19,7 @@ describe("skill appearance", () => {
     const exemples = blocs(lire("references/exemples.md"));
     expect(exemples.length).toBe(2);
     for (const e of exemples) {
-      const r = verifierSkinPerso(JSON.parse(e));
+      const r = evaluerSkinPerso(JSON.parse(e)).rapport;
       expect(r.erreurs).toEqual([]);
       expect(r.ok).toBe(true);
       expect(r.css).toContain("body.elpis-skin-perso");
@@ -41,9 +41,9 @@ describe("skill appearance", () => {
     const connus = new Set(JETONS_PERSO);
     const derives = new Set(
       [
-        ...verifierSkinPerso(JSON.parse(blocs(lire("references/exemples.md"))[0] ?? "{}")).css.matchAll(
-          /(--[a-z0-9-]+):/g,
-        ),
+        ...evaluerSkinPerso(
+          JSON.parse(blocs(lire("references/exemples.md"))[0] ?? "{}"),
+        ).rapport.css.matchAll(/(--[a-z0-9-]+):/g),
       ].map((m) => m[1]),
     );
     const utilises = new Set(

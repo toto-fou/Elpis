@@ -21,7 +21,7 @@ import { vi } from "vitest";
 import type { SourceRedemarrage } from "../../src/events/redemarrage";
 import type { Journal } from "../../src/journal";
 import type { ModeApp } from "../../src/mode";
-import { monterFamilles } from "../../src/routes";
+import { verificationDuMode } from "../../src/routes";
 import type { Famille, RouteMontee } from "../../src/routes";
 import { journalMuet } from "../aides";
 import {
@@ -30,6 +30,7 @@ import {
   installerLecteurCorps,
   installerMultipart,
   MANDATAIRES_DE_CONFIANCE,
+  monterFamilles,
 } from "@elpis/http";
 import { poserIdentite } from "../aides-session";
 
@@ -139,9 +140,13 @@ export async function appAuthentifiee(
   installerLecteurCorps(app);
   if (options.multipart) await installerMultipart(app, 100 * 1024 * 1024);
   const familles = Array.isArray(famille) ? (famille as readonly Famille[]) : [famille as Famille];
-  const routes = monterFamilles(app, mode, [...familles, familleConnexion], creerGardes(dep)).filter(
-    (r) => r.famille !== familleConnexion.nom,
-  );
+  const routes = monterFamilles(
+    app,
+    mode,
+    [...familles, familleConnexion],
+    creerGardes(dep),
+    verificationDuMode(mode),
+  ).filter((r) => r.famille !== familleConnexion.nom);
   await app.ready();
   return { app, routes };
 }

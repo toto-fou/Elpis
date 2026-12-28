@@ -24,6 +24,7 @@ import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
+import { THUMB_SIDE } from "@elpis/images";
 import { avecVerrou, cheminVerrou } from "@elpis/locks";
 
 import { deleteAllChats, deleteChat, deleteChatsByIds, upsertChat } from "../../src/chat/stockage";
@@ -52,7 +53,6 @@ import {
   root,
   saveImages,
   sweepOrphans,
-  THUMB_SIDE,
   urlFor,
   validId,
 } from "../../src/images/magasin";

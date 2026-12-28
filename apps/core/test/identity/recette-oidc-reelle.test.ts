@@ -15,7 +15,7 @@ import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { composeCore } from "../../src/composition";
-import { testerFournisseur } from "../../src/identity/essai";
+import { lancerTest } from "../../src/identity/essai";
 import { enregistrerSecret, enregistrerTestReussi, secretFournisseur } from "../../src/identity/fournisseurs";
 import { ancreIdentite } from "../../src/identity/ancre";
 import { preparerRattachement } from "../../src/identity/rattachement";
@@ -302,11 +302,11 @@ describe.skipIf(RECETTE === null)("recette sur un fournisseur OpenID Connect ré
 
   it("bouton Tester : découverte, points d'accès, algorithme, clés et secret passent, sans échec", async () => {
     const { type: _type, ...reglages } = fournisseur;
-    const r = await testerFournisseur(
+    const r = await lancerTest(
       { type: "oidc", ...reglages },
       { publicUrl: recette.public_url, cookieSecure: true, adminsLocaux: 1 },
       { oidc: { secretEnregistre: (f) => secretFournisseur(t.base, f) } },
-    );
+    ).resultat;
     expect(r.steps.filter((e) => e.level === "fail").map((e) => `${e.id} : ${e.detail}`)).toEqual([]);
     expect(r.steps.map((e) => e.id)).toEqual(
       expect.arrayContaining([

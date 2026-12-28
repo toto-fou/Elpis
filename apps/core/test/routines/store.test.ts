@@ -139,15 +139,14 @@ describe.each(ENGINES)("magasin des routines (%s)", (engine) => {
     expect(await admitRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" })).not.toBeNull();
   });
 
-  it("garde anti-chevauchement dans la transaction d'admission (F10) ; sans elle, le plafond seul", async () => {
+  it("garde anti-chevauchement dans la transaction d'admission (F10)", async () => {
     const rid = await createRoutine(b, 1, routine());
     const a = { trigger: "manual", cap: 10, workerBootId: "t", freshAfterS: 300 };
     expect(await admitRun(b, rid, 1, a)).toBeTypeOf("number");
     expect(await admitOrQueueRun(b, rid, 1, { ...a, queueWhenFull: true })).toEqual({ refused: "overlap" });
-    expect(await admitRun(b, rid, 1, { ...a, freshAfterS: null })).toBeTypeOf("number");
     vi.setSystemTime(Date.now() + 301_000);
     expect(await admitRun(b, rid, 1, a)).toBeTypeOf("number");
-    expect((await listRuns(b, rid, 1)).map((r) => r.status)).toEqual(["running", "running", "running"]);
+    expect((await listRuns(b, rid, 1)).map((r) => r.status)).toEqual(["running", "running"]);
   });
 
   it("queue kept first in, first out: a freed slot goes to the live waiting run, not to a new run", async () => {

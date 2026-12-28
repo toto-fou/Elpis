@@ -212,27 +212,12 @@
         ],
         "memoire": {
           "total": 16694493184,
-          "available": 10113581056,
           "percent": 39.4,
-          "used": 6580912128,
-          "free": 1073401856,
-          "active": 6700247040,
-          "inactive": 5562479616,
-          "buffers": 411750400,
-          "cached": 7795042304,
-          "shared": 328804352,
-          "slab": 831841280
+          "used": 6580912128
         },
         "disques": {
-          "read_count": 333928,
-          "write_count": 543797,
           "read_bytes": 13341616640,
-          "write_bytes": 16914286080,
-          "read_time": 127705,
-          "write_time": 553916,
-          "read_merged_count": 16335,
-          "write_merged_count": 303669,
-          "busy_time": 399401
+          "write_bytes": 16914286080
         },
         "demarrage": 1767225600.0,
         "coeurs": 2,
@@ -285,27 +270,12 @@
         ],
         "memoire": {
           "total": 2097152000,
-          "available": 588284928,
           "percent": 71.9,
-          "used": 1508867072,
-          "free": 102400000,
-          "active": 921600000,
-          "inactive": 179200000,
-          "buffers": 0,
-          "cached": 593921024,
-          "shared": 12641280,
-          "slab": 0
+          "used": 1508867072
         },
         "disques": {
-          "read_count": 108,
-          "write_count": 58,
           "read_bytes": 1540096,
-          "write_bytes": 362496,
-          "read_time": 48,
-          "write_time": 88,
-          "read_merged_count": 10,
-          "write_merged_count": 14,
-          "busy_time": 98
+          "write_bytes": 362496
         },
         "demarrage": 1600000000.0,
         "coeurs": 8,
@@ -353,27 +323,12 @@
         ],
         "memoire": {
           "total": 1024000000,
-          "available": 512000000,
           "percent": 50.0,
-          "used": 512000000,
-          "free": 307200000,
-          "active": 0,
-          "inactive": 0,
-          "buffers": 0,
-          "cached": 204810240,
-          "shared": 0,
-          "slab": 0
+          "used": 512000000
         },
         "disques": {
-          "read_count": 1012,
-          "write_count": 2000,
           "read_bytes": 41009152,
-          "write_bytes": 81920000,
-          "read_time": 301,
-          "write_time": 600,
-          "read_merged_count": 10,
-          "write_merged_count": 20,
-          "busy_time": 702
+          "write_bytes": 81920000
         },
         "demarrage": 1767225600.0,
         "coeurs": 2,
@@ -416,16 +371,8 @@
         ],
         "memoire": {
           "total": 1024000,
-          "available": 409600,
           "percent": 60.0,
-          "used": 614400,
-          "free": 409600,
-          "active": 0,
-          "inactive": 0,
-          "buffers": 0,
-          "cached": 0,
-          "shared": 0,
-          "slab": 0
+          "used": 614400
         },
         "disques": null,
         "demarrage": 1767225600.0,
@@ -474,96 +421,55 @@
     ],
     "disques": [
       {
-        "read_count": 105,
-        "write_count": 206,
         "read_bytes": 537600,
-        "write_bytes": 1054720,
-        "read_time": 11,
-        "write_time": 22,
-        "read_merged_count": 0,
-        "write_merged_count": 0,
-        "busy_time": 33
+        "write_bytes": 1054720
       },
       {
-        "read_count": 158,
-        "write_count": 258,
         "read_bytes": 803840,
-        "write_bytes": 1320960,
-        "read_time": 16,
-        "write_time": 27,
-        "read_merged_count": 0,
-        "write_merged_count": 0,
-        "busy_time": 38
+        "write_bytes": 1320960
       },
       {
-        "read_count": 160,
-        "write_count": 270,
         "read_bytes": 819200,
-        "write_bytes": 1382400,
-        "read_time": 16,
-        "write_time": 27,
-        "read_merged_count": 0,
-        "write_merged_count": 0,
-        "busy_time": 38
+        "write_bytes": 1382400
       },
       {
-        "read_count": 171,
-        "write_count": 281,
         "read_bytes": 870912,
-        "write_bytes": 1434112,
-        "read_time": 18,
-        "write_time": 29,
-        "read_merged_count": 0,
-        "write_merged_count": 0,
-        "busy_time": 40
+        "write_bytes": 1434112
       },
       {
-        "read_count": 176,
-        "write_count": 287,
         "read_bytes": 896512,
-        "write_bytes": 1464832,
-        "read_time": 19,
-        "write_time": 30,
-        "read_merged_count": 0,
-        "write_merged_count": 0,
-        "busy_time": 41
+        "write_bytes": 1464832
       }
     ],
     "statvfs": [
       {
         "total": 250903199744,
         "used": 148503199744,
-        "free": 89583616000,
         "percent": 62.4
       },
       {
         "total": 102400,
         "used": 0,
-        "free": 102400,
         "percent": 0.0
       },
       {
         "total": 0,
         "used": 0,
-        "free": 0,
         "percent": 0.0
       },
       {
         "total": 512000,
         "used": 486400,
-        "free": 0,
         "percent": 100.0
       },
       {
         "total": 12288,
         "used": 8192,
-        "free": 4096,
         "percent": 66.7
       },
       {
         "total": 1000204886016,
         "used": 500102443008,
-        "free": 450092195840,
         "percent": 52.6
       }
     ]

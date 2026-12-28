@@ -15,7 +15,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { creerFamilleAdminIdentite } from "../src/admin/routes-identite";
-import { testerFournisseur } from "../src/identity/essai";
+import { lancerTest } from "../src/identity/essai";
 import type { ContexteEssai } from "../src/identity/essai";
 import { enregistrerSecret } from "../src/identity/fournisseurs";
 import { validerFournisseur } from "../src/identity/reglages";
@@ -41,7 +41,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur OIDC", () => {
   });
 
   const tester = async (extra: Record<string, unknown> = {}, secret: string | null = "s3cr3t") => {
-    const r = await testerFournisseur(
+    const r = await lancerTest(
       oidcValide({
         issuer: idp.issuer,
         id_token_alg: "ES256",
@@ -51,7 +51,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur OIDC", () => {
       }),
       CONTEXTE,
       { sortant: { juger: VERS_BOUCLE }, oidc: { secretEnregistre: async () => secret } },
-    );
+    ).resultat;
     return { ...r, par: Object.fromEntries(r.steps.map((e) => [e.id, e.level])) };
   };
 

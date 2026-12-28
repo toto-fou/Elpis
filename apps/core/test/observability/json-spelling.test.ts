@@ -50,20 +50,8 @@ describe("metric event tags column", () => {
     const text = await textePrometheus({
       base: t.base,
       systeme: {
-        virtualMemory: () => ({
-          total: 2,
-          available: 1,
-          percent: 50,
-          used: 1,
-          free: 1,
-          active: 0,
-          inactive: 0,
-          buffers: 0,
-          cached: 0,
-          shared: 0,
-          slab: 0,
-        }),
-        diskUsage: () => ({ total: 2, used: 1, free: 1, percent: 50 }),
+        virtualMemory: () => ({ total: 2, percent: 50, used: 1 }),
+        diskUsage: () => ({ total: 2, used: 1, percent: 50 }),
       },
       cpuPourcent: () => 12,
       echantillons: [

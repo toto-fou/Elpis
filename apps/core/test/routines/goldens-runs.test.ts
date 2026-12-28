@@ -113,7 +113,7 @@ async function replay(base: Base, inputs: Dict): Promise<Dict[]> {
         trigger: String(c["declencheur"]),
         cap: Number(c["plafond"]),
         workerBootId: String(c["boot"]),
-        freshAfterS: c["chevauchement_s"] === undefined ? null : Number(c["chevauchement_s"]),
+        ...(c["chevauchement_s"] === undefined ? {} : { freshAfterS: Number(c["chevauchement_s"]) }),
       });
     else if (name === "ignorer")
       returned = await insertSkippedRun(base, routine(), account(), {

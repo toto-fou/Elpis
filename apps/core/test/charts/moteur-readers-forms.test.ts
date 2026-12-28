@@ -49,7 +49,7 @@ const RUNNERS: Record<string, (input: string) => string> = {
   toNumber: (t) =>
     outcome(() => {
       const n = toNumber(load(t));
-      return [n.value, n.unit, n.coerced];
+      return [n.value, n.unit];
     }),
   toDate: (t) => outcome(() => toDate(load(t))),
   monthKey: (t) => outcome(() => monthKey(load(t))),

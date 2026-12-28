@@ -9,14 +9,28 @@ import {
   couleurAdmise,
   deriver,
   evaluerSkinPerso,
-  JETONS_DERIVES_ETAT,
   JETONS_PERSO,
   JETONS_REQUIS,
   MAX_PERSO_OCTETS,
   rayonAdmis,
-  verifierSkinPerso,
 } from "../src/appearance/perso";
 import { expandedStylesheet } from "../src/web/stylesheet";
+
+const verifierSkinPerso = (m: unknown) => evaluerSkinPerso(m).rapport;
+
+/** State and accent tokens the server derives, outside the list a personal skin may set. */
+const JETONS_DERIVES_ETAT = [
+  "--ok-text",
+  "--ok-text-strong",
+  "--warn-text",
+  "--warn-text-strong",
+  "--danger-text",
+  "--danger-strong",
+  "--ok",
+  "--ok-fg",
+  "--accent-500",
+  "--accent-400",
+];
 
 const CLAIR = {
   "--app-bg": "#f1f5f9",
@@ -65,9 +79,6 @@ describe("habillage personnel : cas valide", () => {
     expect(rapport.css).toContain("body.elpis-skin-perso.elpis-app-dark {");
     expect(rapport.css).toContain("--accent-fg:");
     expect(rapport.css).not.toMatch(/url\(|var\(--(?!radius)/);
-  });
-  it("verifierSkinPerso rend le même rapport", () => {
-    expect(verifierSkinPerso(base()).ok).toBe(true);
   });
   it("les jetons requis sont tous dans la liste blanche", () => {
     for (const k of JETONS_REQUIS) expect(JETONS_PERSO).toContain(k);
@@ -258,9 +269,6 @@ describe("habillage personnel : cas valide", () => {
     expect(rapport.css).toContain("body.elpis-skin-perso.elpis-app-dark {");
     expect(rapport.css).toContain("--accent-fg:");
     expect(rapport.css).not.toMatch(/url\(|var\(--(?!radius)/);
-  });
-  it("verifierSkinPerso rend le même rapport", () => {
-    expect(verifierSkinPerso(base()).ok).toBe(true);
   });
   it("les jetons requis sont tous dans la liste blanche", () => {
     for (const k of JETONS_REQUIS) expect(JETONS_PERSO).toContain(k);

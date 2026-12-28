@@ -44,10 +44,8 @@ import { fenetreJours, usageDuCompte } from "../../src/observability/usage-compt
 import {
   currentUsageCtx,
   installerExecutionUsage,
-  isolerUsage,
   normalizeUsage,
   recordTurnUsage,
-  setUsageContext,
   usageScope,
 } from "../../src/observability/usage-contexte";
 import type { TourUsage, UsageExecution } from "../../src/observability/usage-contexte";
@@ -60,11 +58,11 @@ import {
   usageGroup,
   usageTotals,
 } from "../../src/observability/usage-registre";
-import type { FiltresUsage, LigneUsage } from "../../src/observability/usage-registre";
+import type { LigneUsage } from "../../src/observability/usage-registre";
 import { appTest } from "../aides";
 
 type Kw = Record<string, unknown>;
-type Op = ["lire"] | ["set", string, Kw] | ["scope", string, Kw, Op[]];
+type Op = ["lire"] | ["scope", string, Kw, Op[]];
 
 const TEXTE = readFileSync(new URL("../vecteurs/observabilite-usage.json", import.meta.url), "utf-8");
 const FICHIER = JSON.parse(TEXTE) as {
@@ -119,7 +117,6 @@ function ctx(): Kw {
 function jouer(ops: Op[], sortie: Kw[]): Kw[] {
   for (const op of ops) {
     if (op[0] === "lire") sortie.push(ctx());
-    else if (op[0] === "set") setUsageContext(op[1], options(op[2]));
     else usageScope(op[1], options(op[2]), () => jouer(op[3], sortie));
   }
   return sortie;
@@ -181,16 +178,13 @@ async function lignes(x: Executeur, table: string): Promise<Kw[]> {
 async function agreger(x: Executeur, nom: string, args: unknown[], kw: Kw): Promise<unknown> {
   if (nom === "usage_group") {
     const [dim, since] = args as [string, number];
-    return usageGroup(x, dim, since, null, {
+    return usageGroup(x, dim, since, {
       ...(kw["metric"] !== undefined ? { metric: kw["metric"] as string } : {}),
       ...(kw["limit"] !== undefined ? { limit: kw["limit"] as number } : {}),
     });
   }
-  const [since, until = null] = args as [number, number | null];
-  const filtres = kw as FiltresUsage;
-  return nom === "usage_totals"
-    ? usageTotals(x, since, until, filtres)
-    : usageCacheTotals(x, since, until, filtres);
+  const [since] = args as [number];
+  return nom === "usage_totals" ? usageTotals(x, since) : usageCacheTotals(x, since);
 }
 
 async function baseAvecComptes(moteur: "sqlite" | "postgres"): Promise<BaseDeTest> {
@@ -222,13 +216,10 @@ describe("fonctions pures rejouées", () => {
     });
   });
 
-  it("usage_scope et set_usage_context : héritage, restauration, isolation", () => {
+  it("usage_scope : héritage, restauration", () => {
     const attendu = R("portees") as Kw[][];
     V.portees.forEach((ops, i) => {
-      expect(
-        isolerUsage(() => jouer(ops, [])),
-        `scénario ${i}`,
-      ).toEqual(attendu[i]);
+      expect(jouer(ops, []), `scénario ${i}`).toEqual(attendu[i]);
     });
     expect(currentUsageCtx().source).toBe("unknown");
   });
@@ -243,18 +234,16 @@ describe("fonctions pures rejouées", () => {
 describe("contexte d'usage à travers l'asynchrone", () => {
   it("une tâche fille hérite du contexte de sa création ; le parent est restauré en sortie", async () => {
     const vus: Kw[] = [];
-    await isolerUsage(() =>
-      usageScope("chat", { userId: 1, originId: "c1" }, async () => {
-        const enfant = new Promise<void>((fin) =>
-          setTimeout(() => {
-            usageScope("subagent", { originId: "c1#a", parentId: "c1" }, () => vus.push(ctx()));
-            fin();
-          }, 5),
-        );
-        await enfant;
-        vus.push(ctx());
-      }),
-    );
+    await usageScope("chat", { userId: 1, originId: "c1" }, async () => {
+      const enfant = new Promise<void>((fin) =>
+        setTimeout(() => {
+          usageScope("subagent", { originId: "c1#a", parentId: "c1" }, () => vus.push(ctx()));
+          fin();
+        }, 5),
+      );
+      await enfant;
+      vus.push(ctx());
+    });
     expect(vus).toEqual([
       { source: "subagent", user_id: 1, origin_id: "c1#a", parent_id: "c1" },
       { source: "chat", user_id: 1, origin_id: "c1", parent_id: "" },
@@ -263,8 +252,7 @@ describe("contexte d'usage à travers l'asynchrone", () => {
 
   it("deux requêtes concurrentes ne se voient pas", async () => {
     const lire = (source: string, uid: number): Promise<Kw> =>
-      isolerUsage(async () => {
-        setUsageContext(source, { userId: uid });
+      usageScope(source, { userId: uid }, async () => {
         await new Promise((fin) => setTimeout(fin, uid));
         return ctx();
       });
@@ -298,7 +286,7 @@ describe.each(MOTEURS)("registre et magasins rejoués (%s)", (moteur) => {
             usageScope(source, options(o), fn),
         appel,
       );
-      resultats.push(await isolerUsage(emboite));
+      resultats.push(await emboite());
     }
     expect(resultats).toEqual(R("tours_resultats"));
     expect(await lignes(t.base, "usage_events")).toEqual(R("tours"));
@@ -529,24 +517,22 @@ describe("ports de la boucle branchés", () => {
   });
 
   it("un tour d'une portée nommée hérite du compte et de l'origine du tour parent", async () => {
-    await isolerUsage(() =>
-      usageScope("chat", { userId: 2, originId: "c7" }, async () => {
-        expect(contexteUsage().utilisateurCourant()).toBe(2);
-        await enregistrerTour(t.base, {
-          model: "m",
-          path: "classic",
-          inputTokens: 5,
-          outputTokens: 1,
-          submittedTokens: 5,
-          thinkingTokens: 0,
-          usage: {},
-          durationMs: 3,
-          iterations: 1,
-          status: "ok",
-          scope: "title",
-        });
-      }),
-    );
+    await usageScope("chat", { userId: 2, originId: "c7" }, async () => {
+      expect(contexteUsage().utilisateurCourant()).toBe(2);
+      await enregistrerTour(t.base, {
+        model: "m",
+        path: "classic",
+        inputTokens: 5,
+        outputTokens: 1,
+        submittedTokens: 5,
+        thinkingTokens: 0,
+        usage: {},
+        durationMs: 3,
+        iterations: 1,
+        status: "ok",
+        scope: "title",
+      });
+    });
     const [l] = await t.base.all("SELECT source, user_id, origin_id, parent_id FROM usage_events");
     expect(l).toEqual({ source: "title", user_id: 2, origin_id: "c7", parent_id: "" });
     await t.base.run("DELETE FROM usage_events");
@@ -642,15 +628,13 @@ describe("ports de la boucle branchés", () => {
       ordre.push(`run:${p.genre}`);
       return fn();
     });
-    const vu = await isolerUsage(() =>
-      usageScope("chat", { userId: 4, originId: "c1" }, () =>
-        dansPortee(
-          { genre: "subagent", userId: null, chatId: "c1#x", model: "m", engine: "builtin", parentId: "c1" },
-          async () => {
-            ordre.push("corps");
-            return ctx();
-          },
-        ),
+    const vu = await usageScope("chat", { userId: 4, originId: "c1" }, () =>
+      dansPortee(
+        { genre: "subagent", userId: null, chatId: "c1#x", model: "m", engine: "builtin", parentId: "c1" },
+        async () => {
+          ordre.push("corps");
+          return ctx();
+        },
       ),
     );
     expect(ordre).toEqual(["run:subagent", "corps"]);

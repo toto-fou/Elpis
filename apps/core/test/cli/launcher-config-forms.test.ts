@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { configPaths, listenAddress, writeFolders, httpsActive } from "../../src/cli/launcher";
+import { configPaths, listenAddress, httpsActive } from "../../src/cli/launcher";
 
 let R = "";
 
@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe("launcher questions: config.json form → answers", () => {
-  it("listen address, HTTPS, folders written, config paths", () => {
+  it("listen address, HTTPS, config paths", () => {
     const forms: [string, (p: string) => void][] = [
       ["absent", () => undefined],
       ["looping link", (p) => symlinkSync(p, p)],
@@ -35,15 +35,15 @@ describe("launcher questions: config.json form → answers", () => {
       const p = join(R, `${name.replaceAll(" ", "-")}.json`);
       make(p);
       const s = { env: { APP_CONFIG_PATH: p } };
-      return [name, listenAddress(s), httpsActive(s), writeFolders(s), configPaths(s).replaceAll(R, "<R>")];
+      return [name, listenAddress(s), httpsActive(s), configPaths(s).replaceAll(R, "<R>")];
     });
     expect(rows).toEqual([
-      ["absent", "127.0.0.1", false, "", ""],
-      ["looping link", "127.0.0.1", false, "", ""],
-      ["dead link", "127.0.0.1", false, "", ""],
-      ["folder", "127.0.0.1", false, "", ""],
-      ["listen lan", "0.0.0.0", false, "", ""],
-      ["no listen key", "0.0.0.0", false, "main admin\t/m", "backup.remote.dest_path\t/m"],
+      ["absent", "127.0.0.1", false, ""],
+      ["looping link", "127.0.0.1", false, ""],
+      ["dead link", "127.0.0.1", false, ""],
+      ["folder", "127.0.0.1", false, ""],
+      ["listen lan", "0.0.0.0", false, ""],
+      ["no listen key", "0.0.0.0", false, "backup.remote.dest_path\t/m"],
     ]);
   });
 });

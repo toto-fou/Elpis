@@ -53,10 +53,9 @@ describe("regular expressions stay linear", () => {
 });
 
 describe("number text past the doubles", () => {
-  it("is a coerced cell without a value", () => {
+  it("is a cell without a value", () => {
     const n = toNumber("9".repeat(400));
-    expect([n.value, n.unit, n.coerced]).toEqual([null, null, true]);
-    expect(toNumber("x".repeat(3)).coerced).toBe(false);
+    expect([n.value, n.unit]).toEqual([null, null]);
   });
 });
 

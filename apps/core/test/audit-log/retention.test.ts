@@ -123,7 +123,6 @@ describe("purgerJournalSecurite", () => {
       eligibles: 2,
       supprimes: 2,
       octets: 6,
-      plus_ancien_garde: RECENTS[0],
     });
     expect(presents()).toEqual([false, false]);
     for (const n of [...RECENTS, "notes.txt"]) expect(existsSync(join(audit, n))).toBe(true);

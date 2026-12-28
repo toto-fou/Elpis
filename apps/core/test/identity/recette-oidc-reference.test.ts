@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { testerFournisseur } from "../../src/identity/essai";
+import { lancerTest } from "../../src/identity/essai";
 import { secretFournisseur } from "../../src/identity/fournisseurs";
 import { formulaire, navigateur, ouvrirBancRecette, temoins, traverserFournisseur } from "./recette-outils";
 import type { BancRecette, Compte, Ecoute } from "./recette-outils";
@@ -88,11 +88,11 @@ describe.skipIf(RECETTE === null)("recette sur un fournisseur OpenID Connect de 
 
       it("bouton Tester : toutes les étapes passent, PKCE S256 annoncé", async () => {
         const { type: _type, ...reglages } = b.fournisseur();
-        const r = await testerFournisseur(
+        const r = await lancerTest(
           { type: "oidc", ...reglages },
           { publicUrl: recette.public_url, cookieSecure: true, adminsLocaux: 1 },
           { oidc: { secretEnregistre: (f) => secretFournisseur(b.t.base, f) } },
-        );
+        ).resultat;
         expect(r.steps.filter((e) => e.level === "fail").map((e) => `${e.id} : ${e.detail}`)).toEqual([]);
         expect(r.steps.map((e) => e.id)).not.toContain("pkce");
       }, 60_000);

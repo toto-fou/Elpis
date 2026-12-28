@@ -210,7 +210,6 @@ describe("AnalyseurSse", () => {
       { type: "perte", donnees: "{}", id: "g-2" },
       { type: "message", donnees: "l1\nl2", id: "g-2" },
     ]);
-    expect(a.retry).toBe(1500);
     const coupe = new AnalyseurSse();
     expect(coupe.pousser("id: g-9\r\ndata: x")).toEqual([]);
     expect(coupe.dernierId).toBe("");

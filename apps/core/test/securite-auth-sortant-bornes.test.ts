@@ -6,8 +6,8 @@ import type { AddressInfo, Server as ServeurTcp, Socket } from "node:net";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { lancerTest, testerFournisseur } from "../src/identity/essai";
-import type { ContexteEssai } from "../src/identity/essai";
+import { lancerTest } from "../src/identity/essai";
+import type { ContexteEssai, ResultatEssai } from "../src/identity/essai";
 import { validerFournisseur } from "../src/identity/reglages";
 import {
   classifyError,
@@ -117,24 +117,6 @@ describe("échéance globale du test d'un fournisseur", () => {
     expect(jugements, "le juge n'est appelé qu'une fois").toBe(1);
   });
 
-  it("testerFournisseur rend la même échéance", async () => {
-    const lent = async (): Promise<{ motif: null; adresses: string[] }> => {
-      await dormir(300);
-      return { motif: null, adresses: ["127.0.0.1"] };
-    };
-    const r = await testerFournisseur(
-      oidcValide({ issuer: `https://serveur.invalid:${port}/realms/x` }),
-      BON,
-      {
-        delaiGlobalMs: 80,
-        sortant: { juger: lent },
-      },
-    );
-    expect(r.steps.at(-1)?.id).toBe("timeout");
-    await dormir(400);
-    expect(connexions).toBe(0);
-  });
-
   it("connexion en cours à l'échéance : abandonnée, socket détruite", async () => {
     const r = await lancerTest(oidcValide({ issuer: `https://muet.invalid:${port}/realms/x` }), BON, {
       delaiGlobalMs: 150,
@@ -195,9 +177,9 @@ describe("messages TLS et connexion TLS brute", () => {
     const c = httpsClient({ juger: VERS_BOUCLE, magasin: [] });
     expect(await echec(c.fetch(`https://${NOM}:${port}/`))).toBe("pas_tls");
     await c.fermer();
-    const r = await testerFournisseur(oidcValide({ issuer: `https://${NOM}:${port}/realms/x` }), BON, {
+    const r = await lancerTest(oidcValide({ issuer: `https://${NOM}:${port}/realms/x` }), BON, {
       sortant: { juger: VERS_BOUCLE, magasin: [] },
-    });
+    }).resultat;
     expect(r.steps.at(-1)?.detail).toContain("Ce port ne parle pas TLS");
   });
 
@@ -209,9 +191,9 @@ describe("messages TLS et connexion TLS brute", () => {
       expect(await echec(openTlsConnection(NOM, 1, { juger: VERS_BOUCLE, caPem: "pas un certificat" }))).toBe(
         "ca_illisible",
       );
-      const r = await testerFournisseur(oidcValide({ issuer: `https://${NOM}:1/realms/x` }), BON, {
+      const r = await lancerTest(oidcValide({ issuer: `https://${NOM}:1/realms/x` }), BON, {
         sortant: { juger: VERS_BOUCLE },
-      });
+      }).resultat;
       const detail = r.steps.at(-1)?.detail ?? "";
       expect(detail).toContain("autorités de certification de ce serveur sont illisibles");
       expect(detail).not.toContain("collée est illisible");
@@ -278,9 +260,9 @@ describe("adresses saisies", () => {
   it("l'étape « adresse » reconnaît une adresse littérale avec l'analyseur d'adresses, pas avec une expression régulière", async () => {
     const detailResolve = async (hote: string): Promise<string | undefined> =>
       (
-        await testerFournisseur(oidcValide({ issuer: `https://${hote}:1/realms/x` }), BON, {
+        await lancerTest(oidcValide({ issuer: `https://${hote}:1/realms/x` }), BON, {
           sortant: { juger: async () => ({ motif: "blocked_ip", adresses: [] }) },
-        })
+        }).resultat
       ).steps.find((s) => s.id === "resolve")?.detail;
     expect(await detailResolve("idp.exemple.lan")).toBe("Nom résolu.");
     expect(await detailResolve("10.1.2.3")).toBe("Adresse IP donnée telle quelle.");
@@ -292,11 +274,11 @@ describe("adresses saisies", () => {
       motif: null,
       adresses: ["192.168.50.7"],
     });
-    const lancer = (locales: string[]): ReturnType<typeof testerFournisseur> =>
-      testerFournisseur(oidcValide({ issuer: "https://idp.invalid:9" }), BON, {
+    const lancer = (locales: string[]): Promise<ResultatEssai> =>
+      lancerTest(oidcValide({ issuer: "https://idp.invalid:9" }), BON, {
         adressesLocales: () => locales,
         sortant: { juger, delaiConnexionMs: 200 },
-      });
+      }).resultat;
     const etape = (r: Awaited<ReturnType<typeof lancer>>): { level: string; detail: string } | undefined =>
       r.steps.find((s) => s.id === "address");
     const sur = await lancer(["192.168.50.7", "fe80::1"]);

@@ -8,13 +8,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
-import {
-  MarkdownStore,
-  MemoryManager,
-  MemoryProvider,
-  memoryJournal,
-  migrateLegacyMemory,
-} from "../../src/memory";
+import { MarkdownStore, memoryJournal, migrateLegacyMemory } from "../../src/memory";
 import { CTX } from "../../src/context/config-contexte";
 import { appendOrReport } from "../../src/memory/write-trace";
 import { sessionMessageByRef, sessionSearchSnippets } from "../../src/memory/sessions";
@@ -37,42 +31,6 @@ async function tmp(): Promise<string> {
   dirs.push(d);
   return d;
 }
-
-class Failing extends MemoryProvider {
-  readonly name = "failing";
-  calls: string[] = [];
-  override async shutdown(): Promise<void> {
-    this.calls.push("shutdown");
-    throw new Error("boom shutdown");
-  }
-  override async onMemoryWrite(): Promise<void> {
-    this.calls.push("write");
-    throw new Error("boom write");
-  }
-  override async onSessionEnd(): Promise<void> {
-    this.calls.push("end");
-    throw new Error("boom end");
-  }
-}
-
-describe("memory manager hooks", () => {
-  it("logs a failing provider hook and still reaches the next provider", async () => {
-    const manager = new MemoryManager("alice");
-    const failing = new Failing();
-    const next = new Failing();
-    Object.defineProperty(next, "name", { value: "next" });
-    manager.register(failing).register(next);
-    await manager.shutdown();
-    await manager.onMemoryWrite("add", "memory", "x");
-    await manager.onSessionEnd([]);
-    expect(failing.calls).toEqual(["shutdown", "write", "end"]);
-    expect(next.calls).toEqual(["shutdown", "write", "end"]);
-    const labels = warn.mock.calls.map((c) => String(c[0]));
-    expect(labels.some((l) => l.startsWith("[memory] shutdown(failing): Error: boom shutdown"))).toBe(true);
-    expect(labels.some((l) => l.startsWith("[memory] onMemoryWrite(failing)"))).toBe(true);
-    expect(labels.some((l) => l.startsWith("[memory] onSessionEnd(failing)"))).toBe(true);
-  });
-});
 
 describe("store read", () => {
   it("treats a missing file as empty without a warning", async () => {

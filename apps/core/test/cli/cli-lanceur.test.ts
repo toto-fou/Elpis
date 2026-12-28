@@ -8,10 +8,10 @@ import { overrideConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { dataPaths, fsLocal, printSetting } from "../../src/cli/diagnostic";
-import { configPaths, writeFolders, QUESTIONS, answerQuestion } from "../../src/cli/launcher";
+import { configPaths, QUESTIONS, answerQuestion } from "../../src/cli/launcher";
 
-/** Questions enregistrées (`ecritures` et `chemins` ont leurs propres tests plus bas). */
-const FIGEES = QUESTIONS.filter((q) => q !== "ecritures" && q !== "chemins");
+/** Recorded questions (`chemins` has its own test below). */
+const FIGEES = QUESTIONS.filter((q) => q !== "chemins");
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/lanceur.json", import.meta.url), "utf-8")) as {
   configs: (string | null)[];
@@ -63,38 +63,15 @@ describe("réglages du lanceur", () => {
   });
 });
 
-describe("dossiers d'écriture hors du dépôt", () => {
-  const avec = (conf: unknown, env: Record<string, string> = {}): string => {
-    const chemin = join(dossier, "ecritures.json");
-    writeFileSync(chemin, JSON.stringify(conf), "utf-8");
-    return writeFolders({ env: { APP_CONFIG_PATH: chemin, ...env } });
-  };
-
-  it("cache Office, historique des fichiers et destination montée, chemins absolus seulement", () => {
-    expect(avec({})).toBe("");
-    expect(
-      avec(
-        {
-          office_preview: { cache_dir: "/srv/o" },
-          backup: { remote: { connector: "mounted", dest_path: "/mnt/s" } },
-        },
-        { APP_FILE_HISTORY_DIR: "/srv/h" },
-      ).split("\n"),
-    ).toEqual(["toolhost\t/srv/o", "toolhost\t/srv/h", "main admin\t/mnt/s"]);
-    expect(avec({ office_preview: { cache_dir: "relatif" } }, { APP_OFFICE_CACHE_DIR: "/e" })).toBe(
-      "toolhost\t/e",
-    );
-    expect(avec({ backup: { remote: { connector: "sftp", dest_path: "/mnt/s" } } })).toBe("");
-  });
-
-  it("a bare NaN elsewhere in config.json does not hide the write folders", () => {
+describe("paths of config.json", () => {
+  it("a bare NaN elsewhere in config.json does not hide the paths", () => {
     const chemin = join(dossier, "nan.json");
     writeFileSync(
       chemin,
       '{"llm": {"temperature": NaN}, "office_preview": {"cache_dir": "/srv/o"}}',
       "utf-8",
     );
-    expect(writeFolders({ env: { APP_CONFIG_PATH: chemin } })).toBe("toolhost\t/srv/o");
+    expect(configPaths({ env: { APP_CONFIG_PATH: chemin } })).toBe("office_preview.cache_dir\t/srv/o");
   });
 
   it("chemins de config.json pour les avertissements d'un compte par service : valeur à caractère de contrôle écartée", () => {

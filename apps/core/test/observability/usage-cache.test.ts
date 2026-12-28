@@ -109,7 +109,6 @@ describe.each(MOTEURS)("widgets du cache (%s)", (moteur) => {
     expect(widget("kpi_kv_prefix_reuse")).toMatchObject({
       title: "server:metrics.title.kpi_kv_prefix_reuse",
       purgeSpec: null,
-      eventTypes: [],
     });
   });
 

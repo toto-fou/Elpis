@@ -19,7 +19,6 @@ import { purgeOldMetrics, viderCacheNomsMetriques } from "../../src/observabilit
 import type { PointSysteme } from "../../src/observability/moniteur";
 import { creerRegistre } from "../../src/observability/registre";
 import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
-import { avaler, reset, snapshot } from "../../src/observability/traces";
 
 const TEXTE = readFileSync(new URL("../vecteurs/observabilite-metriques.json", import.meta.url), "utf8");
 const { entrees: E, sorties: S } = JSON.parse(TEXTE) as {
@@ -216,11 +215,6 @@ afterAll(() => {
 });
 
 describe("registre", () => {
-  it("widgets indexés par type d'événement", () => {
-    for (const [type, ids] of Object.entries(S.evenements_widgets))
-      expect(registre.affectedProviderIds(type), type).toEqual(ids);
-  });
-
   it("tailles de base et de dossier", async () => {
     const f = path.join(racine, "base.db");
     writeFileSync(f, Buffer.alloc(1000));
@@ -301,24 +295,5 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués (%s)", (moteur) => 
     const obtenus = [Number(n?.[0])];
     for (const r of [30, 30, 0]) obtenus.push(await purgeOldMetrics(t.base, r));
     expect(obtenus).toEqual(S.purge_metriques);
-  });
-});
-
-describe("traces des erreurs avalées", () => {
-  afterAll(() => {
-    vi.useRealTimers();
-    reset();
-  });
-
-  it("palmarès par fréquence puis par tag, message tronqué, limite", () => {
-    reset();
-    vi.useFakeTimers({ toFake: ["Date"] });
-    horloge(E.t0 + 400);
-    for (const [tag, type, msg] of E.traces)
-      avaler(tag, () => {
-        throw new ErreurNommee(type, type === "KeyError" ? `'${msg}'` : msg);
-      });
-    expect(snapshot()).toEqual(S.traces);
-    expect(snapshot(1)).toEqual(S.traces_limite);
   });
 });

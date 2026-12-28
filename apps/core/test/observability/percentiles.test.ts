@@ -12,9 +12,9 @@ import { maintenant, percentileMetric, percentilesMetric } from "../../src/obser
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const PS = [0, 1, 50, 75, 95, 99, 100];
 
-/** Algorithme d'origine : toutes les valeurs de la fenêtre triées, rang `floor(n × p / 100)`. */
-function reference(valeurs: readonly number[], p: number, positifs: boolean): number {
-  const v = valeurs.filter((x) => !positifs || x > 0).sort((a, b) => a - b);
+/** Algorithme d'origine : toutes les valeurs positives de la fenêtre triées, rang `floor(n × p / 100)`. */
+function reference(valeurs: readonly number[], p: number): number {
+  const v = valeurs.filter((x) => x > 0).sort((a, b) => a - b);
   if (!v.length) return 0;
   const i = Math.max(0, Math.min(v.length - 1, Math.trunc((v.length * p) / 100)));
   return Number((v[i] as number).toFixed(2));
@@ -49,13 +49,11 @@ describe.each(MOTEURS)("percentiles (%s)", (moteur) => {
     await t.fermer();
   });
 
-  it.each([true, false])("positifs seulement = %s : identique au tri complet", async (positifs) => {
-    const obtenus = await percentilesMetric(t.base, "llm_latency", 24, PS, positifs);
-    expect(obtenus).toEqual(PS.map((p) => reference(dansLaFenetre, p, positifs)));
+  it("positifs seulement : identique au tri complet", async () => {
+    const obtenus = await percentilesMetric(t.base, "llm_latency", 24, PS);
+    expect(obtenus).toEqual(PS.map((p) => reference(dansLaFenetre, p)));
     for (const p of [50, 95])
-      expect(await percentileMetric(t.base, "llm_latency", 24, p, positifs)).toBe(
-        reference(dansLaFenetre, p, positifs),
-      );
+      expect(await percentileMetric(t.base, "llm_latency", 24, p)).toBe(reference(dansLaFenetre, p));
   });
 
   it("une seule instruction par appel : rang et effectif viennent du même instantané", async () => {

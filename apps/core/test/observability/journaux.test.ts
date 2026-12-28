@@ -18,7 +18,6 @@ import {
   configureProcessLog,
   processWriter,
   accessLog,
-  logEvent,
   forgetProcessLog,
   errorRepr,
 } from "../../src/observability/access-log";
@@ -89,7 +88,7 @@ describe("journal commun rejoué", () => {
     }
     horloge(t);
     for (const [categorie, niveau, message, live, extras] of E.explicites)
-      logEvent(categorie, niveau, message, { live, extras });
+      ecrire({ level: niveau.toUpperCase(), category: categorie, message, logger: "app", extras, live });
     const lignes = readFileSync(chemin, "utf8").split("\n");
     expect(lignes.pop()).toBe("");
     expect(normaliser(lignes.shift() as string)).toBe(
@@ -305,11 +304,21 @@ describe("descripteur gardé et copie des journaux du process", () => {
     journal("relais").warn(
       "hôte h1 injoignable (http://h1:8090/api/sandbox/pv/2-1792783291-abcdef/8080/a.js)",
     );
-    logEvent("http", "INFO", "GET /api/sandbox/pv/7-1792783291-0123/index.html → 200", {
-      extras: { path: "/api/sandbox/pv/7-1792783291-0123/x", imbrique: { url: "/api/sandbox/pv/9-1-f/1/" } },
+    const line = (message: string, extras: Kw | null = null): void =>
+      processWriter(chemin)?.({
+        level: "INFO",
+        category: "http",
+        message,
+        logger: "http",
+        extras,
+        live: true,
+      });
+    line("GET /api/sandbox/pv/7-1792783291-0123/index.html → 200", {
+      path: "/api/sandbox/pv/7-1792783291-0123/x",
+      imbrique: { url: "/api/sandbox/pv/9-1-f/1/" },
     });
-    logEvent("http", "INFO", "GET /api/sandbox/files/list → 200");
-    logEvent("http", "INFO", "GET /webview/a-_Z9/x?b → 200, /webview?port=1");
+    line("GET /api/sandbox/files/list → 200");
+    line("GET /webview/a-_Z9/x?b → 200, /webview?port=1");
     const texte = readFileSync(chemin, "utf8");
     expect(texte).not.toMatch(/2-1792783291-abcdef|7-1792783291-0123|9-1-f/u);
     const recs = texte

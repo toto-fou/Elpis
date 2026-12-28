@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { testerFournisseur } from "../src/identity/essai";
+import { lancerTest } from "../src/identity/essai";
 import type { ContexteEssai, ResultatEssai } from "../src/identity/essai";
 import { installerCrochetJournal } from "../src/journal";
 import { oidcValide } from "./identity/aides";
@@ -82,7 +82,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur : étapes", () => {
   const oidc = (extra: Record<string, unknown> = {}): Record<string, unknown> =>
     oidcValide({ issuer: issuer(), ca_pem: ca.cert, ...extra });
   const tester = (r: unknown, c: ContexteEssai = BON, magasin: string[] = []): Promise<ResultatEssai> =>
-    testerFournisseur(r, c, { sortant: { juger: VERS_BOUCLE, magasin } });
+    lancerTest(r, c, { sortant: { juger: VERS_BOUCLE, magasin } }).resultat;
   const etape = (r: ResultatEssai, id: string): ResultatEssai["steps"][number] | undefined =>
     r.steps.find((s) => s.id === id);
 
@@ -112,17 +112,17 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur : étapes", () => {
   });
 
   it("adresse refusée par le juge réel : étape adresse en échec, aucune connexion", async () => {
-    const r = await testerFournisseur(oidc(), BON, { sortant: { resolve: async () => ["127.0.0.1"] } });
+    const r = await lancerTest(oidc(), BON, { sortant: { resolve: async () => ["127.0.0.1"] } }).resultat;
     expect(etape(r, "address")).toMatchObject({ level: "fail" });
     expect(etape(r, "address")?.detail).toContain("127.0.0.1");
     expect(etape(r, "tls")).toBeUndefined();
-    const nu = await testerFournisseur(oidc(), BON, {
+    const nu = await lancerTest(oidc(), BON, {
       sortant: {
         resolve: async () => {
           throw new Error("ENOTFOUND");
         },
       },
-    });
+    }).resultat;
     expect(etape(nu, "resolve")).toMatchObject({ level: "fail" });
     expect(etape(nu, "address")).toBeUndefined();
   });
@@ -237,7 +237,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur : étapes", () => {
 
   it("délai global : étape en échec, le test rend la main", async () => {
     const t0 = Date.now();
-    const r = await testerFournisseur(oidc(), BON, {
+    const r = await lancerTest(oidc(), BON, {
       delaiGlobalMs: 50,
       sortant: {
         juger: async () => {
@@ -245,7 +245,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur : étapes", () => {
           return { motif: null, adresses: ["127.0.0.1"] };
         },
       },
-    });
+    }).resultat;
     expect(Date.now() - t0).toBeLessThan(300);
     expect(etape(r, "timeout")).toMatchObject({ level: "fail" });
     expect(r.ok).toBe(false);

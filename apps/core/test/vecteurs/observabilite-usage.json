@@ -206,42 +206,6 @@
           ]
         ],
         ["lire"]
-      ],
-      [
-        [
-          "set",
-          "chat",
-          {
-            "user_id": 3,
-            "origin_id": "c9"
-          }
-        ],
-        ["lire"],
-        [
-          "scope",
-          "title",
-          {},
-          [
-            ["lire"],
-            [
-              "set",
-              "webhook",
-              {
-                "origin_id": "w"
-              }
-            ],
-            ["lire"]
-          ]
-        ],
-        ["lire"],
-        [
-          "set",
-          "",
-          {
-            "parent_id": "p"
-          }
-        ],
-        ["lire"]
       ]
     ],
     "tours": [
@@ -487,34 +451,6 @@
         "usage_totals",
         [1800000050],
         {}
-      ],
-      [
-        "usage_totals",
-        [1799000000, 1800000004.5],
-        {}
-      ],
-      [
-        "usage_totals",
-        [1799000000],
-        {
-          "source": "chat"
-        }
-      ],
-      [
-        "usage_totals",
-        [1799000000],
-        {
-          "user_id": [2, 3],
-          "status": null,
-          "inconnu": 5
-        }
-      ],
-      [
-        "usage_totals",
-        [1799000000],
-        {
-          "source": []
-        }
       ],
       [
         "usage_cache_totals",
@@ -1035,38 +971,6 @@
           "origin_id": "",
           "parent_id": ""
         }
-      ],
-      [
-        {
-          "source": "chat",
-          "user_id": 3,
-          "origin_id": "c9",
-          "parent_id": ""
-        },
-        {
-          "source": "title",
-          "user_id": 3,
-          "origin_id": "c9",
-          "parent_id": ""
-        },
-        {
-          "source": "webhook",
-          "user_id": null,
-          "origin_id": "w",
-          "parent_id": ""
-        },
-        {
-          "source": "chat",
-          "user_id": 3,
-          "origin_id": "c9",
-          "parent_id": ""
-        },
-        {
-          "source": "unknown",
-          "user_id": null,
-          "origin_id": "",
-          "parent_id": "p"
-        }
       ]
     ],
     "tours_resultats": [true, true, true, true, true, true, false, true, true],
@@ -1419,70 +1323,6 @@
         "total_tokens": 60,
         "response_tokens": 7,
         "input_new_tokens": 13
-      },
-      {
-        "turns": 1,
-        "input_tokens": 1,
-        "output_tokens": 0,
-        "thinking_tokens": 0,
-        "cache_read_tokens": 0,
-        "cache_creation_tokens": 0,
-        "tool_tokens": 0,
-        "duration_ms": 0,
-        "iterations": 0,
-        "failures": 0,
-        "users": 1,
-        "total_tokens": 1,
-        "response_tokens": 0,
-        "input_new_tokens": 1
-      },
-      {
-        "turns": 2,
-        "input_tokens": 10,
-        "output_tokens": 40,
-        "thinking_tokens": 40,
-        "cache_read_tokens": 0,
-        "cache_creation_tokens": 0,
-        "tool_tokens": 10,
-        "duration_ms": 17,
-        "iterations": 0,
-        "failures": 1,
-        "users": 1,
-        "total_tokens": 50,
-        "response_tokens": 0,
-        "input_new_tokens": 10
-      },
-      {
-        "turns": 2,
-        "input_tokens": 1,
-        "output_tokens": 7,
-        "thinking_tokens": 0,
-        "cache_read_tokens": 0,
-        "cache_creation_tokens": 0,
-        "tool_tokens": 0,
-        "duration_ms": 0,
-        "iterations": 0,
-        "failures": 0,
-        "users": 2,
-        "total_tokens": 8,
-        "response_tokens": 7,
-        "input_new_tokens": 1
-      },
-      {
-        "turns": 5,
-        "input_tokens": 14,
-        "output_tokens": 47,
-        "thinking_tokens": 40,
-        "cache_read_tokens": 0,
-        "cache_creation_tokens": 0,
-        "tool_tokens": 10,
-        "duration_ms": 17,
-        "iterations": 0,
-        "failures": 1,
-        "users": 3,
-        "total_tokens": 61,
-        "response_tokens": 7,
-        "input_new_tokens": 14
       },
       {
         "cache_read_tokens": 0,

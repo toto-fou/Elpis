@@ -121,7 +121,7 @@ export const PLAYS: Record<string, (input: unknown) => unknown> = {
   nombres: (entree) => {
     try {
       const r = toNumber(entree);
-      return { value: r.value, unit: r.unit, coerced: r.coerced };
+      return { value: r.value, unit: r.unit };
     } catch (e) {
       return { exception: message(e) };
     }
@@ -154,7 +154,6 @@ export const PLAYS: Record<string, (input: unknown) => unknown> = {
         kind: s.kind,
         lignes: s.rows.length,
         tree: s.tree !== null,
-        auto: s.autoFrom,
         colonnes: s.cols.map((c) => [c.name, c.kind, c.unit, c.nCoerced, c.dates, c.months, c.example]),
         x: s.x?.name ?? null,
         ys: s.ys.map((c) => c.name),

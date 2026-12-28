@@ -138,7 +138,7 @@ describe("validations pures (vecteurs)", () => {
     for (const c of V.css) {
       const { texte, images, reecrit, ...attendu } = c;
       const t = texteDe(texte);
-      const vu = await capturer(() => validateCss(t, images === null ? null : new Set(images)));
+      const vu = await capturer(() => validateCss(t as string, new Set(images)));
       if (typeof texte === "object" && texte !== null && vu.resultat !== undefined)
         vu.resultat = sha1(reecrireCss(t as string, "brume"));
       expect(vu, JSON.stringify(texte).slice(0, 120)).toEqual(attendu);

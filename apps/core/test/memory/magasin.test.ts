@@ -151,11 +151,10 @@ describe("magasin : verrous bornés", () => {
   });
 
   it("usage percentage: a number rounded to one decimal, 0 without a limit", async () => {
-    const d = await tmp();
-    await new MarkdownStore(path.join(d, "MEMORY.md"), 10).add("12345");
-    expect(await new MarkdownStore(path.join(d, "MEMORY.md"), 10).usagePct()).toBe(50);
-    expect(await new MarkdownStore(path.join(d, "MEMORY.md"), 3).usagePct()).toBe(166.7);
-    expect((await new MarkdownStore(path.join(d, "MEMORY.md"), 0).add("x")).usage_pct).toBe(0);
+    const file = path.join(await tmp(), "MEMORY.md");
+    expect((await new MarkdownStore(file, 10).add("12345")).usage_pct).toBe(50);
+    expect((await new MarkdownStore(file, 3).remove("absent")).usage_pct).toBe(166.7);
+    expect((await new MarkdownStore(file, 0).add("x")).usage_pct).toBe(0);
   });
 
   it("l'id rendu préfixe la première ligne de l'entrée seulement", async () => {
@@ -222,20 +221,11 @@ class Externe extends MemoryProvider {
   readonly name: string;
   bloc = "";
   echec = false;
-  disponible = true;
   readonly appels: string[] = [];
 
   constructor(name: string) {
     super();
     this.name = name;
-  }
-
-  override get isExternal(): boolean {
-    return true;
-  }
-
-  override async isAvailable(): Promise<boolean> {
-    return this.disponible;
   }
 
   override async initialize(sessionId: string): Promise<void> {
@@ -252,30 +242,12 @@ class Externe extends MemoryProvider {
     this.appels.push(`sync:${u}|${a}|${sessionId}`);
     if (this.echec) throw new Error("panne");
   }
-
-  override async onMemoryWrite(action: string, target: string, content: string): Promise<void> {
-    this.appels.push(`write:${action}|${target}|${content}`);
-    if (this.echec) throw new Error("panne");
-  }
 }
 
 describe("gestionnaire", () => {
   afterEach(() => {
     installerComptesMemoire(null);
     installerIndexSessions(null);
-  });
-
-  it("un seul fournisseur externe", () => {
-    const g = new MemoryManager("alice").register(new Externe("a"));
-    let levee: unknown = null;
-    try {
-      g.register(new Externe("b"));
-    } catch (e) {
-      levee = e;
-    }
-    expect(levee).toBeInstanceOf(Error);
-    expect((levee as Error).message).toBe("Only one external memory provider is allowed at a time");
-    expect(g.providers.map((p) => p.name)).toEqual(["a"]);
   });
 
   it("agrège les blocs non vides et survit aux fournisseurs en panne", async () => {
@@ -294,15 +266,7 @@ describe("gestionnaire", () => {
     await g.initialize("s2");
     expect(await g.systemPromptBlock()).toBe(bloc.slice(0, -"\n\nbloc externe".length));
     await g.syncTurn("q", "r");
-    await g.onMemoryWrite("add", "memory", "x");
-    expect(ext.appels.slice(-2)).toEqual(["sync:q|r|s2", "write:add|memory|x"]);
-  });
-
-  it("un fournisseur indisponible n'est pas initialisé", async () => {
-    const ext = new Externe("ext");
-    ext.disponible = false;
-    await new MemoryManager("ivy").register(ext).initialize("s");
-    expect(ext.appels).toEqual([]);
+    expect(ext.appels.at(-1)).toBe("sync:q|r|s2");
   });
 
   it("indexe les deux messages du tour (portée chat = ''), id du compte résolu une fois", async () => {

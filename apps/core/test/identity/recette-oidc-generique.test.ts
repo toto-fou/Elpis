@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { testerFournisseur } from "../../src/identity/essai";
+import { lancerTest } from "../../src/identity/essai";
 import { secretFournisseur } from "../../src/identity/fournisseurs";
 import { lignesJournal } from "../aides";
 import { ouvrirBancRecette, traverserFournisseur } from "./recette-outils";
@@ -86,11 +86,11 @@ describe.skipIf(RECETTE === null)("recette sur de vrais fournisseurs OpenID Conn
 
     it("bouton Tester : aucune étape en échec", async () => {
       const { type: _type, ...reglages } = b.fournisseur();
-      const r = await testerFournisseur(
+      const r = await lancerTest(
         { type: "oidc", ...reglages },
         { publicUrl: recette.public_url, cookieSecure: true, adminsLocaux: 1 },
         { oidc: { secretEnregistre: (x) => secretFournisseur(b.t.base, x) } },
-      );
+      ).resultat;
       expect(r.steps.filter((e) => e.level === "fail").map((e) => `${e.id} : ${e.detail}`)).toEqual([]);
     }, 60_000);
 

@@ -7203,17 +7203,6 @@
         ["proc_resources"],
         24
       ]
-    ],
-    "traces": [
-      ["db.write", "ValueError", "mauvaise valeur"],
-      ["db.write", "KeyError", "cle"],
-      ["llm.ping", "TimeoutError", ""],
-      [
-        "db.write",
-        "OSError",
-        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-      ],
-      ["a", "RuntimeError", "r"]
     ]
   },
   "sorties": {
@@ -21891,24 +21880,6 @@
         }
       }
     ],
-    "evenements_widgets": {
-      "message_sent": [
-        "kpi_dau",
-        "kpi_wau",
-        "kpi_mau",
-        "kpi_messages",
-        "kpi_avg_msgs_per_chat",
-        "kpi_total_messages",
-        "messages_per_day",
-        "active_users_day",
-        "messages_history_30d"
-      ],
-      "tool_call": ["kpi_tool_calls", "tools_usage", "tool_error_rate"],
-      "usage": [],
-      "inconnu": [],
-      "proc_sample": [],
-      "llm_latency": ["kpi_latency", "kpi_latency_p95", "kpi_latency_p99", "llm_latency_history", "latency_percentiles"]
-    },
     "battement": [1799967132.429, 1799999440.701, 0],
     "echantillon": {
       "proc_active_chat_tasks": 2,
@@ -21916,38 +21887,6 @@
       "proc_num_fds": 41
     },
     "echantillon_ligne": ["proc_sample", 1, "{\"pid\":999,\"proc_active_chat_tasks\":2,\"proc_rss_mb\":312.4,\"proc_num_fds\":41}", 1800000300],
-    "traces": [
-      {
-        "tag": "db.write",
-        "n": 3,
-        "last_ts": 1800000400,
-        "last_type": "OSError",
-        "last_msg": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-      },
-      {
-        "tag": "a",
-        "n": 1,
-        "last_ts": 1800000400,
-        "last_type": "RuntimeError",
-        "last_msg": "r"
-      },
-      {
-        "tag": "llm.ping",
-        "n": 1,
-        "last_ts": 1800000400,
-        "last_type": "TimeoutError",
-        "last_msg": ""
-      }
-    ],
-    "traces_limite": [
-      {
-        "tag": "db.write",
-        "n": 3,
-        "last_ts": 1800000400,
-        "last_type": "OSError",
-        "last_msg": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-      }
-    ],
     "purge_metriques": [594, 43, 0, 550]
   }
 }

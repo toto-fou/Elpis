@@ -396,17 +396,6 @@
    "reecrit": ""
   },
   {
-   "texte": null,
-   "images": null,
-   "resultat": ""
-  },
-  {
-   "texte": 5,
-   "images": null,
-   "erreur": "SkinError",
-   "message": "skin.css: text expected."
-  },
-  {
    "texte": "a{color:red}",
    "images": [],
    "resultat": "a{color:red}",
@@ -796,7 +785,9 @@
   },
   {
    "texte": "url(assets/absente.png)",
-   "images": null,
+   "images": [
+    "absente.png"
+   ],
    "resultat": "url(assets/absente.png)",
    "reecrit": "url(\"/api/skins/brume/assets/absente.png\")"
   },

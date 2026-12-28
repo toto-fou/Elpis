@@ -8,8 +8,13 @@ export async function admitRun(
   base: Base,
   routineId: number,
   ownerUserId: number,
-  a: { trigger: string; cap: number; workerBootId: string; freshAfterS?: number | null },
+  a: { trigger: string; cap: number; workerBootId: string; freshAfterS?: number },
 ): Promise<number | null> {
-  const r = await admitOrQueueRun(base, routineId, ownerUserId, { ...a, queueWhenFull: false });
+  // No freshness: no run counts as live, only the cap refuses.
+  const r = await admitOrQueueRun(base, routineId, ownerUserId, {
+    freshAfterS: -1,
+    ...a,
+    queueWhenFull: false,
+  });
   return "id" in r ? r.id : null;
 }

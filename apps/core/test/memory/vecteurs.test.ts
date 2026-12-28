@@ -142,10 +142,8 @@ describe("magasin : découpage, ids, normalisation (enregistrement)", () => {
       expect(json(r), json([entries, cible])).toBe(
         json({
           index: attendu["index"],
-          matched_by: attendu["matched_by"],
           candidates: attendu["candidates"],
           closest_index: attendu["closest_index"],
-          closest_score: attendu["closest_score"],
         }),
       );
     }

@@ -58,10 +58,16 @@ import {
   NEGATIVE_MAX,
   ProgressTracker,
   PROMPT_MAX,
-  SOURCE_MAX_BYTES,
 } from "../../src/images/service";
 import { dimensionsImage } from "@elpis/images";
-import { prepareSource, reduireCapture, reduireLargeur, THUMB_SIDE, vignette } from "@elpis/images";
+import {
+  prepareSource,
+  reduireCapture,
+  reduireLargeur,
+  SOURCE_MAX_BYTES,
+  THUMB_SIDE,
+  vignette,
+} from "@elpis/images";
 import { tailleVignette } from "@elpis/images/pixels";
 import type { Dict } from "@elpis/common";
 import { lireJpeg, webpAvecAlpha } from "./fabrique";

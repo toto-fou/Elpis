@@ -42,6 +42,8 @@ const MODULES = {
   voice: () => ({
     voiceState: Vue.ref("stopped"),
     cancelVoice: () => undefined,
+    voiceEscape: () => false,
+    stopSpeaking: () => undefined,
     stopDictation: () => undefined,
     onAssistantStart: () => undefined,
     onAssistantStream: () => undefined,

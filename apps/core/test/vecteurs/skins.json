@@ -7523,14 +7523,14 @@
     "statut": 200,
     "entetes": {
      "content-type": "text/css; charset=utf-8",
-     "etag": "\"b4451c386961956de614\"",
+     "etag": "\"c33a25563557660f9889\"",
      "cache-control": "private, max-age=60",
      "x-content-type-options": "nosniff",
      "content-security-policy": "frame-ancestors 'self'"
     },
     "corps": null,
-    "taille": 9559,
-    "sha1": "b4451c386961956de6141b826d4c42a0b6ec002a"
+    "taille": 8710,
+    "sha1": "c33a25563557660f9889db8c91faa7885171df85"
    },
    "config": "{\n  \"skins\": {\n    \"enabled\": {\n      \"brume\": true,\n      \"givre2\": false,\n      \"racine\": false,\n      \"vide\": false,\n      \"neige\": false\n    },\n    \"default\": \"brume\"\n  }\n}\n",
    "arbre": [

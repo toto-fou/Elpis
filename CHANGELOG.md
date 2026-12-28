@@ -6,6 +6,37 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.5.3 — 2026-12-28
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** Reload the tabs left open during the upgrade.
+- **Front end other than Caddy**: for the web preview, pass on the `Host` header and the WebSocket upgrades, and leave `/webview/` out of its own sign-in.
+- **Scripts that use the API**: the `id` of a project and `project_id` are now texts instead of numbers.
+
+### Added
+
+- **An address for each chat and page**: a chat, a project, the routines, the studio and the agents can be reloaded, opened in another tab or kept as a bookmark. Back and Forward follow them; Back first closes the window open over the page.
+- **Chats in a new tab**: the rows of the chat list are links, and Ctrl-click opens one in a tab.
+
+### Changed
+
+- **Web preview of the editor**: an application running in the sandbox is shown as a browser would open it, on the address of Elpis: there is no port to open. Absolute paths, storage, cookies, WebSockets and hot reload work.
+- **Address of a preview**: random, and tied to the session that opened it. It shows nothing to another account.
+- **Running servers** are listed above the page: pick one, or wait for yours to start.
+- **Width** of the page: full, tablet or phone. The page also opens in a browser tab.
+- **Network profiles**: the preview works with all of them. With a restricted one, the page loads only what the sandbox may reach.
+- **Preview in Safari**: an application that chooses its page from the address may stay empty. Chrome, Edge and Firefox show it.
+- **Archived chat** opened by its address and continued: it goes back to the list.
+- **MCP panel**: it takes the look of the conversation sidebar and keeps its switches. Each category shows a colored icon, its name and a few words on what it does; its tools unfold under it on a tree, with one box each and one for all.
+- **Tools of a category that is off**: ticking one turns the category on with that tool only.
+- **Servers declared by the administrator** are listed under **External** with the others, in the MCP panel and in the `/mcp` menu.
+
+### Fixed
+
+- **Reload**: a chat continued in another tab shows its latest messages.
+- **Veilleuse skin**: the composer hid the bottom of the MCP and Generation panels.
+
 ## 0.5.2 — 2026-12-27
 
 ### Upgrading

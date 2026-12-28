@@ -74,7 +74,6 @@ export interface HomeScene {
   pause(): void;
   resume(): void;
   replay(): void;
-  seek(t: number, withIntro?: boolean): void;
   destroy(): void;
 }
 
@@ -87,9 +86,7 @@ interface Landmarks {
   socketX: number;
   socketY: number;
   underE: number;
-  underL: number;
   underP: number;
-  underI: number;
   underS: number;
   shootSpot: number;
   cutSpot: number;
@@ -537,9 +534,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
       socketX: wordX + (N - 1) * step,
       socketY: wordY,
       underE: under(0),
-      underL: under(1),
       underP: under(Math.min(2, N - 1)),
-      underI: under(Math.max(0, N - 2)),
       underS: under(N - 1),
 
       shootSpot: Math.max(charWidth * 0.55, wordX - charWidth * 0.9),
@@ -1629,14 +1624,6 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
       startTime = performance.now() / 1000;
       endAnnounced = false;
       restart();
-    },
-
-    seek(t, withIntro = true) {
-      first = withIntro;
-      paused = true;
-      tPause = performance.now() / 1000;
-      startTime = tPause - t;
-      draw(t);
     },
     destroy() {
       alive = false;

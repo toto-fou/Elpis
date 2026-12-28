@@ -42,8 +42,6 @@ interface InfoApplication {
   teamName: string;
   engine: string;
   description: string;
-  iconType: string;
-  logoBb64?: string;
   logoUrl?: string;
 }
 

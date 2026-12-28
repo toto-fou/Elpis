@@ -691,10 +691,8 @@ export function setupEditorTabs(
   return {
     _saveCurrentViewState,
     _restoreViewStateFor,
-    _clearViewStateFor,
     _tabIsDirty,
     _scheduleDirtyRefresh,
-    updateHiddenTabs,
     scrollTabIntoView,
     pickTabFromOverflow,
     openTabCtxMenu,

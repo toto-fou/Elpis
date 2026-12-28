@@ -84,8 +84,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     switchTab: (p) => tabs.switchTab(p),
     closeTab: (p, ev, f) => tabs.closeTab(p, ev, f),
     tabIsDirty: (p) => tabs._tabIsDirty(p),
-    saveCurrentViewState: () => tabs._saveCurrentViewState(),
-    restoreViewStateFor: (p) => tabs._restoreViewStateFor(p),
     pushNav: () => tabs._pushNav(),
     scheduleDirtyRefresh: () => tabs._scheduleDirtyRefresh(),
     scrollTabIntoView: (p) => tabs.scrollTabIntoView(p),
@@ -94,7 +92,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     setSplitFile: (p) => split.setSplitFile(p),
     exitSplit: () => split.exitSplit(),
     enterSplitPreview: () => split.enterSplitPreview(),
-    scheduleRenderPane: () => split._scheduleRenderPane(),
     saveEditorContent: (o) => saving.saveEditorContent(o),
     scheduleLint: (p, c) => saving.scheduleLint(p, c),
     formatPython: (m) => saving._formatPython(m),
@@ -106,7 +103,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     rejectAiProposal: (o) => diff.rejectAiProposal(o),
     scheduleScmRefresh: (p) => diff._scheduleScmRefresh(p),
     clearScm: (p) => diff._clearScm(p),
-    loadHead: (p, f) => diff._loadHead(p, f),
     headText: (p) => diff.headText(p),
     robustLayout: () => page.robustLayout(),
     rightEditor() {
@@ -116,11 +112,9 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     diffs() {
       const d = editors?.diffs() ?? null;
       monacoRef.diff = d?.diff ?? null;
-      monacoRef.originalModel = d?.original ?? null;
       return d;
     },
     closeEditorCtxMenu: () => tools.closeEditorCtxMenu(),
-    openEditorCtxMenu: (ev) => tools._openEditorCtxMenu(ev),
     editorCtxComplete: () => ai.editorCtxComplete(),
     monacoConsumesEscape: (ev) => keys.monacoConsumesEscape(ev),
     revealActiveInTree: (p) => tools.revealActiveInTree(p),
@@ -333,11 +327,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
       isSpecialPath: (p) => vis._resolveFileViewMode(p) !== "monaco",
       isPathDirty: (p) => openTabs.value.some((t) => t.path === p) && tabs._tabIsDirty(p),
       // Write outside /save: clean tab reloaded, modified tab = conflict reported.
-      setBaseMtime: (p) => {
-        if (!openTabs.value.some((t) => t.path === p) || !modelOk(p)) return;
-        if (!tabs._tabIsDirty(p)) void disk._reloadFromDisk(p, { quiet: true });
-        else setIn(e.diskConflicts, p, { mtime: null, missing: false });
-      },
       onFilesReplaced: async (paths) => {
         for (const p of paths) {
           if (!openTabs.value.some((t) => t.path === p)) continue;
@@ -714,7 +703,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
       instance2: null,
       diff: null,
       initPromise: null,
-      originalModel: null,
     });
   }
 
@@ -988,7 +976,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     loadSandboxFiles: fs.loadSandboxFiles,
     treeTruncated: fs.treeTruncated,
     toggleHiddenFiles: fs.toggleHiddenFiles,
-    loadSandboxQuota: fs.loadSandboxQuota,
     scheduleQuotaRefresh: fs.scheduleQuotaRefresh,
     downloadFile: fs.downloadFile,
     createFolder: fs.createFolder,
@@ -1005,7 +992,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     snapshotProgress: fs.snapshotProgress,
     showSnapshotPanel: fs.showSnapshotPanel,
     snapshotName: fs.snapshotName,
-    loadSnapshots: fs.loadSnapshots,
     createSnapshot: fs.createSnapshot,
     restoreSnapshot: fs.restoreSnapshot,
     deleteSnapshot: fs.deleteSnapshot,
@@ -1052,7 +1038,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     isCurrentFileMd: split.isCurrentFileMd,
     svgPreview: e.svgPreview,
     isCurrentFileSvg: split.isCurrentFileSvg,
-    toggleSvgPreview: split.toggleSvgPreview,
     editorFullscreen: e.editorFullscreen,
     toggleEditorFullscreen: page.toggleEditorFullscreen,
     exitEditorFullscreen: page.exitEditorFullscreen,
@@ -1082,7 +1067,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     quickOpenQuery: quickOpen.quickOpenQuery,
     quickOpenSelectedIdx: quickOpen.quickOpenSelectedIdx,
     quickOpenResults: quickOpen.quickOpenResults,
-    openQuickOpen: quickOpen.openQuickOpen,
     closeQuickOpen: quickOpen.closeQuickOpen,
     quickOpenSelect: quickOpen.quickOpenSelect,
     quickOpenKeyDown: quickOpen.quickOpenKeyDown,
@@ -1097,14 +1081,11 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     closeTabsToRight: tabs.closeTabsToRight,
     closeAllTabs: tabs.closeAllTabs,
     copyTabPath: tabs.copyTabPath,
-    reopenLastClosed: tabMemory.reopenLastClosed,
     dirtyTabs: e.dirtyTabs,
     tabStripRef: e.tabStripRef,
     hiddenTabsCount: e.hiddenTabsCount,
     showTabsOverflow: e.showTabsOverflow,
-    updateHiddenTabs: tabs.updateHiddenTabs,
     pickTabFromOverflow: tabs.pickTabFromOverflow,
-    scrollTabIntoView: tabs.scrollTabIntoView,
     shortcutsModalVisible: shortcutsHelp.shortcutsModalVisible,
     shortcutGroups: shortcutsHelp.shortcutGroups,
     openShortcutsModal: shortcutsHelp.openShortcutsModal,

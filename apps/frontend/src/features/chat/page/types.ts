@@ -293,8 +293,6 @@ export interface ModelsDomain {
   readonly modelLoadStage: string;
   readonly reasoningEffortValues: readonly string[];
   readonly samplingOverride: Partial<SamplingOverride>;
-  readonly showReasoningEffortMenu: boolean;
-  toggleReasoningEffortMenu(): void;
   pickReasoningEffort(v: string | null): void;
   readonly liveGen: LiveStats | null;
   readonly ctxUsage: ContextUsage | null;

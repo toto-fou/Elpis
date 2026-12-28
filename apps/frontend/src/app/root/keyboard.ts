@@ -272,11 +272,6 @@ export function createKeyboard(s: KeyboardState) {
       c.showModelManager.value = false;
       return true;
     }
-    const effort = c?.showReasoningEffortMenu as Ref<boolean> | undefined;
-    if (effort?.value) {
-      effort.value = false;
-      return true;
-    }
     if (s.showNotifPanel.value) {
       s.showNotifPanel.value = false;
       return true;

@@ -86,7 +86,6 @@ export interface FilesCallbacks {
   isSpecialPath?: (path: string) => boolean;
   isPathDirty?: (path: string) => boolean;
   onFilesReplaced?: (paths: string[]) => Promise<unknown> | unknown;
-  setBaseMtime?: (path: string, mtime: number) => void;
   onPathsMoved?: (from: string, to: string) => void;
   beforeJump?: () => void;
 }
@@ -667,7 +666,6 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
             path: m.path,
             line: m.line,
             col: m.col,
-            preview: m.snippet,
             pre: m.snippet.slice(0, m.match_start),
             hit: m.snippet.slice(m.match_start, m.match_end),
             post: m.snippet.slice(m.match_end),

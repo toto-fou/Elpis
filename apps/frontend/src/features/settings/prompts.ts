@@ -672,7 +672,6 @@ export function createPrompts(
     deleteSelectedSharedPrompts,
     isShareModalOpen,
     promptToShare,
-    allUsersLite,
     myGroups,
     selectedGroupFilter,
     shareTargetUsers,

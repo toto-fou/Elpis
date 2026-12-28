@@ -23,7 +23,6 @@ interface RefMonaco {
   instance2: CodeEditor | null;
   diff: DiffEditor | null;
   initPromise: Promise<void> | null;
-  originalModel: Model | null;
 }
 
 export interface User {
@@ -181,7 +180,6 @@ export function createEditorState() {
       instance2: null,
       diff: null,
       initPromise: null,
-      originalModel: null,
     }),
     /** Path → known disk content (base of the "modified"). */
     originalFileContent: {} as Record<string, string | undefined>,

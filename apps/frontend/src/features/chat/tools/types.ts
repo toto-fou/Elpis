@@ -74,7 +74,6 @@ interface ToolPill {
 export interface ShellConsoleMeta {
   n: number;
   running: boolean;
-  nFail: number;
   title: string;
   chip: string;
   dot: string;

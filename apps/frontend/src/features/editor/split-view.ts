@@ -285,7 +285,6 @@ export function setupEditorSplit(e: EditorState, s: EditorServices, l: EditorLin
     renderPaneSource,
     _scheduleRenderPane,
     toggleSplitRender,
-    toggleSvgPreview: toggleSplitRender,
     renderSvgSafe,
     isCurrentFileMd,
     isCurrentFileSvg,

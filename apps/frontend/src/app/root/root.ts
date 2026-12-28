@@ -218,7 +218,6 @@ interface CtxLinks {
     systemAlert: Ref<string>;
     liveLogs: Ref<unknown[]>;
     appInfo: Ref<Record<string, unknown>>;
-    showExportMenu: Ref<boolean>;
     adminAppUrl: Ref<string>;
     mainAppUrl: Ref<string>;
   };
@@ -280,9 +279,6 @@ function createCtx(l: CtxLinks) {
     openInStudio(id: string): Promise<void> {
       return m.studio?.openStudioImage(id) ?? Promise.resolve();
     },
-    get user() {
-      return refs.user;
-    },
     get showSidebar() {
       return refs.showSidebar;
     },
@@ -294,9 +290,6 @@ function createCtx(l: CtxLinks) {
     },
     get appInfo() {
       return state.appInfo;
-    },
-    get showExportMenu() {
-      return state.showExportMenu;
     },
     get adminAppUrl() {
       return state.adminAppUrl;
@@ -332,9 +325,6 @@ function createCtx(l: CtxLinks) {
     get chats() {
       return m.chat ? m.chat.chats : undefined;
     },
-    get currentChatTitle() {
-      return m.chat ? m.chat.currentChatTitle : null;
-    },
     get fileInput() {
       return m.editor ? m.editor.fileInput : null;
     },
@@ -355,9 +345,6 @@ function createCtx(l: CtxLinks) {
     },
     get activeModelIds() {
       return m.chat ? m.chat.activeModelIds : null;
-    },
-    get selectedModel() {
-      return m.chat ? m.chat.selectedModel : null;
     },
     checkAuth(): Promise<unknown> {
       return m.auth ? m.auth.checkAuth() : Promise.resolve();
@@ -391,9 +378,6 @@ function createCtx(l: CtxLinks) {
     },
     capturePreWrite(path: string): string | null {
       return m.editor ? m.editor.capturePreWrite(path) : null;
-    },
-    showDiffForMessage(path: string, before: unknown): unknown {
-      return m.editor?.showDiffForMessage(path, before as never);
     },
     showToolDiff(path: string, before: unknown): unknown {
       return m.editor?.showToolDiff(path, before as never);
@@ -472,9 +456,6 @@ function createCtx(l: CtxLinks) {
     },
     openTemplate(template: Template, trial?: boolean): unknown {
       return m.chat?.openTemplate(template, trial);
-    },
-    loadMcpUserCategories(): unknown {
-      return m.chat ? m.chat.loadMcpUserCategories() : Promise.resolve();
     },
     /** Opens the Agents page on the grid and reloads its data (settings, tool categories, shipped templates). */
     async openAgentsPage(): Promise<void> {
@@ -583,7 +564,6 @@ export function createRoot(options: RootOptions = {}) {
   const showSidebar = ref(typeof window === "undefined" || window.innerWidth >= 1024);
   const systemAlert = ref("");
   const showInfoModal = ref(false);
-  const showExportMenu = ref(false);
   const imgZoom = ref<string | null>(null);
   // A single live log: the system stream writes to it, the console reads it.
   const liveLogs = ref<unknown[]>([]);
@@ -593,11 +573,6 @@ export function createRoot(options: RootOptions = {}) {
     teamName: "",
     engine: "llama.cpp",
     description: "",
-    iconType: "phosphor",
-    icon: "ph-robot",
-    iconColor: "#ffffff",
-    iconBg: "#0f172a",
-    logoBb64: "",
     logoUrl: ELPIS_LOGO,
   });
   // Assistant avatar everywhere: the application logo (console › General), otherwise Elpis'.
@@ -712,7 +687,7 @@ export function createRoot(options: RootOptions = {}) {
     chrome: { ...toasts, ...announcer, ...modal },
     http,
     handleSessionExpired: sessionGuard.handleSessionExpired,
-    state: { systemAlert, liveLogs, appInfo, showExportMenu, adminAppUrl, mainAppUrl },
+    state: { systemAlert, liveLogs, appInfo, adminAppUrl, mainAppUrl },
     notifs: () => notifs as ReturnType<typeof createNotifications>,
     session: () => tabSession as ReturnType<typeof createTabSession>,
     showChat: openChat,
@@ -847,7 +822,6 @@ export function createRoot(options: RootOptions = {}) {
     modules: m,
     isMenuOpen: () => menu.contextMenu.value.isOpen,
     closeMenu: menu.closeContextMenu,
-    showExportMenu,
     showNotifPanel: n.showNotifPanel,
   });
   const keyboard = createKeyboard({
@@ -1047,13 +1021,11 @@ export function createRoot(options: RootOptions = {}) {
     appLogo,
     imgZoom,
     liveLogs,
-    showExportMenu,
     notifications: n.notifications,
     notifUnread: n.notifUnread,
     showNotifPanel: n.showNotifPanel,
     toggleNotifPanel: n.toggleNotifPanel,
     loadNotifications: n.loadNotifications,
-    markNotifRead: n.markNotifRead,
     markAllNotifsRead: n.markAllNotifsRead,
     deleteNotif: n.deleteNotif,
     clearNotifs: n.clearNotifs,
@@ -1097,7 +1069,6 @@ export function createRoot(options: RootOptions = {}) {
     onExplorerDragOver: sandboxImport.onExplorerDragOver,
     onExplorerDragLeave: sandboxImport.onExplorerDragLeave,
     explorerDragOver: sandboxImport.explorerDragOver,
-    uploadFilesToSandbox: sandboxImport.uploadFilesToSandbox,
     uploadProgress: sandboxImport.uploadProgress,
     cancelSandboxUpload: sandboxImport.cancelSandboxUpload,
     appIconPresets: APP_ICON_PRESETS,
@@ -1108,5 +1079,3 @@ export function createRoot(options: RootOptions = {}) {
   };
   return proxyRefs(rootObject);
 }
-
-export type Root = ReturnType<typeof createRoot>;

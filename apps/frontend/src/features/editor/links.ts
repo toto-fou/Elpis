@@ -49,8 +49,6 @@ export interface EditorLinks {
   switchTab(path: string): Promise<void>;
   closeTab(path: string, ev?: Event | null, force?: boolean): Promise<void>;
   tabIsDirty(path: string | null | undefined): boolean;
-  saveCurrentViewState(): void;
-  restoreViewStateFor(path: string): boolean;
   pushNav(): void;
   scheduleDirtyRefresh(): void;
   scrollTabIntoView(path: string | null): void;
@@ -59,7 +57,6 @@ export interface EditorLinks {
   setSplitFile(path: string): void;
   exitSplit(): void;
   enterSplitPreview(): void;
-  scheduleRenderPane(): void;
   saveEditorContent(opts?: SaveOptions): Promise<void>;
   scheduleLint(path: string, code?: string): void;
   formatPython(model: Model): Promise<Array<{ range: ReturnType<Model["getFullModelRange"]>; text: string }>>;
@@ -71,7 +68,6 @@ export interface EditorLinks {
   rejectAiProposal(opts?: { silent?: boolean }): void;
   scheduleScmRefresh(path: string): void;
   clearScm(path: string): void;
-  loadHead(path: string, force?: boolean): Promise<string | null>;
   headText(path: string): string | null;
   robustLayout(): void;
   /** Right-pane editor, created when first needed. */
@@ -79,7 +75,6 @@ export interface EditorLinks {
   /** Diff editor and original model, created when first needed. */
   diffs(): { diff: DiffEditor; original: Model } | null;
   closeEditorCtxMenu(): void;
-  openEditorCtxMenu(e: MouseEvent): void;
   editorCtxComplete(): Promise<void>;
   monacoConsumesEscape(e: KeyboardEvent): boolean;
   revealActiveInTree(path?: string): void;

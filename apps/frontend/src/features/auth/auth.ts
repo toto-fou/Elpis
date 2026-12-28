@@ -176,11 +176,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
         teamName: orDefault(a.team_name, ""),
         engine: orDefault(a.engine, "llama.cpp"),
         description: orDefault(a.description, ""),
-        iconType: orDefault(a.icon_type, "phosphor"),
-        icon: orDefault(a.icon, "ph-robot"),
-        iconColor: orDefault(a.icon_color, "#ffffff"),
-        iconBg: orDefault(a.icon_bg, "#0f172a"),
-        logoBb64: orDefault(a.logo_b64, ""),
         logoUrl: logoUrl(data.app_logo_url),
       };
     }

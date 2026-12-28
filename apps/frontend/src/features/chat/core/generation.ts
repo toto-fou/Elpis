@@ -113,7 +113,6 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       const inProgress = used > 0 ? live.inProgress : 0;
       const suite = {
         model: e.selectedModel.value || "",
-        sec,
         secLabel: fmtElapsed(sec, { live: true }),
         tokPerSec: live.rate === null ? null : Math.round(live.rate),
         ctxLabel:

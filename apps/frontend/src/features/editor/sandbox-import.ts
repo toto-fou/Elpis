@@ -547,7 +547,6 @@ export function createSandboxImport(dep: ImportDeps) {
     onExplorerDragOver,
     onExplorerDragLeave,
     cancelSandboxUpload,
-    uploadFilesToSandbox,
     handleExplorerDrop,
     dragEnd,
   };

@@ -31,7 +31,6 @@ interface SharedTree {
   isOpen(p: string): boolean;
   setOpen(p: string, v: boolean): void;
   collapseAll(): void;
-  openAncestors(path: string, includeSelf?: boolean): void;
   reveal(path: string, opts?: { folder?: boolean }): void;
   setActive(p: string | null): void;
   select(path: string, mode: ModeSelection | string, order?: string[]): void;
@@ -233,7 +232,6 @@ export function createTree(
     isOpen,
     setOpen,
     collapseAll,
-    openAncestors,
     reveal,
     setActive,
     select,

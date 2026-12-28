@@ -527,7 +527,6 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     setFollowBubble,
     stopFollowRun,
     followRun,
-    resetStreamState,
     detachFromStream,
     reattachOrFollow,
     attachRun,

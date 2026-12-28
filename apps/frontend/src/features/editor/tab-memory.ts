@@ -332,13 +332,8 @@ export function setupEditorTabMemory(refs: MemoryRefs, r: MemoryCallbacks) {
   }
 
   return {
-    _tabsStorageKey,
-    _tabsPersistEnabled,
     _pendingPositions,
-    _buildTabsData,
-    _schedulePersistTabs,
     hasTabs,
-    restoreTabsFromStorage,
     writeBeforeClose,
     reopenLastClosed,
     disposeMemory,

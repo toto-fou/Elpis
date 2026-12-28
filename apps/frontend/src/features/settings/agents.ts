@@ -683,9 +683,6 @@ export function createAgents(
   return {
     agentForm,
     agentFormError,
-    agentTemplates,
-    agentReadOnlyPolicy,
-    agentThinkingPolicy,
     agentFormChoices,
     chooseReadOnly,
     chooseThinking,

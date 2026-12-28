@@ -18,28 +18,13 @@ export interface MicOptions {
   onError?: (message: string) => unknown;
 }
 
-interface InfosMicro {
-  state: MicState;
-  noise: number;
-  peak: number;
-  entryThreshold: number;
-  exitThreshold: number;
-  utterancesSent: number;
-  utterancesDropped: number;
-  captureRate: number;
-  msPerFrame: number;
-  echoCancellation: boolean | null;
-}
-
 export interface VoiceMic {
   start(): Promise<void>;
   stop(emitRest?: boolean): Promise<void>;
   suspend(): void;
   resume(): void;
   state(): MicState;
-  infos(): InfosMicro;
-  _resampled: typeof resample;
-  _wavFromPcm: typeof wavFromPcm;
+  infos(): { noise: number; entryThreshold: number };
   _frameReceived(pcm: Float32Array, rms: number): void;
 }
 
@@ -221,8 +206,6 @@ export function createVoiceMic(options?: MicOptions): VoiceMic {
   let peak = 0;
   let entryThreshold = ENTRY_MIN;
   let exitThreshold = OUTPUT_MIN;
-  let commits = 0;
-  let rejections = 0;
   let calibration: number[] = [];
   let calibrationMs = 0;
   let speaks = false;
@@ -276,11 +259,7 @@ export function createVoiceMic(options?: MicOptions): VoiceMic {
     utteranceMs = 0;
     speechMs = 0;
     if (state !== "suspended") setState("listening");
-    if (audio < o.minUtteranceMs || chunks.length === 0) {
-      rejections++;
-      return;
-    }
-    commits++;
+    if (audio < o.minUtteranceMs || chunks.length === 0) return;
     try {
       const raw = concat(chunks);
       // `ctx` is absent in unit tests: the target rate short-circuits resampling.
@@ -565,30 +544,10 @@ export function createVoiceMic(options?: MicOptions): VoiceMic {
       setState("listening");
     },
     state: () => state,
-    infos() {
-      let aec: boolean | null = null;
-      try {
-        const track = stream?.getAudioTracks()[0];
-        const r = track && track.getSettings ? track.getSettings() : null;
-        if (r && r.echoCancellation !== undefined) aec = !!r.echoCancellation;
-      } catch (err) {
-        log.debug("[voice] track settings unavailable:", err);
-      }
-      return {
-        state,
-        noise: Number(noise.toFixed(5)),
-        peak: Number(peak.toFixed(5)),
-        entryThreshold: Number(entryThreshold.toFixed(5)),
-        exitThreshold: Number(exitThreshold.toFixed(5)),
-        utterancesSent: commits,
-        utterancesDropped: rejections,
-        captureRate: ctx ? ctx.sampleRate : 0,
-        msPerFrame,
-        echoCancellation: aec,
-      };
-    },
-    _resampled: resample,
-    _wavFromPcm: wavFromPcm,
+    infos: () => ({
+      noise: Number(noise.toFixed(5)),
+      entryThreshold: Number(entryThreshold.toFixed(5)),
+    }),
     _frameReceived: frameReceived,
   };
 }

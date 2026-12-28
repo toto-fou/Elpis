@@ -2,21 +2,12 @@
 /** apps/frontend/src/features/chat/core/view-segments.ts — text/tool segments of a message for display (ported from `app-chat.js`): groups per narration, shell console per segment, "Assistant work" container, sub-agents ("eye" modal, cancel). */
 import { t } from "../../../platform/i18n";
 import { fmtDuration } from "../tools/format.ts";
+import type { ShellConsoleMeta } from "../tools/types.ts";
 import { getToolPillsFor, mdSnippet, toolKeyArg } from "./formats.ts";
 import type { ToolPills } from "./formats.ts";
 import type { ChatCore, DisplayedEntry } from "./links.ts";
 import type { ChatStep, TaskRun, ChatMessageData } from "./types.ts";
 import { log } from "../../../platform/log";
-
-interface MetaShell {
-  n: number;
-  running: boolean;
-  nFail: number;
-  title: string;
-  chip: string;
-  dot: string;
-  truncated: boolean;
-}
 
 interface DisplayedGroup {
   gi: number;
@@ -28,7 +19,7 @@ interface DisplayedGroup {
   pills: ToolPills | null;
   running: boolean;
   shellRuns: { step: ChatStep; flat: number }[];
-  shellMeta: MetaShell | null;
+  shellMeta: ShellConsoleMeta | null;
 }
 
 type WorkContainer =
@@ -38,7 +29,7 @@ type WorkContainer =
 const NO_STEP: ChatStep[] = [];
 const EXCLUDED_LABEL = new Set(["memory", "todo", "task"]);
 
-function metaShell(runs: { step: ChatStep; flat: number }[]): MetaShell {
+function metaShell(runs: { step: ChatStep; flat: number }[]): ShellConsoleMeta {
   const n = runs.length;
   const inProgress = runs.some((x) => x.step.status === "running");
   const failures = runs.filter(
@@ -57,7 +48,6 @@ function metaShell(runs: { step: ChatStep; flat: number }[]): MetaShell {
   return {
     n,
     running: inProgress,
-    nFail: failures,
     title: n === 1 ? String(cmd0).slice(0, 96) : t("chat:core.shell.commands", { count: n }),
     chip: bullet,
     dot: inProgress ? "is-running" : failures ? "is-err" : "is-ok",

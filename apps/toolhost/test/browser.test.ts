@@ -10,7 +10,7 @@ import { compilerSchema, meilleureErreur } from "@elpis/mcp";
 import { getPwSessionOwner, jugeRelaisBac, pwOwner } from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
-import goldenBrowser from "../src/mcp/browser/browser.golden.json" with { type: "json" };
+import { lireGolden } from "@elpis/mcp-tools/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ClientBrut } from "@elpis/mcp-tools/test";
@@ -60,8 +60,7 @@ describe("famille browser servie par l'hôte", () => {
   it("les 14 outils du golden, dans l'ordre d'enregistrement, définitions identiques", async () => {
     const b = await client();
     const liste = ((await b.requete("tools/list"))["result"] as Dict)["tools"] as Dict[];
-    expect(liste.map((t) => t["name"])).toEqual(Object.keys(goldenBrowser.fonctions));
-    expect(liste).toEqual(expect.arrayContaining(goldenBrowser.outils as Dict[]));
+    expect(liste).toEqual(lireGolden("browser").outils);
   });
 
   it("sans base de l'hôte : pw_memory refusé, pw_act sans relevé d'URL avant ni après le geste", async () => {
@@ -326,7 +325,7 @@ describe("famille browser servie par l'hôte", () => {
 
   it("pw_session health : la forme du service (sessions = liste du compte) passe la validation du client du core ; l'ancienne (sessions = nombre) non", async () => {
     const b = await client();
-    const schema = (goldenBrowser.outils as Dict[]).find((o) => o["name"] === "pw_session")?.["outputSchema"];
+    const schema = lireGolden("browser").outils.find((o) => o["name"] === "pw_session")?.["outputSchema"];
     const valider = compilerSchema(schema);
     const sante = async (corps: Dict): Promise<unknown> => {
       faux.imposees.set("GET /health", [[200, corps]]);

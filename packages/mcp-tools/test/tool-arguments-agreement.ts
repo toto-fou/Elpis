@@ -4,7 +4,8 @@ import { isDeepStrictEqual } from "node:util";
 
 import type { Dict } from "@elpis/common";
 
-import { choiceValues, readToolArguments } from "../src/tool-arguments-schema";
+import { publishedSchema } from "../src/published-schema";
+import { readToolArguments } from "../src/tool-arguments-schema";
 import type { ToolArgumentsSchema } from "../src/tool-arguments-schema";
 
 const isObject = (v: unknown): v is Dict => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -115,8 +116,10 @@ export function argumentsDisagreements(published: unknown, schema: ToolArguments
       refusedForms.push("__not_listed__");
       for (const v of enumValues.filter((x): x is string => typeof x === "string"))
         refusedForms.push(...[` ${v}`, v.toUpperCase()].filter((x) => !enumValues.includes(x)));
-      const choices = choiceValues(schema.shape[k]!);
-      if (choices !== undefined && !isDeepStrictEqual(new Set(choices), new Set(enumValues)))
+      const choices = variants(publishedSchema(schema.shape[k]!)).find((b) => Array.isArray(b["enum"]))?.[
+        "enum"
+      ];
+      if (Array.isArray(choices) && !isDeepStrictEqual(new Set(choices), new Set(enumValues)))
         out.push(`${k}: schema values ${JSON.stringify(choices)}, published ${JSON.stringify(enumValues)}`);
     }
     for (const v of refusedForms)

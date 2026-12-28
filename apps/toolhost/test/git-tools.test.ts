@@ -6,8 +6,7 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { fileEntry } from "../src/files";
 import { ServeurOutils } from "@elpis/mcp-tools";
-import type { Golden } from "@elpis/mcp-tools";
-import goldenGit from "../src/mcp/git/git.golden.json" with { type: "json" };
+import { lireGolden } from "@elpis/mcp-tools/test";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { describe, expect, it } from "vitest";
 
@@ -81,7 +80,7 @@ describe("git family: definition", () => {
     const family = gitFamily({});
     server.enregistrerFamille(family.famille, family.outils);
     expect(family.famille).toBe("git");
-    expect(server.lister({ jeton: null, famille: "git" }).tools).toEqual((goldenGit as Golden).outils);
+    expect(server.lister({ jeton: null, famille: "git" }).tools).toEqual(lireGolden("git").outils);
   });
 });
 

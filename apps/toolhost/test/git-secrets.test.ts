@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/git-secrets.test.ts — recherche de secrets du diff indexé (harnais B-06) : familles de motifs, valeurs d'exemple écartées, binaires ignorés, aperçu masqué ; secrets factices assemblés à l'exécution. */
-import type { Golden } from "@elpis/mcp-tools";
+import { lireGolden } from "@elpis/mcp-tools/test";
 import { cheminDiff, masquer, secretsDuDiff } from "@elpis/security";
-import goldenGit from "../src/mcp/git/git.golden.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 
 /** Morceaux recollés : aucun jeton plausible n'apparaît tel quel dans ce fichier. */
@@ -143,7 +142,7 @@ describe("secrets du diff indexé (harnais B-06)", () => {
     expect(secretsDuDiff(diff(".env", lignes)).map((x) => [x.line, x.kind, x.preview])).toEqual([
       [1, "aws_access_key_id", "AKIA****(20 chars)"],
     ]);
-    const commit = (goldenGit as Golden).outils.find((o) => o["name"] === "git_commit");
+    const commit = lireGolden("git").outils.find((o) => o["name"] === "git_commit");
     expect(String(commit?.["description"])).toContain(
       `Documentation example values are ignored, e.g. the AWS key \`\`${exemple}\`\``,
     );

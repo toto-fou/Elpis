@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/test/familles-test.ts — équivalents TS minimaux des familles Python todo et memory : définitions des goldens, signatures pydantic, traitements non portés. */
+/** packages/mcp-tools/test/familles-test.ts — where the frozen tools/list of each family is, and the todo and memory families served from it with their recorded signatures. */
 import { readFileSync } from "node:fs";
 
 import { py } from "@elpis/http/legacy";
@@ -9,18 +9,18 @@ import { outilDuGolden } from "../src/goldens";
 import type { Golden } from "../src/goldens";
 import type { DefinitionOutil } from "../src/serveur";
 
-/** Where each family's frozen tools/list now lives, next to the code that serves it (relative to the repository root). */
+/** The frozen tools/list of each family (relative to the repository root); office and desktop are still served from theirs. */
 export const CHEMINS_GOLDENS: Readonly<Record<string, string>> = {
-  todo: "apps/core/src/tools/todo/todo.golden.json",
-  memory: "apps/core/src/memory/memory.golden.json",
-  skill: "apps/core/src/tools/mcp/skill.golden.json",
-  chart: "apps/core/src/tools/mcp/chart.golden.json",
-  fs: "apps/toolhost/src/mcp/fs/fs.golden.json",
-  git: "apps/toolhost/src/mcp/git/git.golden.json",
-  shell: "apps/toolhost/src/mcp/shell/shell.golden.json",
+  todo: "packages/mcp-tools/test/goldens/todo.golden.json",
+  memory: "packages/mcp-tools/test/goldens/memory.golden.json",
+  skill: "packages/mcp-tools/test/goldens/skill.golden.json",
+  chart: "packages/mcp-tools/test/goldens/chart.golden.json",
+  fs: "packages/mcp-tools/test/goldens/fs.golden.json",
+  git: "packages/mcp-tools/test/goldens/git.golden.json",
+  shell: "packages/mcp-tools/test/goldens/shell.golden.json",
   office: "apps/toolhost/src/mcp/office/office.golden.json",
-  browser: "apps/toolhost/src/mcp/browser/browser.golden.json",
-  skill_run: "apps/toolhost/src/mcp/skill-run/skill-run.golden.json",
+  browser: "packages/mcp-tools/test/goldens/browser.golden.json",
+  skill_run: "packages/mcp-tools/test/goldens/skill-run.golden.json",
   desktop: "apps/toolhost/src/mcp/desktop/desktop.golden.json",
   "desktop-raw": "apps/toolhost/src/mcp/desktop/desktop-raw.golden.json",
 };

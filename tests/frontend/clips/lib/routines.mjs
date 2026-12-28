@@ -167,9 +167,11 @@ export function routineStage({ t, l, openStage }) {
 
   /** Stage of a complete installation: a simulated tool host serves the real definitions of its families, the core serves the account's. */
   async function open(options = {}) {
-    const definitions = (f) =>
-      JSON.parse(fs.readFileSync(path.join(DEPOT, `apps/toolhost/src/mcp/${f}/${f}.golden.json`), "utf8"))
-        .outils;
+    // The office family is still served from its JSON, next to its code.
+    const definitions = (f) => {
+      const folder = f === "office" ? "apps/toolhost/src/mcp/office" : "packages/mcp-tools/test/goldens";
+      return JSON.parse(fs.readFileSync(path.join(DEPOT, folder, `${f}.golden.json`), "utf8")).outils;
+    };
     const host = await demarrerFauxMcp({ nom: "elpis-toolhost", outils: HOST_FAMILIES.flatMap(definitions) });
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), "elpis-clips-tools-"));
     const manifest = path.join(folder, "mcp.json");

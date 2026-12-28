@@ -18,7 +18,7 @@ import type { Dict } from "@elpis/common";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire, ContexteAppel, JetonAcces } from "@elpis/mcp-tools";
 import { ClientBrut, demarrerTs, rejouer } from "@elpis/mcp-tools/test";
-import golden from "../../src/tools/mcp/chart.golden.json" with { type: "json" };
+import { lireGolden } from "@elpis/mcp-tools/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PER_TYPE, reinitialiserRefus, toolDescription } from "../../src/charts/moteur/index";
@@ -69,7 +69,7 @@ describe("définition des outils", () => {
   it("30 outils chart_<type>, dans l'ordre et avec la description du golden", () => {
     const outils = outilsChart();
     expect(outils.map((o) => o.nom)).toEqual([...PER_TYPE.keys()].map((k) => `chart_${k}`));
-    expect(outils.map((o) => o.nom)).toEqual(golden.outils.map((o) => o.name));
+    expect(outils.map((o) => o.nom)).toEqual(lireGolden("chart").outils.map((o) => o["name"]));
     for (const o of outils) {
       expect(o.famille).toBe("chart");
       expect(o.definition["description"]).toBe(toolDescription(o.nom.slice("chart_".length)));
@@ -296,7 +296,7 @@ describe("service MCP en mémoire", () => {
   it("tools/list : les 30 définitions du golden, titre rempli ; chaque exemple donne un graphique", async () => {
     const b = await client();
     const liste = ((await b.requete("tools/list"))["result"] as Dict)["tools"] as Dict[];
-    expect(liste.map((t) => t["name"])).toEqual(golden.outils.map((t) => t["name"]));
+    expect(liste.map((t) => t["name"])).toEqual(lireGolden("chart").outils.map((t) => t["name"]));
     expect(liste[0]?.["title"]).toBe("Chart Bar");
     for (const [type, args] of Object.entries(EXEMPLES)) {
       if (type === "gantt") continue;

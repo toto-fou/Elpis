@@ -17,8 +17,7 @@ import { compilerSchema, meilleureErreur } from "@elpis/mcp";
 import { AgentClient, AgentError, fileEntry } from "../src/files";
 import { SessionCalcul } from "../src/files/calcul-execution";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/mcp-tools";
-import type { Golden } from "@elpis/mcp-tools";
-import goldenFs from "../src/mcp/fs/fs.golden.json" with { type: "json" };
+import { lireGolden } from "@elpis/mcp-tools/test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -66,7 +65,7 @@ const META = { username: "alice", user_id: "7" };
 
 // Schémas de sortie du golden, compilés une fois : chaque appel des tests y est validé comme par le client du core.
 const SORTIES = new Map(
-  (goldenFs as Golden).outils.map((d) => [d["name"] as string, d["outputSchema"]] as const),
+  lireGolden("fs").outils.map((d) => [d["name"] as string, d["outputSchema"]] as const),
 );
 const VALIDEURS = new Map<string, ReturnType<typeof compilerSchema>>();
 
@@ -96,7 +95,7 @@ describe("famille fs : définition et aides", () => {
     const fam = familleFs({});
     serveur.enregistrerFamille(fam.famille, fam.outils);
     expect(fam.famille).toBe("fs");
-    expect(serveur.lister({ jeton: null, famille: "fs" }).tools).toEqual((goldenFs as Golden).outils);
+    expect(serveur.lister({ jeton: null, famille: "fs" }).tools).toEqual(lireGolden("fs").outils);
   });
 
   it("base64 strict (binascii) : messages de Python", () => {

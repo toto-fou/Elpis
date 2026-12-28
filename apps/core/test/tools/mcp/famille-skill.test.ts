@@ -139,10 +139,7 @@ describe("outils de la famille skill rejoués sur les enregistrements", () => {
 
 describe("write policy", () => {
   it("skill writes are denied to routines and subagents; reading is served everywhere", () => {
-    const golden = JSON.parse(
-      readFileSync(new URL("../../../src/tools/mcp/skill.golden.json", import.meta.url), "utf-8"),
-    ) as { outils: unknown[] };
-    ingestTools(golden.outils);
+    ingestTools(outilsSkill().map((tool) => tool.definition));
     try {
       for (const role of ["routine", "subagent"])
         expect([...toolsDeniedFor(role)].filter((n) => n.startsWith("skill_")).sort(), role).toEqual([

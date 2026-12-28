@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/tools/mcp/famille-skill-integration.test.ts — famille skill servie en processus : client `inprocess` du pool, pont /api/mcp-bridge/skill (liste vide sans la famille), façade OpenAPI (famille du compte non exposée), écritures sous verrou. */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -13,7 +13,7 @@ import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { load, forgetManifest } from "@elpis/mcp";
-import type { Golden } from "@elpis/mcp-tools";
+import { lireGolden } from "@elpis/mcp-tools/test";
 import { tokenDigest } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -36,9 +36,7 @@ import { poserEnv } from "../../skills/arbre";
 
 type Dict = Record<string, unknown>;
 
-const GOLDEN = JSON.parse(
-  readFileSync(new URL("../../../src/tools/mcp/skill.golden.json", import.meta.url), "utf-8"),
-) as Golden;
+const GOLDEN = lireGolden("skill");
 const OUTILS_FS = "ept_" + "f".repeat(40);
 const J = { "content-type": "application/json", accept: "application/json, text/event-stream" };
 const INIT = {

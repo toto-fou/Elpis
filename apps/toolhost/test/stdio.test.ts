@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/stdio.test.ts — `main.ts --stdio` en process réel : essai par famille native (browser, desktop, fs, skill_run), compte = `_meta.username` seul comme `python -m toolhost --stdio` (ni jeton ni port) ; familles non servies refusées ou signalées, `--familles-relayees` et `--elpis-tools` sans effet. */
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
+import { lireGolden } from "@elpis/mcp-tools/test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -103,23 +104,7 @@ function lancer(
   return new Promise((fin) => proc.once("exit", (code) => fin({ code, sortie, erreurs })));
 }
 
-const nomsDuGolden = (famille: string): string[] =>
-  (
-    JSON.parse(
-      readFileSync(
-        path.join(
-          RACINE,
-          "apps",
-          "toolhost",
-          "src",
-          "mcp",
-          famille.replace("_", "-"),
-          `${famille.replace("_", "-")}.golden.json`,
-        ),
-        "utf-8",
-      ),
-    ) as { outils: { name: string }[] }
-  ).outils.map((o) => o.name);
+const nomsDuGolden = (famille: string): string[] => lireGolden(famille).outils.map((o) => String(o["name"]));
 
 const texte = (r: Dict): string => (r["content"] as { text: string }[])[0]?.text ?? "";
 

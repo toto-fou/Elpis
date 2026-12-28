@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import type { Dict } from "@elpis/common";
 import type { ToolDefinition } from "@elpis/mcp-tools";
-import { argumentsDisagreements } from "@elpis/mcp-tools/test";
+import { argumentsDisagreements, lireGolden } from "@elpis/mcp-tools/test";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -38,6 +38,14 @@ function isExpected(tool: string, disagreement: string): boolean {
   if (tool === "todowrite") return argument === "todos" && disagreement.includes("__probe__");
   return tool.startsWith("chart_") && !CHART_READ_BY_FAMILY.has(argument);
 }
+
+describe("what the model reads", () => {
+  it.each(FAMILIES)("%s: the published definitions are the frozen ones, to the byte", (family, tools) => {
+    expect(tools.map((tool) => JSON.stringify(tool.definition))).toEqual(
+      lireGolden(family).outils.map((frozen) => JSON.stringify(frozen)),
+    );
+  });
+});
 
 describe("argument schemas agree with the published tool definitions", () => {
   for (const [family, tools, count] of FAMILIES)

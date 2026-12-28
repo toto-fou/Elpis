@@ -48,10 +48,13 @@ describe("tools/list goldens of the families", () => {
     const root = new URL("../../../", import.meta.url);
     for (const path of Object.values(CHEMINS_GOLDENS))
       expect(existsSync(new URL(path, root)), path).toBe(true);
-    const present = readdirSync(new URL("apps/", root), { recursive: true, encoding: "utf8" })
+    const served = readdirSync(new URL("apps/", root), { recursive: true, encoding: "utf8" })
       .filter((f) => /^[^/]+\/src\/.*\.golden\.json$/u.test(f))
       .map((f) => `apps/${f}`);
-    expect(present.sort()).toEqual(Object.values(CHEMINS_GOLDENS).sort());
+    const frozen = readdirSync(new URL("goldens/", import.meta.url)).map(
+      (f) => `packages/mcp-tools/test/goldens/${f}`,
+    );
+    expect([...served, ...frozen].sort()).toEqual(Object.values(CHEMINS_GOLDENS).sort());
     const seen = new Set<string>();
     for (const f of FAMILY_NAMES) {
       const g = lireGolden(f);

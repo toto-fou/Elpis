@@ -8,7 +8,6 @@ import type { Dict } from "@elpis/common";
 
 import { getUsername } from "../src/boite";
 import type { ContexteAppel } from "../src/contexte";
-import { typedToolFromGolden } from "../src/goldens";
 import type { Golden } from "../src/goldens";
 import { ServiceMcpHttp } from "../src/http";
 import { creerVerificateur } from "../src/jetons";
@@ -58,12 +57,13 @@ export async function goldenHost(o: {
     const golden = lireGolden(f);
     server.enregistrerFamille(
       f,
-      golden.outils.map((d) =>
-        typedToolFromGolden(golden, String(d["name"]), {
-          arguments: forwardedArguments(d["inputSchema"]),
-          traiter: (args, ctx) => answer(String(d["name"]), f, args, ctx),
-        }),
-      ),
+      golden.outils.map((d) => ({
+        nom: String(d["name"]),
+        famille: golden.famille,
+        definition: d,
+        arguments: forwardedArguments(d["inputSchema"]),
+        traiter: (args, ctx) => answer(String(d["name"]), f, args, ctx),
+      })),
     );
   }
   const service = new ServiceMcpHttp({

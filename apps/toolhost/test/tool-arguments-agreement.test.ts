@@ -3,7 +3,7 @@
 import type { Dict } from "@elpis/common";
 import type { ToolDefinition } from "@elpis/mcp-tools";
 import { parseToolArguments } from "@elpis/mcp-tools";
-import { argumentsDisagreements } from "@elpis/mcp-tools/test";
+import { argumentsDisagreements, lireGolden } from "@elpis/mcp-tools/test";
 import { describe, expect, it } from "vitest";
 
 import { browserFamily } from "../src/mcp/browser";
@@ -48,6 +48,14 @@ const FOLDED = new Set(
     ),
   ),
 );
+
+describe("what the model reads", () => {
+  it.each(FAMILIES)("%s: the published definitions are the frozen ones, to the byte", (family, tools) => {
+    expect(tools.map((tool) => JSON.stringify(tool.definition))).toEqual(
+      lireGolden(family).outils.map((frozen) => JSON.stringify(frozen)),
+    );
+  });
+});
 
 describe("argument schemas agree with the published tool definitions", () => {
   for (const [family, tools, count] of FAMILIES)

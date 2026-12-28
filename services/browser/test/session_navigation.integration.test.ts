@@ -25,11 +25,10 @@ const GOLDEN = path.join(
   "..",
   "..",
   "..",
-  "apps",
-  "toolhost",
-  "src",
-  "mcp",
-  "browser",
+  "packages",
+  "mcp-tools",
+  "test",
+  "goldens",
   "browser.golden.json",
 );
 const SAUTER = await skipReason();

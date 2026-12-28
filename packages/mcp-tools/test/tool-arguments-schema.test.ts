@@ -6,13 +6,13 @@ import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { typedToolFromGolden } from "../src/goldens";
-import type { Golden } from "../src/goldens";
+import { publishedTool, results, servedTool, success } from "../src/published-tool";
 import { ResultatBrut, ServeurOutils } from "../src/serveur";
 import type { ContexteAppel } from "../src/contexte";
 import {
   argumentNamesDisagreements,
   boolean,
+  checkArgumentNames,
   choice,
   forwarded,
   integer,
@@ -543,12 +543,16 @@ describe("agreement of a schema with the JSON Schema published to the model", ()
 });
 
 describe("tool server: a tool with an argument schema", () => {
-  const GOLDEN: Golden = {
-    source: "test",
+  const READ_NOTES = publishedTool({
     famille: "todo",
-    outils: [{ name: "read_notes", description: "d", inputSchema: PUBLISHED }],
-    fonctions: {},
-  };
+    category: { name: "task", label: "Tasks" },
+    name: "read_notes",
+    arguments: z.strictObject(AGREEING),
+    description: "d",
+    hints: ["readOnly"],
+    policy: { serial: true },
+    result: results(success("Notes.", { count: integer() })),
+  });
   const quiet = async (): Promise<void> => undefined;
   const context: ContexteAppel = {
     nomOutil: "read_notes",
@@ -565,12 +569,9 @@ describe("tool server: a tool with an argument schema", () => {
 
   it("hands the parsed value to its handler, gives the envelope back as the tool error, agrees with its definition", async () => {
     const seen: unknown[] = [];
-    const tool = typedToolFromGolden(GOLDEN, "read_notes", {
-      arguments: z.strictObject(AGREEING),
-      traiter: (args, _ctx, raw) => {
-        seen.push([args.max_chars + 1, args.cwd, raw]);
-        return new ResultatBrut([{ type: "text", text: "ok" }]);
-      },
+    const tool = servedTool(READ_NOTES, (args, _ctx, raw) => {
+      seen.push([args.max_chars + 1, args.cwd, raw]);
+      return new ResultatBrut([{ type: "text", text: "ok" }]);
     });
     const server = new ServeurOutils({ version: "0", limiteDebit: null, limiteConcurrence: null });
     server.enregistrerFamille("todo", [tool]);
@@ -660,17 +661,8 @@ describe("bounds of one correction", () => {
 });
 
 describe("argument names and required ones, checked when a tool is built", () => {
-  const golden = (inputSchema: Dict): Golden => ({
-    source: "test",
-    famille: "todo",
-    outils: [{ name: "read_notes", description: "d", inputSchema }],
-    fonctions: {},
-  });
-  const build = (inputSchema: Dict, shape: z.ZodRawShape): unknown =>
-    typedToolFromGolden(golden(inputSchema), "read_notes", {
-      arguments: z.strictObject(shape),
-      traiter: () => new ResultatBrut([]),
-    });
+  const build = (inputSchema: Dict, shape: z.ZodRawShape): void =>
+    checkArgumentNames("read_notes", inputSchema, z.strictObject(shape));
 
   it("the same names and required ones build; any other set throws, naming each difference", () => {
     expect(() => build(PUBLISHED, AGREEING)).not.toThrow();

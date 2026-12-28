@@ -1,30 +1,21 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/modal.ts — Settings modal: loading the document with its defaults, opening (per tab), closing with confirmation, password and cropped profile photo. */
+/** apps/frontend/src/features/settings/modal.ts — Settings modal: opening (per tab), closing with confirmation, password and cropped profile photo. */
 import { schemaReponseAvatar } from "@elpis/contracts";
 import { shallowRef } from "vue";
 import type { Ref } from "vue";
-import { z } from "zod";
 
 import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
-import { isObject, asObject } from "../../utils/json-read";
-import { normalizeMcpServers } from "./mcp";
-import { differingKeys } from "./persistence";
+import type { SettingsDocument } from "./document";
 import type { Persistence } from "./persistence";
 import { LEGACY_TABS, railEntry } from "./rail";
-import type { SettingsContext, AppSettings, SettingsRefs, VueApi } from "./types";
+import type { SettingsContext, SettingsRefs, VueApi } from "./types";
 import { log } from "../../platform/log";
 
-const settingsMessage = (): string => t("settings:modal.errors.not_reloaded");
-/** The settings document is read field by field (defaults applied afterwards): only a body that is not an object fails. */
-const schemaDocument = z.record(z.string(), z.unknown());
 const EMPTY_PASSWORD = { old_password: "", new_password: "", confirm_password: "" };
 
 /** Services of other families that the modal drives on open, on close and on tab change. */
-interface ModalDeps {
-  loadAppSkins(): Promise<boolean>;
-  loadSharedMcpServers(): Promise<void>;
-  resetPins(): void;
+interface ModalDeps extends SettingsDocument {
   loadSavedPrompts(): Promise<void>;
   loadPromptTemplates(): Promise<void>;
   loadArchives(): Promise<void>;
@@ -62,100 +53,6 @@ export function createModal(
   const showPasswordChange = ref(false);
   const passwordForm = ref({ ...EMPTY_PASSWORD });
 
-  /** Defaults aligned with `api_get_settings`: the displayed value does not depend on whether the GET or the PUT filled the row. */
-  function fillDefaults(data: AppSettings): AppSettings {
-    const d = data;
-    d.enable_editor ??= true;
-    d.enable_preview ??= false;
-    d.enable_mcp ??= true;
-    d.enable_charts ??= false;
-    d.auto_open_editor_on_write ??= true;
-    d.dark_mode ??= false;
-    d.dark_mode_auto ??= false;
-    d.hide_thinking ??= false;
-    d.web_step_screenshots ??= false;
-    d.live_shell_enabled ??= true;
-    d.jobs_wake ??= true;
-    d.voice_input_enabled ??= false;
-    d.voice_reply_enabled ??= false;
-    d.voice_reply_tools_enabled ??= false;
-    d.memory_enabled ??= false;
-    d.image_enabled ??= true;
-    d.image_tool_enabled ??= true;
-    d.routine_tool_enabled ??= true;
-    if (!isObject(d.image_prefs)) d.image_prefs = { ratio: "1:1", side: 1024, n: 1, enhance: false };
-    d.agents_enabled ??= false;
-    d.compression_enabled ??= false;
-    d.compression_threshold_pct ??= 0;
-    d.compression_threshold_tokens ??= 0;
-    d.compression_max_rounds ??= 0;
-    if (!Array.isArray(d.custom_agents)) d.custom_agents = [];
-    if (!Array.isArray(d.shared_mcp_visible)) d.shared_mcp_visible = [];
-    d.skin ??= "";
-    d.skin_palette ??= "";
-    d.welcome_mascot ??= "";
-    d.editor_font_size ??= 14;
-    d.editor_font_family ??= "JetBrains Mono";
-    d.editor_tab_size ??= 4;
-    d.editor_insert_spaces ??= true;
-    d.editor_word_wrap ??= "off";
-    d.editor_minimap ??= false;
-    d.editor_line_numbers ??= true;
-    d.editor_edit_highlight ??= true;
-    d.editor_auto_save ??= "off";
-    d.editor_persist_tabs ??= true;
-    d.editor_follow_active ??= false;
-    d.editor_ratio ??= 50;
-    d.chat_width ??= 60;
-    d.assistant_name ??= "Assistant";
-    d.ui_lang ??= "";
-    delete d.assistant_icon;
-    delete d.assistant_avatar;
-    d.mcp_servers = normalizeMcpServers(d.mcp_servers);
-    return d;
-  }
-
-  // Account whose document is in memory: after an account switch, the window waits for its own.
-  let accountDocument: string | null = null;
-
-  /** Reads the document again; a key changed since `base` (typed during the read) keeps its displayed value. Returns the document received, or null. */
-  async function loadSettingsData(
-    base = JSON.stringify(settings.value),
-    models = true,
-  ): Promise<string | null> {
-    void dep.loadAppSkins();
-    const account = user.value?.username ?? null;
-    try {
-      const r = await ctx.http.request("/api/settings", {}, { schema: schemaDocument });
-      if (r.type !== "ok") {
-        // A network cut at startup is already reported elsewhere: no extra message.
-        const message = r.type === "network" ? null : failureMessage(r, settingsMessage());
-        if (message !== null) ctx.showToast(message, "error");
-        return null;
-      }
-      const received = fillDefaults(r.value as AppSettings);
-      accountDocument = account;
-      const snapshot = JSON.stringify(received);
-      const shown = settings.value as Record<string, unknown>;
-      for (const k of differingKeys(asObject(JSON.parse(base)), shown)) {
-        if (shown[k] === undefined) delete received[k];
-        else received[k] = shown[k];
-      }
-      if (JSON.stringify(received) !== JSON.stringify(shown)) {
-        dep.resetPins();
-        settings.value = received;
-      }
-      // Model selector shown or not: the first send needs the model and its settings (then: system events and polling).
-      if (models) void ctx.loadAvailableModels?.();
-      if (!window.__ADMIN_ONLY_MODE__) void dep.loadSharedMcpServers();
-      return snapshot;
-    } catch (err) {
-      log.warn("[settings] settings load failed", err);
-      ctx.showToast(settingsMessage(), "error");
-      return null;
-    }
-  }
-
   const tabLoaders: Record<string, () => unknown> = {
     ai_models: () => dep.loadLlmConnectors(),
     usage: () => dep.loadUsageData(),
@@ -179,7 +76,7 @@ export function createModal(
   /** Shows the window at once with the document in memory; document, models and tab reload in parallel; the snapshot follows the document received. */
   async function openSettings(): Promise<void> {
     if (showSettingsModal.value) return loadTab(settingsTab.value);
-    if (accountDocument !== (user.value?.username ?? null)) await loadSettingsData();
+    if (!dep.isOwnDocument()) await dep.loadSettingsData();
     const base = JSON.stringify(settings.value);
     persistence.snapshot.value = base;
     dep.cancelMemoryEdit();
@@ -189,7 +86,7 @@ export function createModal(
     void nextTick(() => settingsDialogEl.value?.focus());
     if (settings.value.enable_model_selector) void ctx.loadAvailableModels?.();
     void loadTab(settingsTab.value);
-    const received = await loadSettingsData(base, false);
+    const received = await dep.loadSettingsData(base, false);
     if (received === null || !showSettingsModal.value) return;
     persistence.snapshot.value = received;
     if (persistence.settingsDirty.value) void persistence.flushPending();
@@ -238,7 +135,7 @@ export function createModal(
     } catch (err) {
       log.warn("[settings] connections reset failed", err);
     }
-    void persistence.flushPending().then(() => (skipConfirm ? null : loadSettingsData()));
+    void persistence.flushPending().then(() => (skipConfirm ? null : dep.loadSettingsData()));
   }
 
   async function changeMyPassword(): Promise<void> {
@@ -323,7 +220,6 @@ export function createModal(
     settingsSections,
     showPasswordChange,
     passwordForm,
-    loadSettingsData,
     openSettings,
     openSettingsTab,
     loadTab,

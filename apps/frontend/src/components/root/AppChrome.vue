@@ -1,25 +1,13 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/root/AppChrome.vue — layer shared by every view (sign-in, console, chat): restart banner, announcer, toasts, confirm/prompt/choice dialog, context menu, scroll mark of the discreet scrollbars. -->
+<!-- apps/frontend/src/components/root/AppChrome.vue — layer shared by every view (sign-in, console, chat): restart banner, announcer, toasts, confirm/prompt/choice dialog, scroll mark of the discreet scrollbars. -->
 <script setup lang="ts">
-import { inject } from "vue";
-
 import { CHROME_KEY, rootDomain } from "../../app/root/domain";
 import { trackScrolling } from "../../features/chat/page/scrollbars";
-import { runChatAction } from "../../features/chat/page/chat-menu";
-import type { ChatAction } from "../../features/chat/page/chat-menu";
-import { HEADER_DOMAIN_KEY } from "../../features/chat/page/domains";
 import A11yAnnouncer from "../A11yAnnouncer.vue";
-import ChatMenu from "../chat/page/ChatMenu.vue";
-import TransitionMenu from "../common/TransitionMenu.vue";
-import ProjectMenu from "../projects/ProjectMenu.vue";
-import StudioTileMenu from "../studio/StudioTileMenu.vue";
 import { t } from "../../platform/i18n";
 
 const c = rootDomain(CHROME_KEY);
-const multi = (item: unknown): number => c.explorerMultiCount?.(item) ?? 0;
 trackScrolling();
-// Chat domains: absent from the console, which has no chats.
-const chatDomain = inject(HEADER_DOMAIN_KEY, null);
 
 // End of hover or focus on a toast, seen on the next frame: moving between its buttons keeps it paused.
 function release(e: Event, id: number): void {
@@ -27,19 +15,6 @@ function release(e: Event, id: number): void {
   globalThis.requestAnimationFrame(() => {
     if (!el.matches(":hover") && !el.contains(globalThis.document.activeElement)) c.resumeToast(id);
   });
-}
-
-/** Right-click "Chat" menu: Rename, Archive, Delete go through the root; Search, Export through the chat. */
-function chatAction(action: ChatAction): void {
-  const item = c.contextMenu.item;
-  if (action === "renommer" || action === "archiver" || action === "supprimer") {
-    c.handleContextAction({ renommer: "rename", archiver: "archive", supprimer: "delete" }[action]);
-    return;
-  }
-  // An action the root does not know only closes the menu, focus guard included.
-  c.handleContextAction("fermer");
-  if (chatDomain && item)
-    void runChatAction(action, { id: String(item.id ?? ""), title: String(item.title ?? "") }, chatDomain);
 }
 </script>
 
@@ -232,159 +207,4 @@ function chatAction(action: ChatAction): void {
       </div>
     </div>
   </Transition>
-
-  <!-- Context menu (chats, projects, Studio images, files, folders, explorer background): role=menu, focus on the first entry,
-       up/down arrows; Escape goes through the global cascade. -->
-  <TransitionMenu>
-    <div
-      v-show="c.contextMenu.isOpen"
-      id="custom-context-menu"
-      role="menu"
-      :aria-label="t('shell:chrome.menu.label')"
-      class="menu-ancre-gauche"
-      :class="
-        c.contextMenu.type === 'chat'
-          ? 'elpis-bubble'
-          : 'fixed z-[8000] bg-white border border-slate-200 shadow-xl rounded-xl py-1 min-w-[180px] overflow-y-auto'
-      "
-      :style="{
-        left: c.contextMenu.x + 'px',
-        ...(c.contextMenu.bottom === null
-          ? { top: c.contextMenu.y + 'px', maxHeight: `calc(100vh - ${c.contextMenu.y + 8}px)` }
-          : {
-              bottom: c.contextMenu.bottom + 'px',
-              maxHeight: `calc(100vh - ${c.contextMenu.bottom + 8}px)`,
-            }),
-      }"
-      @keydown="c.onContextMenuKeydown"
-    >
-      <div v-if="c.contextMenu.type === 'chat'" class="elpis-rail-scroll">
-        <ChatMenu
-          :key="c.contextMenu.item?.id"
-          :chat-id="String(c.contextMenu.item?.id ?? '')"
-          :open="c.contextMenu.isOpen"
-          @action="chatAction"
-        />
-      </div>
-      <div v-if="c.contextMenu.type === 'project'" class="px-1 w-56">
-        <ProjectMenu :project-id="c.contextMenu.item?.id ?? ''" @close="c.handleContextAction('close')" />
-      </div>
-      <div v-if="c.contextMenu.type === 'image'" class="px-1 w-56" data-studio-menu>
-        <StudioTileMenu :image-id="c.contextMenu.item?.id ?? ''" @close="c.handleContextAction('close')" />
-      </div>
-      <div v-if="['file', 'folder', 'explorer-bg'].includes(c.contextMenu.type)" class="px-1">
-        <!-- Multiple selection (Ctrl/Shift + click): group actions only. -->
-        <template v-if="c.contextMenu.type !== 'explorer-bg' && multi(c.contextMenu.item) > 1">
-          <div class="px-3 pt-1 pb-1.5 text-xs font-semibold text-slate-500">
-            {{ t("shell:chrome.menu.items", { count: multi(c.contextMenu.item) }) }}
-          </div>
-          <button
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-            @click="c.handleContextAction('attach_chat')"
-          >
-            <i class="ph ph-paperclip text-slate-400"></i> {{ t("shell:chrome.menu.attach_to_chat") }}
-          </button>
-          <button
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-            @click="c.handleContextAction('download')"
-          >
-            <i class="ph ph-download-simple text-slate-400"></i> {{ t("shell:chrome.menu.download_zip") }}
-          </button>
-          <div class="h-px bg-slate-100 my-1 mx-2"></div>
-          <button
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 focus:bg-red-50 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-            @click="c.handleContextAction('delete')"
-          >
-            <i class="ph ph-trash text-red-400"></i> {{ t("common:actions.delete") }}
-          </button>
-        </template>
-        <template v-else>
-          <button
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-            @click="c.handleContextAction('new_file')"
-          >
-            <i class="ph ph-file-plus text-blue-500"></i> {{ t("shell:chrome.menu.new_file") }}
-          </button>
-          <button
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-            @click="c.handleContextAction('new_folder')"
-          >
-            <i class="ph ph-folder-plus text-blue-500"></i> {{ t("shell:chrome.menu.new_folder") }}
-          </button>
-          <button
-            v-if="c.contextMenu.type === 'explorer-bg'"
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-            @click="c.handleContextAction('collapse_all')"
-          >
-            <i class="ph ph-arrows-in-line-vertical text-slate-400"></i>
-            {{ t("shell:chrome.menu.collapse_all") }}
-          </button>
-          <button
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-            @click="c.handleContextAction('terminal_here')"
-          >
-            <i class="ph ph-terminal-window text-slate-400"></i> {{ t("shell:chrome.menu.terminal_here") }}
-          </button>
-          <div v-if="c.contextMenu.type !== 'explorer-bg'" class="h-px bg-slate-100 my-1 mx-2"></div>
-          <div v-if="c.contextMenu.type !== 'explorer-bg'">
-            <button
-              v-if="c.contextMenu.type === 'file'"
-              role="menuitem"
-              class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-              @click="c.handleContextAction('attach_chat')"
-            >
-              <i class="ph ph-paperclip text-slate-400"></i> {{ t("shell:chrome.menu.attach_to_chat") }}
-            </button>
-            <button
-              role="menuitem"
-              class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-              @click="c.handleContextAction('rename')"
-            >
-              <i class="ph ph-pencil-simple text-slate-400"></i> {{ t("common:actions.rename")
-              }}<kbd class="ml-auto text-[10px] text-slate-400 font-mono">{{ "F2" }}</kbd>
-            </button>
-            <button
-              role="menuitem"
-              class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-              @click="c.handleContextAction('duplicate')"
-            >
-              <i class="ph ph-copy-simple text-slate-400"></i> {{ t("shell:chrome.menu.duplicate") }}
-            </button>
-            <button
-              role="menuitem"
-              class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-              @click="c.handleContextAction('copy_path')"
-            >
-              <i class="ph ph-copy text-slate-400"></i> {{ t("shell:chrome.menu.copy_path") }}
-            </button>
-            <button
-              role="menuitem"
-              class="w-full text-left px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-              @click="c.handleContextAction('download')"
-            >
-              <i class="ph ph-download-simple text-slate-400"></i> {{ t("common:actions.download") }}
-            </button>
-            <div class="h-px bg-slate-100 my-1 mx-2"></div>
-            <button
-              role="menuitem"
-              class="w-full text-left px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 focus:bg-red-50 focus:outline-none rounded-lg flex items-center gap-2 transition-colors"
-              @click="c.handleContextAction('delete')"
-            >
-              <i class="ph ph-trash text-red-400"></i> {{ t("common:actions.delete")
-              }}<kbd class="ml-auto text-[10px] text-red-300 font-mono">{{
-                t("shell:chrome.menu.delete_key")
-              }}</kbd>
-            </button>
-          </div>
-        </template>
-      </div>
-    </div>
-  </TransitionMenu>
 </template>

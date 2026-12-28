@@ -480,29 +480,6 @@ export function createNotifications(dep: NotificationsDeps) {
     });
   }
 
-  function notifyChatError(chatId: string, title?: string, detail?: unknown): void {
-    const name = title || t("shell:notifications.chat_fallback");
-    dep.announce(t("shell:notifications.chat_error_announce", { title: name }));
-    const toast = detail
-      ? t("shell:notifications.chat_error_toast_detail", { title: name, detail: String(detail).slice(0, 80) })
-      : t("shell:notifications.chat_error_toast", { title: name });
-    dep.showToast(toast, "error", {
-      actionLabel: t("common:actions.open"),
-      onAction: () => dep.openChatById(chatId),
-    });
-    notifySystem({
-      id: "chaterr-" + chatId,
-      kind: "tool_error",
-      title: name,
-      body: detail ? String(detail) : t("shell:notifications.chat_error_body"),
-      ref_type: "",
-      ref_id: null,
-      read_at: null,
-      created_at: 0,
-      _onClick: () => dep.openChatById(chatId),
-    });
-  }
-
   // "(N) Elpis" badge in the background tab's title, removed on return or at zero.
   const pageTitle = typeof document !== "undefined" ? document.title || "Elpis" : "Elpis";
   function applyTitleBadge(): void {
@@ -557,7 +534,6 @@ export function createNotifications(dep: NotificationsDeps) {
     notifNowTick,
     onNotificationEvent,
     notifyChatDone,
-    notifyChatError,
     applyTitleBadge,
     resetNotifications,
   };

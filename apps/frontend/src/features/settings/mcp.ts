@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { asObjectArray, asObject } from "../../utils/json-read";
 import { failureMessage, legacyErrorMessage } from "../../platform/http/result";
+import { normalizeMcpServers } from "./document";
 import type { Persistence } from "./persistence";
 import { cloneValue } from "./types";
 import type { ChatConfig, SettingsContext, McpPair, AppSettings, McpServer, VueApi } from "./types";
@@ -210,24 +211,6 @@ export function mcpTestSummary(
     kind: "err",
     text: long ? t("settings:mcp.test.failed_detail", { message: test.msg }) : t("settings:mcp.test.failed"),
   };
-}
-
-/** Personal list as the core serves it: never a secret; `has_auth` / `has_value` for the « unchanged » hint. */
-export function normalizeMcpServers(raw: unknown): McpServer[] {
-  return asObjectArray(raw).map((s, idx) => ({
-    ...s,
-    visible: s["visible"] !== undefined ? Boolean(s["visible"]) : true,
-    type: typeof s["type"] === "string" && s["type"] ? s["type"] : "sse",
-    command: typeof s["command"] === "string" ? s["command"] : "",
-    id:
-      typeof s["id"] === "string" && s["id"]
-        ? s["id"]
-        : s["unreadable"] === true && typeof s["id"] === "number"
-          ? String(s["id"])
-          : `server_${idx}_${Date.now()}`,
-    name: typeof s["name"] === "string" ? s["name"] : "",
-    url: typeof s["url"] === "string" ? s["url"] : "",
-  }));
 }
 
 /** Server without secret value, `has_auth` / `has_value` flags set as the core would return them. */

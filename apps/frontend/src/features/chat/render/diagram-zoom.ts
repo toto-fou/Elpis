@@ -23,7 +23,15 @@ function naturalSize(svg: SVGElement): { w: number; h: number } {
   return { w, h };
 }
 
-/** Opens the view; `clean` re-sanitises the SVG before insertion. The logout purge calls `_elpisClose`. */
+/** Closes every zoomed diagram (outside Vue, it would stay above the sign-in card). */
+export function closeDiagramZooms(): void {
+  for (const el of document.querySelectorAll<Overlay>(".elpis-diagram-zoom-overlay")) {
+    el._elpisClose?.();
+    el.remove();
+  }
+}
+
+/** Opens the view; `clean` re-sanitises the SVG before insertion. */
 export function openDiagramZoom(svgMarkup: string, clean: (svg: string) => string | null): void {
   const overlay: Overlay = document.createElement("div");
   overlay.className = "elpis-diagram-zoom-overlay";

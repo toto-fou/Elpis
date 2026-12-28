@@ -33,6 +33,7 @@ import { provideChatPreferences } from "../../features/settings/chat-display";
 import { provideModalsDomain } from "../../features/chat/modals/domain";
 import { provideChatDomains } from "../../features/chat/page/domains";
 import { createRoot } from "../../app/root/root";
+import { MENU_KEY } from "../../app/root/context-menu";
 import { provideRootDomains } from "../../app/root/domain";
 import ChatSidebar from "../chat/page/ChatSidebar.vue";
 import ChatPage from "../chat/page/ChatPage.vue";
@@ -54,6 +55,7 @@ import PromptShareModal from "../settings/PromptShareModal.vue";
 import LoginCards from "./LoginCards.vue";
 import SkinPreview from "../settings/SkinPreview.vue";
 import AppChrome from "./AppChrome.vue";
+import PageMenu from "./PageMenu.vue";
 
 // Each module types its own refs and context: the root passes them the same shared ones.
 type Arg<F extends (...a: never[]) => unknown, I extends number> = Parameters<F>[I];
@@ -108,6 +110,7 @@ const r = createRoot({
 });
 
 provideRootDomains(r);
+provide(MENU_KEY, r);
 provideChatPreferences(() => r.settings);
 provideChatDomains(r);
 provideEditorDomain(r);
@@ -236,6 +239,7 @@ watch(
 
 <template>
   <AppChrome />
+  <PageMenu />
   <LoginCards />
 
   <div v-if="r.user && !r.mustChangePassword" class="flex h-full w-full relative">

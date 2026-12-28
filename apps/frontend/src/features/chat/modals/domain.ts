@@ -16,7 +16,7 @@ interface HelpRoot {
   readonly helpSection: string;
 }
 
-type CommonModalsDomain = Pick<
+export type CommonModalsDomain = Pick<
   SurfaceChat,
   | "runDetails"
   | "closeRunDetails"
@@ -32,7 +32,6 @@ type CommonModalsDomain = Pick<
   | "runInput"
   | "runOutput"
   | "runTokensTitle"
-  | "handleMarkdownClick"
 > &
   HelpRoot;
 
@@ -114,7 +113,6 @@ const COMMON_KEYS: Readonly<Record<keyof CommonModalsDomain, true>> = {
   runInput: true,
   runOutput: true,
   runTokensTitle: true,
-  handleMarkdownClick: true,
   showHelpModal: true,
   isLoadingReadme: true,
   readmeContent: true,

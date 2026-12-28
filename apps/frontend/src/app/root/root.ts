@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/app/root/root.ts — page root (chat or console): shared state, session and HTTP, module mounting, links between modules, life cycle; returns the object the injected domains read. */
+/** apps/frontend/src/app/root/root.ts — root of the chat page: shared state, module mounting, links between modules, life cycle; returns the object the injected domains read. The console has its own (console-root.ts). */
 import type { BetaFeature, UserSettings } from "@elpis/contracts";
 import * as Vue from "vue";
 import { computed, nextTick, onMounted, onUnmounted, proxyRefs, ref, watch } from "vue";
 import type { Ref } from "vue";
 
 import { setupAuth } from "../../features/auth/auth";
-import { SessionManager } from "../../features/auth/session";
+import type { SessionManager } from "../../features/auth/session";
 import { setupChat } from "../../features/chat/core/chat";
 import { t } from "../../platform/i18n";
 import { chatTitle } from "../../utils/chat-title";
@@ -33,92 +33,27 @@ import { setupSampling } from "../../features/settings/sampling";
 import { skinSettings } from "../../features/settings/skin";
 import { setupSettings } from "../../features/settings/settings";
 import { createVoice } from "../../features/voice/voice";
-import { HttpClient } from "../../platform/http/client";
+import type { HttpClient } from "../../platform/http/client";
 import { log } from "../../platform/log";
-import { attachSessionDisplay } from "../../features/auth/session-guard";
 import { storedMotionChoice } from "../../platform/motion";
-import { createAnnouncer, createModal, createContextMenu, createToasts } from "./chrome";
-import type { ContextMenuItem } from "./chrome";
+import { createContextMenu } from "./context-menu";
+import type { ContextMenuItem } from "./context-menu";
 import { createKeyboard } from "./keyboard";
 import { createOutsideClick } from "./outside-click";
 import { createChatScroll } from "./scroll";
 import { createNotifications } from "./notifications";
+import { attempt, createPageBase } from "./page-base";
+import type { PageUser } from "./page-base";
 import { EVT_OPEN_AGENT, EVT_OPEN_ROUTINE } from "../../features/chat/tools/result-actions";
 import { draftWithCorrection, SKIN_CORRECTION_EVENT } from "../../features/settings/personal-skins";
-import { isConsolePage } from "../page";
 import type { Address } from "../../platform/address";
 import { createAddressSync } from "./address-sync";
+import { purgeSession } from "./tab-purge";
 import { createTabSession } from "./tab-session";
 import type { Modules } from "./types";
 
-/** Icon presets of the home screen (console). */
-const APP_ICON_PRESETS = [
-  "ph-robot",
-  "ph-brain",
-  "ph-cpu",
-  "ph-magic-wand",
-  "ph-sparkle",
-  "ph-star",
-  "ph-lightning",
-  "ph-rocket",
-  "ph-planet",
-  "ph-alien",
-  "ph-ghost",
-  "ph-bug",
-  "ph-flower",
-  "ph-tree",
-  "ph-leaf",
-  "ph-sun",
-  "ph-moon",
-  "ph-cloud",
-  "ph-fire",
-  "ph-snowflake",
-  "ph-heart",
-  "ph-diamond",
-  "ph-crown",
-  "ph-trophy",
-  "ph-medal",
-  "ph-shield",
-  "ph-lock",
-  "ph-key",
-  "ph-eye",
-  "ph-compass",
-  "ph-map-trifold",
-  "ph-globe",
-  "ph-anchor",
-  "ph-airplane",
-  "ph-car",
-  "ph-bicycle",
-  "ph-train",
-  "ph-boat",
-  "ph-buildings",
-  "ph-house",
-  "ph-database",
-  "ph-hard-drives",
-  "ph-code",
-  "ph-terminal",
-  "ph-git-branch",
-  "ph-chat",
-  "ph-chats",
-  "ph-envelope",
-  "ph-bell",
-  "ph-bookmark",
-] as const;
-
 /** Most recent chats the sidebar always lists. */
 const RECENT_ROWS = 100;
-
-/** Signed-in user as the page reads it (session account and server fields). */
-interface RootUser {
-  id?: number;
-  user_id?: unknown;
-  username?: string;
-  display_name?: string;
-  role?: string;
-  is_admin?: boolean;
-  avatar?: string | null;
-  [key: string]: unknown;
-}
 
 type RootSettings = Required<
   Pick<UserSettings, "enable_editor" | "enable_preview" | "editor_ratio" | "skin" | "system_prompt">
@@ -139,7 +74,7 @@ interface RootConfig {
 
 /** The shared refs passed to each module. */
 interface RootRefs {
-  user: Ref<RootUser | null>;
+  user: Ref<PageUser | null>;
   settings: Ref<RootSettings>;
   config: Ref<RootConfig>;
   messages: Ref<ChatMessageData[]>;
@@ -147,7 +82,6 @@ interface RootRefs {
   inputMessage: Ref<string>;
   inputRef: Ref<HTMLTextAreaElement | null>;
   isStreaming: Ref<boolean>;
-  isAdminView: Ref<boolean>;
   isUserScrolling: Ref<boolean>;
   currentView: Ref<string>;
   showSidebar: Ref<boolean>;
@@ -164,9 +98,8 @@ interface ModuleContext {
   readonly ctx: RootCtx;
 }
 
-/** Modules only one of the two pages mounts: the other does not load them. */
+/** Modules the page's component brings in. */
 interface OptionalModules {
-  admin?(c: ModuleContext): NonNullable<Modules["admin"]>;
   ax?(c: ModuleContext): NonNullable<Modules["ax"]>;
   editor?(c: ModuleContext): NonNullable<Modules["editor"]>;
   skills?(c: ModuleContext): NonNullable<Modules["skills"]>;
@@ -184,7 +117,6 @@ const EMPTY_MODULES = (): Modules => ({
   auth: null,
   chat: null,
   editor: null,
-  admin: null,
   ax: null,
   settings: null,
   skills: null,
@@ -208,22 +140,17 @@ function mountModule<T>(name: string, factory: (() => T) | undefined): T | null 
 interface CtxLinks {
   readonly m: Modules;
   readonly refs: RootRefs;
-  readonly chrome: ReturnType<typeof createToasts> &
-    ReturnType<typeof createAnnouncer> &
-    ReturnType<typeof createModal>;
+  readonly chrome: ReturnType<typeof createPageBase>["chrome"];
   /** Typed REST client: features read it from the context (`ctx.http`). */
   readonly http: HttpClient;
   readonly handleSessionExpired: () => void;
   readonly state: {
-    systemAlert: Ref<string>;
-    liveLogs: Ref<unknown[]>;
     appInfo: Ref<Record<string, unknown>>;
     adminAppUrl: Ref<string>;
-    mainAppUrl: Ref<string>;
   };
   readonly notifs: () => ReturnType<typeof createNotifications>;
-  readonly session: () => ReturnType<typeof createTabSession>;
   readonly showChat: (id: unknown) => void;
+  readonly purgeWork: (explicit?: boolean) => void;
   readonly scrollLock: { apply: () => void };
 }
 
@@ -234,13 +161,8 @@ function createCtx(l: CtxLinks) {
     if (m.editor?.editorFullscreen.value) m.editor.exitEditorFullscreen();
   };
   return {
-    showToast: chrome.showToast,
+    ...chrome,
     http,
-    announce: chrome.announce,
-    openConfirm: chrome.openConfirm,
-    openPrompt: chrome.openPrompt,
-    openChoice: chrome.openChoice,
-    openTypedConfirm: chrome.openTypedConfirm,
     nextTick,
     /** Text inserted after the composer draft, cursor at the end (leaves the editor's fullscreen). */
     insertIntoChat(text: string): void {
@@ -282,20 +204,11 @@ function createCtx(l: CtxLinks) {
     get showSidebar() {
       return refs.showSidebar;
     },
-    get systemAlert() {
-      return state.systemAlert;
-    },
-    get liveLogs() {
-      return state.liveLogs;
-    },
     get appInfo() {
       return state.appInfo;
     },
     get adminAppUrl() {
       return state.adminAppUrl;
-    },
-    get mainAppUrl() {
-      return state.mainAppUrl;
     },
     get features() {
       return refs.features;
@@ -303,21 +216,8 @@ function createCtx(l: CtxLinks) {
     get welcomeConfig() {
       return m.auth ? m.auth.welcomeConfig : null;
     },
-    get showNewUserModal() {
-      return m.auth ? m.auth.showNewUserModal : undefined;
-    },
-    get themeApi() {
-      const r = m.settings;
-      return r
-        ? { toggleThemeMode: r.toggleThemeMode, setAppSkin: r.setAppSkin, skins: r.APP_SKINS.value }
-        : null;
-    },
     get currentSkin() {
       return m.settings ? m.settings.currentSkin : null;
-    },
-    /** Skins changed in the console: the list, and the skin this account now gets. */
-    reloadAppSkins(): unknown {
-      return m.settings ? m.settings.loadSettingsData(undefined, false) : Promise.resolve(null);
     },
     get pinnedServers() {
       return m.settings ? m.settings.pinnedServers : undefined;
@@ -331,14 +231,8 @@ function createCtx(l: CtxLinks) {
     openFile(path: string): unknown {
       return m.editor ? m.editor.openFile(path) : null;
     },
-    get showEditor() {
-      return m.editor ? m.editor.showEditor : undefined;
-    },
     get models() {
       return m.editor ? m.editor.models : undefined;
-    },
-    get openTabs() {
-      return m.editor ? m.editor.openTabs : undefined;
     },
     get availableModels() {
       return m.chat ? m.chat.availableModels : null;
@@ -409,9 +303,6 @@ function createCtx(l: CtxLinks) {
     getStreamPreSnapshot(path: string): string | null {
       return m.editor ? m.editor.getStreamPreSnapshot(path) : null;
     },
-    loadUsers(): unknown {
-      return m.admin ? m.admin.loadUsers() : Promise.resolve();
-    },
     loadSettingsData(): unknown {
       return m.settings ? m.settings.loadSettingsData() : Promise.resolve();
     },
@@ -481,19 +372,16 @@ function createCtx(l: CtxLinks) {
     loadPublicConfig(): unknown {
       return m.auth ? m.auth.loadPublicConfig() : Promise.resolve();
     },
-    /** Voluntary sign-out (`explicit`): the running generation stops; an expiry lets it finish. */
-    resetChatOnLogout(explicit?: boolean): unknown {
-      return m.chat?.resetOnLogout(explicit);
+    /** Voluntary sign-out: the running generation stops too; an expiry lets it finish. */
+    purgeWork(): void {
+      l.purgeWork(true);
     },
     /** Resume snapshot of the current account (keyed per account) and the account-less historical key. */
     clearSavedSession(): void {
-      l.session().purgeSession(refs.user.value);
+      purgeSession(refs.user.value);
     },
     rescueEditorBuffers(): unknown {
       return m.editor ? m.editor.rescueDirtyBuffers().saved : 0;
-    },
-    resetEditorOnLogout(): unknown {
-      return m.editor?.resetOnLogout();
     },
     /** The single "dead session" entry point: a toast, then the sign-in screen (purge by the `user` watcher). */
     handleSessionExpired,
@@ -502,15 +390,11 @@ function createCtx(l: CtxLinks) {
     },
     /** Catch-up after the system stream reconnects: the full list if the panel is open, otherwise the counter. */
     refreshNotifBadge(): void {
-      if (isConsolePage()) return;
       const n = l.notifs();
       void (n.showNotifPanel.value ? n.loadNotifications() : n.refreshNotifUnread());
     },
     notifyChatDone(id: string, title: string): void {
       l.notifs().notifyChatDone(id, title);
-    },
-    notifyChatError(id: string, title: string, detail?: unknown): void {
-      l.notifs().notifyChatError(id, title, detail);
     },
     /** Models of an inference server (routines); the chat's server without an id. */
     engineModels(connector: unknown): unknown[] {
@@ -531,10 +415,11 @@ interface RootOptions {
 
 export function createRoot(options: RootOptions = {}) {
   const optional = options.modules ?? {};
-  const consoleOnly = isConsolePage();
+  const m = EMPTY_MODULES();
+  const base = createPageBase(() => m.auth?.mustChangePassword);
+  const { user, session, http, chrome, handleSessionExpired } = base;
 
   // ── Shared state ────────────────────────────────────────────────────────
-  const user = ref<RootUser | null>(null);
   const settings = ref<RootSettings>({
     enable_editor: true,
     enable_preview: false,
@@ -557,16 +442,12 @@ export function createRoot(options: RootOptions = {}) {
   const inputMessage = ref("");
   const inputRef: Ref<HTMLTextAreaElement | null> = ref(null);
   const isStreaming = ref(false);
-  const isAdminView = ref(false);
   const isUserScrolling = ref(false);
   const currentView = ref("chat");
   // Collapsed under 1024 px: otherwise the overlaid sidebar hides the whole chat at start-up.
   const showSidebar = ref(typeof window === "undefined" || window.innerWidth >= 1024);
-  const systemAlert = ref("");
   const showInfoModal = ref(false);
   const imgZoom = ref<string | null>(null);
-  // A single live log: the system stream writes to it, the console reads it.
-  const liveLogs = ref<unknown[]>([]);
   const appInfo = ref<Record<string, unknown>>({
     name: "Elpis",
     version: PRODUCT_VERSION,
@@ -582,38 +463,14 @@ export function createRoot(options: RootOptions = {}) {
       : ELPIS_LOGO,
   );
 
-  const toasts = createToasts();
-  const announcer = createAnnouncer();
-  const modal = createModal();
   const menu = createContextMenu();
-
-  // ── Navigation between processes (split mode) ───────────────────────────
   const adminAppUrl = ref(typeof window.__ADMIN_APP_URL__ === "string" ? window.__ADMIN_APP_URL__ : "");
-  const mainAppUrl = ref(typeof window.__MAIN_APP_URL__ === "string" ? window.__MAIN_APP_URL__ : "");
   // Instance flags (/api/public-config); voice is false by default (no button that appears then disappears).
   const features = ref<Record<string, boolean>>({
     agents: true,
     office_preview: true,
     voice_stt: false,
     voice_tts: false,
-  });
-
-  const m = EMPTY_MODULES();
-  const session = new SessionManager();
-  const http = new HttpClient(session);
-  const showSignedOut = (): void => {
-    user.value = null;
-  };
-  const sessionGuard = attachSessionDisplay({
-    session,
-    showToast: toasts.showToast,
-    showSignedOut,
-    showPasswordChange() {
-      const required = m.auth?.mustChangePassword;
-      if (!required || required.value) return false;
-      required.value = true;
-      return true;
-    },
   });
 
   // No known address: same deduction as the server (paired port, otherwise the proxy's /admin).
@@ -634,12 +491,6 @@ export function createRoot(options: RootOptions = {}) {
     if (address) window.location.href = address + (typeof tab === "string" && tab ? "#" + tab : "");
   }
 
-  /** "Back to chat": console exit guard, then the chat's page. */
-  async function goToMainApp(): Promise<void> {
-    if (m.admin && !(await m.admin.adminConfirmLeave())) return;
-    window.location.href = mainAppUrl.value || "/";
-  }
-
   const refs: RootRefs = {
     user,
     settings,
@@ -649,7 +500,6 @@ export function createRoot(options: RootOptions = {}) {
     inputMessage,
     inputRef,
     isStreaming,
-    isAdminView,
     isUserScrolling,
     currentView,
     showSidebar,
@@ -661,7 +511,6 @@ export function createRoot(options: RootOptions = {}) {
   const scrollLock = { apply: (): void => {} };
   // Created after the context, which reads them at call time.
   let notifs: ReturnType<typeof createNotifications> | null = null;
-  let tabSession: ReturnType<typeof createTabSession> | null = null;
 
   function openChat(id: unknown): void {
     if (id == null) return;
@@ -684,13 +533,13 @@ export function createRoot(options: RootOptions = {}) {
   const ctx = createCtx({
     m,
     refs,
-    chrome: { ...toasts, ...announcer, ...modal },
+    chrome,
     http,
-    handleSessionExpired: sessionGuard.handleSessionExpired,
-    state: { systemAlert, liveLogs, appInfo, adminAppUrl, mainAppUrl },
+    handleSessionExpired,
+    state: { appInfo, adminAppUrl },
     notifs: () => notifs as ReturnType<typeof createNotifications>,
-    session: () => tabSession as ReturnType<typeof createTabSession>,
     showChat: openChat,
+    purgeWork,
     scrollLock,
   });
   const moduleContext: ModuleContext = { session, http, refs, ctx };
@@ -719,7 +568,6 @@ export function createRoot(options: RootOptions = {}) {
   const mount = <T>(name: string, factory: ((c: ModuleContext) => T) | undefined): T | null =>
     mountModule(name, factory && (() => factory(moduleContext)));
   m.editor = mount("setupEditor", optional.editor);
-  m.admin = mount("setupAdmin", optional.admin);
   m.settings = mountModule("setupSettings", () =>
     setupSettings(
       Vue,
@@ -770,8 +618,8 @@ export function createRoot(options: RootOptions = {}) {
 
   const sandboxImport = createSandboxImport({
     http,
-    showToast: toasts.showToast,
-    handleSessionExpired: sessionGuard.handleSessionExpired,
+    showToast: chrome.showToast,
+    handleSessionExpired,
     editor: () => m.editor,
   });
 
@@ -785,38 +633,35 @@ export function createRoot(options: RootOptions = {}) {
   notifs = createNotifications({
     http,
     user,
-    showToast: toasts.showToast,
-    announce: announcer.announce,
+    showToast: chrome.showToast,
+    announce: chrome.announce,
     openChatById: openChat,
     routines: () => m.routines,
-    appName: consoleOnly ? undefined : m.settings?.brandName,
+    appName: m.settings?.brandName,
   });
   const n = notifs;
 
-  tabSession = createTabSession({
+  const tabs = createTabSession({
     user,
     messages,
     currentChatId,
-    showToast: toasts.showToast,
+    showToast: chrome.showToast,
     chat: () => m.chat,
   });
-  const tabs = tabSession;
 
-  const address = consoleOnly
-    ? null
-    : createAddressSync({
-        signedIn: () => user.value !== null,
-        currentView,
-        currentChatId,
-        openingChat,
-        failedChat,
-        chatIsNew: () => isStreaming.value || messages.value.length === 0,
-        chatDeleted: (id) => pendingDeletes.has(id),
-        openProject: () => m.projects?.openProject.value ?? null,
-        projectExists: (id) => !!m.projects?.projects.value.some((p) => p.id === id),
-        open: openAddress,
-        closeLayer: () => keyboard.closeTopLayer(false),
-      });
+  const address = createAddressSync({
+    signedIn: () => user.value !== null,
+    currentView,
+    currentChatId,
+    openingChat,
+    failedChat,
+    chatIsNew: () => isStreaming.value || messages.value.length === 0,
+    chatDeleted: (id) => pendingDeletes.has(id),
+    openProject: () => m.projects?.openProject.value ?? null,
+    projectExists: (id) => !!m.projects?.projects.value.some((p) => p.id === id),
+    open: openAddress,
+    closeLayer: () => keyboard.closeTopLayer(false),
+  });
 
   const onGlobalClick = createOutsideClick({
     modules: m,
@@ -826,13 +671,13 @@ export function createRoot(options: RootOptions = {}) {
   });
   const keyboard = createKeyboard({
     modules: m,
-    modalState: modal.modalState,
+    modalState: chrome.modalState,
     contextMenu: menu.contextMenu,
     showInfoModal,
     imgZoom,
     showNotifPanel: n.showNotifPanel,
     currentView,
-    handleModalCancel: modal.handleModalCancel,
+    handleModalCancel: chrome.handleModalCancel,
   });
 
   // ── Life cycle ──────────────────────────────────────────────────────────
@@ -880,18 +725,25 @@ export function createRoot(options: RootOptions = {}) {
     document.removeEventListener("drop", sandboxImport.dragEnd, true);
     document.removeEventListener("visibilitychange", n.applyTitleBadge);
     m.chat?.disconnectSystemEvents();
-    m.admin?.stopDashboardPolling();
-    m.admin?.stopOverviewPolling();
     m.settings?.stopInboxPolling();
   });
 
-  const attempt = (f: () => unknown): void => {
-    try {
-      void f();
-    } catch (err) {
-      log.warn("[app] session lifecycle step failed", err);
+  /** Empties the page of the outgoing account's work; `explicit`: voluntary sign-out, which also stops the running generation. */
+  function purgeWork(explicit?: boolean): void {
+    messages.value = [];
+    if (m.chat) m.chat.chats.value = [];
+    currentChatId.value = null;
+    const ed = m.editor;
+    if (ed) {
+      ed.showEditor.value = false;
+      ed.openTabs.value = [];
+      for (const model of Object.values(ed.models)) attempt(() => model?.dispose());
+      for (const k of Object.keys(ed.models)) delete ed.models[k];
     }
-  };
+    attempt(() => m.chat?.resetOnLogout(explicit));
+    attempt(() => ed?.resetOnLogout());
+    isStreaming.value = false;
+  }
 
   // An account arrives (not a re-read of the same one): system stream, inbox, notifications, resume. It leaves: full purge.
   const accountId = (): number | null => user.value?.id ?? null;
@@ -899,8 +751,6 @@ export function createRoot(options: RootOptions = {}) {
     if (id !== null && tabs.resumeOAuth()) return;
     if (id !== null) {
       m.chat?.connectSystemEvents();
-      // Console only: no inbox, no notifications, no resume (routes absent from the administration port).
-      if (!address) return;
       m.settings?.startInboxPolling();
       void n.loadNotifications();
       const asked = address.asked();
@@ -910,66 +760,24 @@ export function createRoot(options: RootOptions = {}) {
       address.start(asked);
       return;
     }
-    if (session.state.status === "signed_out" && session.state.reason === "logout") address?.reset();
+    if (session.state.status === "signed_out" && session.state.reason === "logout") address.reset();
     m.settings?.stopInboxPolling();
     n.resetNotifications();
     openingChat.value = null;
     forgetPreload();
-    messages.value = [];
-    if (m.chat) m.chat.chats.value = [];
     if (m.routines) m.routines.routines.value = [];
-    currentChatId.value = null;
-    isAdminView.value = false;
     // Unsaved changes set aside before the purge, restorable on sign-in.
     attempt(() => m.editor?.rescueDirtyBuffers());
-    const ed = m.editor;
-    if (ed) {
-      ed.showEditor.value = false;
-      ed.openTabs.value = [];
-      for (const model of Object.values(ed.models)) {
-        try {
-          model?.dispose();
-        } catch (err) {
-          log.debug("[app] editor model already disposed", err);
-        }
-      }
-      for (const k of Object.keys(ed.models)) delete ed.models[k];
-    }
-    attempt(() => ctx.resetChatOnLogout());
-    attempt(() => ctx.resetEditorOnLogout());
+    purgeWork();
     attempt(() => m.studio?.resetStudioOnLogout());
     attempt(() => m.projects?.resetProjects());
-    isStreaming.value = false;
-    attempt(() => m.admin?.stopDashboardPolling());
-    attempt(() => m.admin?.stopOverviewPolling());
     // Windows outside the "signed in" blocks would be painted over the sign-in card.
-    const f = modal.modalState.value;
-    if (f.isOpen) {
-      attempt(() => f.resolve?.(false));
-      f.isOpen = false;
-    }
+    base.closeOverlays();
     attempt(() => ctx.closeSettings(true));
     currentView.value = "chat";
-    // Diagram zoom (outside Vue) and image zoom: they survived above the sign-in screen.
-    try {
-      document
-        .querySelectorAll<HTMLElement & { _elpisClose?: () => void }>(".elpis-diagram-zoom-overlay")
-        .forEach((el) => {
-          try {
-            if (el._elpisClose) el._elpisClose();
-            else el.remove();
-          } catch (err) {
-            log.debug("[app] zoom overlay close failed, removed instead", err);
-            el.remove();
-          }
-        });
-    } catch (err) {
-      log.debug("[app] zoom overlays not cleaned", err);
-    }
     imgZoom.value = null;
-    attempt(() => m.admin?.closeTransferModal());
     // Snapshot of the outgoing account (key derived from the old account, not from the new `null`).
-    tabs.purgeSession(before === null ? null : { id: before });
+    purgeSession({ id: before });
   });
 
   // Sidebar list, newest first: what a search matches, otherwise all but the older project chats, which their project page lists.
@@ -986,7 +794,6 @@ export function createRoot(options: RootOptions = {}) {
 
   // Wanted order: low-priority modules first, the root's own state last (it always wins).
   const rootObject = {
-    ...m.admin,
     ...m.ax,
     ...m.settings,
     ...m.skills,
@@ -1010,17 +817,14 @@ export function createRoot(options: RootOptions = {}) {
     inputMessage,
     inputRef,
     isStreaming,
-    isAdminView,
     isUserScrolling,
     chatAwayFromBottom: chatScroll.chatAwayFromBottom,
     currentView,
     showSidebar,
-    systemAlert,
     showInfoModal,
     appInfo,
     appLogo,
     imgZoom,
-    liveLogs,
     notifications: n.notifications,
     notifUnread: n.notifUnread,
     showNotifPanel: n.showNotifPanel,
@@ -1046,21 +850,9 @@ export function createRoot(options: RootOptions = {}) {
     notifBody: n.notifBody,
     isNotifNew: n.isNotifNew,
     adminAppUrl,
-    mainAppUrl,
     features,
     goToAdmin,
-    goToMainApp,
-    ...toasts,
-    ...announcer,
-    modalState: modal.modalState,
-    modalInputRef: modal.modalInputRef,
-    modalCancelRef: modal.modalCancelRef,
-    modalDialogRef: modal.modalDialogRef,
-    onModalTabKey: modal.onModalTabKey,
-    handleModalSubmit: modal.handleModalSubmit,
-    handleModalChoice: modal.handleModalChoice,
-    modalTypedBlocked: modal.modalTypedBlocked,
-    handleModalCancel: modal.handleModalCancel,
+    ...chrome,
     contextMenu: menu.contextMenu,
     openContextMenu: menu.openContextMenu,
     onContextMenuKeydown: menu.onContextMenuKeydown,
@@ -1071,7 +863,6 @@ export function createRoot(options: RootOptions = {}) {
     explorerDragOver: sandboxImport.explorerDragOver,
     uploadProgress: sandboxImport.uploadProgress,
     cancelSandboxUpload: sandboxImport.cancelSandboxUpload,
-    appIconPresets: APP_ICON_PRESETS,
     elpisSanitize: purifier(),
     // The page's base (session and HTTP client), read by the real journeys.
     sessionPage: session,

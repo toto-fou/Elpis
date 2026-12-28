@@ -19,11 +19,7 @@
     "chat_fallback": "Conversation",
     "chat_ready_announce": "Réponse prête : {{title}}",
     "chat_ready_toast": "{{title}} — réponse prête",
-    "chat_ready_body": "La réponse est prête.",
-    "chat_error_announce": "Erreur dans : {{title}}",
-    "chat_error_toast": "{{title}} — erreur",
-    "chat_error_toast_detail": "{{title}} — erreur : {{detail}}",
-    "chat_error_body": "Une erreur est survenue."
+    "chat_ready_body": "La réponse est prête."
   },
   "agents_page": {
     "load_failed": "La page Agents n'a pas pu être chargée entièrement. Réessayez, ou demandez à votre administrateur si le problème persiste."

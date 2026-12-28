@@ -84,7 +84,7 @@ export interface ChatConfig {
 export interface SettingsUser {
   username: string;
   role?: string;
-  avatar?: string;
+  avatar?: string | null;
   [key: string]: unknown;
 }
 

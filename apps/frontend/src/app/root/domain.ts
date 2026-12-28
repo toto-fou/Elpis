@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/app/root/domain.ts — injected domains of the root itself: common layer (toasts, modal, context menu) and sign-in cards. */
+/** apps/frontend/src/app/root/domain.ts — injected domains of the root itself: common layer (toasts, modal) and sign-in cards. */
 import type { MethodeConnexionSso } from "@elpis/contracts";
 import { inject, provide } from "vue";
 import type { InjectionKey } from "vue";
 
 import type { ReturnError } from "../../features/auth/sso";
-import type { ModalState, ContextMenuState, Toast } from "./chrome";
+import type { ModalState, Toast } from "./chrome";
 
 export interface ChromeDomain {
   systemAlert: string;
@@ -24,11 +24,6 @@ export interface ChromeDomain {
   handleModalChoice(id: string): void;
   modalTypedBlocked(): boolean;
   handleModalCancel(): void;
-  contextMenu: ContextMenuState;
-  onContextMenuKeydown(e: KeyboardEvent): void;
-  handleContextAction(action: string): void;
-  /** Explorer multi-selection (absent on the console, which has no editor). */
-  explorerMultiCount?: (item: unknown) => number;
 }
 
 export interface LoginDomain {

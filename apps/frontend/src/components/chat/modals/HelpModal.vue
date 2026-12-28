@@ -126,8 +126,7 @@ function click(ev: MouseEvent): void {
   const href = link?.getAttribute("href") ?? "";
   if (!link || !href) return;
   if (!href.startsWith("#")) {
-    if (/^(?:https?:|mailto:)/i.test(href)) m.handleMarkdownClick(ev);
-    else ev.preventDefault();
+    if (!/^(?:https?:|mailto:)/i.test(href)) ev.preventDefault();
     return;
   }
   ev.preventDefault();

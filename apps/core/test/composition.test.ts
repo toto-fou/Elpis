@@ -112,7 +112,6 @@ const ROUTES_B133A: readonly string[] = [
   "GET /api/admin/config-file",
   "POST /api/admin/config-file",
   "PATCH /api/admin/config",
-  "GET /api/admin/terminal/stats",
 ];
 /** Routes de B1-33a réservées au personnel (administrateur ou modérateur). */
 const ROUTES_B133A_STAFF: readonly string[] = [
@@ -268,18 +267,6 @@ describe("composition du core", () => {
         await t.base.run("UPDATE users SET is_admin=1 WHERE id=1");
         const ok = await app.inject({ method: "GET", url: "/api/admin/groups", headers: { cookie } });
         expect([ok.statusCode, ok.json()]).toEqual([200, { groups: [] }]);
-        const terminaux = await app.inject({
-          method: "GET",
-          url: "/api/admin/terminal/stats",
-          headers: { cookie },
-        });
-        expect(terminaux.json()).toEqual({
-          worker_pid: process.pid,
-          count: 0,
-          idle_timeout_sec: 1800,
-          max_sessions_per_user: 4,
-          sessions: [],
-        });
         const journaux = await app.inject({
           method: "GET",
           url: "/api/admin/logs/recent?limit=1",

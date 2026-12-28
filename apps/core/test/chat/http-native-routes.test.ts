@@ -7,7 +7,6 @@ import {
   schemaCorpsAnnulation,
   schemaCorpsAnnulationTache,
   schemaCorpsCompressionChat,
-  schemaCorpsCompressionObsolete,
   schemaCorpsFinRaisonnement,
   schemaCorpsIdsChats,
   schemaCorpsModePlan,
@@ -150,13 +149,6 @@ const ROUTES: Readonly<Record<string, WriteRoute>> = {
     keysRead: ["chat_id"],
     wrong: ['{"chat_id":5}', "chat_id", "invalid type (text expected)"],
   },
-  compressObsolete: {
-    method: "POST",
-    url: "/api/chat/compress",
-    schema: schemaCorpsCompressionObsolete,
-    keysRead: ["messages"],
-    wrong: ["[1]", "", "invalid type (object expected)"],
-  },
   compress: {
     method: "POST",
     url: "/api/chat/c/compress",
@@ -212,7 +204,6 @@ describe("chat write routes on the native HTTP layer", () => {
       cancel: 200,
       taskCancel: 422,
       reasoningEnd: 200,
-      compressObsolete: 200,
       compress: 200,
     });
   });

@@ -244,7 +244,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
     }
   });
 
-  it("rejoue les routes : rôles, cache partagé de 15 s, rafraîchissement admin, journaux filtrés, terminaux (vecteurs)", async () => {
+  it("rejoue les routes : rôles, cache partagé de 15 s, rafraîchissement admin, journaux filtrés (vecteurs)", async () => {
     const journal = join(dossier, "user_db", "logs", "app.log.jsonl");
     for (const [i, e] of V.etapes_routes.entries()) {
       if (e.avancer !== undefined) {
@@ -265,7 +265,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
       const cache = r.headers["cache-control"];
       const vu = {
         statut: r.statusCode,
-        corps: r.body.replace(`"worker_pid":${process.pid}`, '"worker_pid":0'),
+        corps: r.body,
         cache: cache === undefined ? null : String(cache),
         sondes: compteur.n - avant,
       };

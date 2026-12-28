@@ -113,12 +113,12 @@ describe("contrats REST : exécutions et pilotage du tour (core réel)", () => {
         "VALUES ('chat-a1', ?, 'execute_shell', 'success', 900, 1700000005, 'call_1', 1700000004.25, 'shell', 0)",
       [uid],
     );
-    expect(await core.appeler("GET", "/api/runs/chat-a1", { cookie })).toMatchObject({
-      children: [{ id: "subagent-b2", children: [] }],
-      tool_families: { fs: 2 },
-    });
     const chrono = await core.appeler("GET", "/api/runs/chat-a1/timeline", { cookie });
-    expect(chrono).toMatchObject({ events: [{ type: "child" }, { type: "llm" }, { type: "tool" }] });
+    expect(chrono).toMatchObject({
+      run: { tool_families: { fs: 2 } },
+      events: [{ type: "child" }, { type: "llm" }, { type: "tool" }],
+      children: [{ id: "subagent-b2", children: [] }],
+    });
     await core.appeler("GET", "/api/runs/inconnu-x/timeline", { cookie });
     const r = await core.app.inject({ method: "GET", url: "/api/runs/chat-a1/export", headers: { cookie } });
     expect(r.headers["content-disposition"]).toContain("execution-chat-a1.json");
@@ -149,10 +149,6 @@ describe("contrats REST : exécutions et pilotage du tour (core réel)", () => {
     });
     await core.appeler("POST", "/api/chat/reasoning-end", { cookie, corps: { chat_id: chat } });
     await core.appeler("POST", "/api/chat/reasoning-end", { cookie, corps: { chat_id: "inconnu" } });
-    await core.appeler("POST", "/api/chat/compress", {
-      cookie,
-      corps: { messages: [{ role: "user", content: "x" }] },
-    });
   });
 
   it("toutes les routes des domaines chats et runs ont été interrogées", () => {

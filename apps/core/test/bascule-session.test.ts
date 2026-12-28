@@ -149,7 +149,7 @@ describe("cutover des sessions : cookie de l'ancien format présenté au core TS
     expect(vues.length).toBeGreaterThan(40);
   });
 
-  it("pages et état de connexion : SPA servie, me-lite « non connecté », auth/check 401, sans Set-Cookie", async () => {
+  it("pages et état de connexion : SPA servie, me-lite « non connecté », sans Set-Cookie", async () => {
     let rep = await requete("main", "GET", "/", ANCIEN);
     expect([rep.statusCode, String(rep.headers["content-type"])]).toEqual([200, "text/html; charset=utf-8"]);
     rep = await requete("admin", "GET", "/admin", ANCIEN);
@@ -160,8 +160,6 @@ describe("cutover des sessions : cookie de l'ancien format présenté au core TS
       { logged_in: false },
       undefined,
     ]);
-    rep = await requete("main", "GET", "/api/auth/check", ANCIEN);
-    expect([rep.statusCode, rep.json()]).toEqual([401, { detail: "not authenticated" }]);
   });
 
   it("déconnexion avec l'ancien cookie : 200, une seule suppression (celle de la route, forme unique du TS) ; aucun effacement du middleware pour une session illisible", async () => {
@@ -194,7 +192,6 @@ describe("cutover des sessions : cookie de l'ancien format présenté au core TS
     });
     const moi = await requete("main", "GET", "/api/me-lite", nouveau);
     expect(moi.json()).toMatchObject({ logged_in: true, id: 1, username: "alice" });
-    expect((await requete("main", "GET", "/api/auth/check", nouveau)).statusCode).toBe(204);
     const reservee = (apps.admin as FastifyInstance).elpis.routes.find(
       (r) => r.acces === "admin" && r.methodes.includes("GET") && !/[:*]/u.test(r.chemin),
     );

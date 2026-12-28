@@ -141,7 +141,15 @@ const SERVER_PREVIEW_ROUTES: readonly string[] = [
   "GET,HEAD,OPTIONS,POST /api/sandbox/pvs/{token}/{port}/{path:path}",
 ];
 /** Routes no page, tool or script called, retired after the inventory was recorded: their recorded state stays "ts". */
-const UNUSED_ROUTES: readonly string[] = ["GET /api/config", "PUT /api/config"];
+const UNUSED_ROUTES: readonly string[] = [
+  "GET /api/config",
+  "PUT /api/config",
+  "GET /api/auth/check",
+  "GET /api/admin/terminal/stats",
+  "POST /api/chat/compress",
+  "GET /api/runs/{run_id}",
+  "GET /api/llm/health",
+];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...SERVER_PREVIEW_ROUTES,
   ...RAG_ROUTES,

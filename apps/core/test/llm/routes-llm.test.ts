@@ -91,15 +91,18 @@ const ANONYMES: readonly [Methode, string][] = [
   ["GET", "/api/llm/models"],
   ["GET", "/api/llm/models/a/b/props"],
   ["GET", "/api/llm/models/x/effective-params?task=bogus"],
-  ["GET", "/api/llm/health"],
   ["POST", "/api/llm/models/load"],
   ["GET", "/api/llm/models/load-progress"],
   ["POST", "/api/llm/models/unload"],
   ["POST", "/api/llm/infill"],
 ];
 
-/** Routes of Elpis's LLM queue state, removed with the queue. */
-const QUEUE_STATUS: readonly string[] = ["/api/llm/queue-status", "/api/llm/queue-status/stream"];
+/** Recorded routes removed since: the state of Elpis's LLM queue, and a health nothing asked for. */
+const REMOVED: readonly string[] = [
+  "/api/llm/queue-status",
+  "/api/llm/queue-status/stream",
+  "/api/llm/health",
+];
 
 let dossier: string;
 const envAvant = {
@@ -254,16 +257,16 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     await t.fermer();
   });
 
-  it("inventory: the 14 routes of main under a session guard, nothing in the admin; anonymous = 401 before any validation", async () => {
+  it("inventory: the 13 routes of main under a session guard, nothing in the admin; anonymous = 401 before any validation", async () => {
     const inventaire = JSON.parse(
       readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; gardes: string[] }[] };
     const attendues = inventaire.routes.filter(
-      (r) => r.chemin.startsWith("/api/llm/") && !QUEUE_STATUS.includes(r.chemin),
+      (r) => r.chemin.startsWith("/api/llm/") && !REMOVED.includes(r.chemin),
     );
-    expect(attendues).toHaveLength(14);
+    expect(attendues).toHaveLength(13);
     const montees = app.elpis.routes.filter((r) => r.famille === "llm");
-    expect(montees).toHaveLength(13);
+    expect(montees).toHaveLength(12);
     for (const r of attendues) {
       const chemin = r.chemin
         .replace("{cid}", ":cid")
@@ -768,12 +771,6 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       ...describeEffectiveParamsDegraded("gpt-a", "infill", "openai"),
       context_window: FENETRE,
     });
-  });
-
-  it("santé : instantané du serveur, sans cache", async () => {
-    const r = await appel(BOB, "GET", "/api/llm/health");
-    expect([r.statusCode, r.headers["cache-control"]]).toEqual([200, "no-cache"]);
-    expect(r.json()).toMatchObject({ server_reachable: true, status: "ok" });
   });
 
   it("load and unload of the built-in server: rights, log and metrics; running generations are the engine's business", async () => {

@@ -752,7 +752,7 @@ describe("saved chat lists: query forms", () => {
 });
 
 describe("run control: body forms", () => {
-  it("cancel, task cancel, reasoning end, the obsolete compress", async () => {
+  it("cancel, task cancel, reasoning end", async () => {
     expect(
       await outcomes({
         cancelAbsent: ["POST", "/api/chat/cancel"],
@@ -772,13 +772,6 @@ describe("run control: body forms", () => {
         reasoningUnknown: ["POST", "/api/chat/reasoning-end", '{"chat_id":"nope"}'],
         reasoningNumber: ["POST", "/api/chat/reasoning-end", '{"chat_id":5}'],
         reasoningKnown: ["POST", "/api/chat/reasoning-end", '{"chat_id":"c"}'],
-        compressAbsent: ["POST", "/api/chat/compress"],
-        compressMessages: ["POST", "/api/chat/compress", '{"messages":[1,{"a":"b"}]}'],
-        compressNoMessages: ["POST", "/api/chat/compress", '{"x":1}'],
-        compressList: ["POST", "/api/chat/compress", "[1]"],
-        compressNumber: ["POST", "/api/chat/compress", "5"],
-        compressInvalid: ["POST", "/api/chat/compress", "{"],
-        compressNan: ["POST", "/api/chat/compress", '{"messages":[NaN]}'],
         status: ["GET", "/api/chat/c/generation-status"],
       }),
     ).toEqual({
@@ -845,54 +838,6 @@ describe("run control: body forms", () => {
         },
       ],
       reasoningKnown: [200, { ok: false, reason: "no_active_completion" }],
-      compressAbsent: [
-        200,
-        {
-          ok: true,
-          compressed: false,
-          messages: [],
-          deprecated: true,
-          reason: "Server-side compression now runs automatically during chat streaming.",
-        },
-      ],
-      compressMessages: [
-        200,
-        {
-          ok: true,
-          compressed: false,
-          messages: [1, { a: "b" }],
-          deprecated: true,
-          reason: "Server-side compression now runs automatically during chat streaming.",
-        },
-      ],
-      compressNoMessages: [
-        200,
-        {
-          ok: true,
-          compressed: false,
-          messages: [],
-          deprecated: true,
-          reason: "Server-side compression now runs automatically during chat streaming.",
-        },
-      ],
-      compressList: [
-        422,
-        {
-          detail: [
-            { type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null },
-          ],
-        },
-      ],
-      compressNumber: [
-        422,
-        {
-          detail: [
-            { type: "invalid_type", loc: ["body"], msg: "invalid type (object expected)", input: null },
-          ],
-        },
-      ],
-      compressInvalid: [400, { detail: "Invalid JSON body." }],
-      compressNan: [400, { detail: "Invalid JSON body." }],
       status: [200, { generation_running: false, run_id: null, resumable: false }],
     });
   });

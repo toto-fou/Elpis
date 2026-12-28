@@ -100,7 +100,7 @@ describe("schémas JSON des contrats REST", () => {
       expect(Object.hasOwn(s, nom), nom).toBe(r.reponse !== null);
       expect(Object.hasOwn(s, `${nom}-corps`), nom).toBe(r.corps !== undefined);
     }
-    expect(JSON.stringify(s["rest-get-api-runs-run_id"])).toContain("$ref");
+    expect(JSON.stringify(s["rest-get-api-runs-run_id-timeline"])).toContain("$ref");
     expect(Object.keys(s)).toEqual(
       expect.arrayContaining(["evenement-systeme", "terminal-trame-serveur", "terminal-controle"]),
     );

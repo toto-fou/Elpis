@@ -241,21 +241,18 @@
     }
   ],
   "requetes": [
-    [1, "/api/runs/chat-a1"],
-    [2, "/api/runs/chat-a1"],
-    [2, "/api/runs/chat-bob1"],
-    [1, "/api/runs/inconnu-x"],
-    [1, "/api/runs/BAD"],
+    [2, "/api/runs/chat-a1/timeline"],
+    [1, "/api/runs/inconnu-x/timeline"],
+    [1, "/api/runs/BAD/timeline"],
     [1, "/api/runs/chat-a1/timeline"],
     [1, "/api/runs/chat-a1/export"],
     [1, "/api/runs/subagent-b1/timeline"],
-    [1, "/api/runs/routine-x"],
+    [1, "/api/runs/routine-x/timeline"],
     [1, "/api/runs/chat-z/export"],
-    [1, "/api/runs/chat-z"],
     [2, "/api/runs/chat-bob1/export"],
-    [1, "/api/runs/a-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
-    [1, "/api/runs/aaaaaaaaaaaaaaaaa-x"],
-    [1, "/api/runs/chat-%C3%A9"],
+    [1, "/api/runs/a-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/timeline"],
+    [1, "/api/runs/aaaaaaaaaaaaaaaaa-x/timeline"],
+    [1, "/api/runs/chat-%C3%A9/timeline"],
     [1, "/api/runs/compaction-c1/timeline"]
   ],
   "textes": [
@@ -329,26 +326,8 @@
   ],
   "reponses": [
     {
-      "statut": 200,
-      "corps": "{\"id\":\"chat-a1\",\"kind\":\"chat\",\"user_id\":1,\"chat_id\":\"c1\",\"routine_id\":null,\"parent_id\":\"\",\"project_id\":null,\"model\":\"m\",\"engine\":\"builtin\",\"started_at\":1700000000,\"ended_at\":1700000010.5,\"status\":\"ok\",\"error_kind\":\"\",\"input_tokens\":1000,\"output_tokens\":50,\"cache_read_tokens\":0,\"cache_creation_tokens\":0,\"thinking_tokens\":0,\"llm_calls\":2,\"prefill_ms\":0,\"decode_ms\":0,\"wait_ms\":0,\"tool_calls\":3,\"tool_errors\":1,\"tool_families\":{\"fs\":2,\"shell\":1},\"files_changed\":2,\"sandbox_cpu_peak\":null,\"sandbox_mem_peak_mb\":null,\"tool_tokens\":0,\"children\":[{\"id\":\"compaction-c1\",\"kind\":\"compaction\",\"user_id\":1,\"chat_id\":\"c1\",\"routine_id\":null,\"parent_id\":\"chat-a1\",\"project_id\":null,\"model\":\"\",\"engine\":\"\",\"started_at\":1700000001,\"ended_at\":null,\"status\":\"running\",\"error_kind\":\"\",\"input_tokens\":0,\"output_tokens\":0,\"cache_read_tokens\":0,\"cache_creation_tokens\":0,\"thinking_tokens\":0,\"llm_calls\":0,\"prefill_ms\":0,\"decode_ms\":0,\"wait_ms\":0,\"tool_calls\":0,\"tool_errors\":0,\"tool_families\":{},\"files_changed\":0,\"sandbox_cpu_peak\":null,\"sandbox_mem_peak_mb\":null,\"tool_tokens\":0,\"children\":[]},{\"id\":\"subagent-b1\",\"kind\":\"subagent\",\"user_id\":1,\"chat_id\":\"c1#task-x\",\"routine_id\":null,\"parent_id\":\"chat-a1\",\"project_id\":null,\"model\":\"\",\"engine\":\"\",\"started_at\":1700000002,\"ended_at\":1700000005.25,\"status\":\"error\",\"error_kind\":\"timeout\",\"input_tokens\":0,\"output_tokens\":0,\"cache_read_tokens\":0,\"cache_creation_tokens\":0,\"thinking_tokens\":0,\"llm_calls\":0,\"prefill_ms\":0,\"decode_ms\":0,\"wait_ms\":0,\"tool_calls\":0,\"tool_errors\":0,\"tool_families\":{},\"files_changed\":0,\"sandbox_cpu_peak\":null,\"sandbox_mem_peak_mb\":null,\"tool_tokens\":0,\"children\":[{\"id\":\"subagent-d1\",\"kind\":\"subagent\",\"user_id\":1,\"chat_id\":\"\",\"routine_id\":null,\"parent_id\":\"subagent-b1\",\"project_id\":null,\"model\":\"\",\"engine\":\"\",\"started_at\":1700000003,\"ended_at\":1700000004,\"status\":\"running\",\"error_kind\":\"\",\"input_tokens\":0,\"output_tokens\":0,\"cache_read_tokens\":0,\"cache_creation_tokens\":0,\"thinking_tokens\":0,\"llm_calls\":0,\"prefill_ms\":0,\"decode_ms\":0,\"wait_ms\":0,\"tool_calls\":0,\"tool_errors\":0,\"tool_families\":{},\"files_changed\":0,\"sandbox_cpu_peak\":null,\"sandbox_mem_peak_mb\":null,\"tool_tokens\":0,\"children\":[{\"id\":\"subagent-d2\",\"kind\":\"subagent\",\"user_id\":1,\"chat_id\":\"\",\"routine_id\":null,\"parent_id\":\"subagent-d1\",\"project_id\":null,\"model\":\"\",\"engine\":\"\",\"started_at\":1700000003.5,\"ended_at\":null,\"status\":\"running\",\"error_kind\":\"\",\"input_tokens\":0,\"output_tokens\":0,\"cache_read_tokens\":0,\"cache_creation_tokens\":0,\"thinking_tokens\":0,\"llm_calls\":0,\"prefill_ms\":0,\"decode_ms\":0,\"wait_ms\":0,\"tool_calls\":0,\"tool_errors\":0,\"tool_families\":{},\"files_changed\":0,\"sandbox_cpu_peak\":null,\"sandbox_mem_peak_mb\":null,\"tool_tokens\":0,\"children\":[{\"id\":\"subagent-d3\",\"kind\":\"subagent\",\"user_id\":1,\"chat_id\":\"\",\"routine_id\":null,\"parent_id\":\"subagent-d2\",\"project_id\":null,\"model\":\"\",\"engine\":\"\",\"started_at\":1700000003.75,\"ended_at\":null,\"status\":\"running\",\"error_kind\":\"\",\"input_tokens\":0,\"output_tokens\":0,\"cache_read_tokens\":0,\"cache_creation_tokens\":0,\"thinking_tokens\":0,\"llm_calls\":0,\"prefill_ms\":0,\"decode_ms\":0,\"wait_ms\":0,\"tool_calls\":0,\"tool_errors\":0,\"tool_families\":{},\"files_changed\":0,\"sandbox_cpu_peak\":null,\"sandbox_mem_peak_mb\":null,\"tool_tokens\":0,\"children\":[]}]}]}]}]}",
-      "entetes": {
-        "content-type": "application/json",
-        "content-disposition": null,
-        "cache-control": null
-      }
-    },
-    {
       "statut": 404,
       "corps": "{\"detail\":\"Run not found\"}",
-      "entetes": {
-        "content-type": "application/json",
-        "content-disposition": null,
-        "cache-control": null
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"id\":\"chat-bob1\",\"kind\":\"chat\",\"user_id\":2,\"chat_id\":\"c9\",\"routine_id\":null,\"parent_id\":\"\",\"project_id\":null,\"model\":\"\",\"engine\":\"\",\"started_at\":1700000020,\"ended_at\":null,\"status\":\"running\",\"error_kind\":\"\",\"input_tokens\":0,\"output_tokens\":0,\"cache_read_tokens\":0,\"cache_creation_tokens\":0,\"thinking_tokens\":0,\"llm_calls\":0,\"prefill_ms\":0,\"decode_ms\":0,\"wait_ms\":0,\"tool_calls\":0,\"tool_errors\":0,\"tool_families\":{},\"files_changed\":0,\"sandbox_cpu_peak\":null,\"sandbox_mem_peak_mb\":null,\"tool_tokens\":0,\"children\":[]}",
       "entetes": {
         "content-type": "application/json",
         "content-disposition": null,
@@ -416,15 +395,6 @@
         "content-type": "application/json",
         "content-disposition": "attachment; filename=\"execution-chat-z.json\"",
         "cache-control": "no-store"
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"id\":\"chat-z\",\"kind\":\"chat\",\"user_id\":1,\"chat_id\":\"\",\"routine_id\":null,\"parent_id\":\"\",\"project_id\":null,\"model\":\"\",\"engine\":\"\",\"started_at\":1700000040,\"ended_at\":null,\"status\":\"running\",\"error_kind\":\"Authorization: Bearer secret-de-run\",\"input_tokens\":0,\"output_tokens\":0,\"cache_read_tokens\":0,\"cache_creation_tokens\":0,\"thinking_tokens\":0,\"llm_calls\":0,\"prefill_ms\":0,\"decode_ms\":0,\"wait_ms\":0,\"tool_calls\":0,\"tool_errors\":0,\"tool_families\":{\"b\":1,\"a\":2},\"files_changed\":0,\"sandbox_cpu_peak\":12,\"sandbox_mem_peak_mb\":256.5,\"tool_tokens\":0,\"children\":[]}",
-      "entetes": {
-        "content-type": "application/json",
-        "content-disposition": null,
-        "cache-control": null
       }
     },
     {

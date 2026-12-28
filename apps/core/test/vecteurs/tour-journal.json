@@ -461,12 +461,6 @@
     [1, "GET", "/api/chat/c2/run/events?from=-5", null],
     [1, "GET", "/api/chat/c2/run/events?from=abc&from=2", null],
     [1, "GET", "/api/chat/c2/run/events?from=2.0", null],
-    [1, "POST", "/api/chat/compress", "{\"messages\": [{\"role\": \"user\", \"content\": \"é\"}, 1.0, 2]}"],
-    [1, "POST", "/api/chat/compress", ""],
-    [1, "POST", "/api/chat/compress", "{\"x\": 1}"],
-    [1, "POST", "/api/chat/compress", "{\"messages\": \"abc\"}"],
-    [1, "POST", "/api/chat/compress", "[1]"],
-    [1, "POST", "/api/chat/compress", "null"],
     [1, "POST", "/api/chat/task-cancel", "{}"],
     [1, "POST", "/api/chat/task-cancel", "{\"child_id\": \"enfant-1\"}"],
     [1, "POST", "/api/chat/task-cancel", "{\"child_id\": 5}"],
@@ -901,60 +895,6 @@
         "content-type": "application/x-ndjson; charset=utf-8",
         "cache-control": "no-cache",
         "x-accel-buffering": "no"
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"ok\":true,\"compressed\":false,\"messages\":[{\"role\":\"user\",\"content\":\"é\"},1,2],\"deprecated\":true,\"reason\":\"Server-side compression now runs automatically during chat streaming.\"}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"ok\":true,\"compressed\":false,\"messages\":[],\"deprecated\":true,\"reason\":\"Server-side compression now runs automatically during chat streaming.\"}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"ok\":true,\"compressed\":false,\"messages\":[],\"deprecated\":true,\"reason\":\"Server-side compression now runs automatically during chat streaming.\"}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"ok\":true,\"compressed\":false,\"messages\":\"abc\",\"deprecated\":true,\"reason\":\"Server-side compression now runs automatically during chat streaming.\"}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
-      }
-    },
-    {
-      "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
-      }
-    },
-    {
-      "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"invalid type (object expected)\",\"input\":null}]}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
       }
     },
     {

@@ -96,12 +96,12 @@ function poser(e: Etat): void {
   }
 }
 
-it("sept routes, montées sur main comme dans l'inventaire, accès par session", () => {
+it("six routes, montées sur main comme dans l'inventaire (la compression obsolète retirée), accès par session", () => {
   const inventaire = JSON.parse(
     readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
   ) as { routes: { methodes: string[]; chemin: string; module: string; process: string[] }[] };
   const attendu = inventaire.routes
-    .filter((r) => r.module === "chatbot_app/routes/chat_control.py")
+    .filter((r) => r.module === "chatbot_app/routes/chat_control.py" && r.chemin !== "/api/chat/compress")
     .map((r) => [r.methodes.join(","), r.chemin.replace(/\{(\w+)\}/gu, ":$1"), r.process.join(",")])
     .sort();
   const famille = creerFamilleChatControle({ base: {} as never, auth: {} as never });
@@ -109,7 +109,7 @@ it("sept routes, montées sur main comme dans l'inventaire, accès par session",
     .map((r) => [String(r.methode), r.chemin, r.processus.join(","), r.acces])
     .sort();
   expect(obtenu).toEqual(attendu.map((r) => [...r, "session"]));
-  expect(obtenu).toHaveLength(7);
+  expect(obtenu).toHaveLength(6);
 });
 
 describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {

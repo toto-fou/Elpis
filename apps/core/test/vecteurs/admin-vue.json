@@ -1082,14 +1082,6 @@
   {
    "compte": "alice",
    "u": "/api/admin/logs/recent?services=main"
-  },
-  {
-   "compte": "carol",
-   "u": "/api/admin/terminal/stats"
-  },
-  {
-   "compte": "alice",
-   "u": "/api/admin/terminal/stats"
   }
  ],
  "ids": {
@@ -1343,18 +1335,6 @@
    "statut": 200,
    "corps": "{\"logs\":[{\"id\":1,\"message\":\"12:00:00 - INFO - m\",\"level\":\"INFO\"},{\"id\":2.5,\"message\":\"x\",\"level\":\"WARNING\"}],\"events\":[{\"ts\":1799999500,\"service\":\"main\",\"level\":\"DEBUG\",\"category\":\"system\",\"message\":\"ancien\"}],\"filters_applied\":{\"limit\":500,\"services\":[\"main\"],\"levels\":null,\"categories\":null,\"since_ts\":null},\"available_services\":[\"main\",\"admin\"],\"available_levels\":[\"DEBUG\",\"INFO\",\"WARNING\",\"ERROR\",\"CRITICAL\"],\"available_categories\":[\"http\",\"auth\",\"admin\",\"security\",\"system\",\"app\"]}",
    "cache": "no-cache",
-   "sondes": 0
-  },
-  {
-   "statut": 403,
-   "corps": "{\"detail\":\"Admin required\"}",
-   "cache": null,
-   "sondes": 0
-  },
-  {
-   "statut": 200,
-   "corps": "{\"worker_pid\":0,\"count\":0,\"idle_timeout_sec\":1800,\"max_sessions_per_user\":4,\"sessions\":[]}",
-   "cache": null,
    "sondes": 0
   }
  ],

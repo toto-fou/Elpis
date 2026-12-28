@@ -138,7 +138,7 @@ describe("contrats REST : vue d'ensemble de la console (core réel)", () => {
     await core.appeler("GET", "/api/admin/overview", { cookie: cookieLou });
   });
 
-  it("redémarrage en attente, journaux récents filtrés, terminaux", async () => {
+  it("redémarrage en attente, journaux récents filtrés", async () => {
     expect(await core.appeler("GET", "/api/admin/restart-status", { cookie })).toMatchObject({ pending: [] });
     await core.appeler("GET", "/api/admin/restart-status", { cookie: cookieModerateur });
     expect(
@@ -147,11 +147,6 @@ describe("contrats REST : vue d'ensemble de la console (core réel)", () => {
       }),
     ).toMatchObject({ filters_applied: { limit: 3, levels: ["INFO", "WARNING"], since_ts: 1 } });
     await core.appeler("GET", "/api/admin/logs/recent?limit=pas-un-nombre", { cookie });
-    expect(await core.appeler("GET", "/api/admin/terminal/stats", { cookie })).toMatchObject({
-      count: 0,
-      sessions: [],
-    });
-    await core.appeler("GET", "/api/admin/terminal/stats", { cookie: cookieModerateur });
   });
 
   it("toutes les routes des domaines admin-config et admin-vue ont été interrogées", () => {

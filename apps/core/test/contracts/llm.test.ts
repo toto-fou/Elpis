@@ -106,18 +106,14 @@ describe("contrats REST : connecteurs LLM (core réel)", () => {
   });
 });
 
-describe("REST contracts: models and health (real core, no engine reachable)", () => {
-  it("unreachable catalogue, health", async () => {
+describe("REST contracts: models (real core, no engine reachable)", () => {
+  it("unreachable catalogue", async () => {
     expect(await core.appeler("GET", "/api/llm/models", { cookie })).toMatchObject({
       server_reachable: false,
       status: "unreachable",
     });
     await core.appeler("GET", "/api/llm/models?engine=inconnu", { cookie });
-    expect(await core.appeler("GET", "/api/llm/health", { cookie })).toMatchObject({
-      server_reachable: false,
-    });
     await core.appeler("GET", "/api/llm/models");
-    await core.appeler("GET", "/api/llm/health");
   });
 
   it("paramètres effectifs d'un modèle (route à joker, hors registre) : vue dégradée et vue complète", async () => {

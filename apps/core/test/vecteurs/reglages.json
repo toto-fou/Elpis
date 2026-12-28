@@ -2304,23 +2304,6 @@
   },
   {
    "t": 17,
-   "m": "GET",
-   "p": "/api/auth/check"
-  },
-  {
-   "t": 17,
-   "u": "alice",
-   "m": "GET",
-   "p": "/api/auth/check"
-  },
-  {
-   "t": 17,
-   "u": "neuf",
-   "m": "GET",
-   "p": "/api/auth/check"
-  },
-  {
-   "t": 17,
    "u": "alice",
    "lt": -90000,
    "m": "GET",
@@ -3978,27 +3961,6 @@
    "corps": "{\"logged_in\":true,\"id\":4,\"username\":\"modo\",\"is_admin\":true,\"role\":\"moderator\",\"avatar\":null}",
    "type": "application/json",
    "cache": "no-cache",
-   "location": null
-  },
-  {
-   "statut": 401,
-   "corps": "{\"detail\":\"not authenticated\"}",
-   "type": "application/json",
-   "cache": null,
-   "location": null
-  },
-  {
-   "statut": 204,
-   "corps": "",
-   "type": null,
-   "cache": null,
-   "location": null
-  },
-  {
-   "statut": 401,
-   "corps": "{\"detail\":\"not authenticated\"}",
-   "type": "application/json",
-   "cache": null,
    "location": null
   },
   {

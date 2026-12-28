@@ -243,11 +243,6 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     ).toEqual({
       detail: "must_change_password",
     });
-    expect(
-      (await app.inject({ method: "GET", url: "/api/auth/check", headers: { cookie: cookie(ok) } })).json(),
-    ).toEqual({
-      detail: "not authenticated",
-    });
   });
 
   it("connexion avec un hachage d'avant PBKDF2 versionné (150 000 itérations) : acceptée puis rehachée au format courant, une seule fois ; mauvais mot de passe : rien de réécrit", async () => {
@@ -724,7 +719,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     expect([hote.statusCode, hote.json()]).toEqual([400, { detail: "Invalid host." }]);
   });
 
-  it("changement forcé sans ancien mot de passe, puis connecté ; modérateur ; auth/check 204", async () => {
+  it("changement forcé sans ancien mot de passe, puis connecté ; modérateur", async () => {
     await login("admin", "a", "127.0.0.1");
     await t.base.run("UPDATE users SET must_change_pwd=1, is_admin=2 WHERE id=1");
     const c = cookie(await login("admin", "a"));
@@ -747,8 +742,6 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
       role: "moderator",
       avatar: null,
     });
-    const check = await app.inject({ method: "GET", url: "/api/auth/check", headers: { cookie: suite } });
-    expect([check.statusCode, check.body]).toEqual([204, ""]);
     const sans = await app.inject({ method: "POST", url: "/api/logout-lite" });
     expect(([] as string[]).concat(sans.headers["set-cookie"] ?? [])).toHaveLength(1);
   });

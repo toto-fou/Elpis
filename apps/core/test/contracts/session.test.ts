@@ -30,7 +30,6 @@ describe("contrats REST : session et comptes (core réel)", () => {
   it("santé, session absente, connexion, rôle, déconnexion", async () => {
     expect(await core.appeler("GET", "/api/health")).toEqual({ status: "ok" });
     expect(await core.appeler("GET", "/api/me-lite")).toEqual({ logged_in: false });
-    await core.appeler("GET", "/api/auth/check");
     expect(
       await core.appeler("POST", "/api/login-lite", { corps: { username: "zoe", password: "faux" } }),
     ).toEqual({
@@ -39,7 +38,6 @@ describe("contrats REST : session et comptes (core réel)", () => {
     await core.appeler("POST", "/api/login-lite", { corps: { username: "" } });
     const cookie = await core.connecter("zoe", "mdp-de-zoe-1");
     expect(cookie).toMatch(/^mcpwebui_session=/u);
-    await core.appeler("GET", "/api/auth/check", { cookie });
     const moi = schemaReponseMoi.parse(await core.appeler("GET", "/api/me-lite", { cookie }));
     expect(moi).toMatchObject({ logged_in: true, role: "user", is_admin: false, avatar: "zoe.png" });
     const comptes = await core.appeler("GET", "/api/users/lite", { cookie });

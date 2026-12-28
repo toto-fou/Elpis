@@ -2941,7 +2941,7 @@ export const EXIGENCES: readonly Exigence[] = [
     [
       [
         "apps/core/test/comptes.test.ts",
-        "changement forcé sans ancien mot de passe, puis connecté ; modérateur ; auth/check 204",
+        "changement forcé sans ancien mot de passe, puis connecté ; modérateur",
       ],
       [
         "apps/core/test/comptes.test.ts",
@@ -3119,7 +3119,7 @@ export const EXIGENCES: readonly Exigence[] = [
     [
       [
         "apps/core/test/comptes.test.ts",
-        "changement forcé sans ancien mot de passe, puis connecté ; modérateur ; auth/check 204",
+        "changement forcé sans ancien mot de passe, puis connecté ; modérateur",
       ],
     ],
     "changement forcé du mot de passe",

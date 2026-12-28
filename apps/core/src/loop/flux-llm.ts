@@ -527,7 +527,7 @@ export async function llamaChatWithToolsStream(
   let reqHeaders = entetesCible;
   let convId = "";
   if (llamaNative && config.LLAMA_RESUMABLE_STREAM && chatId) {
-    if ((await engineCaps("", { engine: currentEngine() })).resumableStream) {
+    if ((await engineCaps({ engine: currentEngine() })).resumableStream) {
       convId = conversationId(chatId);
       reqHeaders = headersWithConv(reqHeaders, convId);
     }
@@ -538,7 +538,7 @@ export async function llamaChatWithToolsStream(
     champBudget !== null &&
     (!llamaNative ||
       !toolsPayload?.length ||
-      (await engineCaps("", { engine: currentEngine() })).payloadBudgetAvecOutils);
+      (await engineCaps({ engine: currentEngine() })).payloadBudgetAvecOutils);
 
   let resumeNative = false;
   if (o.resumeThink !== null && o.resumeThink !== undefined && llamacppSrv)

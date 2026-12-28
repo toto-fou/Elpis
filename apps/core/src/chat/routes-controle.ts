@@ -70,7 +70,7 @@ async function reasoningEnd(dep: DependancesChatControle, req: FastifyRequest): 
   if (entree === null) return { ok: false, reason: "no_active_completion" };
   const engine = await resolveEngineForUser(uid, entree.engine_key || BUILTIN_KEY);
   if (engine === null || !engine.profil.capacites.fluxReprenable) return { ok: false, reason: "unsupported" };
-  if (!(await engineCaps("", { engine })).reasoningControl) return { ok: false, reason: "unsupported" };
+  if (!(await engineCaps({ engine })).reasoningControl) return { ok: false, reason: "unsupported" };
   const base = engine.baseRoot;
   const client = engine.isBuiltin ? getLlmClient() : getLlmClient(base);
   const auth = engine.headerDict();

@@ -35,7 +35,7 @@ export async function cancelEngineStream(uid: number, chatId: string): Promise<v
       log.debug(`[chat.cancel_engine.resolve] ${String(e).slice(0, 120)}`);
     }
     if (!engine.profil.capacites.fluxReprenable) return;
-    const caps = engine.isBuiltin ? cachedCaps() : cachedCaps("", { engine });
+    const caps = engine.isBuiltin ? cachedCaps() : cachedCaps({ engine });
     if (caps.known && !caps.resumableStream) return;
     const conv = conversationId(chatId);
     if (!conv) return;
@@ -231,7 +231,7 @@ export function startLoadWatch(
         if (pct !== null) ev["progress_pct"] = Number(fixedText(pct, 1));
         await onEvent({ type: "queue_status", ...ev });
       };
-      await watchLoad(model, "", surPas, { timeoutS: 600.0, signal: arret.signal });
+      await watchLoad(model, surPas, { timeoutS: 600.0, signal: arret.signal });
       if (!arret.signal.aborted) await onEvent({ type: "queue_cleared" });
     } catch (e) {
       log.debug(`[queue_status] load tracking abandoned: ${String(e).slice(0, 150)}`);

@@ -275,9 +275,9 @@ async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
     const eng = await resolveEngineForUser(uid, connectorKey(cid));
     if (eng !== null) {
       const force = query.fresh;
-      const caps = await engineCaps("", { engine: eng, force });
+      const caps = await engineCaps({ engine: eng, force });
       if (caps.known && caps.modelsApi) {
-        const st = await modelStatuses("", force, { engine: eng });
+        const st = await modelStatuses({ engine: eng, force });
         if (st.size > 0)
           return {
             ...out,
@@ -409,9 +409,9 @@ async function modelesDuServeur(
   };
   if (eng.profil.capacites.modelesServisCharges) return catalogueSansChargement(eng, vide);
   if (!eng.profil.capacites.chargement) return { ...vide, status: "unsupported" };
-  const caps = await engineCaps("", { engine: eng, force });
+  const caps = await engineCaps({ engine: eng, force });
   if (!caps.known) return vide;
-  const st = caps.modelsApi ? await modelStatuses("", force, { engine: eng }) : new Map<string, string>();
+  const st = caps.modelsApi ? await modelStatuses({ engine: eng, force }) : new Map<string, string>();
   const out: Dict = {
     ...vide,
     server_reachable: true,
@@ -717,7 +717,7 @@ async function progressionChargement(
   const modelId = query.model_id.trim();
   if (!modelId) throw new HttpError(400, "model_id required");
   const eng = await moteurPour(dep, uid, query.engine);
-  const caps = eng.isBuiltin ? await engineCaps() : await engineCaps("", { engine: eng });
+  const caps = eng.isBuiltin ? await engineCaps() : await engineCaps({ engine: eng });
   const sortie = ouvrirFlux(rep, ENTETES_PROGRESSION, dep.arret);
   const fin = new AbortController();
   try {
@@ -731,7 +731,6 @@ async function progressionChargement(
     const suivi = useEngine(eng.isBuiltin ? null : eng, () =>
       watchLoad(
         modelId,
-        "",
         (stage, pct, stages) => {
           file.deposer({
             pct,

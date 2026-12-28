@@ -4,12 +4,12 @@ import { effectScope, h, nextTick, proxyRefs, reactive, ref } from "vue";
 import type { EffectScope, InjectionKey } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createContextMenu } from "../../src/app/root/chrome";
-import { CHROME_KEY } from "../../src/app/root/domain";
+import { createContextMenu, MENU_KEY } from "../../src/app/root/context-menu";
 import { createKeyboard } from "../../src/app/root/keyboard";
 import type { KeyboardState } from "../../src/app/root/keyboard";
-import AppChrome from "../../src/components/root/AppChrome.vue";
+import PageMenu from "../../src/components/root/PageMenu.vue";
 import StudioPage from "../../src/components/studio/StudioPage.vue";
+import { HEADER_DOMAIN_KEY } from "../../src/features/chat/page/domains";
 import type * as CropDom from "../../src/features/common/crop-dom";
 import { STUDIO_KEY } from "../../src/features/studio/domain";
 import type { StudioDomain } from "../../src/features/studio/domain";
@@ -58,20 +58,16 @@ async function mount(s: ReturnType<typeof bench>, chatTitle = "Affiche du villag
     openContextMenu: menu.openContextMenu,
     handleContextAction,
   }) as unknown as StudioDomain;
-  const chrome = reactive({
-    systemAlert: "",
-    announcerText: "",
-    announcerAssertive: false,
-    toasts: [],
-    modalState: { isOpen: false },
+  const pageMenu = reactive({
     contextMenu: menu.contextMenu,
     onContextMenuKeydown: menu.onContextMenuKeydown,
     handleContextAction,
   });
   void s.studio.openStudio();
-  const host = monter({ render: () => [h(StudioPage), h(AppChrome)] }, [
+  const host = monter({ render: () => [h(StudioPage), h(PageMenu)] }, [
     [STUDIO_KEY as InjectionKey<object>, d],
-    [CHROME_KEY as InjectionKey<object>, chrome],
+    [MENU_KEY as InjectionKey<object>, pageMenu],
+    [HEADER_DOMAIN_KEY as InjectionKey<object>, {}],
   ]);
   await settle();
   await nextTick();

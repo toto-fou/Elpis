@@ -4,7 +4,8 @@ import { effectScope, nextTick } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createAnnouncer, createModal, createContextMenu, createToasts } from "../../src/app/root/chrome";
+import { createAnnouncer, createModal, createToasts } from "../../src/app/root/chrome";
+import { createContextMenu } from "../../src/app/root/context-menu";
 import { CHROME_KEY } from "../../src/app/root/domain";
 import ChromeApp from "../../src/components/root/AppChrome.vue";
 import { closeOpenLayer } from "../../src/utils/layers";
@@ -115,7 +116,6 @@ describe("toasts", () => {
           announcerAssertive: false,
           toasts: [toast],
           modalState: { isOpen: false },
-          contextMenu: { isOpen: false, x: 0, y: 0, type: "", item: null },
         }),
       ],
     ]);

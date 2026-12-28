@@ -2,7 +2,7 @@
 /** apps/frontend/test/web-preview/wrapper.test.ts — page of Elpis around a previewed application: nothing the application says takes the frame, a tab or the address out of its view. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createTabSession } from "../../src/app/root/tab-session";
+import { purgeSession } from "../../src/app/root/tab-purge";
 import { showView } from "../../src/features/web-preview/wrapper";
 
 const BASE = "/webview/ID";
@@ -263,7 +263,7 @@ it("what the applications keep is forgotten with the account", () => {
   show();
   say({ kept: "x" });
   sessionStorage.setItem("other", "y");
-  createTabSession({} as Parameters<typeof createTabSession>[0]).purgeSession({ id: 7 });
+  purgeSession({ id: 7 });
   expect(Object.keys(sessionStorage)).toEqual(["other"]);
 });
 

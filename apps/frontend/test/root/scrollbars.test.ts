@@ -21,7 +21,6 @@ const chrome = () =>
     announcerAssertive: false,
     toasts: [],
     modalState: { isOpen: false },
-    contextMenu: { isOpen: false, x: 0, y: 0, type: "", item: null },
   });
 
 function scrolledZone(): HTMLElement {

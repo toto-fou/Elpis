@@ -4,10 +4,10 @@ import { nextTick } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CHROME_KEY } from "../../../src/app/root/domain";
+import { MENU_KEY } from "../../../src/app/root/context-menu";
 import ChatSidebar from "../../../src/components/chat/page/ChatSidebar.vue";
 import ChatHeader from "../../../src/components/chat/page/ChatHeader.vue";
-import ChromeApp from "../../../src/components/root/AppChrome.vue";
+import PageMenu from "../../../src/components/root/PageMenu.vue";
 import { runChatAction } from "../../../src/features/chat/page/chat-menu";
 import type { ChatActions } from "../../../src/features/chat/page/chat-menu";
 import { BAR_DOMAIN_KEY, HEADER_DOMAIN_KEY } from "../../../src/features/chat/page/domains";
@@ -111,23 +111,15 @@ describe("en-tête", () => {
   });
 });
 
-function chrome(item: Record<string, unknown>) {
-  return etat({
-    systemAlert: "",
-    announcerText: "",
-    announcerAssertive: false,
-    toasts: [],
-    modalState: { isOpen: false },
-    contextMenu: { isOpen: true, x: 10, y: 10, type: "chat", item },
-  });
-}
+const contextMenu = (item: Record<string, unknown>) =>
+  etat({ contextMenu: { isOpen: true, x: 10, y: 10, type: "chat", item } });
 
 describe("clic droit et rangée", () => {
   it("même menu que l'en-tête ; archiver passe par la racine, exporter ouvre puis exporte", async () => {
-    const c = chrome({ id: "c2", title: "Revue" });
+    const c = contextMenu({ id: "c2", title: "Revue" });
     const conv = entete();
-    const hote = monter(ChromeApp, [
-      [cle(CHROME_KEY), c],
+    const hote = monter(PageMenu, [
+      [cle(MENU_KEY), c],
       [cle(HEADER_DOMAIN_KEY), conv],
     ]);
     const menu = hote.querySelector("#custom-context-menu") ?? document.getElementById("custom-context-menu");

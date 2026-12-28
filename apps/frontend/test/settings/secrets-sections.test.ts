@@ -154,9 +154,8 @@ describe("openSettingsTab", () => {
   async function ouvrir(tab: string) {
     const refs = { user: Vue.ref(null), settings: Vue.ref({}) };
     const dep = {
-      loadAppSkins: vi.fn(async () => true),
-      loadSharedMcpServers: vi.fn(async () => {}),
-      resetPins: vi.fn(),
+      isOwnDocument: () => true,
+      loadSettingsData: vi.fn(async () => null),
       loadSavedPrompts: vi.fn(async () => {}),
       loadPromptTemplates: vi.fn(async () => {}),
       loadArchives: vi.fn(async () => {}),

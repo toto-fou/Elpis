@@ -4,13 +4,16 @@ import { createApp, h, nextTick, provide, reactive } from "vue";
 import type { App, InjectionKey } from "vue";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { MENU_KEY } from "../../src/app/root/context-menu";
 import { CHROME_KEY, LOGIN_KEY } from "../../src/app/root/domain";
 import type { LoginDomain } from "../../src/app/root/domain";
 import AssistantButton from "../../src/components/common/AssistantButton.vue";
 import ImageCropper from "../../src/components/common/ImageCropper.vue";
 import AppChrome from "../../src/components/root/AppChrome.vue";
 import LoginCards from "../../src/components/root/LoginCards.vue";
+import PageMenu from "../../src/components/root/PageMenu.vue";
 import MicButton from "../../src/components/voice/MicButton.vue";
+import { HEADER_DOMAIN_KEY } from "../../src/features/chat/page/domains";
 import { changeLanguage } from "../../src/platform/i18n";
 import { demonter, etat, monter } from "../chat/page/montage";
 import { unmarked } from "./pseudo";
@@ -70,7 +73,7 @@ describe("pseudo-language, shell", () => {
     expect(unmarked(host, [])).toEqual([]);
   });
 
-  it("app chrome: restart banner, toast, typed confirmation and file menu", async () => {
+  it("app chrome: restart banner, toast and typed confirmation", async () => {
     const toast = { id: 1, message: "Saved", type: "info", actionLabel: "Undo", onAction() {} };
     const host = monter(AppChrome, [
       [
@@ -90,13 +93,30 @@ describe("pseudo-language, shell", () => {
             cancelLabel: "No",
             confirmLabel: "Yes",
           },
-          contextMenu: { isOpen: true, type: "file", item: { id: 1, path: "a" }, x: 0, y: 0 },
-          explorerMultiCount: () => 3,
         }),
       ],
     ]);
     await nextTick();
     expect(unmarked(host, ["restart", "Saved", "Undo", "Title", "DELETE", "No", "Yes"])).toEqual([]);
+  });
+
+  it("page menu: a file, a folder, the explorer background and a selection", async () => {
+    for (const [type, selected] of [
+      ["file", 1],
+      ["folder", 1],
+      ["explorer-bg", 0],
+      ["file", 3],
+    ] as const) {
+      const contextMenu = { isOpen: true, type, item: { id: 1, path: "a" }, x: 0, y: 0 };
+      const host = monter(PageMenu, [
+        [MENU_KEY as InjectionKey<object>, etat({ contextMenu, explorerMultiCount: () => selected })],
+        [HEADER_DOMAIN_KEY as InjectionKey<object>, {}],
+      ]);
+      await nextTick();
+      expect(host.querySelectorAll('[role="menuitem"]').length).toBeGreaterThan(2);
+      expect(unmarked(host, ["F2"])).toEqual([]);
+      demonter();
+    }
   });
 
   it("shared buttons", async () => {

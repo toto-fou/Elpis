@@ -20,10 +20,6 @@ describe("login() sur 429", () => {
     const auth = setupAuth(
       {
         user: ref<DisplayedUser | null>(null),
-        isAdminView: ref(false),
-        messages: ref<unknown[]>([]),
-        currentChatId: ref<unknown>(null),
-        isStreaming: ref(false),
       },
       { showToast: () => undefined },
       { session, http, pageWindow: { location: { href: "/" } } },

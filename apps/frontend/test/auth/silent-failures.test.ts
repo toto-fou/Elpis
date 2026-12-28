@@ -23,10 +23,6 @@ function monter(fetch: (u: string, i?: RequestInit) => Promise<Response>, loadUs
   const http = new HttpClient(session, fetch);
   const refs = {
     user: ref<DisplayedUser | null>(null),
-    isAdminView: ref(false),
-    messages: ref<unknown[]>([]),
-    currentChatId: ref<unknown>(null),
-    isStreaming: ref(false),
   };
   const toasts: { message: string; type?: string }[] = [];
   const showToast = (message: string, type?: string): void => void toasts.push({ message, type });

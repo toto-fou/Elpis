@@ -4,7 +4,8 @@ import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNotifications } from "../../src/app/root/notifications";
-import { sessionKey, createTabSession } from "../../src/app/root/tab-session";
+import { sessionKey } from "../../src/app/root/tab-purge";
+import { createTabSession } from "../../src/app/root/tab-session";
 import { log } from "../../src/platform/log";
 import { faireClient, json } from "../aides";
 

@@ -394,10 +394,6 @@ describe("déconnexion côté fournisseur", () => {
     const auth = setupAuth(
       {
         user,
-        isAdminView: ref(false),
-        messages: ref<unknown[]>([]),
-        currentChatId: ref<unknown>(null),
-        isStreaming: ref(false),
       },
       { showToast: () => undefined },
       {
@@ -469,10 +465,6 @@ describe("intégration dans setupAuth", () => {
     return setupAuth(
       {
         user: ref<DisplayedUser | null>(null),
-        isAdminView: ref(false),
-        messages: ref<unknown[]>([]),
-        currentChatId: ref<unknown>(null),
-        isStreaming: ref(false),
       },
       { showToast: () => undefined },
       { session, http: new HttpClient(session, fetch), pageWindow: { location: { href: "/" } }, ssoEnv: env },

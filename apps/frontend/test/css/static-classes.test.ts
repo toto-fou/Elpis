@@ -40,9 +40,9 @@ const LIGHT_SHADE_MAX = 300;
 const KNOWN_OPACITIES_WITHOUT_REMAP = new Set(["bg-slate-100/70", "bg-slate-100/80"]);
 // Light `text-*` is excluded: light text sits on an intentionally dark background.
 const CHECKED_FAMILIES = ["bg", "border", "ring"];
-const ENTRIES: Record<(typeof PAGES)[number], [string, string]> = {
-  "index.html": ["main", "App"],
-  "admin.html": ["admin", "AppConsole"],
+const ENTRIES: Record<(typeof PAGES)[number], [string, string, string]> = {
+  "index.html": ["main", "App", "createRoot("],
+  "admin.html": ["admin", "AppConsole", "createConsoleRoot("],
 };
 
 const read = (p: string): string => readFileSync(p, "utf8");
@@ -186,14 +186,14 @@ describe.each(PAGES)("page %s", (page) => {
     expect(html()).toContain("v-cloak");
   });
 
-  it("the entry mounts a precompiled root that creates the common root, once the interface language is loaded", () => {
-    const [entry, root] = ENTRIES[page];
+  it("the entry mounts a precompiled root that creates its page root, once the interface language is loaded", () => {
+    const [entry, root, create] = ENTRIES[page];
     const src = read(join(SRC, "entries", `${entry}.ts`));
     expect(src).toContain(`import ${root} from "../components/root/${root}.vue";`);
     expect(src).toContain(`const app = createApp(${root});`);
     expect(src.indexOf("await startI18n(")).toBeGreaterThan(-1);
     expect(src.indexOf("await startI18n(")).toBeLessThan(src.indexOf('app.mount("#app")'));
-    expect(read(join(SRC, "components", "root", `${root}.vue`))).toContain("createRoot(");
+    expect(read(join(SRC, "components", "root", `${root}.vue`))).toContain(create);
     expect(existsSync(join(FRONT, "js")), "apps/frontend/js/ is back").toBe(false);
     expect(existsSync(join(FRONT, "includes")), "apps/frontend/includes/ is back").toBe(false);
   });

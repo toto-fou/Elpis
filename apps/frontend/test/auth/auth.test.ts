@@ -20,10 +20,6 @@ function monter(
   const http = new HttpClient(session, fetch);
   const refs = {
     user: ref<DisplayedUser | null>(null),
-    isAdminView: ref(false),
-    messages: ref<unknown[]>(["m"]),
-    currentChatId: ref<unknown>("c1"),
-    isStreaming: ref(true),
   };
   const toasts: string[] = [];
   const showToast = (m: string) => toasts.push(m);
@@ -36,17 +32,17 @@ function monter(
     showSignedOut: deconnecterAffichage,
     showPasswordChange: () => true,
   });
-  const resetChat = vi.fn();
+  const purgeWork = vi.fn();
   const ctx: CtxAuth = {
     showToast,
     loadChatsList: vi.fn(),
     loadSettingsData: vi.fn(),
     loadSandboxFiles: vi.fn(),
-    resetChatOnLogout: resetChat,
+    purgeWork,
   };
   const fen: ElpisWindow = { location: { href: "/" }, ...fenetre };
   const auth = setupAuth(refs, ctx, { session, http, pageWindow: fen });
-  return { session, refs, toasts, auth, ctx, resetChat };
+  return { session, refs, toasts, auth, ctx, purgeWork };
 }
 
 const reponses =
@@ -302,23 +298,21 @@ describe("login", () => {
 });
 
 describe("logout", () => {
-  it("volontaire : session fermée en « deconnexion », génération arrêtée (explicit = true), état purgé", async () => {
-    const { auth, refs, session, resetChat, toasts } = monter(
+  it("volontaire : session fermée en « deconnexion », le travail du compte quitte la page", async () => {
+    const { auth, refs, session, purgeWork, toasts } = monter(
       reponses({ "/api/me-lite": () => json(MOI_A), "/api/logout-lite": () => json({ ok: true }) }),
     );
     await auth.checkAuth();
     await auth.logout();
     expect(session.state).toMatchObject({ status: "signed_out", reason: "logout" });
     expect(refs.user.value).toBeNull();
-    expect(refs.messages.value).toEqual([]);
-    expect(refs.isStreaming.value).toBe(false);
-    expect(resetChat).toHaveBeenCalledWith(true);
+    expect(purgeWork).toHaveBeenCalledOnce();
     expect(toasts).toContain("Déconnecté");
   });
 
   it("serveur injoignable : rien n'est purgé ni rejoué", async () => {
     let n = 0;
-    const { auth, refs, session } = monter((u) => {
+    const { auth, refs, session, purgeWork } = monter((u) => {
       if (u === "/api/me-lite") return Promise.resolve(json(MOI_A));
       if (u === "/api/logout-lite") n += 1;
       return Promise.reject(new TypeError("Failed to fetch"));
@@ -328,6 +322,7 @@ describe("logout", () => {
     expect(n).toBe(1);
     expect(session.state.status).toBe("signed_in");
     expect(refs.user.value).not.toBeNull();
+    expect(purgeWork).not.toHaveBeenCalled();
   });
 });
 

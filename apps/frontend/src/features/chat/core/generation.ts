@@ -432,31 +432,29 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       generation: session.generation,
       currentGeneration: () => session.generation,
       active: () => mine === f.activeGen,
-      replay: false,
     });
     let cleanEnd = true;
     let concluded = false;
     for await (const evt of readNdjson(rep.body)) {
-      const res = tracker.receive(evt);
+      const ev = tracker.receive(evt);
       if (mine !== f.activeGen) {
         cleanEnd = false;
         break;
       }
-      const ev = res.ev;
-      if (!res.apply || !ev) continue;
+      if (!ev) continue;
       if (ev.type === "final" || ev.type === "error") concluded = true;
       else if (ev.type === "title") run.expectedTitle = false;
       try {
         await l.handleStreamEvent(ev as unknown as StreamData);
       } catch (err) {
-        log.error("[chat] handleStreamEvent failed:", err, res.type);
+        log.error("[chat] handleStreamEvent failed:", err, ev.type);
       }
       if (mine !== f.activeGen) {
         cleanEnd = false;
         break;
       }
     }
-    if (cleanEnd && (tracker.state.terminal === null || !concluded) && mine === f.activeGen) {
+    if (cleanEnd && !concluded && mine === f.activeGen) {
       const end = idFinal();
       if (end) f.pendingReattach = String(end);
     }

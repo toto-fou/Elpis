@@ -424,14 +424,12 @@ export function createRuns(c: ChatCore, session: SessionManager) {
           generation: session.generation,
           currentGeneration: () => session.generation,
           active: () => mine === f.activeGen,
-          replay: true,
         });
         for await (const evt of readNdjson(rep.body)) {
-          const res = tracker.receive(evt);
+          const ev = tracker.receive(evt);
           if (mine !== f.activeGen) break;
-          const ev = res.ev;
-          if (!res.apply || !ev) continue;
-          const t = res.type;
+          if (!ev) continue;
+          const t = ev.type;
           if (t === "replay_done") {
             f.replaying = false;
             void nextTick(() => l.scrollToBottom(true));

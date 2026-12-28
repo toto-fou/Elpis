@@ -5,7 +5,6 @@ import type { SessionNavigateur, SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import type { SurEvenement } from "../../../loop/evenements";
-import type { Priorite } from "../../../llm/scheduler";
 import type { AvertissementBudget, Bilan, Statut } from "./bilan";
 import { SuiviOutils } from "./bilan";
 import type { CompteTache } from "./controles";
@@ -28,7 +27,7 @@ export interface Demande {
   readonly fond: boolean;
   readonly delaiMaxS: number;
   /** A background child goes after the account's interactive calls, like a routine. */
-  readonly prioriteRun: Priorite;
+  readonly prioriteRun: TourTaches["priority"];
 }
 
 /** Ce que l'appel fixe avant le départ de l'enfant (aucun effet encore). */

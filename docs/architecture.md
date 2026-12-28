@@ -514,8 +514,8 @@ sequenceDiagram
 The routes are the contracts in `packages/contracts/src/rest/*` (registry `registre.ts`, one file per
 area); the NDJSON events are `packages/contracts/src/stream-events.gen.ts`; the order of events of a
 turn is [apps/core/src/turn/README.md](../apps/core/src/turn/README.md). The behaviors a contract
-does not say are in [api-rules.md](api-rules.md). The tools the model calls are described by
-`<family>.golden.json` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`); their contracts and safety rules are in
+does not say are in [api-rules.md](api-rules.md). The tools the model calls are described in
+`<family>-tools.ts` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`); their contracts and safety rules are in
 [tools.md](tools.md) and [browser-tool.md](browser-tool.md). Git accounts and the voice engine are
 subsystems with their own pages ([Git accounts](secrets.md#git-accounts), [Voice engine](voice.md#voice-engine)).
 

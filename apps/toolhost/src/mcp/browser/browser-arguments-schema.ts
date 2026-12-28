@@ -1,13 +1,27 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/browser-arguments-schema.ts — what the model may give to each `pw_*` tool; the published schemas refuse unknown arguments. */
-import { boolean, forwarded, integer, list, map, number, text } from "@elpis/mcp-tools";
+import {
+  boolean,
+  forwarded,
+  integer,
+  list,
+  map,
+  maybe,
+  number,
+  published,
+  publishedSchema,
+  text,
+} from "@elpis/mcp-tools";
 import { z } from "zod";
 
 const words = () => text().default("");
 
 /** An argument published as `type: string` (or boolean, number) with a `null` default: absent gives `null`, an explicit `null` is refused. */
 function orNull<T>(schema: z.ZodType<T, unknown>) {
-  return schema.optional().transform((v): T | null => v ?? null);
+  return published(
+    { default: null, ...publishedSchema(schema) },
+    schema.optional().transform((v): T | null => v ?? null),
+  );
 }
 
 export const pwSessionArgumentsSchema = z.strictObject({
@@ -77,9 +91,23 @@ export const pwActArgumentsSchema = z.strictObject({
   direction: words(),
   amount: integer().default(0),
   to: words(),
-  files: list(forwarded()).nullable().default(null),
-  strict: boolean().default(false),
-  position: map(number()).nullable().default(null),
+  files: maybe(
+    list(forwarded()),
+    "upload: paths inside /work, or {name, content_base64, mime_type?} objects.",
+  ),
+  strict: published(
+    {
+      default: false,
+      type: "boolean",
+      description:
+        "Refuse a target that matches several elements (ambiguous_target with the candidates) instead of acting on the first.",
+    },
+    boolean().default(false),
+  ),
+  position: maybe(
+    map(number()),
+    "click/dblclick/rclick/hover: {x, y} in pixels from the target's top-left corner (default: its center).",
+  ),
 });
 
 export const pwPageArgumentsSchema = z.strictObject({
@@ -101,7 +129,14 @@ export const pwPageArgumentsSchema = z.strictObject({
   include_frames: boolean().default(false),
   pierce_shadow: boolean().default(true),
   switch: boolean().default(false),
-  offset: integer().default(0),
+  offset: published(
+    {
+      default: 0,
+      type: "integer",
+      description: "extract: first row; text: first character (next_offset of the previous call).",
+    },
+    integer().default(0),
+  ),
 });
 
 export const pwDialogArgumentsSchema = z.strictObject({
@@ -163,7 +198,14 @@ export const pwMockArgumentsSchema = z.strictObject({
   content_type: text().default("application/json"),
   delay_ms: integer().default(0),
   times: integer().default(-1),
-  is_regex: boolean().default(false),
+  is_regex: published(
+    {
+      default: false,
+      type: "boolean",
+      description: "add: url_pattern is a regular expression (raw, or /…/flags).",
+    },
+    boolean().default(false),
+  ),
 });
 
 export const pwRecorderArgumentsSchema = z.strictObject({
@@ -196,7 +238,7 @@ export const pwVisualArgumentsSchema = z.strictObject({
   threshold: orNull(number()),
   update: boolean().default(false),
   target: words(),
-  mask: list(text()).nullable().default(null),
+  mask: maybe(list(text()), "CSS selectors of areas ignored by the comparison."),
 });
 
 export const pwMemoryArgumentsSchema = z.strictObject({

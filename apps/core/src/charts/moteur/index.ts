@@ -9,7 +9,7 @@ import { compileOption } from "./compile-echarts";
 import type { Opt } from "./compile-echarts";
 import { buildSpec, SpecError } from "./spec";
 
-export { PARAM_DEFAULTS, PER_TYPE, toolDescription } from "./parametres";
+export { PARAM_DEFAULTS, PARAM_SCHEMAS, PER_TYPE, toolDescription } from "./parametres";
 export { compileOption } from "./compile-echarts";
 export type { Opt } from "./compile-echarts";
 export { buildSpec } from "./spec";

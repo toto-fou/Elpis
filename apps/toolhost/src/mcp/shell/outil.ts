@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/shell/outil.ts — `shell` family served by the host: `execute_shell` in the account's container, definition frozen by the golden file. */
+/** apps/toolhost/src/mcp/shell/outil.ts — `shell` family served by the host: `execute_shell` and `shell_job` in the account's container. */
 import { estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
 import { safeSlice, trimChars, trimEndChars, warnThrottled } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import { AgentError } from "../../files";
-import { err, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
-import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
-import goldenShell from "./shell.golden.json" with { type: "json" };
+import { err, getUsername, readMetaField, servedTool } from "@elpis/mcp-tools";
+import type { ContexteAppel, ToolDefinition } from "@elpis/mcp-tools";
 import {
   envShellSousAgent,
   SandboxPathError,
@@ -35,8 +34,8 @@ import { executerDetache } from "./jobs/detache";
 import { MAX_COMMANDE, shellJob } from "./jobs/outil";
 import type { AppuisJobs, PortRappelJobs } from "./jobs/outil";
 import { veilleurJobs } from "./jobs/veilleur";
-import { executeShellArgumentsSchema, shellJobArgumentsSchema } from "./shell-arguments-schema";
 import type { ExecuteShellArguments } from "./shell-arguments-schema";
+import { executeShellTool, shellJobTool } from "./shell-tools";
 import { enveloppeAnnulee, PontExec, reglagesPont } from "./pont";
 import type { OptionsShell } from "./pont";
 import { ATTENTE_DISQUE_MS, auPlus, rappelQuota, refusDisque, sousGardeDisque } from "../disque";
@@ -487,17 +486,11 @@ function gardeJobs(a: AppuisShell, j: AppuisJobs): GardeDisque | null {
 export function outilsShell(a: AppuisShell): ToolDefinition[] {
   const garde = a.jobs ? gardeJobs(a, a.jobs) : null;
   return [
-    typedToolFromGolden(goldenShell as Golden, "execute_shell", {
-      arguments: executeShellArgumentsSchema,
-      traiter: (v, ctx) => executeShell(v, ctx, a),
-    }),
-    typedToolFromGolden(goldenShell as Golden, "shell_job", {
-      arguments: shellJobArgumentsSchema,
-      traiter: (v, ctx) => {
-        const j = a.jobs;
-        if (!j) return shellJobIndisponible();
-        return sousGardeDisque(garde, ctx, v.action === "start" ? true : null, () => shellJob(v, ctx, j));
-      },
+    servedTool(executeShellTool, (v, ctx) => executeShell(v, ctx, a)),
+    servedTool(shellJobTool, (v, ctx) => {
+      const j = a.jobs;
+      if (!j) return shellJobIndisponible();
+      return sousGardeDisque(garde, ctx, v.action === "start" ? true : null, () => shellJob(v, ctx, j));
     }),
   ];
 }

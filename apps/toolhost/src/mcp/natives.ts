@@ -24,7 +24,7 @@ import type { Journal } from "../journal";
 import { familleDuChemin, HTTP_MOUNT_PATH, SSE_MOUNT_PATH } from "../porte";
 import type { CallbackClient } from "../callback";
 
-/** Famille portée en TS servie par l'hôte : ses outils (définitions du golden, traitements). */
+/** Family served by the host: its tools, published definition and handler of each. */
 export interface FamilleNative {
   readonly famille: string;
   readonly outils: readonly ToolDefinition[];

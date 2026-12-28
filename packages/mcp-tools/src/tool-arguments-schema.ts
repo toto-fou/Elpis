@@ -5,6 +5,7 @@ import type { Dict } from "@elpis/common";
 import { z } from "zod";
 
 import { err } from "./boite";
+import { published, publishedSchema } from "./published-schema";
 
 /** Message of the issue an absent argument raises; every other issue message is what was expected. */
 const REQUIRED = "required";
@@ -23,9 +24,9 @@ export type ArgumentSchema<T> = z.ZodType<T, unknown>;
 /** The arguments object of one tool: `z.strictObject(shape)` when its published schema refuses unknown arguments, `z.object(shape)` when it ignores them. */
 export type ToolArgumentsSchema = z.ZodObject<z.ZodRawShape, z.core.$ZodObjectConfig>;
 
-/** A leaf: `read` returns the typed value, or `undefined` for a value it does not accept. */
-function reader<T>(expected: string, read: (value: unknown) => T | undefined): ArgumentSchema<T> {
-  return z
+/** A leaf published as `json`: `read` returns the typed value, or `undefined` for a value it does not accept. */
+function reader<T>(expected: string, json: Dict, read: (value: unknown) => T | undefined): ArgumentSchema<T> {
+  const schema = z
     .custom<unknown>((v) => v !== undefined, { message: REQUIRED })
     .transform((v, ctx) => {
       const r = read(v);
@@ -33,6 +34,7 @@ function reader<T>(expected: string, read: (value: unknown) => T | undefined): A
       ctx.addIssue({ code: "custom", message: expected, params: { received: v } });
       return z.NEVER;
     });
+  return published(json, schema);
 }
 
 /** The number a JSON integer beyond 2^53 (decoded as a `bigint`) stands for, when a double holds it exactly. */
@@ -54,7 +56,7 @@ export function integer(
         : max !== undefined
           ? ` of at most ${max}`
           : "";
-  return reader(`an integer${range}`, (v) => {
+  return reader(`an integer${range}`, { type: "integer" }, (v) => {
     const n =
       typeof v === "string"
         ? integerFromText(v, { zeroFraction: true })
@@ -74,7 +76,7 @@ export function integer(
 
 /** A finite JSON number, an integer beyond 2^53 that a double holds exactly (`100000000000000000000`), or a decimal written as text (`"2.5"`, `" 1e3 "`). Not an integer a double would round, booleans, `"nan"`, `"inf"` or `"1_0.5"`. */
 export function number(): ArgumentSchema<number> {
-  return reader("a number", (v) => {
+  return reader("a number", { type: "number" }, (v) => {
     const n = typeof v === "string" ? decimalFromText(v) : typeof v === "bigint" ? exactDouble(v) : v;
     return typeof n === "number" && Number.isFinite(n) ? n : undefined;
   });
@@ -100,7 +102,7 @@ const asciiLowerCase = (s: string): string =>
 
 /** A JSON boolean, the numbers 0 and 1, or one of the words `1 t y on yes true` / `0 f n no off false` in any case (not trimmed). */
 export function boolean(): ArgumentSchema<boolean> {
-  return reader("true or false", (v) => {
+  return reader("true or false", { type: "boolean" }, (v) => {
     if (typeof v === "boolean") return v;
     if (v === 1 || v === 0) return v === 1;
     return typeof v === "string" ? BOOLEAN_WORDS.get(asciiLowerCase(v)) : undefined;
@@ -109,40 +111,18 @@ export function boolean(): ArgumentSchema<boolean> {
 
 /** JSON text, as written (empty text included). Not a number or a boolean spelled as text. */
 export function text(): ArgumentSchema<string> {
-  return reader("text", (v) => (typeof v === "string" ? v : undefined));
+  return reader("text", { type: "string" }, (v) => (typeof v === "string" ? v : undefined));
 }
-
-/** The values of each `choice()`, for the check against the published enum. */
-const CHOICES = new WeakMap<z.core.$ZodType, readonly string[]>();
 
 /** One of `values` exactly: no case folding, no trimming. */
 export function choice<const V extends readonly string[]>(...values: V): ArgumentSchema<V[number]> {
   const expected = `one of ${values.map((v) => JSON.stringify(v)).join(", ")}`;
-  const schema = reader(expected, (v) => values.find((c) => c === v));
-  CHOICES.set(schema, values);
-  return schema;
+  return reader(expected, { enum: values, type: "string" }, (v) => values.find((c) => c === v));
 }
 
-/** The values of the `choice()` an argument schema reads through its modifiers (`.nullish()`, `.default()`, `.transform()`), or `undefined` when it reads none. */
-export function choiceValues(schema: z.core.$ZodType): readonly string[] | undefined {
-  const values = CHOICES.get(schema);
-  if (values !== undefined) return values;
-  const def = schema._zod.def;
-  const inner: unknown[] = [
-    "innerType" in def ? def.innerType : undefined,
-    "in" in def ? def.in : undefined,
-    "out" in def ? def.out : undefined,
-  ];
-  for (const s of inner) {
-    const found = s instanceof z.core.$ZodType ? choiceValues(s) : undefined;
-    if (found !== undefined) return found;
-  }
-  return undefined;
-}
-
-/** Any JSON value, handed over as decoded (an integer beyond 2^53 as a `bigint`, with its digits): the tool reads it itself (Office documents, chart data). Only its absence is refused. */
-export function forwarded(): ArgumentSchema<unknown> {
-  return reader("a value", (v) => v);
+/** Any JSON value, published as `json` and handed over as decoded (an integer beyond 2^53 as a `bigint`, with its digits): the tool reads it itself (Office documents, chart data). Only its absence is refused. */
+export function forwarded(json: Dict = {}): ArgumentSchema<unknown> {
+  return reader("a value", json, (v) => v);
 }
 
 /** The arguments a published schema names, each forwarded: for a tool that reads all of them itself. */
@@ -220,7 +200,7 @@ interface ListForms {
 
 /** A JSON array whose items `item` reads (all of them: one bad item refuses the argument), plus the forms of `o`. */
 export function list<T>(item: ArgumentSchema<T>, o: ListForms = {}): ArgumentSchema<T[]> {
-  return z
+  const schema = z
     .custom<unknown>((v) => v !== undefined, { message: REQUIRED })
     .transform((v, ctx) => {
       const items = elements(v, o);
@@ -241,6 +221,7 @@ export function list<T>(item: ArgumentSchema<T>, o: ListForms = {}): ArgumentSch
       }
       return refused > 0 ? z.NEVER : out;
     });
+  return published({ items: publishedSchema(item), type: "array" }, schema);
 }
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => {
@@ -251,7 +232,7 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> => {
 
 /** A JSON object with any keys, each value read by `value` (environment variables, coordinates, free-form records). */
 export function map<T>(value: ArgumentSchema<T>): ArgumentSchema<Record<string, T>> {
-  return z
+  const schema = z
     .custom<unknown>((v) => v !== undefined, { message: REQUIRED })
     .transform((v, ctx) => {
       if (!isPlainObject(v)) {
@@ -271,6 +252,9 @@ export function map<T>(value: ArgumentSchema<T>): ArgumentSchema<Record<string, 
       }
       return refused > 0 ? z.NEVER : Object.fromEntries(out);
     });
+  const values = publishedSchema(value);
+  const additionalProperties = Object.keys(values).length === 0 || values;
+  return published({ additionalProperties, type: "object" }, schema);
 }
 
 /** One thing wrong with a call's arguments, at `path` (argument, then items or keys). */

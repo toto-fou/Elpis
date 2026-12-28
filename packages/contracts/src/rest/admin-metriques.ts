@@ -98,8 +98,3 @@ export const schemaReponseSyntheseOutils = z.object({
   ),
   hours: entier,
 });
-export const schemaReponseAuditRecent = z.object({
-  items: z.array(z.looseObject({ action: z.string() })),
-  total: entier,
-  hours: entier,
-});

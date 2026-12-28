@@ -5,8 +5,6 @@ import { contracts } from "../contrat";
 
 export const routes = contracts("ax", {
   "GET /api/ax/sites": ax.schemaReponseSitesAx,
-  "GET /api/ax/sites/:site/stats": ax.schemaReponseStatsSiteAx,
-  "GET /api/ax/sites/:site/tree": ax.schemaReponseArbreAx,
   "GET /api/ax/sites/:site/tree-ascii": ax.schemaReponseArbreAsciiAx,
   "DELETE /api/ax/sites/:site": ax.schemaReponseSuppressionSiteAx,
   "DELETE /api/ax/sites/:site/credentials": ax.schemaReponseIdentifiantsAx,

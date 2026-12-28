@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/routes.ts — Metrics console of the admin: dashboard, Prometheus and its token, CSV export, purge, observability of the tools and of the audit. */
+/** apps/core/src/observability/routes.ts — Metrics console of the admin: dashboard, Prometheus and its token, CSV export, purge, observability of the tools. */
 import { randomBytes } from "node:crypto";
 
 import { exigerRole } from "@elpis/auth";
@@ -14,13 +14,10 @@ import { lireConfigPourEcrire } from "../admin/aides";
 import { sectionDict } from "../admin/securite";
 import { localDatetime, walCheckpoint } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
-import { auditWriteState } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import { journal } from "../journal";
-import { auditerLecture, auditerRequete } from "../audit-log/auditer";
-import { chercherJournal } from "../audit-log/recherche";
-import { rechercheSousPlafond } from "../admin/routes-audit";
+import { auditerRequete } from "../audit-log/auditer";
 import { exigerLectureConsole } from "../admin/garde-console";
 import { clauseTri, conditionRecherche, decalage } from "../admin/liste-paginee";
 import { echantillonsDuProcess } from "./echantillonneur";
@@ -514,53 +511,6 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
           const { totals, perTool } = synthese;
           void rep.headers(SANS_CACHE);
           return { totals, per_tool: perTool, hours: heures };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/observability/audit-recent",
-        processus: PROCESSUS,
-        // Journal de sécurité : lecture réservée aux admins (ANSSI R27).
-        acces: "admin",
-        traiter: async (req, rep) => {
-          exigerLectureConsole(req);
-          const { query } = parseParams(req, {
-            query: {
-              hours: intParam().default(24),
-              limit: intParam().default(100),
-              action_prefix: textParam().default(""),
-              filter_user_id: intParam().optional(),
-            },
-          });
-          const heures = Math.max(1, Math.min(168, query.hours));
-          const limite = Math.max(1, Math.min(500, query.limit));
-          // Même lecteur que la page Audit : à rebours, budget borné, sans signature ni `kid`.
-          const maintenant = Date.now() / 1000;
-          const depuis = maintenant - heures * 3600;
-          const jour = (t: number): string => new Date(t * 1000).toISOString().slice(0, 10);
-          const filtres = {
-            du: jour(depuis),
-            au: jour(maintenant),
-            action: (query.action_prefix || "").trim().slice(0, 120) || null,
-            utilisateur: query.filter_user_id === undefined ? null : String(query.filter_user_id),
-          };
-          const page = await rechercheSousPlafond(() =>
-            chercherJournal({ dossier: auditWriteState().dossier, filtres, limite }),
-          );
-          // Lecture tracée comme une recherche de la page Audit, après coup ; mêmes filtres dans la minute : comptés.
-          const actifs = {
-            ...(filtres.action ? { action: filtres.action } : {}),
-            ...(filtres.utilisateur ? { user: filtres.utilisateur } : {}),
-          };
-          auditerLecture(
-            req,
-            "admin.audit.search",
-            `audit-recent|${filtres.du}|${filtres.au}|${JSON.stringify(actifs)}`,
-            { source: "audit-recent", from: filtres.du, to: filtres.au, filters: actifs },
-          );
-          const items = page.events.filter((e) => e.ts === null || e.ts >= depuis);
-          void rep.headers(SANS_CACHE);
-          return { items, total: items.length, hours: heures };
         },
       },
     ],

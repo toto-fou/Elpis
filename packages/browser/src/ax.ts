@@ -129,7 +129,6 @@ export interface SiteCredential {
   readonly username: string | null;
   readonly origin: string;
   readonly use_count: number;
-  readonly last_ok: number | null;
 }
 
 /** Identifiant connu d'un site AX (secret du coffre du compte qui consulte), `undefined` sinon. */
@@ -237,38 +236,6 @@ export async function loadDomTree(
 /** Paths sorted with `/` first, then in UTF-16 order. */
 function cheminsTries(chemins: Iterable<string>): string[] {
   return [...chemins].sort((a, b) => Number(a !== "/") - Number(b !== "/") || (a < b ? -1 : a > b ? 1 : 0));
-}
-
-function serialiserNoeud(n: DomNode): Record<string, unknown> {
-  return {
-    id: n.id,
-    role: n.role,
-    name: n.name,
-    node_type: n.node_type,
-    region_tag: n.region_tag,
-    verified_count: n.verified_count,
-    stale: n.stale,
-    selectors: n.selectors.map((s) => ({
-      strategy: s.strategy,
-      value: s.value,
-      success_count: s.success_count || 0,
-      failure_count: s.failure_count || 0,
-    })),
-    children: n.children.map(serialiserNoeud),
-  };
-}
-
-/** `get_tree_json` : arbre complet (périmés compris) pour l'accordéon de l'interface. */
-export async function getTreeJson(x: Executeur, site: string): Promise<{ site: string; paths: unknown[] }> {
-  if (!site) return { site, paths: [] };
-  const dom = await loadDomTree(x, site, { includeStale: true });
-  return {
-    site,
-    paths: cheminsTries(dom.keys()).map((p) => ({
-      path: p,
-      roots: (dom.get(p)?.roots ?? []).map(serialiserNoeud),
-    })),
-  };
 }
 
 // ── Rendu pour le modèle : la mémoire est partagée entre comptes et nourrie par les pages ──
@@ -627,54 +594,14 @@ export async function listSitesWithStats(
   }
 }
 
-/** `get_site_stats` : compteurs détaillés d'un site, `null` s'il n'a aucun nœud ; identifiants donnés par l'appelant (coffre du compte qui consulte). */
-export async function getSiteStats(
-  x: Executeur,
-  site: string,
-  identifiants: SiteCredentials | null = null,
-): Promise<Record<string, unknown> | null> {
-  if (!site) return null;
+/** Whether the memory holds a node of this site; a failed read is logged and answers no. */
+export async function siteKnown(x: Executeur, site: string): Promise<boolean> {
+  if (!site) return false;
   try {
-    const agg = await x.get(
-      `SELECT
-          SUM(CASE WHEN node_type='element' AND stale=0 THEN 1 ELSE 0 END) AS elements_ok,
-          SUM(CASE WHEN node_type='element' AND stale=1 THEN 1 ELSE 0 END) AS elements_stale,
-          SUM(CASE WHEN node_type='region' THEN 1 ELSE 0 END) AS regions,
-          COUNT(DISTINCT path) AS paths,
-          MAX(last_ok) AS last_activity,
-          MIN(last_ok) AS first_activity
-        FROM ax_nodes WHERE site = ?`,
-      [site],
-    );
-    if (agg === undefined || agg["elements_ok"] === null || agg["elements_ok"] === undefined) return null;
-    const trans = await x.get(
-      "SELECT COUNT(*) AS n, SUM(verified_count) AS total_verifs FROM ax_transitions WHERE site = ?",
-      [site],
-    );
-    const sel = await x.get(
-      "SELECT COUNT(*) AS n FROM ax_selectors s JOIN ax_nodes n ON s.node_id = n.id WHERE n.site = ?",
-      [site],
-    );
-    const cred = identifiants?.(site);
-    return {
-      site,
-      elements_ok: agg["elements_ok"] || 0,
-      elements_stale: agg["elements_stale"] || 0,
-      regions: agg["regions"] || 0,
-      paths: agg["paths"] || 0,
-      transitions: trans ? trans["n"] : 0,
-      selectors: sel ? sel["n"] : 0,
-      first_activity: reel(agg["first_activity"]),
-      last_activity: reel(agg["last_activity"]),
-      has_credentials: cred !== undefined,
-      cred_username: cred ? cred.username : null,
-      cred_origin: cred ? cred.origin : null,
-      cred_use_count: cred ? cred.use_count : 0,
-      cred_last_ok: cred ? reel(cred.last_ok) : null,
-    };
+    return (await x.get("SELECT 1 AS n FROM ax_nodes WHERE site = ? LIMIT 1", [site])) !== undefined;
   } catch (e) {
     log().warn(`[ax] get_site_stats failed: ${texte(e)}`);
-    return null;
+    return false;
   }
 }
 

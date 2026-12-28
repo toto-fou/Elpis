@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/routes.ts — long-term memory of the account: state, editing, audit, erasing, detail and undo of the writes. */
+/** apps/core/src/memory/routes.ts — long-term memory of the account: state, editing, erasing, detail and undo of the writes. */
 import { appendFile, mkdir, readdir, stat, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
@@ -9,7 +9,6 @@ import {
   messageRmtree,
   bestEffort,
   isErrno,
-  readEach,
   statIfPresent,
   warnThrottled,
   trimKeyText,
@@ -35,7 +34,6 @@ import {
   StoreBusyError,
 } from ".";
 import type { MarkdownStore, StoreOpResult } from ".";
-import { auditLineSchema } from "./audit-schema";
 import type { JournalRecord } from "./journal-schema";
 import type { Origin } from "./journal";
 import { readTextLf } from "./magasin";
@@ -45,7 +43,7 @@ import { rmtree } from "../skills/chemins";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
-import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
+import { parseBody, parseParams, textParam } from "@elpis/http";
 import { deleteEntryUnder } from "@elpis/security";
 import type { CoreModule } from "../core-module";
 import { getUser } from "@elpis/auth";
@@ -255,7 +253,7 @@ async function supprimerSousVerrou(p: string): Promise<[boolean, string | null, 
   }
 }
 
-/** A line of the log read by GET /api/memory/audit (best effort). */
+/** A line of `.audit.jsonl`, the trace of the writes kept in the memory folder (best effort). */
 async function auditer(dossier: string, ligne: Dict): Promise<void> {
   const ecrire = async (): Promise<void> => {
     const texte = JSON.stringify(ligne) + "\n";
@@ -313,67 +311,6 @@ function opValide(brut: string): string {
   const op = brut.trim().toLowerCase();
   if (!/^[0-9a-f]{4,16}$/u.test(op)) throw new HttpError(404, "unknown write");
   return op;
-}
-
-/** Totaux de l'audit : actions, réussites, échecs par `error_code` (repli sur les messages anglais des lignes anciennes). */
-function resumeAudit(entries: readonly unknown[]): Dict {
-  const counts: Record<string, number> = {
-    add: 0,
-    replace: 0,
-    remove: 0,
-    rewrite: 0,
-    ok: 0,
-    failed: 0,
-    over_limit: 0,
-    ambiguous: 0,
-    no_match: 0,
-    store_busy: 0,
-  };
-  const compter = (cle: string | null | undefined): void => {
-    if (typeof cle === "string" && Object.hasOwn(counts, cle)) counts[cle] = (counts[cle] ?? 0) + 1;
-  };
-  for (const e of readEach(auditLineSchema, entries, "[memory] audit line")) {
-    compter(e.action);
-    if (e.ok) {
-      counts["ok"] = (counts["ok"] ?? 0) + 1;
-      continue;
-    }
-    counts["failed"] = (counts["failed"] ?? 0) + 1;
-    let c = e.error_code || null;
-    if (c === null) {
-      const err = (e.error ?? "").toLowerCase();
-      if (err.includes("over char limit")) c = "over_limit";
-      else if (err.includes("ambiguous")) c = "ambiguous";
-      else if (err.includes("no entry")) c = "no_match";
-    }
-    compter(c);
-  }
-  return counts;
-}
-
-/** Les `limite` dernières lignes JSON lisibles de `.audit.jsonl` ; une ligne non JSON est sautée, une erreur arrête la lecture. */
-export async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
-  const sortie: unknown[] = [];
-  if (statIfPresent(chemin) === undefined) return sortie;
-  let lignes: string[];
-  try {
-    lignes = (await readTextLf(chemin)).split("\n");
-  } catch (e) {
-    warnThrottled("[memory] audit read", e);
-    return sortie;
-  }
-  if (lignes.at(-1) === "") lignes.pop();
-  for (const brute of lignes.slice(-limite)) {
-    const ligne = brute.trim();
-    if (!ligne) continue;
-    try {
-      sortie.push(JSON.parse(ligne));
-    } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
-      warnThrottled("[memory] audit line skipped", new Error("not valid JSON"));
-    }
-  }
-  return sortie;
 }
 
 export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
@@ -471,20 +408,6 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             }),
           );
           return { ok: true, state: await etatFichier(chemin) };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/memory/audit",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const { limit } = parseParams(req, { query: { limit: intParam().default(50) } }).query;
-          const username = await nomDuCompte(base, uid);
-          const lim = Math.max(1, Math.min(1000, limit));
-          const entries = await lignesAudit(join(await dossierMemoire(username), ".audit.jsonl"), lim);
-          return { username, count: entries.length, summary: resumeAudit(entries), entries };
         },
       },
       {

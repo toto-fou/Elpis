@@ -127,8 +127,8 @@ function filtresActifs(f: FiltresJournal): Record<string, string> {
   return actifs;
 }
 
-/** Lecture du journal sous le plafond de deux recherches à la fois (page Audit et `audit-recent`) : 429 au-delà. */
-export async function rechercheSousPlafond<T>(lire: () => Promise<T>): Promise<T> {
+/** Reading of the journal under the cap of two searches at a time: 429 beyond. */
+async function rechercheSousPlafond<T>(lire: () => Promise<T>): Promise<T> {
   if (recherches >= RECHERCHES_MAX)
     throw new HttpError(429, "Two searches are already running, try again in a moment.", {
       "Retry-After": "1",

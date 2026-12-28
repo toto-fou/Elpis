@@ -12,12 +12,11 @@ import {
   deleteCredentials,
   deleteSite,
   deleteSitesBulk,
-  getSiteStats,
-  getTreeJson,
   listSitesWithStats,
   markSiteStale,
   normalizeUrl,
   renderFullDomForPrompt,
+  siteKnown,
   wipeAll,
 } from "@elpis/browser/shared";
 import type { SiteCredential, SiteCredentials } from "@elpis/browser/shared";
@@ -70,7 +69,7 @@ async function identifiantsDuCoffre(base: Base, req: FastifyRequest): Promise<Si
     for (const origin of listOrigins(s.scope)) {
       const [site] = normalizeUrl(origin);
       if (site && !parSite.has(site))
-        parSite.set(site, { username: s.username, origin, use_count: s.use_count, last_ok: s.last_used_at });
+        parSite.set(site, { username: s.username, origin, use_count: s.use_count });
     }
   return (site) => parSite.get(site);
 }
@@ -101,32 +100,6 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
       },
       {
         methode: "GET",
-        chemin: "/api/ax/sites/:site/stats",
-        processus: PROCESSUS,
-        acces: "session",
-        traiter: async (req) => {
-          requestAccountId(req);
-          const s = site(req);
-          const stats = await getSiteStats(base, s, await identifiantsDuCoffre(base, req));
-          if (stats === null) throw introuvable(s);
-          return stats;
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/ax/sites/:site/tree",
-        processus: PROCESSUS,
-        acces: "session",
-        traiter: async (req) => {
-          requestAccountId(req);
-          const s = site(req);
-          const arbre = await getTreeJson(base, s);
-          if (arbre.paths.length === 0 && (await getSiteStats(base, s)) === null) throw introuvable(s);
-          return arbre;
-        },
-      },
-      {
-        methode: "GET",
         chemin: "/api/ax/sites/:site/tree-ascii",
         processus: PROCESSUS,
         acces: "session",
@@ -135,7 +108,7 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
           const s = site(req);
           const ascii = await renderFullDomForPrompt(base, s, 50000);
           if (ascii) return { site: s, ascii };
-          if ((await getSiteStats(base, s)) === null) throw introuvable(s);
+          if (!(await siteKnown(base, s))) throw introuvable(s);
           return { site: s, ascii: "(no DOM recorded yet)" };
         },
       },

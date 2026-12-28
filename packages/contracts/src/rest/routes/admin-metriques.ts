@@ -16,5 +16,4 @@ export const routes = contracts("admin-metriques", {
   ],
   "GET /api/admin/observability/tool-failures": adminMetriques.schemaReponseErreursOutils,
   "GET /api/admin/observability/tool-summary": adminMetriques.schemaReponseSyntheseOutils,
-  "GET /api/admin/observability/audit-recent": adminMetriques.schemaReponseAuditRecent,
 });

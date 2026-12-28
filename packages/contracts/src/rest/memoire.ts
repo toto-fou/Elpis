@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/memoire.ts — mémoire long terme du compte (`/api/memory/*`) : fichiers USER.md et MEMORY.md, journal d'audit, annulation d'une écriture. */
+/** packages/contracts/src/rest/memoire.ts — long-term memory of the account (`/api/memory/*`): files USER.md and MEMORY.md, undo of a write. */
 import { z } from "zod";
 
 import { entier, horodatage } from "./commun";
@@ -46,21 +46,6 @@ export const schemaReponseEcritureMemoire = z.object({
   state: schemaEtatFichierMemoire,
 });
 
-/** Ligne du journal d'audit : les champs hors liste (outil, portée, annulation) passent tels quels. */
-export const schemaLigneAuditMemoire = z.looseObject({
-  ts: horodatage,
-  action: z.string(),
-  store: z.string(),
-  ok: z.boolean(),
-  error: z.string().nullable().optional(),
-  error_code: z.string().nullable().optional(),
-});
-export const schemaReponseAuditMemoire = z.object({
-  username: z.string(),
-  count: entier,
-  summary: z.record(z.string(), entier),
-  entries: z.array(schemaLigneAuditMemoire),
-});
 /** `ok` faux : au moins un fichier n'a pu être supprimé (détail dans `errors`). */
 export const schemaReponseEffacementMemoire = z.object({
   ok: z.boolean(),

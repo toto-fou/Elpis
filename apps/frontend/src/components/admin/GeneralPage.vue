@@ -706,11 +706,13 @@ const skinColors = computed({
             </div>
           </ConsoleRow>
 
-          <ConsoleRow
-            :label="t('admin:general.login.colors')"
-            :hint="t('admin:general.login.colors_help')"
-            class="adm-row--top"
-          >
+          <div class="adm-row adm-row--top">
+            <div>
+              <span class="adm-row__label" :title="t('admin:general.login.colors_help')">{{
+                t("admin:general.login.colors")
+              }}</span>
+              <span class="sr-only">{{ t("admin:general.login.colors_help") }}</span>
+            </div>
             <div class="space-y-3 w-full max-w-md">
               <ConsoleSwitch v-model="skinColors" :text="t('admin:general.login.skin_colors')" />
               <div v-if="!skinColors" class="grid grid-cols-4 gap-3">
@@ -748,7 +750,7 @@ const skinColors = computed({
                 /></label>
               </div>
             </div>
-          </ConsoleRow>
+          </div>
         </div>
       </section>
 

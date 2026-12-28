@@ -845,12 +845,16 @@ function selectEngine(id: string): void {
                 />
               </ConsoleRow>
 
-              <ConsoleRow
-                v-if="adm.configForm.voice.stt.endpoint_url"
-                :label="t('admin:connections.engine.model')"
-                :hint="t('admin:connections.voice.read_from_server')"
-                for="cnx-voice-stt-model"
-              >
+              <div v-if="adm.configForm.voice.stt.endpoint_url" class="adm-row">
+                <div>
+                  <label
+                    class="adm-row__label"
+                    :title="t('admin:connections.voice.read_from_server')"
+                    for="cnx-voice-stt-model"
+                    >{{ t("admin:connections.engine.model") }}</label
+                  >
+                  <span class="sr-only">{{ t("admin:connections.voice.read_from_server") }}</span>
+                </div>
                 <div class="flex items-center gap-2">
                   <ModelPicker
                     id="cnx-voice-stt-model"
@@ -863,23 +867,22 @@ function selectEngine(id: string): void {
                       })
                     "
                     :placeholder="t('admin:connections.voice.model_placeholder')"
+                    :fixed="
+                      adm.configForm.voice.stt.format === 'whisper.cpp'
+                        ? {
+                            text:
+                              adm.voiceModels.stt.state === 'err'
+                                ? adm.voiceModels.stt.error
+                                : t('admin:connections.voice.default_loaded'),
+                            title: adm.voiceModels.stt.detail,
+                          }
+                        : undefined
+                    "
                     :reread-label="t('admin:connections.voice.reread_models')"
                     @reread="adm.loadVoiceModels('stt')"
-                  >
-                    <span
-                      v-if="adm.configForm.voice.stt.format === 'whisper.cpp'"
-                      class="text-sm text-slate-600"
-                      :title="adm.voiceModels.stt.detail"
-                    >
-                      {{
-                        adm.voiceModels.stt.state === "err"
-                          ? adm.voiceModels.stt.error
-                          : t("admin:connections.voice.default_loaded")
-                      }}
-                    </span>
-                  </ModelPicker>
+                  />
                 </div>
-              </ConsoleRow>
+              </div>
               <ConsoleRow
                 v-if="
                   adm.configForm.voice.stt.endpoint_url &&
@@ -1267,13 +1270,13 @@ function selectEngine(id: string): void {
             <p v-if="adm.imageKey.state === 'err'" class="elpis-img-status is-err px-1">
               {{ adm.imageKey.error }}
             </p>
-            <ConsoleRow
-              v-if="adm.configForm.image.url"
-              bare
-              :label="t('admin:connections.engine.model')"
-              :hint="t('admin:connections.voice.read_from_server')"
-              for="cnx-image-model"
-            >
+            <div v-if="adm.configForm.image.url" class="adm-row">
+              <label
+                class="adm-row__label"
+                for="cnx-image-model"
+                :title="t('admin:connections.voice.read_from_server')"
+                >{{ t("admin:connections.engine.model") }}</label
+              >
               <div class="flex items-center gap-2 min-w-0">
                 <ModelPicker
                   id="cnx-image-model"
@@ -1284,25 +1287,25 @@ function selectEngine(id: string): void {
                     t('admin:connections.images.absent_from_server', { name: adm.configForm.image.model })
                   "
                   :placeholder="t('admin:connections.images.model_placeholder')"
+                  :fixed="
+                    adm.configForm.image.provider === 'sdcpp'
+                      ? {
+                          text:
+                            adm.imageModels.state === 'err'
+                              ? adm.imageModels.error
+                              : adm.imageModels.models[0]?.label ||
+                                adm.imageModels.models[0]?.id ||
+                                t('admin:connections.voice.default_loaded'),
+                          title: adm.imageModels.error,
+                          class: 'font-mono truncate',
+                        }
+                      : undefined
+                  "
                   :reread-label="t('admin:connections.voice.reread_models')"
                   @reread="adm.loadImageModels()"
-                >
-                  <span
-                    v-if="adm.configForm.image.provider === 'sdcpp'"
-                    class="text-sm text-slate-600 font-mono truncate"
-                    :title="adm.imageModels.error"
-                  >
-                    {{
-                      adm.imageModels.state === "err"
-                        ? adm.imageModels.error
-                        : (adm.imageModels.models[0] &&
-                            (adm.imageModels.models[0].label || adm.imageModels.models[0].id)) ||
-                          t("admin:connections.voice.default_loaded")
-                    }}
-                  </span>
-                </ModelPicker>
+                />
               </div>
-            </ConsoleRow>
+            </div>
             <template v-if="adm.configForm.image.url && adm.configForm.image.url.startsWith('https')">
               <ConsoleRow bare :label="t('admin:connections.voice.certificate')" for="cnx-image-verify">
                 <ConsoleSwitch
@@ -2075,11 +2078,16 @@ function selectEngine(id: string): void {
             </div>
           </div>
 
-          <ConsoleRow
-            :label="t('admin:connections.desktop.format')"
-            :hint="t('admin:connections.desktop.format_help')"
-            for="cnx-shot-format"
-          >
+          <div class="adm-row">
+            <div>
+              <label
+                class="adm-row__label"
+                :title="t('admin:connections.desktop.format_help')"
+                for="cnx-shot-format"
+                >{{ t("admin:connections.desktop.format") }}</label
+              >
+              <span class="sr-only">{{ t("admin:connections.desktop.format_help") }}</span>
+            </div>
             <div class="flex items-center gap-2 flex-wrap">
               <select
                 id="cnx-shot-format"
@@ -2103,7 +2111,7 @@ function selectEngine(id: string): void {
                 />
               </template>
             </div>
-          </ConsoleRow>
+          </div>
 
           <details class="adm-details">
             <summary>{{ t("admin:connections.desktop.install_title") }}</summary>

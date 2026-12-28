@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/admin/ConsoleRow.vue — setting row of a console card: label with its help, then the control; read by admin-fields.mts. -->
 <script setup lang="ts">
-/** `bare`: label straight in the row, its help as a tooltip only; `mono`: label in monospace. */
+/** `bare`: label straight in the row, its help as a tooltip only; `mono`: label in monospace. The slot may render after the change list, which looks for the fields: one under a condition stays in a plain row. */
 const props = defineProps<{ label: string; hint?: string; for?: string; bare?: boolean; mono?: boolean }>();
 </script>
 

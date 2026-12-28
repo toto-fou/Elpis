@@ -9,7 +9,9 @@ import { cronToText } from "../../features/routines/schedule";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import { categoryLabel } from "../../utils/tool-categories";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleNumberField from "./ConsoleNumberField.vue";
+import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 
 const adm = useAdminDomain();
@@ -40,16 +42,14 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
 <template>
   <div v-if="adm.adminTab === 'routines'" class="animate-[fadeIn_0.2s] space-y-6 min-w-0">
     <section id="routines-access" class="adm-card scroll-mt-32">
-      <header class="adm-card__head">
-        <i class="ph ph-users-three adm-card__icon" aria-hidden="true"></i>
-        <div>
-          <h3 class="adm-card__title">{{ t("admin:routines.access.title") }}</h3>
-          <p class="adm-card__hint">{{ t("admin:routines.access.help") }}</p>
-        </div>
-      </header>
+      <ConsoleCardHead
+        icon="ph-users-three"
+        :title="t('admin:routines.access.title')"
+        :hint="t('admin:routines.access.help')"
+        visible
+      />
       <div class="adm-rows">
-        <div class="adm-row">
-          <span class="adm-row__label">{{ t("admin:routines.access.groups") }}</span>
+        <ConsoleRow bare :label="t('admin:routines.access.groups')">
           <div
             class="flex flex-wrap gap-1.5"
             role="group"
@@ -83,21 +83,19 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
               {{ g.name }}
             </button>
           </div>
-        </div>
+        </ConsoleRow>
       </div>
     </section>
 
     <section id="routines-limits" class="adm-card scroll-mt-32">
-      <header class="adm-card__head">
-        <i class="ph ph-gauge adm-card__icon" aria-hidden="true"></i>
-        <div>
-          <h3 class="adm-card__title">{{ t("admin:routines.limits.title") }}</h3>
-          <p class="adm-card__hint">{{ t("admin:routines.limits.help") }}</p>
-        </div>
-      </header>
+      <ConsoleCardHead
+        icon="ph-gauge"
+        :title="t('admin:routines.limits.title')"
+        :hint="t('admin:routines.limits.help')"
+        visible
+      />
       <div class="adm-rows">
-        <div class="adm-row">
-          <label class="adm-row__label" for="routines-slots">{{ t("admin:routines.limits.slots") }}</label>
+        <ConsoleRow bare :label="t('admin:routines.limits.slots')" for="routines-slots">
           <ConsoleNumberField
             id="routines-slots"
             v-model="adm.routinesConfig.slots_per_account"
@@ -112,7 +110,7 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
               })
             "
           />
-        </div>
+        </ConsoleRow>
         <p
           v-if="!inRange(adm.routinesConfig.slots_per_account, adm.routinesSlotsBounds)"
           role="alert"
@@ -126,10 +124,12 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
             })
           }}
         </p>
-        <div class="adm-row">
-          <label class="adm-row__label" for="routines-wait" :title="t('admin:routines.limits.wait_help')">{{
-            t("admin:routines.limits.wait")
-          }}</label>
+        <ConsoleRow
+          bare
+          :label="t('admin:routines.limits.wait')"
+          :hint="t('admin:routines.limits.wait_help')"
+          for="routines-wait"
+        >
           <ConsoleNumberField
             id="routines-wait"
             v-model="adm.routinesConfig.wait_max_minutes"
@@ -139,7 +139,7 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
             class="font-mono"
             :unit="t('admin:routines.limits.wait_unit')"
           />
-        </div>
+        </ConsoleRow>
         <p
           v-if="!inRange(adm.routinesConfig.wait_max_minutes, adm.routinesWaitBounds)"
           role="alert"
@@ -153,8 +153,7 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
             })
           }}
         </p>
-        <div class="adm-row">
-          <span class="adm-row__label">{{ t("admin:routines.limits.webhooks") }}</span>
+        <ConsoleRow bare :label="t('admin:routines.limits.webhooks')">
           <ConsoleSwitch
             id="routines-public-webhooks"
             v-model="adm.routinesConfig.public_webhooks"
@@ -162,18 +161,17 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
             :aria-label="t('admin:routines.limits.webhooks')"
             :text="t('admin:routines.limits.webhooks_on')"
           />
-        </div>
+        </ConsoleRow>
       </div>
     </section>
 
     <section id="routines-tools" class="adm-card scroll-mt-32">
-      <header class="adm-card__head">
-        <i class="ph ph-prohibit adm-card__icon" aria-hidden="true"></i>
-        <div>
-          <h3 class="adm-card__title">{{ t("admin:routines.tools.title") }}</h3>
-          <p class="adm-card__hint">{{ t("admin:routines.tools.help") }}</p>
-        </div>
-      </header>
+      <ConsoleCardHead
+        icon="ph-prohibit"
+        :title="t('admin:routines.tools.title')"
+        :hint="t('admin:routines.tools.help')"
+        visible
+      />
       <div
         class="flex flex-wrap gap-1.5 px-4 py-3"
         role="group"
@@ -198,14 +196,12 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
     </section>
 
     <section id="routines-list" class="adm-card scroll-mt-32">
-      <header class="adm-card__head">
-        <i class="ph ph-clock-countdown adm-card__icon" aria-hidden="true"></i>
-        <div>
-          <h3 class="adm-card__title">{{ t("admin:routines.list.title") }}</h3>
-          <p class="adm-card__hint">
-            {{ t("admin:routines.list.count", { count: adm.adminRoutines.length }) }}
-          </p>
-        </div>
+      <ConsoleCardHead
+        icon="ph-clock-countdown"
+        :title="t('admin:routines.list.title')"
+        :hint="t('admin:routines.list.count', { count: adm.adminRoutines.length })"
+        visible
+      >
         <button
           type="button"
           class="adm-btn ml-auto"
@@ -219,7 +215,7 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
             aria-hidden="true"
           ></i>
         </button>
-      </header>
+      </ConsoleCardHead>
       <p v-if="adm.adminRoutinesFailed" role="alert" class="px-4 py-3 text-sm text-red-700">
         {{ t("admin:routines.list.load_failed") }}
       </p>

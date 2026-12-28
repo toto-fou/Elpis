@@ -8,6 +8,7 @@ import type { TextKey } from "../../platform/i18n";
 import { dateFormatter, localDateTime, isoUtc, formatServerDay } from "../../features/admin/timestamps";
 import { formatBytes } from "../../features/admin/formats";
 import { inMonths, certificateState } from "../../features/admin/logging";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
 
 const adm = useAdminDomain();
 
@@ -210,15 +211,12 @@ const stateIcon = (e: string): string =>
       </section>
 
       <section class="adm-card">
-        <header class="adm-card__head">
-          <i class="ph ph-snowflake adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:logging.hold.title") }}</h3>
-            <p class="adm-card__hint">
-              {{ t("admin:logging.hold.hint") }}
-            </p>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-snowflake"
+          :title="t('admin:logging.hold.title')"
+          :hint="t('admin:logging.hold.hint')"
+          visible
+        />
         <div class="adm-rows">
           <template v-if="adm.auditState.retention.hold">
             <div class="adm-row adm-row--full">
@@ -292,15 +290,12 @@ const stateIcon = (e: string): string =>
       </section>
 
       <section class="adm-card">
-        <header class="adm-card__head">
-          <i class="ph ph-share-network adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:logging.forwarding.title") }}</h3>
-            <p class="adm-card__hint">
-              {{ t("admin:logging.forwarding.hint") }}
-            </p>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-share-network"
+          :title="t('admin:logging.forwarding.title')"
+          :hint="t('admin:logging.forwarding.hint')"
+          visible
+        />
         <div class="adm-rows">
           <div class="adm-row">
             <div>
@@ -497,11 +492,7 @@ const stateIcon = (e: string): string =>
       </section>
 
       <section class="adm-card">
-        <header class="adm-card__head">
-          <i class="ph ph-folder-lock adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:logging.storage.title") }}</h3>
-          </div>
+        <ConsoleCardHead icon="ph-folder-lock" :title="t('admin:logging.storage.title')">
           <div class="adm-card__actions">
             <button
               type="button"
@@ -511,7 +502,7 @@ const stateIcon = (e: string): string =>
               {{ t("admin:logging.storage.open_log") }} <i class="ph ph-arrow-right" aria-hidden="true"></i>
             </button>
           </div>
-        </header>
+        </ConsoleCardHead>
         <div class="adm-rows">
           <div class="adm-row adm-row--full">
             <dl class="sup-champs sup-champs--page">

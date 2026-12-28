@@ -2,6 +2,8 @@
 <!-- apps/frontend/src/components/admin/SandboxPage.vue — pages Sandbox. -->
 <script setup lang="ts">
 import { useAdminDomain } from "../../features/admin/domain";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 import ConsoleNumberField from "./ConsoleNumberField.vue";
 import NetworkProfilePanel from "./NetworkProfilePanel.vue";
@@ -133,21 +135,17 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
         id="sandbox-limits"
         class="adm-card scroll-mt-32"
       >
-        <header class="adm-card__head">
-          <i class="ph ph-gauge adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:sandbox.limits.title") }}</h3>
-            <span class="sr-only">{{ t("admin:sandbox.limits.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-gauge"
+          :title="t('admin:sandbox.limits.title')"
+          :hint="t('admin:sandbox.limits.help')"
+        />
         <div class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label class="adm-row__label" :title="t('admin:sandbox.limits.memory_help')" for="sb-mem">{{
-                t("admin:sandbox.limits.memory")
-              }}</label>
-              <span class="sr-only">{{ t("admin:sandbox.limits.memory_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:sandbox.limits.memory')"
+            :hint="t('admin:sandbox.limits.memory_help')"
+            for="sb-mem"
+          >
             <ConsoleNumberField
               id="sb-mem"
               v-model="adm.execConfig.limits.memory_mb"
@@ -157,14 +155,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               :unit="t('admin:fields.unit_mb')"
             />
-          </div>
-          <div class="adm-row">
-            <div>
-              <label class="adm-row__label" :title="t('admin:sandbox.limits.cpu_help')" for="sb-cpu">{{
-                t("admin:sandbox.limits.cpu")
-              }}</label>
-              <span class="sr-only">{{ t("admin:sandbox.limits.cpu_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.limits.cpu')"
+            :hint="t('admin:sandbox.limits.cpu_help')"
+            for="sb-cpu"
+          >
             <ConsoleNumberField
               id="sb-cpu"
               v-model="adm.execConfig.limits.cpu_quota_pct"
@@ -174,14 +170,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               unit="%"
             />
-          </div>
-          <div class="adm-row">
-            <div>
-              <label class="adm-row__label" :title="t('admin:sandbox.limits.processes_help')" for="sb-pids">{{
-                t("admin:sandbox.limits.processes")
-              }}</label>
-              <span class="sr-only">{{ t("admin:sandbox.limits.processes_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.limits.processes')"
+            :hint="t('admin:sandbox.limits.processes_help')"
+            for="sb-pids"
+          >
             <ConsoleNumberField
               id="sb-pids"
               v-model="adm.execConfig.limits.pids_max"
@@ -191,17 +185,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               :unit="t('admin:sandbox.limits.pids_unit')"
             />
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.limits.timeout_help')"
-                for="sb-timeout"
-                >{{ t("admin:sandbox.limits.timeout") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.limits.timeout_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.limits.timeout')"
+            :hint="t('admin:sandbox.limits.timeout_help')"
+            for="sb-timeout"
+          >
             <ConsoleNumberField
               id="sb-timeout"
               v-model="adm.execConfig.limits.timeout_s"
@@ -211,7 +200,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               :unit="t('admin:fields.unit_s')"
             />
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 
@@ -220,21 +209,17 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
         id="sandbox-disk"
         class="adm-card scroll-mt-32"
       >
-        <header class="adm-card__head">
-          <i class="ph ph-hard-drives adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:sandbox.disk.title") }}</h3>
-            <span class="sr-only">{{ t("admin:sandbox.disk.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-hard-drives"
+          :title="t('admin:sandbox.disk.title')"
+          :hint="t('admin:sandbox.disk.help')"
+        />
         <div class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label class="adm-row__label" :title="t('admin:sandbox.disk.warn_help')" for="sb-disk-warn">{{
-                t("admin:sandbox.disk.warn")
-              }}</label>
-              <span class="sr-only">{{ t("admin:sandbox.disk.warn_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:sandbox.disk.warn')"
+            :hint="t('admin:sandbox.disk.warn_help')"
+            for="sb-disk-warn"
+          >
             <ConsoleNumberField
               id="sb-disk-warn"
               v-model="adm.execConfig.disk.warn_pct"
@@ -244,17 +229,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               unit="%"
             />
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.disk.refuse_help')"
-                for="sb-disk-refuse"
-                >{{ t("admin:sandbox.disk.refuse") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.disk.refuse_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.disk.refuse')"
+            :hint="t('admin:sandbox.disk.refuse_help')"
+            for="sb-disk-refuse"
+          >
             <ConsoleNumberField
               id="sb-disk-refuse"
               v-model="adm.execConfig.disk.refuse_pct"
@@ -264,7 +244,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               unit="%"
             />
-          </div>
+          </ConsoleRow>
           <p
             v-if="adm.execConfig.disk.warn_pct >= adm.execConfig.disk.refuse_pct"
             role="alert"
@@ -281,24 +261,17 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
         id="sandbox-policy"
         class="adm-card scroll-mt-32"
       >
-        <header class="adm-card__head">
-          <i class="ph ph-shield adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:sandbox.policy.title") }}</h3>
-            <span class="sr-only">{{ t("admin:sandbox.policy.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-shield"
+          :title="t('admin:sandbox.policy.title')"
+          :hint="t('admin:sandbox.policy.help')"
+        />
         <div class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.policy.force_docker_help')"
-                for="sb-force-docker"
-                >{{ t("admin:sandbox.policy.force_docker") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.policy.force_docker_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:sandbox.policy.force_docker')"
+            :hint="t('admin:sandbox.policy.force_docker_help')"
+            for="sb-force-docker"
+          >
             <ConsoleSwitch
               id="sb-force-docker"
               v-model="adm.execConfig.force_user_docker"
@@ -306,15 +279,13 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               :on-label="t('admin:sandbox.policy.forced')"
               :off-label="t('admin:sandbox.policy.optional')"
             />
-          </div>
+          </ConsoleRow>
 
-          <div class="adm-row">
-            <div>
-              <label class="adm-row__label" :title="t('admin:sandbox.policy.idle_help')" for="sb-idle">{{
-                t("admin:sandbox.policy.idle")
-              }}</label>
-              <span class="sr-only">{{ t("admin:sandbox.policy.idle_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:sandbox.policy.idle')"
+            :hint="t('admin:sandbox.policy.idle_help')"
+            for="sb-idle"
+          >
             <ConsoleNumberField
               id="sb-idle"
               v-model="adm.execConfig.idle_kill_hours"
@@ -324,22 +295,17 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               :unit="t('admin:fields.unit_hours')"
             />
-          </div>
+          </ConsoleRow>
 
           <details class="adm-details adm-details--rows">
             <summary :title="t('admin:sandbox.advanced.title_attr')">
               {{ t("admin:sandbox.advanced.title") }}
             </summary>
-            <div class="adm-row">
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:sandbox.advanced.sudo_help')"
-                  for="sb-allow-sudo"
-                  >{{ t("admin:sandbox.advanced.sudo") }}</label
-                >
-                <span class="sr-only">{{ t("admin:sandbox.advanced.sudo_help") }}</span>
-              </div>
+            <ConsoleRow
+              :label="t('admin:sandbox.advanced.sudo')"
+              :hint="t('admin:sandbox.advanced.sudo_help')"
+              for="sb-allow-sudo"
+            >
               <ConsoleSwitch
                 id="sb-allow-sudo"
                 v-model="adm.execConfig.allow_sudo"
@@ -347,17 +313,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
                 :on-label="t('admin:sandbox.advanced.sudo_allowed')"
                 :off-label="t('admin:sandbox.advanced.sudo_refused')"
               />
-            </div>
-            <div class="adm-row">
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:sandbox.advanced.identity_help')"
-                  for="sb-exec-user"
-                  >{{ t("admin:sandbox.advanced.identity") }}</label
-                >
-                <span class="sr-only">{{ t("admin:sandbox.advanced.identity_help") }}</span>
-              </div>
+            </ConsoleRow>
+            <ConsoleRow
+              :label="t('admin:sandbox.advanced.identity')"
+              :hint="t('admin:sandbox.advanced.identity_help')"
+              for="sb-exec-user"
+            >
               <input
                 id="sb-exec-user"
                 v-model="adm.execConfig.exec_user"
@@ -365,17 +326,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
                 :placeholder="IDENTITY_PLACEHOLDER"
                 class="set-input font-mono text-xs max-w-[14rem]"
               />
-            </div>
-            <div class="adm-row">
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:sandbox.advanced.runtime_help')"
-                  for="sb-runtime"
-                  >{{ t("admin:sandbox.advanced.runtime") }}</label
-                >
-                <span class="sr-only">{{ t("admin:sandbox.advanced.runtime_help") }}</span>
-              </div>
+            </ConsoleRow>
+            <ConsoleRow
+              :label="t('admin:sandbox.advanced.runtime')"
+              :hint="t('admin:sandbox.advanced.runtime_help')"
+              for="sb-runtime"
+            >
               <input
                 id="sb-runtime"
                 v-model="adm.execConfig.runtime"
@@ -383,7 +339,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
                 :placeholder="RUNTIME_PLACEHOLDER"
                 class="set-input font-mono text-xs max-w-[14rem]"
               />
-            </div>
+            </ConsoleRow>
             <div class="adm-row adm-row--top">
               <div>
                 <label
@@ -412,24 +368,17 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
         id="sandbox-jobs"
         class="adm-card scroll-mt-32"
       >
-        <header class="adm-card__head">
-          <i class="ph ph-timer adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:sandbox.tasks.title") }}</h3>
-            <span class="sr-only">{{ t("admin:sandbox.tasks.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-timer"
+          :title="t('admin:sandbox.tasks.title')"
+          :hint="t('admin:sandbox.tasks.help')"
+        />
         <div class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.tasks.per_chat_help')"
-                for="sb-job-max-per-chat"
-                >{{ t("admin:sandbox.tasks.per_chat") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.tasks.per_chat_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:sandbox.tasks.per_chat')"
+            :hint="t('admin:sandbox.tasks.per_chat_help')"
+            for="sb-job-max-per-chat"
+          >
             <div class="flex items-center gap-2">
               <input
                 id="sb-job-max-per-chat"
@@ -441,17 +390,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
                 class="set-input adm-num font-mono"
               />
             </div>
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.tasks.per_account_help')"
-                for="sb-job-max-per-user"
-                >{{ t("admin:sandbox.tasks.per_account") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.tasks.per_account_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.tasks.per_account')"
+            :hint="t('admin:sandbox.tasks.per_account_help')"
+            for="sb-job-max-per-user"
+          >
             <div class="flex items-center gap-2">
               <input
                 id="sb-job-max-per-user"
@@ -463,17 +407,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
                 class="set-input adm-num font-mono"
               />
             </div>
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.tasks.depth_help')"
-                for="sb-job-max-depth"
-                >{{ t("admin:sandbox.tasks.depth") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.tasks.depth_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.tasks.depth')"
+            :hint="t('admin:sandbox.tasks.depth_help')"
+            for="sb-job-max-depth"
+          >
             <div class="flex items-center gap-2">
               <input
                 id="sb-job-max-depth"
@@ -485,17 +424,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
                 class="set-input adm-num font-mono"
               />
             </div>
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.tasks.wakes_help')"
-                for="sb-job-wakes-per-hour"
-                >{{ t("admin:sandbox.tasks.wakes") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.tasks.wakes_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.tasks.wakes')"
+            :hint="t('admin:sandbox.tasks.wakes_help')"
+            for="sb-job-wakes-per-hour"
+          >
             <ConsoleNumberField
               id="sb-job-wakes-per-hour"
               v-model="adm.execConfig.jobs.wakes_per_hour"
@@ -505,17 +439,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               :unit="t('admin:sandbox.tasks.wakes_unit')"
             />
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.tasks.max_duration_help')"
-                for="sb-job-max-runtime-h"
-                >{{ t("admin:sandbox.tasks.max_duration") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.tasks.max_duration_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.tasks.max_duration')"
+            :hint="t('admin:sandbox.tasks.max_duration_help')"
+            for="sb-job-max-runtime-h"
+          >
             <ConsoleNumberField
               id="sb-job-max-runtime-h"
               v-model="adm.execConfig.jobs.max_runtime_h"
@@ -525,17 +454,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               :unit="t('admin:fields.unit_hours')"
             />
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.tasks.event_size_help')"
-                for="sb-job-event-max-bytes"
-                >{{ t("admin:sandbox.tasks.event_size") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.tasks.event_size_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.tasks.event_size')"
+            :hint="t('admin:sandbox.tasks.event_size_help')"
+            for="sb-job-event-max-bytes"
+          >
             <ConsoleNumberField
               id="sb-job-event-max-bytes"
               v-model="adm.execConfig.jobs.event_max_bytes"
@@ -545,17 +469,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               :unit="t('admin:fields.unit_bytes')"
             />
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.tasks.wake_size_help')"
-                for="sb-job-wake-max-bytes"
-                >{{ t("admin:sandbox.tasks.wake_size") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.tasks.wake_size_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.tasks.wake_size')"
+            :hint="t('admin:sandbox.tasks.wake_size_help')"
+            for="sb-job-wake-max-bytes"
+          >
             <ConsoleNumberField
               id="sb-job-wake-max-bytes"
               v-model="adm.execConfig.jobs.wake_max_bytes"
@@ -565,17 +484,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               :unit="t('admin:fields.unit_bytes')"
             />
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.tasks.concurrent_help')"
-                for="sb-job-wake-concurrency"
-                >{{ t("admin:sandbox.tasks.concurrent") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.tasks.concurrent_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.tasks.concurrent')"
+            :hint="t('admin:sandbox.tasks.concurrent_help')"
+            for="sb-job-wake-concurrency"
+          >
             <ConsoleNumberField
               id="sb-job-wake-concurrency"
               v-model="adm.execConfig.jobs.wake_concurrency"
@@ -585,17 +499,12 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               :unit="t('admin:fields.unit_turns')"
             />
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:sandbox.tasks.retention_help')"
-                for="sb-job-retention-days"
-                >{{ t("admin:sandbox.tasks.retention") }}</label
-              >
-              <span class="sr-only">{{ t("admin:sandbox.tasks.retention_help") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:sandbox.tasks.retention')"
+            :hint="t('admin:sandbox.tasks.retention_help')"
+            for="sb-job-retention-days"
+          >
             <ConsoleNumberField
               id="sb-job-retention-days"
               v-model="adm.execConfig.jobs.retention_days"
@@ -605,7 +514,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               class="font-mono"
               :unit="t('admin:fields.unit_days')"
             />
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 

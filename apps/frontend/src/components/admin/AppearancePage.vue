@@ -2,6 +2,8 @@
 <!-- apps/frontend/src/components/admin/AppearancePage.vue — System › Appearance page. -->
 <script setup lang="ts">
 import { useAdminDomain } from "../../features/admin/domain";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 import { t } from "../../platform/i18n";
 import { skinDescription, skinLabel } from "../../utils/look-names";
@@ -17,12 +19,11 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
   <!-- eslint-disable vue/multiline-html-element-content-newline -->
   <div v-if="adm.adminTab === 'appearance'" class="animate-[fadeIn_0.2s] space-y-6 min-w-0">
     <section id="skins" class="adm-card">
-      <header class="adm-card__head">
-        <i class="ph ph-palette adm-card__icon" aria-hidden="true"></i>
-        <div>
-          <h3 class="adm-card__title">{{ t("admin:appearance.skins.title") }}</h3>
-          <span class="sr-only">{{ t("admin:appearance.skins.help") }}</span>
-        </div>
+      <ConsoleCardHead
+        icon="ph-palette"
+        :title="t('admin:appearance.skins.title')"
+        :hint="t('admin:appearance.skins.help')"
+      >
         <div class="adm-card__actions">
           <input
             :ref="
@@ -58,7 +59,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
             <i class="ph ph-plus" aria-hidden="true"></i>{{ t("common:actions.create") }}
           </button>
         </div>
-      </header>
+      </ConsoleCardHead>
 
       <p v-if="adm.skinImportErr" class="adm-empty adm-empty--error px-5" role="alert">
         <i class="ph ph-warning" aria-hidden="true"></i> {{ adm.skinImportErr }}
@@ -73,23 +74,18 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
       <p v-else-if="adm.skinAdm.error" class="adm-empty adm-empty--error px-5">{{ adm.skinAdm.error }}</p>
 
       <div v-else-if="adm.skinAdm.loaded" class="adm-rows">
-        <div class="adm-row">
-          <div>
-            <label
-              class="adm-row__label"
-              :title="t('admin:appearance.skins.enforce_help')"
-              for="skins-enforced"
-              >{{ t("admin:appearance.skins.enforce") }}</label
-            >
-            <span class="sr-only">{{ t("admin:appearance.skins.enforce_help") }}</span>
-          </div>
+        <ConsoleRow
+          :label="t('admin:appearance.skins.enforce')"
+          :hint="t('admin:appearance.skins.enforce_help')"
+          for="skins-enforced"
+        >
           <ConsoleSwitch
             id="skins-enforced"
             :model-value="adm.skinAdm.enforced"
             :disabled="adm.skinAdmBusy === '__enforced'"
             @update:model-value="adm.skinEnforce"
           />
-        </div>
+        </ConsoleRow>
       </div>
 
       <table v-if="adm.skinAdm.loaded && !adm.skinAdm.error" class="adm-table">
@@ -232,46 +228,34 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
     </section>
 
     <section id="skins-perso" class="adm-card">
-      <header class="adm-card__head">
-        <i class="ph ph-user-circle adm-card__icon" aria-hidden="true"></i>
-        <div>
-          <h3 class="adm-card__title">{{ t("admin:appearance.personal.title") }}</h3>
-          <span class="sr-only">{{ t("admin:appearance.personal.help") }}</span>
-        </div>
-      </header>
+      <ConsoleCardHead
+        icon="ph-user-circle"
+        :title="t('admin:appearance.personal.title')"
+        :hint="t('admin:appearance.personal.help')"
+      />
       <div
         v-if="adm.configForm && adm.configForm.skins"
         class="adm-rows"
         :class="adm.skinAdm.enforced ? 'opacity-50' : ''"
         :title="adm.skinAdm.enforced ? t('admin:appearance.skins.no_effect') : undefined"
       >
-        <div class="adm-row">
-          <div>
-            <label
-              class="adm-row__label"
-              :title="t('admin:appearance.personal.allow_help')"
-              for="cfg-skins-user-custom"
-              >{{ t("admin:appearance.personal.allow") }}</label
-            >
-            <span class="sr-only">{{ t("admin:appearance.personal.allow_help") }}</span>
-          </div>
+        <ConsoleRow
+          :label="t('admin:appearance.personal.allow')"
+          :hint="t('admin:appearance.personal.allow_help')"
+          for="cfg-skins-user-custom"
+        >
           <ConsoleSwitch
             id="cfg-skins-user-custom"
             v-model="adm.configForm.skins.user_custom"
             data-field="config:skins.user_custom"
             :disabled="adm.skinAdm.enforced"
           />
-        </div>
-        <div class="adm-row">
-          <div>
-            <label
-              class="adm-row__label"
-              :title="t('admin:appearance.personal.cap_help')"
-              for="cfg-skins-user-max"
-              >{{ t("admin:appearance.personal.cap") }}</label
-            >
-            <span class="sr-only">{{ t("admin:appearance.personal.cap_help") }}</span>
-          </div>
+        </ConsoleRow>
+        <ConsoleRow
+          :label="t('admin:appearance.personal.cap')"
+          :hint="t('admin:appearance.personal.cap_help')"
+          for="cfg-skins-user-max"
+        >
           <input
             id="cfg-skins-user-max"
             v-model.number="adm.configForm.skins.user_max"
@@ -282,22 +266,19 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
             class="set-input adm-num"
             :disabled="adm.skinAdm.enforced"
           />
-        </div>
+        </ConsoleRow>
       </div>
     </section>
 
     <section v-if="adm.skinEd" id="skin-editor" class="adm-card">
-      <header class="adm-card__head">
-        <i class="ph ph-paint-brush adm-card__icon" aria-hidden="true"></i>
-        <div>
-          <h3 class="adm-card__title">
-            {{
-              adm.skinEd.mode === "edit"
-                ? t("admin:appearance.editor.edit_title", { name: adm.skinEd.label })
-                : t("admin:appearance.editor.new")
-            }}
-          </h3>
-        </div>
+      <ConsoleCardHead
+        icon="ph-paint-brush"
+        :title="
+          adm.skinEd.mode === 'edit'
+            ? t('admin:appearance.editor.edit_title', { name: adm.skinEd.label })
+            : t('admin:appearance.editor.new')
+        "
+      >
         <div class="adm-card__actions">
           <button
             type="button"
@@ -321,7 +302,7 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
             >{{ t("common:actions.save") }}
           </button>
         </div>
-      </header>
+      </ConsoleCardHead>
 
       <div class="skn-ed">
         <div class="space-y-4 min-w-0">

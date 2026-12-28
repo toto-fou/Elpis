@@ -6,6 +6,8 @@ import { computed } from "vue";
 import { useAdminDomain } from "../../features/admin/domain";
 import { formatDateTime, formatDecimals } from "../../platform/format";
 import { t } from "../../platform/i18n";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleRow from "./ConsoleRow.vue";
 
 const adm = useAdminDomain();
 const COOKIE_NAME_PLACEHOLDER = "mcpwebui_session";
@@ -41,27 +43,20 @@ const accounts = computed(() => {
   <div v-if="['sessions', 'https'].includes(adm.adminTab)" class="animate-[fadeIn_0.2s]">
     <div class="space-y-6 min-w-0">
       <section v-if="adm.adminTab === 'sessions'" id="password-policy" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-password adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:security.passwords.title") }}</h3>
-            <span class="sr-only">{{ t("admin:security.passwords.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-password"
+          :title="t('admin:security.passwords.title')"
+          :hint="t('admin:security.passwords.help')"
+        />
         <div
           v-if="adm.configForm && adm.configForm.security && adm.configForm.security.password_policy"
           class="adm-rows"
         >
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:security.passwords.min_help')"
-                for="sec-pwd-len"
-                >{{ t("admin:security.passwords.min") }}</label
-              >
-              <span class="sr-only">{{ t("admin:security.passwords.min_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:security.passwords.min')"
+            :hint="t('admin:security.passwords.min_help')"
+            for="sec-pwd-len"
+          >
             <input
               id="sec-pwd-len"
               v-model.number="adm.configForm.security.password_policy.min_length"
@@ -71,15 +66,13 @@ const accounts = computed(() => {
               max="128"
               class="set-input adm-num"
             />
-          </div>
+          </ConsoleRow>
 
-          <div class="adm-row adm-row--top">
-            <div>
-              <span class="adm-row__label" :title="t('admin:security.passwords.required_help')">{{
-                t("admin:security.passwords.required")
-              }}</span>
-              <span class="sr-only">{{ t("admin:security.passwords.required_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:security.passwords.required')"
+            :hint="t('admin:security.passwords.required_help')"
+            class="adm-row--top"
+          >
             <div class="space-y-2">
               <label class="flex items-center gap-2 cursor-pointer">
                 <input
@@ -118,32 +111,25 @@ const accounts = computed(() => {
                 <span class="text-sm text-slate-700">{{ t("admin:security.passwords.special") }}</span>
               </label>
             </div>
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 
       <section v-if="adm.adminTab === 'sessions'" id="sessions" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-cookie adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:security.sessions.title") }}</h3>
-            <span class="sr-only">{{ t("admin:security.sessions.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-cookie"
+          :title="t('admin:security.sessions.title')"
+          :hint="t('admin:security.sessions.help')"
+        />
         <div
           v-if="adm.configForm && adm.configForm.security && adm.configForm.security.session"
           class="adm-rows"
         >
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:security.sessions.duration_help')"
-                for="sec-max-age"
-                >{{ t("admin:security.sessions.duration") }}</label
-              >
-              <span class="sr-only">{{ t("admin:security.sessions.duration_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:security.sessions.duration')"
+            :hint="t('admin:security.sessions.duration_help')"
+            for="sec-max-age"
+          >
             <div class="flex items-center gap-2">
               <input
                 id="sec-max-age"
@@ -163,15 +149,13 @@ const accounts = computed(() => {
                 }}</template>
               </span>
             </div>
-          </div>
+          </ConsoleRow>
 
-          <div class="adm-row">
-            <div>
-              <label class="adm-row__label" :title="t('admin:security.sessions.idle_help')" for="sec-idle">{{
-                t("admin:security.sessions.idle")
-              }}</label>
-              <span class="sr-only">{{ t("admin:security.sessions.idle_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:security.sessions.idle')"
+            :hint="t('admin:security.sessions.idle_help')"
+            for="sec-idle"
+          >
             <div class="flex items-center gap-2">
               <input
                 id="sec-idle"
@@ -191,7 +175,7 @@ const accounts = computed(() => {
                 }}</template>
               </span>
             </div>
-          </div>
+          </ConsoleRow>
 
           <div class="adm-row">
             <div>
@@ -250,16 +234,11 @@ const accounts = computed(() => {
               </select>
             </div>
 
-            <div class="adm-row">
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:security.sessions.restart_help')"
-                  for="sec-cookie-name"
-                  >{{ t("admin:security.sessions.cookie_name") }}</label
-                >
-                <span class="sr-only">{{ t("admin:security.sessions.restart_help") }}</span>
-              </div>
+            <ConsoleRow
+              :label="t('admin:security.sessions.cookie_name')"
+              :hint="t('admin:security.sessions.restart_help')"
+              for="sec-cookie-name"
+            >
               <input
                 id="sec-cookie-name"
                 v-model="adm.configForm.security.session.cookie_name"
@@ -267,7 +246,7 @@ const accounts = computed(() => {
                 :placeholder="COOKIE_NAME_PLACEHOLDER"
                 class="set-input font-mono text-xs max-w-sm"
               />
-            </div>
+            </ConsoleRow>
           </details>
 
           <div class="adm-row adm-row--top">
@@ -345,21 +324,13 @@ const accounts = computed(() => {
       </section>
 
       <section v-if="adm.adminTab === 'https'" id="https" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-lock-key adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:security.https.title") }}</h3>
-            <span class="sr-only">{{ t("admin:security.https.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-lock-key"
+          :title="t('admin:security.https.title')"
+          :hint="t('admin:security.https.help')"
+        />
         <div v-if="adm.httpsStatus" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <span class="adm-row__label" :title="t('admin:security.https.state_help')">{{
-                t("admin:security.https.state")
-              }}</span>
-              <span class="sr-only">{{ t("admin:security.https.state_help") }}</span>
-            </div>
+          <ConsoleRow :label="t('admin:security.https.state')" :hint="t('admin:security.https.state_help')">
             <div>
               <span
                 v-if="adm.httpsStatus.enabled"
@@ -382,7 +353,7 @@ const accounts = computed(() => {
                 }}
               </span>
             </div>
-          </div>
+          </ConsoleRow>
 
           <div v-if="!adm.httpsStatus.enabled && adm.httpsStatus.listen" class="adm-row">
             <div>
@@ -416,13 +387,7 @@ const accounts = computed(() => {
             </div>
           </div>
 
-          <div class="adm-row">
-            <div>
-              <span class="adm-row__label" :title="t('admin:security.https.probes_help')">{{
-                t("admin:security.https.caddy")
-              }}</span>
-              <span class="sr-only">{{ t("admin:security.https.probes_help") }}</span>
-            </div>
+          <ConsoleRow :label="t('admin:security.https.caddy')" :hint="t('admin:security.https.probes_help')">
             <div class="flex flex-wrap items-center gap-1.5">
               <span
                 v-for="(up, svc) in adm.httpsStatus.caddy"
@@ -444,22 +409,19 @@ const accounts = computed(() => {
                 }}
               </span>
             </div>
-          </div>
+          </ConsoleRow>
 
-          <div class="adm-row">
-            <div>
-              <span class="adm-row__label" :title="t('admin:security.https.services_help')">{{
-                t("admin:security.https.services")
-              }}</span>
-              <span class="sr-only">{{ t("admin:security.https.services_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:security.https.services')"
+            :hint="t('admin:security.https.services_help')"
+          >
             <div>
               <span class="adm-status" :data-state="accounts.state"
                 ><i class="ph" :class="accounts.icon" aria-hidden="true"></i> {{ t(accounts.label) }}</span
               >
               <p v-if="accounts.detail" class="text-xs text-slate-500 mt-1">{{ t(accounts.detail) }}</p>
             </div>
-          </div>
+          </ConsoleRow>
 
           <div class="adm-row adm-row--top">
             <div>

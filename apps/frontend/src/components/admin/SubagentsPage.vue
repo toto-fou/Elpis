@@ -4,6 +4,7 @@
 import { AGENT_TYPES } from "../../features/admin/agent-types";
 import { useAdminDomain } from "../../features/admin/domain";
 import BoundedRow from "./BoundedRow.vue";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 import { t } from "../../platform/i18n";
@@ -15,15 +16,12 @@ const adm = useAdminDomain();
   <div v-if="adm.adminTab === 'sandbox-agents'" class="animate-[fadeIn_0.2s]">
     <div class="space-y-6 min-w-0">
       <section id="sandbox-agents-ro" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-lock-simple adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:subagents.readonly.title") }}</h3>
-            <p class="adm-card__hint">
-              {{ t("admin:subagents.readonly.help") }}
-            </p>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-lock-simple"
+          :title="t('admin:subagents.readonly.title')"
+          :hint="t('admin:subagents.readonly.help')"
+          visible
+        />
         <div class="adm-rows">
           <ConsoleRow
             v-for="(text, type) in AGENT_TYPES"
@@ -54,15 +52,12 @@ const adm = useAdminDomain();
       </section>
 
       <section id="sandbox-agents-thinking" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-brain adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:subagents.thinking.title") }}</h3>
-            <p class="adm-card__hint">
-              {{ t("admin:subagents.thinking.help") }}
-            </p>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-brain"
+          :title="t('admin:subagents.thinking.title')"
+          :hint="t('admin:subagents.thinking.help')"
+          visible
+        />
         <div class="adm-rows">
           <ConsoleRow
             v-for="(text, type) in AGENT_TYPES"
@@ -99,15 +94,12 @@ const adm = useAdminDomain();
       </section>
 
       <section id="sandbox-agents-plafonds" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-gauge adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:subagents.caps.title") }}</h3>
-            <p class="adm-card__hint">
-              {{ t("admin:subagents.caps.help") }}
-            </p>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-gauge"
+          :title="t('admin:subagents.caps.title')"
+          :hint="t('admin:subagents.caps.help')"
+          visible
+        />
         <div class="adm-rows">
           <BoundedRow
             id="ag-taches-tour"
@@ -135,15 +127,12 @@ const adm = useAdminDomain();
       </section>
 
       <section id="sandbox-agents-fond" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-clock-countdown adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:subagents.background.title") }}</h3>
-            <p class="adm-card__hint">
-              {{ t("admin:subagents.background.help") }}
-            </p>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-clock-countdown"
+          :title="t('admin:subagents.background.title')"
+          :hint="t('admin:subagents.background.help')"
+          visible
+        />
         <div class="adm-rows">
           <BoundedRow
             id="ag-fond-delai"
@@ -159,15 +148,12 @@ const adm = useAdminDomain();
         </div>
       </section>
       <section id="sandbox-agents-navigateur" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-browser adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:subagents.browser.title") }}</h3>
-            <p class="adm-card__hint">
-              {{ t("admin:subagents.browser.help") }}
-            </p>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-browser"
+          :title="t('admin:subagents.browser.title')"
+          :hint="t('admin:subagents.browser.help')"
+          visible
+        />
         <div class="adm-rows">
           <ConsoleRow
             :label="t('admin:subagents.browser.session')"

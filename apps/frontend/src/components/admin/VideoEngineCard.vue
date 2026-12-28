@@ -5,7 +5,9 @@ import { computed } from "vue";
 
 import { useAdminDomain } from "../../features/admin/domain";
 import { t } from "../../platform/i18n";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleNumberField from "./ConsoleNumberField.vue";
+import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 
 const adm = useAdminDomain();
@@ -17,24 +19,26 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
 
 <template>
   <section id="video" class="adm-card scroll-mt-32">
-    <header class="adm-card__head">
-      <i class="ph ph-film-strip adm-card__icon" aria-hidden="true"></i>
-      <div>
-        <h3 class="adm-card__title">{{ t("admin:connections.video.title") }}</h3>
-        <span class="sr-only">{{ t("admin:connections.video.help") }}</span>
-      </div>
-    </header>
+    <ConsoleCardHead
+      icon="ph-film-strip"
+      :title="t('admin:connections.video.title')"
+      :hint="t('admin:connections.video.help')"
+    />
     <div v-if="video" class="adm-rows">
-      <div class="adm-row">
-        <label class="adm-row__label" for="cnx-video-on" :title="t('admin:connections.video.enable_help')">{{
-          t("admin:connections.voice.activation")
-        }}</label>
+      <ConsoleRow
+        bare
+        :label="t('admin:connections.voice.activation')"
+        :hint="t('admin:connections.video.enable_help')"
+        for="cnx-video-on"
+      >
         <ConsoleSwitch id="cnx-video-on" v-model="video.enabled" data-field="config:video.enabled" />
-      </div>
-      <div class="adm-row">
-        <label class="adm-row__label" for="cnx-video-url" :title="t('admin:connections.video.url_help')">{{
-          t("admin:connections.video.url")
-        }}</label>
+      </ConsoleRow>
+      <ConsoleRow
+        bare
+        :label="t('admin:connections.video.url')"
+        :hint="t('admin:connections.video.url_help')"
+        for="cnx-video-url"
+      >
         <input
           id="cnx-video-url"
           v-model="video.url"
@@ -42,23 +46,24 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
           :placeholder="URL_EXAMPLE"
           class="set-input font-mono text-xs"
         />
-      </div>
+      </ConsoleRow>
       <template v-if="video.url.startsWith('https')">
-        <div class="adm-row">
-          <label class="adm-row__label" for="cnx-video-verify">{{
-            t("admin:connections.video.verify")
-          }}</label>
+        <ConsoleRow bare :label="t('admin:connections.video.verify')" for="cnx-video-verify">
           <ConsoleSwitch
             id="cnx-video-verify"
             v-model="video.verify"
             data-field="config:video.verify"
             :off-label="t('admin:connections.images.unverified')"
           />
-        </div>
-        <div v-if="video.verify" class="adm-row adm-row--top">
-          <label class="adm-row__label" for="cnx-video-ca" :title="t('admin:connections.images.ca_help')">{{
-            t("admin:connections.images.ca")
-          }}</label>
+        </ConsoleRow>
+        <ConsoleRow
+          v-if="video.verify"
+          bare
+          :label="t('admin:connections.images.ca')"
+          :hint="t('admin:connections.images.ca_help')"
+          for="cnx-video-ca"
+          class="adm-row--top"
+        >
           <textarea
             id="cnx-video-ca"
             v-model="video.ca_pem"
@@ -67,10 +72,9 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
             :placeholder="PEM_EXAMPLE"
             class="set-input font-mono text-xs"
           ></textarea>
-        </div>
+        </ConsoleRow>
       </template>
-      <div class="adm-row adm-row--top">
-        <span class="adm-row__label">{{ t("admin:connections.voice.check") }}</span>
+      <ConsoleRow bare :label="t('admin:connections.voice.check')" class="adm-row--top">
         <div class="min-w-0">
           <button
             type="button"
@@ -95,11 +99,8 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
             {{ trial.line }}
           </p>
         </div>
-      </div>
-      <div class="adm-row">
-        <label class="adm-row__label" for="cnx-video-seconds">{{
-          t("admin:connections.video.max_seconds")
-        }}</label>
+      </ConsoleRow>
+      <ConsoleRow bare :label="t('admin:connections.video.max_seconds')" for="cnx-video-seconds">
         <ConsoleNumberField
           id="cnx-video-seconds"
           v-model="video.max_seconds"
@@ -108,14 +109,13 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
           max="30"
           :unit="t('admin:fields.unit_s')"
         />
-      </div>
-      <div class="adm-row">
-        <label
-          class="adm-row__label"
-          for="cnx-video-side"
-          :title="t('admin:connections.video.max_side_help')"
-          >{{ t("admin:connections.images.max_side") }}</label
-        >
+      </ConsoleRow>
+      <ConsoleRow
+        bare
+        :label="t('admin:connections.images.max_side')"
+        :hint="t('admin:connections.video.max_side_help')"
+        for="cnx-video-side"
+      >
         <ConsoleNumberField
           id="cnx-video-side"
           v-model="video.max_side"
@@ -125,14 +125,13 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
           step="64"
           :unit="t('admin:fields.unit_px')"
         />
-      </div>
-      <div class="adm-row">
-        <label
-          class="adm-row__label"
-          for="cnx-video-timeout"
-          :title="t('admin:connections.images.timeout_help')"
-          >{{ t("admin:connections.engine.timeout") }}</label
-        >
+      </ConsoleRow>
+      <ConsoleRow
+        bare
+        :label="t('admin:connections.engine.timeout')"
+        :hint="t('admin:connections.images.timeout_help')"
+        for="cnx-video-timeout"
+      >
         <ConsoleNumberField
           id="cnx-video-timeout"
           v-model="video.timeout_sec"
@@ -141,7 +140,7 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
           max="14400"
           :unit="t('admin:fields.unit_s')"
         />
-      </div>
+      </ConsoleRow>
     </div>
   </section>
 </template>

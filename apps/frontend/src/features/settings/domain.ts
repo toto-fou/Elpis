@@ -105,12 +105,7 @@ interface RootSettings {
 /** Surface the templates see: refs unwrapped, internal functions (`_…`) removed. */
 type Surface<T> = ShallowUnwrapRef<Omit<T, `_${string}`>>;
 
-/** Sampling members that stay inside their module: the root does not carry them. */
-type SamplingInner = "ignoredByEngine" | "isIgnoredByEngine" | "resetSamplingOverride";
-
-export type SettingsDomain = Surface<Omit<SamplingSurface, SamplingInner>> &
-  Surface<SettingsSurface> &
-  RootSettings;
+export type SettingsDomain = Surface<SamplingSurface> & Surface<SettingsSurface> & RootSettings;
 
 export const SETTINGS_DOMAIN_KEY: InjectionKey<SettingsDomain> = Symbol("elpis:reglages");
 

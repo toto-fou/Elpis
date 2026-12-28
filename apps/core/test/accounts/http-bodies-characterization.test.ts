@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/accounts/http-bodies-characterization.test.ts — what the account, settings, account config, token and SSO routes answer for each body form, field form and path form (status and detail). */
-import { readFileSync } from "node:fs";
-
+/** apps/core/test/accounts/http-bodies-characterization.test.ts — what the account, settings, token and SSO routes answer for each body form, field form and path form (status and detail). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { accountConfigPath } from "../../src/accounts/http-routes";
 import { BODY_FORMS, call, openHarness, summary } from "./http-harness";
 import type { Call, Harness } from "./http-harness";
 
@@ -109,25 +106,6 @@ const SETTINGS: Record<string, Call> = {
   ),
 };
 
-const CONFIG: Record<string, Call> = {
-  ...forms("PUT", "/api/config", "carol"),
-  "config: absent": json("PUT", "/api/config", {}, "carol"),
-  "config: a list": json("PUT", "/api/config", { config: [] }, "carol"),
-  "config: null": json("PUT", "/api/config", { config: null }, "carol"),
-  "config: 199,992 characters, compact under the cap": json(
-    "PUT",
-    "/api/config",
-    { config: { x: "a".repeat(199_992) } },
-    "carol",
-  ),
-  "config: float and unsafe integer": json(
-    "PUT",
-    "/api/config",
-    '{"config": {"welcome": {"size": 1.0, "n": 99999999999999999999}, "other": 1}}',
-    "carol",
-  ),
-};
-
 const TOKENS: Record<string, Call> = {
   ...forms("POST", "/api/tokens", "alice"),
   "tokens: kind unknown": json("POST", "/api/tokens", { kind: "opencode", families: ["fs"] }, "alice"),
@@ -171,7 +149,6 @@ const CASES: Readonly<Record<string, Call>> = {
   ...LOGIN,
   ...PASSWORD,
   ...SETTINGS,
-  ...CONFIG,
   ...TOKENS,
   ...SSO,
 };
@@ -246,20 +223,6 @@ const EXPECTED: Readonly<Record<string, [number, unknown]>> = {
     ["invalid_type body.compression_threshold_tokens invalid type (number expected)"],
   ],
   "settings: unknown and server keys": [200, "ok"],
-  "PUT /api/config empty": [422, ["invalid_type body field required"]],
-  "PUT /api/config null": [422, ["invalid_type body invalid type (object expected)"]],
-  "PUT /api/config list": [422, ["invalid_type body invalid type (object expected)"]],
-  "PUT /api/config text": [422, ["invalid_type body invalid type (object expected)"]],
-  "PUT /api/config invalid": [400, "Invalid JSON body."],
-  "PUT /api/config nan": [400, "Invalid JSON body."],
-  "PUT /api/config surrogate": [400, "Invalid JSON body."],
-  "PUT /api/config utf16": [400, "Invalid JSON body."],
-  "PUT /api/config notUtf8": [400, "Invalid JSON body."],
-  "config: absent": [422, ["invalid_type body.config field required"]],
-  "config: a list": [422, ["invalid_type body.config invalid type (object expected)"]],
-  "config: null": [422, ["invalid_type body.config invalid type (object expected)"]],
-  "config: 199,992 characters, compact under the cap": [200, "ok"],
-  "config: float and unsafe integer": [200, "ok"],
   "POST /api/tokens empty": [422, ["invalid_type body field required"]],
   "POST /api/tokens null": [422, ["invalid_type body invalid type (object expected)"]],
   "POST /api/tokens list": [422, ["invalid_type body invalid type (object expected)"]],
@@ -335,12 +298,6 @@ describe("account routes: the answer to each body, field and path form", () => {
       foo: undefined,
       sandbox_mode: undefined,
     });
-  });
-
-  it("account config: the file text written", () => {
-    expect(readFileSync(accountConfigPath(h.ids.carol), "utf8")).toBe(
-      '{\n  "welcome": {\n    "size": 1,\n    "n": 100000000000000000000\n  }\n}',
-    );
   });
 
   it("the console writes only appearance keys", async () => {

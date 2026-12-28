@@ -10,7 +10,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { sessionAccountId } from "../../src/accounts/http-routes";
+import { sessionAccountId } from "../../src/accounts/aides";
 import { readAccountSettings, mascotSetting } from "../../src/settings/document";
 import { journalMuet } from "../aides";
 
@@ -28,6 +28,7 @@ describe("user id of a session", () => {
     ["fraction text", "5.0", null],
     ["text", "abc", null],
     ["a list", [], null],
+    ["an object", {}, null],
   ];
   it.each(FORMS)("%s", (_name, value, expected) => {
     expect(sessionAccountId(() => value)).toBe(expected);

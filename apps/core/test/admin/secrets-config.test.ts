@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/admin/secrets-config.test.ts — secrets de config.json : masqués à la lecture par la console, préservés à l'écriture, absents de /api/config, jamais envoyés ailleurs par les essais du formulaire. */
+/** apps/core/test/admin/secrets-config.test.ts — secrets de config.json : masqués à la lecture par la console, préservés à l'écriture, jamais envoyés ailleurs par les essais du formulaire. */
 import { chmodSync, lstatSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createUser, dependancesParDefaut, installerAuth, signerSession } from "@elpis/auth";
-import type { DependancesAuth } from "@elpis/auth";
+import { createUser } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
 import { configFileOf, invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { initDb } from "@elpis/db";
@@ -20,7 +19,6 @@ import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 import { dig, MASQUE_SECRET, plant, SECRETS_MASQUES } from "../../src/admin/config";
 import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
 import { creerFamilleAdminIntegrations } from "../../src/admin/routes-integrations";
-import { createConfigFamily } from "../../src/accounts/http-routes";
 import { configVoix } from "../../src/voice/config";
 import { appTest, journalMuet } from "../aides";
 
@@ -42,13 +40,10 @@ function configAvecSecrets(vides: readonly string[] = []): Dict {
 
 describe("secrets de config.json", () => {
   let t: BaseDeTest;
-  let auth: DependancesAuth;
   let dossier: string;
   let fichier: string;
   let restaurer: () => void;
   let admin: FastifyInstance;
-  let main: FastifyInstance;
-  let cookieBob = "";
 
   const disque = (): Dict => JSON.parse(readFileSync(fichier, "utf8")) as Dict;
   const ecrire = (cfg: Dict): void => {
@@ -66,10 +61,6 @@ describe("secrets de config.json", () => {
     t = ouvrirBaseDeTest("sqlite");
     await initDb(t.base);
     await createUser(t.base, "root", "mdp-de-root-1", { isAdmin: 1 });
-    const bob = await createUser(t.base, "bob", "mdp-de-bob-1", { isAdmin: 0 });
-    auth = { ...dependancesParDefaut(t.base), secret: () => "secret-de-test" };
-    const t0 = Date.now() / 1000;
-    cookieBob = `mcpwebui_session=${signerSession({ user_id: bob, _login_ts: t0 - 10, _sid: "s", csrf: "x" }, "secret-de-test", t0)}`;
     dossier = mkdtempSync(join(tmpdir(), "elpis-secrets-config-"));
     fichier = join(dossier, "config.json");
     restaurer = overrideConfig({ CONFIG_JSON_PATH: fichier, DATA_DIR: dossier });
@@ -87,15 +78,10 @@ describe("secrets de config.json", () => {
         },
       },
     });
-    main = await appTest({
-      familles: [createConfigFamily({ auth })],
-      extensions: [(a) => installerAuth(a, auth)],
-    });
   });
 
   afterAll(async () => {
     await admin.close();
-    await main.close();
     restaurer();
     await t.fermer();
     rmSync(dossier, { recursive: true, force: true });
@@ -310,17 +296,6 @@ describe("secrets de config.json", () => {
     expect([lstatSync(bak).mode & 0o777, readFileSync(bak, "utf8")]).toEqual([0o600, avantPatch]);
     rmSync(bak);
     rmSync(cible);
-  });
-
-  it("/api/config d'un compte ordinaire ne rend aucun secret, y compris la clé des embeddings", async () => {
-    const cfg = configAvecSecrets();
-    plant(cfg, ["metrics", "scrape_token"], "jeton-prometheus-secret");
-    ecrire(cfg);
-    const r = await main.inject({ method: "GET", url: "/api/config", headers: { cookie: cookieBob } });
-    expect(r.statusCode).toBe(200);
-    for (const [chemin, valeur] of Object.entries(VALEURS)) expect(r.body, chemin).not.toContain(valeur);
-    expect(r.body).not.toContain("jeton-prometheus-secret");
-    expect((r.json() as { config: Dict }).config["rag"]).toBeUndefined();
   });
 
   it("la liste des secrets masqués à la console est celle des contrats", () => {

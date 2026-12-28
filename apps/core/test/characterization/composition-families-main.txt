@@ -31,7 +31,6 @@ chat-compression
 voix
 desktop
 outils
-config
 interne-toolhost
 interne-jobs
 jobs

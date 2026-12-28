@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/accounts/native-bodies.test.ts — the account, settings, account config, token and SSO bodies read by their contract schemas: every key the handler reads is in the schema, what the interface sends reaches the handler, a wrong type is the 422 the interface decodes. */
-import { readFileSync } from "node:fs";
-
+/** apps/core/test/accounts/native-bodies.test.ts — the account, settings, token and SSO bodies read by their contract schemas: every key the handler reads is in the schema, what the interface sends reaches the handler, a wrong type is the 422 the interface decodes. */
 import { getUserSettings, verifyUser } from "@elpis/auth";
 import {
   schemaCorpsChangementMotDePasse,
-  schemaCorpsConfigCompte,
   schemaCorpsConnexion,
   schemaCorpsCreationJeton,
   schemaCorpsDepartOidc,
@@ -15,7 +12,6 @@ import {
 } from "@elpis/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { accountConfigPath } from "../../src/accounts/http-routes";
 import { call, openHarness } from "./http-harness";
 import type { Call, Harness } from "./http-harness";
 
@@ -64,7 +60,6 @@ describe("consumer keys: every key a handler reads is in its body schema", () =>
         "mcp_servers",
       ],
     ],
-    ["account config", schemaCorpsConfigCompte, ["config"]],
     ["token creation", schemaCorpsCreationJeton, ["kind", "name", "families", "days"]],
     ["SSO start", schemaCorpsDepartOidc, ["target", "oauth_next"]],
     ["SSO link proof", schemaCorpsPreuveLien, ["password"]],
@@ -111,15 +106,6 @@ describe("what the interface sends reaches the handler; an unknown key is droppe
       200,
     );
     expect(await getUserSettings(h.t.base, h.ids.bob)).toMatchObject({ dark_mode: true, editor_tab_size: 8 });
-  });
-
-  it("account config: the public sections are written as indented JSON", async () => {
-    const config = { welcome: { type: "icon", size: 1.0 }, app_info: { name: "Elpis" }, llama: { ip: "x" } };
-    const o = await call(h, h.main, json("PUT", "/api/config", { config, extra: 1 }, "carol"));
-    expect(o.status).toBe(200);
-    expect(readFileSync(accountConfigPath(h.ids.carol), "utf8")).toBe(
-      '{\n  "welcome": {\n    "type": "icon",\n    "size": 1\n  },\n  "app_info": {\n    "name": "Elpis"\n  }\n}',
-    );
   });
 
   it("token creation: name, families and days reach the token", async () => {
@@ -183,10 +169,6 @@ describe("a wrong-typed field is the 422 the interface decodes, the value never 
     );
   });
 
-  it("account config", async () => {
-    await wrongType(json("PUT", "/api/config", { config: "x" }, "bob"), ["body", "config"], "object");
-  });
-
   it("token creation", async () => {
     await wrongType(json("POST", "/api/tokens", { families: "fs" }, "alice"), ["body", "families"], "list");
   });
@@ -197,7 +179,6 @@ describe("absent and unreadable bodies", () => {
     ["/api/login-lite", "POST", undefined],
     ["/api/users/change-password", "POST", "alice"],
     ["/api/settings", "PUT", "alice"],
-    ["/api/config", "PUT", "alice"],
     ["/api/tokens", "POST", "alice"],
   ] as const)("%s: absent is 'champ requis', unreadable is the one 400", async (url, method, as) => {
     const absent = await call(h, h.main, { method, url, body: "", as });

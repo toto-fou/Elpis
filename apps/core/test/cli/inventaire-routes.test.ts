@@ -140,6 +140,8 @@ const SERVER_PREVIEW_ROUTES: readonly string[] = [
   "GET,HEAD,POST /api/sandbox/preview/{port}/{path:path}",
   "GET,HEAD,OPTIONS,POST /api/sandbox/pvs/{token}/{port}/{path:path}",
 ];
+/** Routes no page, tool or script called, retired after the inventory was recorded: their recorded state stays "ts". */
+const UNUSED_ROUTES: readonly string[] = ["GET /api/config", "PUT /api/config"];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...SERVER_PREVIEW_ROUTES,
   ...RAG_ROUTES,
@@ -152,6 +154,7 @@ const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...MERGE_ABORT_ROUTES,
   ...ADDRESS_ROUTES,
   ...GIT_CONFIG_ROUTES,
+  ...UNUSED_ROUTES,
 ];
 
 /** Routes du Python non portées, avec leur raison (une ligne par route). */
@@ -182,6 +185,7 @@ const RETIREES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(ADDRESS_ROUTES.map((k) => [k, "the page reads the address itself"])),
   ...Object.fromEntries(GIT_CONFIG_ROUTES.map((k) => [k, "the panel commits under the name of the account"])),
   ...Object.fromEntries(SERVER_PREVIEW_ROUTES.map((k) => [k, "a server is shown by /webview"])),
+  ...Object.fromEntries(UNUSED_ROUTES.map((k) => [k, "nothing called it"])),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 

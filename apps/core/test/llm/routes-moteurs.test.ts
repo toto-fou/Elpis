@@ -310,10 +310,6 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
     expect(JSON.parse(readFileSync(configJson, "utf-8"))).toMatchObject({
       llama: { api_key: "nouvelle-cle" },
     });
-
-    const main = await monter("main");
-    const cfg = await appel(main, BOB, "GET", "/api/config");
-    expect(cfg.body).not.toContain("nouvelle-cle");
   });
 
   it("console : après un changement de port, Capacités et « Tester » sondent le nouveau moteur, l'ancienne sonde oubliée", async () => {

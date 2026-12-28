@@ -123,7 +123,6 @@ describe("corps des routes publiques en écriture", () => {
       expect(await statut("POST", "/api/login-lite")).toBe("HTTP/1.1 413 Payload Too Large");
       expect(await statut("POST", "/api/logout-lite")).toBe("HTTP/1.1 200 OK");
       expect(await statut("POST", "/api/logout-lite", 200 * 1024 * 1024)).toBe("HTTP/1.1 200 OK");
-      expect(await statut("PUT", "/api/config")).toBe("HTTP/1.1 401 Unauthorized");
       expect(await statut("POST", "/api/sandbox/preview-token")).toBe("HTTP/1.1 404 Not Found");
     } finally {
       await app.close();

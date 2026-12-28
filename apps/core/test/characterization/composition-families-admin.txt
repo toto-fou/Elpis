@@ -26,7 +26,6 @@ admin-images
 chat
 chat-compression
 outils
-config
 interne-toolhost
 git
 secrets

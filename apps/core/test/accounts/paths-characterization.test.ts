@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/accounts/paths-characterization.test.ts — folders purged when an account with an odd stored name is deleted, and the JSON files of the account routes read on odd forms. */
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+/** apps/core/test/accounts/paths-characterization.test.ts — folders purged when an account with an odd stored name is deleted. */
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -18,7 +10,6 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { readInstanceConfig, readJsonValue } from "../../src/accounts/http-routes";
 import { deleteUserFull } from "../../src/admin/account-deletion";
 
 let t: BaseDeTest;
@@ -99,53 +90,6 @@ describe("account deletion: stored name → folders purged", () => {
       ["_svc", true, ["skills", "mirror", "memory"]],
       [".hidden", true, []],
       ["ok-name", true, []],
-    ]);
-  });
-});
-
-describe("JSON files of the account routes: form → value", () => {
-  it("config.json and a JSON file: BOM, CR line ends, invalid UTF-8, a folder, a looping link, absent", async () => {
-    const forms: [string, (p: string) => void][] = [
-      ["object", (p) => writeFileSync(p, '{"a": 1}')],
-      ["crlf", (p) => writeFileSync(p, '{\r\n"a": "x"\r\n}')],
-      ["bom", (p) => writeFileSync(p, '\ufeff{"a": 1}')],
-      ["invalid utf-8", (p) => writeFileSync(p, Buffer.from([0x7b, 0xff, 0x7d]))],
-      ["list", (p) => writeFileSync(p, "[1]")],
-      ["folder", (p) => mkdirSync(p)],
-      ["looping link", (p) => symlinkSync(p, p)],
-      ["absent", () => undefined],
-    ];
-    const rows: unknown[] = [];
-    for (const [name, make] of forms) {
-      const p = join(R, `${name.replaceAll(" ", "-")}.json`);
-      make(p);
-      rows.push([name, await readInstanceConfig(p), await readJsonValue(p)]);
-    }
-    expect(rows).toEqual([
-      [
-        "object",
-        {
-          a: 1,
-        },
-        {
-          a: 1,
-        },
-      ],
-      [
-        "crlf",
-        {
-          a: "x",
-        },
-        {
-          a: "x",
-        },
-      ],
-      ["bom", {}, {}],
-      ["invalid utf-8", {}, {}],
-      ["list", {}, [1]],
-      ["folder", {}, {}],
-      ["looping link", {}, {}],
-      ["absent", {}, {}],
     ]);
   });
 });

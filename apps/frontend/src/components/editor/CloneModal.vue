@@ -355,7 +355,6 @@ function toToken(): void {
             id="clone-volet-url"
             role="tabpanel"
             aria-labelledby="clone-onglet-url"
-            data-par-url
           >
             <label for="clone-url" class="text-xs font-medium text-slate-500 block mb-1">{{
               t("editor:clone.repo_url")

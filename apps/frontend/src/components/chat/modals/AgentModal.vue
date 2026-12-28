@@ -210,7 +210,6 @@ async function copyRender(): Promise<void> {
                 v-if="run.harness.verdict"
                 class="task-run-badge"
                 :class="taskVerdictClass(run.harness.verdict)"
-                data-task-verdict
                 >{{ taskVerdictLabel(run.harness.verdict) }}</span
               >
               <span class="font-mono text-slate-500">{{

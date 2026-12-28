@@ -46,7 +46,6 @@ const waitsAt = computed(() => rt.editedWaitsAt);
                 class="text-amber-700"
                 :title="t('routines:page.unsaved')"
                 :aria-label="t('routines:page.unsaved')"
-                data-routine-dirty
                 >{{ "● " }}</span>{{
                 creating ? t("routines:page.new_title") : rt.routineForm.name || t("routines:page.unnamed")
               }}
@@ -58,7 +57,6 @@ const waitsAt = computed(() => rt.editedWaitsAt);
               v-model="rt.routineForm.enabled"
               type="checkbox"
               class="peer absolute inset-0 opacity-0 cursor-pointer"
-              data-routine-enabled
             />
             <span class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></span>
             <span class="text-sm text-slate-700">{{ t("routines:form.active") }}</span>
@@ -130,7 +128,6 @@ const waitsAt = computed(() => rt.editedWaitsAt);
                   ? 'bg-red-50 text-red-700 font-semibold ring-1 ring-inset ring-red-300'
                   : 'text-red-700 hover:bg-red-50'
               "
-              data-routine-delete
               @click="rt.deleteRoutine()"
             >
               {{ rt.deleteArmed ? t("routines:editor.delete_confirm") : t("common:actions.delete") }}

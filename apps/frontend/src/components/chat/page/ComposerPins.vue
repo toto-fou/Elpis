@@ -14,7 +14,6 @@ const comp = useDomain(COMPOSER_DOMAIN_KEY);
     class="flex flex-wrap gap-1.5 px-3 pt-3 pb-1"
     role="list"
     :aria-label="t('chat:page.composer_pins.secrets_label')"
-    data-secrets-attaches
   >
     <span
       v-for="s in comp.secretsAttaches"

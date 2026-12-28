@@ -22,7 +22,7 @@ function triggerLabel(trigger: string | null | undefined): string {
 
 <!-- eslint-disable vue/no-v-html -- run response as Markdown, rendered by the chat engine (sanitised by DOMPurify). -->
 <template>
-  <div class="min-w-0" data-routine-runs>
+  <div class="min-w-0">
     <div class="flex items-center justify-between mb-2">
       <div class="flex items-center gap-2">
         <h4 class="text-sm font-semibold text-slate-700">{{ t("routines:view.runs") }}</h4>

@@ -18,7 +18,6 @@ const failed = computed(() => d.studioImports.filter((e) => e.state === "failed"
       v-if="d.studioImports.length"
       class="shrink-0 flex items-start gap-3 px-4 py-2 border-b border-slate-200 bg-slate-50 text-[12.5px]"
       aria-live="polite"
-      data-studio-imports
     >
       <div class="flex-1 min-w-0 flex flex-col gap-0.5">
         <p v-if="sending" class="flex items-center gap-2 text-slate-700" data-studio-import-sending>

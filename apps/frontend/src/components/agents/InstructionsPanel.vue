@@ -20,7 +20,7 @@ const BUTTON =
             : t('agents:instructions.hint_personal')
         "
         >{{ t("agents:instructions.text") }}
-        <span class="font-normal text-slate-500" data-agent-nb-car>{{
+        <span class="font-normal text-slate-500">{{
           t("agents:instructions.chars", { count: (rg.agentForm.prompt ?? "").length })
         }}</span></span
       >

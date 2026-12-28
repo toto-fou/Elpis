@@ -117,7 +117,6 @@ const withBrowser = computed(() => props.browser);
         role="group"
         aria-labelledby="agent-droits-reflexion"
         aria-describedby="agent-droits-reflexion-effet"
-        data-agent-reflexion
       >
         <ChoiceButton
           v-for="c in THINKING_CHOICES"
@@ -128,7 +127,7 @@ const withBrowser = computed(() => props.browser);
           @choose="rg.chooseThinking(c.value)"
         />
       </div>
-      <p id="agent-droits-reflexion-effet" class="text-xs text-slate-600" data-agent-refl-effet>
+      <p id="agent-droits-reflexion-effet" class="text-xs text-slate-600">
         {{ thinkingEffect }}
       </p>
     </div>
@@ -141,7 +140,6 @@ const withBrowser = computed(() => props.browser);
           v-if="withBrowser && !choice.sessionWeb.allowed"
           class="inline-flex items-center gap-1 text-xs text-slate-600"
           :title="t('agents:permissions.browser.forbidden_hint')"
-          data-agent-session-interdite
         >
           <i class="ph ph-lock-simple" aria-hidden="true"></i> {{ t("agents:permissions.browser.forbidden") }}
         </span>
@@ -157,14 +155,12 @@ const withBrowser = computed(() => props.browser);
           <ChoiceButton
             :label="t('agents:permissions.browser.private')"
             :active="!choice.sessionWeb.value"
-            data-agent-session="privee"
             @choose="rg.chooseWebSession(false)"
           />
           <ChoiceButton
             :label="t('agents:permissions.browser.account')"
             :active="choice.sessionWeb.value"
             :disabled="!choice.sessionWeb.allowed"
-            data-agent-session="compte"
             @choose="rg.chooseWebSession(true)"
           />
         </div>

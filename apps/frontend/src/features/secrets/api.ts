@@ -8,7 +8,7 @@ import { legacyErrorMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import { secretMessage } from "./format";
 
-/** Owner of the secrets read: the session's account (`compte`) or the instance (console); the values reach `data-secrets-portee`. */
+/** Owner of the secrets read: the session's account (`compte`) or the instance (console). */
 export type VaultScope = "compte" | "instance";
 
 /** Outcome of a call: the value, or the refusal message and its code. */

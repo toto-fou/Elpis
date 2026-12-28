@@ -107,7 +107,6 @@ const PRIMARY =
           :class="SECONDARY"
           class="self-start"
           :disabled="!editor.zone.length"
-          data-zone-clear
           @click="editor.clearZone()"
         >
           <i class="ph ph-selection-all" aria-hidden="true"></i>{{ t("studio:editor.zone.clear") }}

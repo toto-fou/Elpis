@@ -120,7 +120,7 @@ watch(
 
 <template>
   <!-- eslint-disable vue/multiline-html-element-content-newline -->
-  <div ref="root" class="elpis-secrets" tabindex="-1" :data-secrets-portee="g.scope">
+  <div ref="root" class="elpis-secrets" tabindex="-1">
     <p :id="announceId" class="sr-only" role="status">{{ announcement }}</p>
     <p v-if="g.listError" role="alert" class="elpis-secrets__refus">{{ g.listError }}</p>
     <p v-else-if="g.loading && !g.loaded" class="elpis-secrets__vide">{{ t("common:states.loading") }}</p>

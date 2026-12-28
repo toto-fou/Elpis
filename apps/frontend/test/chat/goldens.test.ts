@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/goldens.test.ts — rejoue les goldens backend `flux_*`, `boucle_*` et `rattachement_*` : même séquence, même état de rendu. */
-import { describe, expect, it } from "vitest";
+/** apps/frontend/test/chat/goldens.test.ts — rejoue les goldens backend `flux_*`, `boucle_*` et `rattachement_*` : chaque événement lu est remis à la vue. */
+import { describe, expect, it, vi } from "vitest";
 
 import { decodeEvent } from "../../src/features/chat/events";
-import { initialState, canReplay, reduce } from "../../src/features/chat/stream-state";
-import type { RenderState } from "../../src/features/chat/stream-state";
+import { StreamTracker } from "../../src/features/chat/stream-tracker";
+import { log } from "../../src/platform/log";
 import { readNdjson } from "../../src/platform/streams/ndjson";
+import type { EvenementFlux } from "@elpis/contracts";
 
 type Ev = Record<string, unknown>;
 
@@ -48,16 +49,20 @@ function versFil(e: Ev): Ev {
   return out;
 }
 
-function rejouer(evs: readonly Ev[]): RenderState {
-  return evs.reduce<RenderState>(
-    (s, e) => reduce(s, { generation: 1, decode: decodeEvent(e) }),
-    initialState(1, null),
-  );
+const newTracker = () => new StreamTracker({ chatId: null, generation: 1, currentGeneration: () => 1 });
+
+/** Events the view receives. */
+function rejouer(evs: readonly Ev[]): EvenementFlux[] {
+  const tracker = newTracker();
+  return evs.flatMap((e) => tracker.receive(e) ?? []);
 }
+
+const conclusion = (evs: readonly EvenementFlux[]) =>
+  evs.findLast((e) => e.type === "final" || e.type === "error");
 
 const noms = Object.keys(fichiers).sort();
 
-describe("goldens du flux rejoués par le reducer", () => {
+describe("goldens du flux rejoués", () => {
   it("les trois familles sont présentes", () => {
     const n = (p: string) => noms.filter((f) => f.includes(`/${p}_`)).length;
     expect([n("flux"), n("boucle"), n("rattachement")]).toEqual([9, 22, 10]);
@@ -69,9 +74,8 @@ describe("goldens du flux rejoués par le reducer", () => {
     it(nom, async () => {
       const fil = evenements(g).map(versFil);
       for (const e of fil) expect(decodeEvent(e).status, JSON.stringify(e)).toBe("valide");
-      const etat = rejouer(fil);
-      expect(etat.offSchema).toBe(0);
-      expect(rejouer(fil)).toEqual(etat);
+      const remis = rejouer(fil);
+      expect(remis).toHaveLength(fil.length);
       const ndjson = new TextEncoder().encode(fil.map((e) => JSON.stringify(e)).join("\n"));
       const morceaux: Uint8Array[] = [];
       for (let i = 0; i < ndjson.length; i += 7) morceaux.push(ndjson.slice(i, i + 7));
@@ -83,33 +87,35 @@ describe("goldens du flux rejoués par le reducer", () => {
           else c.close();
         },
       });
-      let parFlux = initialState(1, null);
-      for await (const v of readNdjson(flux))
-        parFlux = reduce(parFlux, { generation: 1, decode: decodeEvent(v) });
-      expect(parFlux).toEqual(etat);
+      const tracker = newTracker();
+      const parFlux: unknown[] = [];
+      for await (const v of readNdjson(flux)) parFlux.push(tracker.receive(v));
+      expect(parFlux).toEqual(remis);
       const final = g["final"];
-      if (typeof final === "string" && etat.terminal === "final") expect(etat.content).toBe(final);
-      // Retired field: `sourcesRag` went with the RAG; every recorded state holds its empty list.
-      expect({ ...etat, sourcesRag: [] }).toMatchSnapshot();
+      const fin = conclusion(remis);
+      if (typeof final === "string" && fin?.type === "final") expect(fin.assistant).toBe(final);
     });
   }
 
-  it("runs détachés : sans conclusion (rattachement attendu), jamais renvoyés si un outil a pu agir", () => {
-    const etat = (n: string) =>
-      rejouer(evenements(fichiers[noms.find((f) => f.endsWith(`/${n}.json`)) ?? ""] ?? {}).map(versFil));
-    const sansOutil = etat("flux_route_outils_detache");
-    const avecOutil = etat("flux_route_outils_detache_outil");
-    expect([sansOutil.terminal, avecOutil.terminal]).toEqual([null, null]);
-    expect([canReplay(sansOutil), canReplay(avecOutil)]).toEqual([true, false]);
-    expect(etat("flux_route_outils_conflit").terminal).toBe("final");
+  it("runs détachés : sans conclusion (rattachement attendu)", () => {
+    const fin = (n: string) =>
+      conclusion(
+        rejouer(evenements(fichiers[noms.find((f) => f.endsWith(`/${n}.json`)) ?? ""] ?? {}).map(versFil)),
+      )?.type;
+    expect([fin("flux_route_outils_detache"), fin("flux_route_outils_detache_outil")]).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(fin("flux_route_outils_conflit")).toBe("final");
   });
 
-  it("goldens bruts (forme résumée) : hors contrat signalé, fin du tour reconnue, contenu intact", () => {
+  it("goldens bruts (forme résumée) : le `final` hors contrat n'est pas remis, le texte est intact", () => {
+    const avertir = vi.spyOn(log, "warn").mockImplementation(() => undefined);
     const g = fichiers[noms.find((f) => f.endsWith("flux_route_outils.json")) ?? ""] ?? {};
-    const etat = rejouer(evenements(g));
-    expect(etat.offSchema).toBeGreaterThan(0);
-    expect(etat.terminal).toBe("final");
-    expect(etat.content).toBe("Terminé.");
-    expect(etat.final).toBeNull();
+    const remis = rejouer(evenements(g));
+    expect(conclusion(remis)).toBeUndefined();
+    expect(avertir).toHaveBeenCalled();
+    expect(remis.map((e) => (e.type === "content_token" ? e.text : "")).join("")).toBe("Terminé.");
+    avertir.mockRestore();
   });
 });

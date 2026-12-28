@@ -490,7 +490,7 @@ export async function prepareTurn(
   try {
     // Chat unread: its project is unknown, so is the memory it may show.
     if (memoryOn && !chatReadFailed) {
-      memManager = buildDefaultManager(username, project ? projectScope(project.id) : "user", {
+      memManager = buildDefaultManager(username, project ? projectScope(project.key) : "user", {
         app: "chat",
         sessionId: chatId,
       });
@@ -526,7 +526,7 @@ export async function prepareTurn(
         garder: !chatReadFailed,
         annoncer: !isContinue && reveil === null,
         rank: messages.filter((m) => m["role"] === "user").length - 1,
-        project: project?.id,
+        project: project?.key,
       });
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
@@ -583,7 +583,7 @@ export async function prepareTurn(
           recallFor(base, {
             uid,
             username,
-            projectId: project.id,
+            projectId: project.key,
             chatId,
             text: retirerFichiersJoints(derniereQuestion),
             seen: [memoire.annonce, ...msgsForLlm.map((m) => msgText(m["content"]))].join("\n"),

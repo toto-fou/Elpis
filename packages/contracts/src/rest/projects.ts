@@ -2,7 +2,7 @@
 /** packages/contracts/src/rest/projects.ts — projects of an account (`/api/projects*`): a name, instructions and a sandbox folder shared by their chats. */
 import { z } from "zod";
 
-import { entier, horodatage } from "./commun";
+import { horodatage } from "./commun";
 
 export const PROJECT_NAME_MAX = 60;
 export const PROJECT_INSTRUCTIONS_MAX = 4000;
@@ -17,7 +17,7 @@ const folder = z
 const instructions = z.string().trim().max(PROJECT_INSTRUCTIONS_MAX);
 
 export const projectSchema = z.object({
-  id: entier,
+  id: z.string(),
   name: z.string(),
   instructions: z.string(),
   /** Relative to `/work`; empty: none. */
@@ -36,7 +36,7 @@ export const projectUpdateSchema = z.object({
   updated_at: horodatage,
 });
 /** `null` takes the chat out of its project. */
-export const chatProjectSchema = z.object({ project_id: entier.nullable() });
+export const chatProjectSchema = z.object({ project_id: z.string().nullable() });
 
 /** Chats archived because they no longer fit in the active ones once out of the project. */
 export const projectLeftSchema = z.object({ archived: z.number().int() });

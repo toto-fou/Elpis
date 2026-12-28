@@ -12,8 +12,11 @@ export const projects: Table = {
     { name: "folder", type: "text", null: false, default: "" },
     { name: "created_at", type: "real", null: false },
     { name: "updated_at", type: "real", null: false },
+    /** Random id the interface and the API know the project by; `id` stays inside the server. */
+    { name: "public_id", type: "text" },
   ],
   unique: [["user_id", "name"]],
+  indexes: [{ name: "idx_projects_public_id", cols: ["public_id"], unique: true }],
   fks: [{ cols: ["user_id"], table: "users", refCols: ["id"], onDelete: "CASCADE" }],
 };
 

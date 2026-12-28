@@ -11,6 +11,12 @@ export function closeOpenLayer(): boolean {
   return !!top;
 }
 
+/** Adds a view opened outside a component; the result takes it out of the stack. */
+export function addLayer(close: () => void): () => void {
+  layers.add(close);
+  return () => void layers.delete(close);
+}
+
 /** Keeps `close` in the stack while `open` is true. */
 export function useLayer(open: () => boolean, close: () => void): void {
   watch(open, (on) => void (on ? layers.add(close) : layers.delete(close)), {

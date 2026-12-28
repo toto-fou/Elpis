@@ -91,8 +91,8 @@ export function createKeyboard(s: KeyboardState) {
           !!m.chat?.templateFill.open)),
   );
 
-  /** Esc: closes the topmost element and stops; true if it was consumed. */
-  function escapeCascade(e: KeyboardEvent): boolean {
+  /** Closes the topmost window, panel or menu over the page; true if there was one. `byKey`: Escape itself, which also stops dictation and playback. */
+  function closeTopLayer(byKey: boolean): boolean {
     const c = m.chat;
     const r = m.settings;
     const a = m.admin;
@@ -119,7 +119,7 @@ export function createKeyboard(s: KeyboardState) {
       isOn(c?.showMentionDropdown) ||
       isOn(c?.showComposerPlus) ||
       !!active?.closest(".monaco-editor");
-    if (!elsewhere && c?.voiceEscape()) return true;
+    if (byKey && !elsewhere && c?.voiceEscape()) return true;
     // Capturing handler: a window's inner menus go before the window itself.
     const sk = m.skills;
     if (sk?.showSkillImportMenu.value) {
@@ -256,6 +256,7 @@ export function createKeyboard(s: KeyboardState) {
     }
     // Sub-menu open in the model menu ("⋯" actions, effort): the menu closes it itself, focus returned to its row.
     if (
+      byKey &&
       c?.showModelManager.value &&
       document.querySelector("[data-sous-menu-modele]:not([inert])") &&
       document.activeElement?.closest("[data-model-manager]")
@@ -284,13 +285,30 @@ export function createKeyboard(s: KeyboardState) {
       r.showSharedPrompts.value = false;
       return true;
     }
+    if (!byKey && ed?.editorFullscreen.value) {
+      ed.exitEditorFullscreen();
+      return true;
+    }
+    // Form over its page: unsaved changes ask first.
+    if (s.currentView.value === "routines" && m.routines?.routineIsEditing.value) {
+      void m.routines.cancelRoutineEdit();
+      return true;
+    }
+    if (s.currentView.value === "agents" && r?.agentForm.value) {
+      void r.leaveAgentForm();
+      return true;
+    }
+    return false;
+  }
+
+  /** Esc: closes the topmost element and stops; true if it was consumed. */
+  function escapeCascade(e: KeyboardEvent): boolean {
+    const ed = m.editor;
     // Fullscreen pages last: a window opened on top closes first.
+    if (closeTopLayer(true)) return true;
     const view = s.currentView.value;
     if (view === "routines") {
-      const ro = m.routines;
-      // Editor dialog open: Esc closes it (unsaved changes ask first); otherwise back to the chat.
-      if (ro?.routineIsEditing.value) void ro.cancelRoutineEdit();
-      else if (ro) ro.closeRoutinesPage();
+      if (m.routines) m.routines.closeRoutinesPage();
       else s.currentView.value = "chat";
       return true;
     }
@@ -305,9 +323,7 @@ export function createKeyboard(s: KeyboardState) {
       return true;
     }
     if (view === "agents") {
-      // In the sheet, Esc goes back to the grid; on the grid, to the chat.
-      if (r?.agentForm.value) void r.leaveAgentForm();
-      else s.currentView.value = "chat";
+      s.currentView.value = "chat";
       return true;
     }
     // Editor fullscreen last; an Esc consumed by Monaco (search, suggestions) does not leave it.
@@ -351,5 +367,5 @@ export function createKeyboard(s: KeyboardState) {
     }
   }
 
-  return { onGlobalKeydown, largeModalOpen };
+  return { onGlobalKeydown, largeModalOpen, closeTopLayer };
 }

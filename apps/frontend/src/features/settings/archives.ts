@@ -49,8 +49,10 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
     );
     if (!confirmed) return;
     const r = await http.request(`/api/saved/chats/${id}`, { method: "DELETE" });
-    if (r.type === "ok") void loadArchives();
-    else reportFailure(r, t("settings:archives.errors.delete_failed"));
+    if (r.type === "ok") {
+      ctx.leaveDeletedChats?.([id]);
+      void loadArchives();
+    } else reportFailure(r, t("settings:archives.errors.delete_failed"));
   }
 
   function toggleArchiveSelect(id: string): void {
@@ -94,6 +96,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
     );
     if (r.type === "ok") {
       showToast(t("settings:archives.delete_selected.done", { count: r.value.deleted }));
+      ctx.leaveDeletedChats?.(archiveSelected.value);
       archiveSelected.value = [];
       archiveSelectMode.value = false;
       void loadArchives();
@@ -127,6 +130,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
     const r = await http.request("/api/saved/chats/clear-all", { method: "POST" }, { schema: schemaDeleted });
     if (r.type === "ok") {
       showToast(t("settings:archives.clear_chats.done", { count: r.value.deleted ?? 0 }));
+      ctx.leaveDeletedChats?.();
       void ctx.loadChatsList?.();
     } else reportFailure(r, t("settings:archives.errors.delete_failed"));
   }

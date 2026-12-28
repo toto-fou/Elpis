@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/web/routes.ts — pages (`/`, `/admin`), static files, public configuration, welcome logo and application logo. */
+/** apps/core/src/web/routes.ts — pages (those of `app-paths.ts`, `/admin`), static files, public configuration, welcome logo and application logo. */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
@@ -8,6 +8,7 @@ import { config, configFile, configView, featureEnabled, httpsEnabled, httpsPort
 import { Base64DecodeError, urlsafeB64Decode } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
+import { APP_PATHS } from "./app-paths";
 import {
   CHEMIN_APERCU_CODE,
   PAGE_APERCU_CODE,
@@ -80,7 +81,7 @@ interface ImageStockee {
 }
 
 /** Default Elpis logo: image of the welcome screen and side panel, and assistant avatar. */
-const LOGO_ELPIS = "static/elpis-256.png";
+const LOGO_ELPIS = "/static/elpis-256.png";
 /** Types served for the application logo (the interface cropping produces PNG or WebP). */
 const TYPES_LOGO = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"]);
 
@@ -127,6 +128,9 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
     !(typeof accueil["image_b64"] === "string" && accueil["image_b64"] !== "")
   )
     accueil["image_b64"] = defautAccueil.image_b64;
+  // A path stored without its leading slash would be read from the address of the page.
+  const stored = accueil["image_b64"];
+  if (typeof stored === "string" && stored.startsWith("static/")) accueil["image_b64"] = `/${stored}`;
   const logo = logoAccueil();
   if (logo) accueil = { ...accueil, image_b64: `/api/welcome-image?v=${logo.empreinte}` };
   const [stt, tts] = drapeauxVoix();
@@ -287,13 +291,15 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
       });
     }
   } else {
-    routes.push({
-      methode: "GET",
-      chemin: "/",
-      processus: ["main"],
-      acces: "public",
-      traiter: page("index.html", SANS_CACHE),
-    });
+    for (const chemin of APP_PATHS) {
+      routes.push({
+        methode: "GET",
+        chemin,
+        processus: ["main"],
+        acces: "public",
+        traiter: page("index.html", SANS_CACHE),
+      });
+    }
     for (const chemin of ["/admin", "/admin/"]) {
       routes.push({ methode: "GET", chemin, processus: ["main"], acces: "public", traiter: adminRedirige });
     }

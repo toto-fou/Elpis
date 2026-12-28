@@ -11,6 +11,7 @@ import { useProjects } from "../../../features/projects/projects";
 import { followSlidePanels } from "../../../features/common/glide";
 import { t } from "../../../platform/i18n";
 import { chatTitle } from "../../../utils/chat-title";
+import { useLayer } from "../../../utils/layers";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 import ChatMenu from "./ChatMenu.vue";
 
@@ -31,6 +32,11 @@ function close(returnFocus: boolean): void {
   ent.showChatMenu = false;
   if (returnFocus) void nextTick(() => btn.value?.focus());
 }
+
+useLayer(
+  () => ent.showChatMenu,
+  () => close(true),
+);
 
 async function act(action: ChatAction): Promise<void> {
   close(true);

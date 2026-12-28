@@ -19,7 +19,7 @@ interface ProjectsRefs {
   currentView: Ref<string>;
   currentChatId: Ref<string | null>;
   /** Project of the displayed chat, or the one the next chat starts in. */
-  chatProject: Ref<number | null>;
+  chatProject: Ref<string | null>;
 }
 
 interface ProjectsContext {
@@ -45,21 +45,21 @@ interface ProjectsContext {
 
 type ProjectDraft = Partial<Pick<Project, "name" | "instructions">>;
 
-/** Where a chat goes: a project id, out of any project, or a project to create. */
-export type MoveTarget = number | "none" | "new";
+/** Where a chat goes: id of a project, `none` (out of any) or `new` (a project to create). */
+export type MoveTarget = string;
 
 export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   const { currentView, currentChatId, chatProject } = refs;
   const { http } = ctx;
   const projects = ref<Project[]>([]);
   /** Project whose dialog is open; `null`: the list. */
-  const openProject = ref<number | null>(null);
+  const openProject = ref<string | null>(null);
   /** Name and instructions typed and not saved yet, by project: they survive a chat opened from the dialog. */
-  const projectDrafts = ref<Record<number, ProjectDraft>>({});
+  const projectDrafts = ref<Record<string, ProjectDraft>>({});
 
   /** Memory of each project opened: an edit in progress survives leaving the page. */
-  const memories = new Map<number, MemoryView>();
-  function projectMemory(projectId: number): MemoryView {
+  const memories = new Map<string, MemoryView>();
+  function projectMemory(projectId: string): MemoryView {
     let view = memories.get(projectId);
     if (!view) {
       view = reactive(createMemory(ctx, { kinds: ["memory"], projectId, openChat: ctx.openChat }, http));
@@ -71,22 +71,22 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   const chats = (): SavedChat[] => ctx.chats?.value ?? [];
   /** Most recent first, as the chat list. */
   const chatsByProject = computed(() => {
-    const out = new Map<number, SavedChat[]>();
+    const out = new Map<string, SavedChat[]>();
     for (const c of chats()) {
-      if (typeof c.project_id !== "number") continue;
+      if (typeof c.project_id !== "string") continue;
       const list = out.get(c.project_id);
       if (list) list.push(c);
       else out.set(c.project_id, [c]);
     }
     return out;
   });
-  const projectChats = (id: number): readonly SavedChat[] => chatsByProject.value.get(id) ?? [];
+  const projectChats = (id: string): readonly SavedChat[] => chatsByProject.value.get(id) ?? [];
   const names = computed(() => new Map(projects.value.map((p) => [p.id, p.name])));
-  const projectName = (id: unknown): string => names.value.get(id as number) ?? "";
-  const projectOf = (chatId: string): number | null => {
+  const projectName = (id: unknown): string => names.value.get(id as string) ?? "";
+  const projectOf = (chatId: string): string | null => {
     if (chatId === currentChatId.value) return chatProject.value;
     const id = chats().find((c) => c.id === chatId)?.project_id;
-    return typeof id === "number" ? id : null;
+    return typeof id === "string" ? id : null;
   };
 
   function report(r: ApiResult<unknown>, text?: string): void {
@@ -114,7 +114,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   }
 
   /** Opens the list, or the page of a project; the list is read again (another tab may have changed it). */
-  function openProjectsPage(id: number | null = null): void {
+  function openProjectsPage(id: string | null = null): void {
     openProject.value = id;
     currentView.value = "projects";
     void loadProjects();
@@ -258,7 +258,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     ctx.showToast(t("projects:archived", { count }), "info", { duration: 8000 });
   }
 
-  async function assign(chatId: string, id: number | null): Promise<number | null> {
+  async function assign(chatId: string, id: string | null): Promise<number | null> {
     const r = await http.request(
       `/api/saved/chats/${encodeURIComponent(chatId)}/project`,
       { method: "PUT" },
@@ -302,7 +302,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   }
 
   /** New chat asked from a project: the only one that starts in a project by itself. */
-  function startProjectChat(id: number): void {
+  function startProjectChat(id: string): void {
     ctx.startNewChat();
     chatProject.value = id;
   }

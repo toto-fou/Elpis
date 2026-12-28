@@ -5,7 +5,7 @@
 
 A project belongs to one account: a name (60 characters, unique for the account),
 instructions (4,000 characters) and a sandbox folder (optional). A chat is in one project or none
-(`chats.project_id`). Code: `apps/core/src/projects/`, `apps/frontend/src/features/projects/`.
+(`chats.project_id`). The interface and the API know a project by a random id (`projects.public_id`); its number stays inside the server, as the key of its chats and of its memory. Code: `apps/core/src/projects/`, `apps/frontend/src/features/projects/`.
 
 | Route                                         | Role                                                                                                                                               |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |

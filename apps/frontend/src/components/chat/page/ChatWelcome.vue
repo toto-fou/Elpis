@@ -5,13 +5,13 @@ import { useTemplateRef } from "vue";
 
 import { CHAT_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { publishElement } from "../../../features/chat/page/element";
+import { ELPIS_LOGO } from "../../../features/common/logo";
 import { welcomeQuestion } from "../../../features/chat/page/welcome-phrases";
 import { t } from "../../../platform/i18n";
 
 const emit = defineEmits<{ host: [el: HTMLDivElement | null] }>();
 const conv = useDomain(CHAT_DOMAIN_KEY);
 const question = welcomeQuestion();
-const LOGO = "static/elpis-256.png";
 publishElement(useTemplateRef<HTMLDivElement>("host"), (el) => emit("host", el));
 </script>
 
@@ -48,7 +48,7 @@ publishElement(useTemplateRef<HTMLDivElement>("host"), (el) => emit("host", el))
     </div>
     <div v-else class="mb-4">
       <img
-        :src="LOGO"
+        :src="ELPIS_LOGO"
         alt=""
         draggable="false"
         width="112"

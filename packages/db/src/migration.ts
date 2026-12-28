@@ -11,6 +11,7 @@ export const MIGRATIONS_TS: readonly string[] = [
   "0031_remove_remote_code",
   "0032_connexion_entreprise",
   "0033_untitled_chats",
+  "0034_project_public_ids",
 ];
 
 /** Notes d'une migration pour le journal du démarrage (jamais de secret). */

@@ -6,6 +6,7 @@ import { computed } from "vue";
 import { rowPress } from "../../../features/chat/history/opening";
 import { BAR_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { useProjects } from "../../../features/projects/projects";
+import { HOME, addressPath } from "../../../platform/address";
 import { t } from "../../../platform/i18n";
 
 const props = defineProps<{ id: string; title: string; projectId?: unknown; renamed?: boolean }>();
@@ -18,6 +19,14 @@ const current = computed(
 const checked = computed(() => (b.chatSelectMode ? b.chatSelected.includes(props.id) : undefined));
 const running = computed(() => b.activeRunIds.includes(props.id));
 const menuOpen = computed(() => b.contextMenu.isOpen && b.contextMenu.item?.id === props.id);
+
+/** A plain click opens the chat here; with a modifier key, the browser opens its link in a tab or a window. */
+function open(e: MouseEvent): void {
+  if (b.chatSelectMode) return b.toggleChatSelect(props.id);
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  void b.loadChat(props.id);
+}
 
 /** Every feather swings on the same beat. */
 function inStep(e: AnimationEvent): void {
@@ -33,15 +42,18 @@ function inStep(e: AnimationEvent): void {
     class="elpis-rail-chat"
     @contextmenu.prevent="b.openContextMenu($event, 'chat', { id, title })"
   >
-    <button
-      type="button"
+    <component
+      :is="b.chatSelectMode ? 'button' : 'a'"
+      :type="b.chatSelectMode ? 'button' : undefined"
+      :href="b.chatSelectMode ? undefined : addressPath({ ...HOME, chat: id })"
+      draggable="false"
       data-chat-open
       class="elpis-rail-row"
       :title="title"
       :aria-current="current ? 'page' : undefined"
       :aria-pressed="checked"
       @pointerdown="rowPress($event, id, b)"
-      @click="b.chatSelectMode ? b.toggleChatSelect(id) : b.loadChat(id)"
+      @click="open"
       @keydown.f2.prevent="b.renameChat(id, title)"
     >
       <i v-if="b.chatSelectMode" class="ph ph-check elpis-rail-check" aria-hidden="true"></i>
@@ -63,6 +75,6 @@ function inStep(e: AnimationEvent): void {
         :title="t('chat:page.history_row.generating')"
         @animationstart="inStep"
       ></i>
-    </button>
+    </component>
   </div>
 </template>

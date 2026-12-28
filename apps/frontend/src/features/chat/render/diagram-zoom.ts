@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/render/diagram-zoom.ts — full-screen view of a diagram: fitted on open, zoom (+/−, wheel, keyboard) and mouse panning. */
 import { t } from "../../../platform/i18n.ts";
+import { addLayer } from "../../../utils/layers.ts";
 
 interface Overlay extends HTMLDivElement {
   _elpisClose?: () => void;
@@ -118,8 +119,7 @@ export function openDiagramZoom(svgMarkup: string, clean: (svg: string) => strin
         e.preventDefault();
         next.focus();
       }
-    } else if (e.key === "Escape") close();
-    else if (e.key === "+" || e.key === "=") {
+    } else if (e.key === "+" || e.key === "=") {
       scale = Math.min(scale * 1.25, 8);
       apply();
     } else if (e.key === "-") {
@@ -128,6 +128,7 @@ export function openDiagramZoom(svgMarkup: string, clean: (svg: string) => strin
     }
   };
   function close(): void {
+    leaveStack();
     document.removeEventListener("keydown", onKey);
     window.removeEventListener("mousemove", onDragMove);
     window.removeEventListener("mouseup", onDragUp);
@@ -135,6 +136,7 @@ export function openDiagramZoom(svgMarkup: string, clean: (svg: string) => strin
     if (precedent?.isConnected) precedent.focus();
   }
   overlay._elpisClose = close;
+  const leaveStack = addLayer(close);
   document.addEventListener("keydown", onKey);
   bar.addEventListener("click", (e) => {
     const act = (e.target as Element | null)?.getAttribute("data-act");

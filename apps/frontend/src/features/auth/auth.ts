@@ -10,7 +10,7 @@ import { setLanguageConfig, t } from "../../platform/i18n";
 import { PRODUCT_VERSION } from "../../platform/version";
 import { failureMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
-import { logoUrl } from "../common/logo";
+import { ELPIS_LOGO, logoUrl } from "../common/logo";
 import type { SessionAccount, SessionManager } from "./session";
 import { httpsUrl, browserEnv, setupSso } from "./sso";
 import type { SsoEnv } from "./sso";
@@ -119,7 +119,7 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     icon: "ph-sparkle text-blue-500",
     width: 112,
     height: 112,
-    image_b64: "static/elpis-256.png",
+    image_b64: ELPIS_LOGO,
   });
   const loginConfig = ref<Record<string, unknown>>({
     title: "",
@@ -158,7 +158,7 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
         icon: String(orDefault(w.icon, "ph-sparkle")).split(" ")[0],
         width: orDefault(w.width, 96),
         height: orDefault(w.height, 96),
-        image_b64: orDefault(w.image_b64, "static/elpis-256.png"),
+        image_b64: orDefault(w.image_b64, ELPIS_LOGO),
         scene: orDefault(w.scene, null),
       };
     }

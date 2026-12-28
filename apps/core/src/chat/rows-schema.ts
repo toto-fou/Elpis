@@ -28,7 +28,8 @@ const summaryColumns = z.object({
   title: text,
   updated_at: instant,
   archived: archivedFlag,
-  project_id: z.number({ error: "expected an integer" }).nullable(),
+  /** Random id of the project. */
+  project_id: text.nullable(),
 });
 const chatColumns = summaryColumns.extend({ messages_json: text, meta_json: text });
 

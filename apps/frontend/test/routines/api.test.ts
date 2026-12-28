@@ -39,23 +39,17 @@ describe("api routines", () => {
     });
     const r = await a.runs(3, 50);
     expect(urls).toEqual(["/api/routines/3/runs?limit=50"]);
-    expect(r).toEqual({ ok: true, items: [RUN] });
+    expect(r).toMatchObject({ type: "ok", value: { items: [RUN] } });
   });
 
   it("refuse une réponse hors contrat", async () => {
     const a = api(() => Promise.resolve(json({ items: [{ id: "x" }] })));
-    expect(await a.list()).toEqual({ ok: false, failure: "refused" });
+    expect((await a.list()).type).toBe("invalid");
   });
 
   it("distingue l'erreur réseau et le refus HTTP", async () => {
-    expect(await api(() => Promise.reject(new Error("coupé"))).list()).toEqual({
-      ok: false,
-      failure: "network",
-    });
-    expect(await api(() => Promise.resolve(json({ detail: "non" }, 500))).list()).toEqual({
-      ok: false,
-      failure: "refused",
-    });
+    expect((await api(() => Promise.reject(new Error("coupé"))).list()).type).toBe("network");
+    expect((await api(() => Promise.resolve(json({ detail: "non" }, 500))).list()).type).toBe("server");
   });
 });
 
@@ -67,7 +61,7 @@ describe("api routines : écritures", () => {
       return Promise.resolve(json({ id: 9, ok: true }));
     });
     const r = await a.save(null, { name: "x" });
-    expect(r).toEqual({ ok: true, value: { id: 9 } });
+    expect(r).toMatchObject({ type: "ok", value: { id: 9 } });
     expect(appels[0]?.[0]).toBe("/api/routines");
     expect(appels[0]?.[1]?.method).toBe("POST");
     expect(appels[0]?.[1]?.body).toBe('{"name":"x"}');
@@ -75,12 +69,12 @@ describe("api routines : écritures", () => {
 
   it("modifie (PUT) et rend le détail du serveur en cas de refus", async () => {
     const a = api(() => Promise.resolve(json({ detail: "nom pris" }, 409)));
-    expect(await a.save(4, { name: "x" })).toEqual({ ok: false, failure: "refused", detail: "nom pris" });
+    expect(await a.save(4, { name: "x" })).toMatchObject({ type: "conflict", error: { detail: "nom pris" } });
   });
 
   it("classe l'erreur réseau", async () => {
     const a = api(() => Promise.reject(new Error("coupé")));
-    expect(await a.remove(1)).toEqual({ ok: false, failure: "network", detail: null });
+    expect((await a.remove(1)).type).toBe("network");
   });
 
   it("valide lancement, arrêt et webhook", async () => {
@@ -93,16 +87,22 @@ describe("api routines : écritures", () => {
       if (u.endsWith("disable")) return Promise.resolve(json({ ok: true, webhook_enabled: false }));
       return Promise.resolve(json({ ok: true, webhook_filter: { events: [], branch: "", repo: "" } }));
     });
-    expect(await a.runNow(1)).toEqual({ ok: true, value: { ok: false, skipped: true, reason: "plein" } });
-    expect((await a.stopRun(1, 7)).ok).toBe(true);
-    expect(await a.rotateWebhook(1)).toEqual({ ok: true, value: { ok: true, secret: "s", path: "/p" } });
-    expect((await a.disableWebhook(1)).ok).toBe(true);
-    expect((await a.setWebhookFilter(1, { events: [], branch: "", repo: "" })).ok).toBe(true);
+    expect(await a.runNow(1)).toMatchObject({
+      type: "ok",
+      value: { ok: false, skipped: true, reason: "plein" },
+    });
+    expect((await a.stopRun(1, 7)).type).toBe("ok");
+    expect(await a.rotateWebhook(1)).toMatchObject({
+      type: "ok",
+      value: { ok: true, secret: "s", path: "/p" },
+    });
+    expect((await a.disableWebhook(1)).type).toBe("ok");
+    expect((await a.setWebhookFilter(1, { events: [], branch: "", repo: "" })).type).toBe("ok");
     expect(urls).toContain("/api/routines/1/runs/7/stop");
   });
 
   it("refuse une activation hors contrat", async () => {
     const a = api(() => Promise.resolve(json({ ok: true })));
-    expect((await a.setEnabled(1, true)).ok).toBe(false);
+    expect((await a.setEnabled(1, true)).type).toBe("invalid");
   });
 });

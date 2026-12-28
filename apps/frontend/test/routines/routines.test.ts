@@ -79,6 +79,14 @@ function mount(
 
 const SKILLS = { skills: [], count: 0 };
 
+type Surface = ReturnType<typeof createRoutines>;
+
+function first(s: Surface) {
+  const r = s.routines.value[0];
+  if (!r) throw new Error("routine missing");
+  return r;
+}
+
 afterEach(() => vi.useRealTimers());
 
 describe("routines state", () => {
@@ -444,4 +452,43 @@ describe("routines state", () => {
     expect(toasts[0]).toContain("Webhook activé");
     s._release();
   });
+});
+
+const REFUSED = "Refusé par le serveur";
+
+describe("routines: text shown when a call fails", () => {
+  const actions: Array<[string, (s: Surface) => Promise<void>, string]> = [
+    ["save", (s) => s.saveRoutine(), REFUSED],
+    ["delete", (s) => ((s.deleteArmed.value = true), s.deleteRoutine()), t("routines:toast.delete_failed")],
+    ["switch", (s) => s.toggleRoutineEnabled(first(s)), t("routines:toast.action_failed")],
+    ["run now", (s) => s.runRoutineNow(first(s)), REFUSED],
+    ["webhook on", (s) => s.rotateWebhook(), t("routines:toast.webhook_on_failed")],
+    ["webhook off", (s) => s.disableWebhook(), t("routines:toast.webhook_off_failed")],
+    ["webhook filter", (s) => s.saveWebhookFilter(), REFUSED],
+    [
+      "stop",
+      (s) => s.stopRoutineRun({ id: 7, routine_id: 3, status: "running" } as never),
+      t("routines:toast.stop_failed"),
+    ],
+  ];
+  const answers: Array<[string, () => Promise<Response>, (refused: string) => string]> = [
+    ["network drop", () => Promise.reject(new Error("down")), () => t("common:errors.network")],
+    ["refusal with a detail", () => Promise.resolve(json({ detail: REFUSED }, 409)), (refused) => refused],
+  ];
+
+  it.each(actions.flatMap((a) => answers.map((b) => [a[0], b[0], a[1], b[1], b[2](a[2])] as const)))(
+    "%s, %s",
+    async (_action, _answer, act, answer, expected) => {
+      const { s, toasts } = mount((u, i) => {
+        if (i?.method && i.method !== "GET") return answer();
+        return u === "/api/routines" ? list([ROUTINE]) : json({ items: [] });
+      });
+      await s.loadRoutines();
+      await s.openRoutine(first(s));
+      await act(s);
+      expect(toasts).toEqual([expected]);
+      expect(s.routinesBusy.value || s.webhookBusy.value).toBe(false);
+      s._release();
+    },
+  );
 });

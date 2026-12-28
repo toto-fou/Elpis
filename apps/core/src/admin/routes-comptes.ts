@@ -29,7 +29,7 @@ import {
 } from "@elpis/auth";
 import { chargerConfigBac, sandboxUsageBytes } from "@elpis/sandbox/shared";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
-import { fixedText, HttpError, warnThrottled } from "@elpis/common";
+import { fixedText, HttpError, inParallel, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import {
@@ -339,15 +339,18 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
         await base.valeurs<[number]>("SELECT id FROM users WHERE pass_hash=?", [MARQUEUR_SANS_MOT_DE_PASSE])
       ).map(([id]) => Number(id)),
     );
-    for (const u of comptes) {
+    const sizes = await inParallel(comptes, 4, (u) => {
+      const id = u["id"] as number;
+      return sandboxUsageBytes(id, sandboxWorkDir(u["username"] as string, id));
+    });
+    for (const [i, u] of comptes.entries()) {
       const s = u["settings"] as StoredSettings;
       delete u["settings"];
       u["sandbox_quota_mb"] = s.sandbox_quota_mb ?? quotaGlobal;
       u["network_profile_id"] = profilReseauDesReglages(s);
       u["forced_network_profile_id"] = s.forced_network_profile_id;
       const id = u["id"] as number;
-      const octets = await sandboxUsageBytes(id, sandboxWorkDir(u["username"] as string, id));
-      u["sandbox_used_mb"] = Number(fixedText(octets / MO, 2));
+      u["sandbox_used_mb"] = Number(fixedText((sizes[i] ?? 0) / MO, 2));
       const identite = identites.get(id);
       u["identity"] = identite
         ? {

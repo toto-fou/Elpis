@@ -57,8 +57,8 @@ export function reglerExecutionsPourTests(o: {
   if (o.dormir !== undefined && o.dormir !== null) dormir = o.dormir;
 }
 
-function newRunId(kind: string, suffix = ""): string {
-  return `${kind}-${suffix || randomBytes(8).toString("hex")}`;
+function newRunId(kind: string): string {
+  return `${kind}-${randomBytes(8).toString("hex")}`;
 }
 
 /** A count to add: whole and never negative; a value that is not finite adds nothing. */

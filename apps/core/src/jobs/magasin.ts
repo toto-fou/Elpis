@@ -13,17 +13,14 @@ export interface Job {
   readonly id: string;
   readonly userId: number;
   readonly chatId: string;
-  readonly callId: string;
   readonly label: string;
   readonly command: string;
-  readonly cwd: string;
   readonly state: EtatJob;
   readonly wakeOn: string[];
   readonly resumeNote: string;
   readonly wake: boolean;
   readonly depth: number;
   readonly turn: Dict;
-  readonly host: string;
   readonly pid: number | null;
   readonly exitCode: number | null;
   readonly signal: string | null;
@@ -47,8 +44,6 @@ type GenreJob = "shell" | "agent";
 export interface EvenementEnAttente {
   readonly id: number;
   readonly jobId: string;
-  readonly chatId: string;
-  readonly seq: number;
   readonly kind: string;
   readonly charge: ChargeEvenement;
   readonly label: string;
@@ -56,7 +51,6 @@ export interface EvenementEnAttente {
   readonly wake: boolean;
   readonly depth: number;
   readonly turn: Dict;
-  readonly createdAt: number;
 }
 
 export interface DemandeJob {
@@ -81,10 +75,10 @@ export type Enregistrement =
 const ACTIFS_SQL = `(${ETATS_ACTIFS.map((e) => `'${e}'`).join(", ")})`;
 const TERMINAUX_SQL = `(${ETATS_TERMINAUX.map((e) => `'${e}'`).join(", ")})`;
 
-function dictJson(v: unknown, defaut: Dict = {}): Dict {
-  if (typeof v !== "string") return defaut;
+function dictJson(v: unknown): Dict {
+  if (typeof v !== "string") return {};
   const d = bestEffort("[jobs] parse stored dict", () => JSON.parse(v) as unknown);
-  return estDict(d) ? d : defaut;
+  return estDict(d) ? d : {};
 }
 
 function listeJson(v: unknown): string[] {
@@ -100,17 +94,14 @@ function jobDeLigne(r: Dict): Job {
     id: String(r["id"]),
     userId: Number(r["user_id"]),
     chatId: String(r["chat_id"]),
-    callId: String(r["call_id"] ?? ""),
     label: String(r["label"] ?? ""),
     command: String(r["command"] ?? ""),
-    cwd: String(r["cwd"] ?? ""),
     state: String(r["state"]) as EtatJob,
     wakeOn: listeJson(r["wake_on_json"]),
     resumeNote: String(r["resume_note"] ?? ""),
     wake: Number(r["wake"]) !== 0,
     depth: Number(r["depth"] ?? 0),
     turn: dictJson(r["turn_json"]),
-    host: String(r["host"] ?? ""),
     pid: num(r["pid"]),
     exitCode: num(r["exit_code"]),
     signal: r["exit_signal"] === null || r["exit_signal"] === undefined ? null : String(r["exit_signal"]),
@@ -376,8 +367,6 @@ export async function echouerLancementsPerdus(base: Base, avant: number, mainten
 interface Insertion {
   readonly job: Job;
   readonly change: boolean;
-  readonly charge: ChargeEvenement;
-  readonly kind: string;
   readonly livre: boolean;
 }
 
@@ -425,7 +414,7 @@ export async function insererEvenement(
     ],
   );
   const neuf = jobDeLigne((await tx.get("SELECT * FROM shell_jobs WHERE id=?", [job.id]))!);
-  return { job: neuf, change: neuf.state !== job.state, charge, kind, livre: livreA !== null };
+  return { job: neuf, change: neuf.state !== job.state, livre: livreA !== null };
 }
 
 export async function nombreEvenements(x: Executeur, jobId: string): Promise<number> {
@@ -439,7 +428,7 @@ export async function evenementExiste(x: Executeur, jobId: string, seq: number):
 }
 
 const SELECT_ATTENTE =
-  "SELECT e.id, e.job_id, e.chat_id, e.seq, e.kind, e.payload_json, e.created_at, j.label, j.resume_note, j.wake, j.depth, j.turn_json " +
+  "SELECT e.id, e.job_id, e.kind, e.payload_json, j.label, j.resume_note, j.wake, j.depth, j.turn_json " +
   "FROM shell_job_events e JOIN shell_jobs j ON j.id = e.job_id ";
 
 function evenementDeLigne(r: Dict): EvenementEnAttente | null {
@@ -448,8 +437,6 @@ function evenementDeLigne(r: Dict): EvenementEnAttente | null {
   return {
     id: Number(r["id"]),
     jobId: String(r["job_id"]),
-    chatId: String(r["chat_id"]),
-    seq: Number(r["seq"]),
     kind: String(r["kind"]),
     charge: { ...charge, trigger: String(r["kind"]) as ChargeEvenement["trigger"] },
     label: String(r["label"] ?? ""),
@@ -457,7 +444,6 @@ function evenementDeLigne(r: Dict): EvenementEnAttente | null {
     wake: Number(r["wake"]) !== 0,
     depth: Number(r["depth"] ?? 0),
     turn: dictJson(r["turn_json"]),
-    createdAt: Number(r["created_at"]),
   };
 }
 

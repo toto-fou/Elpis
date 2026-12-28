@@ -75,7 +75,7 @@ export function delaiStt(timeoutSec: number, dureeMs: number): number {
   return Math.trunc(Math.max(Math.trunc(timeoutSec), Math.min(proportionnel, STT_DELAI_PLAFOND_SEC)));
 }
 
-/** `_url` : base ou route complète, `/v1` jamais doublé ; adresse vide = fonction désactivée. */
+/** Base or full route, `/v1` never doubled; an empty address turns the feature off. */
 export function urlMoteur(base: string | null | undefined, suffixe: string): string {
   const b = trimEndChars(base ?? "", "/");
   if (!b) throw new VoiceDesactive("No address configured for the voice engine.");
@@ -125,7 +125,7 @@ function jsonReponse(r: ReponseHttp): unknown {
   return parseStoredJson(STRICT_UTF8.decode(r.content));
 }
 
-/** `_detail_http` : message d'erreur lisible (`error.message`, `error`, `detail`, sinon le texte), 200 caractères au plus. */
+/** Readable error message (`error.message`, `error`, `detail`, else the text), 200 characters at most. */
 export function detailHttp(r: ReponseHttp): string {
   let lu: string | null = null;
   try {
@@ -136,7 +136,7 @@ export function detailHttp(r: ReponseHttp): string {
   return safeSlice(lu ?? texteHttpx(r).trim(), 0, 200);
 }
 
-/** `_message_http` : ce que veut dire un code du moteur, et le geste qui le corrige. */
+/** What a status of the engine means, and what fixes it. */
 export function messageHttp(code: number): string {
   if (code === 401 || code === 403) return "Token refused by the voice engine: check the token.";
   if (code === 404 || code === 405)
@@ -229,7 +229,7 @@ function enVoice(e: unknown, url: string): unknown {
   return e;
 }
 
-/** `_poste` : POST traduit ; tout autre statut que 200 = `VoiceRefus` portant le code du moteur. */
+/** Translated POST; any status but 200 is a `VoiceRefus` carrying the engine's status. */
 async function poste(url: string, o: OptionsEnvoi): Promise<ReponseHttp> {
   let r: ReponseHttp;
   try {
@@ -242,7 +242,7 @@ async function poste(url: string, o: OptionsEnvoi): Promise<ReponseHttp> {
   return r;
 }
 
-/** `_lit` : GET court (5 s, connexion 3 s), mêmes traductions de panne. */
+/** Short GET (5 s, 3 s to connect), failures translated the same way. */
 async function lit(url: string, cfg: SectionVoix): Promise<ReponseHttp> {
   let r: ReponseHttp;
   try {
@@ -416,14 +416,10 @@ async function transcribeLlama(
 }
 
 /** Texte → `(octets audio, type MIME)` ; la voix vient de la section, jamais du navigateur. */
-export async function synthesize(
-  texteADire: string,
-  cfg: TtsConfig,
-  voix = "",
-): Promise<[Uint8Array, string]> {
+export async function synthesize(texteADire: string, cfg: TtsConfig): Promise<[Uint8Array, string]> {
   const timeout = cfg.timeout_sec;
   const tete = entetes(cfg.token);
-  const nomVoix = (voix || cfg.voice).trim();
+  const nomVoix = cfg.voice.trim();
   const vitesse = cfg.speed;
   let reponse: ReponseHttp;
   if (cfg.format === "piper-http") reponse = await synthesePiper(texteADire, cfg, nomVoix, timeout, tete);
@@ -526,7 +522,7 @@ export async function voixDisponibles(cfg: TtsConfig): Promise<string[]> {
   return liste.models.map((m) => m.id);
 }
 
-/** `_racine` : la base sans une route d'appel collée par l'administrateur. */
+/** The base without the call route an administrator pasted. */
 export function racineMoteur(base: string | null | undefined): string {
   const b = trimEndChars(base ?? "", "/");
   if (!b) throw new VoiceDesactive("No address given.");
@@ -545,7 +541,7 @@ function jsonAttendu(r: ReponseHttp): unknown {
   }
 }
 
-/** `_courant` : l'élément annoncé chargé, sinon celui configuré s'il existe, sinon l'unique élément. */
+/** The item announced as loaded, else the configured one if it exists, else the only item. */
 export function courant(
   ids: readonly string[],
   configure: string,

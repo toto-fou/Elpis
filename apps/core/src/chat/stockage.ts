@@ -293,17 +293,6 @@ function fusionnerClesElaguees(meta: Dict, cles: readonly unknown[], cap: number
   meta["ctx_pruned_keys"] = merged;
 }
 
-export async function addChatPrunedKeys(
-  base: Base,
-  uid: number,
-  chatId: string,
-  cles: readonly unknown[],
-  cap = 500,
-): Promise<boolean> {
-  if (cles.length === 0) return true;
-  return mergeMetaJson(base, uid, chatId, (meta) => fusionnerClesElaguees(meta, cles, cap));
-}
-
 /** `clean_ctx_usage`: `{used, total, pct, model, ts}` of a context usage report (real occupancy, only `pct` bounded), `null` when it cannot be used; an absent, zero or non-finite instant becomes now. */
 export function cleanCtxUsage(brut: unknown): Dict | null {
   if (!estDict(brut)) return null;

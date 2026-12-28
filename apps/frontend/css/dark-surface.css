@@ -37,9 +37,6 @@ body.elpis-dark-surface .hover\:border-slate-300:hover  { border-color: rgba(255
 /* Divide: slate-100 and 200 are in bridge.css; here, the /70 variant. */
 body.elpis-dark-surface .divide-slate-200\/70 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(255, 255, 255, 0.07); }
 
-/* Text: slate-300 to 900 are in bridge.css; black follows the skin in dark only. */
-body.elpis-dark-surface .text-black            { color: var(--text-800); }
-
 /* Hover text */
 body.elpis-dark-surface .hover\:text-slate-600:hover  { color: var(--text-700); }
 body.elpis-dark-surface .hover\:text-slate-700:hover  { color: var(--text-800); }

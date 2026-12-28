@@ -99,7 +99,6 @@ body.elpis-skin-elpis {
 
     /* ── Success: soft OLIVE, no saturated colour. */
     --ok:             #6f7040;
-    --ok-strong:      #5a5b33;
     --ok-soft:        #7c7a45;
     --ok-400:         #9fa065;
     --ok-text:        #5e5f35;
@@ -268,7 +267,6 @@ body.elpis-skin-elpis.elpis-palette-argile {
     --ok-border: rgba(4, 120, 87, 0.35);
     --ok-fg: #ffffff;
     --ok-soft: #10b981;
-    --ok-strong: #065f46;
     --ok-surface: rgba(16, 185, 129, 0.10);
     --ok-surface-2: rgba(16, 185, 129, 0.16);
     --ok-text: #046c4e;

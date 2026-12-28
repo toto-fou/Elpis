@@ -153,7 +153,6 @@
     /* OK / succès (emerald ; green-* fusionné dessus, dérive d'un cran
        assumée) — états ON, statuts réussis, bouton Admin */
     --ok:             #047857;               /* emerald-700 : 5,5:1 sous du blanc */
-    --ok-strong:      #065f46;               /* emerald-800 (hover) */
     --ok-soft:        #10b981;               /* emerald-500 */
     --ok-400:         #34d399;               /* emerald-400 (stable 2 modes) */
     --ok-text:        #047857;

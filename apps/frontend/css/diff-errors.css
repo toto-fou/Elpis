@@ -36,28 +36,6 @@
     overflow: hidden;
 }
 
-/* ================================================================
- *  ENCART D'ERREUR  (.elpis-error-*)  — cf. chat.html isError
- * ----------------------------------------------------------------
- *  Piloté par les tokens SÉMANTIQUES ``--danger-*`` (au lieu du rouge
- *  Tailwind cru bg-red-* et text-red-*, qui n'était ni bridgé en sombre ni
- *  décliné par skin → encart désaligné). La partie NEUTRE (fond du
- *  bouton) reprend ``--surface`` générique → elle suit
- *  automatiquement chaque skin ; seul l'ACCENT danger vient des tokens
- *  ``--danger-*`` (redéfinis en sombre et par les skins sombres).
- * ================================================================ */
-.elpis-error-card {
-    background-color: var(--danger-surface);
-    border: 1px solid var(--danger-border);
-}
-.elpis-error-title  { color: var(--danger-strong); }
-.elpis-error-btn {
-    background-color: var(--surface);
-    color: var(--danger-text);
-    border: 1px solid var(--danger-border);
-}
-.elpis-error-btn:hover { background-color: var(--danger-surface); }
-
 /* La ligne fichier : flex, alignement top (le bouton Download s'aligne
    avec la PREMIÈRE ligne nom du fichier, pas centré entre les 2 lignes
    -- ça paraît plus propre quand le dossier est long et wrappe). */

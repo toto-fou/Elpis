@@ -17,7 +17,6 @@ import type { SessionManager } from "../../auth/session";
 import type { Dict } from "./types.ts";
 
 const isObject = (v: unknown): v is Dict => !!v && typeof v === "object" && !Array.isArray(v);
-const consoleOnly = (): boolean => !!(window as { __ADMIN_ONLY_MODE__?: boolean }).__ADMIN_ONLY_MODE__;
 
 const schemaBody = z.unknown();
 
@@ -325,7 +324,7 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
   watch(
     r.user,
     (u) => {
-      if (u && !consoleOnly()) void loadMcpUserCategories().then(checkWelcomeDefaults);
+      if (u) void loadMcpUserCategories().then(checkWelcomeDefaults);
       else {
         e.localTools.value = {};
         e.mcpUserCategories.value = [];

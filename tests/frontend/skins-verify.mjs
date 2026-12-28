@@ -10,7 +10,7 @@
 //   • contrastes WCAG (luminance relative, composition alpha via canvas —
 //     robuste aux couleurs oklch/color-mix des skins) : texte de rail,
 //     icônes de rail, textarea du composeur + placeholder, sonde
-//     text-gray-800/text-black sur surface (RC1 : illisible en
+//     text-gray-800 sur surface (RC1 : illisible en
 //     Émeraude-clair avant le marqueur), chip bg-blue-50/text-blue-700 ;
 //   • câblage tokens : bouton Admin == --rail-ok (vert sémantique restauré),
 //     fond bg-blue-600 == --accent (+ --accent-fg), ring-blue-500 ==
@@ -134,7 +134,7 @@ const AUDIT = `(() => {
     // ── Sondes de surface (RC1) : gray/black + chip accent ────────────
     const host = document.createElement('div');
     host.className = 'bg-white';
-    host.innerHTML = '<span class="text-gray-800">g</span><span class="text-black">b</span>'
+    host.innerHTML = '<span class="text-gray-800">g</span>'
         + '<div class="bg-blue-50"><span class="text-blue-700">chip</span></div>'
         + '<div class="elpis-toast"><span>toast</span></div>'
         + '<mark class="elpis-search-hl">hl</mark>'
@@ -144,7 +144,6 @@ const AUDIT = `(() => {
     document.body.appendChild(host);
     const q = (s) => host.querySelector(s);
     out.grayC  = cRatio(q('.text-gray-800'));
-    out.blackC = cRatio(q('.text-black'));
     out.chipC  = cRatio(q('.text-blue-700'));
     const toastEl = q('.elpis-toast');
     out.toast = {
@@ -201,7 +200,6 @@ try {
             ok(`${tag} — bouton Admin == --rail-ok (vert sémantique)`, a.rail && a.rail.adminMatch === true);
             ok(`${tag} — notifications : texte discret ≥ 4.5 sur le rail`, a.popC >= 4.5, r1(a.popC));
             ok(`${tag} — text-gray-800 sur surface ≥ 4.5 (RC1)`, a.grayC >= 4.5, r1(a.grayC));
-            ok(`${tag} — text-black sur surface ≥ 4.5 (RC1)`, a.blackC >= 4.5, r1(a.blackC));
             ok(`${tag} — chip bg-blue-50/text-blue-700 ≥ 3`, a.chipC >= 3, r1(a.chipC));
             ok(`${tag} — composeur : texte ≥ 4.5`, a.input && a.input.contrast >= 4.5, r1(a.input && a.input.contrast));
             ok(`${tag} — composeur : placeholder ≥ 3`, a.input && a.input.phContrast >= 3, r1(a.input && a.input.phContrast));

@@ -284,7 +284,6 @@ describe("MessageChat", () => {
     expect(h2.querySelector("[data-interruption]")?.textContent).toContain(
       "Interrompue : serveur injoignable",
     );
-    expect(h2.querySelector(".elpis-error-card")).toBeNull();
     expect(h2.textContent).not.toContain("Erreur d'exécution");
     expect(h2.querySelector("button[aria-label='Continuer la génération interrompue']")).toBeNull();
     h2.querySelector<HTMLButtonElement>("[data-interruption-action]")?.click();

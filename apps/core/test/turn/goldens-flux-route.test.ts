@@ -298,7 +298,7 @@ describe("goldens flux_route_outils_* (route de chat, chemin outils)", () => {
   it("reprenable : la question est en base pendant la génération, le final passe sans conflit", async () => {
     const r = await rejouerGolden("flux_route_outils_reprenable");
     expect((r.sorties["base_pendant_generation"] as Dict[]).at(-1)).toEqual({
-      cles: ["content", "role"],
+      cles: ["content", "role", "run_ids"],
       role: "user",
       content: "q1",
     });

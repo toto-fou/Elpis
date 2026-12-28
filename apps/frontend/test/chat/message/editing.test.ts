@@ -6,20 +6,21 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { setupChatMessageEdit } from "../../../src/features/chat/message/editing";
 import type { EditableMessage } from "../../../src/features/chat/message/editing";
+import type { Draft } from "../../../src/features/chat/core/state";
 
 const shot = (u: string) => ({ blobUrl: u, w: 1, h: 1 });
 
 function monter(messages: EditableMessage[], confirmer = true) {
   const liste = ref(messages);
-  const gen: number[] = [];
+  const gen: Draft[] = [];
   const confirmations: string[] = [];
   const e = setupChatMessageEdit(
     Vue,
     { messages: liste, isStreaming: ref(false), isUserScrolling: ref(true) },
     {
       scrollToBottom() {},
-      generateResponse: async () => {
-        gen.push(1);
+      generateResponse: async (draft) => {
+        gen.push(draft);
       },
       openConfirm: async (titre) => {
         confirmations.push(titre);
@@ -53,7 +54,7 @@ describe("édition d'un message", () => {
     expect(garde[0]?.blobUrl).toBe("blob:a1");
     expect(liste.value).toHaveLength(3);
     expect(liste.value[2]?.content).toBe("q2 modifiée");
-    expect(gen).toHaveLength(1);
+    expect(gen).toEqual([{ text: "q2 modifiée", files: [], skills: [] }]);
   });
 
   it("first message: confirmation, then attachments kept and a past image request dropped", async () => {

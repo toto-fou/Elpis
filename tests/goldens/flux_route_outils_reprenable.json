@@ -19,7 +19,8 @@
     {
       "cles": [
         "content",
-        "role"
+        "role",
+        "run_ids"
       ],
       "content": "q1",
       "role": "user"
@@ -55,7 +56,8 @@
     {
       "cles": [
         "content",
-        "role"
+        "role",
+        "run_ids"
       ],
       "content": "q1",
       "role": "user"

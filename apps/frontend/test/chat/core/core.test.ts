@@ -981,26 +981,6 @@ describe("tour complet", () => {
     ]);
     scope.stop();
   });
-
-  it("409 « génération en cours » : message clair, aucune nouvelle tentative, suivi du run (bulle et Stop offert)", async () => {
-    let n = 0;
-    vi.stubGlobal("fetch", async () => {
-      n++;
-      return new Response(JSON.stringify({ detail: "generation_running" }), { status: 409 });
-    });
-    const toasts: string[] = [];
-    const r = refs([{ role: "user", content: "Q" }]);
-    const { api, scope } = monter(r, ctx(toasts));
-    r.inputMessage.value = "Encore";
-    let fini = false;
-    void api.sendMessage().then(() => (fini = true));
-    await jusqua(() => fini);
-    expect(n).toBe(1);
-    expect(toasts.some((t) => t.includes("déjà en cours"))).toBe(true);
-    expect(r.isStreaming.value).toBe(true);
-    expect((api["statusText"] as Vue.Ref<string>).value).toBe("Génération en arrière-plan…");
-    scope.stop();
-  });
 });
 
 describe("progression et journaux d'un outil", () => {

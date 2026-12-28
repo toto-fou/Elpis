@@ -3,7 +3,8 @@
     {
       "cles": [
         "content",
-        "role"
+        "role",
+        "run_ids"
       ],
       "content": "Explique les goldens",
       "role": "user"

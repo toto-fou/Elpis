@@ -8,7 +8,6 @@ import { config } from "@elpis/config";
 import {
   schemaCorpsAnnulation,
   schemaCorpsAnnulationTache,
-  schemaCorpsCompressionObsolete,
   schemaCorpsFinRaisonnement,
 } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
@@ -138,23 +137,6 @@ async function taskCancel(dep: DependancesChatControle, req: FastifyRequest): Pr
   return { status: "cancelled", active };
 }
 
-/** Obsolete: the server compresses during the stream; gives the messages back as they are. */
-function compress(req: FastifyRequest): Dict {
-  const uid = requestAccountId(req);
-  const body = parseBody(req, schemaCorpsCompressionObsolete.optional());
-  const messages = body !== undefined && Object.hasOwn(body, "messages") ? body.messages : [];
-  log.info(
-    `[/api/chat/compress DEPRECATED] call ignored — user=${uid}, ${Array.isArray(messages) ? messages.length : 0} msgs — compression is now backend-only and automatic.`,
-  );
-  return {
-    ok: true,
-    compressed: false,
-    messages,
-    deprecated: true,
-    reason: "Server-side compression now runs automatically during chat streaming.",
-  };
-}
-
 /** Whether a generation runs, and what it takes to reattach to the run (journal not finished), with the server's clock to read its timestamps. */
 function generationStatus(req: FastifyRequest): Dict {
   const uid = requestAccountId(req);
@@ -221,7 +203,6 @@ export function creerFamilleChatControle(dep: DependancesChatControle): Famille 
       route("POST", "/api/chat/reasoning-end", (req) => reasoningEnd(dep, req)),
       route("POST", "/api/chat/cancel", (req) => cancel(dep, req)),
       route("POST", "/api/chat/task-cancel", (req) => taskCancel(dep, req)),
-      route("POST", "/api/chat/compress", (req) => compress(req)),
       route("GET", "/api/chat/:chat_id/generation-status", (req) => generationStatus(req)),
       route("GET", "/api/chats/active-runs", (req) => ({
         chat_ids: listActiveChatIds(requestAccountId(req)),

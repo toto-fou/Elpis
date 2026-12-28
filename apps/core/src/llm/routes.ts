@@ -791,12 +791,6 @@ export function creerFamilleLlm(dep: DependancesLlm): Famille {
       route("GET", "/api/llm/connectors/:cid/models", (req) => modelesDuConnecteur(dep, req)),
       route("GET", "/api/llm/models", (req, rep) => listerModeles(dep, req, rep)),
       route("GET", "/api/llm/models/*", (req, rep) => routeModele(dep, req, rep)),
-      route("GET", "/api/llm/health", async (req, rep) => {
-        requestAccountId(req);
-        const sante = await getLlmHealth();
-        void rep.headers(SANS_CACHE);
-        return sante;
-      }),
       route("POST", "/api/llm/models/load", (req) => chargerModele(dep, req)),
       route("GET", "/api/llm/models/load-progress", (req, rep) => progressionChargement(dep, req, rep)),
       route("POST", "/api/llm/models/unload", (req) => dechargerModele(dep, req)),

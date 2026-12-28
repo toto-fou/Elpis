@@ -9,7 +9,6 @@ import {
   createUser,
   dependancesSession,
   estLocalDirect,
-  exigerUtilisateur,
   getAllUsers,
   getUser,
   getUserGroups,
@@ -344,22 +343,6 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
             // Field present only for an account without a local password: the reply of a local account does not change.
             ...(aMotDePasseLocal(row) ? {} : { password_managed: true }),
           };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/auth/check",
-        processus: ["main"],
-        acces: "public",
-        traiter: async (req, rep) => {
-          try {
-            await exigerUtilisateur(req, deps.auth);
-          } catch (e) {
-            if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 403))
-              throw new HttpError(401, "not authenticated");
-            throw e;
-          }
-          return rep.code(204).send();
         },
       },
       {

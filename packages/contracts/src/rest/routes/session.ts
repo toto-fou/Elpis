@@ -8,7 +8,6 @@ import { contracts } from "../contrat";
 export const routes = contracts("session", {
   "GET /api/health": session.schemaReponseSante,
   "GET /api/me-lite": session.schemaReponseMoi,
-  "GET /api/auth/check": null,
   "POST /api/login-lite": [session.schemaReponseConnexion, session.schemaCorpsConnexion],
   "POST /api/logout-lite": identite.schemaReponseDeconnexion,
   "POST /api/auth/oidc/:id/start": [identite.schemaReponseDepartOidc, identite.schemaCorpsDepartOidc],

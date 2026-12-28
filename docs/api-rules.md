@@ -99,8 +99,7 @@ has already served is refused.
 > with a notice — so the "Continue" merge goes through `splitForContinue`,
 > not through the last message.
 
-Other rules: `POST /api/chat/compress` (without an ID) is obsolete and has no effect;
-`GET /api/chat/{id}/generation-status` counts a closed journal (`final` emitted) as "finished"
+Other rules: `GET /api/chat/{id}/generation-status` counts a closed journal (`final` emitted) as "finished"
 even if the turn still holds the lock; `session_expired` can arrive during a stream.
 
 ## Background runs and display resume

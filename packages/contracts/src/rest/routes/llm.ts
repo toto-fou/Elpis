@@ -12,7 +12,6 @@ export const routes = contracts("llm", {
   "POST /api/llm/connectors/:cid/test": llm.schemaReponseTestConnecteurLlm,
   "GET /api/llm/connectors/:cid/models": llm.schemaReponseModelesConnecteur,
   "GET /api/llm/models": llm.schemaCatalogueModeles,
-  "GET /api/llm/health": llm.schemaReponseSanteLlm,
   "POST /api/llm/models/load": [llm.schemaReponseCycleModele, llm.schemaCorpsChargementModele],
   "POST /api/llm/models/unload": [llm.schemaReponseCycleModele, llm.schemaCorpsDechargementModele],
   "POST /api/llm/infill": [llm.schemaReponseInfill, llm.schemaCorpsInfill],

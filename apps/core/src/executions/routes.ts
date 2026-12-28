@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/executions/routes.ts — exécutions d'un compte : ligne et filles, chronologie, export JSON aux secrets masqués (shared_infra/observability/routes_runs.py). */
+/** apps/core/src/executions/routes.ts — runs of an account: timeline, JSON export with the secrets masked. */
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
-import { enfants, exporter, runAccessible, timeline } from "./chronologie";
+import { exporter, runAccessible, timeline } from "./chronologie";
 import { getRun } from "./registre";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { requestAccountId } from "../accounts/routes";
@@ -37,11 +37,6 @@ export function creerFamilleExecutions(dep: DependancesExecutions): Famille {
   return {
     nom: "executions",
     routes: [
-      route("/api/runs/:run_id", async (req) => {
-        const run = await runDuCompte(base, req);
-        run["children"] = await enfants(base, String(run["id"]));
-        return run;
-      }),
       route("/api/runs/:run_id/timeline", async (req) => timeline(base, await runDuCompte(base, req))),
       route("/api/runs/:run_id/export", async (req, rep) => {
         const run = await runDuCompte(base, req);

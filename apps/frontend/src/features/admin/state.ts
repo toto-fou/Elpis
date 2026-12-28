@@ -13,10 +13,11 @@ import type {
 import type { Ref } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
+import type { ConfigAdmin } from "./config";
 import type { NavAdmin } from "./registry";
 import { defaultRoutinesSettings } from "./routines";
 import type { DownloadOptions } from "./transfers";
-import type { ConfigAdmin, CtxAdmin, RefsAdmin, VueApi } from "./types";
+import type { CtxAdmin, RefsAdmin, VueApi } from "./types";
 
 export type BlockId = "config" | "compression" | "allowed" | "exec" | "agents" | "routines" | "audit";
 export const BLOCK_IDS: readonly BlockId[] = [

@@ -14,10 +14,9 @@ import { noteFailure, tolerated } from "./best-effort.ts";
 /** Scope of a locator: the page or one of its frames (same Locator API). */
 type Scope = Page | Frame;
 
-/** What resolveOfficialLocator reads: the target, plus the whole accessible name (`whole_name`) and a CSS filter on a descendant (`filter_has`). */
+/** What resolveOfficialLocator reads: the target, plus the whole accessible name (`whole_name`). */
 export interface LocatorParams extends TargetParams {
   whole_name?: boolean;
-  filter_has?: string;
 }
 
 /** Target of a tool (ref or by_*) as received: `nth` can come empty (''). */
@@ -203,11 +202,11 @@ export async function shadowDOMQueryByText(page: Page, text: string): Promise<Fo
 }
 
 // Attached frames of the page, once each (page.frames() already gives the nested ones).
-export function getAllFrames(page: Page, maxDepth = 5): Frame[] {
+export function getAllFrames(page: Page): Frame[] {
   const frames: Frame[] = [];
   const views = new Set<Frame>();
   function collect(frameList: Frame[], depth: number) {
-    if (depth > maxDepth) return;
+    if (depth > 5) return;
     for (const f of frameList) {
       if (views.has(f) || f.isDetached()) continue;
       views.add(f);
@@ -237,20 +236,14 @@ export function isLikelyText(selector: string): boolean {
   return /[a-zA-ZÀ-ÿа-яА-Я\u4e00-\u9fff]/.test(selector);
 }
 
-async function tryLocatorInContext(
-  scope: Scope,
-  selector: string,
-  visTimeout = 150,
-): Promise<Locator | null> {
+async function tryLocatorInContext(scope: Scope, selector: string): Promise<Locator | null> {
   try {
     const isXPath = selector.startsWith("//") || selector.startsWith("(//");
     const loc = isXPath ? scope.locator(`xpath=${selector}`) : scope.locator(selector);
     const count = await loc.count().catch(tolerated("localisateur.count", 0));
     if (count > 0) {
       const first = loc.first();
-      const visible = await first
-        .isVisible({ timeout: visTimeout })
-        .catch(tolerated("localisateur.isVisible", false));
+      const visible = await first.isVisible().catch(tolerated("localisateur.isVisible", false));
       if (visible) return first;
     }
   } catch (e) {
@@ -402,7 +395,6 @@ export function resolveOfficialLocator(page: Scope, params: LocatorParams): Loca
     by_css,
     by_xpath,
     filter_has_text,
-    filter_has,
     nth,
     exact = false,
   } = params;
@@ -446,7 +438,6 @@ export function resolveOfficialLocator(page: Scope, params: LocatorParams): Loca
     return null;
   }
   if (filter_has_text) loc = loc.filter({ hasText: filter_has_text });
-  if (filter_has) loc = loc.filter({ has: page.locator(filter_has) });
   if (nth !== undefined && nth !== null && nth >= 0) loc = loc.nth(nth);
   return loc;
 }
@@ -457,7 +448,6 @@ export const REF_TTL_MS = 5 * 60 * 1000; // 5 minutes
 export function storeLocatorRef(
   ctx: ServiceContext,
   sid: string,
-  locator: Locator,
   params: LocatorParams,
   frame: RefLocator["frame"] = null,
 ): string {
@@ -465,7 +455,6 @@ export function storeLocatorRef(
   const ref = `loc_${Math.random().toString(36).substring(2, 14)}`;
   locatorRefs.set(ref, {
     sid,
-    locator,
     params,
     frame,
     expires_at: Date.now() + REF_TTL_MS,
@@ -660,7 +649,6 @@ export async function targetSuggestions(
   page: Page,
   params: TargetParams | null | undefined,
   selector: string | null | undefined,
-  max = 5,
 ): Promise<TargetSuggestion[]> {
   const p: TargetParams = params || {};
   const wanted =
@@ -679,7 +667,7 @@ export async function targetSuggestions(
     noteFailure("localisateur.suggestionsCible", e);
     return [];
   }
-  return rankSuggestions(ariaNodes(snapshot), { name: wanted || "", role: p.by_role || "" }, max);
+  return rankSuggestions(ariaNodes(snapshot), { name: wanted || "", role: p.by_role || "" });
 }
 
 // The "element_not_found" error of a target, with the targets offered.
@@ -704,19 +692,12 @@ export async function notFoundError(
 // First elements of an ambiguous target, each with a ref that pw_act can use again.
 export async function targetCandidates(
   ctx: ServiceContext,
-  loc: Locator,
   sid: string,
-  params: LocatorParams,
-  n: number,
-  {
-    refBase = null,
-    frame = null,
-    max = 5,
-  }: { refBase?: string | null; frame?: RefLocator["frame"]; max?: number } = {},
+  { loc, n, params, refBase }: Pick<ResolvedTarget, "loc" | "n" | "params" | "refBase">,
 ): Promise<TargetCandidate[]> {
-  const base = refBase || storeLocatorRef(ctx, sid, loc, params, frame);
+  const base = refBase || storeLocatorRef(ctx, sid, params);
   const out: TargetCandidate[] = [];
-  for (let i = 0; i < Math.min(n, max); i++) {
+  for (let i = 0; i < Math.min(n, 5); i++) {
     const d = await loc.nth(i).evaluate(describeNode).catch(tolerated("localisateur.evaluate", null));
     if (!d) continue;
     out.push({
@@ -754,7 +735,7 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
   const VIS_T = 150; // fast visibility probe timeout
 
   // Direct selector (CSS, XPath, Playwright syntax).
-  const mainLoc = await tryLocatorInContext(page, selector, VIS_T);
+  const mainLoc = await tryLocatorInContext(page, selector);
   if (mainLoc) return { locator: mainLoc, frame: page, strategy: "direct" };
 
   // Text matching, what a model asks most often, for apps built on <div> and <span>.
@@ -849,7 +830,7 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
     const allFrames = getAllFrames(page);
     for (const frame of allFrames) {
       if (frame === page.mainFrame() || frame.isDetached()) continue;
-      const frameLoc = await tryLocatorInContext(frame, selector, VIS_T);
+      const frameLoc = await tryLocatorInContext(frame, selector);
       if (frameLoc) return { locator: frameLoc, frame, strategy: "iframe" };
     }
   } catch (e) {

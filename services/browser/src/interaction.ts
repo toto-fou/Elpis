@@ -61,12 +61,11 @@ interface SuccessfulClick {
   frame?: Page | Frame | null;
 }
 
-// First visible element of a list (the first `max` are looked at), else null.
-export async function firstVisible(loc: Locator, max = 10): Promise<Locator | null> {
-  const n = Math.min(await loc.count().catch(tolerated("interaction.count", 0)), max);
+// First visible element of a list (the first 10 are looked at), else null.
+export async function firstVisible(loc: Locator): Promise<Locator | null> {
+  const n = Math.min(await loc.count().catch(tolerated("interaction.count", 0)), 10);
   for (let i = 0; i < n; i++)
-    if (await loc.nth(i).isVisible({ timeout: 150 }).catch(tolerated("interaction.isVisible", false)))
-      return loc.nth(i);
+    if (await loc.nth(i).isVisible().catch(tolerated("interaction.isVisible", false))) return loc.nth(i);
   return null;
 }
 

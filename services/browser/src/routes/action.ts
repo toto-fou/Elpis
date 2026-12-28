@@ -261,16 +261,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             });
           }
           if (target.n > 1 && nth === null && strict) {
-            const candidates = await targetCandidates(
-              ctx,
-              target.loc,
-              req.sessionId!,
-              target.params,
-              target.n,
-              {
-                refBase: target.refBase,
-              },
-            );
+            const candidates = await targetCandidates(ctx, req.sessionId!, target);
             return res.status(409).json({
               error: `${target.n} elements match ${expr}; strict=true refuses to pick one.`,
               code: "ambiguous_target",

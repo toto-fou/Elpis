@@ -56,7 +56,6 @@ type VisualComparison =
       w: number;
       h: number;
       diff_pixels: number;
-      total: number;
       diff_ratio: number;
       dims: VisualDims;
       size_drift: number;
@@ -617,7 +616,6 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
               w,
               h,
               diff_pixels: nd,
-              total: w * h,
               diff_ratio: nd / (w * h),
               dims,
               size_drift,

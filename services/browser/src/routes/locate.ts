@@ -90,7 +90,7 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
           const isMain = scope === page.mainFrame();
           const frameInfo = isMain ? null : { name: scope.name() || "", url: scope.url() || "" };
           // The ref remembers its frame: pw_act can act on an element of an iframe.
-          const baseRef = storeLocatorRef(ctx, req.sessionId!, loc, c.params, frameInfo);
+          const baseRef = storeLocatorRef(ctx, req.sessionId!, c.params, frameInfo);
 
           for (let i = 0; i < Math.min(count, max); i++) {
             if (matches.length >= max) break;

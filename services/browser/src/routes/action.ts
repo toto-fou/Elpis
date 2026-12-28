@@ -162,7 +162,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           // After a failed goto the frame may stay loading, and whatever evaluates in the page would wait for the TCP attempt to end (minutes): those steps are skipped.
           if (!navError) {
             await networkQuiet(page);
-            await safeRemoveOverlays(page, false);
+            await safeRemoveOverlays(page);
           }
           void recordEvent(req.session, { action: "goto", url: targetUrl });
           let landed: string;
@@ -657,7 +657,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           let fillMethod = "";
 
           // A label, span or div: the form field it goes with.
-          const inputResolved = await resolveFormInput(page, loc, selector!);
+          const inputResolved = await resolveFormInput(page, loc);
           if (inputResolved) {
             loc = inputResolved.locator;
             fillMethod = `via-${inputResolved.method}→`;

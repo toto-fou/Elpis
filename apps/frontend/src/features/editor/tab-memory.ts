@@ -5,12 +5,7 @@ import { log } from "../../platform/log";
 import { nextTick, watch } from "vue";
 import type { Ref } from "vue";
 
-interface MemoryTab {
-  path: string;
-  name: string;
-  pinned?: boolean;
-  [key: string]: unknown;
-}
+import type { EditorTab } from "./tabs";
 
 interface TabPosition {
   line: number;
@@ -34,7 +29,7 @@ interface TabsData {
 }
 
 interface MemoryRefs {
-  openTabs: Ref<MemoryTab[]>;
+  openTabs: Ref<EditorTab[]>;
   activeTabPath: Ref<string | null>;
   settings: Ref<{ editor_persist_tabs?: boolean; enable_editor?: boolean; [key: string]: unknown } | null>;
   user: Ref<{ id?: unknown; [key: string]: unknown } | null>;

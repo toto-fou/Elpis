@@ -123,9 +123,10 @@ export type Pipeline =
   | { show: false }
   | { show: true; nTools: number; nComp: number; running: boolean; label: string; summary: string };
 
-interface PhaseStatus {
+export interface PhaseStatus {
   kind: string;
   label: string;
+  /** What a screen reader hears instead of the label (the waiting phrase is for the eyes only). */
   spoken?: string;
 }
 

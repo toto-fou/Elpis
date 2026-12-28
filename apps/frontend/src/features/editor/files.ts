@@ -27,13 +27,9 @@ import {
   replaceSchema,
 } from "./sandbox-schemas";
 import type { SnapshotEvent, SandboxSnapshot, TreeNode } from "./sandbox-schemas";
+import type { Choice } from "./state";
 
 type Toast = (message: string, type?: string) => void;
-interface Choice {
-  id: string;
-  label: string;
-  tone: string;
-}
 
 interface FilesContext {
   session?: SessionManager | undefined;

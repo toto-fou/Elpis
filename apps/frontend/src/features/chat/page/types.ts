@@ -10,6 +10,7 @@ import type { SlashView } from "../composer/slash";
 import type { SlashCommand, SlashRow } from "../composer/slash-commands";
 import type { Template } from "../composer/templates";
 import type { CacheConversation } from "../core/formats";
+import type { Occupancy } from "../core/state";
 import type { ParametersData, SamplingOverride } from "../../settings/sampling";
 import type { SubAgentRun } from "../tools/types";
 
@@ -241,13 +242,6 @@ export interface LiveStats {
   part?: number;
 }
 
-export interface ContextUsage {
-  used: number;
-  total: number;
-  pct: number;
-  persisted?: boolean;
-}
-
 /** Models: picker (built-in and connectors), loading, reasoning effort, turn statistics. */
 export interface ModelsDomain {
   showModelManager: boolean;
@@ -295,10 +289,10 @@ export interface ModelsDomain {
   readonly samplingOverride: Partial<SamplingOverride>;
   pickReasoningEffort(v: string | null): void;
   readonly liveGen: LiveStats | null;
-  readonly ctxUsage: ContextUsage | null;
+  readonly ctxUsage: Occupancy | null;
   /** Cache taken over (tokens read, total input, share) on the open conversation; null without a measure. */
   readonly cacheConversation: CacheConversation | null;
-  fmtCtxUsage(u: ContextUsage): string;
+  fmtCtxUsage(u: Occupancy): string;
 }
 
 export interface ChatListItem {

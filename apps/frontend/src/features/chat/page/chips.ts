@@ -3,7 +3,8 @@
 import { formatNumber } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
 import type { SessionTask } from "../tools/types";
-import type { ContextUsage, LiveStats } from "./types";
+import type { Occupancy } from "../core/state";
+import type { LiveStats } from "./types";
 
 export interface ContextChip {
   pct: number;
@@ -13,7 +14,7 @@ export interface ContextChip {
 }
 
 /** "Context 38 %": during the turn (tokens/s and duration in the tooltip), otherwise the occupancy of the last turn. */
-export function contextChip(direct: LiveStats | null, last: ContextUsage | null): ContextChip | null {
+export function contextChip(direct: LiveStats | null, last: Occupancy | null): ContextChip | null {
   const live = direct
     ? [
         direct.tokPerSec !== null ? t("chat:page.chips.rate", { rate: direct.tokPerSec }) : "",

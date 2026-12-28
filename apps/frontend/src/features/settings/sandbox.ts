@@ -197,7 +197,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     netMenuOpen.value = false;
     if (id !== sandboxState.value.network_profile_id) void onChangeProfile(id);
   }
-  /** Closes the menu and returns focus to the trigger (called by app.js's global Esc cascade). */
+  /** Closes the menu and returns focus to the trigger (called by the Escape cascade of app/root/keyboard.ts). */
   function closeNetMenu(): void {
     netMenuOpen.value = false;
     document.querySelector<HTMLElement>("[data-net-menu] > div > button")?.focus();

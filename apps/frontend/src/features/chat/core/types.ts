@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/core/types.ts — chat core shapes: mutable message and tool step, stream event applied to the view, refs and context provided by the root (app.js). */
+/** apps/frontend/src/features/chat/core/types.ts — chat core shapes: mutable message and tool step, stream event applied to the view, refs and context provided by the root. */
 import type { BetaFeature, BilanTache, MetaOutils, ResumeReveil } from "@elpis/contracts";
 import type { Ref } from "vue";
 
@@ -242,7 +242,7 @@ interface ConfigChat {
   [key: string]: unknown;
 }
 
-/** Shared refs provided by the legacy root (app.js). */
+/** Shared refs provided by the root. */
 export interface ChatRootRefs {
   user: Ref<User | null>;
   settings: Ref<ChatSettings>;
@@ -276,7 +276,7 @@ interface EditorModel {
   isDisposed(): boolean;
 }
 
-/** Root context (app.js): utilities and lazy proxies to the other modules. */
+/** Root context: utilities and lazy proxies to the other modules. */
 export interface ChatContext {
   showToast(message: string, type?: string, options?: ToastOptions): void;
   /** Typed REST client of the application (chat features move onto it one by one). */

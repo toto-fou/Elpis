@@ -105,7 +105,7 @@ export interface McpCategory {
 
 type ModelEntry = string | { id?: string; name?: string };
 
-/** Context provided by the legacy root (app.js). */
+/** Context provided by the root. */
 interface CtxRoutines {
   showToast(message: string, type?: string): void;
   openConfirm(heading: string, bodyText: string, danger?: boolean, label?: string): Promise<boolean>;

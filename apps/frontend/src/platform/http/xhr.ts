@@ -10,7 +10,7 @@ export interface XhrResponse {
   timeout?: true;
 }
 
-/** Control of an import in progress (app.js): `cancelled` set by the cross button, `xhr` aborted by it. */
+/** Control of an import in progress (features/editor/sandbox-import.ts): `cancelled` set by the cross button, `xhr` aborted by it. */
 export interface XhrControl {
   cancelled?: boolean;
   xhr?: XMLHttpRequest | null;

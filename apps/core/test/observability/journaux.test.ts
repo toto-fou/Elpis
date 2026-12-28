@@ -309,6 +309,7 @@ describe("descripteur gardé et copie des journaux du process", () => {
       extras: { path: "/api/sandbox/pv/7-1792783291-0123/x", imbrique: { url: "/api/sandbox/pv/9-1-f/1/" } },
     });
     logEvent("http", "INFO", "GET /api/sandbox/files/list → 200");
+    logEvent("http", "INFO", "GET /webview/a-_Z9/x?b → 200, /webview?port=1");
     const texte = readFileSync(chemin, "utf8");
     expect(texte).not.toMatch(/2-1792783291-abcdef|7-1792783291-0123|9-1-f/u);
     const recs = texte
@@ -323,6 +324,7 @@ describe("descripteur gardé et copie des journaux du process", () => {
         { path: "/api/sandbox/pv/<token>/x", imbrique: { url: "/api/sandbox/pv/<token>/1/" } },
       ],
       ["GET /api/sandbox/files/list → 200", undefined],
+      ["GET /webview/<token>/x?b → 200, /webview?port=1", undefined],
     ]);
     expect(historique).toEqual([
       "WARNING [relais] hôte h1 injoignable (http://h1:8090/api/sandbox/pv/<token>/8080/a.js)",

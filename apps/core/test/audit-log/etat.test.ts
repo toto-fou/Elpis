@@ -82,7 +82,7 @@ beforeEach(() => {
 afterEach(() => {
   forgetAuditConfiguration();
   arreterSuiviBoucle();
-  rmSync(dossier, { recursive: true, force: true });
+  rmSync(join(dossier, "logs"), { recursive: true, force: true });
 });
 
 const sans = async () => ({ agent: null, actif: null, regle: null });

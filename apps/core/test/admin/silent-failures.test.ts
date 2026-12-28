@@ -50,7 +50,7 @@ describe("admin fallbacks are traced", () => {
   it("invalid HTTPS ports fall back to the defaults with a warning", () => {
     writeFileSync(join(dossier, "config.json"), '{"security": {"https": {"main_port": "abc"}}}');
     invalidateConfigCache();
-    expect(httpsPorts()).toEqual({ main: 443, admin: 8443, preview: 8444 });
+    expect(httpsPorts()).toEqual({ main: 443, admin: 8443 });
     expect(avertissements.join("\n")).toContain("security.https.main_port");
   });
 

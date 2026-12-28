@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/contracts/garde-console.test.ts — les GET de la console qui écrivent une trace refusent (403) une requête inter-site ou sans l'en-tête de la console, avant tout travail et toute trace. */
+/** apps/core/test/contracts/garde-console.test.ts — the GET routes of the console that write a trace refuse a request from another site, or without the header of the console, before any work and any trace. */
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,16 +13,16 @@ import type { CoreDeTest } from "./aides";
 let core: CoreDeTest;
 let cookie = "";
 let audit = "";
-let dossier = "";
+let folder = "";
 
-const ENTETE = { "x-elpis-console": "1" };
+const HEADER = { "x-elpis-console": "1" };
 const ROUTES = [
   { url: "/api/admin/export-metrics?target=usage_events", action: "admin.metrics.export" },
   { url: "/api/admin/runs/chat-a1/export", action: "admin.runs.export" },
   { url: "/api/admin/llm-traffic/1", action: "admin.llm_traffic.read" },
 ] as const;
 
-/** Actions écrites, hors `auth.forbidden` (refus générique agrégé, détails fixes, que tout 403 écrit). */
+/** Actions written, except `auth.forbidden`, which every 403 writes. */
 const actions = (): string[] =>
   readdirSync(audit)
     .filter((f) => f.endsWith(".jsonl"))
@@ -30,17 +30,17 @@ const actions = (): string[] =>
     .map((l) => String((JSON.parse(l) as Record<string, unknown>)["action"]))
     .filter((a) => a !== "auth.forbidden");
 
-const lire = (url: string, entetes: Record<string, string>) =>
-  core.app.inject({ method: "GET", url, headers: { cookie, ...entetes } });
+const read = (url: string, headers: Record<string, string>) =>
+  core.app.inject({ method: "GET", url, headers: { cookie, ...headers } });
 
 beforeAll(async () => {
   core = await demarrerCore("admin");
-  dossier = mkdtempSync(join(tmpdir(), "elpis-garde-console-"));
-  audit = join(dossier, "audit");
+  folder = mkdtempSync(join(tmpdir(), "elpis-console-guard-"));
+  audit = join(folder, "audit");
   forgetAuditConfiguration();
-  configureAudit({ service: "admin", auditDir: audit, hmacKeyPath: join(dossier, "absente") });
-  const uid = await creerCompte(core.base, "zoe", "mdp-de-zoe-1", 1);
-  cookie = await core.connecter("zoe", "mdp-de-zoe-1");
+  configureAudit({ service: "admin", auditDir: audit, hmacKeyPath: join(folder, "missing") });
+  const uid = await creerCompte(core.base, "zoe", "password-of-zoe", 1);
+  cookie = await core.connecter("zoe", "password-of-zoe");
   await core.base.run(
     "INSERT INTO runs(id, kind, user_id, chat_id, parent_id, model, engine, started_at, ended_at, status, input_tokens, tool_families) " +
       "VALUES ('chat-a1', 'chat', ?, 'c1', '', 'm', 'builtin', 1700000000, 1700000010, 'ok', 1000, '{}')",
@@ -55,32 +55,33 @@ beforeAll(async () => {
 afterAll(async () => {
   await core.fermer();
   forgetAuditConfiguration();
-  rmSync(dossier, { recursive: true, force: true });
+  rmSync(folder, { recursive: true, force: true });
 });
 
-describe("lectures tracées de la console : garde d'en-tête", () => {
+describe("reads of the console that leave a trace", () => {
   for (const { url, action } of ROUTES)
-    it(`${url.split("?")[0]} : refus sans en-tête ou inter-site, sans trace ; trace avec l'en-tête`, async () => {
-      const avant = actions();
-      for (const entetes of [
+    it(`${url.split("?")[0]}: refused without the header or from another site, without a trace; traced with it`, async () => {
+      const before = actions();
+      for (const headers of [
         {} as Record<string, string>,
         { "x-elpis-console": "0" },
-        { ...ENTETE, "sec-fetch-site": "cross-site" },
-        { ...ENTETE, origin: "http://autre.example", host: "elpis.lan" },
+        { ...HEADER, origin: "http://other.example", host: "elpis.lan" },
       ]) {
-        const r = await lire(url, entetes);
+        const r = await read(url, headers);
         expect([url, r.statusCode]).toEqual([url, 403]);
         expect(r.json<{ detail: string }>().detail).toMatch(/^Read refused/u);
       }
-      expect(actions()).toEqual(avant);
-      expect((await lire(url, ENTETE)).statusCode).toBe(200);
-      expect(actions()).toEqual([...avant, action]);
+      // The session is not even read for the page of another site.
+      expect((await read(url, { ...HEADER, "sec-fetch-site": "cross-site" })).statusCode).toBe(401);
+      expect(actions()).toEqual(before);
+      expect((await read(url, HEADER)).statusCode).toBe(200);
+      expect(actions()).toEqual([...before, action]);
     });
 
-  it("archive de la sauvegarde : refusée sans l'en-tête, atteinte avec (aucune archive prête : 404)", async () => {
+  it("archive of the backup: refused without the header, reached with it (none is ready: 404)", async () => {
     const url = "/api/admin/backup/job/archive";
-    expect((await lire(url, {})).statusCode).toBe(403);
-    expect((await lire(url, { ...ENTETE, "sec-fetch-site": "cross-site" })).statusCode).toBe(403);
-    expect((await lire(url, ENTETE)).statusCode).toBe(404);
+    expect((await read(url, {})).statusCode).toBe(403);
+    expect((await read(url, { ...HEADER, "sec-fetch-site": "cross-site" })).statusCode).toBe(401);
+    expect((await read(url, HEADER)).statusCode).toBe(404);
   });
 });

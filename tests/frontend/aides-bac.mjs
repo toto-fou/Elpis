@@ -3,7 +3,7 @@
 
 export const SHA = 'a'.repeat(64);
 
-export const arbre = (items, extra = {}) => ({ root: 'work', items, truncated: false, max_entries: 20000, ...extra });
+export const arbre = (items) => ({ root: 'work', folders: [{ path: '', mtime_ns: '1', truncated: false, items }], gone: [] });
 export const quota = (extra = {}) => ({ used_mb: 0, quota_mb: 0, pct: 0, used_bytes: 0, quota_bytes: 0, remaining_bytes: null, ...extra });
 export const sauvegarde = (extra = {}) => ({ ok: true, size: 0, mtime: 1, sha256: SHA, ...extra });
 export const etats = (stale = []) => ({ stale, truncated: false });

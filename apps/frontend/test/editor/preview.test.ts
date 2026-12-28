@@ -98,105 +98,105 @@ describe("jeton et URL de l'aperçu", () => {
 });
 
 describe("server of the sandbox", () => {
-  const PREVIEW = "https://elpis.lan:8444";
-  const opened = (restricted = false) =>
-    json({ origin: PREVIEW, claim: `${PREVIEW}/__elpis/claim`, ticket: "t", restricted });
-  const body = (m: ReturnType<typeof world>, i: number): unknown =>
-    JSON.parse(String(m.f.appels[i]?.init?.body));
-  const reach = vi.fn<typeof fetch>();
-  beforeEach(() => {
-    reach.mockReset().mockResolvedValue(new Response(null));
-    vi.stubGlobal("fetch", reach);
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
+  const servers = (...ports: number[]) => json({ servers: ports.map((port) => ({ port, name: "node" })) });
+  const pageOf = (port: number, path = "/") =>
+    `/webview?${new URLSearchParams({ port: String(port), path })}`;
   function serverWorld() {
     const m = world();
     m.a.previewSource.value = "server";
     return m;
   }
+  const frameOf = (view: string | undefined, href = "") => {
+    const contentDocument = view === undefined ? null : { body: { dataset: { view } } };
+    return { target: { contentDocument, contentWindow: { location: { href } } } } as unknown as Event;
+  };
 
-  it("takes a running server when no address was chosen, then shows it once its address is reached", async () => {
+  it("takes a running server when no address was chosen, and shows it in the page of Elpis", async () => {
     const m = serverWorld();
     void m.a.openPreviewServer();
-    m.f.appels[0]?.repondre(json({ servers: [{ port: 5173, name: "node vite" }] }));
-    await vi.waitFor(() => expect(m.f.appels).toHaveLength(2));
-    expect(body(m, 1)).toEqual({ port: 5173 });
     expect(m.a.previewSrc.value).toBe("about:blank");
-    m.f.appels[1]?.repondre(opened(true));
-    await vi.waitFor(() => expect(m.a.previewSrc.value).toBe(`${PREVIEW}/`));
-    expect([m.a.previewServerUrl.value, m.a.previewRestricted.value, m.a.previewServerState.value]).toEqual([
-      "localhost:5173/",
-      true,
-      "ready",
-    ]);
-    expect(reach.mock.calls[0]).toEqual([
-      `${PREVIEW}/__elpis/claim`,
-      expect.objectContaining({ method: "POST", body: "t", credentials: "include" }),
-    ]);
+    m.f.appels[0]?.repondre(servers(5173));
+    await vi.waitFor(() => expect(m.a.previewSrc.value).toBe(pageOf(5173)));
+    expect(m.a.previewServerUrl.value).toBe("localhost:5173/");
   });
 
-  it("a typed address is kept, a foreign host is said; a save leaves the page alone", async () => {
+  it("a typed address is kept, a foreign host is said; a save leaves the page alone", () => {
     const m = serverWorld();
-    m.a.previewServerUrl.value = "http://exemple.fr:3000/app";
+    m.a.previewServerUrl.value = "http://exemple.fr:3000/app?a=1";
     m.a.commitPreviewServerUrl();
     expect([m.a.previewServerUrl.value, m.a.previewServerHostWarn.value]).toEqual([
-      "localhost:3000/app",
+      "localhost:3000/app?a=1",
       "exemple.fr",
     ]);
-    m.f.appels[0]?.repondre(json({ servers: [{ port: 5173, name: "" }] }));
-    await vi.waitFor(() => expect(m.f.appels).toHaveLength(2));
-    expect(body(m, 1)).toEqual({ port: 3000 });
+    expect(m.a.previewSrc.value).toBe(pageOf(3000, "/app?a=1"));
+    const shown = m.a.previewKey.value;
     m.a.commitPreviewServerUrl();
     m.a.refreshPreview();
-    expect(m.f.appels).toHaveLength(2);
+    expect(m.a.previewKey.value).toBe(shown);
+    m.a.reloadPreview();
+    expect(m.a.previewKey.value).toBe(shown + 1);
   });
 
-  it("address not reached: said, nothing shown", async () => {
-    reach.mockRejectedValue(new TypeError("certificate"));
+  it("says a restricted network as the page around the server knows it; a tab opens on the page shown", () => {
+    const m = serverWorld();
+    const opened = vi.fn();
+    vi.stubGlobal("open", opened);
+    m.a.choosePreviewServer(3000);
+    m.a.previewServerShown(
+      frameOf('{"isRestricted":true}', "https://elpis.lan/webview?port=3000&path=%2Fcart"),
+    );
+    expect(m.a.previewRestricted.value).toBe(true);
+    m.a.openPreviewInNewTab();
+    expect(opened.mock.calls).toEqual([["https://elpis.lan/webview?port=3000&path=%2Fcart"]]);
+    // Not there yet, or a page that says the session is over.
+    m.a.previewServerShown(frameOf(undefined, "about:blank"));
+    m.a.openPreviewInNewTab();
+    expect([m.a.previewRestricted.value, opened.mock.lastCall]).toEqual([false, [pageOf(3000)]]);
+    vi.unstubAllGlobals();
+  });
+
+  it("the address follows the page shown, which Reload keeps; an address being typed is left, then opened", () => {
+    const m = serverWorld();
+    m.a.choosePreviewServer(3000);
+    void m.a.openPreviewServer();
+    const reload = vi.fn();
+    const contentDocument = { body: { dataset: { view: '{"isRestricted":false}' } } };
+    m.a.previewServerShown({
+      target: { contentDocument, contentWindow: { location: { reload } } },
+    } as unknown as Event);
+    const shown = m.a.previewKey.value;
+    m.a.previewServerPageShown("/cart");
+    expect(m.a.previewServerUrl.value).toBe("localhost:3000/cart");
+    m.a.reloadPreview();
+    expect([reload.mock.calls.length, m.a.previewKey.value]).toEqual([1, shown]);
+    m.a.previewServerUrl.value = "localhost:3000/ord";
+    m.a.previewServerPageShown("/cart?step=2");
+    expect(m.a.previewServerUrl.value).toBe("localhost:3000/ord");
+    m.a.reloadPreview();
+    expect([reload.mock.calls.length, m.a.previewSrc.value]).toEqual([1, pageOf(3000, "/ord")]);
+  });
+
+  it("two servers picked in a row: the last one is shown", async () => {
     const m = serverWorld();
     void m.a.openPreviewServer();
-    m.f.appels[0]?.repondre(json({ servers: [] }));
-    await vi.waitFor(() => expect(m.f.appels).toHaveLength(2));
-    m.f.appels[1]?.repondre(opened());
-    await vi.waitFor(() => expect(m.a.previewServerState.value).toBe("unreachable"));
-    expect(m.a.previewSrc.value).toBe("about:blank");
-  });
-
-  it("two servers picked in a row: the last one decides what this browser sees", async () => {
-    let answer = (_r: Response): void => undefined;
-    reach.mockReturnValueOnce(new Promise((done) => (answer = done)));
-    const m = serverWorld();
-    const pick = (port: number): void => {
-      m.a.choosePreviewServer(port);
-      m.f.appels.at(-1)?.repondre(opened());
-    };
-    pick(3000);
-    await vi.waitFor(() => expect(reach).toHaveBeenCalledTimes(1));
-    pick(4000);
-    pick(5000);
-    await new Promise((done) => setTimeout(done, 20));
-    expect([reach.mock.calls.length, m.a.previewServerState.value]).toEqual([1, "opening"]);
-    answer(new Response(null));
-    await vi.waitFor(() => expect(m.a.previewServerState.value).toBe("ready"));
-    expect([reach.mock.calls.length, m.a.previewServerUrl.value]).toEqual([2, "localhost:5000/"]);
+    m.a.choosePreviewServer(4000);
+    m.f.appels[0]?.repondre(servers(5173));
+    await new Promise((done) => setTimeout(done, 5));
+    expect([m.a.previewSrc.value, m.a.previewServerUrl.value]).toEqual([pageOf(4000), "localhost:4000/"]);
   });
 
   it("another account: nothing of the previous one is left", async () => {
     const m = serverWorld();
     void m.a.openPreviewServer();
-    m.f.appels[0]?.repondre(json({ servers: [{ port: 5173, name: "" }] }));
-    await vi.waitFor(() => expect(m.f.appels).toHaveLength(2));
-    m.f.appels[1]?.repondre(opened());
-    await vi.waitFor(() => expect(m.a.previewServerState.value).toBe("ready"));
+    m.f.appels[0]?.repondre(servers(5173));
+    await vi.waitFor(() => expect(m.a.previewSrc.value).toBe(pageOf(5173)));
     m.session.end("logout");
     m.session.open(COMPTE_B);
-    expect([
-      m.a.previewServerUrl.value,
-      m.a.previewSrc.value,
-      m.a.previewServers.value,
-      m.a.previewServerState.value,
-    ]).toEqual(["localhost:8080/", "about:blank", [], "idle"]);
+    expect([m.a.previewServerUrl.value, m.a.previewSrc.value, m.a.previewServers.value]).toEqual([
+      "localhost:8080/",
+      "about:blank",
+      [],
+    ]);
   });
 });
 

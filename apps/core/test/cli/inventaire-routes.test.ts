@@ -134,7 +134,7 @@ const MERGE_ABORT_ROUTES: readonly string[] = ["POST /api/sandbox/git/merge-abor
 const ADDRESS_ROUTES: readonly string[] = ["POST /api/git/connectors/parse"];
 /** Author written in a repository, which no page asks for: its recorded state stays "ts". */
 const GIT_CONFIG_ROUTES: readonly string[] = ["POST /api/sandbox/git/config"];
-/** Servers of the sandbox shown under Elpis's own origin, replaced by the preview on its own origin (`/api/web-preview/open`): their recorded state stays "ts". */
+/** Servers of the sandbox, now shown by `/webview` with an id in the address: their recorded state stays "ts". */
 const SERVER_PREVIEW_ROUTES: readonly string[] = [
   "GET,HEAD,POST /api/sandbox/preview/{port}/{path:path}",
   "GET,HEAD,OPTIONS,POST /api/sandbox/pvs/{token}/{port}/{path:path}",
@@ -180,9 +180,7 @@ const RETIREES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(MERGE_ABORT_ROUTES.map((k) => [k, "any stopped Git operation is aborted by /abort"])),
   ...Object.fromEntries(ADDRESS_ROUTES.map((k) => [k, "the page reads the address itself"])),
   ...Object.fromEntries(GIT_CONFIG_ROUTES.map((k) => [k, "the panel commits under the name of the account"])),
-  ...Object.fromEntries(
-    SERVER_PREVIEW_ROUTES.map((k) => [k, "a server is shown on the preview's own origin"]),
-  ),
+  ...Object.fromEntries(SERVER_PREVIEW_ROUTES.map((k) => [k, "a server is shown by /webview"])),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 

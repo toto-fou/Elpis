@@ -150,10 +150,10 @@ try {
     ok('mode Serveur : adresse par défaut localhost:8080/',
        (await adresseSrv.inputValue().catch(() => '')) === 'localhost:8080/');
     const iframeSrc = await page.locator('iframe').first().getAttribute('src').catch(() => '');
-    ok('iframe sur la racine du serveur choisi', new URL(iframeSrc || 'about:blank').pathname === '/');
-    const iframeSb = await page.locator('iframe').first().getAttribute('sandbox').catch(() => '');
-    ok('serveur : son origine à lui, sans navigation du haut',
-       /allow-same-origin/.test(iframeSb || '') && !/allow-top-navigation/.test(iframeSb || ''));
+    ok('iframe sur la page d\'Elpis autour du serveur choisi', iframeSrc === '/webview?port=8080&path=%2F');
+    const frameTxt = await page.frameLocator('iframe').locator('#srv').innerText().catch(() => '');
+    ok('page du serveur rendue dans l\'iframe', frameTxt === '/webview?port=8080&path=%2F');
+    ok('réseau restreint annoncé', await page.locator('.ph-shield-check:visible').first().isVisible().catch(() => false));
     await page.screenshot({ path: path.join(SHOTS, 'ed6-preview-server.png') });
     // Retour au mode Code pour la suite (badge +X sur les onglets).
     // Scopé .h-9 : le bouton « Code » de la barre de l'éditeur, pas un autre texte « Code » de la page.
@@ -223,8 +223,8 @@ try {
     // 7a. Nominal : un pré-contrôle (liste détaillée) puis un lot.
     await upCfg('precheck=fits');
     await filesInput.setInputFiles(petits(3, 'nom'));
-    ok('import nominal : toast « 3 fichier(s) importé(s) »',
-       await toast('3 fichier(s) importé(s)').waitFor({ timeout: 8000 }).then(() => true).catch(() => false));
+    ok('import nominal : toast « 3 fichiers importés »',
+       await toast('3 fichiers importés').waitFor({ timeout: 8000 }).then(() => true).catch(() => false));
     let log = await upLog();
     ok('import nominal : pré-contrôle AVANT le lot, liste détaillée',
        log.length >= 2 && log[0].url === '/api/sandbox/upload-precheck' && log[0].files === 3 && log[0].total === 30
@@ -274,7 +274,7 @@ try {
     await page.screenshot({ path: path.join(SHOTS, 'ed7-upload-en-cours.png') });
     await croix.click();
     ok('lot annulé : toast avec le nombre déjà importé',
-       await toast('Import annulé — 0 fichier(s) déjà importé(s)').waitFor({ timeout: 4000 }).then(() => true).catch(() => false));
+       await toast('Import annulé — 0 fichier déjà importé').waitFor({ timeout: 4000 }).then(() => true).catch(() => false));
     ok('lot annulé : barre masquée', !(await bar.isVisible().catch(() => false)));
     await page.waitForTimeout(4500);
     log = await upLog();

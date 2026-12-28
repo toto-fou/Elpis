@@ -40,10 +40,8 @@ def _caddy_sites() -> dict[int, int]:
     return sites
 
 
-def test_caddy_fronts_exactly_main_admin_and_preview():
-    assert _caddy_sites() == {443: 8001, 8443: 8002, 8444: 8003}
-    acme = (REPO / "deploy" / "caddy" / "Caddyfile.acme.template").read_text(encoding="utf-8")
-    assert re.search(r"__DOMAIN__:8444 \{\s+reverse_proxy 127\.0\.0\.1:8003 ", acme)
+def test_caddy_fronts_exactly_main_and_admin():
+    assert _caddy_sites() == {443: 8001, 8443: 8002}
 
 
 def test_launcher_reads_the_same_config_file_as_gunicorn(tmp_path):

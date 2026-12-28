@@ -265,6 +265,29 @@ describe.each(MOTEURS)("session et gardes (%s)", (moteur) => {
     ).toBe(200);
   });
 
+  it("a page of another site acts with no session, unless it leads the person to Elpis", async () => {
+    const cookie = await connecter(1);
+    const read = async (from: string, dest?: string): Promise<number> => {
+      const headers = { cookie, "sec-fetch-site": from, ...(dest ? { "sec-fetch-dest": dest } : {}) };
+      const r = await app.inject({ method: "GET", url: "/moi", headers });
+      expect(r.headers["set-cookie"]).toBeUndefined();
+      return r.statusCode;
+    };
+    for (const dest of [undefined, "empty", "iframe", "image", "worker"])
+      expect(await read("cross-site", dest)).toBe(401);
+    expect(await read("cross-site", "document")).toBe(200);
+    for (const from of ["same-origin", "same-site", "none"]) expect(await read(from, "empty")).toBe(200);
+  });
+
+  it("a session cookie shared with other sites by configuration is not held back", async () => {
+    await app.close();
+    await t.fermer();
+    attributs = { ...attributs, same_site: "none", https_only: true };
+    await creer(moteur);
+    const headers = { cookie: await connecter(1), "sec-fetch-site": "cross-site", "sec-fetch-dest": "empty" };
+    expect((await app.inject({ method: "GET", url: "/moi", headers })).statusCode).toBe(200);
+  });
+
   it("boucle locale (socket, pas d'en-tête de relais) et jeton de service", async () => {
     expect((await app.inject({ method: "GET", url: "/boucle", remoteAddress: "127.0.0.1" })).statusCode).toBe(
       200,

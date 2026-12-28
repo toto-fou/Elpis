@@ -30,8 +30,6 @@ const GABARIT = join(CADDY, "Caddyfile.template");
 const PKI = "/etc/caddy/elpis-pki";
 const MAIN = adresseEcoute(undefined, "main").port;
 const ADMIN = adresseEcoute(undefined, "admin").port;
-/** Listener of the web preview (`apps/core/src/web-preview`). */
-const PREVIEW = 8003;
 /** L'extracteur du RAG (Python, :8000) n'a aucun site : seul le core l'appelle, en local. */
 const RAG = 8000;
 /** Points d'entrée tapés par l'utilisateur (aucun script ne les télécharge). */
@@ -309,7 +307,6 @@ describe.skipIf(!AVEC_CADDY)("gabarits adaptés par caddy, comparés en entier",
       sites: {
         [`:${https.main}`]: site(MAIN),
         [`:${https.admin}`]: site(ADMIN),
-        [`:${https.preview}`]: { routes: [{ actions: [proxy(PREVIEW)] }], tls },
         ":80": {
           routes: [
             { group: "group4", path: ["/ca.crt"], actions: [{ racine: PKI }, { fichiers: true }] },
@@ -366,9 +363,6 @@ describe.skipIf(!AVEC_CADDY)("gabarits adaptés par caddy, comparés en entier",
     const sites = {
       [`:${https.main}`]: site(MAIN),
       [`:${https.admin}`]: site(ADMIN),
-      [`:${https.preview}`]: {
-        routes: [{ host: ["elpis.example.org"], terminal: true, actions: [proxy(PREVIEW)] }],
-      },
     };
     expect(gabarit).not.toContain(`127.0.0.1:${RAG}`);
     expect(readFileSync(GABARIT, "utf-8")).not.toContain(`127.0.0.1:${RAG}`);

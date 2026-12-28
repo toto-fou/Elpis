@@ -141,7 +141,9 @@ describe("cutover des sessions : cookie de l'ancien format présenté au core TS
         const rep = await requete(mode, "GET", r.chemin, ANCIEN);
         vues.push(`${mode} ${r.chemin} ${rep.statusCode}`);
         expect([rep.statusCode, rep.headers["set-cookie"]], `${mode} ${r.chemin}`).toEqual([401, undefined]);
-        expect(rep.json(), `${mode} ${r.chemin}`).toEqual({ detail: "not logged in" });
+        // Shown in a frame of the editor: its refusal is a page.
+        if (r.chemin === "/webview") expect(rep.headers["content-type"]).toContain("text/html");
+        else expect(rep.json(), `${mode} ${r.chemin}`).toEqual({ detail: "not logged in" });
       }
     }
     expect(vues.length).toBeGreaterThan(40);

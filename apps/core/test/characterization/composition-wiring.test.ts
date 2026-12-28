@@ -105,15 +105,16 @@ function spy(): { module: CoreModule; ctx: () => CoreContext } {
 
 describe("composition wiring", () => {
   it.each(["main", "admin"] as const)(
-    "mode %s: extensions in order, the bridge extension last",
+    "mode %s: extensions in order, the bridge extension after the guards",
     async (mode) => {
       const probe = spy();
       const composition = await compose(mode, [...CORE_MODULES, probe.module]);
-      expect(composition.extensions).toHaveLength(4);
+      // The main process also answers the web previews.
+      expect(composition.extensions).toHaveLength(mode === "main" ? 5 : 4);
       for (const extension of composition.extensions.slice(0, 3)) await extension({} as never);
       expect(installed).toEqual(["installerMaintenance", "installerAuth", "installerRefusGeneriques"]);
       const bridge = probe.ctx().require(BRIDGE);
-      expect(composition.extensions.at(-1)).toBe(bridge.extension);
+      expect(composition.extensions[3]).toBe(bridge.extension);
       expect(composition.familles).toContain(bridge.famille);
     },
   );

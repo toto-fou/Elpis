@@ -10,8 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dataPaths, fsLocal, printSetting } from "../../src/cli/diagnostic";
 import { configPaths, writeFolders, QUESTIONS, answerQuestion } from "../../src/cli/launcher";
 
-/** Questions enregistrées (`ecritures`, `chemins` et `preview-port` ont leurs propres tests plus bas). */
-const FIGEES = QUESTIONS.filter((q) => !["ecritures", "chemins", "preview-port"].includes(q));
+/** Questions enregistrées (`ecritures` et `chemins` ont leurs propres tests plus bas). */
+const FIGEES = QUESTIONS.filter((q) => q !== "ecritures" && q !== "chemins");
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/lanceur.json", import.meta.url), "utf-8")) as {
   configs: (string | null)[];
@@ -34,17 +34,6 @@ afterAll(() => {
 });
 
 describe("réglages du lanceur", () => {
-  it("port of the web preview: the one set, else 8444", () => {
-    const answer = (https: unknown) => {
-      const file = join(dossier, "preview.json");
-      writeFileSync(file, JSON.stringify({ security: { https } }));
-      return answerQuestion("preview-port", { env: { APP_CONFIG_PATH: file } });
-    };
-    expect(
-      [{ preview_port: 8797 }, {}, { preview_port: "x" }, { preview_port: 70000 }, null].map(answer),
-    ).toEqual(["8797", ...Array<string>(4).fill("8444")]);
-  });
-
   it("toutes les questions ont leurs vecteurs", () => {
     expect(V.cas.length).toBeGreaterThan(400);
     expect(V.configs.some((c) => c?.includes(": NaN}"))).toBe(true);

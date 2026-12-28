@@ -97,6 +97,17 @@ export async function openCall(
   };
 }
 
+/** Tool on a session: the refusal of `openCall`, else `run` on the opened call. */
+export const onSession =
+  <A extends { readonly session_id: string }>(
+    s: ServicesBrowser,
+    run: (call: Call, args: A, raw: Dict) => Promise<unknown>,
+  ) =>
+  async (args: A, ctx: ContexteAppel, raw: Dict): Promise<unknown> => {
+    const o = await openCall(ctx, s, args.session_id);
+    return o.refus !== null ? o.refus : run(o.appel, args, raw);
+  };
+
 /** Early refusal of an address: loopback of the sandbox allowed, the rest judged as the relay does (network profile of the sandbox, machine of Elpis). */
 export async function callUrlRefusal(call: Call, url: unknown): Promise<Dict | null> {
   const text = typeof url === "string" ? url.trim() : "";

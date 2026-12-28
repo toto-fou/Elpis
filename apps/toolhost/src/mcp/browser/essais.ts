@@ -2,9 +2,8 @@
 /** apps/toolhost/src/mcp/browser/essais.ts — outils d'essai d'IHM : `pw_mock`, `pw_recorder`, `pw_observe`, `pw_a11y`, `pw_visual`. */
 import type { Dict } from "@elpis/common";
 import { dslToSelector, errPw, first } from "@elpis/browser";
-import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import { clamp, openCall } from "./call";
+import { clamp, onSession } from "./call";
 import type { ServicesBrowser } from "./call";
 import type {
   pwA11yArgumentsSchema,
@@ -22,11 +21,8 @@ type A11yArgs = z.output<typeof pwA11yArgumentsSchema>;
 type VisualArgs = z.output<typeof pwVisualArgumentsSchema>;
 
 /** `pw_mock` : réponses réseau simulées (add, list, clear, remove). */
-export function pwMock(s: ServicesBrowser) {
-  return async (a: MockArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    const { client } = o.appel;
+export const pwMock = (s: ServicesBrowser) =>
+  onSession(s, async ({ client }, a: MockArgs) => {
     const sid = a.session_id;
     const action = a.action;
     if (action === "add") {
@@ -53,15 +49,11 @@ export function pwMock(s: ServicesBrowser) {
     if (action === "remove")
       return client.req("POST", "/mock/remove", { json: { session_id: sid, url_pattern: a.url_pattern } });
     return errPw(`unknown action ${JSON.stringify(action)}`, "use: add|list|clear|remove");
-  };
-}
+  });
 
 /** `pw_recorder` : enregistrement des gestes et export en script de test. */
-export function pwRecorder(s: ServicesBrowser) {
-  return async (a: RecorderArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    const { client } = o.appel;
+export const pwRecorder = (s: ServicesBrowser) =>
+  onSession(s, async ({ client }, a: RecorderArgs) => {
     const sid = a.session_id;
     const action = a.action;
     if (action === "start" || action === "stop" || action === "clear")
@@ -70,15 +62,11 @@ export function pwRecorder(s: ServicesBrowser) {
       return client.req("GET", "/recorder/dump", { params: { session_id: sid, format: a.format } });
     if (action === "status") return client.req("GET", "/recorder/status", { params: { session_id: sid } });
     return errPw(`unknown action ${JSON.stringify(action)}`, "use: start|stop|dump|clear|status");
-  };
-}
+  });
 
 /** `pw_observe` : observation indexée, AX ou Set-of-Mark (`action` synonyme de `mode`). */
-export function pwObserve(s: ServicesBrowser) {
-  return async (a: ObserveArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    const { client } = o.appel;
+export const pwObserve = (s: ServicesBrowser) =>
+  onSession(s, async ({ client }, a: ObserveArgs) => {
     const mode = first(a.action, a.mode) || "indexed";
     const params: Dict = {
       session_id: a.session_id,
@@ -89,29 +77,21 @@ export function pwObserve(s: ServicesBrowser) {
     if (a.since_step > 0) params["since_step"] = a.since_step;
     if (!a.pierce_shadow) params["pierce_shadow"] = "false";
     return client.req("GET", "/observe", { params, timeout: Math.max(client.delaiS, 15) });
-  };
-}
+  });
 
 /** `pw_a11y` : audit WCAG d'une portée CSS (`scope`, `selector` ou cible DSL ; `body` par défaut). */
-export function pwA11y(s: ServicesBrowser) {
-  return async (a: A11yArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    const { client } = o.appel;
+export const pwA11y = (s: ServicesBrowser) =>
+  onSession(s, async ({ client }, a: A11yArgs) => {
     const portee = first(a.scope, a.selector) || dslToSelector(a.target) || "body";
     return client.req("POST", "/a11y_audit", {
       json: { session_id: a.session_id, scope: portee },
       timeout: Math.max(client.delaiS, 20),
     });
-  };
-}
+  });
 
 /** `pw_visual` : comparaison de la page (ou d'un élément) à sa référence. */
-export function pwVisual(s: ServicesBrowser) {
-  return async (a: VisualArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    const { client } = o.appel;
+export const pwVisual = (s: ServicesBrowser) =>
+  onSession(s, async ({ client }, a: VisualArgs) => {
     const corps: Dict = {
       session_id: a.session_id,
       name: a.name || "default",
@@ -122,5 +102,4 @@ export function pwVisual(s: ServicesBrowser) {
     if (sel) corps["selector"] = sel;
     if (a.mask !== null && a.mask.length) corps["mask"] = a.mask.map((m) => m.replace(/^css=/u, ""));
     return client.req("POST", "/visual", { json: corps, timeout: Math.max(client.delaiS, 30) });
-  };
-}
+  });

@@ -193,8 +193,6 @@ export async function buildSkillsBlock(
 
 export interface SystemInputs {
   customSys: string | null;
-  /** Ignored (no "Tool Protocols" block), kept for the callers. */
-  activeMcpServers?: unknown;
   userId?: number | null;
   pinnedSkills?: readonly unknown[] | null;
   memoryBlock?: string | null;

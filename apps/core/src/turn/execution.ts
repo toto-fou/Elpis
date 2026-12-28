@@ -492,7 +492,7 @@ export async function* runTurn(
     const lancerTitre = (): { fini: boolean; valeur: string | null } => {
       const t = { fini: false, valeur: null as string | null };
       void bestEffortUnlessAborted("[turn] title generation", () =>
-        useLlmTarget(target, () => reglages.titre(selectedModel, plan.titleContent, "", { chatId })),
+        useLlmTarget(target, () => reglages.titre(selectedModel, plan.titleContent, { chatId })),
       ).then(async (generated) => {
         const v = generated ?? null;
         t.fini = true;

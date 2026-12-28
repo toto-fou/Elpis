@@ -148,14 +148,13 @@ const TITLE_PROMPT =
   "emoji, no Markdown. Never answer or continue the conversation.";
 
 /** The title request: the conversation inside tags and the instruction after it, or a chat model answers the question instead. */
-export function titleMessages(question: string, reply: string): Dict[] {
-  const conversation = `User: ${question}` + (reply ? `\nAssistant (start of reply): ${reply}` : "");
+export function titleMessages(question: string): Dict[] {
   return [
     { role: "system", content: TITLE_PROMPT },
     {
       role: "user",
       content:
-        `<conversation>\n${neutraliserMarqueursTour(inertTag(conversation, "conversation"))}\n</conversation>\n\n` +
+        `<conversation>\n${neutraliserMarqueursTour(inertTag(`User: ${question}`, "conversation"))}\n</conversation>\n\n` +
         "Write the title of the conversation above. Output only the title.",
     },
   ];
@@ -179,14 +178,12 @@ export function titleFromReply(content: string, truncated: boolean): string | { 
 export async function generateChatTitle(
   selectedModel: string | null,
   firstUserText: string | null,
-  assistantText: string | null,
   o: { chatId?: string | null; signal?: AbortSignal | undefined } = {},
 ): Promise<string | null> {
   const t0 = performance.now();
   try {
     const question = safeSlice((firstUserText || "").trim(), 0, 600);
     if (!question) return null;
-    const msgs = titleMessages(question, safeSlice((assistantText || "").trim(), 0, 240));
     const arret = new AbortController();
     const relais = (): void => arret.abort(o.signal?.reason);
     o.signal?.addEventListener("abort", relais, { once: true });
@@ -199,7 +196,7 @@ export async function generateChatTitle(
     let r: [string, string, Dict];
     try {
       if (o.signal?.aborted) relais();
-      r = await llamaChatStreamTokens(msgs, {
+      r = await llamaChatStreamTokens(titleMessages(question), {
         userId: "title",
         modelOverride: selectedModel,
         thinkingMode: false,

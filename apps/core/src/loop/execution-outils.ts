@@ -16,7 +16,7 @@ import type { Dict } from "@elpis/common";
 import { LLAMA_TOOL_PARALLELISM } from "../llm/constantes";
 import { journal } from "../journal";
 import { isJsonReadError } from "./json-errors";
-import type { ContexteParent, ShowImage } from "../tools/catalogue";
+import type { AppelIntegre } from "../tools/catalogue";
 import { categorize } from "../tools/categories";
 import { flattenExceptionMessage } from "../tools/mcp/clients";
 import { toolTraits } from "../tools/traits";
@@ -36,22 +36,16 @@ export interface Progression {
   message?: string | undefined;
 }
 
-export interface RappelsOutil {
+export interface RappelsOutil extends Partial<
+  Pick<AppelIntegre, "callId" | "parent" | "rendreSiAnnule" | "show">
+> {
   meta?: Dict | null;
-  /** Id de l'appel du modèle : les `task_step` d'un sous-agent le portent. */
-  callId?: string | null;
   /** Périmètre du sous-agent qui appelle : son échéance souple borne l'appel. */
   sousAgent?: SousAgent | null;
   /** Conclusion demandée par le parent du sous-agent : elle coupe l'appel comme l'échéance souple. */
   conclure?: AbortSignal | null;
-  /** Contexte du run appelant, transmis à l'outil intégré `task` (héritage `inherit`). */
-  parent?: (() => ContexteParent) | null;
   onProgress?: ((p: Progression) => void | Promise<void>) | null;
   onLog?: ((params: Dict) => void | Promise<void>) | null;
-  /** Un outil intégré y enregistre le résultat à rendre si le tour est annulé pendant l'appel (cf. `AppelIntegre`). */
-  rendreSiAnnule?: ((fournir: () => string | null) => void) | null;
-  /** Shows an image to the model after the round's results (cf. `AppelIntegre`). */
-  show?: ShowImage | null;
   signal?: AbortSignal | undefined;
 }
 

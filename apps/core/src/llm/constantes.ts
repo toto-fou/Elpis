@@ -67,12 +67,21 @@ export function resolveSlotId(
   return libres.length > 0 ? (libres[second % libres.length] ?? preferred) : preferred;
 }
 
-/** Options asynchrones : `avoid` et `prefere` sont relus au moment du choix, `surSlot` rappelé dans la foulée avec le slot retenu (≥ 0). */
-export interface OptionsSlotAsync {
-  avoidOwn?: boolean;
-  avoid?: (() => Iterable<number>) | null;
-  prefere?: (() => number | null) | null;
+/** llama.cpp slot affinity of a run's requests; `slotAvoid` and `slotPrefere` are read at each choice. */
+export interface SlotAffinity {
+  /** Key hashed into a slot instead of the chatId: a sub-agent keeps its slot from one launch to the next. */
+  slotKey?: string | null;
+  /** Slots left alone while another one is free (the waiting parent's, the running siblings'); absent, none. */
+  slotAvoid?: (() => Iterable<number>) | null;
+  /** Slot taken when it is free and not avoided (the caller's last one). */
+  slotPrefere?: (() => number | null) | null;
+  /** Receives the slot of each request (≥ 0): a parent notes the one its sub-agents must avoid. */
   surSlot?: ((slot: number) => void) | null;
+}
+
+/** Slot options of one request; `slotAvoidOwn` leaves alone the slot its key prefers. */
+export interface SlotRequest extends SlotAffinity {
+  slotAvoidOwn?: boolean;
 }
 
 /** The target server's `total_slots`: the built-in engine's last known total (probed while unknown), a connector's probe; 0 when unknown or slotless, never throws. */
@@ -87,10 +96,10 @@ async function totalSlotsVises(): Promise<number> {
 }
 
 /** `resolveSlotId` avec `total_slots` connu (sondé pour un connecteur) et l'occupation de `/slots`, sauté s'il n'y a qu'un slot ; un slot préféré vu occupé est revérifié sur un relevé frais (le cache de 2 s garde le dernier appel de l'appelant). */
-export async function resolveSlotIdAsync(chatId: unknown, options: OptionsSlotAsync = {}): Promise<number> {
+export async function resolveSlotIdAsync(chatId: unknown, options: SlotRequest = {}): Promise<number> {
   const total = await totalSlotsVises();
   if (total <= 1) return resolveSlotId(chatId, total, null);
-  const prefere = options.prefere?.() ?? null;
+  const prefere = options.slotPrefere?.() ?? null;
   let occupes: ReadonlySet<number> | null;
   try {
     occupes = await getBusySlotsSnapshot();
@@ -99,8 +108,8 @@ export async function resolveSlotIdAsync(chatId: unknown, options: OptionsSlotAs
     occupes = null;
   }
   const slot = resolveSlotId(chatId, total, occupes, {
-    avoidOwn: options.avoidOwn ?? false,
-    avoid: options.avoid?.() ?? null,
+    avoidOwn: options.slotAvoidOwn ?? false,
+    avoid: options.slotAvoid?.() ?? null,
     prefere,
   });
   if (slot >= 0) options.surSlot?.(slot);

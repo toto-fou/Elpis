@@ -7,39 +7,21 @@ import type { Dict } from "@elpis/common";
 
 import { inertTag } from "../context/compresseur";
 import type { LlamaChatFn } from "../context/compresseur";
+import type { SlotAffinity } from "../llm/constantes";
 import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
 import { t } from "../language";
 import { splitOrphanThinkClose } from "./chat-commun";
 import { llamaChatWithToolsStream } from "./flux-llm";
-import type { SurTexte } from "./flux-llm";
+import type { OptionsFlux } from "./flux-llm";
 import { recordTurnUsage } from "./ports";
 import { reconcileThinkingContent } from "./reconciliation-raisonnement";
 import { contentText } from "../llm/history-message";
 
 const log = journal("boucle.appels-uniques");
 
-/** Affinité de slot llama.cpp d'un run (cf. `OptionsRun`), pour qu'un appel unique le suive. */
-interface AffiniteSlot {
-  slotKey?: string | null;
-  slotAvoid?: (() => Iterable<number>) | null;
-  slotPrefere?: (() => number | null) | null;
-  surSlot?: ((slot: number) => void) | null;
-}
-
-interface OptionsAppelUnique extends AffiniteSlot {
-  userId?: string | null;
-  modelOverride?: string | null;
-  samplingOverride?: Dict | null;
-  thinkingMode?: boolean;
-  reasoningBudget?: number | null;
-  chatId?: string | null;
-  slotAvoidOwn?: boolean;
-  isCancelled?: (() => boolean) | null;
-  signal?: AbortSignal | undefined;
-  onThinkingToken?: SurTexte;
-  onContentToken?: SurTexte;
+interface OptionsAppelUnique extends Omit<OptionsFlux, "samplingTask"> {
   usageScope?: string;
 }
 
@@ -54,25 +36,12 @@ export async function llamaChatStreamTokens(
   let reponse: Dict;
   try {
     reponse = await llamaChatWithToolsStream(messages, [], {
-      modelOverride: o.modelOverride ?? null,
-      userId: o.userId ?? "guest",
-      thinkingMode: o.thinkingMode ?? false,
-      reasoningBudget: o.reasoningBudget ?? null,
-      samplingOverride: o.samplingOverride ?? null,
-      chatId: o.chatId ?? null,
-      slotAvoidOwn: o.slotAvoidOwn ?? false,
-      slotKey: o.slotKey ?? null,
-      slotAvoid: o.slotAvoid ?? null,
-      slotPrefere: o.slotPrefere ?? null,
-      surSlot: o.surSlot ?? null,
+      ...o,
       samplingTask: "chat",
-      isCancelled: o.isCancelled ?? null,
-      signal: o.signal,
       onThinkingToken: async (t) => {
         pensees.push(t);
         if (o.onThinkingToken) await o.onThinkingToken(t);
       },
-      onContentToken: o.onContentToken ?? null,
     });
   } catch (e) {
     if (estErreurAnnulation(e) || o.signal?.aborted) throw e;
@@ -160,16 +129,8 @@ export async function llamaChat(
 }
 
 /** Résumé de compaction pour B1-18 : appel unique dans le slot déjà tenu par l'appelant, sur l'affinité de slot du run s'il en a une (sous-agent : sans elle, le serveur choisit et peut prendre le slot du parent ou d'un frère). */
-export function compactionAvecSlot(slot: AffiniteSlot = {}): LlamaChatFn {
-  return (messages, o) =>
-    llamaChat(messages, {
-      userId: o.userId,
-      modelOverride: o.modelOverride,
-      samplingOverride: o.samplingOverride,
-      signal: o.signal,
-      usageScope: o.usageScope,
-      ...slot,
-    });
+export function compactionAvecSlot(slot: SlotAffinity = {}): LlamaChatFn {
+  return (messages, o) => llamaChat(messages, { ...o, ...slot });
 }
 
 export const llamaChatCompaction: LlamaChatFn = compactionAvecSlot();

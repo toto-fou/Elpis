@@ -812,15 +812,9 @@ export async function openNativeRound(
       tool_name: toolName,
       final_args: sansIdentite(args as Dict),
       meta: buildCallMeta({
+        ...ctx.c,
         isLocal: isLocalTool(ctx.c.toolCfgMap, toolName),
-        username: ctx.c.username,
-        chatId: ctx.c.chatId,
-        liveShell: ctx.c.liveShell,
         callId,
-        runLogTok: ctx.c.runLogTok,
-        userId: ctx.c.userId,
-        subagent: ctx.c.subagent,
-        webCaptures: ctx.c.webCaptures ?? false,
         vision: NATIF.vision && ctx.c.modelHasVision,
       }),
       args_error: argsError,
@@ -1018,15 +1012,9 @@ export function openTextRound(
       tool_name: toolName,
       final_args: sansIdentite(callArgs ?? {}),
       meta: buildCallMeta({
+        ...ctx.c,
         isLocal: isLocalTool(ctx.c.toolCfgMap, toolName),
-        username: ctx.c.username,
-        chatId: ctx.c.chatId,
-        liveShell: ctx.c.liveShell,
         callId,
-        runLogTok: ctx.c.runLogTok,
-        userId: ctx.c.userId,
-        subagent: ctx.c.subagent,
-        webCaptures: ctx.c.webCaptures ?? false,
         vision: TEXTE.vision && ctx.c.modelHasVision,
       }),
       ...(argsError !== null ? { args_error: argsError } : {}),
@@ -1141,6 +1129,7 @@ export async function runToolBatch(
   const seesImages = channel.vision && ctx.c.modelHasVision;
   const shown = new Map<string, Dict>();
   const resultats = await executeToolBatch(prepared, {
+    ...ctx.c,
     resultsOut,
     executeSingle: (nom, args, r) => {
       if (ctx.c.subagent && nom === "task")
@@ -1169,13 +1158,8 @@ export async function runToolBatch(
     },
     recordMetric: deps.recordMetric,
     isToolFailure: resultIsToolFailure,
-    onEvent,
-    username,
-    chatId: ctx.c.chatId,
     onCancelSnapshot: instantane,
     iteration: o.iteration,
-    isCancelled: ctx.c.isCancelled,
-    signal,
     bornes,
     avantOutil: () => arretSiCompteSuspendu(ctx.c.userId),
   });

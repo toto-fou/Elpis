@@ -20,13 +20,13 @@ import { resultIsToolFailure } from "./contrat-resultat";
 import type { SurEvenement } from "./evenements";
 import type { McpConfig } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
-import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 import type { OutilIntegre } from "../tools/catalogue";
 
 import type { LlamaChatFn } from "../context/compresseur";
-import type { CompactionThreshold } from "../context/porte-compaction";
+import type { SlotAffinity } from "../llm/constantes";
 import type { OptionsFlux } from "./flux-llm";
+import type { OptionsRun } from "./orchestrateur";
 import type { PreparedCall } from "./prepared-call";
 import type { UsageRequete, UsageRun } from "./usage-requete";
 
@@ -167,7 +167,8 @@ export interface LoopDeps {
   llamaChat: LlamaChatFn;
 }
 
-export interface ChampsRun {
+/** Options of a run, their defaults applied, and what its prelude resolved. */
+export interface ChampsRun extends Omit<OptionsRun, "messages"> {
   onEvent: SurEvenement;
   username: string;
   model: string | null;
@@ -176,26 +177,12 @@ export interface ChampsRun {
   samplingOverride: Dict | null;
   thinkingMode: boolean;
   isCancelled: (() => boolean) | null;
-  signal: AbortSignal | undefined;
   compressionEnabled: boolean | null;
   compactionMaxRounds: number | null;
   priority: string;
   liveShell: boolean;
-  /** Captures d'étape du navigateur demandées à l'hôte d'outils (`_meta.web_captures`) ; absent : aucune. */
-  webCaptures?: boolean;
-  /** Périmètre du sous-agent qui fait ce run, `null` pour un tour de premier niveau. */
-  subagent?: SousAgent | null;
   /** Conclusion demandée par le parent (`task_send` wrap_up) : coupe aussi l'appel d'outil en cours de l'enfant. */
   conclure?: AbortSignal | null;
-  wrapupSuffix?: string | null;
-  surTexteSynthese?: ((delta: string) => void) | null;
-  /** Affinité de slot llama.cpp du run (cf. `OptionsRun`). */
-  slotKey?: string | null;
-  slotAvoid?: (() => Iterable<number>) | null;
-  slotPrefere?: (() => number | null) | null;
-  surSlot?: ((slot: number) => void) | null;
-  /** Seuil de compaction du run, tel que reçu ; `null` : celui de l'instance. */
-  compactionThreshold?: CompactionThreshold | null;
   startTime: number;
   modelHasVision: boolean;
   chatKeySuffix: string;
@@ -223,14 +210,9 @@ export class RunContext {
   }
 
   /** Affinité de slot à joindre aux options de chaque appel au moteur du run. */
-  optionsSlot(): Pick<OptionsFlux, "slotKey" | "slotAvoid" | "slotPrefere" | "surSlot"> {
+  optionsSlot(): SlotAffinity {
     const { slotKey, slotAvoid, slotPrefere, surSlot } = this.c;
-    return {
-      ...(slotKey ? { slotKey } : {}),
-      ...(slotAvoid ? { slotAvoid } : {}),
-      ...(slotPrefere ? { slotPrefere } : {}),
-      ...(surSlot ? { surSlot } : {}),
-    };
+    return { slotKey, slotAvoid, slotPrefere, surSlot };
   }
 
   /** One engine call within the account's share, a `low` run after the account's interactive calls; `signal` also ends the wait for the share. */

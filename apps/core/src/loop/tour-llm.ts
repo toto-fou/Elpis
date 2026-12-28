@@ -212,7 +212,7 @@ export class LLMTurnState {
 type TurnOutcome = "ok" | "retry" | "retry_counted" | "stop_empty" | "fatal" | "echeance";
 
 /** Issue d'un tour LLM ; `messages` est TOUJOURS la liste de travail courante (compaction, aplatissement). */
-interface LLMTurn {
+export interface LLMTurn {
   outcome: TurnOutcome;
   messages: Dict[];
   live: LiveText;

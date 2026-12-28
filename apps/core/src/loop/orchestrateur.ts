@@ -9,6 +9,7 @@ import { assembleOperationalContext } from "../context/assemblage";
 import { contentText, roleOf } from "../llm/history-message";
 import type { CompactionThreshold } from "../context/porte-compaction";
 import { LLAMA_MAX_TOOL_ITERATIONS } from "../llm/constantes";
+import type { SlotAffinity } from "../llm/constantes";
 import { resolveContextWindow } from "../llm/fenetre-contexte";
 import { verifyLlmAvailability } from "../llm/sante";
 import { journal } from "../journal";
@@ -133,7 +134,7 @@ interface CanalParent {
   readonly conclure: AbortSignal;
 }
 
-export interface OptionsRun {
+export interface OptionsRun extends SlotAffinity {
   messages: readonly unknown[];
   mcpConfigs?: readonly McpConfig[] | null;
   onEvent?: SurEvenement;
@@ -173,14 +174,6 @@ export interface OptionsRun {
   userSuffixRoom?: number | null;
   /** Chaque `<harness_status>` envoyé au modèle ; `finDeBudget` : ligne « Wrap up » ou « LAST » (bilan d'un sous-agent). */
   surPointEtape?: ((p: { texte: string; finDeBudget: boolean }) => void) | null;
-  /** Clé d'affinité de slot llama.cpp, distincte du chatId (défaut : le chatId) : un sous-agent garde le même slot d'un lancement à l'autre. */
-  slotKey?: string | null;
-  /** Slots que les appels du run ne prennent pas si un autre est libre (parent en attente, frères en cours) ; absent, aucune exclusion. */
-  slotAvoid?: (() => Iterable<number>) | null;
-  /** Slot que les appels du run préfèrent s'il est libre et non évité (le dernier du sous-agent), relu à chaque choix. */
-  slotPrefere?: (() => number | null) | null;
-  /** Reçoit le slot retenu pour chaque appel (≥ 0) : le parent y note celui que ses sous-agents doivent éviter. */
-  surSlot?: ((slot: number) => void) | null;
   /** Canal du parent (enfant en fond) : ses messages sont posés en `user` avant chaque requête ; sa conclusion vaut l'échéance souple (génération coupée, synthèse). */
   canal?: CanalParent | null;
   /** Reçoit, une fois le contexte assemblé, le lecteur des messages de travail courants en forme canonique (tête brute, ce que le moteur a vu, paires appel/résultat complètes) : reprise d'un sous-agent. */
@@ -371,6 +364,7 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
   };
 
   const ctx = new RunContext({
+    ...o,
     onEvent,
     username,
     model,
@@ -379,21 +373,11 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
     samplingOverride: o.samplingOverride ?? null,
     thinkingMode: o.thinkingMode ?? false,
     isCancelled: o.isCancelled ?? null,
-    signal,
     compressionEnabled: o.compressionEnabled ?? null,
     compactionMaxRounds: o.compactionMaxRounds ?? null,
     priority: o.priority ?? "high",
     liveShell: o.liveShell ?? false,
-    webCaptures: o.webCaptures ?? false,
-    subagent: o.subagent ?? null,
     conclure,
-    wrapupSuffix: o.wrapupSuffix ?? null,
-    surTexteSynthese: o.surTexteSynthese ?? null,
-    slotKey: o.slotKey ?? null,
-    slotAvoid: o.slotAvoid ?? null,
-    slotPrefere: o.slotPrefere ?? null,
-    surSlot: o.surSlot ?? null,
-    compactionThreshold: o.compactionThreshold ?? null,
     startTime,
     modelHasVision,
     chatKeySuffix,
@@ -487,17 +471,9 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
       break;
     }
     if (turn.outcome === "fatal")
-      return finishOnError(ctx, rec, resume, {
-        error: turn.error,
-        errKind: turn.errKind,
-        live: turn.live,
-        thinkingParts: turn.thinkingParts,
-        iteration,
-        effectiveIter,
-        hardIter,
-      });
+      return finishOnError(ctx, rec, resume, { ...turn, iteration, effectiveIter, hardIter });
 
-    const { live, rawResponse, usage, finish, msg, toolCalls, iterThinking, rawContentExact } = turn;
+    const { live, usage, finish, toolCalls, iterThinking } = turn;
     let iterClean = turn.iterClean;
     if (finish === "length" && toolCalls.length) {
       await live.flush();
@@ -509,14 +485,7 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
     let prepared: PreparedCall[];
     if (finish === "tool_calls" || toolCalls.length) {
       channel = NATIF;
-      prepared = await openNativeRound(ctx, rec, workingMessages, {
-        live,
-        msg,
-        toolCalls,
-        iterClean,
-        iteration,
-        iterThinking,
-      });
+      prepared = await openNativeRound(ctx, rec, workingMessages, { ...turn, iteration });
     } else {
       const reply = await classifyTextReply(ctx, live, iterClean, iteration);
       const rawText = reply.rawText;
@@ -545,33 +514,11 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
         continue;
       }
       if (!legacy) {
-        if (
-          await resume.plan(ctx, {
-            live,
-            finish,
-            toolCalls,
-            legacyCalls: legacy,
-            iterThinking,
-            iterClean,
-            rawContentExact,
-            rawResponse,
-            usage,
-            gaugeCtxTotal: rec.gaugeCtxTotal,
-            iteration,
-          })
-        ) {
+        if (await resume.plan(ctx, { ...turn, iterClean, gaugeCtxTotal: rec.gaugeCtxTotal, iteration })) {
           hardIter += 1;
           continue;
         }
-        return finishOk(ctx, rec, resume, workingMessages, {
-          live,
-          msg,
-          rawText,
-          finish,
-          iterThinking,
-          iteration,
-          effectiveIter,
-        });
+        return finishOk(ctx, rec, resume, workingMessages, { ...turn, rawText, iteration, effectiveIter });
       }
       malformedRetry = 0;
       channel = TEXTE;

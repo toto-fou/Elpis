@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/runs.ts — background runs (ported from `app-chat.js`): live run pills, polling follow of a non-replayable run, detaching on leaving a conversation, re-attaching to a running run's log. */
+import { recordedRun } from "@elpis/common/thread-runs";
 import { schemaResumeReveil } from "@elpis/contracts";
 import type { ResumeReveil } from "@elpis/contracts";
 import { t } from "../../../platform/i18n";
@@ -371,6 +372,8 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     if (String(e.followedRunChatId.value || "") === id) stopFollowRun();
     const mine = ++f.activeGen;
     const run: ReadRun = {
+      id: st.run_id,
+      known: f.knownRuns,
       gen: mine,
       chatId: id,
       posted: true,
@@ -379,6 +382,8 @@ export function createRuns(c: ChatCore, session: SessionManager) {
       stopped: false,
     };
     f.currentRun = run;
+    run.known.set(recordedRun(run.id), false);
+    l.giveBack(id);
     resetStreamState();
     l.clearToolStreams();
     reconcileThread(st, wake);

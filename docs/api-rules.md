@@ -62,6 +62,17 @@ change applies without a restart.
 `model` and `connector_id` are an atomic pair. `resumable` marks a run whose events are journaled
 and whose disconnect is a **detach**.
 
+A turn replaces the stored thread by its `messages`. Two optional fields protect a chat open in several places:
+
+- `run_id`: 16 hexadecimal digits drawn by the client, the same for every attempt to send the turn. The question
+  and its answer carry it in their `run_ids`, as `chat-<run_id>`;
+- `known_runs`: `{"chat-<run_id>": true}` for each answer the client has to its end, `false` for a question
+  whose answer it does not have.
+
+A turn that would erase a question or an answer the client has not read is refused with 409 `chat_changed`, before
+anything is written: read the chat again, then send the message again. Without `known_runs`, only a `run_id` that
+has already served is refused.
+
 > **Read-only** (`/plan`) is deliberately NOT a request field: it is
 > re-read from the database (`meta_json["plan_mode"]`) by turn preparation
 > (`prepareTurn`) and never received from the client. A tab left open must not

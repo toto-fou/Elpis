@@ -6,6 +6,7 @@ import type { AssistantState } from "./assistants.ts";
 import type { EngineMeta, LlmHealth } from "../models/models.ts";
 import type { Dict, ChatSummary } from "./types.ts";
 import type { SessionTask } from "../tools/types.ts";
+import type { Skill } from "../composer/catalogue.ts";
 
 interface WaitQueue {
   kind: string;
@@ -202,13 +203,25 @@ interface DirectCounter {
   total: number;
 }
 
+/** What the composer held when a message left it. */
+export interface Draft {
+  text: string;
+  files: ChatState["attachedFiles"]["value"];
+  skills: readonly Skill[];
+}
+
 /** Run being read right now (send or re-attach). */
 export interface ReadRun {
+  /** Drawn by the page for a send: every attempt carries it. */
+  id: string;
+  /** `knownRuns` of its thread, whatever the page shows since. */
+  known: Map<string, boolean>;
   gen: number;
   chatId: string | null;
   posted: boolean;
   detached: boolean;
   attached?: boolean;
+  /** Stopped, or given back to the composer: nothing more of it is sent. */
   stopped?: boolean;
   /** Chat created by this turn, model title not yet received by the stream. */
   expectedTitle?: boolean;
@@ -238,6 +251,10 @@ export interface StreamState {
   composeRestoreDraft: string | null;
   todoTouchedThisTurn: boolean;
   shellPend: Map<string, { chunk: string; seq: number }>;
+  /** Runs of the thread shown: `true` once the page has the end of the answer. */
+  knownRuns: Map<string, boolean>;
+  /** Messages the server has not accepted. */
+  unsent: (Draft & { run: ReadRun })[];
 }
 
 export function createStreamState(): StreamState {
@@ -262,6 +279,8 @@ export function createStreamState(): StreamState {
     composeRestoreDraft: null,
     todoTouchedThisTurn: false,
     shellPend: new Map(),
+    knownRuns: new Map(),
+    unsent: [],
   };
 }
 

@@ -739,6 +739,7 @@ L'application garde un nombre limité de conversations actives, fixé par l'admi
 - La recherche de la barre latérale ne lit que les titres. Donnez un titre parlant aux conversations que vous voudrez retrouver.
 - Exportez en **Markdown** pour reprendre l'échange dans un document, en **JSON** pour garder aussi les mesures de chaque réponse.
 - Si une conversation affiche « Cette conversation n'existe plus. », elle a été supprimée depuis un autre onglet ou un autre poste. La liste se met à jour seule.
+- La même conversation peut être ouverte dans deux onglets ou sur deux postes. Si vous écrivez dans celui qui est en retard, votre message n'est pas envoyé : la conversation se met à jour et votre message revient dans la barre de saisie. Lisez la suite, puis renvoyez-le.
 
 ## Les projets
 <!-- help: projects -->

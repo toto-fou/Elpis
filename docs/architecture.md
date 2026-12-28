@@ -392,6 +392,8 @@ sequenceDiagram
 - Streaming is **NDJSON** (one JSON object per line), read with `getReader()`.
 - `stream_options.include_usage: true` is mandatory to get the tokens
   when streaming.
+- A turn from a page that has not read all the stored thread is refused
+  before anything is written (`apps/core/src/turn/stale-page.ts`).
 - Persistence compares `updated_at` (optimistic concurrency) — a conflict
   means another tab wrote in the meantime.
 

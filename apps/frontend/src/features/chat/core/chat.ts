@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/chat.ts — chat component: creates the core state and parts, mounts the chat modules (composer, history, models, voice, images, sampling…), links them and returns the surface read by the root and the domains. */
+import { threadRuns } from "@elpis/common/thread-runs";
 import type { BetaFeature } from "@elpis/contracts";
 import * as Vue from "vue";
 import { nextTick, watch } from "vue";
@@ -217,7 +218,7 @@ export function setupChat(
     { messages, isStreaming, isUserScrolling } as unknown as EditingRefs,
     {
       scrollToBottom: (force) => l.scrollToBottom(force),
-      generateResponse: () => l.generateResponse(),
+      generateResponse: (draft) => l.generateResponse(draft),
       openConfirm: ctx.openConfirm,
       resetDiffCardState: filesCard.resetDiffCardState,
       sweepOrphanCharts: chatRender.sweepOrphanCharts,
@@ -280,6 +281,10 @@ export function setupChat(
       attachRun: (id: string, st: Dict) => runs.attachRun(id, st),
       followRun: (id: string, o: { silent: boolean }) => runs.followRun(id, o),
       _parseFileBlocks: parseFileBlocks,
+      threadRead: (id: string, msgs: readonly Dict[]) => {
+        f.knownRuns = threadRuns(msgs);
+        send.giveBack(id);
+      },
       scrollToBottom: (force?: boolean) => l.scrollToBottom(force),
       settleScrollBottom: () => render.settleScrollBottom(),
       _revokeAllWebShotBlobs: captures._revokeAllWebShotBlobs,
@@ -399,12 +404,11 @@ export function setupChat(
     markRunActive: runs.markRunActive,
     markRunDone: runs.markRunDone,
     stopFollowRun: runs.stopFollowRun,
-    followRun: runs.followRun,
     setFollowBubble: runs.setFollowBubble,
     reattachOrFollow: runs.reattachOrFollow,
     handleStreamEvent: streamView.handleStreamEvent,
-    doGenerate: generation.doGenerate,
     generateResponse: generation.generateResponse,
+    giveBack: send.giveBack,
     sendMessage: send.sendMessage,
     stopGeneration: generation.stopGeneration,
     closeToolStreamsFor: deltas.closeToolStreamsFor,
@@ -497,6 +501,8 @@ export function setupChat(
     }
     runs.stopFollowRun();
     runs.forgetRuns();
+    f.unsent = [];
+    f.knownRuns.clear();
     e.assistantForm.value = { open: false, id: "", values: {} };
     composer.slashClose();
     composer.cancelTemplateFill();

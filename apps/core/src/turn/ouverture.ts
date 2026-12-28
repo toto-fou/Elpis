@@ -90,7 +90,9 @@ export async function ouvrirTour(
     }
     reserverVerrou(uid, plan.chatId, jeton);
   } catch (e) {
-    jobsTour()?.finTour(uid, plan.chatId, plan.runId, { message: false, reponse: false, suffixe: false });
+    // Only what this attempt took: another one of the same turn may hold the rest.
+    if (plan.jobSuffix)
+      jobsTour()?.finTour(uid, plan.chatId, plan.runId, { message: false, reponse: false, suffixe: false });
     throw e;
   }
   return { plan, res, base };

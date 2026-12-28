@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { agentArchive } from "@elpis/bureau";
-import { finArchive } from "@elpis/common";
+import { ArchiveZip } from "@elpis/common";
 import { afterAll, describe, expect, it } from "vitest";
 
 const racine = mkdtempSync(path.join(tmpdir(), "elpis-archive-agent-"));
@@ -16,16 +16,7 @@ afterAll(() => {
 
 /** Noms du répertoire central de l'archive. */
 function noms(zip: Buffer): string[] {
-  const fin = finArchive(zip);
-  if (fin === null) throw new Error("archive illisible");
-  const sortie: string[] = [];
-  for (let i = fin.decalage; i < fin.decalage + fin.taille;) {
-    expect(zip.readUInt32LE(i)).toBe(0x02014b50);
-    const n = zip.readUInt16LE(i + 28);
-    sortie.push(zip.subarray(i + 46, i + 46 + n).toString("utf8"));
-    i += 46 + n + zip.readUInt16LE(i + 30) + zip.readUInt16LE(i + 32);
-  }
-  return sortie.sort();
+  return new ArchiveZip(zip).membres.map((m) => m.nom).sort();
 }
 
 describe("archive de l'agent de bureau", () => {

@@ -22,8 +22,6 @@ import {
   appelEnrichissement,
   installerAppelEnrichissement,
   installerFileImages,
-  politiqueServeurImages,
-  reglerCapacite,
 } from "../../src/images/ports";
 import { takeSlot } from "../../src/images/service";
 import { brancherLlm } from "../../src/llm/branchement";
@@ -75,17 +73,13 @@ describe("brancherBoucle", () => {
     expect(portTodos()).not.toBeNull();
   });
 
-  it("image slots: an `image:` policy (the engine's capacity), a wait beyond it", async () => {
+  it("image slots: as many as the engine's capacity, a wait beyond it", async () => {
     brancherBoucle(t.base);
     const url = "http://images.local:7860";
-    const server = "image:" + url;
-    expect(politiqueServeurImages(server)).toEqual({ maxModels: 1, maxConcurrency: 1 });
-    expect(politiqueServeurImages("builtin")).toBeNull();
-    const a = await takeSlot(url, 2, "high", undefined, () => undefined);
-    const b = await takeSlot(url, 2, "high", undefined, () => undefined);
-    expect(politiqueServeurImages(server)).toEqual({ maxModels: 1, maxConcurrency: 2 });
+    const a = await takeSlot(url, 2, undefined, () => undefined);
+    const b = await takeSlot(url, 2, undefined, () => undefined);
     let attentes = 0;
-    const c = takeSlot(url, 2, "low", undefined, () => {
+    const c = takeSlot(url, 2, undefined, () => {
       attentes += 1;
     });
     await new Promise((ok) => setTimeout(ok, 20));
@@ -93,7 +87,6 @@ describe("brancherBoucle", () => {
     a.release();
     (await c).release();
     b.release();
-    reglerCapacite(server, 1);
   });
 
   it("capture d'un outil `pw_*` : URL, pas et session ; rien pour un autre outil", () => {

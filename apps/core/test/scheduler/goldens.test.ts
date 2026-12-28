@@ -12,7 +12,7 @@ const fichiers = readdirSync(DOSSIER)
   .sort();
 
 describe("goldens de l'ordonnanceur (v9 §7 bis), rejoués sur LLMQueue", () => {
-  it("the seven classic scenarios are present", () => expect(fichiers).toHaveLength(7));
+  it("the four scenarios of a slot queue are present", () => expect(fichiers).toHaveLength(4));
 
   for (const fichier of fichiers) {
     it(`${fichier} : mêmes événements aux mêmes instants, mêmes instantanés`, async () => {

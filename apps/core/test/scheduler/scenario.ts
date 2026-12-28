@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/scheduler/scenario.ts — rejeu d'un scénario au format des goldens `ordonnanceur_*.json`. */
 import { LLMQueueAborted } from "../../src/llm/scheduler/file";
-import type { LLMQueue, Priorite, Slot } from "../../src/llm/scheduler/file";
+import type { LLMQueue, Slot } from "../../src/llm/scheduler/file";
 import { fileDeTest } from "./aides";
 
 /** A step holds the slot for its duration, an engine call (`generer`) as a tool (`outil`). */
 export type Etape = { generer?: number; outil?: number };
+/** `modele`, `priorite`: recorded with the scenarios; the queue has one model per server and one priority. */
 export type Demande = {
   id: string;
   arrivee: number;
   serveur: string;
   modele: string;
-  priorite?: Priorite;
+  priorite?: "high";
   etapes: Etape[];
 };
-export type PolicyLimits = { max_models?: number; max_concurrency?: number };
+export type PolicyLimits = { max_models?: 1; max_concurrency: number };
 /** `mode`: the recorded scenarios name the queue's only mode, `classic`. */
 export type Entrees = {
   harnais: "ordonnanceur";
@@ -26,8 +27,12 @@ export type Entrees = {
 };
 export type Instantane = Record<string, string[]>;
 export type Sorties = { ordre: string[]; instantanes: Record<string, Instantane> };
-/** Appelé après chaque événement du scénario (vérification d'invariants). */
-export type Observateur = (q: LLMQueue, t: number, politiques: Record<string, PolicyLimits>) => void;
+/** Called after each event of the scenario with the slots held per server (invariants). */
+export type Observateur = (
+  tenus: Record<string, number>,
+  t: number,
+  politiques: Record<string, PolicyLimits>,
+) => void;
 
 export const FINS = ["fin", "abandon"];
 const CLES = {
@@ -49,8 +54,13 @@ export function verifier(entrees: Entrees): void {
   cles("entrees", entrees);
   if (entrees.mode !== undefined && entrees.mode !== "classic")
     throw new Error(`unknown mode ${entrees.mode}`);
+  for (const [s, p] of Object.entries(entrees.serveurs)) {
+    const modeles = new Set(entrees.demandes.filter((d) => d.serveur === s).map((d) => d.modele));
+    if ((p.max_models ?? 1) !== 1 || modeles.size > 1) throw new Error(`${s}: one model per server`);
+  }
   for (const d of entrees.demandes) {
     cles("demande", d);
+    if ((d.priorite ?? "high") !== "high") throw new Error(`${d.id}: one priority`);
     for (const e of d.etapes) cles("etape", e);
   }
   for (const a of entrees.actions ?? []) cles("action", a);
@@ -74,23 +84,22 @@ function photographier(journal: Evenement[], demandes: Demande[], t: number): In
 export async function rejouer(
   entrees: Entrees,
   observer?: Observateur,
-): Promise<Sorties & { finies: Set<string> }> {
+): Promise<Sorties & { finies: Set<string>; file: LLMQueue; politiques: Record<string, PolicyLimits> }> {
   verifier(entrees);
   const politiques = structuredClone(entrees.serveurs);
-  const versPolitique = (p: PolicyLimits = {}) => ({
-    maxModels: p.max_models ?? 1,
-    maxConcurrency: p.max_concurrency ?? 1,
-  });
-  const { h, q } = fileDeTest({}, { politique: (s) => versPolitique(politiques[s]) });
+  const { h, q } = fileDeTest(
+    Object.fromEntries(Object.entries(politiques).map(([s, p]) => [s, p.max_concurrency])),
+  );
   const journal: Evenement[] = [];
   const compteurs = new Map<string, number>();
   const finies = new Set<string>();
+  const tenus: Record<string, number> = {};
   const noter = (d: Demande, ev: string): void => {
     const k = (compteurs.get(d.id) ?? 0) + 1;
     compteurs.set(d.id, k);
     journal.push({ t: h.t, rang: entrees.demandes.indexOf(d), k, id: d.id, ev });
     if (FINS.includes(ev)) finies.add(d.id);
-    observer?.(q, h.t, politiques);
+    observer?.(tenus, h.t, politiques);
   };
   const controleurs = new Map(entrees.demandes.map((d) => [d.id, new AbortController()]));
   const instantanes: Record<string, Instantane> = {};
@@ -100,7 +109,7 @@ export async function rejouer(
     const signal = controleurs.get(d.id)?.signal;
     let slot: Slot;
     try {
-      slot = await q.acquire({ server: d.serveur, model: d.modele, priority: d.priorite ?? "high", signal });
+      slot = await q.acquire({ server: d.serveur, signal });
     } catch (e) {
       if (!(e instanceof LLMQueueAborted)) throw e;
       noter(d, "abandon");
@@ -111,10 +120,12 @@ export async function rejouer(
       noter(d, "abandon");
       return;
     }
+    tenus[d.serveur] = (tenus[d.serveur] ?? 0) + 1;
     try {
       noter(d, "admis");
       for (const e of d.etapes) await h.attendre(e.outil ?? e.generer ?? 0);
     } finally {
+      tenus[d.serveur] = (tenus[d.serveur] ?? 0) - 1;
       slot.release();
     }
     noter(d, "fin");
@@ -126,8 +137,8 @@ export async function rejouer(
     h.planifier(a.a, () => {
       if (a.annuler) controleurs.get(a.annuler)?.abort();
       for (const [s, p] of Object.entries(a.politique ?? {})) {
-        politiques[s] = { ...politiques[s], ...p };
-        q.setPolicy(s, versPolitique(politiques[s]));
+        politiques[s] = p;
+        q.setCapacity(s, p.max_concurrency);
       }
     });
   }
@@ -136,5 +147,11 @@ export async function rejouer(
   await h.avancer();
   if (finies.size === entrees.demandes.length) await Promise.all(lancees);
   const ordre = journal.sort((a, b) => a.t - b.t || a.rang - b.rang || a.k - b.k);
-  return { ordre: ordre.map((e) => `t=${instant(e.t)} ${e.id} ${e.ev}`), instantanes, finies };
+  return {
+    ordre: ordre.map((e) => `t=${instant(e.t)} ${e.id} ${e.ev}`),
+    instantanes,
+    finies,
+    file: q,
+    politiques,
+  };
 }

@@ -41,65 +41,27 @@ Tous les goldens de ce dossier ont ce format :
 
 ## Harnais `ordonnanceur`
 
-Sept fichiers (`ordonnanceur_*.json`, v9 §7 bis) : l'admission des appels au
-moteur par `LLMQueue` (exclusivité de modèle, créneaux, priorités,
-annulation, politique à chaud). Un fichier peut
-porter plusieurs serveurs indépendants, chacun étant un scénario. Rejeu :
+Four files (`ordonnanceur_*.json`, v9 §7 bis): the slots of the image engines
+given by `LLMQueue` (capacity, cancellation, capacity changed on the fly). A
+file may carry several independent servers, each one being a scenario. Replay:
 `apps/core/test/scheduler/`.
 
-Variante modélisée : un seul processus, verrou d'exclusivité local (sans
-Redis), la politique fait foi. Les temps sont des secondes logiques à partir de
-0 ; le rejeu fait tourner l'ordonnanceur réel sous une horloge logique qui
-saute au prochain minuteur, sans sommeil réel.
+Times are logical seconds from 0; the replay runs the real queue under a
+logical clock that jumps to the next timer, without a real wait.
 
 ### Règles figées
 
-Tout est propre à chaque serveur : deux serveurs ne se gênent jamais.
+Everything is per server: two servers never disturb each other.
 
-**Niveau 1 : modèle actif.**
-
-1. Un serveur a au plus un modèle actif ; le *groupe* est l'ensemble des
-   demandes admises sur ce modèle. `max_models` vaut 1 dans les fichiers.
-2. Une demande pour le modèle actif rejoint le groupe aussitôt, `high` comme
-   `low`, même si d'autres attendent un autre modèle ; elle reste soumise aux
-   créneaux (niveau 2).
-3. Une demande pour un autre modèle attend que le groupe soit vide. Une `high`
-   qui attend ainsi est *inscrite* jusqu'à ce qu'elle passe.
-4. Quand le groupe se vide, les demandes qui attendent sont reconsidérées dans
-   leur ordre d'arrivée : la première qui passe prend le serveur pour son
-   modèle, puis celles qui veulent ce modèle la rejoignent (règle 2).
-5. **Grâce.** Si la dernière demande sortie du groupe est une `high`, son
-   modèle est *en grâce* pendant 8 s. Une demande pour le modèle en grâce
-   prend le serveur aussitôt (`high` ou `low`). La grâce tombe dès qu'une
-   demande prend le serveur, quel que soit son modèle. Une `high` n'est jamais
-   retenue par la grâce.
-6. **Portail des `low`.** Une `low` qui veut un autre modèle que le modèle
-   actif ou en grâce ne passe pas tant qu'une `high` est inscrite (règle 3) ou
-   qu'une grâce court sur un autre modèle. Passée le portail, elle attend
-   encore que le groupe soit vide (règle 3).
-7. **Plafond du portail.** 30 s après le premier instant où le portail la
-   retient, le portail est levé pour cette `low`, définitivement. L'attente
-   d'un autre modèle (règle 3) ne compte pas dans ces 30 s.
-
-**Niveau 2 : créneaux du modèle (`max_concurrency`).**
-
-8. Une demande prend un créneau à son admission et le tient
-   jusqu'à sa fin : `admis` = niveau 1 franchi et créneau pris.
-9. File des créneaux : `high` avant `low`, ordre d'entrée dans chaque
-   priorité, jamais de préemption.
-10. **Plafond des créneaux.** À chaque créneau rendu, une `low` qui attend
-    dans cette file depuis plus de 30 s (strictement) passe avant les `high`
-    entrées dans la file après elle. Son attente compte depuis son entrée
-    dans la file : son admission au niveau 1.
-11. **Politique à chaud** (`{"a": t, "politique": …}`) : la nouvelle
-    `max_concurrency` s'applique à l'instant `t`. Une hausse sert aussitôt les
-    demandes en file, dans l'ordre de la règle 9 ; une baisse ne préempte
-    rien : les créneaux en trop disparaissent à mesure qu'ils sont rendus.
-
-**Annulation** (`{"a": t, "annuler": id}`) :
-
-12. Elle n'agit que pendant l'attente (avant `admis`) ; sinon elle est sans
-    effet. L'abandon est constaté à l'instant `a` même.
+1. A request takes a slot when it is admitted (`admis`) and holds it until it
+   ends; a server has `max_concurrency` slots.
+2. Beyond them, the requests wait in the order they arrived.
+3. **Capacity on the fly** (`{"a": t, "politique": …}`): the new
+   `max_concurrency` applies at instant `t`. A raise serves the waiting
+   requests at once, in the order of rule 2; a cut interrupts nothing: the
+   slots in excess go as they are given back.
+4. **Cancellation** (`{"a": t, "annuler": id}`) acts during the wait only
+   (before `admis`); it is seen at instant `a` itself.
 
 ### Règles de construction (vérifiées par le rejeu)
 
@@ -122,12 +84,12 @@ Tout est propre à chaque serveur : deux serveurs ne se gênent jamais.
 | `serveurs` | `{nom: {"max_models": 1, "max_concurrency": n}}`, les deux clés requises |
 | `mode` | `classic` (défaut) |
 | `demandes` | liste ordonnée, identifiants uniques (chaînes non vides) |
-| `actions` | `{"a": t, "annuler": id}` (règle 12) ou `{"a": t, "politique": {serveur: {"max_concurrency": n}}}` (règle 11) ; défaut `[]` |
+| `actions` | `{"a": t, "annuler": id}` (règle 4) ou `{"a": t, "politique": {serveur: {"max_concurrency": n}}}` (règle 3) ; défaut `[]` |
 | `instantanes` | instants croissants où l'état est relevé ; défaut `[]` |
 
 Une demande : `{"id", "arrivee", "serveur", "modele", "priorite", "etapes"}`,
-`modele` chaîne non vide, `priorite` `high` (défaut) ou `low`. Étapes,
-exécutées une fois la demande admise :
+`modele` (one per server) and `priorite` (`high`) as they were recorded: the
+queue knows neither. Étapes, exécutées une fois la demande admise :
 
 | Étape | Sens |
 |---|---|

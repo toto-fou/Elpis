@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/images/service.test.ts — capacités en cache, créneaux de la file commune (attente, Stop, priorités, délai), génération rangée par compte, enrichissement. */
+/** apps/core/test/images/service.test.ts — cached capabilities, slots of the image queue (wait, Stop, order, delay), images stored per account, prompt writing. */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ import { getImageConfig } from "../../src/images/config";
 import type { ImageError } from "../../src/images/base";
 import { editSystemPrompt, enhancePrompt, systemPrompt } from "../../src/images/enhance";
 import { recentTimings, root, saveImages } from "../../src/images/magasin";
-import { fileImages, installerFileImages } from "../../src/images/ports";
+import { installerFileImages } from "../../src/images/ports";
 import type { MessageLlm } from "../../src/images/ports";
 import {
   capabilities,
@@ -81,33 +81,33 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
 
   it("tous pris : `onWait` une fois, puis le créneau passe au suivant ; adresses indépendantes", async () => {
     const attentes: string[] = [];
-    const a = await takeSlot("http://gpu", 1, "high", undefined, () => attentes.push("a"));
+    const a = await takeSlot("http://gpu", 1, undefined, () => attentes.push("a"));
     expect(attentes).toEqual([]);
-    const second = takeSlot("http://gpu", 1, "high", undefined, () => attentes.push("b"));
+    const second = takeSlot("http://gpu", 1, undefined, () => attentes.push("b"));
     await attendre(20);
     expect(attentes).toEqual(["b"]);
-    const autre = await takeSlot("http://autre", 1, "high", undefined, () => attentes.push("c"));
+    const autre = await takeSlot("http://autre", 1, undefined, () => attentes.push("c"));
     a.release();
     const b = await second;
     b.release();
     autre.release();
+    (await takeSlot("http://gpu", 1, undefined, () => attentes.push("d"))).release();
     expect(attentes).toEqual(["b"]);
-    expect(fileImages().stats("image:http://gpu").active_models).toEqual([]);
   });
 
-  it("`high` passe devant `low` ; Stop pendant l'attente : « cancelled », sans créneau pris", async () => {
+  it("in the order of arrival; Stop during the wait: `cancelled`, no slot taken", async () => {
     const ordre: string[] = [];
-    const tenu = await takeSlot("http://prio", 1, "high", undefined, sansSuivi);
-    const bas = takeSlot("http://prio", 1, "low", undefined, sansSuivi).then((c) => {
-      ordre.push("low");
-      return c;
-    });
-    const haut = takeSlot("http://prio", 1, "high", undefined, sansSuivi).then((c) => {
-      ordre.push("high");
-      return c;
-    });
+    const tenu = await takeSlot("http://prio", 1, undefined, sansSuivi);
     const stop = new AbortController();
-    const annule = takeSlot("http://prio", 1, "high", stop.signal, sansSuivi);
+    const annule = takeSlot("http://prio", 1, stop.signal, sansSuivi);
+    const premier = takeSlot("http://prio", 1, undefined, sansSuivi).then((c) => {
+      ordre.push("first");
+      return c;
+    });
+    const second = takeSlot("http://prio", 1, undefined, sansSuivi).then((c) => {
+      ordre.push("second");
+      return c;
+    });
     await attendre(10);
     stop.abort();
     const e = await annule.catch((x: unknown) => x);
@@ -116,18 +116,18 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
       "Generation canceled.",
     ]);
     tenu.release();
-    (await haut).release();
-    (await bas).release();
-    expect(ordre).toEqual(["high", "low"]);
+    (await premier).release();
+    (await second).release();
+    expect(ordre).toEqual(["first", "second"]);
   });
 
   it("`onWait` qui lève (émission coupée) : la demande quitte la file, aucun créneau ne reste tenu", async () => {
-    const tenu = await takeSlot("http://emit", 1, "high", undefined, sansSuivi);
-    const coupee = await takeSlot("http://emit", 1, "high", undefined, () => {
+    const tenu = await takeSlot("http://emit", 1, undefined, sansSuivi);
+    const coupee = await takeSlot("http://emit", 1, undefined, () => {
       throw new Error("emit KO");
     }).catch((x: unknown) => x);
     expect((coupee as Error).message).toBe("emit KO");
-    const serviePendant = await takeSlot("http://emit", 1, "high", undefined, async () => {
+    const serviePendant = await takeSlot("http://emit", 1, undefined, async () => {
       tenu.release();
       await attendre(10);
       throw new Error("emit KO");
@@ -135,22 +135,18 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
     expect((serviePendant as Error).message).toBe("emit KO");
     const attentes: string[] = [];
     const suivant = await Promise.race([
-      takeSlot("http://emit", 1, "high", undefined, () => attentes.push("attente")),
+      takeSlot("http://emit", 1, undefined, () => attentes.push("attente")),
       attendre(1000).then(() => null),
     ]);
     expect(suivant).not.toBeNull();
-    expect(attentes).toEqual([]);
     suivant?.release();
-    expect(
-      fileImages()
-        .stats("image:http://emit")
-        .active_models.every((m) => m.shared_busy === 0),
-    ).toBe(true);
+    (await takeSlot("http://emit", 1, undefined, () => attentes.push("attente"))).release();
+    expect(attentes).toEqual([]);
   });
 
   it("attente au-delà du plafond : « busy »", async () => {
-    const tenu = await takeSlot("http://lent", 1, "high", undefined, sansSuivi);
-    const e = await takeSlot("http://lent", 1, "high", undefined, sansSuivi, 0.05).catch((x: unknown) => x);
+    const tenu = await takeSlot("http://lent", 1, undefined, sansSuivi);
+    const e = await takeSlot("http://lent", 1, undefined, sansSuivi, 0.05).catch((x: unknown) => x);
     expect([(e as ImageError).code, (e as ImageError).message]).toEqual([
       "busy",
       "Image engine busy for too long.",
@@ -179,7 +175,7 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
       expect((e as ImageError).code).toBe("cancelled");
       const attentes: string[] = [];
       const t0 = performance.now();
-      const suivant = await takeSlot(m.url, 1, "high", undefined, () => attentes.push("attente"));
+      const suivant = await takeSlot(m.url, 1, undefined, () => attentes.push("attente"));
       expect(attentes).toEqual(["attente"]);
       expect(performance.now() - t0).toBeGreaterThan(150);
       suivant.release();
@@ -189,7 +185,8 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
     }
   });
 
-  it("sd-server ne prend pas de créneau : sa propre file publie la position", async () => {
+  it("sd-server takes no slot: its own queue publishes the position", async () => {
+    const held = await takeSlot(moteur.url, 1, undefined, sansSuivi);
     moteur.file("POST /sdcpp/v1/img_gen", [{ statut: 202, ...json({ id: "s1" }) }]);
     moteur.file("GET /sdcpp/v1/jobs/s1", [
       json({ status: "completed", result: { images: [PNG.toString("base64")] } }),
@@ -200,7 +197,7 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
       sansSuivi,
     );
     expect(out.map((r) => r.seed)).toEqual([4]);
-    expect(fileImages().stats("image:" + moteur.url).active_models).toEqual([]);
+    held.release();
   });
 });
 

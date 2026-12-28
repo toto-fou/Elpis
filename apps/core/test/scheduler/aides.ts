@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/scheduler/aides.ts — horloge logique : rejoue l'ordonnanceur sans attente réelle. */
 import { LLMQueue } from "../../src/llm/scheduler/file";
-import type { Politique, SourcesFile } from "../../src/llm/scheduler/file";
 
 type Evenement = { t: number; seq: number; rappel: () => void };
 
@@ -13,40 +12,25 @@ export class HorlogeLogique {
   private seq = 0;
   private readonly evenements: Evenement[] = [];
 
-  readonly maintenant = (): number => this.t;
-
-  /** Minuteries encore armées (celles de la file comprises). */
-  get armees(): number {
-    return this.evenements.length;
+  planifier(delaiS: number, rappel: () => void): void {
+    this.evenements.push({ t: this.t + Math.max(0, delaiS), seq: (this.seq += 1), rappel });
   }
-
-  readonly planifier = (delaiS: number, rappel: () => void): (() => void) => {
-    const e = { t: this.t + Math.max(0, delaiS), seq: (this.seq += 1), rappel };
-    this.evenements.push(e);
-    return () => {
-      if (this.evenements.includes(e)) this.evenements.splice(this.evenements.indexOf(e), 1);
-    };
-  };
 
   attendre(delaiS: number): Promise<void> {
     return new Promise((fin) => this.planifier(delaiS, fin));
   }
 
   /** Comme la boucle asyncio : les rappels d'un même instant d'abord, puis ce qu'ils ont réveillé. */
-  async avancer(jusqua = Infinity): Promise<void> {
+  async avancer(): Promise<void> {
     await vider();
-    for (;;) {
-      const prochains = this.evenements.filter((e) => e.t <= jusqua);
-      if (prochains.length === 0) break;
-      this.t = Math.min(...prochains.map((e) => e.t));
-      for (const e of prochains.filter((x) => x.t === this.t).sort((a, b) => a.seq - b.seq)) {
-        if (!this.evenements.includes(e)) continue;
+    while (this.evenements.length > 0) {
+      this.t = Math.min(...this.evenements.map((e) => e.t));
+      for (const e of this.evenements.filter((x) => x.t === this.t).sort((a, b) => a.seq - b.seq)) {
         this.evenements.splice(this.evenements.indexOf(e), 1);
         e.rappel();
       }
       await vider();
     }
-    if (Number.isFinite(jusqua)) this.t = Math.max(this.t, jusqua);
   }
 }
 
@@ -64,17 +48,9 @@ export function suivre<T>(p: Promise<T>): {
   return suivi;
 }
 
-/** Test queue: servers of one model and one slot unless given, on a logical clock. */
-export function fileDeTest(
-  politiques: Record<string, Politique> = {},
-  sources: Partial<SourcesFile> = {},
-): { h: HorlogeLogique; q: LLMQueue } {
-  const h = new HorlogeLogique();
-  const q = new LLMQueue({
-    politique: (s) => politiques[s] ?? { maxModels: 1, maxConcurrency: 1 },
-    horloge: h.maintenant,
-    planifier: h.planifier,
-    ...sources,
-  });
-  return { h, q };
+/** Test queue: its servers with their slots (one unless given), and a logical clock for what holds them. */
+export function fileDeTest(slots: Record<string, number> = {}): { h: HorlogeLogique; q: LLMQueue } {
+  const q = new LLMQueue();
+  for (const [server, n] of Object.entries(slots)) q.setCapacity(server, n);
+  return { h: new HorlogeLogique(), q };
 }

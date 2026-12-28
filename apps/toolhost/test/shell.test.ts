@@ -66,7 +66,7 @@ import {
   strErreur,
   Tampon,
 } from "../src/mcp/shell/pont";
-import type { AgentOutils, BacShell } from "../src/mcp/shell/pont";
+import type { BacShell } from "../src/mcp/shell/pont";
 import { NO_CALLBACK } from "./no-callback";
 
 const ARGS_REGLAGES = { ...reglagesPont };
@@ -938,7 +938,7 @@ describe("plancher de débord et tampon", () => {
           ecrits.push(rel);
           return {};
         },
-      }) as unknown as AgentOutils;
+      }) as unknown as AgentClient;
     const r = {
       stdout: Buffer.from("123456"),
       stderr: Buffer.alloc(0),

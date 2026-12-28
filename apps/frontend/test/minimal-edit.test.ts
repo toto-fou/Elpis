@@ -3,7 +3,22 @@
 import { strict as assert } from "node:assert";
 import { it } from "vitest";
 
-import { apply, compute } from "../src/utils/minimal-edit";
+import { compute } from "../src/utils/minimal-edit";
+
+/** Reference application on a string (LF line endings, Monaco-style columns). */
+function apply(before: string, edit: ReturnType<typeof compute>): string {
+  if (!edit) return before;
+  const lines = before.split("\n");
+  const offset = (line: number, col: number): number => {
+    let o = 0;
+    for (let i = 0; i < line - 1; i++) o += (lines[i] ?? "").length + 1;
+    return o + (col - 1);
+  };
+  const r = edit.range;
+  const a = offset(r.startLineNumber, r.startColumn);
+  const b = offset(r.endLineNumber, r.endColumn);
+  return before.slice(0, a) + edit.text + before.slice(b);
+}
 
 const vaEtVient = (a: string, b: string) => apply(a, compute(a, b));
 

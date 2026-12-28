@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   applyElpisTheme,
-  contrast,
+  luminance,
   monacoColors,
   readColor,
   readTokens,
@@ -16,6 +16,13 @@ import {
 } from "../../src/features/editor/editor-theme";
 
 const HEX_MONACO = /^#[0-9a-f]{6}([0-9a-f]{2})?$/;
+
+type Rgba = Parameters<typeof luminance>[0];
+
+function contrast(a: Rgba, b: Rgba): number {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p) as [number, number];
+  return (x + 0.05) / (y + 0.05);
+}
 
 describe("couleurs calculées", () => {
   it("lit #rgb, #rrggbb, #rrggbbaa, rgb(), rgba() et la syntax à barre", () => {

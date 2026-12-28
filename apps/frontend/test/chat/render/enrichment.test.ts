@@ -15,7 +15,6 @@ import { exportChat } from "../../../src/features/chat/export";
 import { markdownEngine } from "../../../src/features/chat/render/instance";
 import { parsePath } from "../../../src/utils/pure-utils";
 import {
-  COMPONENT_ATTRIBUTE,
   NO_CHARTS_ATTRIBUTE,
   markdownClick,
   configureEnrichment,
@@ -122,25 +121,6 @@ describe("enrichirBlocs", () => {
     ]);
     expect(zone.textContent).not.toContain("0123456789a");
   });
-
-  it("passe historique : les corps possédés par un composant sont sautés", () => {
-    const svg =
-      '<pre><code class="language-svg">&lt;svg xmlns="http://www.w3.org/2000/svg"&gt;&lt;rect/&gt;&lt;/svg&gt;</code></pre>';
-    const hote = document.createElement("div");
-    hote.innerHTML =
-      '<div class="markdown-body" ' +
-      COMPONENT_ATTRIBUTE +
-      ">" +
-      svg +
-      '</div><div class="markdown-body">' +
-      svg +
-      "</div>";
-    document.body.appendChild(hote);
-    enrichBlocks(hote, true);
-    expect(hote.querySelectorAll(".svg-render").length).toBe(1);
-    expect(hote.querySelector("[" + COMPONENT_ATTRIBUTE + "] .svg-render")).toBeNull();
-    expect(hote.querySelector("[" + COMPONENT_ATTRIBUTE + "] pre")).not.toBeNull();
-  });
 });
 
 describe("MarkdownContent enrichit son propre corps", () => {
@@ -155,7 +135,6 @@ describe("MarkdownContent enrichit son propre corps", () => {
     await nextTick();
     const wrapper = hote.querySelector(".code-wrapper");
     expect(wrapper).not.toBeNull();
-    expect(hote.firstElementChild?.hasAttribute(COMPONENT_ATTRIBUTE)).toBe(true);
     etat.value = { content: "```py\nx\n```", isStreaming: false };
     await nextTick();
     expect(hote.querySelector(".code-wrapper")).toBe(wrapper);

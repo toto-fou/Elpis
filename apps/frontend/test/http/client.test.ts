@@ -5,13 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SessionManager } from "../../src/features/auth/session";
 import { HttpClient } from "../../src/platform/http/client";
-import {
-  decodeError,
-  isUnconfirmed,
-  failureMessage,
-  legacyErrorMessage,
-  valueOrNull,
-} from "../../src/platform/http/result";
+import { decodeError, failureMessage, legacyErrorMessage, valueOrNull } from "../../src/platform/http/result";
 import { abandon, COMPTE_A, COMPTE_B, faireClient, fetchManuel, json, texte } from "../aides";
 
 const MOI = {
@@ -100,7 +94,6 @@ describe("classement des réponses", () => {
       status: 500,
       error: { detail: null, raw: "Internal Server Error" },
     });
-    expect(isUnconfirmed(r)).toBe(true);
     expect(legacyErrorMessage(r)).toBe(
       "Le serveur a rencontré un problème. Réessayez, ou demandez à votre administrateur si le problème persiste.",
     );
@@ -112,7 +105,6 @@ describe("classement des réponses", () => {
     expect(r).toEqual({ type: "network", reason: "Failed to fetch" });
     expect(session.state.status).toBe("signed_in");
     expect(f).toHaveBeenCalledTimes(1);
-    expect(isUnconfirmed(r)).toBe(true);
   });
 
   it("annulation par l'appelant", async () => {

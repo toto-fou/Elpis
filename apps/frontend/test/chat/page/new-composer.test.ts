@@ -13,7 +13,7 @@ import {
   MODELS_DOMAIN_KEY,
   PAGE_DOMAIN_KEY,
 } from "../../../src/features/chat/page/domains";
-import { shortenModelName, countTasks, contextChip } from "../../../src/features/chat/page/chips";
+import { countTasks, contextChip } from "../../../src/features/chat/page/chips";
 import { CHAT_PREFERENCES_KEY } from "../../../src/features/settings/chat-display";
 import { prefsDeroule } from "../preferences";
 import { appelsDe, demonter, etat, monter, noms } from "./montage";
@@ -109,10 +109,7 @@ describe("libellés des puces", () => {
     expect(contextChip(sansFenetre, null)).toBeNull();
   });
 
-  it("nom de modèle abrégé ; tâches faites, total et tâche en cours", () => {
-    expect(shortenModelName("qwen3-coder-30b")).toBe("qwen3-coder");
-    expect(shortenModelName("models/Mistral-Small-24B-Q4.gguf")).toBe("Mistral-Small");
-    expect(shortenModelName("unmodeletreslongsansaucuntiret")).toBe("unmodeletresl…");
+  it("tâches faites, total et tâche en cours", () => {
     expect(
       countTasks([
         { content: "a", status: "completed" },

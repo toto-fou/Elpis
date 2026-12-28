@@ -71,7 +71,7 @@ function globalsPortes(mode, surcharges) {
   return Object.assign(tout, globalsSessionInertes(), {
     ElpisMarkdown: md,
     elpisToolSegments: src("tools/segments.ts").toolSegments,
-    setupChatThinkingTitle: src("stream/thinking-title.ts").setupChatThinkingTitle,
+    setupChatThinkingTitle: () => src("stream/thinking-title.ts"),
     setupChatHelpersMisc: src("stream/helpers.ts").setupChatHelpersMisc,
     setupChatWebshot: src("message/web-captures.ts").setupChatWebshot,
     setupChatCompressionUI: src("stream/compression.ts").setupChatCompressionUI,
@@ -90,8 +90,7 @@ function globalsPortes(mode, surcharges) {
       .createMemoryCards,
     setupChatDiffCard: require("../../../apps/frontend/src/features/chat/message/changed-files.ts")
       .createFileCards,
-    elpisFilesChanged: require("../../../apps/frontend/src/features/chat/message/changed-files.ts")
-      .elpisFilesChanged,
+    elpisFilesChanged: require("../../../apps/frontend/src/features/chat/message/changed-files.ts"),
     setupChatSearch: require("../../../apps/frontend/src/features/chat/history/search.ts").createChatSearch,
     setupChatHistory: (vue, refs, ctx, deps) =>
       require("../../../apps/frontend/src/features/chat/history/history.ts").createChatHistory(

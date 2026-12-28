@@ -14,7 +14,6 @@ import { markdownClick } from "../../src/features/chat/render/enrichment";
 import { HELP_SECTIONS } from "../../src/features/settings/help";
 import {
   headingAnchor,
-  splitGuide,
   readGuide,
   mountSection,
   targetHeading,
@@ -24,6 +23,7 @@ import { CONSOLE_CHAPTERS, consoleChapter } from "../../src/features/admin/help"
 import { NAV_ADMIN } from "../../src/features/admin/registry";
 import type { MountedSection } from "../../src/features/settings/help-render";
 import { demonter, etat, monter } from "../chat/page/montage";
+import { splitGuide } from "./split-guide";
 
 const mouvement = await import("../../src/platform/motion");
 

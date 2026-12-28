@@ -2,7 +2,7 @@
 /** apps/frontend/test/settings/help-link-definitions.test.ts — link definitions of the guide never open a section of their own. */
 import { describe, expect, it } from "vitest";
 
-import { splitGuide } from "../../src/features/settings/help-render";
+import { splitGuide } from "./split-guide";
 
 describe("link definitions in the guide", () => {
   it("a definition before the first heading opens no section", () => {

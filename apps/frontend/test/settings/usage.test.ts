@@ -36,7 +36,6 @@ describe("setupUsage", () => {
     expect(U.usageBars.value[1]!.note).toBe("80 % de l'entrée");
     expect(U.usageBarMax.value).toBe(1000);
     expect(U.usageSourceMax.value).toBe(900);
-    expect(U.usageThinkingPct.value).toBe(25);
     expect(U.usageSourceTitle(TOKENS.by_source[0]!)).toContain("Chat — 900 tokens, 3 tours");
   });
 
@@ -47,7 +46,6 @@ describe("setupUsage", () => {
     expect(U.usageDays.value).toBe(30);
     await new Promise((r) => setTimeout(r, 0));
     expect(U.usageBars.value[0]!.value).toBe(0);
-    expect(U.usageThinkingPct.value).toBe(0);
   });
 
   it("erreurs : HTTP, service injoignable", async () => {

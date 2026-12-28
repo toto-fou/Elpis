@@ -30,7 +30,6 @@ function globalsChat() {
   const ansi = src("utils/ansi.ts");
   const images = src("features/images/formats.ts");
   return {
-    setupChatHelpersJson: src("utils/helpers-json.ts").setupChatHelpersJson,
     elpisLlamaUrl: { suivreHotePort: src("utils/llama-url.ts").followHostPort },
     ...globalsUtilitaires(),
     elpisAnsi: { ansiToHtml: ansi.ansiToHtml, escapeHtml: ansi.escapeHtml },
@@ -48,7 +47,6 @@ function globalsChat() {
 function apiEnrichissement() {
   const e = src("features/chat/render/enrichment.ts");
   return {
-    ATTRIBUT: e.COMPONENT_ATTRIBUTE,
     configurer: e.configureEnrichment,
     enrichir: e.enrichBlocks,
     balayer: e.sweepCharts,

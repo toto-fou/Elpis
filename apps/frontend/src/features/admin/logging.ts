@@ -8,7 +8,7 @@ import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import { copyText } from "../../utils/dom";
 import { declareDraft } from "./drafts";
-import { reportReadFailure, failureText } from "./failure";
+import { reportReadFailure, failureText, whileBusy } from "./failure";
 import type { BaseAdmin } from "./state";
 import { trackLoading } from "./load-tracking";
 const LOADER_NAME = "loadAuditStatus";
@@ -193,9 +193,8 @@ export function createLogging(b: BaseAdmin) {
 
   /** Freeze or lift: immediate write, outside the bar. */
   async function toggleFreeze(body: Record<string, unknown>, success: string): Promise<boolean> {
-    auditFreezeInProgress.value = true;
-    auditFreezeError.value = "";
-    try {
+    return whileBusy(auditFreezeInProgress, async () => {
+      auditFreezeError.value = "";
       const { r, erreur: error } = await writeSettings(body);
       if (!r) {
         auditFreezeError.value = error ?? "";
@@ -208,9 +207,7 @@ export function createLogging(b: BaseAdmin) {
       focus(r.hold ? "jnl-lever" : "jnl-motif");
       await refreshState(r);
       return true;
-    } finally {
-      auditFreezeInProgress.value = false;
-    }
+    });
   }
 
   /** Freezes the purge: reason required, then the word "GELER" to type. */
@@ -261,9 +258,8 @@ export function createLogging(b: BaseAdmin) {
   /** Writes `audit.test`; the server accepts one every 10 s (429 otherwise). */
   async function writeTestAudit(): Promise<void> {
     if (auditTestInProgress.value || auditTestPending.value) return;
-    auditTestInProgress.value = true;
-    auditTestError.value = "";
-    try {
+    await whileBusy(auditTestInProgress, async () => {
+      auditTestError.value = "";
       const r = await http.request(
         "/api/admin/audit/test",
         { method: "POST" },
@@ -279,9 +275,7 @@ export function createLogging(b: BaseAdmin) {
           auditTestError.value = "";
         }, TEST_PAUSE_MS);
       }
-    } finally {
-      auditTestInProgress.value = false;
-    }
+    });
   }
 
   async function copyNonce(): Promise<void> {

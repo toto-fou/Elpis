@@ -16,7 +16,7 @@ import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { asObjectArray, asObject } from "../../utils/json-read";
 import { profileName } from "../../utils/network-profile";
-import { objectSchema, reportFailure, reportReadFailure } from "./failure";
+import { objectSchema, reportFailure, reportReadFailure, send } from "./failure";
 import { localDateTime } from "./timestamps";
 import type { BaseAdmin, DisplayedGroup } from "./state";
 import { readPath } from "./state";
@@ -25,8 +25,8 @@ import { z } from "zod";
 type ChoosableEngine = z.infer<typeof schemaMoteurChoisissable> & { base_url?: string };
 type AccessAccount = z.infer<typeof schemaReponseAccesCompte>;
 
-/** Mutation whose outcome is unknown (network, server outage, unreadable response): the administrator checks the list. */
-const unconfirmed = (): { ambigu: string } => ({ ambigu: t("admin:accounts.unconfirmed") });
+/** Mutation refused: the server's detail; outcome unknown (network, server outage, unreadable response): the administrator checks the list. */
+const DETAILED = { detail: true, unconfirmed: "admin:accounts.unconfirmed" } as const;
 /** Suspension: only the propagation hint counts, its absence does not undo the action. */
 const schemaSuspension = z.looseObject({ propagated: z.boolean().optional() });
 const PAGE_SIZE = 25;
@@ -407,10 +407,7 @@ export function createAccounts(b: BaseAdmin) {
   async function saveAccess(url: string, m: AccessForm): Promise<boolean> {
     const { body, changed } = loadedAccess(m);
     if (!changed) return true;
-    const r = await http.request(url, { method: "PUT" }, { json: body });
-    if (r.type === "ok") return true;
-    reportFailure(ctx, r, t("admin:accounts.access_not_saved"), { detail: true, ...unconfirmed() });
-    return false;
+    return !!(await send(b, "PUT", url, "admin:accounts.access_not_saved", { json: body, ...DETAILED }));
   }
 
   // ── Loading the accounts ───────────────────────────────────────────────
@@ -455,18 +452,13 @@ export function createAccounts(b: BaseAdmin) {
       t("admin:accounts.delete_one.sandbox_confirm"),
       t("admin:accounts.keep"),
     );
-    const r = await http.request(
-      `/api/admin/users/${u.id}` + (withSandbox ? "?delete_sandbox=true" : ""),
-      { method: "DELETE" },
-      { schema: objectSchema },
-    );
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:accounts.delete_failed"), {
-        detail: true,
-        ambigu: t("admin:accounts.delete_user_unconfirmed"),
-      });
-      return;
-    }
+    const url = `/api/admin/users/${u.id}` + (withSandbox ? "?delete_sandbox=true" : "");
+    const r = await send(b, "DELETE", url, "admin:accounts.delete_failed", {
+      schema: objectSchema,
+      detail: true,
+      unconfirmed: "admin:accounts.delete_user_unconfirmed",
+    });
+    if (!r) return;
     const data = r.value;
     if (data["sandbox_deleted"]) {
       showToast(t("admin:accounts.toast.user_and_sandbox_deleted"));
@@ -504,15 +496,11 @@ export function createAccounts(b: BaseAdmin) {
   async function confirmReset(): Promise<void> {
     const target = resetTarget.value;
     if (!target || !newPasswordInput.value) return;
-    const r = await http.request(
-      "/api/admin/reset-password",
-      { method: "POST" },
-      { json: { target_id: target.id, new_password: newPasswordInput.value } },
-    );
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:accounts.reset_failed"), { detail: true });
-      return;
-    }
+    const r = await send(b, "POST", "/api/admin/reset-password", "admin:accounts.reset_failed", {
+      json: { target_id: target.id, new_password: newPasswordInput.value },
+      detail: true,
+    });
+    if (!r) return;
     showToast(t("admin:accounts.toast.ok"));
     closeReset();
     newPasswordInput.value = "";
@@ -601,13 +589,13 @@ export function createAccounts(b: BaseAdmin) {
     ed.saving = true;
     let gid = ed.id;
     if (gid === null || ed.name.trim() !== o["name"] || ed.description.trim() !== o["description"]) {
-      const r = await http.request(
-        gid === null ? "/api/admin/groups" : `/api/admin/groups/${gid}`,
-        { method: gid === null ? "POST" : "PUT" },
-        { json: { name: ed.name.trim(), description: ed.description.trim() }, schema: objectSchema },
-      );
-      if (r.type !== "ok") {
-        reportFailure(ctx, r, t("admin:accounts.group_not_saved"), { detail: true, ...unconfirmed() });
+      const url = gid === null ? "/api/admin/groups" : `/api/admin/groups/${gid}`;
+      const r = await send(b, gid === null ? "POST" : "PUT", url, "admin:accounts.group_not_saved", {
+        json: { name: ed.name.trim(), description: ed.description.trim() },
+        schema: objectSchema,
+        ...DETAILED,
+      });
+      if (!r) {
         ed.saving = false;
         return;
       }
@@ -645,16 +633,14 @@ export function createAccounts(b: BaseAdmin) {
       true,
     );
     if (!ok) return;
-    const r = await http.request(`/api/admin/groups/${g.id}`, { method: "DELETE" });
-    if (r.type === "ok") {
-      if (groupEditOpen(g)) closeGroupEdit();
-      await loadGroups();
-      await loadUsers();
-      showToast(t("admin:accounts.toast.group_deleted"));
-    } else
-      reportFailure(ctx, r, t("admin:accounts.delete_failed"), {
-        ambigu: t("admin:accounts.delete_group_unconfirmed"),
-      });
+    const r = await send(b, "DELETE", `/api/admin/groups/${g.id}`, "admin:accounts.delete_failed", {
+      unconfirmed: "admin:accounts.delete_group_unconfirmed",
+    });
+    if (!r) return;
+    if (groupEditOpen(g)) closeGroupEdit();
+    await loadGroups();
+    await loadUsers();
+    showToast(t("admin:accounts.toast.group_deleted"));
   }
 
   // ── Inline account editor ───────────────────────────────────────
@@ -719,11 +705,10 @@ export function createAccounts(b: BaseAdmin) {
       t("admin:accounts.revoke_access.confirm"),
     );
     if (!ok) return;
-    const r = await http.request(`/api/admin/users/${u.id}/access/revoke`, { method: "POST" });
-    if (r.type === "ok") {
-      showToast(t("admin:accounts.toast.token_access_revoked"));
-      void loadUserAccess(u.id);
-    } else reportFailure(ctx, r, t("admin:accounts.revoke_access.failed"));
+    const url = `/api/admin/users/${u.id}/access/revoke`;
+    if (!(await send(b, "POST", url, "admin:accounts.revoke_access.failed"))) return;
+    showToast(t("admin:accounts.toast.token_access_revoked"));
+    void loadUserAccess(u.id);
   }
   /** Deactivation date as a tooltip, with the author when it is an administrator. */
   function deactivationTitle(u: CompteConsole): string {
@@ -746,19 +731,12 @@ export function createAccounts(b: BaseAdmin) {
           t("admin:accounts.unsuspend.confirm"),
         );
     if (!ok) return;
-    const action = deactivate ? "suspend" : "unsuspend";
-    const r = await http.request(
-      `/api/admin/users/${u.id}/${action}`,
-      { method: "POST" },
-      { schema: schemaSuspension },
-    );
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:accounts.update_failed"), {
-        detail: true,
-        ...unconfirmed(),
-      });
-      return;
-    }
+    const url = `/api/admin/users/${u.id}/${deactivate ? "suspend" : "unsuspend"}`;
+    const r = await send(b, "POST", url, "admin:accounts.update_failed", {
+      schema: schemaSuspension,
+      ...DETAILED,
+    });
+    if (!r) return;
     const propagated = deactivate ? (r.value.propagated ?? true) : true;
     if (propagated)
       showToast(
@@ -830,7 +808,7 @@ export function createAccounts(b: BaseAdmin) {
     if (r.type === "ok") return r.value;
     reportFailure(ctx, r, t("admin:accounts.edit_failed", { what }), {
       detail: true,
-      ...unconfirmed(),
+      ambigu: t("admin:accounts.unconfirmed"),
     });
     return null;
   }

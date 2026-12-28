@@ -11,7 +11,7 @@ import {
 import type { CorpsReglagesAgents } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { reportFailure } from "./failure";
+import { reportFailure, whileBusy } from "./failure";
 import type { BaseAdmin } from "./state";
 import { t } from "../../platform/i18n";
 
@@ -39,8 +39,7 @@ export function createAgentsAdmin(b: BaseAdmin) {
   /** Whole section sent; an unknown type or mode, or a number out of bounds, is refused by the core (400). */
   async function saveAgentsConfig(): Promise<boolean> {
     if (agentsSaving.value) return false;
-    agentsSaving.value = true;
-    try {
+    return whileBusy(agentsSaving, async () => {
       const body: CorpsReglagesAgents = { agents: e.agentsConfig.value };
       const r = await http.request(
         "/api/admin/agents",
@@ -62,9 +61,7 @@ export function createAgentsAdmin(b: BaseAdmin) {
           { network: t("admin:subagents.save_unreachable") },
         );
       return false;
-    } finally {
-      agentsSaving.value = false;
-    }
+    });
   }
 
   return {

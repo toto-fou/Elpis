@@ -12,7 +12,7 @@ import type { TextKey } from "../../platform/i18n";
 import { ensureVendor } from "../../platform/vendor";
 import { reducedMotion } from "../../utils/dom";
 import { isObject, asObjectArray, asObject } from "../../utils/json-read";
-import { objectSchema, reportFailure, reportReadFailure } from "./failure";
+import { objectSchema, reportReadFailure, send } from "./failure";
 import type { BaseAdmin } from "./state";
 import { writePeriod, readPeriod, validPeriod } from "./period";
 import { loadFailed, loadSucceeded } from "./load-tracking";
@@ -471,17 +471,12 @@ export function createMetrics(b: BaseAdmin) {
       ? await ctx.openTypedConfirm(title, message, typedWord, t("common:actions.delete"))
       : await openConfirm(title, message, true, t("common:actions.delete"));
     if (!ok) return false;
-    const res = await http.request(
-      "/api/admin/metrics/purge",
-      { method: "POST" },
-      { json: { ...body, dry_run: false }, schema: objectSchema },
-    );
-    if (res.type !== "ok") {
-      reportFailure(ctx, res, t("admin:metrics.purge.failed"), {
-        ambigu: t("admin:metrics.purge.unconfirmed"),
-      });
-      return false;
-    }
+    const res = await send(b, "POST", "/api/admin/metrics/purge", "admin:metrics.purge.failed", {
+      json: { ...body, dry_run: false },
+      schema: objectSchema,
+      unconfirmed: "admin:metrics.purge.unconfirmed",
+    });
+    if (!res) return false;
     const done = asObject(res.value["deleted"]);
     const n = Object.values(done).reduce<number>((a, v) => a + (Number(v) || 0), 0);
     showToast(t("admin:metrics.purge.done", { count: n, n: formatNumber(n) }), "success");

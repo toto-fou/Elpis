@@ -31,6 +31,7 @@ import { focusKeeper as creerGardeFocus, trapTab } from "../../utils/focus";
 import { copyText } from "../../utils/dom";
 import { failureMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
+import { whileBusy } from "./failure";
 import type { BaseAdmin } from "./state";
 import { trackLoading } from "./load-tracking";
 import { t } from "../../platform/i18n";
@@ -649,9 +650,8 @@ export function createIdentity(b: BaseAdmin) {
       if (!ok) return false;
     }
     const cardError = part === "url" ? authUrlError : authModeError;
-    authBusy.value = true;
-    cardError.value = "";
-    try {
+    return whileBusy(authBusy, async () => {
+      cardError.value = "";
       const { r, error } = await call("PUT", "/settings", body);
       if (!r) {
         cardError.value = error ?? "";
@@ -660,9 +660,7 @@ export function createIdentity(b: BaseAdmin) {
       apply(r, part);
       showToast(t("admin:sso.settings_saved"), "success");
       return true;
-    } finally {
-      authBusy.value = false;
-    }
+    });
   }
 
   /** Forgets the test result (and the reply of a test still in flight). */
@@ -968,13 +966,10 @@ export function createIdentity(b: BaseAdmin) {
       t("common:actions.delete"),
     );
     if (!ok) return;
-    authBusy.value = true;
-    authDrawerError.value = "";
-    try {
+    await whileBusy(authBusy, async () => {
+      authDrawerError.value = "";
       await sendSecret(f.id, "");
-    } finally {
-      authBusy.value = false;
-    }
+    });
   }
 
   /** Tests the form settings as they are; the result clears as soon as these settings change on screen. */

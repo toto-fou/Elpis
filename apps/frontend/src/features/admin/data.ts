@@ -9,7 +9,7 @@ import { t } from "../../platform/i18n";
 import { asObjectArray, asObject, asString } from "../../utils/json-read";
 import { captureSession } from "../auth/session-guard";
 import { declareDraft } from "./drafts";
-import { objectSchema, reportReadFailure, failureText } from "./failure";
+import { objectSchema, reportReadFailure, failureText, whileBusy } from "./failure";
 import type { BaseAdmin } from "./state";
 
 type TreeNode = Record<string, unknown>;
@@ -156,8 +156,7 @@ export function createData(b: BaseAdmin) {
     dbTest.value = d ? trialOutcome<DetailTestBase>(d) : { state: "idle", detail: null };
   }
   async function saveDatabase(): Promise<void> {
-    dbBusy.value = true;
-    try {
+    await whileBusy(dbBusy, async () => {
       const d = await posterBase("/save", baseBody());
       if (!d) return;
       if (d["ok"]) {
@@ -165,9 +164,7 @@ export function createData(b: BaseAdmin) {
         dbForm.value.password = "";
         await loadDatabase();
       } else showToast(asString(d["error"]) || t("admin:data.toast.failed"), "error");
-    } finally {
-      dbBusy.value = false;
-    }
+    });
   }
   async function simulateDatabase(): Promise<void> {
     dbSim.value = { state: "busy", detail: null };

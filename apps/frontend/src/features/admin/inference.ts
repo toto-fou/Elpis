@@ -12,7 +12,7 @@ import type { ConnecteurLlm, RapportMoteur, ReponseConnecteursPartages } from "@
 import type { Ref } from "vue";
 
 import type { ApiResult } from "../../platform/http/result";
-import { reportFailure, reportReadFailure, failureText } from "./failure";
+import { reportReadFailure, failureText, send, whileBusy } from "./failure";
 import type { BaseAdmin } from "./state";
 import { focusKeeper as createFocusGuard, trapTab } from "../../utils/focus";
 import { t } from "../../platform/i18n";
@@ -62,18 +62,13 @@ export function createInference(b: BaseAdmin) {
   /** "Test": full probe (addresses, version, model, context, metrics, missing options). */
   async function testBuiltinEngine(): Promise<void> {
     if (engineReportTest.value) return;
-    engineReportTest.value = true;
-    try {
-      const r = await http.request(
-        "/api/admin/llm/engine/test",
-        { method: "POST" },
-        { schema: schemaReponseRapportMoteur },
-      );
-      if (r.type === "ok") engineReport.value = r.value.rapport;
-      else reportFailure(ctx, r, t("admin:connections.engine_probe_failed"));
-    } finally {
-      engineReportTest.value = false;
-    }
+    await whileBusy(engineReportTest, async () => {
+      const url = "/api/admin/llm/engine/test";
+      const r = await send(b, "POST", url, "admin:connections.engine_probe_failed", {
+        schema: schemaReponseRapportMoteur,
+      });
+      if (r) engineReport.value = r.value.rapport;
+    });
   }
 
   // ── Conversation compression ──────────────────────────────────
@@ -86,8 +81,7 @@ export function createInference(b: BaseAdmin) {
   }
   async function saveCompressionCfg(): Promise<boolean> {
     if (!compressionCfg.value || compressionSaving.value) return false;
-    compressionSaving.value = true;
-    try {
+    return whileBusy(compressionSaving, async () => {
       const r = await http.request(
         "/api/admin/compression-config",
         { method: "POST" },
@@ -96,9 +90,7 @@ export function createInference(b: BaseAdmin) {
       if (r.type !== "ok") return false;
       compressionCfg.value = r.value;
       return true;
-    } finally {
-      compressionSaving.value = false;
-    }
+    });
   }
 
   // ── Shared LLM connectors ────────────────────────────────────
@@ -201,8 +193,7 @@ export function createInference(b: BaseAdmin) {
   async function saveAdmLlmConnector(): Promise<void> {
     const f = admLlmForm.value;
     if (!f) return;
-    admLlmBusy.value = true;
-    try {
+    await whileBusy(admLlmBusy, async () => {
       const editing = !!f.id;
       const url = editing ? "/api/admin/llm/connectors/" + f.id : "/api/admin/llm/connectors";
       const body: Record<string, unknown> = {
@@ -218,22 +209,19 @@ export function createInference(b: BaseAdmin) {
         const v = f.context_window;
         body["context_window"] = typeof v === "number" && v > 0 ? Math.round(v) : null;
       }
-      const r = await http.request(url, { method: editing ? "PUT" : "POST" }, { json: body });
-      if (r.type === "ok") {
-        await loadAdminLlmConnectors();
-        closeEngineDrawer();
-        showToast(
-          editing ? t("admin:connections.connector_updated") : t("admin:connections.connector_added"),
-          "success",
-        );
-      } else
-        reportFailure(ctx, r, t("admin:connections.failed"), {
-          detail: true,
-          ambigu: t("admin:connections.connector_unconfirmed"),
-        });
-    } finally {
-      admLlmBusy.value = false;
-    }
+      const r = await send(b, editing ? "PUT" : "POST", url, "admin:connections.failed", {
+        json: body,
+        detail: true,
+        unconfirmed: "admin:connections.connector_unconfirmed",
+      });
+      if (!r) return;
+      await loadAdminLlmConnectors();
+      closeEngineDrawer();
+      showToast(
+        editing ? t("admin:connections.connector_updated") : t("admin:connections.connector_added"),
+        "success",
+      );
+    });
   }
   async function deleteAdmLlmConnector(c: ConnecteurLlm): Promise<void> {
     const ok = await openConfirm(
@@ -242,16 +230,15 @@ export function createInference(b: BaseAdmin) {
       true,
     );
     if (!ok) return;
-    const r = await http.request("/api/admin/llm/connectors/" + c.id, { method: "DELETE" });
-    if (r.type === "ok") {
-      closeEngineDrawer();
-      await loadAdminLlmConnectors();
-      showToast(t("admin:connections.deleted"), "success");
-    } else
-      reportFailure(ctx, r, t("admin:connections.delete_failed"), {
-        detail: true,
-        ambigu: t("admin:connections.delete_unconfirmed"),
-      });
+    const url = "/api/admin/llm/connectors/" + c.id;
+    const r = await send(b, "DELETE", url, "admin:connections.delete_failed", {
+      detail: true,
+      unconfirmed: "admin:connections.delete_unconfirmed",
+    });
+    if (!r) return;
+    closeEngineDrawer();
+    await loadAdminLlmConnectors();
+    showToast(t("admin:connections.deleted"), "success");
   }
   async function testAdmLlmConnector(c: ConnecteurLlm): Promise<void> {
     admLlmTest.value = { ...admLlmTest.value, [c.id]: { testing: true } };

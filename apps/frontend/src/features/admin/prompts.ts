@@ -7,7 +7,7 @@ import {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { reportFailure, reportReadFailure } from "./failure";
+import { reportReadFailure, send, whileBusy } from "./failure";
 import type { BaseAdmin, SystemPrompt } from "./state";
 import { formatDecimals } from "../../platform/format";
 import { t } from "../../platform/i18n";
@@ -134,8 +134,7 @@ export function createPrompts(b: BaseAdmin) {
 
   /** List of the prompts folder; primes the preview with all the categories the first time. */
   async function loadSystemPrompts(): Promise<void> {
-    promptsLoading.value = true;
-    try {
+    await whileBusy(promptsLoading, async () => {
       const r = await http.request("/api/admin/system-prompts", {}, { schema: schemaReponsePromptsSysteme });
       if (r.type !== "ok") {
         reportReadFailure(ctx, r, t("admin:prompts.load_failed"));
@@ -147,9 +146,7 @@ export function createPrompts(b: BaseAdmin) {
       const first = promptsList.value[0];
       if (!promptsSelected.value && first) await selectPrompt(first.category);
       else await refreshPreview();
-    } finally {
-      promptsLoading.value = false;
-    }
+    });
   }
 
   /** Loads a category into the editor (`_TEMPLATE` read-only); confirms dropping the local changes. */
@@ -163,8 +160,7 @@ export function createPrompts(b: BaseAdmin) {
       );
       if (!ok) return;
     }
-    promptsLoading.value = true;
-    try {
+    await whileBusy(promptsLoading, async () => {
       const url =
         category === "_TEMPLATE"
           ? "/api/admin/system-prompts/_template"
@@ -177,9 +173,7 @@ export function createPrompts(b: BaseAdmin) {
       promptsSelected.value = category;
       promptsEditorText.value = r.value.content || "";
       promptsEditorDirty.value = false;
-    } finally {
-      promptsLoading.value = false;
-    }
+    });
   }
 
   /** Saves the editor content then refreshes the list and the preview. */
@@ -187,28 +181,20 @@ export function createPrompts(b: BaseAdmin) {
     const cat = promptsSelected.value;
     if (!cat || cat === "_TEMPLATE") return undefined;
     if (!promptsEditorDirty.value) return undefined;
-    promptsLoading.value = true;
-    try {
-      const r = await http.request(
-        `/api/admin/system-prompts/${encodeURIComponent(cat)}`,
-        { method: "PUT" },
-        { json: { content: promptsEditorText.value } },
-      );
-      if (r.type !== "ok") {
-        reportFailure(ctx, r, t("admin:prompts.save_failed"), {
-          detail: true,
-          ambigu: t("admin:prompts.save_unconfirmed"),
-        });
-        return false;
-      }
+    return whileBusy(promptsLoading, async () => {
+      const url = `/api/admin/system-prompts/${encodeURIComponent(cat)}`;
+      const r = await send(b, "PUT", url, "admin:prompts.save_failed", {
+        json: { content: promptsEditorText.value },
+        detail: true,
+        unconfirmed: "admin:prompts.save_unconfirmed",
+      });
+      if (!r) return false;
       promptsEditorDirty.value = false;
       showToast(t("admin:prompts.saved", { cat }), "success");
       await loadSystemPrompts();
       await refreshPreview();
       return true;
-    } finally {
-      promptsLoading.value = false;
-    }
+    });
   }
 
   /** Removes the console version of the selected prompt after confirmation: the shipped text applies again. */
@@ -222,25 +208,18 @@ export function createPrompts(b: BaseAdmin) {
       t("admin:prompts.restore"),
     );
     if (!ok) return;
-    promptsLoading.value = true;
-    try {
-      const r = await http.request(`/api/admin/system-prompts/${encodeURIComponent(cat)}`, {
-        method: "DELETE",
+    await whileBusy(promptsLoading, async () => {
+      const url = `/api/admin/system-prompts/${encodeURIComponent(cat)}`;
+      const r = await send(b, "DELETE", url, "admin:prompts.restore_failed", {
+        detail: true,
+        unconfirmed: "admin:prompts.restore_unconfirmed",
       });
-      if (r.type !== "ok") {
-        reportFailure(ctx, r, t("admin:prompts.restore_failed"), {
-          detail: true,
-          ambigu: t("admin:prompts.restore_unconfirmed"),
-        });
-        return;
-      }
+      if (!r) return;
       promptsEditorDirty.value = false;
       showToast(t("admin:prompts.restored", { cat }), "success");
       await selectPrompt(cat);
       await loadSystemPrompts();
-    } finally {
-      promptsLoading.value = false;
-    }
+    });
   }
 
   /** Whether the console version of a prompt replaces its shipped text. */

@@ -15,7 +15,7 @@ import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { copyText } from "../../utils/dom";
 import { readableProfile, storedTexts } from "../../utils/network-profile";
-import { reportFailure, reportReadFailure } from "./failure";
+import { reportFailure, reportReadFailure, send, whileBusy } from "./failure";
 import { DEFAULT_DISK, DEFAULT_JOBS } from "./state";
 import type { BaseAdmin, EditedExecConfig, EditedNetworkProfile } from "./state";
 import { domainsWithoutAddress, IPV4, isHardenedProfile, appliedRules } from "./network-view";
@@ -431,9 +431,8 @@ export function createSandboxAdmin(b: BaseAdmin) {
 
   async function recreateStaleNetContainers(): Promise<void> {
     if (!staleNetContainers.value.length || staleNetBusy.value) return;
-    staleNetBusy.value = true;
-    let succeeded = 0;
-    try {
+    await whileBusy(staleNetBusy, async () => {
+      let succeeded = 0;
       for (const c of staleNetContainers.value) {
         const r = await http.request(`/api/admin/sandbox/containers/${c.user_id}`, { method: "DELETE" });
         if (r.type === "ok") succeeded++;
@@ -449,9 +448,7 @@ export function createSandboxAdmin(b: BaseAdmin) {
       );
       staleNetContainers.value = [];
       await loadSandboxContainers();
-    } finally {
-      staleNetBusy.value = false;
-    }
+    });
   }
 
   async function loadExecConfig(): Promise<void> {
@@ -613,11 +610,8 @@ export function createSandboxAdmin(b: BaseAdmin) {
       t("admin:sandbox.containers.stop"),
     );
     if (!ok) return;
-    const r = await http.request(`/api/admin/sandbox/containers/${userId}/stop`, { method: "POST" });
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:sandbox.containers.failed"), { detail: true });
-      return;
-    }
+    const url = `/api/admin/sandbox/containers/${userId}/stop`;
+    if (!(await send(b, "POST", url, "admin:sandbox.containers.failed", { detail: true }))) return;
     showToast(t("admin:sandbox.containers.stopped"), "success");
     await loadSandboxContainers();
   }
@@ -629,11 +623,8 @@ export function createSandboxAdmin(b: BaseAdmin) {
       t("admin:sandbox.containers.destroy"),
     );
     if (!ok) return;
-    const r = await http.request(`/api/admin/sandbox/containers/${userId}`, { method: "DELETE" });
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:sandbox.containers.failed"), { detail: true });
-      return;
-    }
+    const url = `/api/admin/sandbox/containers/${userId}`;
+    if (!(await send(b, "DELETE", url, "admin:sandbox.containers.failed", { detail: true }))) return;
     showToast(t("admin:sandbox.containers.destroyed"), "success");
     await loadSandboxContainers();
   }
@@ -645,11 +636,11 @@ export function createSandboxAdmin(b: BaseAdmin) {
       t("admin:sandbox.gc.run"),
     );
     if (!ok) return;
-    const r = await http.request("/api/admin/sandbox/gc", { method: "POST" }, { schema: schemaCleanup });
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:sandbox.gc.failed"), { detail: true });
-      return;
-    }
+    const r = await send(b, "POST", "/api/admin/sandbox/gc", "admin:sandbox.gc.failed", {
+      schema: schemaCleanup,
+      detail: true,
+    });
+    if (!r) return;
     showToast(t("admin:sandbox.gc.done", { value: (r.value.stopped ?? []).length }), "success");
     await loadSandboxContainers();
   }

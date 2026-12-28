@@ -20,10 +20,10 @@ import type { FastifyRequest } from "fastify";
 import {
   isChatSaveRefusal,
   archiveChat,
+  archiveChatsBeyondCap,
   deleteAllChats,
   deleteChat,
   deleteChatsByIds,
-  enforceRecentChatsCap,
   getChat,
   listChats,
   maintenant,
@@ -156,7 +156,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           if (body.plan_mode === true) await setChatPlanMode(base, uid, chatId, true);
           const noProject =
             !!body.project_id && (await setChatProject(base, uid, chatId, body.project_id)) === null;
-          await enforceRecentChatsCap(base, uid);
+          await archiveChatsBeyondCap(base, uid);
           const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
           dep.logMetric?.("new_chat", 1, { user: nom });
           return { id: chatId, ...(noProject ? { project_id: null } : {}) };
@@ -309,7 +309,6 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           const { ids } = parseBody(req, schemaCorpsIdsChats);
           let n = 0;
           for (const cid of ids) if (await archiveChat(base, uid, cid)) n++;
-          if (n) await enforceRecentChatsCap(base, uid);
           return { ok: true, archived: n };
         },
       },
@@ -321,7 +320,6 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         traiter: async (req) => {
           const uid = requestAccountId(req);
           if (!(await archiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
-          await enforceRecentChatsCap(base, uid);
           return { ok: true };
         },
       },
@@ -333,7 +331,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         traiter: async (req) => {
           const uid = requestAccountId(req);
           if (!(await unarchiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
-          await enforceRecentChatsCap(base, uid);
+          await archiveChatsBeyondCap(base, uid);
           return { ok: true };
         },
       },

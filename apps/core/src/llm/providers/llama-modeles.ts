@@ -145,7 +145,7 @@ export function downloadPct(progress: unknown): number | null {
 /** Client dédié à un suivi de chargement (une connexion, hors du pool de surveillance) ; remplaçable en test. */
 let newSseClient = (timeoutS: number): ClientHttp =>
   new ClientHttp({
-    delais: delais(timeoutS, { connect: 5.0, read: timeoutS, write: 5.0 }),
+    delais: delais(timeoutS, { connect: 5.0 }),
     limites: { maxConnections: 1, keepaliveExpiry: 5 },
   });
 

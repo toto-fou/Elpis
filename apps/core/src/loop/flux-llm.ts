@@ -19,7 +19,7 @@ import { measuredRequestTokens } from "../llm/tokens";
 import { currentTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
 import { delais, HTTPStatusError, streamTimeoutForCtx } from "../llm/client-http";
-import type { ClientHttp, Delais, ReponseFlux } from "../llm/client-http";
+import type { ClientHttp, Delais, ReponseHttp } from "../llm/client-http";
 import { anthropicChatWithToolsStream } from "../llm/providers/anthropic";
 import { engineCaps } from "../llm/providers/llama-capacites";
 import {
@@ -650,7 +650,7 @@ export async function llamaChatWithToolsStream(
     try {
       o.signal?.throwIfAborted();
       const debutMs = performance.now();
-      const resp: ReponseFlux = await client.stream("POST", reqUrl, {
+      const resp: ReponseHttp = await client.stream("POST", reqUrl, {
         json: payload,
         headers: reqHeaders,
         ...(streamTo !== null ? { timeout: streamTo } : {}),

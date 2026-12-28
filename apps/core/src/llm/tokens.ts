@@ -221,10 +221,7 @@ const TOKENIZE_SLOW_TEXT_CHARS = 20_000;
 function noteEchecTokenize(r: Dict | null, engine: EngineRef, nbChars: number): void {
   if (r === null || r["_status"] !== 0) return;
   const type = typeof r["error_type"] === "string" ? r["error_type"] : "";
-  if (
-    TOKENIZE_DOWN_ERRORS.has(type) ||
-    ((type === "ReadTimeout" || type === "WriteTimeout") && nbChars <= TOKENIZE_SLOW_TEXT_CHARS)
-  )
+  if (TOKENIZE_DOWN_ERRORS.has(type) || (type === "ReadTimeout" && nbChars <= TOKENIZE_SLOW_TEXT_CHARS))
     tokenizeDownUntil.set(engineUrlHeaders("/tokenize", engine)[0], monotonic() + TOKENIZE_BACKOFF_S);
 }
 

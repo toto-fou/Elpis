@@ -12,7 +12,7 @@ import type { CoreModule } from "../core-module";
 import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";
 import { ClientHttp, delais } from "../llm/client-http";
-import type { ReponseFlux } from "../llm/client-http";
+import type { ReponseHttp } from "../llm/client-http";
 import { sandboxHostFor } from "../relay/hotes";
 import type { SandboxHost } from "../relay/hotes";
 import { entetesRelais } from "../relay/identite";
@@ -93,10 +93,10 @@ async function* readFrames(body: AsyncIterable<Uint8Array>): AsyncGenerator<Fram
 /** Stream of an account's /work: entries (`entry`) and bytes; `outcome` (the host's summary) once all is read. */
 class HostStream implements AsyncIterable<Buffer | Dict> {
   outcome: Dict | null = null;
-  private readonly response: ReponseFlux;
+  private readonly response: ReponseHttp;
   private readonly client: ClientHttp;
 
-  constructor(response: ReponseFlux, client: ClientHttp) {
+  constructor(response: ReponseHttp, client: ClientHttp) {
     this.response = response;
     this.client = client;
   }
@@ -148,7 +148,7 @@ async function accountHost(x: Executeur, uid: number): Promise<[SandboxHost, str
 /** Stream of the account's /work through the tool host (which starts a stopped sandbox, then stops it again); a silent host is reported as unreachable. */
 async function openStream(host: SandboxHost, uid: number, name: string): Promise<HostStream> {
   const client = new ClientHttp({ delais: delais(TIMEOUT_S, { connect: CONNECT_S }) });
-  let response: ReponseFlux;
+  let response: ReponseHttp;
   try {
     response = await client.stream("POST", `${host.url}/api/internal/sandbox/backup-work`, {
       headers: await entetesRelais(host, uid, name, { tolererSuspension: true }),

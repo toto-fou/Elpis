@@ -7,7 +7,7 @@ import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
-import type { ClientHttp, Delais, ReponseFlux } from "../client-http";
+import type { ClientHttp, Delais, ReponseHttp } from "../client-http";
 import { currentEngine } from "../moteurs";
 import { isAcknowledged, readLiveStreams } from "./llama-control-schema";
 
@@ -71,7 +71,7 @@ export function resumeRequest(
   fromBytes = 0,
   timeout?: number | Delais | null,
   options: { headers?: Readonly<Record<string, string>> | null; signal?: AbortSignal } = {},
-): Promise<ReponseFlux> {
+): Promise<ReponseHttp> {
   const params: Record<string, string | number> = { conv_id: convId, from: Math.trunc(fromBytes) };
   if (model) params["model"] = model;
   return client.stream("GET", `${trimEndChars(baseUrl, "/")}/v1/stream`, {

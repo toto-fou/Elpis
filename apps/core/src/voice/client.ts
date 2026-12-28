@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/client.ts — seul client des services vocaux du LAN (whisper.cpp, OpenAI, llama-audio ; elpis-tts, piper, OpenAI) : URL venue de la config seule, pannes traduites en messages actionnables. */
 import { randomBytes } from "node:crypto";
-import * as tls from "node:tls";
 
 import {
   parseStoredJson,
@@ -14,17 +13,18 @@ import {
 import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
 import { Agent, request } from "undici";
-import type { Dispatcher } from "undici";
 
 import { t } from "../language";
 import { decoderRemplacement } from "../bureau";
 import {
   AGENT_UTILISATEUR,
+  contexteTls,
   HTTPError,
   ReponseHttp,
   TimeoutException,
   TransportError,
   traduireErreur,
+  versHeaders,
 } from "../llm/client-http";
 import { journal } from "../journal";
 import { audioCtxPour } from "./audio";
@@ -146,18 +146,6 @@ export function messageHttp(code: number): string {
   return `The voice engine answered HTTP ${code}.`;
 }
 
-const contextes = new WeakMap<readonly string[], tls.SecureContext>();
-
-function contexte(): tls.SecureContext {
-  const autorites = autoritesTls();
-  let ctx = contextes.get(autorites);
-  if (ctx === undefined) {
-    ctx = tls.createSecureContext({ ca: [...autorites] });
-    contextes.set(autorites, ctx);
-  }
-  return ctx;
-}
-
 type Corps = { octets: Uint8Array; type: string };
 type OptionsEnvoi = {
   delai: number;
@@ -183,7 +171,7 @@ async function envoyer(methode: "GET" | "POST", url: string, o: OptionsEnvoi): P
     connect: {
       timeout: ms(o.connexion),
       rejectUnauthorized: o.verify,
-      ...(o.verify ? { secureContext: contexte() } : {}),
+      ...(o.verify ? { secureContext: contexteTls(autoritesTls()) } : {}),
     },
     allowH2: false,
   });
@@ -203,15 +191,10 @@ async function envoyer(methode: "GET" | "POST", url: string, o: OptionsEnvoi): P
     });
     recues = true;
     const contenu = new Uint8Array(await rep.body.arrayBuffer());
-    const h = new Headers();
-    for (const [k, v] of Object.entries(rep.headers as Dispatcher.ResponseData["headers"])) {
-      if (Array.isArray(v)) for (const x of v) h.append(k, x);
-      else if (v !== undefined) h.set(k, v);
-    }
     return new ReponseHttp({
       statusCode: rep.statusCode,
       request: { method: methode, url },
-      headers: h,
+      headers: versHeaders(rep.headers),
       content: contenu,
     });
   } catch (e) {

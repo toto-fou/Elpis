@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/office/xml.ts — analyseur XML en flux, sûr (aucune DTD), arbre comme `xml.etree.ElementTree` (expat) : `{uri}nom`, `text`/`tail`, fins de ligne et attributs normalisés. */
+import { isUtf8 } from "node:buffer";
 
 /** `ET.ParseError`. */
 export class ErreurXml extends Error {
@@ -41,17 +42,6 @@ export function nomLocal(tag: string): string {
   return i < 0 ? tag : tag.slice(i + 1);
 }
 
-function codeValide(cp: number): boolean {
-  return (
-    cp === 0x9 ||
-    cp === 0xa ||
-    cp === 0xd ||
-    (cp >= 0x20 && cp <= 0xd7ff) ||
-    (cp >= 0xe000 && cp <= 0xfffd) ||
-    (cp >= 0x10000 && cp <= 0x10ffff)
-  );
-}
-
 /** Références de caractères et entités prédéfinies résolues ; toute autre entité est refusée (pas de DTD). */
 function resoudre(brut: string): string {
   if (!brut.includes("&")) return brut;
@@ -68,9 +58,10 @@ function resoudre(brut: string): string {
       sortie += v;
     } else {
       const cp = m[1] !== undefined ? parseInt(m[1], 16) : parseInt(m[2] ?? "", 10);
-      if (!Number.isFinite(cp) || !codeValide(cp))
+      const c = cp <= 0x10ffff ? String.fromCodePoint(cp) : "\0";
+      if (INVALIDES.test(c) || !c.isWellFormed())
         throw new ErreurXml("reference to invalid character number");
-      sortie += String.fromCodePoint(cp);
+      sortie += c;
     }
     fin = REF.lastIndex;
   }
@@ -78,47 +69,18 @@ function resoudre(brut: string): string {
   return sortie + brut.slice(fin);
 }
 
-type Encodage = "utf-8" | "utf-16le" | "utf-16be" | "latin1" | "ascii" | string;
+/** Encodings TextDecoder knows and expat does not read; UTF-8 and UTF-16 are told apart before. */
+const UNREAD_ENCODINGS = /^(?:utf|gb|big5|euc|iso-2022|iso-8859-8-i|shift|x-user)/u;
 
-const UN_OCTET = new Set([
-  "ibm866",
-  "iso-8859-2",
-  "iso-8859-3",
-  "iso-8859-4",
-  "iso-8859-5",
-  "iso-8859-6",
-  "iso-8859-7",
-  "iso-8859-8",
-  "iso-8859-10",
-  "iso-8859-13",
-  "iso-8859-14",
-  "iso-8859-15",
-  "iso-8859-16",
-  "koi8-r",
-  "koi8-u",
-  "macintosh",
-  "windows-874",
-  "windows-1250",
-  "windows-1251",
-  "windows-1252",
-  "windows-1253",
-  "windows-1254",
-  "windows-1255",
-  "windows-1256",
-  "windows-1257",
-  "windows-1258",
-  "x-mac-cyrillic",
-]);
-
-function encodageDeclare(etiquette: string): Encodage {
+function encodageDeclare(etiquette: string): string {
   const e = etiquette.toLowerCase();
   if (e === "utf-8" || e === "utf8") return "utf-8";
   if (e === "iso-8859-1" || e === "latin1" || e === "latin-1" || e === "iso8859-1") return "latin1";
   if (e === "us-ascii" || e === "ascii") return "ascii";
   if (e === "utf-16") return "utf-16le";
   try {
-    const d = new TextDecoder(e);
-    if (UN_OCTET.has(d.encoding)) return d.encoding;
+    const { encoding } = new TextDecoder(e);
+    if (!UNREAD_ENCODINGS.test(encoding)) return encoding;
   } catch (e) {
     // an unknown label falls through to the ErreurXml below
     if (!(e instanceof RangeError)) throw e;
@@ -126,108 +88,58 @@ function encodageDeclare(etiquette: string): Encodage {
   throw new ErreurXml(`unknown encoding: ${etiquette}`);
 }
 
-/** Longueur du plus long préfixe d'UTF-8 valide dont la fin peut être une séquence incomplète (`complet` : jamais). */
-function prefixeUtf8(b: Uint8Array, complet: boolean): { valide: number; incomplet: number } {
-  let i = 0;
-  while (i < b.length) {
-    const o = b[i] as number;
-    if (o < 0x80) {
-      i++;
-      continue;
-    }
-    let n: number;
-    let min: number;
-    if (o >= 0xc2 && o <= 0xdf) [n, min] = [1, 0x80];
-    else if (o >= 0xe0 && o <= 0xef) [n, min] = [2, 0x800];
-    else if (o >= 0xf0 && o <= 0xf4) [n, min] = [3, 0x10000];
-    else return { valide: i, incomplet: 0 };
-    let cp = o & (0x3f >> n);
-    let j = 1;
-    for (; j <= n && i + j < b.length; j++) {
-      const s = b[i + j] as number;
-      if ((s & 0xc0) !== 0x80) return { valide: i, incomplet: 0 };
-      cp = (cp << 6) | (s & 0x3f);
-      if (
-        j === 1 &&
-        ((o === 0xe0 && s < 0xa0) ||
-          (o === 0xed && s > 0x9f) ||
-          (o === 0xf0 && s < 0x90) ||
-          (o === 0xf4 && s > 0x8f))
-      )
-        return { valide: i, incomplet: 0 };
-    }
-    if (j <= n) return complet ? { valide: i, incomplet: 0 } : { valide: i, incomplet: b.length - i };
-    if (cp < min) return { valide: i, incomplet: 0 };
-    i += n + 1;
+/** Length of the start of `b` that is valid UTF-8, found by halves; a step that stops inside a sequence goes on to its end. */
+function validUtf8(b: Buffer): number {
+  let n = 0;
+  for (let step = b.length; n < b.length; step = (step + 1) >> 1) {
+    const ends = [0, 1, 2, 3].map((more) => n + step + more);
+    n = ends.find((end) => end <= b.length && isUtf8(b.subarray(n, end))) ?? n;
+    if (step === 1) break;
   }
-  return { valide: i, incomplet: 0 };
+  return n;
 }
+
+/** A UTF-8 sequence cut short, which the next bytes can still complete. */
+const cutShort = (b: Buffer): boolean =>
+  b.length < 4 &&
+  [0x80, 0xa0].some((next) => [1, 2, 3].some((n) => isUtf8(Buffer.concat([b, Buffer.alloc(n, next)]))));
 
 /** Décodage en flux des octets du document (BOM, déclaration, ou UTF-8) ; un octet invalide : texte valide d'abord, puis erreur. */
 class Decodeur {
-  private encodage: Encodage | null = null;
+  private encodage: string | null = null;
   private attente: Buffer = Buffer.alloc(0);
-  private utf16: Decodage | null = null;
-  private simple: Decodage | null = null;
-  private bomVu = false;
+  private flux: InstanceType<typeof TextDecoder> | null = null;
 
-  /** `[texte, erreur]` : le texte décodable, puis l'erreur à lever une fois ce texte analysé. */
-  decoder(octets: Buffer, final: boolean): [string, ErreurXml | null] {
+  /** `[texte, valide]` : le texte décodable ; `valide` faux : un octet invalide le suit. */
+  decoder(octets: Buffer, final: boolean): [string, boolean] {
     this.attente = this.attente.length ? Buffer.concat([this.attente, octets]) : octets;
-    if (this.encodage === null) {
-      const choix = this.choisir(final);
-      if (choix === null) return ["", null];
-      this.encodage = choix;
-    }
+    this.encodage ??= this.choisir(final);
+    if (this.encodage === null) return ["", true];
     const b = this.attente;
     this.attente = Buffer.alloc(0);
-    switch (this.encodage) {
-      case "utf-8": {
-        let debut = 0;
-        if (!this.bomVu) {
-          this.bomVu = true;
-          if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) debut = 3;
-        }
-        const corps = b.subarray(debut);
-        const { valide, incomplet } = prefixeUtf8(corps, final);
-        const texte = corps.subarray(0, valide).toString("utf8");
-        if (valide + incomplet < corps.length)
-          return [texte, new ErreurXml("not well-formed (invalid token)")];
-        this.attente = Buffer.from(corps.subarray(valide));
-        return [texte, null];
-      }
-      case "latin1":
-        return [b.toString("latin1"), null];
-      case "ascii": {
-        const i = b.findIndex((o) => o > 0x7f);
-        if (i >= 0)
-          return [b.subarray(0, i).toString("latin1"), new ErreurXml("not well-formed (invalid token)")];
-        return [b.toString("latin1"), null];
-      }
-      case "utf-16le":
-      case "utf-16be": {
-        this.utf16 ??= new TextDecoder(this.encodage, { fatal: true });
-        try {
-          return [this.utf16.decode(b, { stream: !final }), null];
-        } catch (e) {
-          if (!(e instanceof TypeError)) throw e;
-          return ["", new ErreurXml("not well-formed (invalid token)")];
-        }
-      }
-      default: {
-        this.simple ??= new TextDecoder(this.encodage, { fatal: true });
-        try {
-          return [this.simple.decode(b, { stream: !final }), null];
-        } catch (e) {
-          if (!(e instanceof TypeError)) throw e;
-          return ["", new ErreurXml("not well-formed (invalid token)")];
-        }
-      }
+    if (this.encodage === "latin1") return [b.toString("latin1"), true];
+    if (this.encodage === "ascii") {
+      const i = b.findIndex((o) => o > 0x7f);
+      return i < 0 ? [b.toString("latin1"), true] : [b.toString("latin1", 0, i), false];
+    }
+    if (this.encodage === "utf-8") {
+      const n = validUtf8(b);
+      const reste = b.subarray(n);
+      const valide = !reste.length || (!final && cutShort(reste));
+      if (valide) this.attente = Buffer.from(reste);
+      return [b.toString("utf8", 0, n), valide];
+    }
+    this.flux ??= new TextDecoder(this.encodage, { fatal: true });
+    try {
+      return [this.flux.decode(b, { stream: !final }), true];
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e;
+      return ["", false];
     }
   }
 
   /** Encodage d'après le début du document ; `null` : attendre davantage d'octets. */
-  private choisir(final: boolean): Encodage | null {
+  private choisir(final: boolean): string | null {
     const b = this.attente;
     if (b.length < 4 && !final) return null;
     if (b[0] === 0xff && b[1] === 0xfe) {
@@ -240,7 +152,10 @@ class Decodeur {
     }
     if (b[0] === 0x3c && b[1] === 0x00 && b[2] === 0x3f && b[3] === 0x00) return "utf-16le";
     if (b[0] === 0x00 && b[1] === 0x3c && b[2] === 0x00 && b[3] === 0x3f) return "utf-16be";
-    if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return "utf-8";
+    if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) {
+      this.attente = b.subarray(3);
+      return "utf-8";
+    }
     if (b.subarray(0, 5).toString("latin1") !== "<?xml") return "utf-8";
     const fin = b.indexOf("?>");
     if (fin < 0) return final || b.length > 1024 ? "utf-8" : null;
@@ -248,10 +163,6 @@ class Decodeur {
     const m = /\sencoding\s*=\s*(?:"([^"]*)"|'([^']*)')/u.exec(decl);
     return m ? encodageDeclare(m[1] ?? m[2] ?? "") : "utf-8";
   }
-}
-
-interface Decodage {
-  decode(b: Uint8Array, o?: { stream?: boolean }): string;
 }
 
 interface Portee {
@@ -318,30 +229,30 @@ export class AnalyseurXml {
 
   private analyserOctets(octets: Buffer, final: boolean): void {
     let texte: string;
-    let erreur: ErreurXml | null;
+    let valide: boolean;
     try {
-      [texte, erreur] = this.decodeur.decoder(octets, final);
+      [texte, valide] = this.decodeur.decoder(octets, final);
     } catch (e) {
       throw this.echec(e instanceof Error ? e.message : String(e));
     }
     if (this.cr) texte = "\r" + texte;
-    this.cr = !final && !erreur && texte.endsWith("\r");
+    this.cr = !final && valide && texte.endsWith("\r");
     if (this.cr) texte = texte.slice(0, -1);
     const morceau = texte.replace(/\r\n?/gu, "\n");
     if (this.veille !== null) {
       this.morceaux.push(morceau);
-      if (!final && erreur === null && !this.veille(morceau)) return;
+      if (!final && valide && !this.veille(morceau)) return;
       this.veille = null;
       this.tampon += this.morceaux.join("");
       this.morceaux = [];
     } else this.tampon += morceau;
     try {
-      this.analyser(final && erreur === null);
+      this.analyser(final && valide);
     } catch (e) {
       if (e instanceof ErreurXml) this.erreur = e;
       throw e;
     }
-    if (erreur) throw this.echec(erreur.message);
+    if (!valide) throw this.echec("not well-formed (invalid token)");
     if (this.pos > 65536) {
       this.tampon = this.tampon.slice(this.pos);
       this.recherche = Math.max(0, this.recherche - this.pos);

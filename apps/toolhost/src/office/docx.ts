@@ -6,7 +6,7 @@ import { ArchiveZip, HttpError } from "@elpis/common";
 import type { MembreZip } from "@elpis/common";
 
 import { wholeNumber } from "./ooxml-numbers";
-import { analyserTout, ErreurXml } from "./xml";
+import { analyserTout } from "./xml";
 import type { ElementXml } from "./xml";
 
 const W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}";
@@ -27,9 +27,6 @@ const PARTIES_XML = new Set([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
 ]);
 
-/** Package read failure (message of the underlying error). */
-class ErreurDocx extends Error {}
-
 function enfants(el: ElementXml | undefined, tag: string): ElementXml[] {
   return el ? el.children.filter((c) => c.tag === tag) : [];
 }
@@ -44,12 +41,8 @@ class Paquet {
   private readonly defauts = new Map<string, string>();
 
   constructor(donnees: Buffer) {
-    try {
-      this.zip = new ArchiveZip(donnees);
-    } catch (e) {
-      throw new ErreurDocx(e instanceof Error ? e.message : String(e));
-    }
-    const types = this.xml(this.lireMembre("[Content_Types].xml"));
+    this.zip = new ArchiveZip(donnees);
+    const types = analyserTout(this.lireMembre("[Content_Types].xml"));
     for (const o of enfants(types, CT_NS + "Override"))
       this.surcharges.set((o.attrib.get("PartName") ?? "").toLowerCase(), o.attrib.get("ContentType") ?? "");
     for (const d of enfants(types, CT_NS + "Default"))
@@ -57,59 +50,36 @@ class Paquet {
   }
 
   private membre(nom: string): MembreZip | undefined {
-    const m = this.zip.membres;
-    for (let i = m.length - 1; i >= 0; i--) if (m[i]?.nom === nom) return m[i];
-    return undefined;
+    return this.zip.membres.findLast((m) => m.nom === nom);
   }
 
   lireMembre(nom: string): Buffer {
     const m = this.membre(nom);
-    if (m === undefined) throw new ErreurDocx(`"There is no item named '${nom}' in the archive"`);
-    try {
-      return this.zip.lire(m);
-    } catch (e) {
-      throw new ErreurDocx(e instanceof Error ? e.message : String(e));
-    }
-  }
-
-  xml(octets: Buffer): ElementXml {
-    try {
-      return analyserTout(octets);
-    } catch (e) {
-      if (e instanceof ErreurXml) throw new ErreurDocx(e.message);
-      throw e;
-    }
+    if (m === undefined) throw new Error(`"There is no item named '${nom}' in the archive"`);
+    return this.zip.lire(m);
   }
 
   typeDe(partie: string): string {
-    const s = this.surcharges.get(partie.toLowerCase());
-    if (s !== undefined) return s;
-    const ext = posix.extname(partie);
-    const d = this.defauts.get((ext.startsWith(".") ? ext.slice(1) : ext).toLowerCase());
-    if (d !== undefined) return d;
-    throw new ErreurDocx(`"no content type for partname '${partie}' in [Content_Types].xml"`);
+    const type =
+      this.surcharges.get(partie.toLowerCase()) ??
+      this.defauts.get(posix.extname(partie).slice(1).toLowerCase());
+    if (type !== undefined) return type;
+    throw new Error(`"no content type for partname '${partie}' in [Content_Types].xml"`);
   }
 
   /** Relations d'une source (`/` : le paquet) : `[type, partie cible]` des cibles internes. */
   relations(source: string): [string, string][] {
-    const base = source === "/" ? "/" : posix.dirname(source);
-    const fichier =
-      source === "/"
-        ? "_rels/.rels"
-        : `${posix.dirname(source).slice(1)}/_rels/${posix.basename(source)}.rels`;
+    const dossier = posix.dirname(source);
+    const fichier = `${dossier}/_rels/${posix.basename(source)}.rels`;
     const rels = this.membre(fichier.replace(/^\/+/u, ""));
     if (rels === undefined) return [];
-    const racine = this.xml(this.lireMembre(rels.nom));
-    const out: [string, string][] = [];
-    for (const r of enfants(racine, PR_NS + "Relationship")) {
-      if (r.attrib.get("TargetMode") === "External") continue;
-      out.push([r.attrib.get("Type") ?? "", posix.resolve(base, r.attrib.get("Target") ?? "")]);
-    }
-    return out;
+    return enfants(analyserTout(this.zip.lire(rels)), PR_NS + "Relationship")
+      .filter((r) => r.attrib.get("TargetMode") !== "External")
+      .map((r) => [r.attrib.get("Type") ?? "", posix.resolve(dossier, r.attrib.get("Target") ?? "")]);
   }
 
   /** `Package.open(...).main_document_part` : graphe des relations parcouru, parties XML connues analysées. */
-  documentPrincipal(): [string, ElementXml] {
+  documentPrincipal(): ElementXml {
     const vus = new Set<string>();
     const xmls = new Map<string, ElementXml>();
     const parcourir = (source: string): void => {
@@ -118,21 +88,21 @@ class Paquet {
         vus.add(partie);
         const octets = this.lireMembre(partie.slice(1));
         const type = this.typeDe(partie);
-        if (PARTIES_XML.has(type)) xmls.set(partie, this.xml(octets));
+        if (PARTIES_XML.has(type)) xmls.set(partie, analyserTout(octets));
         parcourir(partie);
       }
     };
     parcourir("/");
     const principaux = this.relations("/").filter(([t]) => t === RT_OFFICE_DOCUMENT);
     if (!principaux.length)
-      throw new ErreurDocx(`"No relationship of type '${RT_OFFICE_DOCUMENT}' in collection"`);
+      throw new Error(`"No relationship of type '${RT_OFFICE_DOCUMENT}' in collection"`);
     if (principaux.length > 1)
-      throw new ErreurDocx(`multiple relationships of type '${RT_OFFICE_DOCUMENT}' in collection`);
+      throw new Error(`multiple relationships of type '${RT_OFFICE_DOCUMENT}' in collection`);
     const partie = (principaux[0] as [string, string])[1];
     const type = this.typeDe(partie);
     if (type !== WML_DOCUMENT_MAIN)
-      throw new ErreurDocx(`file '<_io.BytesIO>' is not a Word file, content type is '${type}'`);
-    return [partie, xmls.get(partie) as ElementXml];
+      throw new Error(`file '<_io.BytesIO>' is not a Word file, content type is '${type}'`);
+    return xmls.get(partie) as ElementXml;
   }
 }
 
@@ -227,8 +197,7 @@ function rowCells(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
 export function texteDocx(donnees: Buffer): string {
   let corps: ElementXml | undefined;
   try {
-    const [, doc] = new Paquet(donnees).documentPrincipal();
-    corps = premier(doc, W + "body");
+    corps = premier(new Paquet(donnees).documentPrincipal(), W + "body");
   } catch (e) {
     throw new HttpError(422, `Reading the .docx failed: ${e instanceof Error ? e.message : String(e)}`);
   }

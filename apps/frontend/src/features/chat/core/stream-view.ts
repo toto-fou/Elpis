@@ -459,6 +459,7 @@ export function createStreamView(c: ChatCore) {
       l.patch(turn.idx, { tool_images: toolImages, _toolImageProgress: null });
     else if (cur["_toolImageProgress"]) l.patch(turn.idx, { _toolImageProgress: null });
     l.mergeFilesChanged(turn.idx, d["files_changed"]);
+    if (Array.isArray(runIds)) for (const id of runIds) f.knownRuns.set(String(id), true);
     l.markRunDone(d.chat_id || f.streamingForChatId || r.currentChatId.value);
     if (d.chat_id) r.currentChatId.value = d.chat_id;
     try {

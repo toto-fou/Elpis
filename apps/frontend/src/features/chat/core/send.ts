@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/send.ts — sending a message (ported from `app-chat.js`): open "/" menu, sealed plan mode, attachments, request of a past image turn, pre-configured chats (skill, routine, skin and agent assistants, document), copying a reply. */
 import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
+import { recordedRun } from "@elpis/common/thread-runs";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
@@ -9,14 +10,16 @@ import { nextTick } from "vue";
 import { ASSISTANTS, framingLines, FEATURE_PREFIX, initialValues, SETTING_PREFIX } from "./assistants.ts";
 import { answerText } from "../interrupted.ts";
 import type { ChatCore } from "./links.ts";
+import type { Draft } from "./state.ts";
 import type { ChatMessageData, Dict } from "./types.ts";
+import type { Skill } from "../composer/catalogue.ts";
 
 /** What the send reads from the composer ("/" menu). */
 interface SendDeps {
   closeMentionDropdown(): void;
   /** The open "/" menu takes the send: its active row runs. */
   slashEnter(): boolean;
-  pinnedSkills: { value: { name: string; description?: string; domain?: string }[] };
+  pinnedSkills: { value: Skill[] };
   ensureServerChat(source: string): Promise<string | false>;
   startNewChat(): Promise<void>;
 }
@@ -58,6 +61,7 @@ export function createSend(c: ChatCore, dep: SendDeps) {
       }
     }
     let text = r.inputMessage.value.trim();
+    const draft: Draft = { text, files: [...e.attachedFiles.value], skills: [...dep.pinnedSkills.value] };
     let files: { name: string; lines: number }[] = [];
     let images: { name: string; dataUrl: string; mimeType?: string }[] = [];
     if (e.attachedFiles.value.length > 0) {
@@ -85,7 +89,21 @@ export function createSend(c: ChatCore, dep: SendDeps) {
     r.inputMessage.value = f.composeRestoreDraft !== null ? f.composeRestoreDraft : "";
     f.composeRestoreDraft = null;
     restoreFocus();
-    await l.generateResponse();
+    await l.generateResponse(draft);
+  }
+
+  /** The messages sent to the chat on screen that its thread does not hold go back to the composer, ahead of what was typed since. */
+  function giveBack(id: string): void {
+    const back = f.unsent.filter((d) => d.run.chatId === id && !f.knownRuns.has(recordedRun(d.run.id)));
+    f.unsent = f.unsent.filter((d) => d.run.chatId !== id);
+    if (!back.length) return;
+    for (const d of back) d.run.stopped = true;
+    r.inputMessage.value = [...back.map((d) => d.text), r.inputMessage.value].filter(Boolean).join("\n\n");
+    e.attachedFiles.value = [...back.flatMap((d) => d.files), ...e.attachedFiles.value];
+    const skills = [...back.flatMap((d) => d.skills), ...dep.pinnedSkills.value];
+    dep.pinnedSkills.value = [...new Map(skills.map((s) => [s.name, s])).values()];
+    focusInput(c, true);
+    ctx.showToast(t("chat:core.generation.message_back"), "info", { duration: 8000 });
   }
 
   /** User message preceding `index` (the request of a past image result). */
@@ -192,6 +210,7 @@ export function createSend(c: ChatCore, dep: SendDeps) {
 
   return {
     sendMessage,
+    giveBack,
     imagePromptFor,
     imageRequestFor,
     copyAssistantMessage,

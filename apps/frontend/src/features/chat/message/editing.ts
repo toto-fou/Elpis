@@ -4,6 +4,7 @@ import type * as Vue from "vue";
 import type { Ref } from "vue";
 
 import { revokeCaptures } from "./web-captures.ts";
+import type { Draft } from "../core/state.ts";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 
@@ -25,7 +26,7 @@ export interface EditingRefs {
 
 interface CtxEdition {
   scrollToBottom(force?: boolean): void;
-  generateResponse(): Promise<void>;
+  generateResponse(draft: Draft): Promise<void>;
   openConfirm?: (
     title: string,
     text: string,
@@ -101,7 +102,7 @@ export function setupChatMessageEdit(vue: VueEdition, refs: EditingRefs, ctx: Ct
     cancelEditMessage();
     isUserScrolling.value = false;
     void nextTick(() => ctx.scrollToBottom(true));
-    await ctx.generateResponse();
+    await ctx.generateResponse({ text, files: [], skills: [] });
   }
 
   return {

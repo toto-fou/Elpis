@@ -55,6 +55,15 @@ const turnBodySchema = z.object({
   thinking_mode: flag("thinking_mode"),
   is_continue: flag("is_continue"),
   resumable: flag("resumable"),
+  /** Id the page draws for the turn, the same when it sends it again. */
+  run_id: z
+    .string({ error: "run_id must be text" })
+    .regex(/^[0-9a-f]{16}$/, { error: "run_id must be 16 hexadecimal digits" })
+    .nullish(),
+  /** Runs the page holds, `true` once it has the end of the answer; absent for a client that does not say. */
+  known_runs: z
+    .record(z.string(), z.boolean(), { error: "known_runs must map run ids to booleans" })
+    .nullish(),
   sampling_override: z
     .unknown()
     .optional()

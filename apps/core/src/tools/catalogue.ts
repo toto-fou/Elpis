@@ -57,7 +57,7 @@ export interface OutilIntegre {
   handler: (args: Dict, appel?: AppelIntegre) => unknown;
 }
 
-/** `_emit` : l'événement part au flux, une panne du consommateur est tue. */
+/** The event goes to the stream; a failure of its consumer is logged, never raised. */
 async function emettre(surEvenement: SurEvenement, e: Evenement): Promise<void> {
   if (!surEvenement) return;
   try {

@@ -26,7 +26,7 @@ export const CONTEXT_CONFIG_PATH = cheminContextConfig();
 
 const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** `_load_system_prompt_file` : UTF-8 strict, BOM gardé, fins de ligne universelles ; `""` au moindre échec. */
+/** Text of a prompt file: strict UTF-8, BOM kept, universal line ends; `""` on any failure. */
 function lirePrompt(chemin: string): string {
   if (!chemin.isWellFormed()) return "";
   try {
@@ -155,7 +155,7 @@ export class ContextConfig {
   }
 }
 
-/** `_load()` : `{}` si le fichier manque (replis partout) ; un échec de validation ne lève que sous `fail_on_overrun`. */
+/** The settings file; `{}` when it is missing (defaults everywhere); a failed validation throws under `fail_on_overrun` only. */
 export function chargerContextConfig(chemin: string = CONTEXT_CONFIG_PATH): ContextConfig {
   const cfg = new ContextConfig(readJsonFile(chemin));
   try {

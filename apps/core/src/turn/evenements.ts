@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/evenements.ts — pompe NDJSON du tour : file bornée du worker, drain coalescé avec ping, filtre après un Stop, suivi réel du chargement d'un modèle, arrêt de la session du moteur (chatbot_app/turn/events.py). */
+/** apps/core/src/turn/evenements.ts — NDJSON pump of a turn: bounded queue of the worker, coalesced drain with a ping, filter after a Stop, real tracking of a model's loading, stop of the engine's session. */
 import { isDeepStrictEqual } from "node:util";
 
 import { fixedText, estDict } from "@elpis/common";

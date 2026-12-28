@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/evenements.ts — émission d'un événement du flux par la boucle (`_emit`) ; registre dans @elpis/contracts. */
+/** apps/core/src/loop/evenements.ts — sending of a stream event by the loop; registry in @elpis/contracts. */
 import { estErreurAnnulation } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/execution.ts — a turn: generator of the stream events and its worker (model state, tool loop, title, saving the turn or the partial, `final`), then detaching or closing the run (chatbot_app/turn/execution.py; tools path only, E23). */
+/** apps/core/src/turn/execution.ts — a turn: generator of the stream events and its worker (model state, tool loop, title, saving the turn or the partial, `final`), then detaching or closing the run. */
 import {
   CancelledError,
   dormirMs,

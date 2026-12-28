@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/delais.ts — délai d'attente d'un appel d'outil (`_tool_timeout_s` de llm_core/engine/tool_dispatch.py). */
+/** apps/core/src/tools/delais.ts — timeout of a tool call. */
 
 import { CTX } from "../context/config-contexte";
 import { QUEUE_MAX_S } from "../images/base";

@@ -37,7 +37,7 @@ export function todoItemDump(it: unknown): { content: unknown; status: unknown }
   };
 }
 
-/** `_user_id` : id du compte, `null` si inconnu ou en erreur. */
+/** Id of the account, `null` when unknown or on an error. */
 async function idDuCompte(dep: DependancesTodo, username: string): Promise<number | null> {
   try {
     return await dep.idUtilisateur(username);
@@ -47,7 +47,7 @@ async function idDuCompte(dep: DependancesTodo, username: string): Promise<numbe
   }
 }
 
-/** `_load_prev` : liste précédente du chat, vide sans chat résolu ou en erreur. */
+/** Previous list of the chat, empty without a resolved chat or on an error. */
 export async function chargerPrecedente(
   dep: DependancesTodo,
   uid: number | null,
@@ -62,7 +62,7 @@ export async function chargerPrecedente(
   }
 }
 
-/** `_persist` : écrit la liste dans le chat ; faux sans chat résolu, chat inconnu ou erreur. */
+/** Writes the list into the chat; false without a resolved chat, for an unknown chat or on an error. */
 export async function persister(
   dep: DependancesTodo,
   uid: number | null,
@@ -80,7 +80,7 @@ export async function persister(
   }
 }
 
-/** `_toolkit._safe_chat_id` : `[A-Za-z0-9_-]` gardés, « default » si rien ne reste. */
+/** `[A-Za-z0-9_-]` kept, "default" when nothing is left. */
 function chatIdSur(chatId: string): string {
   return chatId.replace(/[^A-Za-z0-9_-]/gu, "") || "default";
 }

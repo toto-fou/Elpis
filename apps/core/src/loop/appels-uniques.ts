@@ -174,7 +174,7 @@ export function titleFromReply(content: string, truncated: boolean): string | { 
   return safeSlice(title, 0, 60);
 }
 
-/** Title of a new chat (thinking off, temperature 0.2, 24 tokens, the chat's slot avoided, 45 s); `null` if doubtful. */
+/** Title of a new chat (thinking off, temperature 0.2, the chat's slot avoided, 45 s); `null` if doubtful. */
 export async function generateChatTitle(
   selectedModel: string | null,
   firstUserText: string | null,

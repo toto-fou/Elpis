@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/ndjson.ts — flux NDJSON des routes de chat : ligne d'événement (`_ndjson_line`) et en-têtes (sortie : `ouvrirFlux` de @elpis/http). */
+/** apps/core/src/turn/ndjson.ts — NDJSON stream of the chat routes: event line and headers (output: `ouvrirFlux` of @elpis/http). */
 import { stringifyExactInts } from "@elpis/common";
 
 /** En-têtes de la `StreamingResponse` NDJSON des routes de chat. */

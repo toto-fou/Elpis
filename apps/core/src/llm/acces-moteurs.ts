@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/acces-moteurs.ts — serveurs visibles et droit de gérer les modèles, par compte et par groupe (`engine_access.py`, table `llm_engine_policies`). */
+/** apps/core/src/llm/acces-moteurs.ts — visible servers and the right to manage models, per account and per group (table `llm_engine_policies`). */
 import { closeSync, mkdirSync, openSync, renameSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
@@ -24,7 +24,7 @@ type Principal = "user" | "group";
 
 const CONN_RE = /^conn:([0-9]+)$/;
 const MAX_KEYS = 200;
-/** `_TTL_S` : contexte d'un compte gardé 3 s (réglable par les tests). */
+/** Context of an account kept for 3 s (the tests change it). */
 export const reglagesAcces = { ttlS: 3.0 };
 
 const log = journal("engine_access");
@@ -533,7 +533,7 @@ export function jsonKeys(keys: ReadonlySet<string> | null): string[] | null {
   return keys === null ? null : [...keys].sort();
 }
 
-/** `describe_users` sur des politiques déjà lues (une seule requête pour tous les comptes). */
+/** `describeUsers` on policies already read (one query for all the accounts). */
 export function decrireComptes(users: Dict[], politiques: ReadonlyMap<string, Politique>): void {
   for (const u of users) {
     const own = politiques.get(`user:${String(parseId(u["id"]))}`) ?? {

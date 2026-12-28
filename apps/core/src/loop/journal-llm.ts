@@ -19,7 +19,7 @@ export function durationMsFromTimings(timings: unknown): number | null {
   return total > 0 ? Math.trunc(total) : null;
 }
 
-/** `_uid_for_username` : nom de compte → id, cache borné du process ; une base indisponible n'est pas mise en cache. */
+/** Account name → id, bounded cache of the process; an unavailable database is not cached. */
 export async function uidPourNom(nom: unknown): Promise<number | null> {
   if (!nom || typeof nom !== "string") return null;
   if (uidParNom.has(nom)) return uidParNom.get(nom) ?? null;

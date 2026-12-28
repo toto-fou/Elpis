@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/admission.ts — gardes d'entrée d'un tour : verrou de présence « une génération à la fois par conversation », passation après un Stop, réservation jusqu'à la réclamation par le tour, compressions manuelles en vol (chatbot_app/turn/admission.py). */
+/** apps/core/src/turn/admission.ts — entry guards of a turn: presence lock ("one generation at a time per conversation"), handover after a Stop, reservation until the turn claims it, manual compressions in flight. */
 import { isDeepStrictEqual } from "node:util";
 
 import { estDict, HttpError } from "@elpis/common";

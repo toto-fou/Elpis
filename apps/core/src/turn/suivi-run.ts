@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/suivi-run.ts — rejeu puis suite en direct du journal d'un run, pour se rattacher à un tour en cours (`/api/chat/{id}/run/events` de routes/chat_control.py). */
+/** apps/core/src/turn/suivi-run.ts — replay then live follow-up of a run's journal, to attach to a turn in progress (`/api/chat/{id}/run/events`). */
 import { statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 

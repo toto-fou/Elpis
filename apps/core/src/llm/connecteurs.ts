@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/connecteurs.ts — connecteurs LLM en base (`shared_infra/llm/connectors.py`) : clés rangées dans le coffre et jamais renvoyées, vues publiques, champs de création, port du moteur. */
+/** apps/core/src/llm/connecteurs.ts — LLM connectors in the database: keys kept in the vault and never sent back, public views, creation fields, engine port. */
 import { HttpError, integerFromText, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
@@ -86,7 +86,7 @@ export function posOrNone(v: unknown): number | null {
   return n !== null && n > 0 ? n : null;
 }
 
-/** The view without the key (`_public`): `has_key` true for a vault key the current vault key decrypts, else `key_error` says why; `null` for a row whose id does not read. */
+/** The view without the key: `has_key` true for a vault key the current vault key decrypts, else `key_error` says why; `null` for a row whose id does not read. */
 export function vuePublique(row: Dict): Dict | null {
   const c = readConnectorRow(row);
   if (c === null) return null;
@@ -100,7 +100,7 @@ export function vuePublique(row: Dict): Dict | null {
   };
 }
 
-/** The view with the key the vault decrypts (`_with_key`), server side only, never sent over HTTP: an unusable key is an empty `api_key` and its `key_error`; `null` for a row whose id does not read. */
+/** The view with the key the vault decrypts, server side only, never sent over HTTP: an unusable key is an empty `api_key` and its `key_error`; `null` for a row whose id does not read. */
 export function vueAvecCle(row: Dict): Dict | null {
   const c = readConnectorRow(row);
   if (c === null) return null;
@@ -376,7 +376,7 @@ export function portConnecteurs(base: Executeur): PortConnecteurs {
   };
 }
 
-// ── Champs reçus par les routes (routes_connectors.py) ──────────────────────
+// ── Fields received by the routes ───────────────────────────────────────────
 
 export const MAX_CHAMP = 300;
 
@@ -402,7 +402,7 @@ interface CreationFields extends LimitFields {
   readonly models_json?: string | null;
 }
 
-/** `_resolve_create_fields` : type, liste blanche et réservation admin, base_url verrouillée pour un compte. */
+/** Fields of a new connector: type, allow list and administrator-only types, base_url locked for an account. */
 export function champsDeCreation(
   data: CreationFields,
   admin: boolean,
@@ -434,7 +434,7 @@ const BORNES_LIMITES: readonly (readonly [(typeof LIMIT_COLS)[number], number])[
   ["context_window", 10_000_000],
 ];
 
-/** `_limit_fields`: capacity fields of a console body, only the keys present; empty or 0 means automatic discovery; an integer written as text is read in ASCII digits. */
+/** Capacity fields of a console body, only the keys present; empty or 0 means automatic discovery; an integer written as text is read in ASCII digits. */
 export function champsDeLimites(data: LimitFields): Dict {
   const out: Dict = {};
   for (const [k, max] of BORNES_LIMITES) {

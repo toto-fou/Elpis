@@ -589,7 +589,7 @@ export async function avecFlux<T>(
   }
 }
 
-// ── Clients LLM partagés (`_client.py`) ─────────────────────────────────────
+// ── Shared LLM clients ──────────────────────────────────────────────────────
 
 const LLAMA_TIMEOUT_SEC = config.LLAMA_TIMEOUT_SEC;
 
@@ -654,7 +654,7 @@ export function dedicatedClientKeys(): string[] {
   return [...clientsParBase.keys()];
 }
 
-/** Arrêt du process (lifespan) : ferme le client partagé et les clients dédiés. */
+/** Closes the shared client and the dedicated ones; only the tests need it. */
 export async function closeLlmClient(): Promise<void> {
   if (clientLlm !== null && !clientLlm.isClosed) await clientLlm.aclose();
   clientLlm = null;

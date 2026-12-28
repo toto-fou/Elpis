@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/preparation.ts — préparation d'un tour : payload client → plan (cible, serveurs MCP résolus côté serveur, interrupteurs du compte, historique, titre, secrets attachés avant le flux), ressources et base de l'enregistrement optimiste (chatbot_app/turn/preparation.py). */
+/** apps/core/src/turn/preparation.ts — preparation of a turn: client payload → plan (target, MCP servers resolved on the server, switches of the account, history, title, secrets attached before the stream), resources and base of the optimistic save. */
 import { getUsernameById, ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
 import { bestEffort, bestEffortDetached, estDict, HttpError, safeSlice } from "@elpis/common";

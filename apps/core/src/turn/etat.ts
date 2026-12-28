@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/etat.ts — état des tours du process : annulations, contrôleurs actifs, verrous de présence et complétion qui raisonne (routes/_state.py, runtime/chat_locks.py, llm/reasoning_control.py ; en mémoire, v9 §7). */
+/** apps/core/src/turn/etat.ts — state of the process's turns, in memory: cancellations, active controllers, presence locks and the completion that is reasoning. */
 import { bestEffort, CancelledError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -16,7 +16,7 @@ interface Entree<T> {
 
 const maintenant = (): number => Date.now() / 1000;
 
-/** `_norm_chat_id` : sans identifiant (premier message d'un chat neuf), la clé `__none__`. */
+/** Key of a chat; without an id (first message of a new chat), `__none__`. */
 export function normChatId(chatId: string | null): string {
   return chatId || "__none__";
 }

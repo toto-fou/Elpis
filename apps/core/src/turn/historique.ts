@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/historique.ts — l'historique du chat entre le client, la base et le modèle : normalisation du payload, champs portés par les messages, greffe d'un tour stoppé, « Continuer », expansion vers le format OpenAI (chatbot_app/turn/history.py). */
+/** apps/core/src/turn/historique.ts — the history of a chat between the client, the database and the model: payload normalisation, fields carried by the messages, graft of a stopped turn, "Continue", expansion to the OpenAI format. */
 import { isDeepStrictEqual } from "node:util";
 
 import { estDict, safeSlice } from "@elpis/common";
@@ -14,7 +14,7 @@ import { withoutRagContext } from "../secrets/annonce";
 import { nonEmptyList, nonEmptyText } from "./fields";
 import { erreurPropre, fusionnerMetaOutils, metaOutilsPropre } from "./journal-etapes";
 
-/** `_msg_text`: text of a content, the texts of the `text` parts of a list joined by a space; any other value holds no text. */
+/** Text of a content, the texts of the `text` parts of a list joined by a space; any other value holds no text. */
 export function msgText(contenu: unknown): string {
   if (typeof contenu === "string") return contenu;
   if (!Array.isArray(contenu)) return "";

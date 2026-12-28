@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/todo/normalisation.ts — normalisation de la liste de tâches du modèle (statuts, libellés, héritage de la liste précédente), port de llm_core/tools/todo_tools.py. */
+/** apps/core/src/tools/todo/normalisation.ts — normalisation of the model's task list (statuses, labels, what the previous list hands down). */
 import { caseFold, estDict, ratio, safeSlice, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 

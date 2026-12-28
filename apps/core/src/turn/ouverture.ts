@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/ouverture.ts — ouverture d'un tour, par la route de chat ou par le réveilleur des jobs : admission (409 compression ou génération en cours), préparation, verrou de présence et passation (chatbot_app/routes/chats.py). */
+/** apps/core/src/turn/ouverture.ts — opening of a turn, by the chat route or by the waker of the jobs: admission (409 for a compression or a generation in progress), preparation, presence lock and handover. */
 import { accesPerimeDe, compteSuspendu, ligneAcces, ligneUtilisateur } from "@elpis/auth";
 import type { PorteFraicheur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";

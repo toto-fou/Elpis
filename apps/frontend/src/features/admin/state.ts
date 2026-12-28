@@ -87,7 +87,6 @@ export interface AdminLinks {
   restartServer(): Promise<void>;
   downloadBackup(scope?: string): Promise<void>;
   revokeAllSessions(): Promise<void>;
-  focusAdminTitle(): void;
   loadRestartStatus(): Promise<void>;
   loadAdminConfig(type: string): Promise<void>;
   saveConfigStore(force?: boolean): Promise<boolean>;
@@ -107,16 +106,11 @@ export interface AdminLinks {
   saveAuditSettings(): Promise<boolean>;
   savePrompt(): Promise<boolean | undefined>;
   reloadPrompt(): Promise<void>;
-  loadSecurityOverview(): Promise<void>;
-  loadHttpsStatus(): Promise<void>;
   loadVoiceModels(section: "stt" | "tts"): Promise<void>;
   loadImageModels(): Promise<void>;
   loadAdminStats(): Promise<void>;
   loadUsers(notify?: boolean): Promise<void>;
-  loadAdmLlmAccessOptions(force?: boolean): Promise<void>;
-  loadRecentLogs(): Promise<void>;
   onEngineSelect(): void;
-  destroyAllCharts(): void;
   downloadWithModal(
     url: string,
     title: string,

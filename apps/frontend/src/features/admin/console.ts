@@ -39,6 +39,7 @@ import { t } from "../../platform/i18n";
 
 export function setupAdmin(vue: VueApi, refs: RefsAdmin, ctx: CtxAdmin, http: HttpClient) {
   const e = createAdminState(vue);
+  /** Filled once every family exists: a family reads it in its functions, never while it is built. */
   const links = {} as AdminLinks;
   const b: BaseAdmin = {
     http,
@@ -52,87 +53,24 @@ export function setupAdmin(vue: VueApi, refs: RefsAdmin, ctx: CtxAdmin, http: Ht
   };
 
   const { storeSnapshot, markAdminStoreClean, release: releaseSaving, ...saving } = createSaving(b);
-  Object.assign(links, {
-    adminConfirmLeave: saving.adminConfirmLeave,
-    adminDirtyCount: () => saving.adminDirtyCount.value,
-    adminChangeLabel: saving.adminChangeLabel,
-    storeSnapshot,
-    markAdminStoreClean,
-  });
   const { release: releaseNavigation, ...navigation } = createNavigation(b);
-  Object.assign(links, { goAdminPage: navigation.goAdminPage, focusAdminTitle: navigation.focusAdminTitle });
   const security = createSecurity(b);
-  Object.assign(links, {
-    revokeAllSessions: security.revokeAllSessions,
-    loadSecurityOverview: security.loadSecurityOverview,
-    loadHttpsStatus: security.loadHttpsStatus,
-  });
   const server = createServer(b);
-  links.restartServer = server.restartServer;
   const preview = createOverview(b);
-  Object.assign(links, {
-    loadOverview: preview.loadOverview,
-    overviewShortcut: preview.overviewShortcut,
-    loadRestartStatus: preview.loadRestartStatus,
-  });
   const { release: releaseMetrics, ...metrics } = createMetrics(b);
-  Object.assign(links, {
-    loadAdminStats: metrics.loadAdminStats,
-    destroyAllCharts: metrics.destroyAllCharts,
-  });
   const { release: releaseLogs, ...logs } = createLogs(b);
-  links.loadRecentLogs = logs.loadRecentLogs;
   const transfers = createTransfers(b);
-  Object.assign(links, {
-    downloadBackup: transfers.downloadBackup,
-    downloadWithModal: transfers.downloadWithModal,
-  });
   const accounts = createAccounts(b);
-  Object.assign(links, {
-    loadUsers: accounts.loadUsers,
-    loadAdmLlmAccessOptions: accounts.loadAdmLlmAccessOptions,
-  });
   const inference = createInference(b);
-  Object.assign(links, {
-    loadCompressionCfg: inference.loadCompressionCfg,
-    saveCompressionCfg: inference.saveCompressionCfg,
-    loadAdminLlmConnectors: inference.loadAdminLlmConnectors,
-    loadEngineReport: inference.loadEngineReport,
-    saveAdmAllowed: inference.saveAdmAllowed,
-    onEngineSelect: inference.onEngineSelect,
-  });
   const data = createData(b);
-  Object.assign(links, {
-    loadVoiceModels: data.loadVoiceModels,
-    loadImageModels: data.loadImageModels,
-  });
   const prompts = createPrompts(b);
-  Object.assign(links, { savePrompt: prompts.savePrompt, reloadPrompt: prompts.reloadPrompt });
   const { execConfigPayload, ...sandbox } = createSandboxAdmin(b);
-  Object.assign(links, {
-    loadExecConfig: sandbox.loadExecConfig,
-    saveExecConfig: sandbox.saveExecConfig,
-    execConfigPayload,
-  });
   const agents = createAgentsAdmin(b);
-  Object.assign(links, {
-    loadAgentsConfig: agents.loadAgentsConfig,
-    saveAgentsConfig: agents.saveAgentsConfig,
-  });
   const routinesAdmin = createRoutinesAdmin(b);
-  Object.assign(links, {
-    loadRoutinesConfig: routinesAdmin.loadRoutinesConfig,
-    saveRoutinesConfig: routinesAdmin.saveRoutinesConfig,
-  });
   const logging = createLogging(b);
-  Object.assign(links, {
-    loadAuditStatus: logging.loadAuditStatus,
-    saveAuditSettings: logging.saveAuditSettings,
-  });
   const identity = createIdentity(b);
   const link = createAccountLinking(b, identity);
   const config = createConfig(b);
-  Object.assign(links, { loadAdminConfig: config.loadAdminConfig, saveConfigStore: config.saveConfigStore });
   const { release: releasePalette, ...palette } = createPalette(b, {
     release: releaseNavigation,
     ...navigation,
@@ -171,7 +109,7 @@ export function setupAdmin(vue: VueApi, refs: RefsAdmin, ctx: CtxAdmin, http: Ht
     releasePalette();
   });
 
-  return {
+  const surface = {
     ...preview,
     ...navigation,
     ...palette,
@@ -205,6 +143,15 @@ export function setupAdmin(vue: VueApi, refs: RefsAdmin, ctx: CtxAdmin, http: Ht
     adminChangesOpen: e.adminChangesOpen,
     dashMenu: e.dashMenu,
   };
+  const all: AdminLinks = {
+    ...surface,
+    adminDirtyCount: () => saving.adminDirtyCount.value,
+    storeSnapshot,
+    markAdminStoreClean,
+    execConfigPayload,
+  };
+  Object.assign(links, all);
+  return surface;
 }
 
 export type SurfaceAdmin = ReturnType<typeof setupAdmin>;

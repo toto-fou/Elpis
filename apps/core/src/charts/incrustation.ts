@@ -237,7 +237,6 @@ export async function embedChartConfigs(
   uid: number,
   chatId: string,
   messages: unknown,
-  precedent?: Dict | null,
 ): Promise<unknown> {
   if (!Array.isArray(messages) || messages.length === 0) return messages;
   const parMessage = messages.map((m) => (estDict(m) ? refsGraphiques(m["content"]) : new Set<string>()));
@@ -245,7 +244,7 @@ export async function embedChartConfigs(
   if (tous.size === 0) return messages;
   let resolues: Map<string, unknown>;
   try {
-    const chat = precedent === undefined ? await getChat(base, uid, chatId) : precedent;
+    const chat = await getChat(base, uid, chatId);
     resolues = chat ? configsIncrustees(chat["messages"]) : new Map();
   } catch {
     resolues = new Map();

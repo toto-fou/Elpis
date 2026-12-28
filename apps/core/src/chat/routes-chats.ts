@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import { estDict, HttpError, safeSlice } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   schemaCorpsIdsChats,
@@ -11,14 +11,12 @@ import {
   schemaCorpsNouveauChat,
   schemaCorpsOutilsChat,
   schemaCorpsRenommage,
-  schemaCorpsSauvegardeMessages,
 } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
 import {
-  isChatSaveRefusal,
   archiveChat,
   archiveChatsBeyondCap,
   deleteAllChats,
@@ -31,28 +29,15 @@ import {
   searchChats,
   setChatPlanMode,
   setChatTools,
-  storedTitle,
   unarchiveChat,
   upsertChat,
 } from "./stockage";
-import type { StoredChat } from "./stockage";
 import type { ChatSummaryRow } from "./rows-schema";
 import { countSharedPrompts } from "./prompts";
 import { setChatProject } from "../projects/store";
-import {
-  buildStateSystemMessage,
-  extractCompressionState,
-  stripSummaryMessages,
-} from "../context/etat-compression";
-import { embedChartConfigs } from "../charts/incrustation";
-import { contentParts, partText, roleOf, textContent } from "../llm/history-message";
-import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
-import { isGenerationActive } from "../turn/etat";
-
-const log = journal("chats");
 
 /** `_no_cache` (routes/_helpers.py). */
 const SANS_CACHE_STRICT = {
@@ -64,37 +49,8 @@ const SANS_CACHE_STRICT = {
 interface DependancesChats {
   readonly base: Base;
   readonly logMetric?: (nom: string, valeur: number, etiquettes: Record<string, unknown>) => void;
-  /** `is_generation_active` : un run tient ce chat et le persiste lui-même (B1-20b) ; absent = faux. */
-  readonly generationEnCours?: (uid: number, chatId: string) => boolean;
   /** "Do not wake me" set on the conversation (background tasks); `null`: not set, the field is not rendered. */
   readonly reveilCoupe?: (uid: number, chatId: string) => Promise<boolean | null>;
-}
-
-/** `_content_len`: length of the text of the messages (system and notices aside), a part without text counting 1. */
-function longueurContenu(messages: readonly unknown[]): number {
-  let total = 0;
-  for (const m of messages) {
-    if (!estDict(m) || roleOf(m) === "system" || m["role"] === "notice") continue;
-    const text = textContent(m);
-    if (text !== null) total += text.length;
-    for (const part of contentParts(m) ?? []) if (estDict(part)) total += partText(part)?.length ?? 1;
-  }
-  return total;
-}
-
-/** Le message system d'état de compression n'est jamais renvoyé par le client : repris de la version stockée. */
-function avecEtatCompression(existant: StoredChat, messages: readonly unknown[]): readonly unknown[] {
-  try {
-    const etat = extractCompressionState(Array.isArray(existant.messages) ? existant.messages : []);
-    if (etat === null || !etat.summary_xml.trim()) return messages;
-    return [
-      buildStateSystemMessage(etat.summary_xml, etat.round || 1, etat.covered_turns, null, etat.ledger_block),
-      ...stripSummaryMessages(messages),
-    ];
-  } catch (e) {
-    log.warn({ err: e }, "[save-messages] carrying the compaction state forward failed");
-    return messages;
-  }
 }
 
 /** A list row as the interface reads it. */
@@ -222,55 +178,6 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         },
       },
       {
-        methode: "PUT",
-        chemin: "/api/saved/chats/:chat_id/save-messages",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const chatId = chatIdOf(req);
-          const body = parseBody(req, schemaCorpsSauvegardeMessages);
-          if (dep.generationEnCours?.(uid, chatId)) {
-            log.info(
-              `[save-messages] chat=${safeSlice(chatId, 0, 12)} held by a running run: partial save ignored ` +
-                "(the run persists it itself).",
-            );
-            return { ok: true, skipped: "generation_running" };
-          }
-          const existant = await getChat(base, uid, chatId);
-          if (!existant) {
-            log.info(
-              `[save-messages] chat=${safeSlice(chatId, 0, 12)} missing: partial save ignored (chat deleted in ` +
-                "the meantime).",
-            );
-            return { ok: true, skipped: "absent" };
-          }
-          const titre = storedTitle(body.title ?? "") || existant.title;
-          const stored = Array.isArray(existant.messages) ? existant.messages : [];
-          if (longueurContenu(body.messages) < longueurContenu(stored)) {
-            log.info(
-              `[save-messages] stale payload ignored for chat=${safeSlice(chatId, 0, 12)} (incoming content ` +
-                "shorter than the stored one): guard against overwriting the final save.",
-            );
-            return { ok: true, skipped: "stale" };
-          }
-          const messages = await embedChartConfigs(
-            base,
-            uid,
-            chatId,
-            avecEtatCompression(existant, body.messages),
-            existant,
-          );
-          try {
-            await upsertChat(base, uid, chatId, titre, messages, maintenant());
-          } catch (e) {
-            if (isChatSaveRefusal(e)) throw new HttpError(409, "chat_id already exists for another user");
-            throw e;
-          }
-          return { ok: true };
-        },
-      },
-      {
         methode: "DELETE",
         chemin: "/api/saved/chats/:chat_id",
         processus: ["main"],
@@ -355,7 +262,6 @@ export const module: CoreModule = {
     const jobs = ctx.jobs;
     return creerFamilleChats({
       base: ctx.base,
-      generationEnCours: (uid, chatId) => isGenerationActive(uid, chatId),
       ...(jobs
         ? { reveilCoupe: (uid: number, chatId: string) => jobs.reveilPoseSurLeChat(uid, chatId) }
         : {}),

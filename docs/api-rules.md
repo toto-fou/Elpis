@@ -127,10 +127,9 @@ editor (the writes are already done). Fallback without a journal: polling
 
 ⚠ The old in-memory parking (`_bgStream`, `_saveBgPartial`) is gone: it
 lost events that arrived while the destination chat was loading,
-could write one chat's messages into another, and its partial save
-(`PUT /save-messages`) made the run's final persistence fail (optimistic
-conflict). `save-messages` is now ignored while a run holds the chat,
-and a conflict caused by a mere rename is recovered (`_persist_turn`).
+could write one chat's messages into another, and its partial save made the
+run's final persistence fail (optimistic conflict). A conflict caused by a
+mere rename is recovered (`_persist_turn`).
 
 ## Multiple inference servers
 

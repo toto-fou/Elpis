@@ -17,7 +17,7 @@ const SIG_LOCALISATEUR64 = 0x07064b50;
 const OCTETS_SIG_FIN = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const VERSION_MAX_EXTRACTION = 63;
-export const NOMS_COMPRESSION: Readonly<Record<number, string>> = {
+const NOMS_COMPRESSION: Readonly<Record<number, string>> = {
   1: "shrink",
   2: "reduce",
   3: "reduce",
@@ -69,7 +69,7 @@ export interface MembreZip {
   finDecalage: number;
 }
 
-export function decoderNom(octets: Uint8Array, utf8: boolean): string {
+function decoderNom(octets: Uint8Array, utf8: boolean): string {
   if (!utf8) {
     let s = "";
     for (const o of octets) s += o < 0x80 ? String.fromCharCode(o) : CP437_HAUT.charAt(o - 0x80);
@@ -88,7 +88,7 @@ function assainir(nom: string): string {
 }
 
 /** `_EndRecData` : enregistrement de fin (sans ou avec commentaire), complété par celui de zip64. */
-export function finArchive(
+function finArchive(
   o: Buffer,
 ): { taille: number; decalage: number; position: number; zip64: boolean } | null {
   const n = o.length;
@@ -157,10 +157,23 @@ function decoderExtra(m: MembreZip, extra: Buffer, crcNom: number): void {
   }
 }
 
-/** Membres du répertoire central (`_RealGetContents`) ; décalages corrigés d'un préfixe concaténé à l'archive. */
-export function membresDuRepertoire(donnees: Buffer, taille: number, concat: number): MembreZip[] {
+/** Central directory of an archive, from its tail that starts at `base`: its start, its size, and the shift due to a prefix put before the archive. */
+export function findDirectory(tail: Buffer, base = 0): { start: number; size: number; shift: number } {
+  const end = finArchive(tail);
+  if (end === null) throw new ErreurZip("BadZipFile", "File is not a zip file");
+  const shift = base + end.position - end.taille - end.decalage - (end.zip64 ? 56 + 20 : 0);
+  const start = end.decalage + shift;
+  if (start < 0) throw new ErreurZip("BadZipFile", "Bad offset for central directory");
+  return { start, size: end.taille, shift };
+}
+
+/** Membres du répertoire central (`_RealGetContents`) ; décalages corrigés d'un préfixe concaténé à l'archive, fin de chacun au début du suivant. */
+export function membresDuRepertoire(
+  donnees: Buffer,
+  { start, size, shift }: ReturnType<typeof findDirectory>,
+): MembreZip[] {
   const membres: MembreZip[] = [];
-  for (let c = 0, total = 0; total < taille;) {
+  for (let c = 0; c < size;) {
     if (c + 46 > donnees.length) throw new ErreurZip("BadZipFile", "Truncated central directory");
     if (donnees.readUInt32LE(c) !== SIG_CENTRAL)
       throw new ErreurZip("BadZipFile", "Bad magic number for central directory");
@@ -192,95 +205,97 @@ export function membresDuRepertoire(donnees: Buffer, taille: number, concat: num
     if (m.versionExtraction > VERSION_MAX_EXTRACTION)
       throw new ErreurZip("NotImplementedError", `zip file version ${(m.versionExtraction / 10).toFixed(1)}`);
     decoderExtra(m, donnees.subarray(c + 46 + ln, c + 46 + ln + lx), crc32(brut) >>> 0);
-    m.decalage += concat;
+    m.decalage += shift;
     membres.push(m);
     c += 46 + ln + lx + lc;
-    total += 46 + ln + lx + lc;
+  }
+  let finDecalage = start;
+  for (const m of membres.toSorted((a, b) => a.decalage - b.decalage).reverse()) {
+    m.finDecalage = finDecalage;
+    finDecalage = m.decalage;
   }
   return membres;
 }
 
+/** Length of the name after the 30 bytes of a local header; a header cut short or of another kind is refused. */
+export function localNameLength(m: MembreZip, head: Buffer): number {
+  if (m.decalage < 0 || head.length < 30) throw new ErreurZip("BadZipFile", "Truncated file header");
+  if (head.readUInt32LE(0) !== SIG_LOCAL)
+    throw new ErreurZip("BadZipFile", "Bad magic number for file header");
+  return head.readUInt16LE(26);
+}
+
+/** Position of the data of a member, its local header (30 bytes, then the name) checked against the central directory. */
+export function dataPosition(m: MembreZip, head: Buffer, name: Buffer): number {
+  if (m.drapeaux & 0x20) throw new ErreurZip("NotImplementedError", "compressed patched data (flag bit 5)");
+  if (m.drapeaux & 0x40) throw new ErreurZip("NotImplementedError", "strong encryption (flag bit 6)");
+  const listed = JSON.stringify(m.nomOrigine);
+  if (decoderNom(name, (head.readUInt16LE(6) & 0x800) !== 0) !== m.nomOrigine)
+    throw new ErreurZip("BadZipFile", `File name in directory ${listed} and header differ.`);
+  const position = m.decalage + 30 + head.readUInt16LE(26) + head.readUInt16LE(28);
+  if (position + m.tailleCompressee > m.finDecalage && m.finDecalage !== m.decalage)
+    throw new ErreurZip("BadZipFile", `Overlapped entries: ${listed} (possible zip bomb)`);
+  if (m.drapeaux & 0x1)
+    throw new ErreurZip(
+      "RuntimeError",
+      `File ${JSON.stringify(m.nom)} is encrypted, password required for extraction`,
+    );
+  if (m.methode === 0 || m.methode === 8) return position;
+  const label = NOMS_COMPRESSION[m.methode];
+  throw new ErreurZip(
+    "NotImplementedError",
+    m.methode === 12 || m.methode === 14
+      ? `compression type ${m.methode} not supported by this port`
+      : label === undefined
+        ? "That compression method is not supported"
+        : `compression type ${m.methode} (${label})`,
+  );
+}
+
+/** Content of a member from its bytes in the archive: inflated within its announced size, its CRC checked. */
+export function memberContent(m: MembreZip, packed: Buffer): Buffer {
+  if (packed.length < m.tailleCompressee) throw new ErreurZip("EOFError", "");
+  const refusal = `Bad CRC-32 for file ${JSON.stringify(m.nom)}`;
+  let content = packed;
+  if (m.methode === 8) {
+    try {
+      content = inflateRawSync(packed, { maxOutputLength: Math.max(1, m.taille) });
+    } catch (e) {
+      throw new ErreurZip("BadZipFile", `${refusal} (${(e as Error).message})`);
+    }
+  }
+  content = content.subarray(0, m.taille);
+  if (crc32(content) >>> 0 !== m.crc) throw new ErreurZip("BadZipFile", refusal);
+  return Buffer.from(content);
+}
+
 /** `zipfile.ZipFile(BytesIO(octets))` en lecture. */
 export class ArchiveZip {
-  readonly membres: MembreZip[] = [];
+  readonly membres: MembreZip[];
   private readonly octets: Buffer;
 
   constructor(octets: Uint8Array) {
     const o = Buffer.from(octets.buffer, octets.byteOffset, octets.byteLength);
     this.octets = o;
-    const fin = finArchive(o);
-    if (fin === null) throw new ErreurZip("BadZipFile", "File is not a zip file");
-    let concat = fin.position - fin.taille - fin.decalage;
-    if (fin.zip64) concat -= 56 + 20;
-    const debut = fin.decalage + concat;
-    if (debut < 0) throw new ErreurZip("BadZipFile", "Bad offset for central directory");
-    for (const m of membresDuRepertoire(o.subarray(debut, debut + fin.taille), fin.taille, concat))
-      this.membres.push(m);
-    let finDecalage = debut;
-    for (const m of this.membres.toSorted((a, b) => a.decalage - b.decalage).reverse()) {
-      m.finDecalage = finDecalage;
-      finDecalage = m.decalage;
-    }
+    const directory = findDirectory(o);
+    this.membres = membresDuRepertoire(
+      o.subarray(directory.start, directory.start + directory.size),
+      directory,
+    );
+  }
+
+  /** Bytes of a member in the archive, its local header checked; fewer than announced when the archive is cut short. */
+  packed(m: MembreZip): Buffer {
+    const nameStart = m.decalage + 30;
+    const head = this.octets.subarray(m.decalage, nameStart);
+    const name = this.octets.subarray(nameStart, nameStart + localNameLength(m, head));
+    const position = dataPosition(m, head, name);
+    return this.octets.subarray(position, position + m.tailleCompressee);
   }
 
   /** `ZipFile.read(info)` : en-tête local vérifié, données décompressées, CRC contrôlé. */
   lire(m: MembreZip): Buffer {
-    const o = this.octets;
-    const h = m.decalage;
-    if (h < 0 || h + 30 > o.length) throw new ErreurZip("BadZipFile", "Truncated file header");
-    if (o.readUInt32LE(h) !== SIG_LOCAL)
-      throw new ErreurZip("BadZipFile", "Bad magic number for file header");
-    const [ln, lx] = [o.readUInt16LE(h + 26), o.readUInt16LE(h + 28)];
-    const brut = o.subarray(h + 30, h + 30 + ln);
-    if (m.drapeaux & 0x20) throw new ErreurZip("NotImplementedError", "compressed patched data (flag bit 5)");
-    if (m.drapeaux & 0x40) throw new ErreurZip("NotImplementedError", "strong encryption (flag bit 6)");
-    if (decoderNom(brut, (o.readUInt16LE(h + 6) & 0x800) !== 0) !== m.nomOrigine)
-      throw new ErreurZip(
-        "BadZipFile",
-        `File name in directory ${JSON.stringify(m.nomOrigine)} and header differ.`,
-      );
-    const position = h + 30 + ln + lx;
-    if (position + m.tailleCompressee > m.finDecalage && m.finDecalage !== m.decalage)
-      throw new ErreurZip(
-        "BadZipFile",
-        `Overlapped entries: ${JSON.stringify(m.nomOrigine)} (possible zip bomb)`,
-      );
-    if (m.drapeaux & 0x1)
-      throw new ErreurZip(
-        "RuntimeError",
-        `File ${JSON.stringify(m.nom)} is encrypted, password required for extraction`,
-      );
-    if (m.methode !== 0 && m.methode !== 8) {
-      if (m.methode === 12 || m.methode === 14)
-        throw new ErreurZip(
-          "NotImplementedError",
-          `compression type ${m.methode} not supported by this port`,
-        );
-      const libelle = NOMS_COMPRESSION[m.methode];
-      throw new ErreurZip(
-        "NotImplementedError",
-        libelle === undefined
-          ? "That compression method is not supported"
-          : `compression type ${m.methode} (${libelle})`,
-      );
-    }
-    const compresse = o.subarray(position, position + m.tailleCompressee);
-    if (compresse.length < m.tailleCompressee) throw new ErreurZip("EOFError", "");
-    let donnees: Buffer;
-    if (m.methode === 0) donnees = compresse.subarray(0, m.taille);
-    else {
-      try {
-        donnees = inflateRawSync(compresse, { maxOutputLength: Math.max(1, m.taille) }).subarray(0, m.taille);
-      } catch (e) {
-        throw new ErreurZip(
-          "BadZipFile",
-          `Bad CRC-32 for file ${JSON.stringify(m.nom)} (${(e as Error).message})`,
-        );
-      }
-    }
-    if (crc32(donnees) >>> 0 !== m.crc)
-      throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${JSON.stringify(m.nom)}`);
-    return Buffer.from(donnees);
+    return memberContent(m, this.packed(m));
   }
 }
 
@@ -300,61 +315,110 @@ export interface EntreeZipEcrite {
   compresse?: Uint8Array;
 }
 
+/** A written member, as its two headers describe it. */
+export interface WrittenMember extends Pick<
+  MembreZip,
+  "drapeaux" | "methode" | "crc" | "tailleCompressee" | "taille" | "decalage" | "attributsExternes"
+> {
+  nom: Buffer;
+  dosHeure: number;
+  dosDate: number;
+}
+
+export function dosDateTime(date: DateHeureZip): Pick<WrittenMember, "dosHeure" | "dosDate"> {
+  const [an, mois, jour, heure, minute, seconde] = date;
+  if (an < 1980) throw new Error("ZIP does not support timestamps before 1980");
+  return {
+    dosHeure: (heure << 11) | (minute << 5) | Math.floor(seconde / 2),
+    dosDate: ((an - 1980) << 9) | (mois << 5) | jour,
+  };
+}
+
+/** Unsigned little-endian integers, each on as many bytes as its digit in `sizes`. */
+function pack(sizes: string, ...values: number[]): Buffer {
+  const out = Buffer.alloc(80);
+  let at = 0;
+  values.forEach((value, i) => {
+    const size = Number(sizes[i]);
+    if (size === 8) out.writeBigUInt64LE(BigInt(value), at);
+    else out.writeUIntLE(value, at, size);
+    at += size;
+  });
+  return out.subarray(0, at);
+}
+
+const EMPTY: Buffer = Buffer.alloc(0);
+const SHARED_SIZES = "2222244422";
+
+/** What both headers of a member hold, from the version to extract with to the length of the extra field. */
+const shared = (e: WrittenMember, version: number, extra: Buffer): number[] => [
+  version,
+  e.drapeaux,
+  e.methode,
+  e.dosHeure,
+  e.dosDate,
+  e.crc,
+  e.tailleCompressee,
+  e.taille,
+  e.nom.length,
+  extra.length,
+];
+
+export function localHeader(e: WrittenMember, version = 20, extra = EMPTY): Buffer {
+  const fields = pack(`4${SHARED_SIZES}`, SIG_LOCAL, ...shared(e, version, extra));
+  return Buffer.concat([fields, e.nom, extra]);
+}
+
+/** Central directory header, of a file made under Unix. */
+export function centralHeader(e: WrittenMember, version = 20, extra = EMPTY, comment = EMPTY): Buffer {
+  const end = [comment.length, 0, 0, e.attributsExternes >>> 0, e.decalage];
+  const madeBy = (3 << 8) | version;
+  const fields = pack(`42${SHARED_SIZES}22244`, SIG_CENTRAL, madeBy, ...shared(e, version, extra), ...end);
+  return Buffer.concat([fields, e.nom, extra, comment]);
+}
+
+/** Zip64 extra field: the sizes and the offset that 32 bits do not hold. */
+export function zip64Extra(values: readonly number[]): Buffer {
+  return values.length ? pack("22888", 1, 8 * values.length, ...values) : EMPTY;
+}
+
+/** End of a zip64 archive whose central directory stops at `end`: its record, then the locator of that record. */
+export function zip64End(count: number, size: number, offset: number, end: number): Buffer {
+  const record = [SIG_FIN64, 44, 45, 45, 0, 0, count, count, size, offset];
+  return pack("48224488884484", ...record, SIG_LOCALISATEUR64, 0, end, 1);
+}
+
+export function archiveEnd(count: number, size: number, offset: number): Buffer {
+  return pack("42222442", SIG_FIN, 0, 0, count, count, size, offset, 0);
+}
+
 /** Deflate zip headers (version 20, Unix system, UTF-8 if non ASCII). */
 export function ecrireZip(entrees: readonly EntreeZipEcrite[]): Buffer {
-  const morceaux: Buffer[] = [];
+  const morceaux: Uint8Array[] = [];
   const central: Buffer[] = [];
   let decalage = 0;
   for (const e of entrees) {
-    const [an, mois, jour, heure, minute, seconde] = e.dateHeure;
-    if (an < 1980) throw new Error("ZIP does not support timestamps before 1980");
-    const nom = Buffer.from(e.nom, "utf8");
-    const drapeaux = /^\p{ASCII}*$/u.test(e.nom) ? 0 : 0x800;
-    const methode = e.stocke ? 0 : 8;
-    const compresse = Buffer.from(e.stocke ? e.donnees : (e.compresse ?? deflateRawSync(e.donnees)));
-    const crc = crc32(e.donnees) >>> 0;
-    const dosDate = ((an - 1980) << 9) | (mois << 5) | jour;
-    const dosHeure = (heure << 11) | (minute << 5) | Math.floor(seconde / 2);
+    const date = dosDateTime(e.dateHeure);
+    const compresse = e.stocke ? e.donnees : (e.compresse ?? deflateRawSync(e.donnees));
     if (compresse.length > 0xffffffff || e.donnees.length > 0xffffffff || decalage > 0xffffffff)
       throw new ErreurZip("NotImplementedError", "zip64 not supported by this port");
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(SIG_LOCAL, 0);
-    local.writeUInt8(20, 4);
-    local.writeUInt16LE(drapeaux, 6);
-    local.writeUInt16LE(methode, 8);
-    local.writeUInt16LE(dosHeure, 10);
-    local.writeUInt16LE(dosDate, 12);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(compresse.length, 18);
-    local.writeUInt32LE(e.donnees.length, 22);
-    local.writeUInt16LE(nom.length, 26);
-    const c = Buffer.alloc(46);
-    c.writeUInt32LE(SIG_CENTRAL, 0);
-    c.writeUInt8(20, 4);
-    c.writeUInt8(3, 5);
-    c.writeUInt8(20, 6);
-    c.writeUInt16LE(drapeaux, 8);
-    c.writeUInt16LE(methode, 10);
-    c.writeUInt16LE(dosHeure, 12);
-    c.writeUInt16LE(dosDate, 14);
-    c.writeUInt32LE(crc, 16);
-    c.writeUInt32LE(compresse.length, 20);
-    c.writeUInt32LE(e.donnees.length, 24);
-    c.writeUInt16LE(nom.length, 28);
-    c.writeUInt32LE(e.attributsExternes >>> 0, 38);
-    c.writeUInt32LE(decalage, 42);
-    morceaux.push(local, nom, compresse);
-    central.push(c, nom);
-    decalage += 30 + nom.length + compresse.length;
+    const m: WrittenMember = {
+      nom: Buffer.from(e.nom, "utf8"),
+      drapeaux: /^\p{ASCII}*$/u.test(e.nom) ? 0 : 0x800,
+      methode: e.stocke ? 0 : 8,
+      ...date,
+      crc: crc32(e.donnees) >>> 0,
+      tailleCompressee: compresse.length,
+      taille: e.donnees.length,
+      decalage,
+      attributsExternes: e.attributsExternes,
+    };
+    morceaux.push(localHeader(m), compresse);
+    central.push(centralHeader(m));
+    decalage += 30 + m.nom.length + compresse.length;
   }
   const repertoire = Buffer.concat(central);
   if (entrees.length > 0xffff || decalage > 0xffffffff)
     throw new ErreurZip("NotImplementedError", "zip64 not supported by this port");
-  const fin = Buffer.alloc(22);
-  fin.writeUInt32LE(SIG_FIN, 0);
-  fin.writeUInt16LE(entrees.length, 8);
-  fin.writeUInt16LE(entrees.length, 10);
-  fin.writeUInt32LE(repertoire.length, 12);
-  fin.writeUInt32LE(decalage, 16);
-  return Buffer.concat([...morceaux, repertoire, fin]);
+  return Buffer.concat([...morceaux, repertoire, archiveEnd(entrees.length, repertoire.length, decalage)]);
 }

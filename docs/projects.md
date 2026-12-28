@@ -19,8 +19,8 @@ instructions (4,000 characters) and a sandbox folder (optional). A chat is in on
 interface counts and lists the chats of a project from that list.
 
 **Cap on active chats.** `max_recent_chats` counts the chats outside a project only: a chat of a
-project is never deleted automatically. Out of a project it counts again: the chats beyond the cap
-are then archived, not deleted, and the answer of the route says how many (`archived`).
+project is never archived automatically. Out of a project it counts again: the chats beyond the cap
+are archived, and the answer of the route says how many (`archived`).
 
 **Memory.** The `memory` store of a project's chats is a `MEMORY.md` of their own
 (`memory/scopes/<hash of project:<id>>/`): nothing passes from a project to another, nor to

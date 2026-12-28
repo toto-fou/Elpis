@@ -45,15 +45,16 @@ that provider's sessions.
 ## Conversations
 
 **Cap on active conversations** — `app.max_recent_chats` (default `100`,
-admin field "Recent conversations", overridable with `APP_MAX_RECENT_CHATS`)
-limits the `archived=0` list **and** the number of search results. It is not
-only a display cap: `enforceRecentChatsCap` (`apps/core/src/chat/stockage.ts`)
-**DELETES** conversations beyond it, oldest first, on every
-creation / (un)archive / end of turn. Lowering this setting therefore destroys
-conversations — archiving is the only way to take a chat out of the count
-without losing it. The value is re-read live (`maxRecentChats()`,
-`packages/config/src/live.ts`, same pattern as `featureEnabled`): an admin
-change applies without a restart.
+admin field "Recent chats", overridable with `APP_MAX_RECENT_CHATS`).
+`archiveChatsBeyondCap` (`apps/core/src/chat/stockage.ts`) **archives** the
+conversations beyond it, those used longest ago first, on every creation,
+restore and end of turn; nothing is deleted. A conversation counts as used when
+a turn is saved in it or when it is restored. A conversation of a project is
+never counted, and one with a running background job stays active. The value is
+re-read live (`maxRecentChats()`, `packages/config/src/live.ts`, same pattern as
+`featureEnabled`): an admin change applies without a restart. It also bounds the
+results of a search, 50 at least. Archives have no limit: the database grows with
+them until their owner deletes them.
 
 ## Chat stream
 

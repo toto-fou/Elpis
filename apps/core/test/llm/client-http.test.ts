@@ -18,7 +18,7 @@ import { CA_TEST, CERT_SERVEUR, CLE_SERVEUR } from "./pki-test";
 
 interface VecteursTransport {
   llama_timeout_sec: number;
-  delais_flux: { ctx: number | null; connect: number; read: number; write: number; pool: number }[];
+  delais_flux: { ctx: number | null; connect: number; read: number; pool: number }[];
   libelles: Record<string, string>;
   messages: { code: number; location: boolean; message: string }[];
   corps_json: { valeur: unknown; corps: string }[];
@@ -59,12 +59,20 @@ function corpsDe(morceaux: string[]): AsyncIterable<Uint8Array> & { destroy(): v
   };
 }
 
+/** A 200 stream whose body is these pieces. */
+const streamOf = (pieces: string[]): InstanceType<Moteur["client"]["ReponseHttp"]> =>
+  new m.client.ReponseHttp({
+    statusCode: 200,
+    request: { method: "GET", url: "http://x/" },
+    flux: { corps: corpsDe(pieces), liberer: () => undefined, traduire: (e) => e },
+  });
+
 describe("vecteurs httpx", () => {
   it("délais d'un flux selon la fenêtre (lecture élargie, plafond 1 h)", () => {
     expect(V.llama_timeout_sec).toBe(600);
     for (const c of V.delais_flux) {
       const d = m.client.streamTimeoutForCtx(c.ctx);
-      expect(d, String(c.ctx)).toEqual({ connect: c.connect, read: c.read, write: c.write, pool: c.pool });
+      expect(d, String(c.ctx)).toEqual({ connect: c.connect, read: c.read, pool: c.pool });
     }
   });
 
@@ -104,15 +112,7 @@ describe("vecteurs httpx", () => {
 
   it("découpe des lignes d'un flux en morceaux arbitraires", async () => {
     for (const c of V.lignes) {
-      const r = new m.client.ReponseFlux({
-        statusCode: 200,
-        headers: new Headers(),
-        request: { method: "GET", url: "http://x/" },
-        reasonPhrase: "OK",
-        corps: corpsDe(c.morceaux),
-        liberer: () => undefined,
-        traduire: (e) => e,
-      });
+      const r = streamOf(c.morceaux);
       const lignes: string[] = [];
       for await (const l of r.aiterLines()) lignes.push(l);
       expect(lignes, JSON.stringify(c.morceaux)).toEqual(c.lignes);
@@ -120,15 +120,7 @@ describe("vecteurs httpx", () => {
   });
 
   it("U+2028, U+2029 et U+0085 ne coupent pas une ligne (écart voulu : httpx y perdait un morceau JSON)", async () => {
-    const r = new m.client.ReponseFlux({
-      statusCode: 200,
-      headers: new Headers(),
-      request: { method: "GET", url: "http://x/" },
-      reasonPhrase: "OK",
-      corps: corpsDe(['data: {"t": "a b c\u0085d"}\n']),
-      liberer: () => undefined,
-      traduire: (e) => e,
-    });
+    const r = streamOf(['data: {"t": "a b c\u0085d"}\n']);
     const lignes: string[] = [];
     for await (const l of r.aiterLines()) lignes.push(l);
     expect(lignes).toEqual(['data: {"t": "a b c\u0085d"}']);

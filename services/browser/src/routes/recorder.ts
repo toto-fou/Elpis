@@ -162,16 +162,15 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
               lines.push(`  await page.goto('${escape(e.url)}');`);
               break;
             case "click":
-              lines.push(`  await ${t}.click();`);
+            case "check":
+            case "uncheck":
+            case "hover":
+              lines.push(`  await ${t}.${e.action}();`);
               break;
             case "fill":
-              lines.push(
-                `  await ${t}.fill(${e.secret ? `process.env.${e.secret} ?? ''` : `'${escape(e.value)}'`});`,
-              );
-              break;
             case "type":
               lines.push(
-                `  await ${t}.type(${e.secret ? `process.env.${e.secret} ?? ''` : `'${escape(e.value)}'`});`,
+                `  await ${t}.${e.action}(${e.secret ? `process.env.${e.secret} ?? ''` : `'${escape(e.value)}'`});`,
               );
               break;
             case "press":
@@ -182,15 +181,6 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
               break;
             case "select":
               lines.push(`  await ${t}.selectOption(${selectOptionArg(e, "playwright")});`);
-              break;
-            case "check":
-              lines.push(`  await ${t}.check();`);
-              break;
-            case "uncheck":
-              lines.push(`  await ${t}.uncheck();`);
-              break;
-            case "hover":
-              lines.push(`  await ${t}.hover();`);
               break;
             case "upload":
               lines.push(`  await ${t}.setInputFiles(${jsFiles(e)});`);
@@ -222,7 +212,9 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
               gesture.push(`cy.visit('${escape(e.url)}');`);
               break;
             case "click":
-              gesture.push(`${t}.click();`);
+            case "check":
+            case "uncheck":
+              gesture.push(`${t}.${e.action}();`);
               break;
             case "fill":
             case "type":
@@ -237,12 +229,6 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
               break;
             case "select":
               gesture.push(`${t}.select(${selectOptionArg(e, "cypress")});`);
-              break;
-            case "check":
-              gesture.push(`${t}.check();`);
-              break;
-            case "uncheck":
-              gesture.push(`${t}.uncheck();`);
               break;
             case "upload":
               gesture.push(`${t}.selectFile(${jsFiles(e)});`);
@@ -285,19 +271,15 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
               lines.push(`    Click    ${t}`);
               break;
             case "fill":
+            case "type": {
+              const verb = e.action === "fill" ? "Fill" : "Type";
               lines.push(
                 e.secret
-                  ? `    Fill Secret    ${t}    $${e.secret}`
-                  : `    Fill Text    ${t}    ${robotCell(e.value)}`,
+                  ? `    ${verb} Secret    ${t}    $${e.secret}`
+                  : `    ${verb} Text    ${t}    ${robotCell(e.value)}`,
               );
               break;
-            case "type":
-              lines.push(
-                e.secret
-                  ? `    Type Secret    ${t}    $${e.secret}`
-                  : `    Type Text    ${t}    ${robotCell(e.value)}`,
-              );
-              break;
+            }
             case "eval":
               lines.push(`    # eval not replayed: ${evalComment(e.script)}`);
               break;

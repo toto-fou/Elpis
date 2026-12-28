@@ -285,18 +285,14 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
               break;
             }
 
-            case "check": {
+            case "check":
+            case "uncheck":
+            case "hover":
+            case "focus": {
               const { locator } = await resolveChainTarget(act);
-              const _to = { timeout: act.timeout || ACTION_TIMEOUT_MS };
-              if (act.checked !== false) await locator.check(_to);
-              else await locator.uncheck(_to);
-              result = { success: true, action: "check" };
-              break;
-            }
-            case "uncheck": {
-              const { locator } = await resolveChainTarget(act);
-              await locator.uncheck({ timeout: act.timeout || ACTION_TIMEOUT_MS });
-              result = { success: true, action: "uncheck" };
+              const gesture = actType === "check" && act.checked === false ? "uncheck" : actType;
+              await locator[gesture]({ timeout: act.timeout || ACTION_TIMEOUT_MS });
+              result = { success: true, action: actType };
               break;
             }
 
@@ -331,20 +327,6 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
               await page.goto(act.url!, { waitUntil: "domcontentloaded", timeout: 30000 });
               await networkQuiet(page, 2000);
               result = { success: true, action: "goto", url: page.url() };
-              break;
-            }
-
-            case "hover": {
-              const { locator } = await resolveChainTarget(act);
-              await locator.hover({ timeout: act.timeout || ACTION_TIMEOUT_MS });
-              result = { success: true, action: "hover" };
-              break;
-            }
-
-            case "focus": {
-              const { locator } = await resolveChainTarget(act);
-              await locator.focus({ timeout: act.timeout || ACTION_TIMEOUT_MS });
-              result = { success: true, action: "focus" };
               break;
             }
 

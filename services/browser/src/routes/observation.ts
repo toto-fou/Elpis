@@ -71,6 +71,18 @@ interface ItemObserve {
   options?: { value: string; label: string; selected: boolean }[];
 }
 
+/** Assertions on the state of an element: what is read, and the value that passes. */
+const STATES = {
+  visible: ["isVisible", true],
+  enabled: ["isEnabled", true],
+  disabled: ["isDisabled", true],
+  checked: ["isChecked", true],
+  unchecked: ["isChecked", false],
+} as const;
+
+/** Text on one line. */
+const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim();
+
 export function registerObserveRoutes(app: Application, ctx: ServiceContext): void {
   const { getSession, autoSnapshot } = interceptors(ctx);
   app.post(
@@ -102,26 +114,17 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
           let actual = "",
             pass = false;
           while (Date.now() < deadline) {
-            if (assertion === "url-equals") {
-              actual = page.url();
-              pass = actual === value;
-            } else if (assertion === "url-contains") {
-              actual = page.url();
-              pass = actual.includes(value);
-            } else if (assertion === "url-matches") {
-              actual = page.url();
+            actual = assertion.startsWith("url-")
+              ? page.url()
+              : await page.title().catch(transient("observation.title", ""));
+            if (assertion.endsWith("-equals")) pass = actual === value;
+            else if (assertion.endsWith("-contains")) pass = actual.includes(value);
+            else
               try {
                 pass = compilerMotif(value).test(actual);
               } catch (e) {
                 return res.status(400).json({ error: `Invalid regex: ${(e as Error).message}` });
               }
-            } else if (assertion === "title-equals") {
-              actual = await page.title().catch(transient("observation.title", ""));
-              pass = actual === value;
-            } else if (assertion === "title-contains") {
-              actual = await page.title().catch(transient("observation.title", ""));
-              pass = actual.includes(value);
-            }
             if (pass) break;
             await new Promise((r) => setTimeout(r, 200));
           }
@@ -149,66 +152,30 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
           const POLL = 150;
           const probe = async () => {
             switch (assertion) {
-              case "visible": {
-                actual = await loc
-                  .isVisible({ timeout: POLL })
-                  .catch(transient("observation.isVisible", false));
-                return actual === true;
+              case "visible":
+              case "enabled":
+              case "disabled":
+              case "checked":
+              case "unchecked": {
+                const [read, wanted] = STATES[assertion];
+                actual = await loc[read]({ timeout: POLL }).catch(transient(`observation.${read}`, false));
+                return actual === wanted;
               }
               case "hidden": {
-                const c = await loc.count().catch(transient("observation.count", 0));
-                if (c === 0) {
+                if ((await loc.count().catch(transient("observation.count", 0))) === 0) {
                   actual = "not-present";
                   return true;
                 }
-                actual = await loc
-                  .isVisible({ timeout: POLL })
-                  .catch(transient("observation.isVisible", false));
+                actual = await loc.isVisible().catch(transient("observation.isVisible", false));
                 return actual === false;
               }
-              case "enabled": {
-                actual = await loc
-                  .isEnabled({ timeout: POLL })
-                  .catch(transient("observation.isEnabled", false));
-                return actual === true;
-              }
-              case "disabled": {
-                actual = await loc
-                  .isDisabled({ timeout: POLL })
-                  .catch(transient("observation.isDisabled", false));
-                return actual === true;
-              }
-              case "checked": {
-                actual = await loc
-                  .isChecked({ timeout: POLL })
-                  .catch(transient("observation.isChecked", false));
-                return actual === true;
-              }
-              case "unchecked": {
-                actual = await loc
-                  .isChecked({ timeout: POLL })
-                  .catch(transient("observation.isChecked", false));
-                return actual === false;
-              }
-              case "text-equals": {
-                actual = (
-                  (await loc
-                    .textContent({ timeout: POLL })
-                    .catch(transient("observation.textContent", ""))) || ""
-                )
-                  .replace(/\s+/g, " ")
-                  .trim();
-                return actual === value.replace(/\s+/g, " ").trim();
-              }
+              case "text-equals":
               case "text-contains": {
-                actual = (
-                  (await loc
-                    .textContent({ timeout: POLL })
-                    .catch(transient("observation.textContent", ""))) || ""
-                )
-                  .replace(/\s+/g, " ")
-                  .trim();
-                return actual.includes(value);
+                const text = await loc
+                  .textContent({ timeout: POLL })
+                  .catch(transient("observation.textContent", ""));
+                actual = oneLine(text || "");
+                return assertion === "text-equals" ? actual === oneLine(value) : actual.includes(value);
               }
               case "value-equals": {
                 // Value and nature of the field read together: the mask does not depend on a second reading.
@@ -221,13 +188,11 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 actual = lu.v;
                 return actual === value;
               }
-              case "count-eq": {
-                actual = await loc.count().catch(transient("observation.count", 0));
-                return actual === parseInt(value, 10);
-              }
+              case "count-eq":
               case "count-gte": {
                 actual = await loc.count().catch(transient("observation.count", 0));
-                return actual >= parseInt(value, 10);
+                const wanted = parseInt(value, 10);
+                return assertion === "count-eq" ? actual === wanted : actual >= wanted;
               }
               case "attr-equals": {
                 // `value`: "attr=NAME|val=VALUE".

@@ -433,18 +433,12 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
                 .getAttribute("aria-expanded", { timeout: 500 })
                 .catch(tolerated("action.getAttribute", null));
               if (_ae !== null && _ae !== undefined) extra.expanded = _ae === "true";
-            } else if (type === "dblclick") {
-              await officialLocator.dblclick({ timeout: _t, ...atPoint });
+            } else if (type === "dblclick" || type === "hover") {
+              await officialLocator[type]({ timeout: _t, ...atPoint });
             } else if (type === "right_click") {
               await officialLocator.click({ timeout: _t, button: "right", ...atPoint });
-            } else if (type === "hover") {
-              await officialLocator.hover({ timeout: _t, ...atPoint });
-            } else if (type === "check") {
-              await officialLocator.check({ timeout: _t });
-            } else if (type === "uncheck") {
-              await officialLocator.uncheck({ timeout: _t });
-            } else if (type === "focus") {
-              await officialLocator.focus({ timeout: _t });
+            } else if (type === "check" || type === "uncheck" || type === "focus") {
+              await officialLocator[type]({ timeout: _t });
             } else if (
               (type === "scroll_into_view" || type === "scroll") &&
               (direction || amount !== undefined)
@@ -623,29 +617,11 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           });
         }
 
-        // DOUBLE-CLIC
-        if (type === "dblclick") {
+        if (type === "dblclick" || type === "right_click" || type === "hover") {
           const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           await scrollIntoViewIfNeeded(locator);
-          await locator.dblclick({ timeout: _lt, ...atPoint });
-          await postActionWait(page, wait_after);
-          return res.json({ status: "success" });
-        }
-
-        // CLIC DROIT
-        if (type === "right_click") {
-          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
-          await scrollIntoViewIfNeeded(locator);
-          await locator.click({ timeout: _lt, button: "right", ...atPoint });
-          await postActionWait(page, wait_after);
-          return res.json({ status: "success" });
-        }
-
-        // HOVER
-        if (type === "hover") {
-          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
-          await scrollIntoViewIfNeeded(locator);
-          await locator.hover({ timeout: _lt, ...atPoint });
+          if (type === "right_click") await locator.click({ timeout: _lt, button: "right", ...atPoint });
+          else await locator[type]({ timeout: _lt, ...atPoint });
           await postActionWait(page, wait_after);
           return res.json({ status: "success" });
         }
@@ -663,18 +639,10 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             fillMethod = `via-${inputResolved.method}→`;
           }
 
-          const errors: string[] = [];
-
-          // 1. contentEditable
-          let isCE = false;
-          try {
-            const info = await loc.evaluate((el: HTMLElement) => ({
-              tag: el.tagName.toLowerCase(),
-              isCE: el.contentEditable === "true" || el.isContentEditable,
-              isInput: ["input", "textarea"].includes(el.tagName.toLowerCase()),
-            }));
-            isCE = info.isCE;
-
+          const byFill = async () => {
+            const isCE = await loc.evaluate(
+              (el: HTMLElement) => el.contentEditable === "true" || el.isContentEditable,
+            );
             if (isCE) {
               await loc.click({ timeout: 3000 });
               await loc.evaluate((el, val: string) => {
@@ -698,33 +666,17 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
                 })
                 .catch(tolerated("action.evaluate"));
             }
-            await postActionWait(page, wait_after);
-            await recordEvent(req.session, { action: "fill", selector, value: text, url: page.url() }, loc);
-            return res.json({
-              status: "success",
-              method: `${fillMethod}${isCE ? "contenteditable" : "fill"}`,
-            });
-          } catch (e) {
-            if (e instanceof WaitAfterError) throw e;
-            errors.push(`fill: ${(e as Error).message.substring(0, 80)}`);
-          }
-
-          // 2. Select all, then type
-          try {
+            return isCE ? "contenteditable" : "fill";
+          };
+          const bySelectAll = async () => {
             await loc.click({ clickCount: 3, timeout: 3000 });
             await page.keyboard.press("Control+a");
             await page.keyboard.press("Backspace");
             await loc.type(text!, { delay: 30 });
-            await postActionWait(page, wait_after);
-            await recordEvent(req.session, { action: "fill", selector, value: text, url: page.url() }, loc);
-            return res.json({ status: "success", method: `${fillMethod}ctrl-a-type` });
-          } catch (e) {
-            if (e instanceof WaitAfterError) throw e;
-            errors.push(`ctrl+a: ${(e as Error).message.substring(0, 80)}`);
-          }
-
-          // 3. JS value and the native setter of React/Vue, on a real field only
-          try {
+            return "ctrl-a-type";
+          };
+          // JS value and the native setter of React/Vue, on a real field only
+          const byScript = async () => {
             await loc.evaluate((el: ReactField, val: string) => {
               if (!["INPUT", "TEXTAREA"].includes(el.tagName))
                 throw new Error(`<${el.tagName.toLowerCase()}> is not a text field`);
@@ -742,13 +694,23 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               const tracker = el._valueTracker;
               if (tracker) tracker.setValue("");
             }, text!);
-            await postActionWait(page, wait_after);
-            await recordEvent(req.session, { action: "fill", selector, value: text, url: page.url() }, loc);
-            return res.json({ status: "success", method: `${fillMethod}js-value` });
-          } catch (e) {
-            if (e instanceof WaitAfterError) throw e;
-            errors.push(`js-value: ${(e as Error).message.substring(0, 80)}`);
-          }
+            return "js-value";
+          };
+          const errors: string[] = [];
+          for (const [name, way] of Object.entries({
+            fill: byFill,
+            "ctrl+a": bySelectAll,
+            "js-value": byScript,
+          }))
+            try {
+              const method = await way();
+              await postActionWait(page, wait_after);
+              await recordEvent(req.session, { action: "fill", selector, value: text, url: page.url() }, loc);
+              return res.json({ status: "success", method: fillMethod + method });
+            } catch (e) {
+              if (e instanceof WaitAfterError) throw e;
+              errors.push(`${name}: ${(e as Error).message.substring(0, 80)}`);
+            }
 
           // Feature 3+4: Smart retry + screenshot on failure
           const alternatives = await findAlternatives(page, selector!, 3).catch(
@@ -804,25 +766,14 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           return res.json({ status: "success", selected: picked, ..._landed("select") });
         }
 
-        // CHECK/UNCHECK
-        if (type === "check") {
+        if (type === "check" || type === "uncheck") {
           const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           try {
-            await locator.check({ timeout: _lt });
+            await locator[type]({ timeout: _lt });
           } catch (e) {
-            await checkByScript(locator, true, e);
+            await checkByScript(locator, type === "check", e);
           }
-          void recordEvent(req.session, { action: "check", selector, url: page.url() });
-          return res.json({ status: "success" });
-        }
-        if (type === "uncheck") {
-          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
-          try {
-            await locator.uncheck({ timeout: _lt });
-          } catch (e) {
-            await checkByScript(locator, false, e);
-          }
-          void recordEvent(req.session, { action: "uncheck", selector, url: page.url() });
+          void recordEvent(req.session, { action: type, selector, url: page.url() });
           return res.json({ status: "success" });
         }
 

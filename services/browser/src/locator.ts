@@ -236,21 +236,21 @@ export function isLikelyText(selector: string): boolean {
   return /[a-zA-ZÀ-ÿа-яА-Я\u4e00-\u9fff]/.test(selector);
 }
 
+/** First element of a list when there is one and it is visible, else null. */
+async function visibleFirst(list: Locator): Promise<Locator | null> {
+  if ((await list.count().catch(tolerated("localisateur.count", 0))) === 0) return null;
+  const first = list.first();
+  return (await first.isVisible().catch(tolerated("localisateur.isVisible", false))) ? first : null;
+}
+
 async function tryLocatorInContext(scope: Scope, selector: string): Promise<Locator | null> {
   try {
     const isXPath = selector.startsWith("//") || selector.startsWith("(//");
-    const loc = isXPath ? scope.locator(`xpath=${selector}`) : scope.locator(selector);
-    const count = await loc.count().catch(tolerated("localisateur.count", 0));
-    if (count > 0) {
-      const first = loc.first();
-      const visible = await first.isVisible().catch(tolerated("localisateur.isVisible", false));
-      if (visible) return first;
-    }
+    return await visibleFirst(scope.locator(isXPath ? `xpath=${selector}` : selector));
   } catch (e) {
     noteFailure("localisateur.tryLocatorInContext", e);
-    /* invalid selector for this scope */
+    return null; /* invalid selector for this scope */
   }
-  return null;
 }
 
 function escapeRegex(s: unknown): string {
@@ -732,7 +732,19 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
     selector.startsWith("css=") ||
     selector.startsWith("xpath=");
   const textLike = isLikelyText(selector);
-  const VIS_T = 150; // fast visibility probe timeout
+  // A way that fails is noted, then the next one is tried.
+  const attempt = <T>(way: () => Promise<T | null>): Promise<T | null> =>
+    way().catch(tolerated("localisateur.smartResolveLocator", null));
+  // Element that only its position reaches.
+  const atPosition = (strategy: PointFallback["strategy"], p: FoundPoint): PointFallback => ({
+    locator: null,
+    frame: page,
+    strategy,
+    coords: { x: p.x, y: p.y },
+    hit: p.hit,
+    cover: p.cover,
+    element: p.element,
+  });
 
   // Direct selector (CSS, XPath, Playwright syntax).
   const mainLoc = await tryLocatorInContext(page, selector);
@@ -740,178 +752,94 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
 
   // Text matching, what a model asks most often, for apps built on <div> and <span>.
   if (!isXPath && !isPlaywrightSyntax && textLike) {
-    // 2a. getByText — direct text content match (case-insensitive)
-    try {
-      const tl = page.getByText(selector, { exact: false }).first();
-      if (
-        (await tl.count().catch(tolerated("localisateur.count", 0))) > 0 &&
-        (await tl.isVisible({ timeout: VIS_T }).catch(tolerated("localisateur.isVisible", false)))
-      ) {
-        // Found text, but check if we should climb to interactive ancestor
-        const climbed = await climbToInteractive(tl);
-        return { locator: climbed || tl, frame: page, strategy: climbed ? "text+climb" : "text" };
-      }
-    } catch (e) {
-      noteFailure("localisateur.smartResolveLocator", e);
-      /* next strategy */
-    }
-
-    // The container that holds the text in a descendant: <div class="btn"><span>Valider</span></div>.
-    try {
-      for (const tag of ["button", "a", '[role="button"]', "[onclick]", "div", "span", "li", "td", "label"]) {
-        const ht = await innermostVisible(page.locator(`${tag}:has-text("${escapeCss(selector)}")`));
-        if (ht) return { locator: ht, frame: page, strategy: `has-text(${tag})` };
-      }
-    } catch (e) {
-      noteFailure("localisateur.smartResolveLocator", e);
-      /* next strategy */
-    }
-
-    // 2c. getByRole with name — covers buttons, links, etc. with accessible name
-    try {
-      for (const role of ["button", "link", "menuitem", "tab", "option", "checkbox", "radio"] as const) {
-        const rl = page.getByRole(role, { name: selector, exact: false }).first();
-        if (
-          (await rl.count().catch(tolerated("localisateur.count", 0))) > 0 &&
-          (await rl.isVisible({ timeout: VIS_T }).catch(tolerated("localisateur.isVisible", false)))
-        )
-          return { locator: rl, frame: page, strategy: `role(${role})` };
-      }
-    } catch (e) {
-      noteFailure("localisateur.smartResolveLocator", e);
-      /* next strategy */
-    }
-
-    // XPath on the OWN text of a rendered element (never html/body nor the source of a <script>), case ignored on a second try.
-    try {
-      const rendered =
-        "not(ancestor-or-self::script or ancestor-or-self::style or ancestor-or-self::noscript or ancestor-or-self::template)";
-      const xpaths = [
-        `//body//*[${rendered}][text()[contains(normalize-space(.), ${xpathLiteral(selector)})]]`,
-        `//body//*[${rendered}][text()[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÄÉÈÊËÏÎÔÙÛÜÇ', 'abcdefghijklmnopqrstuvwxyzàâäéèêëïîôùûüç'), ${xpathLiteral(selector.toLowerCase())})]]`,
-      ];
-      for (const xp of xpaths) {
-        const xl = await firstVisible(page.locator(`xpath=${xp}`));
-        if (xl) {
-          const climbed = await climbToInteractive(xl);
-          return {
-            locator: climbed || xl,
-            frame: page,
-            strategy: climbed ? "xpath-text+climb" : "xpath-text",
-          };
+    const climbed = async (loc: Locator, strategy: string): Promise<Fallback> => {
+      const ancestor = await climbToInteractive(loc);
+      return { locator: ancestor || loc, frame: page, strategy: ancestor ? `${strategy}+climb` : strategy };
+    };
+    const ways: (() => Promise<Fallback | null>)[] = [
+      // Text content, case ignored.
+      async () => {
+        const tl = await visibleFirst(page.getByText(selector, { exact: false }));
+        return tl && climbed(tl, "text");
+      },
+      // The container that holds the text in a descendant: <div class="btn"><span>Valider</span></div>.
+      async () => {
+        const tags = ["button", "a", '[role="button"]', "[onclick]", "div", "span", "li", "td", "label"];
+        for (const tag of tags) {
+          const ht = await innermostVisible(page.locator(`${tag}:has-text("${escapeCss(selector)}")`));
+          if (ht) return { locator: ht, frame: page, strategy: `has-text(${tag})` };
         }
-      }
-    } catch (e) {
-      noteFailure("localisateur.smartResolveLocator", e);
-      /* next strategy */
+        return null;
+      },
+      // Role with an accessible name.
+      async () => {
+        for (const role of ["button", "link", "menuitem", "tab", "option", "checkbox", "radio"] as const) {
+          const rl = await visibleFirst(page.getByRole(role, { name: selector, exact: false }));
+          if (rl) return { locator: rl, frame: page, strategy: `role(${role})` };
+        }
+        return null;
+      },
+      // XPath on the OWN text of a rendered element (never html/body nor the source of a <script>), case ignored on a second try.
+      async () => {
+        const rendered =
+          "not(ancestor-or-self::script or ancestor-or-self::style or ancestor-or-self::noscript or ancestor-or-self::template)";
+        for (const xp of [
+          `//body//*[${rendered}][text()[contains(normalize-space(.), ${xpathLiteral(selector)})]]`,
+          `//body//*[${rendered}][text()[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÄÉÈÊËÏÎÔÙÛÜÇ', 'abcdefghijklmnopqrstuvwxyzàâäéèêëïîôùûüç'), ${xpathLiteral(selector.toLowerCase())})]]`,
+        ]) {
+          const xl = await firstVisible(page.locator(`xpath=${xp}`));
+          if (xl) return climbed(xl, "xpath-text");
+        }
+        return null;
+      },
+    ];
+    for (const way of ways) {
+      const found = await attempt(way);
+      if (found) return found;
     }
 
-    // 2e. Text search in iframes
-    try {
-      const allFrames = getAllFrames(page);
-      for (const frame of allFrames) {
-        if (frame === page.mainFrame() || frame.isDetached()) continue;
-        try {
-          const fl = await firstVisible(frame.getByText(selector, { exact: false }));
-          if (fl) return { locator: fl, frame, strategy: "iframe-text" };
-        } catch (e) {
-          noteFailure("localisateur.smartResolveLocator", e);
-          /* next frame */
-        }
-      }
-    } catch (e) {
-      noteFailure("localisateur.smartResolveLocator", e);
-      /* next strategy */
+    // Text in the iframes.
+    for (const frame of getAllFrames(page)) {
+      if (frame === page.mainFrame() || frame.isDetached()) continue;
+      const fl = await attempt(async () => firstVisible(frame.getByText(selector, { exact: false })));
+      if (fl) return { locator: fl, frame, strategy: "iframe-text" };
     }
   }
 
   // The same selector in the iframes.
-  try {
-    const allFrames = getAllFrames(page);
-    for (const frame of allFrames) {
-      if (frame === page.mainFrame() || frame.isDetached()) continue;
-      const frameLoc = await tryLocatorInContext(frame, selector);
-      if (frameLoc) return { locator: frameLoc, frame, strategy: "iframe" };
-    }
-  } catch (e) {
-    noteFailure("localisateur.smartResolveLocator", e);
-    /* next strategy */
+  for (const frame of getAllFrames(page)) {
+    if (frame === page.mainFrame() || frame.isDetached()) continue;
+    const frameLoc = await tryLocatorInContext(frame, selector);
+    if (frameLoc) return { locator: frameLoc, frame, strategy: "iframe" };
   }
 
-  // Attributes: aria-label, placeholder, name, title.
+  // Attributes, aria-label once more with the case ignored.
   if (!isXPath && !isPlaywrightSyntax) {
-    const escapedSel = escapeCss(selector);
-    const attrChecks = [
-      { sel: `[aria-label="${escapedSel}"]`, name: "aria-label" },
-      { sel: `[placeholder="${escapedSel}"]`, name: "placeholder" },
-      { sel: `[name="${escapedSel}"]`, name: "name" },
-      { sel: `[title="${escapedSel}"]`, name: "title" },
-      // Case-insensitive via CSS i flag (works in modern browsers)
-      { sel: `[aria-label="${escapedSel}" i]`, name: "aria-label-i" },
-    ];
-    for (const { sel, name } of attrChecks) {
-      try {
-        const al = page.locator(sel).first();
-        if (
-          (await al.count().catch(tolerated("localisateur.count", 0))) > 0 &&
-          (await al.isVisible({ timeout: VIS_T }).catch(tolerated("localisateur.isVisible", false)))
-        )
-          return { locator: al, frame: page, strategy: name };
-      } catch (e) {
-        noteFailure("localisateur.smartResolveLocator", e);
-        /* next attribute */
-      }
-    }
-
-    // data-testid, data-cy, data-qa
-    for (const attr of ["data-testid", "data-cy", "data-qa", "data-automation", "data-test"]) {
-      try {
-        const al = page.locator(`[${attr}="${escapedSel}"]`).first();
-        if (
-          (await al.count().catch(tolerated("localisateur.count", 0))) > 0 &&
-          (await al.isVisible({ timeout: VIS_T }).catch(tolerated("localisateur.isVisible", false)))
-        )
-          return { locator: al, frame: page, strategy: attr };
-      } catch (e) {
-        noteFailure("localisateur.smartResolveLocator", e);
-        /* next attribute */
-      }
+    const value = escapeCss(selector);
+    const exact = (name: string) => ({ name, sel: `[${name}="${value}"]` });
+    for (const { name, sel } of [
+      ...["aria-label", "placeholder", "name", "title"].map(exact),
+      { name: "aria-label-i", sel: `[aria-label="${value}" i]` },
+      ...["data-testid", "data-cy", "data-qa", "data-automation", "data-test"].map(exact),
+    ]) {
+      const al = await attempt(async () => visibleFirst(page.locator(sel)));
+      if (al) return { locator: al, frame: page, strategy: name };
     }
   }
 
   // Shadow DOM.
   if (!isXPath) {
-    const shadowResult = await shadowDOMQuery(page, selector);
-    if (shadowResult?.found)
-      return {
-        locator: null,
-        frame: page,
-        strategy: "shadow-dom",
-        coords: { x: shadowResult.x, y: shadowResult.y },
-        hit: shadowResult.hit,
-        cover: shadowResult.cover,
-        element: shadowResult.element,
-      };
-    if (textLike) {
-      const shadowTextResult = await shadowDOMQueryByText(page, selector);
-      if (shadowTextResult?.found)
-        return {
-          locator: null,
-          frame: page,
-          strategy: "shadow-dom-text",
-          coords: { x: shadowTextResult.x, y: shadowTextResult.y },
-          hit: shadowTextResult.hit,
-          cover: shadowTextResult.cover,
-          element: shadowTextResult.element,
-        };
-    }
+    const byCss = await shadowDOMQuery(page, selector);
+    if (byCss) return atPosition("shadow-dom", byCss);
+    const byText = textLike ? await shadowDOMQueryByText(page, selector) : null;
+    if (byText) return atPosition("shadow-dom-text", byText);
   }
 
   // Last resort: any element with the text, then up to its clickable ancestor.
   if (textLike) {
-    try {
-      const jsResult = await page.evaluate(
-        ({ text, srcPoint }): FoundPoint | { found: false } => {
+    const byWalk = await attempt(async () =>
+      page.evaluate(
+        ({ text, srcPoint }): FoundPoint | null => {
           const atPoint = new Function(`return (${srcPoint})`)() as typeof clickPoint;
           const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
             acceptNode: (n) =>
@@ -920,56 +848,36 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
                 : NodeFilter.FILTER_ACCEPT,
           });
           const needle = text.toLowerCase().trim();
+          const interactiveTags = new Set(["A", "BUTTON", "INPUT", "SELECT", "TEXTAREA", "LABEL"]);
           while (walker.nextNode()) {
             const node = walker.currentNode;
-            if (node.textContent!.toLowerCase().trim().includes(needle)) {
-              let el = node.parentElement;
-              // Climb to nearest interactive ancestor
-              const interactiveTags = new Set(["A", "BUTTON", "INPUT", "SELECT", "TEXTAREA", "LABEL"]);
-              let candidate = el;
-              for (let i = 0; i < 8 && candidate; i++) {
-                if (interactiveTags.has(candidate.tagName)) {
-                  el = candidate;
-                  break;
-                }
-                if (
-                  candidate.getAttribute("role") === "button" ||
-                  candidate.getAttribute("role") === "link" ||
-                  candidate.getAttribute("role") === "menuitem" ||
-                  candidate.getAttribute("role") === "tab" ||
-                  candidate.hasAttribute("onclick") ||
-                  candidate.hasAttribute("tabindex") ||
-                  candidate.style.cursor === "pointer" ||
-                  window.getComputedStyle(candidate).cursor === "pointer"
-                ) {
-                  el = candidate;
-                  break;
-                }
-                candidate = candidate.parentElement;
+            if (!node.textContent!.toLowerCase().trim().includes(needle)) continue;
+            let el = node.parentElement;
+            // Climb to nearest interactive ancestor
+            let candidate = el;
+            for (let i = 0; i < 8 && candidate; i++) {
+              if (
+                interactiveTags.has(candidate.tagName) ||
+                ["button", "link", "menuitem", "tab"].includes(candidate.getAttribute("role")!) ||
+                candidate.hasAttribute("onclick") ||
+                candidate.hasAttribute("tabindex") ||
+                candidate.style.cursor === "pointer" ||
+                window.getComputedStyle(candidate).cursor === "pointer"
+              ) {
+                el = candidate;
+                break;
               }
-              if (!el) continue;
-              const p = atPoint(el);
-              if (p) return { found: true, ...p };
+              candidate = candidate.parentElement;
             }
+            const p = el && atPoint(el);
+            if (p) return { found: true, ...p };
           }
-          return { found: false };
+          return null;
         },
         { text: selector, srcPoint: sourceOf(clickPoint) },
-      );
-      if (jsResult?.found)
-        return {
-          locator: null,
-          frame: page,
-          strategy: "js-text-walk",
-          coords: { x: jsResult.x, y: jsResult.y },
-          hit: jsResult.hit,
-          cover: jsResult.cover,
-          element: jsResult.element,
-        };
-    } catch (e) {
-      noteFailure("localisateur.smartResolveLocator", e);
-      /* next strategy */
-    }
+      ),
+    );
+    if (byWalk) return atPosition("js-text-walk", byWalk);
   }
 
   // CSS/XPath selector as it is, never a text taken for a selector.

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/watch.ts — context/performance tracer (NDJSON per day and per process, `LLAMA_WATCH=1`) and offline report. */
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+/** apps/core/src/loop/watch.ts — context/performance tracer (NDJSON per day and per process, `LLAMA_WATCH=1`). */
+import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 
-import { bestEffort, estDict, fixedText, isErrno, warnThrottled, safeSlice } from "@elpis/common";
+import { bestEffort, estDict, fixedText, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -127,7 +127,7 @@ export function recordLlmCall(a: WatchedCall): Dict {
   if (a.messages && a.messages.length) {
     const entries = a.messages.flatMap((m, i) => (estDict(m) ? [msgEntry(i, m)] : []));
     rec["n_msgs"] = entries.length;
-    rec["total_chars"] = entries.reduce((n, e) => n + num(e["chars"]), 0);
+    rec["total_chars"] = entries.reduce((n, e) => n + Number(e["chars"] ?? 0), 0);
     rec["head_chars"] = entries.find((e) => e["role"] === "system")?.["chars"] ?? 0;
     rec["msgs"] = entries;
   }
@@ -178,124 +178,4 @@ export function watchToolCall(t: {
     ms: Math.trunc(t.durationMs),
     status: t.status,
   });
-}
-
-function fmtK(n: number): string {
-  return Math.abs(n) >= 1000 ? `${fixedText(n / 1000, 1)}k` : String(Math.trunc(n));
-}
-
-function load(paths: readonly string[]): Dict[] {
-  const out: Dict[] = [];
-  for (const p of paths) {
-    let content: string;
-    try {
-      content = readFileSync(p, "utf-8");
-    } catch (e) {
-      if (!isErrno(e, "ENOENT")) warnThrottled("[watch] file read", e);
-      continue;
-    }
-    for (const raw of content.split("\n")) {
-      const line = raw.trim();
-      if (!line) continue;
-      try {
-        const r: unknown = JSON.parse(line);
-        if (estDict(r)) out.push(r);
-      } catch (e) {
-        if (!(e instanceof SyntaxError)) throw e;
-      }
-    }
-  }
-  return out.sort((a, b) => Number(a["ts"] ?? 0) - Number(b["ts"] ?? 0));
-}
-
-const field = (r: Dict, k: string): Dict => (estDict(r[k]) ? r[k] : {});
-/** A number of a trace line; anything else is 0. */
-const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-const text = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
-
-/** Summary of the traces per chat: volume, KV cache efficiency, worst iterations, heavy messages and tools. */
-export function report(paths: readonly string[]): string {
-  const recs = load(paths);
-  if (!recs.length) return "no record (empty files or LLAMA_WATCH inactive)";
-  const calls = recs.filter((r) => r["kind"] === "llm_call");
-  const tools = recs.filter((r) => r["kind"] === "tool");
-  const lines: string[] = [];
-  const chats = [...new Set(recs.map((r) => text(r["chat"])))].sort();
-  for (const chat of chats) {
-    const cc = calls.filter((r) => r["chat"] === chat);
-    const ct = tools.filter((r) => r["chat"] === chat);
-    if (!cc.length && !ct.length) continue;
-    lines.push(`── chat ${chat || "(no id)"} — ${cc.length} LLM call(s), ${ct.length} tool(s)`);
-    if (cc.length) {
-      const pt = cc.reduce((n, r) => n + num(field(r, "usage")["prompt_tokens"]), 0);
-      const gen = cc.reduce((n, r) => n + num(field(r, "usage")["completion_tokens"]), 0);
-      const pn = cc.reduce((n, r) => n + Math.trunc(num(field(r, "timings")["prompt_n"])), 0);
-      const pms = cc.reduce((n, r) => n + num(field(r, "timings")["prompt_ms"]), 0);
-      const reused = cc.reduce((n, r) => n + num(field(r, "kv")["reused"]), 0);
-      lines.push(
-        `   tokens submitted Σ=${fmtK(pt)}  generated Σ=${fmtK(gen)}  re-prefilled Σ=${fmtK(pn)}  ` +
-          `prefill Σ=${fixedText(pms / 1000, 1)}s`,
-      );
-      if (pt)
-        lines.push(`   KV cache: reused ${fmtK(reused)}/${fmtK(pt)} (${fixedText((100 * reused) / pt, 0)}%)`);
-      const worst = cc
-        .filter((r) => Object.keys(field(r, "kv")).length)
-        .map((r, i) => [r, i] as const)
-        .sort(([a, i], [b, j]) => num(field(a, "kv")["ratio"]) - num(field(b, "kv")["ratio"]) || i - j)
-        .slice(0, 3)
-        .map(([r]) => r);
-      for (const r of worst)
-        lines.push(
-          `   worst ratio: iter=${String(r["iter"] ?? null)} ratio=${fixedText(100 * num(field(r, "kv")["ratio"]), 0)}% ` +
-            `(prompt=${fmtK(num(field(r, "usage")["prompt_tokens"]))}, re-prefilled=${fmtK(Math.trunc(num(field(r, "timings")["prompt_n"])))})`,
-        );
-      const last = cc[cc.length - 1]!;
-      const msgs = Array.isArray(last["msgs"]) ? (last["msgs"] as Dict[]) : [];
-      if (msgs.length) {
-        const heaviest = msgs
-          .map((e, i) => [e, i] as const)
-          .sort(([a, i], [b, j]) => num(b["chars"]) - num(a["chars"]) || i - j)
-          .slice(0, 5)
-          .map(([e]) => e);
-        lines.push(
-          "   heaviest messages (last call): " +
-            `${heaviest
-              .map(
-                (e) =>
-                  `#${String(e["i"])} ${text(e["role"], "null")}${e["pruned"] ? "(pruned)" : ""} ${fmtK(num(e["chars"]))}c`,
-              )
-              .join(", ")}`,
-        );
-        lines.push(
-          `   system head: ${fmtK(num(last["head_chars"]))}c; total: ${fmtK(num(last["total_chars"]))}c; ` +
-            `tools payload: ${fmtK(num(field(last, "tools")["chars"]))}c`,
-        );
-      }
-    }
-    if (ct.length) {
-      const byTool = new Map<string, { n: number; out: number; max: number; ms: number; err: number }>();
-      for (const t of ct) {
-        const name = text(t["tool"], "?");
-        const a = byTool.get(name) ?? { n: 0, out: 0, max: 0, ms: 0, err: 0 };
-        a.n += 1;
-        a.out += num(t["result_chars"]);
-        a.max = Math.max(a.max, num(t["result_chars"]));
-        a.ms += num(t["ms"]);
-        a.err += t["status"] === "error" ? 1 : 0;
-        byTool.set(name, a);
-      }
-      lines.push(
-        "   tools: " +
-          `${[...byTool.entries()]
-            .map((x, i) => [x, i] as const)
-            .sort(([[, a], i], [[, b], j]) => b.out - a.out || i - j)
-            .map(
-              ([[name, a]]) =>
-                `${name}×${a.n} (Σ${fmtK(a.out)}c, max ${fmtK(a.max)}c, Σ${fixedText(a.ms / 1000, 1)}s${a.err ? `, err ${a.err}` : ""})`,
-            )
-            .join(" · ")}`,
-      );
-    }
-  }
-  return lines.join("\n");
 }

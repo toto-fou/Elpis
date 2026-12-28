@@ -1189,7 +1189,6 @@ export async function runToolBatch(
     chatId: ctx.c.chatId,
     onCancelSnapshot: instantane,
     iteration: o.iteration,
-    emitProgressLog: true,
     isCancelled: ctx.c.isCancelled,
     signal,
     bornes,

@@ -385,12 +385,11 @@ export async function finishOnLimit(
     !(ctx.c.isCancelled && ctx.c.isCancelled())
   ) {
     try {
-      const outilsTok = rec.toolsTokCounted ? Math.trunc(rec.toolsTokCounted[0]) : 0;
       const msgs = await fitContext([...workingMessages, { role: "user", content: consigne }], {
         ctxSize: rec.ctxSize,
         modelId: modeleDe(ctx) || null,
         thinkingMode: false,
-        toolsFixedTokens: outilsTok,
+        toolsFixedTokens: rec.toolsTokCounted ?? 0,
         statsOut: {},
         dropFloor: rec.budgetDropFloor,
         pruneKeys: rec.runPruneKeys,

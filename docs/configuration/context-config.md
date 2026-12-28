@@ -20,10 +20,9 @@ Sections: `budgets`, `tools.<name>.enabled` (per-tool kill switch),
 `message`/`fix` per tool error code).
 
 > ⚠️ `tool_gating.gated` (hiding categories by keywords) is **inert**:
-> its only caller never passes `keywords_text`, because a tool set
-> varying from message to message would invalidate the KV prefix cache. The function is
-> tested but not wired; a warning is emitted at boot if the map is not
-> empty. Only `tools.<name>.enabled` is wired.
+> nothing reads it, because a tool set varying from message to message
+> would invalidate the KV prefix cache; a warning is emitted at boot if
+> the map is not empty. Only `tools.<name>.enabled` is wired.
 
 # Resolution priority and hot reload
 

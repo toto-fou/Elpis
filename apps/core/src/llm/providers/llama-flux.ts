@@ -15,8 +15,8 @@ const log = journal("llama_stream");
 
 const CONV_HEADER = "X-Conversation-Id";
 
-/** Identifiant de session stable et non devinable : HMAC du secret d'instance sur `purpose:chat` (l'utilisateur n'y entre pas). */
-export function conversationId(_userId: unknown, chatId: string | null, purpose = "chat"): string {
+/** Stable session identifier nobody can guess: HMAC of the instance secret over `chat:<chat id>` (the account plays no part). */
+export function conversationId(chatId: string | null): string {
   if (!chatId) return "";
   let secret: string;
   try {
@@ -24,7 +24,7 @@ export function conversationId(_userId: unknown, chatId: string | null, purpose 
   } catch {
     secret = "";
   }
-  return createHmac("sha256", secret).update(`${purpose}:${chatId}`).digest("hex").slice(0, 32);
+  return createHmac("sha256", secret).update(`chat:${chatId}`).digest("hex").slice(0, 32);
 }
 
 /** Copie de `headers` portant l'en-tête de session (no-op sans identifiant). */

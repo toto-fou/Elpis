@@ -21,7 +21,7 @@ import {
 import type { CompactionGate, CompactionThreshold } from "../context/porte-compaction";
 import {
   countImageBlocks,
-  countToolsTokensEx,
+  countToolsTokens,
   measuredPromptTokens,
   noteRealUsage,
   payloadChars,
@@ -422,8 +422,8 @@ export async function callLlm(
       }
     }
     if (rec.toolsTokCounted === null && toolsPayload.length && rec.ctxSize)
-      rec.toolsTokCounted = await countToolsTokensEx(toolsPayload, modele);
-    toolsFixedTok = rec.toolsTokCounted ? Math.trunc(rec.toolsTokCounted[0]) : 0;
+      rec.toolsTokCounted = await countToolsTokens(toolsPayload, modele);
+    toolsFixedTok = rec.toolsTokCounted ?? 0;
 
     if (autoCompactionOn(ctx) && !st.comprCapped && st.compactionsThisRun < st.runCompactionMax) {
       const enBackoff =

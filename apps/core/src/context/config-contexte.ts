@@ -9,7 +9,6 @@ import {
   errorLabelOf,
   parseContextConfig,
   readJsonFile,
-  readTextNode,
   resolveRel,
   textNodeAt,
   toolEntryOf,
@@ -47,11 +46,6 @@ function nodeText(node: TextNode | null | undefined, defaut: string): string {
     if (trimWhiteSpace(text)) return text;
   }
   return node.inline !== null && trimWhiteSpace(node.inline) !== "" ? node.inline : defaut;
-}
-
-/** Texte d'un nœud : chaîne telle quelle, `{"file"}` lu sous la racine (repli `inline`), `{"inline"}`, sinon `defaut`. */
-export function resolveText(node: unknown, defaut = ""): string {
-  return nodeText(readTextNode(node), defaut);
 }
 
 /** The text of a node that overrides a literal: a blank or absent text keeps `fallback`. */
@@ -110,24 +104,6 @@ export class ContextConfig {
 
   gatingEnabled(): boolean {
     return this.view.tool_gating.enabled;
-  }
-
-  /** True when a category of `tool_gating.gated` (`keyword:a,b`) has none of its keywords in the text; an unreadable gate keeps it gated. */
-  categoryGatedOut(category: string | null | undefined, keywordsText: string | null = ""): boolean {
-    if (!category || !this.gatingEnabled()) return false;
-    const gated = this.view.tool_gating.gated;
-    if (gated === UNREADABLE) return true;
-    const regle = Object.hasOwn(gated, category) ? gated[category] : undefined;
-    if (regle === UNREADABLE) return true;
-    if (regle === undefined || !regle.startsWith("keyword:")) return false;
-    const mots = regle
-      .slice("keyword:".length)
-      .split(",")
-      .map(trimWhiteSpace)
-      .filter((k) => k !== "")
-      .map((k) => k.toLowerCase());
-    const bas = (keywordsText || "").toLowerCase();
-    return !mots.some((k) => bas.includes(k));
   }
 
   /** Estimation en tokens : `s.length` (unités UTF-16) × `budgets.tokens_per_char` (sinon 1/`CHARS_PER_TOKEN`). */
@@ -191,9 +167,5 @@ export function chargerContextConfig(chemin: string = CONTEXT_CONFIG_PATH): Cont
   return cfg;
 }
 
-/** Singleton chargé au démarrage ; la liaison ESM suit `reload()`. */
-export let CTX: ContextConfig = chargerContextConfig();
-
-export function reload(): void {
-  CTX = chargerContextConfig();
-}
+/** Singleton read once at start. */
+export const CTX: ContextConfig = chargerContextConfig();

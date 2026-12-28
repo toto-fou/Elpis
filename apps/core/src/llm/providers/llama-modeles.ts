@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/providers/llama-modeles.ts — modèles d'un llama-server en mode routeur : inventaire (cache 3 s), chargement, déchargement, suivi réel d'un chargement. */
+/** apps/core/src/llm/providers/llama-modeles.ts — models of a llama-server in router mode: inventory (3 s cache), live progress of a load. */
 import { warnThrottled } from "@elpis/common";
 
 import { journal } from "../../journal";
@@ -130,55 +130,6 @@ export async function isLoaded(
   return st.get(model) === "loaded";
 }
 
-async function poster(
-  chemin: string,
-  model: string,
-  baseUrl: string,
-  engine: EngineRef | null,
-): Promise<boolean> {
-  const [racine, headers, cacheV, eng] = resoudre(baseUrl, engine);
-  try {
-    if (!(await capsPour(baseUrl, eng)).modelsApi) {
-      log.debug(`${chemin} skipped: no models API`);
-      return false;
-    }
-  } catch (e) {
-    warnThrottled("[llm] engine capabilities lookup failed, trying anyway", e);
-  }
-  try {
-    const r = await clientPour(racine, eng).post(`${racine}${chemin}`, {
-      json: { model },
-      timeout: 600.0,
-      headers,
-    });
-    const ok = r.statusCode === 200;
-    if (!ok) log.warn(`${chemin} ${model} → HTTP ${r.statusCode}: ${r.text.slice(0, 160)}`);
-    cacheV.ts = 0.0;
-    return ok;
-  } catch (e) {
-    log.warn(`${chemin} ${model} failed: ${String(e).slice(0, 150)}`);
-    return false;
-  }
-}
-
-/** Demande le chargement (non bloquant côté routeur) ; action globale. */
-export function loadModel(
-  model: string,
-  baseUrl = "",
-  options: { engine?: EngineRef | null } = {},
-): Promise<boolean> {
-  return poster("/models/load", model, baseUrl, options.engine ?? null);
-}
-
-/** Décharge un modèle et rend sa VRAM ; action globale. */
-export function unloadModel(
-  model: string,
-  baseUrl = "",
-  options: { engine?: EngineRef | null } = {},
-): Promise<boolean> {
-  return poster("/models/unload", model, baseUrl, options.engine ?? null);
-}
-
 const STATUS_EVENTS: readonly string[] = ["status_change", "model_status"];
 
 /** Progression de TÉLÉCHARGEMENT (octets par URL) en fraction ; `null` sans total. */
@@ -195,7 +146,7 @@ export function downloadPct(progress: unknown): number | null {
 let newSseClient = (timeoutS: number): ClientHttp =>
   new ClientHttp({
     delais: delais(timeoutS, { connect: 5.0, read: timeoutS, write: 5.0 }),
-    limites: { maxConnections: 1, maxKeepaliveConnections: 0, keepaliveExpiry: 5 },
+    limites: { maxConnections: 1, keepaliveExpiry: 5 },
   });
 
 export function poserClientSse(fabrique: (timeoutS: number) => ClientHttp): void {

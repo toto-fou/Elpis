@@ -21,7 +21,6 @@ import {
   taskWaitArgumentsSchema,
 } from "./task-arguments-schema";
 
-export { CONSIGNE_CLOTURE, blocHerite, subagentRulesBlock, taskContextBlock } from "./brief";
 export { LEGENDE_TASK_META, TASK_SEND_MAX, buildDefinition } from "./definition";
 export { preview } from "./evenements";
 export { customDefaultCategories, freeAgentName, normMaxIters } from "./fiche-agent";

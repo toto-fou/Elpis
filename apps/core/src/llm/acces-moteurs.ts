@@ -381,10 +381,9 @@ function uidOuNul(userId: unknown): number | null {
   return parseId(userId);
 }
 
-function resoudre(ctx: Contexte | null, isAdmin: boolean | null | undefined): Acces {
-  if (ctx === null) return resolveAccess(null, [], { isAdmin: isAdmin === true });
-  const admin = isAdmin === null || isAdmin === undefined ? ctx.is_admin : isAdmin;
-  return resolveAccess(ctx.user, ctx.groups, { isAdmin: admin });
+function resoudre(ctx: Contexte | null): Acces {
+  if (ctx === null) return resolveAccess(null, [], { isAdmin: false });
+  return resolveAccess(ctx.user, ctx.groups, { isAdmin: ctx.is_admin });
 }
 
 /** Politiques illisibles pour un compte non administrateur : aucun serveur, pas de gestion des modèles. */
@@ -395,29 +394,23 @@ const ACCES_REFUSE: Acces = {
   manage_source: "unreadable",
 };
 
-async function resolu(base: Executeur, userId: unknown, isAdmin?: boolean | null): Promise<Acces> {
+async function resolu(base: Executeur, userId: unknown): Promise<Acces> {
   const uid = uidOuNul(userId);
-  if (uid === null) return resoudre(null, isAdmin);
+  if (uid === null) return resoudre(null);
   const ctx = await chargerContexte(base, uid);
-  if (ctx === null && isAdmin !== true) return ACCES_REFUSE;
-  return resoudre(ctx, isAdmin);
+  return ctx === null ? ACCES_REFUSE : resoudre(ctx);
 }
 
 /** Clés autorisées pour ce compte ; `null` = tous les serveurs. */
 export async function effectiveEngineKeys(
   base: Executeur,
   userId: unknown,
-  options: { isAdmin?: boolean | null } = {},
 ): Promise<ReadonlySet<string> | null> {
-  return (await resolu(base, userId, options.isAdmin)).engine_keys;
+  return (await resolu(base, userId)).engine_keys;
 }
 
-export async function canManageModels(
-  base: Executeur,
-  userId: unknown,
-  options: { isAdmin?: boolean | null } = {},
-): Promise<boolean> {
-  return (await resolu(base, userId, options.isAdmin)).can_manage_models;
+export async function canManageModels(base: Executeur, userId: unknown): Promise<boolean> {
+  return (await resolu(base, userId)).can_manage_models;
 }
 
 /** Politiques ou connecteur illisibles : le contrôle d'accès n'a pas pu conclure (panne transitoire, pas un refus). */
@@ -429,12 +422,7 @@ export class PolitiquesIllisibles extends Error {
 }
 
 /** Ce compte peut-il utiliser ce moteur (lève `PolitiquesIllisibles` si la lecture échoue) ? Connecteur personnel : son propriétaire seul ; sinon la politique (`enabled` ignoré). */
-export async function canUseEngine(
-  base: Executeur,
-  userId: unknown,
-  key: unknown,
-  options: { isAdmin?: boolean | null } = {},
-): Promise<boolean> {
+export async function canUseEngine(base: Executeur, userId: unknown, key: unknown): Promise<boolean> {
   const p = parseKey(key);
   if (p === null) return false;
   if (p[0] === "conn") {
@@ -454,11 +442,11 @@ export async function canUseEngine(
   }
   const uid = uidOuNul(userId);
   const ctx = uid === null ? null : await chargerContexte(base, uid);
-  if (ctx === null && options.isAdmin !== true) {
+  if (ctx === null) {
     avertir("[engine_access] policies unreadable");
     throw new PolitiquesIllisibles("policies unreadable");
   }
-  const keys = resoudre(ctx, options.isAdmin).engine_keys;
+  const keys = resoudre(ctx).engine_keys;
   return keys === null || keys.has((key as string).trim());
 }
 
@@ -481,9 +469,8 @@ export async function filterSharedConnectors(
   base: Executeur,
   userId: unknown,
   rows: readonly Dict[] | null | undefined,
-  options: { isAdmin?: boolean | null } = {},
 ): Promise<Dict[]> {
-  const keys = await effectiveEngineKeys(base, userId, options);
+  const keys = await effectiveEngineKeys(base, userId);
   return filtrerConnecteurs(keys, userId, rows);
 }
 
@@ -541,15 +528,9 @@ export async function listEngineOptions(base: Executeur): Promise<Dict[]> {
   return out;
 }
 
-/** `_json_keys` : ordre donné d'abord, puis le reste trié ; `null` = tous. */
-export function jsonKeys(
-  keys: ReadonlySet<string> | null,
-  ordre?: readonly string[] | null,
-): string[] | null {
-  if (keys === null) return null;
-  if (ordre && ordre.length > 0)
-    return [...ordre.filter((k) => keys.has(k)), ...[...keys].filter((k) => !ordre.includes(k)).sort()];
-  return [...keys].sort();
+/** The keys sorted; `null` = every server. */
+export function jsonKeys(keys: ReadonlySet<string> | null): string[] | null {
+  return keys === null ? null : [...keys].sort();
 }
 
 /** `describe_users` sur des politiques déjà lues (une seule requête pour tous les comptes). */
@@ -612,7 +593,7 @@ export function peutUtiliserMoteurEnCache(base: Executeur, userId: unknown, key:
       );
   }
   if (hit === undefined || p[0] === "conn") return true;
-  const keys = resoudre(hit.ctx, null).engine_keys;
+  const keys = resoudre(hit.ctx).engine_keys;
   return keys === null || keys.has((key as string).trim());
 }
 

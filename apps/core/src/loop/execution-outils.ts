@@ -224,7 +224,6 @@ interface OptionsLot {
   chatId: string | null;
   onCancelSnapshot: () => Promise<void>;
   iteration: number;
-  emitProgressLog?: boolean;
   isCancelled?: (() => boolean) | null;
   signal?: AbortSignal | undefined;
   resultsOut?: Map<number, string>;
@@ -244,7 +243,6 @@ export async function executeToolBatch(
   const sem = new Semaphore(parallelisme);
   const limite = (nom: string): number => Math.max(1, Math.trunc(o.bornes?.get(nom) ?? 1));
   const semPropres = new Map([...(o.bornes?.keys() ?? [])].map((nom) => [nom, new Semaphore(limite(nom))]));
-  const emitProgressLog = o.emitProgressLog ?? true;
   const annulationReelle = (signalLot?: AbortSignal): boolean =>
     Boolean((o.isCancelled && o.isCancelled()) || o.signal?.aborted || signalLot?.aborted);
   let instantaneDuLot = false;
@@ -261,35 +259,30 @@ export async function executeToolBatch(
     const nom = p.tool_name;
     const signal = signalLot ?? o.signal;
     const callId = p.call_id;
-    const rappels: RappelsOutil = emitProgressLog
-      ? {
-          onProgress: async (pr: Progression) => {
-            try {
-              await emit(o.onEvent, {
-                type: "tool_progress",
-                name: nom,
-                call_id: callId,
-                progress: Number(pr.progress),
-                total: pr.total !== undefined && pr.total !== null ? Number(pr.total) : null,
-                message: pr.message || "",
-              });
-            } catch (e) {
-              if (estErreurAnnulation(e)) throw e;
-            }
-          },
-          onLog: async (params: Dict) => {
-            try {
-              await relayerJournal(o.onEvent, nom, p.call_id, params);
-            } catch (e) {
-              if (estErreurAnnulation(e)) throw e;
-              log.debug(`[tool_log emit] failure: ${String(e)}`);
-            }
-          },
-        }
-      : {};
     let rendu: (() => string | null) | null = null;
     const rappelsOutil: RappelsOutil = {
-      ...rappels,
+      onProgress: async (pr: Progression) => {
+        try {
+          await emit(o.onEvent, {
+            type: "tool_progress",
+            name: nom,
+            call_id: callId,
+            progress: Number(pr.progress),
+            total: pr.total !== undefined && pr.total !== null ? Number(pr.total) : null,
+            message: pr.message || "",
+          });
+        } catch (e) {
+          if (estErreurAnnulation(e)) throw e;
+        }
+      },
+      onLog: async (params: Dict) => {
+        try {
+          await relayerJournal(o.onEvent, nom, p.call_id, params);
+        } catch (e) {
+          if (estErreurAnnulation(e)) throw e;
+          log.debug(`[tool_log emit] failure: ${String(e)}`);
+        }
+      },
       rendreSiAnnule: (fournir) => {
         rendu = fournir;
       },

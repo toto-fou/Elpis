@@ -294,7 +294,7 @@ export class RunRecord {
   deltaPendingIter: number | null = null;
   ctxSize = 0;
   gaugeCtxTotal = 0;
-  toolsTokCounted: [number, boolean] | null = null;
+  toolsTokCounted: number | null = null;
   budgetDropFloor = 0;
   runPruneKeys = new Set<string>();
   pruneKeysNew: string[] = [];
@@ -314,7 +314,7 @@ export class RunRecord {
   ): void {
     try {
       if (this.toolDefsTokens === null) {
-        if (this.toolsTokCounted) this.toolDefsTokens = Math.trunc(this.toolsTokCounted[0]);
+        if (this.toolsTokCounted !== null) this.toolDefsTokens = this.toolsTokCounted;
         else if (toolsPayload && toolsPayload.length)
           this.toolDefsTokens = estTokensText(JSON.stringify(toolsPayload));
         else this.toolDefsTokens = 0;

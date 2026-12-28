@@ -385,7 +385,6 @@ function versDelais(t: number | Delais | null): Delais {
 /** Connection pool limits. */
 export interface Limites {
   readonly maxConnections: number | null;
-  readonly maxKeepaliveConnections: number | null;
   readonly keepaliveExpiry: number | null;
 }
 
@@ -519,7 +518,6 @@ export class ClientHttp {
     this.delais = options.delais === undefined ? delais(5) : options.delais;
     this.limites = {
       maxConnections: valeurOu(options.limites?.maxConnections, 100),
-      maxKeepaliveConnections: valeurOu(options.limites?.maxKeepaliveConnections, 20),
       keepaliveExpiry: valeurOu(options.limites?.keepaliveExpiry, 5),
     };
     this.autorites = options.autorites ?? autoritesTls();
@@ -706,7 +704,6 @@ const LLAMA_TIMEOUT_SEC = config.LLAMA_TIMEOUT_SEC;
 
 /** Pool vers un moteur sans plafond : la file d'Elpis borne llama.cpp à ses slots, vLLM et SGLang règlent eux-mêmes leur parallélisme. */
 const LIMITES_LLM: Limites = {
-  maxKeepaliveConnections: null,
   maxConnections: null,
   keepaliveExpiry: 300,
 };

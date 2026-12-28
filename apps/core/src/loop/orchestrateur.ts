@@ -139,7 +139,7 @@ export interface OptionsRun {
   onEvent?: SurEvenement;
   username?: string;
   model?: string | null;
-  builtinTools?: ReadonlyMap<string, OutilIntegre> | Readonly<Record<string, OutilIntegre>> | null;
+  builtinTools?: Readonly<Record<string, OutilIntegre>> | null;
   isCancelled?: (() => boolean) | null;
   signal?: AbortSignal | undefined;
   chatId?: string | null;
@@ -261,9 +261,8 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       async () => (await portVisionBureau()?.modelSupportsVision(model || config.LLAMA_MODEL || "")) ?? false,
     )) ?? false;
   const chatKeySuffix = chatId || "default";
-  const given = o.builtinTools instanceof Map ? Object.fromEntries(o.builtinTools) : o.builtinTools;
   const view = o.userId ? imageViewer()?.({ userId: o.userId, chatId, messages: o.messages as Dict[] }) : {};
-  const catalogue = await collectMcpTools(o.mcpConfigs ?? [], { ...given, ...view }, onEvent, {
+  const catalogue = await collectMcpTools(o.mcpConfigs ?? [], { ...o.builtinTools, ...view }, onEvent, {
     allowedToolNames: o.allowedToolNames ?? null,
     memoryEnabled: o.memoryEnabled ?? true,
     denyToolNames: o.denyToolNames ?? null,

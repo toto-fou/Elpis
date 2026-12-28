@@ -11,21 +11,6 @@ import { readConnectorRow } from "./connector-row-schema";
 import { parseId } from "./identifiers";
 import type { ConnecteurPublic, ConnecteurSecret, PortConnecteurs } from "./ports";
 
-export const PROVIDER_TYPES = [
-  "llamacpp",
-  "vllm",
-  "sglang",
-  "openai",
-  "anthropic",
-  "mistral",
-  "groq",
-  "openrouter",
-  "deepseek",
-  "moonshot",
-  "opencode",
-  "generic",
-] as const;
-
 interface Preset {
   readonly wire: string;
   readonly base_url: string;

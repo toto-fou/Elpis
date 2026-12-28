@@ -114,16 +114,11 @@ export interface OptionsFlux {
   surFluxCoupe?: ((f: FluxCoupe) => void) | null;
 }
 
-/** Tâches détachées (arrêt d'un flux, capture du trafic LLM), gardées jusqu'à leur fin. */
-const TACHES_DETACHEES = new Set<Promise<unknown>>();
-
+/** Lets a promise run on its own (end of a stream, capture of the LLM traffic); a failure other than a cancellation is traced. */
 function detacher(p: Promise<unknown>): void {
-  const t = p
-    .catch((e: unknown) => {
-      if (!estErreurAnnulation(e)) warnThrottled("[loop] detached task", e);
-    })
-    .finally(() => TACHES_DETACHEES.delete(t));
-  TACHES_DETACHEES.add(t);
+  p.catch((e: unknown) => {
+    if (!estErreurAnnulation(e)) warnThrottled("[loop] detached task", e);
+  });
 }
 
 /** Racine du serveur à partir de l'URL de complétion (suffixes les plus longs d'abord). */
@@ -354,7 +349,6 @@ async function repli500(
 ): Promise<Dict> {
   log.info("[tools_stream] 500 on stream+tools → non-streaming fallback with tools");
   const fb: Dict = { ...payload, stream: false };
-  delete fb["thinking"];
   try {
     const r = await client.post(url, { json: fb, headers: entetes, signal: o.signal });
     r.raiseForStatus();
@@ -388,7 +382,6 @@ async function repli500(
     Object.entries(payload).filter(([k]) => k !== "tools" && k !== "tool_choice"),
   );
   sansOutils["stream"] = false;
-  delete sansOutils["thinking"];
   try {
     const r = await client.post(url, { json: sansOutils, headers: entetes, signal: o.signal });
     r.raiseForStatus();
@@ -513,7 +506,6 @@ export async function llamaChatWithToolsStream(
       isCancelled: o.isCancelled ?? null,
       samplingOverride: o.samplingOverride,
       thinkingMode,
-      chatId,
       signal: o.signal,
     } as Parameters<typeof anthropicChatWithToolsStream>[2]);
     try {
@@ -562,7 +554,7 @@ export async function llamaChatWithToolsStream(
   let convId = "";
   if (llamaNative && config.LLAMA_RESUMABLE_STREAM && chatId) {
     if ((await engineCaps("", { engine: currentEngine() })).resumableStream) {
-      convId = conversationId(userId, chatId);
+      convId = conversationId(chatId);
       reqHeaders = headersWithConv(reqHeaders, convId);
     }
   }
@@ -767,7 +759,7 @@ export async function llamaChatWithToolsStream(
         );
         builtTcs = [];
       }
-      const fr = finishReason ? finishReason : builtTcs.length ? "tool_calls" : silentCut ? "length" : "stop";
+      const fr = finishReason || "length";
       detacher(
         captureLlmExchange({
           reqId,

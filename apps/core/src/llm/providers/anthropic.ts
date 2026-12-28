@@ -808,7 +808,6 @@ interface OptionsChat {
   thinkingMode?: boolean;
   isCancelled?: (() => boolean) | null;
   samplingOverride?: unknown;
-  chatId?: string | null;
   signal?: AbortSignal;
 }
 

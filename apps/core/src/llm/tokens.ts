@@ -200,34 +200,6 @@ export function imageForfaitTokens(messages: readonly unknown[] | null | undefin
   return n ? n * imageTokenCost() : 0;
 }
 
-/** Estimation d'UN message OpenAI complet (texte, réflexion rendue, blocs, forfait image, tool_calls, surcoût). */
-export function estTokensMessage(m: Dict): number {
-  let total = MSG_OVERHEAD_TOKENS + estTokensText(reflexionRenvoyee(m));
-  let cout: number | null = null;
-  const text = textContent(m);
-  if (text !== null) total += estTokensText(text);
-  for (const part of contentParts(m) ?? []) {
-    const t = partText(part);
-    if (t !== null) total += estTokensText(t);
-    else if (isImagePart(part)) {
-      cout ??= imageTokenCost();
-      total += cout;
-    }
-  }
-  for (const tc of callsOf(m)) total += estTokensText(callName(tc)) + estTokensText(textArguments(tc));
-  return total;
-}
-
-/** Approximation sans I/O au ratio unifié 3.3 (repli de la pré-porte de compression). */
-export function approxPromptTokens(
-  messages: readonly unknown[],
-  options: { extraFixed?: number | null } = {},
-): number {
-  let total = 0;
-  for (const m of messages) if (estDict(m)) total += estTokensMessage(m);
-  return total + Math.max(0, Math.trunc(options.extraFixed || 0));
-}
-
 // ── Comptage exact (`/tokenize`, `/apply-template`) ─────────────────────────
 
 export const TOKENIZE_CACHE_MAX = 2048;
@@ -294,11 +266,10 @@ async function tokenizeTarget(
 export async function countTokensExact(
   text: string,
   modelId: string | null = null,
-  options: { timeout?: number; useCache?: boolean; addSpecial?: boolean; signal?: AbortSignal } = {},
+  options: { timeout?: number; addSpecial?: boolean; signal?: AbortSignal } = {},
 ): Promise<number | null> {
   options.signal?.throwIfAborted();
   if (!text) return 0;
-  const useCache = options.useCache ?? true;
   const addSpecial = options.addSpecial ?? false;
   const eng = currentEngine();
   const forme = eng.profil.capacites.tokenisation;
@@ -307,14 +278,12 @@ export async function countTokensExact(
   const target = await tokenizeTarget(eng, modelId);
   if (target === null) return null;
   modelId = target.modelId;
-  const cle = useCache ? cleTokenize(text, modelId, addSpecial, eng) : null;
-  if (cle !== null) {
-    const v = tokenizeCache.get(cle);
-    if (v !== undefined) {
-      tokenizeCache.delete(cle);
-      tokenizeCache.set(cle, v);
-      return v;
-    }
+  const cle = cleTokenize(text, modelId, addSpecial, eng);
+  const v = tokenizeCache.get(cle);
+  if (v !== undefined) {
+    tokenizeCache.delete(cle);
+    tokenizeCache.set(cle, v);
+    return v;
   }
   if (tokenizeBackoffActive(eng)) return null;
   const corps: Dict =
@@ -332,14 +301,12 @@ export async function countTokensExact(
   }
   const n = nombreDeJetons(r);
   if (n === null) return null;
-  if (cle !== null) {
-    tokenizeCache.delete(cle);
-    tokenizeCache.set(cle, n);
-    while (tokenizeCache.size > TOKENIZE_CACHE_MAX) {
-      const ancienne = tokenizeCache.keys().next().value;
-      if (ancienne === undefined) break;
-      tokenizeCache.delete(ancienne);
-    }
+  tokenizeCache.delete(cle);
+  tokenizeCache.set(cle, n);
+  while (tokenizeCache.size > TOKENIZE_CACHE_MAX) {
+    const ancienne = tokenizeCache.keys().next().value;
+    if (ancienne === undefined) break;
+    tokenizeCache.delete(ancienne);
   }
   return n;
 }
@@ -464,18 +431,6 @@ export async function countTokensForMessages(
   return (comptes as number[]).reduce((s, c) => s + c + 4, 0);
 }
 
-/** Tout le cache de tokenisation, ou les entrées d'un modèle (clé brute ou `<serveur>|<modèle>`). */
-export function invalidateTokenizeCache(modelId: string | null = null): void {
-  if (modelId === null) {
-    tokenizeCache.clear();
-    return;
-  }
-  for (const cle of [...tokenizeCache.keys()]) {
-    const [mk] = JSON.parse(cle) as [string];
-    if (mk === modelId || mk.endsWith("|" + modelId)) tokenizeCache.delete(cle);
-  }
-}
-
 // ── Mémo de comptage par message ────────────────────────────────────────────
 
 /** Signature bon marché d'un message (rôle, blocs, taille, empreintes du texte et des tool_calls, modèle). */
@@ -566,22 +521,12 @@ export function messageTextForTokenize(m: Dict): string {
   return parts.filter((p) => p).join("\n");
 }
 
-/** Tokens PAR MESSAGE (exacts, repli estimé par message). */
+/** Tokens PER MESSAGE (exact, else estimated for that message): one memo per message, concurrent `/tokenize` calls (8) for the cold ones only. */
 export async function countMessagesTokensPerMsg(
   messages: readonly Dict[],
   modelId: string | null = null,
   options: { signal?: AbortSignal } = {},
 ): Promise<number[]> {
-  const [comptes] = await countMessagesTokensPerMsgEx(messages, modelId, options);
-  return comptes;
-}
-
-/** `[tokens par message, messages en repli estimé]` : mémo par message, `/tokenize` concurrent (8) sur les seuls messages froids. */
-export async function countMessagesTokensPerMsgEx(
-  messages: readonly Dict[],
-  modelId: string | null = null,
-  options: { signal?: AbortSignal } = {},
-): Promise<[number[], number]> {
   options.signal?.throwIfAborted();
   const textes: (string | null)[] = [];
   const memos: (number | null)[] = [];
@@ -604,7 +549,6 @@ export async function countMessagesTokensPerMsgEx(
     aFaire.forEach((i, k) => (comptes[i] = resultats[k] ?? null));
   }
   const sortie: number[] = [];
-  let enRepli = 0;
   messages.forEach((m, i) => {
     const memo = memos[i] ?? null;
     if (memo !== null) {
@@ -614,30 +558,27 @@ export async function countMessagesTokensPerMsgEx(
     let n = comptes[i] ?? null;
     if (n === null) {
       sortie.push(estTokensMessageMeasured(m, modelId));
-      if (textes[i]) enRepli += 1;
       return;
     }
     n += MSG_OVERHEAD_TOKENS + imagePartCount(m) * IMAGE_TOKEN_COST;
     memoStore(m, modelId, n);
     sortie.push(n);
   });
-  return [sortie, enRepli];
+  return sortie;
 }
 
-/** Tokens du schéma JSON des outils : `[total, estimé]` (exact, sinon estimation ; 0 estimé sur exception). */
-export async function countToolsTokensEx(
+/** Tokens of the tools' JSON schema: exact, else estimated; 0 on failure. */
+export async function countToolsTokens(
   toolsPayload: readonly unknown[] | null | undefined,
   modelId: string | null = null,
-): Promise<[number, boolean]> {
-  if (!toolsPayload || toolsPayload.length === 0) return [0, false];
+): Promise<number> {
+  if (!toolsPayload || toolsPayload.length === 0) return 0;
   return (
-    (await bestEffort("[context] tools payload tokens", async (): Promise<[number, boolean]> => {
+    (await bestEffort("[context] tools payload tokens", async () => {
       const tj = JSON.stringify(toolsPayload);
-      const tt = await countTokensExact(tj, modelId, { timeout: 5.0 });
-      if (tt !== null) return [tt, false];
-      return [Math.max(1, estTokensText(tj)), true];
-    })) ?? [0, true]
+      return (await countTokensExact(tj, modelId, { timeout: 5.0 })) ?? Math.max(1, estTokensText(tj));
+    })) ?? 0
   );
 }
 
-surChangementDeModele("tokenize", () => invalidateTokenizeCache());
+surChangementDeModele("tokenize", () => tokenizeCache.clear());

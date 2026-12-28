@@ -37,7 +37,7 @@ export async function cancelEngineStream(uid: number, chatId: string): Promise<v
     if (!engine.profil.capacites.fluxReprenable) return;
     const caps = engine.isBuiltin ? cachedCaps() : cachedCaps("", { engine });
     if (caps.known && !caps.resumableStream) return;
-    const conv = conversationId(uid, chatId);
+    const conv = conversationId(chatId);
     if (!conv) return;
     const auth = engine.headerDict();
     await cancelStream(

@@ -135,7 +135,6 @@ export function expandBuiltinConfigs(configs: readonly McpConfig[] | null | unde
 }
 
 interface OptionsCatalogue {
-  keywordsText?: string;
   allowedToolNames?: ReadonlySet<string> | null;
   memoryEnabled?: boolean;
   denyToolNames?: Iterable<string> | null;
@@ -234,19 +233,7 @@ export async function collectMcpTools(
   const toolCfgMap = new Map<string, McpConfig>();
   let toolsPayload: Dict[] = [];
   const connectes: string[] = [];
-  let cachees = new Set(getHiddenCategories());
   let masquesParPorte = 0;
-
-  const masque = (nom: string, explicites: ReadonlySet<string> = new Set()): boolean => {
-    if (!nom) return false;
-    if (!CTX.toolEnabled(nom)) return true;
-    if (!CTX.gatingEnabled()) return false;
-    const cat = categorize(nom);
-    if (!cat || cachees.has(cat)) return false;
-    if (explicites.has(cat)) return false;
-    if (!options.keywordsText) return false;
-    return CTX.categoryGatedOut(cat, options.keywordsText);
-  };
 
   const cfgs = expandBuiltinConfigs(configs);
   const pool = options.pool ?? poolMcp;
@@ -267,7 +254,7 @@ export async function collectMcpTools(
       const permises = allowedCategories(cfg);
       let outils = readToolDescriptors(issue.value[1], serverName(cfg, "?"));
       const registreOk = manifestSource() !== "empty";
-      cachees = new Set(getHiddenCategories());
+      const cachees = new Set(getHiddenCategories());
       if (permises !== null && registreOk) {
         const ensemble = ensembleCategories(permises.names, cachees, memoire);
         outils = outils.filter((t) => ensemble.has(categorize(t.name)));
@@ -278,12 +265,11 @@ export async function collectMcpTools(
         );
       }
       outils = applyMemoryGate(outils, memoire, categorize);
-      const explicites = new Set<string>(permises?.names ?? []);
       for (const t of outils) {
         const nom = t.name;
         const lecture = toolTraits(nom, t).readOnly;
         if (!retenuParRegle(nom, options, refus, lecture, serveurIntegre(cfg))) continue;
-        if (masque(nom, explicites)) {
+        if (!CTX.toolEnabled(nom)) {
           masquesParPorte++;
           continue;
         }
@@ -332,7 +318,7 @@ export async function collectMcpTools(
   for (const [nom, info] of integres) {
     const lecture = info.readOnly ?? toolTraits(nom).readOnly;
     if (!retenuParRegle(nom, { ...options, readOnly: false }, refus, lecture, false)) continue;
-    if (masque(nom)) {
+    if (!CTX.toolEnabled(nom)) {
       masquesParPorte++;
       continue;
     }

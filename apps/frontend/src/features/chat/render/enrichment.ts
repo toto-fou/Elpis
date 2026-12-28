@@ -31,8 +31,6 @@ interface EnrichmentDeps {
   currentChat: () => string;
 }
 
-/** Marker of bodies owned by a component: the legacy pass (wide scope) does not touch them. */
-export const COMPONENT_ATTRIBUTE = "data-elpis-enrichi";
 /** Area where a chart is not drawn (step text, agent panel): only the final reply draws one. */
 export const NO_CHARTS_ATTRIBUTE = "data-sans-graphiques";
 
@@ -49,7 +47,7 @@ function g(): EnrichmentGlobals {
   return window as unknown as EnrichmentGlobals;
 }
 
-/** Wires the authenticated HTTP client and the current chat (chart-ref); called by the legacy render setup. */
+/** Wires the authenticated HTTP client and the current chat (chart-ref); called by the render setup. */
 export function configureEnrichment(dep: Partial<EnrichmentDeps>): void {
   deps = { ...deps, ...dep };
 }
@@ -515,29 +513,18 @@ function enrichPre(pre: HTMLElement): void {
     return svgBlock(pre, rawText);
 }
 
-function outsideComponent(el: Element, scope: Element | Document, exclude: boolean): boolean {
-  if (!exclude) return true;
-  const owner = el.closest("[" + COMPONENT_ATTRIBUTE + "]");
-  return !owner || (scope instanceof Element && owner === scope);
-}
-
-/** Enriches the `pre` blocks of the Markdown bodies in `scope`; `excludeComponents` skips the bodies owned by a component. */
-export function enrichBlocks(scope: Element | Document, excludeComponents = false): void {
+/** Enriches the `pre` blocks of the Markdown bodies in `scope`. */
+export function enrichBlocks(scope: Element | Document): void {
   sweepCharts();
   const bodies: Element[] = [];
   if (scope instanceof Element && scope.matches(".markdown-body")) bodies.push(scope);
   scope.querySelectorAll(".markdown-body").forEach((b) => bodies.push(b));
-  const kept = bodies.filter((b) => outsideComponent(b, scope, excludeComponents));
-  for (const body of kept) {
+  for (const body of bodies) {
     if (body.querySelector("pre:not([data-cb-done])"))
       body.querySelectorAll(".svg-render").forEach((el) => el.remove());
   }
-  scope.querySelectorAll<HTMLElement>(".markdown-body pre").forEach((pre) => {
-    if (outsideComponent(pre, scope, excludeComponents)) enrichPre(pre);
-  });
-  const scopeBlocks = excludeComponents ? kept : bodies;
-  if (excludeComponents) for (const b of kept) inlineReferences(b, [b]);
-  else inlineReferences(scope, scopeBlocks);
+  scope.querySelectorAll<HTMLElement>(".markdown-body pre").forEach(enrichPre);
+  inlineReferences(scope, bodies);
   scheduleHighlighting(scope);
 }
 

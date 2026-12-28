@@ -36,11 +36,6 @@ export type ApiResult<T> =
   | { readonly type: "network"; readonly reason: string }
   | { readonly type: "stale" };
 
-/** A failure whose outcome on the server is unknown: a mutation must never be replayed automatically. */
-export function isUnconfirmed(r: ApiResult<unknown>): boolean {
-  return r.type === "network" || r.type === "server" || r.type === "aborted" || r.type === "stale";
-}
-
 /** Adapter for the older callers: the value, or `null` for any other outcome. */
 export function valueOrNull<T>(r: ApiResult<T>): T | null {
   return r.type === "ok" ? r.value : null;

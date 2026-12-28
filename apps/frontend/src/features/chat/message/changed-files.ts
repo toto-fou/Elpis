@@ -254,9 +254,6 @@ export function unifiedDiff(
   return { lines: out, truncated, additions: adds, deletions: dels };
 }
 
-/** The pure changed-files API, grouped (vm harness of the legacy tests). */
-export const elpisFilesChanged = Object.freeze({ mergeFiles, unifiedDiff, diffStats });
-
 interface FileState {
   loading: boolean;
   error: string | null;

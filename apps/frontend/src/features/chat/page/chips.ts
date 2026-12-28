@@ -56,10 +56,3 @@ export function countTasks(tasks: readonly SessionTask[]): TaskCount {
     inProgress: tasks.find((task) => task.status === "in_progress")?.content ?? "",
   };
 }
-
-/** "qwen3-coder-30b" becomes "qwen3-coder": path and extension removed, first two segments, 14 characters at most. */
-export function shortenModelName(name: string): string {
-  const base = (name.split("/").pop() ?? name).replace(/\.gguf$/i, "");
-  const short = base.split("-").slice(0, 2).join("-") || base;
-  return short.length > 14 ? short.slice(0, 13) + "…" : short;
-}

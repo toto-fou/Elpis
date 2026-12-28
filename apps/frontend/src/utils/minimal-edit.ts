@@ -83,19 +83,3 @@ export function compute(before: unknown, after: unknown): MinimalEdit | null {
   const changed = newEmpty ? 0 : newBot - top + 1;
   return { range, text, startLine: top + 1, endLine: top + 1 + Math.max(0, changed - 1), changed };
 }
-
-/** Reference application on a string (LF line endings, Monaco-style columns). */
-export function apply(before: unknown, edit: Pick<MinimalEdit, "range" | "text"> | null | undefined): string {
-  const oldText = String(before);
-  if (!edit) return oldText;
-  const lines = oldText.split("\n");
-  const offset = (line: number, col: number): number => {
-    let o = 0;
-    for (let i = 0; i < line - 1; i++) o += (lines[i] ?? "").length + 1;
-    return o + (col - 1);
-  };
-  const r = edit.range;
-  const a = offset(r.startLineNumber, r.startColumn);
-  const b = offset(r.endLineNumber, r.endColumn);
-  return oldText.slice(0, a) + edit.text + oldText.slice(b);
-}

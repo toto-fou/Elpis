@@ -54,11 +54,6 @@ export function luminance(c: Rgba): number {
   return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
 }
 
-export function contrast(a: Rgba, b: Rgba): number {
-  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p) as [number, number];
-  return (x + 0.05) / (y + 0.05);
-}
-
 /** Monaco colouring rule (`foreground` without #). */
 interface SyntaxRule {
   token: string;

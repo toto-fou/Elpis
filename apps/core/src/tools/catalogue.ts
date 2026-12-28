@@ -47,7 +47,7 @@ export interface AppelIntegre {
   show?: ShowImage | null;
 }
 
-export type ShowImage = (caption: string, jpeg: Uint8Array) => void;
+type ShowImage = (caption: string, jpeg: Uint8Array) => void;
 
 /** Outil intégré construit pour l'appel (sous-agents…) : définition `tools[]` et gestionnaire. */
 export interface OutilIntegre {

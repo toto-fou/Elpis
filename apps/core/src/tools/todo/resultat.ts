@@ -10,7 +10,7 @@ import type { TodoNormalise } from "./normalisation";
 export type ResultatTodoWrite = Awaited<ReturnType<typeof buildResult>>;
 
 /** `persisted_fn` de `build_result` : écrit la liste normalisée, rend vrai si elle est enregistrée. */
-export type FonctionPersistance = (todos: TodoNormalise[]) => boolean | Promise<boolean>;
+type FonctionPersistance = (todos: TodoNormalise[]) => boolean | Promise<boolean>;
 
 /** Cœur testable de `todowrite` : normalise, persiste, compare à `prev` (terminées maintenant, liste inchangée, plusieurs en cours, tout clos) et résume. */
 export async function buildResult(

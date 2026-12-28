@@ -249,12 +249,8 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
   const chatKeySuffix = chatId || "default";
   const view = o.userId ? imageViewer()?.({ userId: o.userId, chatId, messages: o.messages as Dict[] }) : {};
   const catalogue = await collectMcpTools(o.mcpConfigs ?? [], { ...o.builtinTools, ...view }, onEvent, {
-    allowedToolNames: o.allowedToolNames ?? null,
-    memoryEnabled: o.memoryEnabled ?? true,
-    denyToolNames: o.denyToolNames ?? null,
-    readOnly: o.readOnly ?? false,
-    sousAgent: o.subagent ?? null,
-    signal,
+    ...o,
+    sousAgent: o.subagent,
   });
   const { toolCfgMap, toolsPayload, builtinHandlers } = catalogue;
   const allowed = [...new Set([...toolCfgMap.keys(), ...builtinHandlers.keys()])].sort();

@@ -3,10 +3,10 @@
 import { caseFold, estDict, ratio, safeSlice, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-export const VALID_STATUS: readonly string[] = ["pending", "in_progress", "completed", "cancelled"];
-export const VALID_PRIORITY: readonly string[] = ["high", "medium", "low"];
-export const MAX_TODOS = 50;
-export const MAX_CONTENT_CHARS = 300;
+const VALID_STATUS: readonly string[] = ["pending", "in_progress", "completed", "cancelled"];
+const VALID_PRIORITY: readonly string[] = ["high", "medium", "low"];
+const MAX_TODOS = 50;
+const MAX_CONTENT_CHARS = 300;
 
 /** Tâche normalisée, telle que stockée dans `chats.meta_json["todos"]`. */
 export interface TodoNormalise {

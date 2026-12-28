@@ -40,4 +40,5 @@ export * from "./portee-git";
 export * from "./connexion-entreprise";
 export * from "./retrait-remote-code";
 export * from "./untitled-chats";
+export * from "./project-public-ids";
 export * from "./migrations-db";

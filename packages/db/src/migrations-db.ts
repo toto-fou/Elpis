@@ -5,6 +5,7 @@ import { MIGRATION_COFFRE_LLM_IMAGES } from "./coffre-llm-images";
 import { MIGRATION_CONNEXION_ENTREPRISE } from "./connexion-entreprise";
 import type { Migration } from "./migration";
 import { MIGRATION_PORTEE_GIT } from "./portee-git";
+import { MIGRATION_PROJECT_PUBLIC_IDS } from "./project-public-ids";
 import { MIGRATION_RETRAIT_REMOTE_CODE } from "./retrait-remote-code";
 import { MIGRATION_UNTITLED_CHATS } from "./untitled-chats";
 
@@ -15,4 +16,5 @@ export const MIGRATIONS_DB: readonly Migration[] = [
   MIGRATION_RETRAIT_REMOTE_CODE,
   MIGRATION_CONNEXION_ENTREPRISE,
   MIGRATION_UNTITLED_CHATS,
+  MIGRATION_PROJECT_PUBLIC_IDS,
 ];

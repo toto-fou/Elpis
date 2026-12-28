@@ -4,7 +4,7 @@ import { HttpError } from "@elpis/common";
 import { chatProjectSchema, projectCreateSchema, projectUpdateSchema } from "@elpis/contracts";
 import { ErreurIntegrite } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
+import { parseBody, parseParams, textParam } from "@elpis/http";
 import { SandboxPathError, lexicalRel } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
@@ -17,12 +17,13 @@ import {
   deleteProject,
   getProject,
   listProjects,
+  sentProject,
   setChatProject,
   updateProject,
 } from "./store";
 
-function projectIdOf(req: FastifyRequest): number {
-  return parseParams(req, { path: { project_id: intParam() } }).path.project_id;
+function projectIdOf(req: FastifyRequest): string {
+  return parseParams(req, { path: { project_id: textParam() } }).path.project_id;
 }
 
 /** Folder kept relative to the sandbox root, as its file routes read it. */
@@ -56,7 +57,7 @@ export function projectRoutes(base: Base): Famille {
         acces: "session",
         traiter: async (req, rep) => {
           rep.header("cache-control", "no-cache");
-          return { items: await listProjects(base, requestAccountId(req)) };
+          return { items: (await listProjects(base, requestAccountId(req))).map(sentProject) };
         },
       },
       {
@@ -67,8 +68,8 @@ export function projectRoutes(base: Base): Famille {
         traiter: async (req) => {
           const uid = requestAccountId(req);
           const project = await named(createProject(base, uid, parseBody(req, projectCreateSchema).name));
-          await eraseProjectMemory(base, uid, project.id);
-          return project;
+          await eraseProjectMemory(base, uid, project.key);
+          return sentProject(project);
         },
       },
       {
@@ -85,7 +86,7 @@ export function projectRoutes(base: Base): Famille {
           const project = await getProject(base, uid, id);
           if (!project) throw new HttpError(404, "project not found");
           if (!written) throw new HttpError(409, "project_changed");
-          return project;
+          return sentProject(project);
         },
       },
       {
@@ -96,11 +97,10 @@ export function projectRoutes(base: Base): Famille {
         traiter: async (req) => {
           const { chats } = parseParams(req, { query: { chats: textParam().default("keep") } }).query;
           const uid = requestAccountId(req);
-          const id = projectIdOf(req);
-          const archived = await deleteProject(base, uid, id, chats === "delete");
-          if (archived === null) throw new HttpError(404, "project not found");
-          await eraseProjectMemory(base, uid, id);
-          return { archived };
+          const done = await deleteProject(base, uid, projectIdOf(req), chats === "delete");
+          if (!done) throw new HttpError(404, "project not found");
+          await eraseProjectMemory(base, uid, done.key);
+          return { archived: done.archived };
         },
       },
       {

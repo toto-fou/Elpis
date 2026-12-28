@@ -44,7 +44,7 @@ export async function runChatAction(action: ChatAction, target: ChatTarget, d: C
   else if (action === "supprimer") await d.deleteChat(id);
   else if (action.startsWith("move:")) {
     const target = action.slice("move:".length);
-    await d.moveChat(id, target === "none" || target === "new" ? target : Number(target));
+    await d.moveChat(id, target);
   } else {
     // Search and export act on the open conversation: loaded first, or shown again from another page.
     await d.loadChat(id);

@@ -12,6 +12,12 @@ export const PRELOAD_DELAY_MS = 2000;
 /** Conversation being opened: the clicked row is marked, the thread being left stays on screen but inert. */
 export const openingChat: Ref<string | null> = ref(null);
 
+/** Last conversation that failed to open while it may still exist (network, server error). */
+export const failedChat: Ref<string | null> = ref(null);
+
+/** Conversations deleted here, whose "Undo" is still offered: the server has them until it ends. */
+export const pendingDeletes = new Set<string>();
+
 interface Preload {
   readonly id: string;
   readonly generation: number;
@@ -53,7 +59,9 @@ export function rowPress(
     preloadChat(id: string): void;
   },
 ): void {
-  if (e.pointerType !== "mouse" || e.button !== 0 || e.ctrlKey || !e.isPrimary) return;
+  if (e.pointerType !== "mouse" || e.button !== 0 || !e.isPrimary) return;
+  // The browser opens the link elsewhere.
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   if (panel.chatSelectMode || id === panel.currentChatId) return;
   panel.preloadChat(id);
 }

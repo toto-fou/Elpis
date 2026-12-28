@@ -250,6 +250,22 @@ darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   gives the logo, except for a skin that brings its own as long as the account has not turned it off.
   The console's `mascotte_defaut` puts a mascot at the top of the account's list.
 
+## Addresses
+
+Each page has an address: `/` (new chat), `/chat/<id>`, `/projects`,
+`/projects/<id>`, `/routines`, `/studio`, `/agents`. The core serves the same
+document for all of them (`apps/core/src/web/app-paths.ts`), so every file is
+asked from the root (`/static/…`). An address gives no right: the API checks the
+owner, and the chat of another account is answered as a missing one.
+
+- `platform/address.ts` reads and writes the addresses; a new page is added to
+  `APP_PAGES` (`packages/contracts/src/app-pages.ts`), for the core and the interface,
+  and opened by `openAddress` (`app/root/root.ts`).
+- `app/root/address-sync.ts` follows `currentView`, the current chat and the open
+  project: a page never touches the history itself. Back closes an open
+  window or form first, as Escape does; the page of a project closes with its draft kept.
+  On the first entry of the tab there is nothing to come back to: Back leaves the application.
+
 ## Beta features
 
 One list, `BETA_FEATURES` (`packages/contracts/src/rest/reglages.ts`): `{ <id>: { accountDefault } }`, empty

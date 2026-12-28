@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/contracts/src/index.ts — shared contracts: NDJSON stream, error shapes, REST (session, chats, runs), system SSE, terminal WebSocket. */
 export * from "./acces-moteurs";
+export * from "./app-pages";
 export * from "./capacites-agent";
 export * from "./erreurs";
 export { SCRIPT_HABILLAGE } from "./habillage-script";

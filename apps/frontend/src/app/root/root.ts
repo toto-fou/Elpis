@@ -14,7 +14,13 @@ import { PRODUCT_VERSION } from "../../platform/version";
 import { ELPIS_LOGO } from "../../features/common/logo";
 import type { Template } from "../../features/chat/composer/templates";
 import type { AgentsSlash } from "../../features/chat/composer/slash-commands";
-import { openingChat, forgetPreload, preload } from "../../features/chat/history/opening";
+import {
+  failedChat,
+  openingChat,
+  forgetPreload,
+  pendingDeletes,
+  preload,
+} from "../../features/chat/history/opening";
 import { titleMatches } from "../../features/chat/history/search";
 import type { ChatContext, ChatMessageData, ChatRootRefs } from "../../features/chat/core/types";
 import { purifier } from "../../features/chat/render/instance";
@@ -40,6 +46,8 @@ import { createNotifications } from "./notifications";
 import { EVT_OPEN_AGENT, EVT_OPEN_ROUTINE } from "../../features/chat/tools/result-actions";
 import { draftWithCorrection, SKIN_CORRECTION_EVENT } from "../../features/settings/personal-skins";
 import { isConsolePage } from "../page";
+import type { Address } from "../../platform/address";
+import { createAddressSync } from "./address-sync";
 import { createTabSession } from "./tab-session";
 import type { Modules } from "./types";
 
@@ -145,7 +153,7 @@ interface RootRefs {
   showSidebar: Ref<boolean>;
   features: Ref<Record<string, boolean>>;
   editorStylesheet: Ref<string>;
-  chatProject: Ref<number | null>;
+  chatProject: Ref<string | null>;
 }
 
 /** What the factory of an optional module receives. */
@@ -356,6 +364,9 @@ function createCtx(l: CtxLinks) {
     },
     loadChatsList(): unknown {
       return m.chat ? m.chat.loadChatsList() : Promise.resolve();
+    },
+    leaveDeletedChats(ids?: readonly string[]): void {
+      m.chat?.leaveDeletedChats(ids);
     },
     openChatById(id: unknown): void {
       l.showChat(id);
@@ -684,6 +695,17 @@ export function createRoot(options: RootOptions = {}) {
     void m.chat?.loadChat(String(id as string));
   }
 
+  function openAddress(a: Address): void {
+    if (a.view === "projects") m.projects?.openProjectsPage(a.project);
+    else if (a.view === "routines") void m.routines?.openRoutinesPage();
+    else if (a.view === "studio") void m.studio?.openStudio();
+    else if (a.view === "agents") {
+      if (features.value["agents"]) void ctx.openAgentsPage();
+    } else if (a.chat !== null) openChat(a.chat);
+    else if (currentChatId.value !== null || openingChat.value !== null) void m.chat?.startNewChat();
+    else currentView.value = "chat";
+  }
+
   const ctx = createCtx({
     m,
     refs,
@@ -800,11 +822,26 @@ export function createRoot(options: RootOptions = {}) {
     user,
     messages,
     currentChatId,
-    http,
     showToast: toasts.showToast,
     chat: () => m.chat,
   });
   const tabs = tabSession;
+
+  const address = consoleOnly
+    ? null
+    : createAddressSync({
+        signedIn: () => user.value !== null,
+        currentView,
+        currentChatId,
+        openingChat,
+        failedChat,
+        chatIsNew: () => isStreaming.value || messages.value.length === 0,
+        chatDeleted: (id) => pendingDeletes.has(id),
+        openProject: () => m.projects?.openProject.value ?? null,
+        projectExists: (id) => !!m.projects?.projects.value.some((p) => p.id === id),
+        open: openAddress,
+        closeLayer: () => keyboard.closeTopLayer(false),
+      });
 
   const onGlobalClick = createOutsideClick({
     modules: m,
@@ -889,13 +926,17 @@ export function createRoot(options: RootOptions = {}) {
     if (id !== null) {
       m.chat?.connectSystemEvents();
       // Console only: no inbox, no notifications, no resume (routes absent from the administration port).
-      if (consoleOnly) return;
+      if (!address) return;
       m.settings?.startInboxPolling();
-      void m.projects?.loadProjects();
       void n.loadNotifications();
-      tabs.restoreSession();
+      const asked = address.asked();
+      // The projects page reads the list itself.
+      if (asked.view !== "projects") void m.projects?.loadProjects();
+      tabs.restoreSession(asked.chat);
+      address.start(asked);
       return;
     }
+    if (session.state.status === "signed_out" && session.state.reason === "logout") address?.reset();
     m.settings?.stopInboxPolling();
     n.resetNotifications();
     openingChat.value = null;

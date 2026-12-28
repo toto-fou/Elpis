@@ -33,7 +33,7 @@ interface MemoryDeps {
 interface MemoryTarget {
   readonly kinds: readonly MemoryKind[];
   /** Project of the memory; absent: the account. */
-  readonly projectId?: number;
+  readonly projectId?: string;
   openChat(id: string): unknown;
 }
 

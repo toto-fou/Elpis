@@ -8,6 +8,7 @@ import type { ChartFormats, RawOption, RenderOptions, Table, Tokens } from "./ch
 import { activeLanguage, t } from "../../../platform/i18n.ts";
 import type { TextKey } from "../../../platform/i18n.ts";
 import { log } from "../../../platform/log";
+import { addLayer } from "../../../utils/layers";
 
 interface EchartsChart {
   setOption(option: unknown, opts?: { notMerge?: boolean }): void;
@@ -390,15 +391,12 @@ function zoom(raw: RawOption): void {
   const close = (): void => {
     release(host);
     veil.remove();
-    document.removeEventListener("keydown", key);
+    leaveStack();
   };
-  const key = (e: KeyboardEvent): void => {
-    if (e.key === "Escape") close();
-  };
+  const leaveStack = addLayer(close);
   veil.addEventListener("click", (e) => {
     if (e.target === veil) close();
   });
-  document.addEventListener("keydown", key);
 }
 
 /** Replaces `target` (the code block) with the chart card; rendered at the next frame. */

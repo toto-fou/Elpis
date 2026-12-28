@@ -9,6 +9,7 @@ import { estMandataireDeConfiance, mandatairesDuJournal } from "@elpis/auth";
 import type { Reseau } from "@elpis/auth";
 import { httpsEnabled } from "@elpis/config";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { APP_PATHS } from "./app-paths";
 
 export type Encodage = "br" | "gzip";
 
@@ -114,7 +115,7 @@ function ajouterVary(reponse: FastifyReply): void {
 /** En-têtes posés par un mandataire (frontal, relais TLS) : leur présence interdit la règle du HTTP direct. */
 const RELAIS = ["forwarded", "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-real-ip", "via"];
 /** Pages de l'application, seules origines admises d'un Referer. */
-const PAGES = new Set(["/", "/admin", "/admin/"]);
+const PAGES = new RegExp(`^(?:${[...APP_PATHS, "/admin/?"].join("|").replace(/:\w+/g, "[^/]+")})$`);
 const BOUCLE = /^(?:127\.|::1$|::ffff:127\.)/;
 
 /** Requête émise par une page de l'application : `Sec-Fetch-Site: same-origin` (HTTPS, localhost) ; sans cet en-tête, seulement en HTTP direct (ni TLS, ni mandataire, ni frontal configuré) avec le Referer d'une de nos pages. */
@@ -137,7 +138,9 @@ function depuisNosPages(requete: FastifyRequest, mandataires: readonly Reseau[])
     if (e instanceof TypeError) return false;
     throw e;
   }
-  return origine.protocol === "http:" && origine.host === requete.headers.host && PAGES.has(origine.pathname);
+  return (
+    origine.protocol === "http:" && origine.host === requete.headers.host && PAGES.test(origine.pathname)
+  );
 }
 
 /** Corps JSON d'au moins 16 Kio compressé pour une requête venue de nos pages seulement (pas de BREACH inter-site) ; jamais un flux, une pièce jointe, une plage ni un ETag. */

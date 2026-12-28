@@ -24,7 +24,7 @@ function close(): void {
   open.value = false;
   button.value?.focus();
 }
-function pick(id: number | null): void {
+function pick(id: string | null): void {
   p.chatProject = id;
   close();
 }

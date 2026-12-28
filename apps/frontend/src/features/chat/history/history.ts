@@ -9,7 +9,9 @@ import { copyImageFields } from "../../images/formats.ts";
 import { readTaskSummary } from "../tools/task-summary.ts";
 import { parseToolHistorySegments } from "../tools/segments.ts";
 import {
+  failedChat,
   openingChat,
+  pendingDeletes,
   keptChat,
   keepChat,
   forgetChat,
@@ -44,7 +46,7 @@ export interface HistoryRefs {
   inputRef: Ref<HTMLTextAreaElement | null>;
   attachedFiles?: Ref<unknown[]>;
   user?: Ref<unknown>;
-  chatProject?: Ref<number | null> | undefined;
+  chatProject?: Ref<string | null> | undefined;
 }
 
 interface ToastOptions {
@@ -78,6 +80,14 @@ interface RunStatus {
 }
 
 type Callback = (...args: never[]) => unknown;
+
+interface LoadOptions {
+  /** Reads the chat shown again. */
+  readonly force?: boolean;
+  readonly noAttach?: boolean;
+  /** Thread shown from the snapshot of the tab: left when the chat is gone. After a turn it stays, it may hold a reply that was not saved. */
+  readonly resumed?: boolean;
+}
 
 export interface HistoryDeps {
   detachFromStream(): void;
@@ -116,7 +126,8 @@ interface Globals {
 interface ChatHistoryApi {
   loadChatsList(): Promise<void>;
   startNewChat(): Promise<void>;
-  loadChat(id: string, opts?: { force?: boolean; noAttach?: boolean }): Promise<void>;
+  leaveDeletedChats(ids?: readonly string[]): void;
+  loadChat(id: string, opts?: LoadOptions): Promise<void>;
   archiveChat(id: string): Promise<void>;
   renameChat(id: string, previous: string): Promise<void>;
   _doRenameChat(id: string, title: string): Promise<boolean>;
@@ -134,8 +145,6 @@ const globals = (): Globals & Partial<Pick<Window, "innerWidth" | "addEventListe
   globalThis as unknown as Globals;
 /** Wait after which the delete confirms without the background-task count (it stops them anyway). */
 export const TASKS_DELAY_MS = 3000;
-// Deletions waiting for their undo toast: sent on page unload (keepalive), left out of the lists the server still has them in.
-const pendingDeletes = new Set<string>();
 // One unload listener per page, whatever the number of history instances created.
 let unloadListening = false;
 /** Window where the sidebar is a drawer over the page. */
@@ -416,7 +425,7 @@ export function createChatHistory(
       if (cur) {
         currentChatTitle.value = cur.title;
         if (refs.chatProject)
-          refs.chatProject.value = typeof cur.project_id === "number" ? cur.project_id : null;
+          refs.chatProject.value = typeof cur.project_id === "string" ? cur.project_id : null;
       }
     }
   }
@@ -446,6 +455,7 @@ export function createChatHistory(
     currentView.value = "chat";
     sequence++;
     openingChat.value = null;
+    failedChat.value = null;
     forgetPreload();
     leaveThread();
     shown = null;
@@ -497,7 +507,7 @@ export function createChatHistory(
     }
     currentChatId.value = d.id as string;
     currentChatTitle.value = d.title as string;
-    if (refs.chatProject) refs.chatProject.value = typeof d.project_id === "number" ? d.project_id : null;
+    if (refs.chatProject) refs.chatProject.value = typeof d.project_id === "string" ? d.project_id : null;
     if (deps.setTodoList) {
       const todos = Array.isArray(d.todos) ? d.todos : [];
       const open = todos.some(
@@ -531,7 +541,7 @@ export function createChatHistory(
     return Number.isFinite(updated) ? updated : null;
   }
 
-  async function loadChat(id: string, opts?: { force?: boolean; noAttach?: boolean }): Promise<void> {
+  async function loadChat(id: string, opts?: LoadOptions): Promise<void> {
     currentView.value = "chat";
     if (currentChatId.value === id && !opts?.force) {
       // Back on a preview whose re-read was overtaken (another chat opened): it is re-read.
@@ -540,6 +550,11 @@ export function createChatHistory(
         sequence++;
         openingChat.value = null;
       }
+      return;
+    }
+    failedChat.value = null;
+    if (pendingDeletes.has(id)) {
+      showToast(t("chat:history.not_found"), "error");
       return;
     }
     const seq = ++sequence;
@@ -577,9 +592,10 @@ export function createChatHistory(
       } else if (r.type === "rejected" && r.status === 404) {
         forgetChat(id);
         showToast(t("chat:history.not_found"), "error");
-        if (preview !== null) void startNewChat();
+        if (preview !== null || opts?.resumed) leaveDeletedChats([id]);
         void loadChatsList();
       } else {
+        failedChat.value = id;
         report(showToast, r, t("chat:history.load_failed"), {
           network: t("chat:history.load_network"),
         });
@@ -726,16 +742,16 @@ export function createChatHistory(
       }
     }
     const idx = chats.value.findIndex((c) => String(c.id) === idStr);
-    if (idx < 0) return;
-    const removed = chats.value[idx] as SavedChat;
+    // Not in the list: an archived chat opened by its address.
+    const removed = idx < 0 ? null : (chats.value[idx] as SavedChat);
     forgetChat(idStr);
-    chats.value.splice(idx, 1);
+    if (removed) chats.value.splice(idx, 1);
     if (String(currentChatId.value) === idStr) void startNewChat();
     let undone = false;
     const sessionAlive = captureSession(http.session);
     // Restore by identity: the list may have changed during the 5 s of the toast.
     const restoreRow = (): void => {
-      if (chats.value.some((c) => String(c.id) === idStr)) return;
+      if (!removed || chats.value.some((c) => String(c.id) === idStr)) return;
       chats.value.splice(Math.min(idx, chats.value.length), 0, removed);
     };
     pendingDeletes.add(idStr);
@@ -769,6 +785,16 @@ export function createChatHistory(
     });
   }
 
+  /** Chats deleted in Settings or elsewhere, all those of the list by default: the thread shown leaves with them. */
+  function leaveDeletedChats(ids: readonly string[] = chats.value.map((c) => String(c.id))): void {
+    const id = currentChatId.value;
+    forgetChat();
+    if (id === null || !ids.includes(id)) return;
+    pendingDeletes.add(id);
+    void startNewChat();
+    void nextTick(() => pendingDeletes.delete(id));
+  }
+
   const chatSelectMode = ref(false);
   const chatSelected = ref<string[]>([]);
 
@@ -799,7 +825,7 @@ export function createChatHistory(
   async function runBulk(
     ids: string[],
     route: string,
-    key: string,
+    key: "archived" | "deleted",
     success: (n: number) => string,
     failure: string,
     unconfirmed: string,
@@ -808,8 +834,10 @@ export function createChatHistory(
     const set = new Set(ids.map(String));
     for (const id of set) forgetChat(id);
     chats.value = chats.value.filter((c) => !set.has(String(c.id)));
+    if (key === "deleted") for (const id of set) pendingDeletes.add(id);
     if (set.has(String(currentChatId.value))) void startNewChat();
     const r = await http.request(route, { method: "POST" }, { json: { ids }, schema: schemaBody });
+    for (const id of set) pendingDeletes.delete(id);
     if (r.type === "ok") {
       const n = objectOrEmpty(r.value)[key];
       finishGroup(success(n != null ? Number(n) : ids.length), "success", undo);
@@ -873,6 +901,7 @@ export function createChatHistory(
   return {
     loadChatsList,
     startNewChat,
+    leaveDeletedChats,
     loadChat,
     archiveChat,
     renameChat,

@@ -12,6 +12,7 @@ import type { CodeErreurConnexion, CorpsDepartOidc, MethodeConnexionSso } from "
 import { ref } from "vue";
 import { z } from "zod";
 
+import { keepReturnAddress } from "../../platform/address";
 import type { HttpClient } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
@@ -148,6 +149,7 @@ export function setupSso(http: HttpClient, hooks: SsoHooks, env: SsoEnv) {
       const url = httpsUrl(r.value.url);
       if (url === null) ssoError.value = t(FAILED_MESSAGE);
       else {
+        if (!inConsole) keepReturnAddress(env.path());
         env.navigate(url);
         return;
       }

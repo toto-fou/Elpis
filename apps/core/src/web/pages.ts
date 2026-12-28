@@ -20,7 +20,7 @@ import { empreinteFichier } from "./statiques";
 export const MANIFESTE_WEB = "dist/.vite/manifest.json";
 
 /** File of `apps/frontend/` linked by the page, with its version if any. */
-const STATIQUE = /((?:src|href)=")(static\/([^"?]+))(\?v=[\p{L}\p{N}_.-]+)?(")/gu;
+const STATIQUE = /((?:src|href)=")(\/static\/([^"?]+))(\?v=[\p{L}\p{N}_.-]+)?(")/gu;
 const ENTREE = /<!--\s*@entree\s+(\S+)\s*-->/g;
 const NOM_ENTREE = /^[a-z][a-z0-9-]*$/;
 const FICHIER_CONSTRUIT = /^assets\/[\w.-]+\.(?:js|css)$/;
@@ -192,7 +192,7 @@ export function balisesEntree(manifeste: Readonly<Record<string, Morceau>>, nom:
   visiter(entree);
   const fichiers = [entree.file, ...css, ...precharges];
   if (!fichiers.every((f) => FICHIER_CONSTRUIT.test(f))) return null;
-  const url = (f: string): string => `static/dist/${escapeHtml(f)}`;
+  const url = (f: string): string => `/static/dist/${escapeHtml(f)}`;
   return [
     ...[...css].map((f) => `<link rel="stylesheet" href="${url(f)}">`),
     ...[...precharges].map((f) => `<link rel="modulepreload" href="${url(f)}">`),
@@ -270,7 +270,8 @@ export class Pages {
   assembler(contenu: string, lus: string[] = []): string {
     const texte = contenu
       .replace(STATIQUE, (tout, a: string, chemin: string, rel: string, v: string | undefined, b: string) => {
-        if (v === undefined && !rel.startsWith("vendor/")) return tout;
+        // Fonts keep the address their stylesheet asks for: a version would load them twice.
+        if (v === undefined && (!rel.startsWith("vendor/") || rel.endsWith(".woff2"))) return tout;
         const version = this.empreinte(rel);
         lus.push(...(rel === MAIN_STYLESHEET ? this.mainSources : [rel]).map((f) => join(this.frontend, f)));
         return `${a}${chemin}?v=${escapeHtml(version)}${b}`;

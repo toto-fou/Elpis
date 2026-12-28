@@ -6,6 +6,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { LOGIN_KEY, rootDomain } from "../../app/root/domain";
 import { chosenLoginColors } from "../../features/common/login-colors";
 import { t } from "../../platform/i18n";
+import { ELPIS_LOGO } from "../../features/common/logo";
 
 const a = rootDomain(LOGIN_KEY);
 const lc = computed(() => a.loginConfig as Record<string, string | undefined>);
@@ -22,8 +23,6 @@ const cardStyle = computed(() => {
   };
 });
 const buttonStyle = computed(() => colors.value && { background: colors.value.btn_color, color: "#ffffff" });
-// Logo served by the backend: path left as is (no Vite asset import).
-const LOGO = "static/elpis-256.png";
 
 const FIELD_CLASS =
   "w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-colors";
@@ -84,7 +83,7 @@ async function applyForcedChange(): Promise<void> {
       <div class="text-center mb-6">
         <div class="elpis-login-logo w-16 h-16 rounded-2xl mx-auto mb-4 overflow-hidden shadow-md">
           <img
-            :src="(lc.icon_type === 'image' && lc.logo_b64) || LOGO"
+            :src="(lc.icon_type === 'image' && lc.logo_b64) || ELPIS_LOGO"
             alt=""
             class="w-full h-full object-cover"
           />

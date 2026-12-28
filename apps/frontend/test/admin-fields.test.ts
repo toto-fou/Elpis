@@ -13,6 +13,10 @@ import { fieldControl, fieldHint, fieldLabel } from "../src/features/admin/field
 import { NAV_ADMIN } from "../src/features/admin/registry";
 
 const FRONTEND = join(import.meta.dirname, "..");
+/** Fields of the rows repeated over the subagent types: their template holds one line for the six. */
+const AGENT_FIELDS = ["read_only.defaults", "read_only.forced", "thinking.defaults"].flatMap((group) =>
+  ["explore", "implement", "verify", "web", "pr", "custom"].map((type) => `${group}.${type}`),
+);
 
 describe("index des champs de la console", () => {
   const champs = buildIndex();
@@ -27,10 +31,23 @@ describe("index des champs de la console", () => {
     let expected = 0;
     for (const f of readdirSync(dir).filter((n) => /^\w+Page\.vue$/.test(n))) {
       const text = readFileSync(join(dir, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
-      expected += new Set([...text.matchAll(/data-field="([^"]+:[^"]*)"/g)].map((m) => m[1])).size;
+      expected += new Set([...text.matchAll(/\sdata-field="([^"]+:[^"]*)"/g)].map((m) => m[1])).size;
     }
     expect(expected).toBeGreaterThan(0);
-    expect(champs.length).toBe(expected);
+    expect(champs.length).toBe(expected + AGENT_FIELDS.length);
+  });
+
+  it("indexes the three fields of each subagent type, under its own label", () => {
+    const paths = champs.filter((c) => c.store === "agents").map((c) => c.path);
+    expect(paths.filter((p) => AGENT_FIELDS.includes(p)).sort()).toEqual([...AGENT_FIELDS].sort());
+    for (const path of AGENT_FIELDS) {
+      const type = path.split(".").at(-1);
+      expect(champs.find((c) => c.path === path)).toMatchObject({
+        page: "sandbox-agents",
+        labelKey: `admin:subagents.types.${type}`,
+        hintKey: `admin:subagents.types.${type}_help`,
+      });
+    }
   });
 
   it("throws, naming the file and the field, when a data-field has no resolvable page or label", () => {
@@ -134,7 +151,7 @@ describe("index des champs de la console", () => {
       .join("");
     for (const c of champs) {
       expect(pages.has(c.page), c.path).toBe(true);
-      expect(gabarits).toContain(`data-field="${c.store}:${c.path}"`);
+      if (!AGENT_FIELDS.includes(c.path)) expect(gabarits).toContain(`data-field="${c.store}:${c.path}"`);
       expect(fieldLabel(c)).not.toBe("");
       expect(fieldLabel(c)).not.toContain("{{");
     }

@@ -4,8 +4,6 @@ import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { CONFIG_ILLISIBLE, lireConfigDisque } from "@elpis/config";
 
-export const HORS_BORNES = "Parameter out of bounds.";
-
 /** config.json to rewrite: unreadable = 500, never overwritten by an empty config. */
 export function lireConfigPourEcrire(): Dict {
   const cfg = lireConfigDisque();

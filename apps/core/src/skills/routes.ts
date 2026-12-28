@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/skills/routes.ts — bibliothèque de skills (mémoire procédurale) : lecture, création, édition, suppression, promotion, import .zip ou dossier, export (shared_infra/chat/routes_skills.py). */
+/** apps/core/src/skills/routes.ts — skill library (procedural memory): reading, creation, editing, deletion, promotion, .zip or folder import, export. */
 import { statSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -70,7 +70,7 @@ import { installerComptesSkills } from "./ports";
 
 export interface DependancesSkills {
   readonly base: Base;
-  /** `_sync_user_mirror`, appelé hors du verrou d'écriture après chaque mutation du magasin perso. */
+  /** Called outside the write lock after each change of the personal store. */
   readonly synchroniserMiroir?: (uid: number) => Promise<void>;
 }
 
@@ -90,15 +90,15 @@ const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 const importForm = z.object({ file: receivedFile });
 const folderForm = z.object({ files: z.array(receivedFile), paths: z.array(z.string()) });
 
-/** `_require_admin` : 403 « Admin required » hors admin. */
+/** 403 « Admin required » for a non-admin. */
 async function exigerAdmin(base: Base, uid: number): Promise<void> {
   const moi = await ligneUtilisateur(base, uid);
   if (!moi || Number(moi.is_admin) !== 1) throw new HttpError(403, "Admin required");
 }
 
-/** `_validate_scope`: user, learned or global (letter case and blanks ignored; absent or empty: `defaut`), else a 400. */
-function scopeValide(scope: string | null | undefined, defaut = "user"): string {
-  const s = (scope || defaut).trim().toLowerCase();
+/** user, learned or global (letter case and blanks ignored; absent or empty: user), else a 400. */
+function scopeValide(scope: string | null | undefined): string {
+  const s = (scope || "user").trim().toLowerCase();
   if (s !== "user" && s !== "learned" && s !== "global")
     throw new HttpError(400, "scope must be user, learned or global");
   return s;
@@ -116,14 +116,14 @@ function nomDuChemin(req: FastifyRequest): string {
   return parseParams(req, { path: { name: textParam() } }).path.name;
 }
 
-/** `_require_user_skills_dir` : magasin perso protégé du compte, 500 s'il est introuvable. */
+/** Protected personal store of the account, 500 when it cannot be found. */
 async function dossierPerso(uid: number): Promise<string> {
   const d = await userSkillsDir(uid);
   if (d === null) throw new HttpError(500, "user skills store not found");
   return d;
 }
 
-/** `_find_spec` : id qualifié, puis nom exact ou slug ; vue fusionnée, ou inventaire réel d'un seul scope. */
+/** Qualified id, then exact name or slug; merged view, or real inventory of a single scope. */
 async function trouverSpec(name: string, uid: number, scope: string | null): Promise<SkillSpec | null> {
   const slug = slugifyName(name);
   const dossier = await userSkillsDir(uid);
@@ -135,7 +135,7 @@ async function trouverSpec(name: string, uid: number, scope: string | null): Pro
   );
 }
 
-/** `_skill_exists` : un skill de ce slug existe déjà dans le scope (dossiers et sous-skills compris). */
+/** A skill of this slug already exists in the scope (folders and sub-skills included). */
 async function skillExiste(scope: string, uid: number, slug: string): Promise<boolean> {
   if (scope === "user") {
     const d = await userSkillsDir(uid);
@@ -148,7 +148,7 @@ async function skillExiste(scope: string, uid: number, slug: string): Promise<bo
 const texteDe = (v: string | null | undefined): string => (v ?? "").trim();
 const texteFm = (v: unknown): string => strFrontmatter(veriteFrontmatter(v) ? v : "").trim();
 
-/** `_parse_payload` : import d'un markdown complet (`raw_md`) ou champs, `name` et `body` exigés. */
+/** Import of a whole markdown (`raw_md`) or fields, `name` and `body` required. */
 function lireCharge(data: SkillBody): Charge {
   const rawMd = data.raw_md;
   if (typeof rawMd === "string" && rawMd.trim())
@@ -167,7 +167,7 @@ function lireCharge(data: SkillBody): Charge {
   };
 }
 
-/** `_resolve_fields` : champs concrets ; un markdown sans nom (frontmatter ni fichier) ou sans corps lève SkillSaveError. */
+/** Concrete fields; a markdown without a name (frontmatter or file) or without a body throws SkillSaveError. */
 function champs(c: Charge): Champs {
   if (!c.brut) return c;
   const [meta, brut] = splitFrontmatter(c.rawMd || "");
@@ -199,7 +199,7 @@ function slugDe(c: Charge): string {
   }
 }
 
-/** `_write_skill` : écriture dans le scope ciblé, renommage (`prevName`) fait par l'écrivain sous son verrou. */
+/** Write into the targeted scope, rename (`prevName`) done by the writer under its lock. */
 async function ecrireSkill(
   scope: string,
   uid: number,
@@ -235,7 +235,7 @@ async function enHttp<T>(statut: number, f: () => Promise<T>): Promise<T> {
   }
 }
 
-/** `_skill_scope_dest` : import vers le magasin perso, ou la bibliothèque curée (admin) ; jamais vers `learned`. */
+/** Import into the personal store, or into the curated library (admin); never into `learned`. */
 async function scopeEtDestination(base: Base, uid: number, brut: string): Promise<[string, string]> {
   const scope = scopeValide(brut);
   if (scope === "learned")
@@ -267,14 +267,14 @@ function zipDuDossier(fichiers: readonly (readonly [string, Buffer])[]): Buffer 
   );
 }
 
-/** `_read_text_capped` : au plus `plafond` octets, décodés en UTF-8 avec remplacement. */
-async function lirePlafonne(p: string, plafond = PLAFOND_LECTURE): Promise<string> {
+/** At most `PLAFOND_LECTURE` bytes of the file, decoded as UTF-8 with replacement. */
+async function lirePlafonne(p: string): Promise<string> {
   const fh = await open(p, "r");
   try {
-    const tampon = Buffer.alloc(plafond);
+    const tampon = Buffer.alloc(PLAFOND_LECTURE);
     let lus = 0;
-    while (lus < plafond) {
-      const { bytesRead } = await fh.read(tampon, lus, plafond - lus, null);
+    while (lus < PLAFOND_LECTURE) {
+      const { bytesRead } = await fh.read(tampon, lus, PLAFOND_LECTURE - lus, null);
       if (bytesRead === 0) break;
       lus += bytesRead;
     }

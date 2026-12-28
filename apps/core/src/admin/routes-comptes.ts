@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-comptes.ts — console : comptes, groupes, accès aux serveurs d'inférence et clients OAuth (admin/users.py, groups.py, oauth.py). */
+/** apps/core/src/admin/routes-comptes.ts — console: accounts, groups, access to the inference servers and OAuth clients. */
 import {
   createGroup,
   createUser,

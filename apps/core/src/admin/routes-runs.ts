@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-runs.ts — console › Supervision › Exécutions : coût par compte, liste, chronologie et export d'une exécution (routes/admin/runs.py). */
+/** apps/core/src/admin/routes-runs.ts — console › Supervision › Runs: cost per account, list, timeline and export of a run. */
 import { estDict, HttpError } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 import type { FastifyRequest } from "fastify";

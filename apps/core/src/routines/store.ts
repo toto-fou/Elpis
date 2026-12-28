@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/store.ts — scheduled routines and the log of their runs (scheduling/routines_store.py): owner-scoped CRUD, atomic admission, terminal transitions, retention, webhook dedup, webhook secret encrypted by the vault. */
+/** apps/core/src/routines/store.ts — scheduled routines and the log of their runs: owner-scoped CRUD, atomic admission, terminal transitions, retention, webhook dedup, webhook secret encrypted by the vault. */
 import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { RoutineRunReason } from "@elpis/contracts";
@@ -461,8 +461,8 @@ interface Admission {
   trigger: string;
   cap: number;
   workerBootId: string;
-  /** Heartbeat age past which a run is dead; with it, a routine has a single live running or waiting run, and no run passes the account's live waiting runs. */
-  freshAfterS?: number | null;
+  /** Heartbeat age past which a run is dead: a routine has a single live running or waiting run, and no run passes the account's live waiting runs. */
+  freshAfterS: number;
   /** A run past the cap is inserted `waiting` instead of refused. */
   queueWhenFull: boolean;
 }
@@ -480,27 +480,22 @@ export async function admitOrQueueRun(
   const rid = routineId;
   const uid = ownerUserId;
   return base.ecriture(async (tx) => {
-    const freshness = a.freshAfterS ?? null;
-    let queued = false;
-    if (freshness !== null) {
-      const active = await tx.get(
-        "SELECT COUNT(*) AS n FROM editor_routine_runs " +
-          "WHERE routine_id=? AND status IN ('running','waiting') AND heartbeat_at >= ?",
-        [rid, now() - freshness],
-      );
-      if (readCount(active) > 0) return { refused: "overlap" };
-      const ahead = await tx.get(
-        "SELECT COUNT(*) AS n FROM editor_routine_runs " +
-          "WHERE owner_user_id=? AND status='waiting' AND heartbeat_at >= ?",
-        [uid, now() - freshness],
-      );
-      queued = readCount(ahead) > 0;
-    }
+    const active = await tx.get(
+      "SELECT COUNT(*) AS n FROM editor_routine_runs " +
+        "WHERE routine_id=? AND status IN ('running','waiting') AND heartbeat_at >= ?",
+      [rid, now() - a.freshAfterS],
+    );
+    if (readCount(active) > 0) return { refused: "overlap" };
+    const ahead = await tx.get(
+      "SELECT COUNT(*) AS n FROM editor_routine_runs " +
+        "WHERE owner_user_id=? AND status='waiting' AND heartbeat_at >= ?",
+      [uid, now() - a.freshAfterS],
+    );
     const running = await tx.get(
       "SELECT COUNT(*) AS n FROM editor_routine_runs WHERE owner_user_id=? AND status='running'",
       [uid],
     );
-    const waiting = queued || !(readCount(running) < a.cap);
+    const waiting = readCount(ahead) > 0 || !(readCount(running) < a.cap);
     if (waiting && !a.queueWhenFull) return { refused: "full" };
     const t = now();
     const id = await tx.insertId(

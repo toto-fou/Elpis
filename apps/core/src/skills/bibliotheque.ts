@@ -63,9 +63,7 @@ export {
   discoverSkillsBySource,
   invalidateSkillsScanCache,
   parseTags,
-  learnedSkillsRoot,
   globalSkillsRoot,
-  SCAN_CACHE_TTL_S,
   SkillSpec,
   slugifyName,
   writeLock,
@@ -165,12 +163,12 @@ const COUPURES = new RegExp(`[${FINS_DE_LIGNE}]+`, "g");
 const BLANCS_REPETES = /\p{White_Space}{2,}/gu;
 const CROCHETS_VIRGULES = /[[\],]+/g;
 
-/** `_one_line` : valeur de frontmatter aplatie sur une ligne. */
+/** Frontmatter value flattened to one line. */
 export function uneLigne(v: unknown): string {
   return strFrontmatter(ou(v, "")).replace(COUPURES, " ").replace(BLANCS_REPETES, " ").trim();
 }
 
-/** `_sanitize_tags` : coupures, crochets et virgules neutralisés, bornés en nombre et en longueur. */
+/** Line breaks, brackets and commas neutralised, bounded in number and in length. */
 export function assainirTags(tags: unknown): string[] {
   const out: string[] = [];
   for (const t of parseTags(tags)) {
@@ -227,7 +225,7 @@ function bienForme(t: string): string {
   return t;
 }
 
-/** `_render_skill_md` : frontmatter minimal puis corps (écrivains legacy). */
+/** Minimal frontmatter then body (legacy writers). */
 export function rendreSkillMd(
   slug: string,
   description: string,
@@ -246,9 +244,9 @@ export function rendreSkillMd(
   return `${lignes.join("\n")}\n\n${body.trim()}\n`;
 }
 
-/** `_atomic_write` : temporaire `<nom>.md.tmp` puis remplacement, jamais de temporaire orphelin. */
 const isMissing = (e: unknown): boolean => isErrno(e, "ENOENT");
 
+/** Temporary `<name>.md.tmp` then replacement, never an orphan temporary file. */
 async function ecrireAtomique(dest: string, contenu: string): Promise<void> {
   await mkdir(path.posix.dirname(dest), { recursive: true });
   const tmp = path.posix.join(path.posix.dirname(dest), `${stemDe(dest)}.md.tmp`);
@@ -277,7 +275,7 @@ function videAuRendu(v: ValeurFrontmatter | undefined, dictCompris: boolean): bo
   return dictCompris && v instanceof Map && v.size === 0;
 }
 
-/** `_render_frontmatter` : bloc `---…---` complet, clés gérées dans l'ordre canonique, inconnues gardées, `metadata` en dernier. */
+/** Whole `---…---` block, managed keys in canonical order, unknown ones kept, `metadata` last. */
 export function rendreFrontmatter(fm: Frontmatter): string {
   const lignes = ["---"];
   const emettre = (cle: string, v: ValeurFrontmatter): void => {
@@ -322,7 +320,7 @@ async function lireSkillMd(skillmd: string): Promise<string> {
   }
 }
 
-/** `_update_skill_md_in_place` from the current text: form fields replaced, the rest of the frontmatter kept, `domain` null = key untouched; refused when not well-formed. */
+/** The file's current text with the form fields replaced, the rest of the frontmatter kept, `domain` null = key untouched; refused when not well-formed. */
 function texteSkillMd(
   ancien: string,
   nameSlug: string,
@@ -342,7 +340,7 @@ function texteSkillMd(
   return bienForme(`${rendreFrontmatter(fm)}\n${body.trim()}\n`);
 }
 
-/** `_update_skill_md_in_place`: the file rewritten from its current text. */
+/** The file rewritten from its current text. */
 async function majSkillMd(
   skillmd: string,
   nameSlug: string,
@@ -357,7 +355,7 @@ async function majSkillMd(
   );
 }
 
-/** `_find_entry` : id qualifié, nom exact, puis slug du dernier segment (dossier avant legacy, moins profond, id). */
+/** Qualified id, exact name, then slug of the last segment (folder before legacy, shallowest, id). */
 async function trouverEntree(
   racine: string | null,
   source: string,
@@ -400,12 +398,12 @@ export async function findGlobalEntry(ident: string): Promise<SkillSpec | null> 
   return shipped === null ? null : new SkillSpec({ ...shipped, origin: "shipped" });
 }
 
-/** Skill LEARNED par ident (`_find_learned_entry`). */
+/** LEARNED skill by ident. */
 export function findLearnedEntry(ident: string): Promise<SkillSpec | null> {
   return trouverEntree(learnedSkillsRoot(), "learned", ident);
 }
 
-/** Skill PERSO par ident (`find_user_entry`). */
+/** PERSONAL skill by ident. */
 export function findUserEntry(userSkillsDir: string | null, ident: string): Promise<SkillSpec | null> {
   return userSkillsDir === null ? Promise.resolve(null) : trouverEntree(userSkillsDir, "user", ident);
 }
@@ -421,7 +419,7 @@ function dansApprises(p: string, apprises: string | null): boolean {
   }
 }
 
-/** `_purge_slug_entries` : toute autre entrée du slug que `garder` (legacy et dossiers), jamais la racine ni un ancêtre. */
+/** Every entry of the slug other than `garder` (legacy and folders), never the root nor an ancestor. */
 async function purgerEntreesSlug(
   racine: string,
   slug: string,
@@ -446,7 +444,7 @@ async function purgerEntreesSlug(
   }
 }
 
-/** `_delete_slug_copies` : toutes les copies `<slug>.md` (hors `learned` si demandé). */
+/** Every `<slug>.md` copy (outside `learned` when asked). */
 async function supprimerCopiesSlug(racine: string, slug: string, exclureApprises = false): Promise<boolean> {
   if (!(await estDossier(racine))) return false;
   const apprises = exclureApprises ? realpathLenient(learnedSkillsRoot()) : null;
@@ -463,7 +461,7 @@ async function supprimerCopiesSlug(racine: string, slug: string, exclureApprises
   return supprime;
 }
 
-/** `_delete_slug_entries` : id qualifié = cette seule entrée ; slug = toutes ses copies, legacy et dossiers. */
+/** Qualified id = that entry alone; slug = every copy of it, legacy and folders. */
 async function supprimerEntreesSlug(
   racine: string,
   source: string,
@@ -515,7 +513,7 @@ interface OptionsEntree {
   interdireApprises?: boolean;
 }
 
-/** `_save_skill_entry` : renommage, mise à jour selon le modèle existant, sinon création en dossier ; purge du slug ensuite. */
+/** Rename, update in the existing form, else creation as a folder; then purge of the slug. */
 async function enregistrerEntree(
   racine: string,
   source: string,
@@ -787,7 +785,7 @@ export async function syncUserSkillsMirror(
   }
 }
 
-/** Racine de la sandbox du compte (`_user_sandbox_root` des routes) ; `null` si inconnue. */
+/** Root of the account's sandbox; `null` when unknown. */
 export async function userSandboxRoot(uid: number | null): Promise<string | null> {
   if (uid === null) return null;
   try {
@@ -814,7 +812,7 @@ export async function userSkillsDir(uid: number | null): Promise<string | null> 
   }
 }
 
-/** `_sync_user_mirror` : après chaque mutation du magasin perso, copie sandbox régénérée (compte unique) puis poussée vers l'hôte d'outils qui l'écrit (un envoi à la fois par compte). */
+/** After each change of the personal store, sandbox copy rebuilt (one account) then pushed to the tool host that writes it (one send at a time per account). */
 export async function syncUserMirror(uid: number | null): Promise<void> {
   try {
     await syncUserSkillsMirror(await userSkillsDir(uid), await userSandboxRoot(uid));
@@ -1159,7 +1157,7 @@ export async function exportSkillZip(spec: SkillSpec, fige = false): Promise<Buf
   return ecrireZip(entrees);
 }
 
-/** `_zip_safe_members` : refus du zip-slip et des dépassements ; cachés ignorés ; plusieurs racines admises. */
+/** Refuses zip-slip and excess; hidden files ignored; several roots accepted. */
 function membresSurs(zf: ArchiveZip, maxFichiers: number, maxDecompresse: number): [string, MembreZip][] {
   const infos = zf.membres.filter((i) => !i.nom.endsWith("/"));
   if (infos.length === 0) throw new SkillSaveError("empty archive");

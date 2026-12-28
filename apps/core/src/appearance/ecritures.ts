@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/appearance/ecritures.ts — skin writes: state in config.json under lock, folders put in place by rename, zip import and export, form, deletion (shared_infra/appearance/skins.py). */
+/** apps/core/src/appearance/ecritures.ts — skin writes: state in config.json under lock, folders put in place by rename, zip import and export, form, deletion. */
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";

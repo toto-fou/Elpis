@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/http-routes.ts — mémoire AX des sites (interfaces apprises par le navigateur) : lecture pour tout compte (identifiants d'un site lus dans son coffre « Secrets »), purges pour l'équipe, effacement total pour l'admin (shared_infra/memory/routes_ax.py). */
+/** apps/core/src/memory/http-routes.ts — AX memory of the sites (interfaces learnt by the browser): reading for every account (the identifiers of a site read in its « Secrets » vault), purges for the staff, full wipe for the admin. */
 import { ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import { schemaCorpsLotAx } from "@elpis/contracts";

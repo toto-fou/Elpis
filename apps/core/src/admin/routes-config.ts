@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-config.ts — console : compression, fichier config.json et écritures champ par champ (admin/config.py). */
+/** apps/core/src/admin/routes-config.ts — console: compression, config.json file and field-by-field writes. */
 import { readFileSync } from "node:fs";
 
 import {
@@ -282,7 +282,6 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     if (tropProfond(entrant)) throw new HttpError(400, MESSAGE_TROP_PROFOND);
     const chemin = config.CONFIG_JSON_PATH;
     let avantDisque: Dict = {};
-    let ecrit: unknown = {};
     await sousVerrouConfigJson(() => {
       let disque: unknown = {};
       if (statIfPresent(chemin) !== undefined) {
@@ -332,10 +331,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       } catch (e) {
         throw new HttpError(500, `Error writing file: ${messageDe(e, chemin)}`);
       }
-      ecrit = entrant;
     });
     invalidateConfigCache();
-    auditer(req, "admin.config.file_save", { ...diffConfig(avantDisque, estDict(ecrit) ? ecrit : {}) });
+    auditer(req, "admin.config.file_save", { ...diffConfig(avantDisque, entrant) });
     return { ok: true };
   }
 

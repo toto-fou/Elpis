@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/usage-registre.ts — registre d'usage LLM, une ligne par tour : écriture best-effort, agrégats bornés dans le temps, purge (shared_infra/observability/usage_store.py). */
+/** apps/core/src/observability/usage-registre.ts — LLM usage registry, one row per turn: best-effort write, time-bounded aggregates, purge. */
 import { fixedText, safeSlice } from "@elpis/common";
 import { greatest } from "@elpis/db";
 import type { Dialecte, Executeur, Ligne, Valeur } from "@elpis/db";
@@ -163,42 +163,8 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
   }
 }
 
-export type FiltresUsage = Readonly<Record<string, Valeur | readonly Valeur[] | undefined>>;
-
-/** `_where` : fenêtre `ts > since` (`<= until`), filtres limités aux dimensions connues. */
-function clauseWhere(
-  since: number,
-  until: number | null | undefined,
-  filtres: FiltresUsage,
-): [string, Valeur[]] {
-  const sql = ["ts > ?"];
-  const params: Valeur[] = [since];
-  if (until !== null && until !== undefined) {
-    sql.push("ts <= ?");
-    params.push(until);
-  }
-  for (const [cle, val] of Object.entries(filtres)) {
-    if (val === null || val === undefined || !Object.hasOwn(GROUP_COLUMNS, cle)) continue;
-    if (Array.isArray(val)) {
-      if (!val.length) continue;
-      sql.push(`${GROUP_COLUMNS[cle]} IN (${val.map(() => "?").join(",")})`);
-      params.push(...(val as Valeur[]));
-    } else {
-      sql.push(`${GROUP_COLUMNS[cle]} = ?`);
-      params.push(val as Valeur);
-    }
-  }
-  return [sql.join(" AND "), params];
-}
-
 /** `usage_totals` : tokens, tours, échecs, cache et durée sur la fenêtre, plus total, réponse et entrée utile dérivés. */
-export async function usageTotals(
-  x: Executeur,
-  since: number,
-  until: number | null = null,
-  filtres: FiltresUsage = {},
-): Promise<Ligne> {
-  const [where, params] = clauseWhere(since, until, filtres);
+export async function usageTotals(x: Executeur, since: number): Promise<Ligne> {
   const row = await x.get(
     `SELECT COUNT(*) AS turns,
                    COALESCE(SUM(input_tokens), 0)  AS input_tokens,
@@ -211,8 +177,8 @@ export async function usageTotals(
                    COALESCE(SUM(iterations), 0)    AS iterations,
                    COALESCE(SUM(CASE WHEN status != 'ok' THEN 1 ELSE 0 END), 0) AS failures,
                    COUNT(DISTINCT user_id)         AS users
-            FROM usage_events WHERE ${where}`,
-    params,
+            FROM usage_events WHERE ts > ?`,
+    [since],
   );
   const out: Ligne = { ...(row ?? {}) };
   const lu = (cle: string): number =>
@@ -227,10 +193,8 @@ export async function usageTotals(
 export async function usageCacheTotals(
   x: Executeur,
   since: number,
-  until: number | null = null,
-  filtres: FiltresUsage = {},
 ): Promise<{ cache_read_tokens: number; cache_creation_tokens: number; input_total: number }> {
-  const t = await usageTotals(x, since, until, filtres);
+  const t = await usageTotals(x, since);
   return {
     cache_read_tokens: storedCount(t["cache_read_tokens"]),
     cache_creation_tokens: storedCount(t["cache_creation_tokens"]),
@@ -243,13 +207,11 @@ export async function usageGroup(
   x: Executeur,
   dimension: string,
   since: number,
-  until: number | null = null,
-  o: { metric?: string; limit?: number; filtres?: FiltresUsage; cacheEcrit?: boolean } = {},
+  o: { metric?: string; limit?: number; cacheEcrit?: boolean } = {},
 ): Promise<Ligne[]> {
   const col = Object.hasOwn(GROUP_COLUMNS, dimension) ? GROUP_COLUMNS[dimension] : undefined;
   const expr = metricExpr(o.metric ?? "tokens", x.dialecte);
   if (!col || !expr) return [];
-  const [where, params] = clauseWhere(since, until, o.filtres ?? {});
   const ecrit = o.cacheEcrit ? "COALESCE(SUM(cache_creation_tokens), 0) AS cache_creation_tokens," : "";
   return x.all(
     `SELECT ${col} AS "key",
@@ -262,9 +224,9 @@ export async function usageGroup(
                    COALESCE(SUM(thinking_tokens), 0) AS thinking_tokens,
                    COALESCE(SUM(duration_ms), 0) AS duration_ms,
                    COALESCE(SUM(CASE WHEN status != 'ok' THEN 1 ELSE 0 END), 0) AS failures
-            FROM usage_events WHERE ${where}
+            FROM usage_events WHERE ts > ?
             GROUP BY ${col} ORDER BY value DESC LIMIT ?`,
-    [...params, Math.max(1, Math.trunc(o.limit ?? 10))],
+    [since, Math.max(1, Math.trunc(o.limit ?? 10))],
   );
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/normalise.ts — lecture tolérante d'un appel d'outil « chart » (types, nombres, dates, lignes, colonnes ; port de _chart/normalise.py). */
+/** apps/core/src/charts/moteur/normalise.ts — tolerant reading of a chart tool call (types, numbers, dates, rows, columns). */
 import { decimalFromText, estDict, getCloseMatches, parseJsonNonFinite, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -238,12 +238,10 @@ const SCALES = new Map<string, number>([
 export class Num {
   readonly value: number | null;
   readonly unit: string | null;
-  readonly coerced: boolean;
 
-  constructor(value: number | null, unit: string | null = null, coerced = false) {
+  constructor(value: number | null, unit: string | null = null) {
     this.value = value;
     this.unit = unit;
-    this.coerced = coerced;
   }
 }
 
@@ -267,11 +265,10 @@ const RE_SEULEMENT_CHIFFRES = /^-?[\d.,]+$/;
 export function toNumber(v: unknown): Num {
   if (v === null || v === undefined) return new Num(null);
   const written = numberOf(v);
-  if (written !== null)
-    return new Num(Number.isFinite(written) ? written : null, null, !Number.isFinite(written));
+  if (written !== null) return new Num(Number.isFinite(written) ? written : null);
   if (typeof v !== "string") return new Num(null);
   let s = v.trim();
-  if (NULLS.has(s.toLowerCase())) return new Num(null, null, true);
+  if (NULLS.has(s.toLowerCase())) return new Num(null);
   let unit: string | null = null;
   s = s.replaceAll("−", "-").replaceAll(" ", " ").replaceAll(" ", " ");
   let neg = false;
@@ -316,7 +313,7 @@ export function toNumber(v: unknown): Num {
   if (lu === undefined) return new Num(null);
   let f = lu * mult;
   if (neg) f = -Math.abs(f);
-  return new Num(Number.isFinite(f) ? f : null, unit, true);
+  return new Num(Number.isFinite(f) ? f : null, unit);
 }
 
 const MONTHS = new Map<string, number>(

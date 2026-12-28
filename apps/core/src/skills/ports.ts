@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/skills/ports.ts — dépendances des skills pas encore portées (nom du compte, racine de sa sandbox) : interface et pose. */
+/** apps/core/src/skills/ports.ts — what the skills take from the rest of the core (name of the account, root of its sandbox): interface and installation. */
 import { ErreurPortAbsent } from "../llm/ports";
 
 /** Username lookup by id and sandbox path resolution. */

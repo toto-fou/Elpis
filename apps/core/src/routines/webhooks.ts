@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/webhooks.ts — pure pieces of webhook delivery (scheduling/routes_webhooks.py): event summary, target branch, per-IP rate limiter. */
+/** apps/core/src/routines/webhooks.ts — pure pieces of webhook delivery: event summary, target branch, per-IP rate limiter. */
 import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 

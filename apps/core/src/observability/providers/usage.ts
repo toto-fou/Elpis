@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/providers/usage.ts — widgets branchés sur le registre d'usage : conso, attribution, plage de bureau, runs de routines, santé du planificateur (shared_infra/observability/metrics/_usage_providers.py). */
+/** apps/core/src/observability/providers/usage.ts — widgets fed by the usage registry: consumption, attribution, office hours, routine runs, health of the scheduler. */
 import { bestEffort, fixedText, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -90,11 +90,11 @@ function businessHoursCfg(): [number, number, number[]] {
 }
 
 /** `business_sql` : prédicat « dans la plage de bureau » à l'heure locale (`%w`, dimanche = 0). */
-export function businessSql(d: Dialecte, tsCol = "ts"): string {
+export function businessSql(d: Dialecte): string {
   const [debut, fin, jours] = businessHoursCfg();
   const wdays = jours.map((j) => String(j % 7)).join(",");
-  const h = localPartInt("%H", tsCol, d);
-  const dow = localPartInt("%w", tsCol, d);
+  const h = localPartInt("%H", "ts", d);
+  const dow = localPartInt("%w", "ts", d);
   return `(${h} >= ${debut} AND ${h} < ${fin} AND ${dow} IN (${wdays}))`;
 }
 
@@ -524,7 +524,7 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const rows = await usageGroup(c.base, "source", since(scope(s)), null, { limit: 12 });
+        const rows = await usageGroup(c.base, "source", since(scope(s)), { limit: 12 });
         return {
           labels: rows.map((r) => {
             const cle = r["key"];
@@ -552,7 +552,7 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const rows = await usageGroup(c.base, "model", since(scope(s)), null, {
+        const rows = await usageGroup(c.base, "model", since(scope(s)), {
           limit: 10,
           cacheEcrit: true,
         });
@@ -576,7 +576,7 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "activity",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const rows = await usageGroup(c.base, "user_id", since(scope(s)), null, {
+        const rows = await usageGroup(c.base, "user_id", since(scope(s)), {
           limit: 10,
           cacheEcrit: true,
         });

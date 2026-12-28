@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/compile/temporel.ts — cascade et diagramme de Gantt (port de _chart/compile_echarts.py). */
+/** apps/core/src/charts/moteur/compile/temporel.ts — waterfall and Gantt chart. */
 
 import { t } from "../../../language";
 import { escapeHtml } from "../../../web/html";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/providers/engine.ts — legacy dashboard widgets: activity, volume, performance, system and charts (shared_infra/observability/metrics/engine.py). */
+/** apps/core/src/observability/providers/engine.ts — legacy dashboard widgets: activity, volume, performance, system and charts. */
 import { dirname } from "node:path";
 
 import { bestEffort, estDict, fixedText, warnThrottled } from "@elpis/common";
@@ -50,21 +50,14 @@ function sizeValue(n: number, color: string, icon: string): Dict {
   return { value: fixedText(n / 1024, 0), unit: t("server:metrics.unit.kb"), color, icon };
 }
 
-function lineSeries(
-  label: string,
-  data: unknown[],
-  hex: string,
-  rgba: string,
-  pointRadius: number,
-  fill: boolean = true,
-): Dict {
+function lineSeries(label: string, data: unknown[], hex: string, rgba: string, pointRadius: number): Dict {
   return {
     label,
     data,
     borderColor: hex,
     backgroundColor: rgba,
     tension: 0.4,
-    fill,
+    fill: true,
     borderWidth: 2,
     pointRadius,
   };
@@ -74,12 +67,11 @@ function lineSeries(
 async function procTrendChart(
   x: Executeur,
   series: readonly (readonly [string, string, string, boolean])[],
-  days = 7,
 ): Promise<Dict> {
   const bucket = localStrftime("%Y-%m-%d %H", "created_at", x.dialecte);
   const datasets: Dict[] = [];
   let labels: unknown[] = [];
-  const since = maintenant() - days * 86400;
+  const since = maintenant() - 7 * 86400;
   for (const [metric, label, color, fill] of series) {
     const rows = await x.valeurs(
       `SELECT h, ${roundSql("MAX(v)", 1, x.dialecte)} AS v FROM (${gaugeUnionSql(bucket, x.dialecte)}) AS g
@@ -111,13 +103,12 @@ async function dailyChart(
   eventType: string,
   label: string,
   color: string,
-  days = 7,
   chartType: "bar" | "line" = "bar",
 ): Promise<Dict> {
   const rows = await x.valeurs(
     `SELECT ${localStrftime("%Y-%m-%d", "created_at", x.dialecte)} as d, COUNT(*) as c
             FROM metric_events WHERE event_type=? AND created_at>? GROUP BY d ORDER BY MIN(created_at) ASC`,
-    [eventType, maintenant() - days * 86400],
+    [eventType, maintenant() - 7 * 86400],
   );
   const ds: Dict = { label, data: rows.map((r) => storedCount(r[1], "chart count")) };
   if (chartType === "bar") Object.assign(ds, { backgroundColor: `rgba(${color},0.7)`, borderRadius: 4 });
@@ -170,7 +161,7 @@ const USER_COLORS = [
   "#6366f1",
 ];
 
-/** Widgets of engine.py, in the registration order of the registry. */
+/** Widgets of this file, in the registration order of the registry. */
 export function engineProviders(): Fournisseur[] {
   const widgetValue = (
     value: unknown,
@@ -1009,7 +1000,7 @@ export function engineProviders(): Fournisseur[] {
       width: "1/2",
       eventTypes: ["new_chat"],
       getData: (c) =>
-        dailyChart(c.base, "new_chat", t("server:metrics.series.new_chats"), "99,102,241", 7, "line"),
+        dailyChart(c.base, "new_chat", t("server:metrics.series.new_chats"), "99,102,241", "line"),
     }),
     fournisseur({
       id: "messages_per_day",

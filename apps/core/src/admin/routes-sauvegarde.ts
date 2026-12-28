@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-sauvegarde.ts — console › Système › Données : sauvegarde construite en tâche suivie puis téléchargée, restauration, envoi distant et sa configuration (routes/admin/lifecycle.py). */
+/** apps/core/src/admin/routes-sauvegarde.ts — console › System › Data: backup built as a tracked task then downloaded, restore, remote copy and its settings. */
 import { randomUUID } from "node:crypto";
 import { rmSync, statSync } from "node:fs";
 import { basename, dirname } from "node:path";

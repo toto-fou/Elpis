@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/cache.ts — cache des options ECharts `<tmp>/elpis_charts/<compte>/<id>.json` : écriture au format que relisent `incrustation.ts` et `office` (port de chart_tools.py, persistance). */
+/** apps/core/src/charts/moteur/cache.ts — cache of the ECharts options `<tmp>/elpis_charts/<account>/<id>.json`, in the form `incrustation.ts` and `office` read back. */
 import { createHash } from "node:crypto";
 import {
   chmodSync,

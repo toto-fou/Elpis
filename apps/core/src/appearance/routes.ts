@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/appearance/routes.ts — skins de l'instance servis à main et à la console, habillages personnels à main seul (shared_infra/appearance/routes.py). */
+/** apps/core/src/appearance/routes.ts — skins of the instance served to main and to the console, personal skins to main only. */
 import { createHash } from "node:crypto";
 import { closeSync, fstatSync, readFileSync } from "node:fs";
 

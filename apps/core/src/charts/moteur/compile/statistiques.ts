@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/compile/statistiques.ts — nuages, matrices, calendrier, boîtes, histogramme et chandeliers (port de _chart/compile_echarts.py). */
+/** apps/core/src/charts/moteur/compile/statistiques.ts — scatter plots, matrices, calendar, box plots, histogram and candlesticks. */
 import { fixedText, generalText } from "@elpis/common";
 
 import { decimals, t } from "../../../language";

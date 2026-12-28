@@ -22,7 +22,7 @@ import { portsMigrationsDuCore, reprendreAuDemarrage, retirerCleImagesParLaConso
 /** Implémentations des migrations du registre (`MIGRATIONS_TS` de @elpis/db) que main applique avec les ports du core ; admin, l'hôte d'outils et les commandes les lui laissent. */
 export const MIGRATIONS_DU_CORE: readonly Migration[] = [...MIGRATIONS_DB, MIGRATION_MCP];
 
-export { createGenerationGuard, publishedGeneration, dbSettings } from "@elpis/db";
+export { createGenerationGuard, dbSettings } from "@elpis/db";
 
 let courante: Base | undefined;
 

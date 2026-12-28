@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-cycle.ts — redémarrage de main depuis la console, `restart-self` (canal interne) et invalidation des caches de modèles (routes/admin/lifecycle.py). */
+/** apps/core/src/admin/routes-cycle.ts — restart of main from the console, `restart-self` (internal channel) and invalidation of the model caches. */
 import { getUsernameById } from "@elpis/auth";
 import type { Executeur } from "@elpis/db";
 

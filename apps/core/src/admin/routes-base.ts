@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-base.ts — page admin « Base de données » : état, test, enregistrement, simulation, bascule et retour à SQLite (routes/admin/database.py). */
+/** apps/core/src/admin/routes-base.ts — admin page « Base de données »: state, test, save, simulation, switch and return to SQLite. */
 import { existsSync } from "node:fs";
 
 import { HttpError } from "@elpis/common";

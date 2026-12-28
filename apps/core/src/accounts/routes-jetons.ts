@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/accounts/routes-jetons.ts — Paramètres › Connexions : jetons personnels du compte connecté (accounts/routes_tokens.py). */
+/** apps/core/src/accounts/routes-jetons.ts — Settings › Connections: personal tokens of the signed-in account. */
 import { creerJeton, ErreurJeton, listerJetons, politique, regenererJeton, revoquerJeton } from "@elpis/auth";
 import { bestEffort, estDict, HttpError, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -19,7 +19,7 @@ import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { accountsDeps } from "./routes";
 
-/** Famille d'outils → catégorie portée par ses outils (`mcp/families.py`, FAMILY_CATEGORY). */
+/** Tool family → category its tools carry. */
 const CATEGORIE_DE_FAMILLE: Readonly<Record<string, string>> = {
   fs: "fs",
   shell: "shell",

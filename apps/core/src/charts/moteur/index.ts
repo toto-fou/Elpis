@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/index.ts — moteur des outils graphiques `chart_<type>` : appel tolérant → option ECharts, garde-fou anti-boucle (port de _chart/__init__.py). */
+/** apps/core/src/charts/moteur/index.ts — engine of the chart tools `chart_<type>`: tolerant call → ECharts option, loop guard. */
 import { createHash } from "node:crypto";
 
 import { estDict } from "@elpis/common";
@@ -41,13 +41,8 @@ function empreinte(session: string, args: unknown): string {
   return createHash("sha256").update(`${session}\x00${canon}`, "utf8").digest("hex");
 }
 
-/** `_refus` : note un refus ; au 2e envoi identique, le dit en toutes lettres (partagé avec les outils Office). */
-export function refus(
-  session: string | null | undefined,
-  args: unknown,
-  out: Dict,
-  nextAction?: string,
-): Dict {
+/** Counts a refusal; the second identical call is told so in full. */
+function refus(session: string | null | undefined, args: unknown, out: Dict): Dict {
   if (!session) return out;
   const k = empreinte(session, args);
   const n = (REFUS.get(k) ?? 0) + 1;
@@ -65,7 +60,6 @@ export function refus(
       `SAME call as before, already refused ${n - 1} time(s) for the same reason: do not send it again ` +
       `unchanged. ${out["message"] ?? ""}`;
     out["next_action"] =
-      nextAction ||
       "Change the call as `fix` says (use `example` as a model), or tell the user what is missing and answer without a chart.";
   }
   return out;

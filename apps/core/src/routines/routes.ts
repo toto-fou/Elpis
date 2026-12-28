@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/routes.ts — API of the scheduled routines: CRUD, enable, run now, run log and stop, webhook trigger (shared_infra/scheduling/routes_routines.py). */
+/** apps/core/src/routines/routes.ts — API of the scheduled routines: CRUD, enable, run now, run log and stop, webhook trigger. */
 import { randomBytes } from "node:crypto";
 
 import { bestEffort, HttpError, safeSlice } from "@elpis/common";

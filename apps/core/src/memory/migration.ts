@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/migration.ts — magasin `memory` d'un compte et reprise de l'ancien quand il manque (`.memory` en place, puis `memory` et `.memory` de `<SANDBOX_DIR>/<compte>` s'ils sont à ce compte, ancienne disposition), recopié sans suivre de lien, port de llm_core/memory/_migrate.py. */
+/** apps/core/src/memory/migration.ts — `memory` store of an account and take-over of the old one when it is missing (`.memory` in place, then `memory` and `.memory` of `<SANDBOX_DIR>/<account>` when they belong to that account, former layout), copied without following a link. */
 import { randomBytes } from "node:crypto";
 import { closeSync, fstatSync, readFileSync } from "node:fs";
 import { mkdir, rename, stat, utimes, writeFile } from "node:fs/promises";

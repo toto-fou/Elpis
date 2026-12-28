@@ -1,19 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routes.ts — routes du core : process main ou admin, accès du core, console jamais montée dans main (montage par @elpis/http). */
-import { monterFamilles as monterFamillesHttp } from "@elpis/http";
 import type {
   DefinitionRoute as DefinitionRouteHttp,
   Famille as FamilleHttp,
   Gardes as GardesHttp,
-  RouteMontee,
   VerificationRoute,
 } from "@elpis/http";
-import type { FastifyInstance } from "fastify";
 
 import type { ModeApp } from "./mode";
 
-export { estRouteWs } from "@elpis/http";
-export type { Garde, RouteMontee, Traitement, TraitementWs } from "@elpis/http";
+export type { RouteMontee, Traitement, TraitementWs } from "@elpis/http";
 
 /** `loopback` : boucle locale ; `service` : jeton du toolhost ; `interne` : main ↔ admin, boucle locale et jeton interne. */
 export type Acces = "public" | "session" | "staff" | "admin" | "loopback" | "service" | "interne";
@@ -48,14 +44,4 @@ export function verificationDuMode(mode: ModeApp): VerificationRoute<ModeApp, Ac
       throw new Error(`route ${route.chemin} (${famille.nom}): an admin route is never mounted in main`);
     }
   };
-}
-
-/** Monte les routes du mode ; la garde passe avant la lecture du corps, une route sans garde installée refuse de se monter. */
-export function monterFamilles(
-  app: FastifyInstance,
-  mode: ModeApp,
-  familles: readonly Famille[],
-  gardes: Gardes,
-): RouteMontee[] {
-  return monterFamillesHttp(app, mode, familles, gardes, verificationDuMode(mode));
 }

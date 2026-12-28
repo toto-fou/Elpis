@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-skins.ts — console › System › Appearance: list, state, import, form, export and deletion of skins (routes/admin/skins.py). */
+/** apps/core/src/admin/routes-skins.ts — console › System › Appearance: list, state, import, form, export and deletion of skins. */
 import { open } from "node:fs/promises";
 
 import { schemaCorpsEtatSkins, schemaCorpsSkinEditeur } from "@elpis/contracts";

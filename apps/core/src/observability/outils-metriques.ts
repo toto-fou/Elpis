@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/outils-metriques.ts — table `tool_call_metrics` : une ligne par appel d'outil, best-effort, purge de rétention (shared_infra/observability/tool_metrics_store.py). */
+/** apps/core/src/observability/outils-metriques.ts — `tool_call_metrics` table: one row per tool call, best effort, retention purge. */
 import { safeSlice } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { getUser } from "@elpis/auth";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/routes.ts — console Métriques de l'admin : tableau de bord, Prometheus et son jeton, export CSV, purge, observabilité des outils et de l'audit (routes/admin/metrics.py, routes/admin/observability.py). */
+/** apps/core/src/observability/routes.ts — Metrics console of the admin: dashboard, Prometheus and its token, CSV export, purge, observability of the tools and of the audit. */
 import { randomBytes } from "node:crypto";
 
 import { exigerRole } from "@elpis/auth";

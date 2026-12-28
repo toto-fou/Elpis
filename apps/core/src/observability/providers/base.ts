@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/providers/base.ts — contrat d'un widget du tableau de bord et requêtes communes : fenêtre, compteurs, moyennes, percentiles, tailles (shared_infra/observability/metrics/engine.py). */
+/** apps/core/src/observability/providers/base.ts — contract of a dashboard widget and shared queries: window, counters, averages, percentiles, sizes. */
 import { statSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import { lstat, opendir, stat } from "node:fs/promises";
@@ -52,7 +52,6 @@ export interface Fournisseur {
   readonly icon: string;
   readonly color: string;
   readonly category: string;
-  readonly eventTypes: readonly string[];
   readonly purgeSpec: Dict | null;
   /** Durée de vie d'un résultat gardé, en ms ; absente = selon la période (20, 30 ou 60 s). */
   readonly ttlMs?: number;
@@ -87,7 +86,6 @@ export function fournisseur(d: DefinitionFournisseur): Fournisseur {
     icon: d.icon ?? "ph-chart-bar",
     color: d.color ?? "blue",
     category: d.category ?? "general",
-    eventTypes,
     purgeSpec:
       d.purgeSpec !== undefined
         ? d.purgeSpec
@@ -155,15 +153,11 @@ export async function countMetric(x: Executeur, eventType: string, hours = 24): 
 }
 
 /** `_avg_metric` : moyenne arrondie à 0,1 (flottant), 0 entier sans événement. */
-export async function avgMetric(
-  x: Executeur,
-  eventType: string,
-  hours = 24,
-  positiveOnly = true,
-): Promise<number> {
-  let q = "SELECT AVG(value) FROM metric_events WHERE event_type=? AND created_at>?";
-  if (positiveOnly) q += " AND value>0";
-  const [r] = await x.valeurs(q, [eventType, maintenant() - hours * 3600]);
+export async function avgMetric(x: Executeur, eventType: string, hours = 24): Promise<number> {
+  const [r] = await x.valeurs(
+    "SELECT AVG(value) FROM metric_events WHERE event_type=? AND created_at>? AND value>0",
+    [eventType, maintenant() - hours * 3600],
+  );
   const v = r?.[0];
   return v === null || v === undefined ? 0 : Number(fixedText(Number(v), 1));
 }
@@ -177,9 +171,8 @@ export async function percentilesMetric(
   eventType: string,
   hours: number,
   percentiles: readonly number[],
-  positiveOnly = true,
 ): Promise<number[]> {
-  const filtre = "event_type=? AND created_at>?" + (positiveOnly ? " AND value>0" : "");
+  const filtre = "event_type=? AND created_at>? AND value>0";
   const params = [eventType, maintenant() - hours * 3600];
   const lignes =
     x.dialecte === "postgres"
@@ -213,9 +206,8 @@ export async function percentileMetric(
   eventType: string,
   hours: number,
   percentile: number,
-  positiveOnly = true,
 ): Promise<number> {
-  const [v] = await percentilesMetric(x, eventType, hours, [percentile], positiveOnly);
+  const [v] = await percentilesMetric(x, eventType, hours, [percentile]);
   return v ?? 0;
 }
 

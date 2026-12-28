@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/compile/reseaux.ts — flux, cordes et graphes de liens (port de _chart/compile_echarts.py). */
+/** apps/core/src/charts/moteur/compile/reseaux.ts — flows, chords and link graphs. */
 
 import { t } from "../../../language";
 import { item, maxListe, rounded } from "../numerics";

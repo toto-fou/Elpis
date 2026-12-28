@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/ports.ts — dépendances de la mémoire pas encore portées (comptes, index plein texte des sessions) : interfaces et pose. */
+/** apps/core/src/memory/ports.ts — what the memory takes from the rest of the core (accounts, full-text index of the sessions): interfaces and installation. */
 import { ErreurPortAbsent } from "../llm/ports";
 
-/** `shared_infra.accounts.users.get_user(username)["id"]`, `null` si le compte n'existe pas. */
+/** Id of the account, `null` when it does not exist. */
 export interface PortComptesMemoire {
   idUtilisateur(username: string): Promise<number | null>;
 }

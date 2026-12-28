@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/notifications/routes.ts — centre de notifications du compte : liste, compteur, lu/non lu, suppression (shared_infra/notifications/routes.py). */
+/** apps/core/src/notifications/routes.ts — notification centre of the account: list, counter, read/unread, deletion. */
 import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 

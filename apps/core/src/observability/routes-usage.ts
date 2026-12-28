@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/routes-usage.ts — `GET /api/usage/me` : usage du compte connecté seul, fenêtre ramenée à 1, 7, 30 ou 90 jours (shared_infra/observability/routes_usage.py). */
+/** apps/core/src/observability/routes-usage.ts — `GET /api/usage/me`: usage of the signed-in account alone, window brought to 1, 7, 30 or 90 days. */
 import type { Base } from "@elpis/db";
 
 import { fenetreJours, usageDuCompte } from "./usage-compte";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-llm.ts — `/api/admin` of the LLM engine: shared connectors and allow-list, the built-in engine's report, captured traffic (shared_infra/routes/admin/llm_connectors.py, llm_traffic.py). */
+/** apps/core/src/admin/routes-llm.ts — `/api/admin` of the LLM engine: shared connectors and allow-list, the built-in engine's report, captured traffic. */
 import { HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -77,7 +77,7 @@ function oublierMoteur(): void {
   invalidateStatuses();
 }
 
-// ── Connecteurs partagés (llm_connectors.py) ────────────────────────────────
+// ── Shared connectors ───────────────────────────────────────────────────────
 
 async function listerConnecteurs(dep: DependancesAdminLlm): Promise<Dict> {
   return {
@@ -197,7 +197,7 @@ async function testerIntegre(req: FastifyRequest, rep: FastifyReply): Promise<Di
   return { rapport };
 }
 
-// ── Trafic LLM (llm_traffic.py) ──────────────────────────────────────────────
+// ── LLM traffic ──────────────────────────────────────────────────────────────
 
 async function trafic(dep: DependancesAdminLlm, req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
   const { query } = parseParams(req, {

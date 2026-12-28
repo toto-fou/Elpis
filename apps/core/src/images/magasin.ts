@@ -46,8 +46,6 @@ import {
 } from "./rows-schema";
 import type { StaleRow, StoredImage } from "./rows-schema";
 
-export { THUMB_SIDE } from "@elpis/images";
-
 const log = journal("image");
 
 const EXTENSIONS: Readonly<Record<string, string>> = {

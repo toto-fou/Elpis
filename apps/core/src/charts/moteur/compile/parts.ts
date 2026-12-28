@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/compile/parts.ts — parts d'un tout, jauge, avancement et chiffres clés (port de _chart/compile_echarts.py). */
+/** apps/core/src/charts/moteur/compile/parts.ts — parts of a whole, gauge, progress and key figures. */
 import { fixedText } from "@elpis/common";
 
 import { t } from "../../../language";

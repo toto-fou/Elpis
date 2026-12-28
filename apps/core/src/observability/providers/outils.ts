@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/providers/outils.ts — widgets des appels d'outils : taux d'erreur, volume, latence, échecs (shared_infra/observability/metrics/_v17_providers.py). */
+/** apps/core/src/observability/providers/outils.ts — widgets of the tool calls: error rate, volume, latency, failures. */
 import { fixedText } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 
@@ -41,7 +41,7 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Widgets de _v17_providers.py, dans l'ordre de `register_all`. */
+/** Widgets of this file, in the registration order of the registry. */
 export function fournisseursOutils(): Fournisseur[] {
   return [
     fournisseur({

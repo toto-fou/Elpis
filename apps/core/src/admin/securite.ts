@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/securite.ts — mode HTTPS, écoute et redémarrage vus de la console (admin/security.py). */
+/** apps/core/src/admin/securite.ts — HTTPS mode, listening address and restart as the console sees them. */
 import { connect } from "node:net";
 
 import { estDict, warnThrottled } from "@elpis/common";

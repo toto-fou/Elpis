@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-integrations.ts — `/api/admin` des intégrations (test du moteur vocal), des prompts système et du manifeste MCP (shared_infra/routes/admin/integrations.py, system_prompts.py, shared_infra/mcp/panel.py). */
+/** apps/core/src/admin/routes-integrations.ts — `/api/admin` of the integrations (voice engine test), of the system prompts and of the MCP manifest. */
 import { bestEffort, encodeUtf8Strict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsEssaiVoix, schemaCorpsModelesVoix, schemaCorpsPromptSysteme } from "@elpis/contracts";
@@ -46,7 +46,7 @@ function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Tra
   return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
 }
 
-// ── Prompts système (system_prompts.py) ─────────────────────────────────────
+// ── System prompts ──────────────────────────────────────────────────────────
 
 /** `(nb_tokens, exact)` : `/tokenize` du moteur s'il répond, sinon l'estimation de l'application. */
 async function compterJetons(texte: string): Promise<[number, boolean]> {
@@ -113,7 +113,7 @@ async function ecrireCategorie(req: FastifyRequest): Promise<Dict> {
   return { ok: true, category, size_chars: contenu.length, path: target };
 }
 
-// ── Manifeste MCP (mcp/panel.py) ────────────────────────────────────────────
+// ── MCP manifest ────────────────────────────────────────────────────────────
 
 /** `GET /api/admin/mcp/manifest` : vue publique (jetons masqués), joignabilité TCP des URL réseau, familles vivantes. */
 async function vueManifeste(): Promise<Dict> {

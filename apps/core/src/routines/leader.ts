@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/leader.ts — a single active scheduler across processes (scheduling/cron_lock.py): elpis.verrou.v1.1 lock taken without waiting, held with a heartbeat, re-probed every tick, released as soon as shutdown is announced; a live `flock` from cron_lock.py on the same file keeps the lead. */
+/** apps/core/src/routines/leader.ts — a single active scheduler across processes: elpis.verrou.v1.1 lock taken without waiting, held with a heartbeat, re-probed every tick, released as soon as shutdown is announced; a live `flock` on the same file keeps the lead. */
 import { randomBytes } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 
@@ -51,7 +51,7 @@ interface LeaderOptions {
   readonly stopSignal?: AbortSignal;
 }
 
-/** Process leader: shared by the routine scheduler and the maintenance tasks (same file as cron_lock.py, protocol v1.1). */
+/** Process leader: shared by the routine scheduler and the maintenance tasks. */
 export class ProcessLeader {
   private lock: VerrouFichier | null = null;
   private pending: Promise<boolean> | null = null;

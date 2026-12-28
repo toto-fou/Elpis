@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/registre.ts — registre des widgets du tableau de bord : mise en page, calcul borné en parallèle, index des événements (MetricsRegistry). */
+/** apps/core/src/observability/registre.ts — registry of the dashboard's widgets: layout, results computed in parallel with a bound, kept for a few seconds. */
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -85,27 +85,11 @@ interface ResultatGarde {
 
 export class MetricsRegistry {
   readonly providers: Fournisseur[] = [];
-  private index: Map<string, string[]> | null = null;
   private readonly gardes = new WeakMap<ContexteMetriques, Map<string, ResultatGarde>>();
   private epoque = 0;
 
   register(p: Fournisseur): void {
     this.providers.push(p);
-    this.index = null;
-  }
-
-  /** Widgets dont les données dépendent d'un type d'événement (index inverse construit à la première lecture). */
-  affectedProviderIds(eventType: string): string[] {
-    if (this.index === null) {
-      this.index = new Map();
-      for (const p of this.providers)
-        for (const et of p.eventTypes) {
-          const ids = this.index.get(et) ?? [];
-          ids.push(p.id);
-          this.index.set(et, ids);
-        }
-    }
-    return this.index.get(eventType) ?? [];
   }
 
   private async calculer(ctx: ContexteMetriques, p: Fournisseur, scopeHours: number): Promise<Dict> {

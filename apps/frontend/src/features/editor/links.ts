@@ -19,7 +19,6 @@ export interface SaveOptions {
   silent?: boolean;
   force?: boolean;
   path?: string | null;
-  source?: string;
 }
 
 export interface OpenOptions {

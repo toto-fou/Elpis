@@ -70,7 +70,6 @@ interface FilesRefs {
   showImportMenu: Ref<boolean>;
   openTabs: Ref<Tab[]>;
   activeTabPath: Ref<string | null>;
-  editorFilePath?: Ref<string | null>;
   models: Record<string, unknown>;
   originalFileContent: Record<string, string | undefined>;
   monacoRef: { instance: EditorMonaco | null };

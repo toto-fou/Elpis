@@ -51,8 +51,6 @@ interface ReadyCharacter {
 interface HomeOptions {
   base?: string;
   word?: string;
-  subtitle?: string;
-  seed?: unknown;
   character?: string;
   typeface?: string;
   scenario?: string;
@@ -157,17 +155,8 @@ const LETTER_FALL = 0.55,
 
 const ease = (u: number): number => 1 - Math.pow(1 - u, 3);
 
-function hash(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-export function drawChoice(seed?: unknown): { typeface: string; scenario: string; character: string } {
-  const h = seed ? hash(String(seed)) : Math.floor(Math.random() * 4294967296);
+function drawChoice(): { typeface: string; scenario: string; character: string } {
+  const h = Math.floor(Math.random() * 4294967296);
   const scenarios = RANDOM_SCENARIOS;
   return {
     typeface: DEFAULT_TYPEFACE,
@@ -300,9 +289,8 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
   const base = options.base ?? "./";
 
   const WORD = WORDS[String(options.word || "").toLowerCase()] || ELPIS_WORD;
-  const subtitle = options.subtitle ?? "";
 
-  const sort = drawChoice(options.seed);
+  const sort = drawChoice();
   const auto = (v: string | undefined): boolean => !v || v === "auto";
   const characterName: string =
     (auto(options.character) ? sort.character : options.character) ?? sort.character;
@@ -448,14 +436,6 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
     t("shell:home.canvas_label", { word: `${WORD.join("")}${SUFFIX ? " " + SUFFIX : ""}` }),
   );
   host.appendChild(canvas);
-
-  let caption = null;
-  if (subtitle) {
-    caption = document.createElement("p");
-    caption.className = "accueil-soustitre";
-    caption.textContent = subtitle;
-    host.appendChild(caption);
-  }
 
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
 
@@ -926,7 +906,6 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
 
   function horizontalBreath(
     t: number,
-    R: Landmarks,
     muzzle: Point,
     tip: number,
     force: number,
@@ -987,7 +966,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
     );
   }
 
-  function slash(c: string, n: number, x: number, t: number, R: Landmarks): boolean {
+  function slash(c: string, x: number, t: number, R: Landmarks): boolean {
     const cut = sliceAct as Act;
     const tCut = cut.t + (cut.slice?.delay || 0.3);
     if (t < tCut) return false;
@@ -1283,7 +1262,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
         slot(x, R.wordY);
         return;
       }
-      if (sliceAct && n === cutTarget && slash(c, n, x, t, R)) return;
+      if (sliceAct && n === cutTarget && slash(c, x, t, R)) return;
 
       for (const a of shots)
         if (targetOf(a) === n && t >= a.t + 0.07 && t < a.t + 0.27) x += Math.floor(t * 30) % 2 ? 1 : -1;
@@ -1369,7 +1348,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
     if (e.act.sweep && characterPower()) {
       const muzzle = { x: e.x + R.width * 0.4, y: R.ground + e.y - R.side * 0.58 };
       const f = Math.min(1, e.u * 6) * Math.min(1, (1 - e.u) * 5 + 0.3);
-      horizontalBreath(t, R, muzzle, tip, f, characterPower());
+      horizontalBreath(t, muzzle, tip, f, characterPower());
     }
     if (e.act.smoke) {
       if (tip > -1e8)
@@ -1631,7 +1610,6 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
       observer?.disconnect();
       removeEventListener("resize", onResize);
       canvas.remove();
-      caption?.remove();
     },
   };
 }

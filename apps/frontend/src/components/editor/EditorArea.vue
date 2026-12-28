@@ -50,12 +50,12 @@ const QUICK_OPEN_KEY = "Ctrl P";
         <div
           id="monaco-editor"
           class="editor-layer"
-          :class="{ active: !ed.isDiffView && !ed.mdPreview && !ed.svgPreview && !ed.activeIsViewer }"
+          :class="{ active: !ed.isDiffView && !ed.activeIsViewer }"
         ></div>
         <div
           id="monaco-diff-editor"
           class="editor-layer"
-          :class="{ active: ed.isDiffView && !ed.mdPreview && !ed.svgPreview && !ed.activeIsViewer }"
+          :class="{ active: ed.isDiffView && !ed.activeIsViewer }"
         ></div>
 
         <div

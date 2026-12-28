@@ -10,7 +10,7 @@ import type { ToolStep } from "../../../features/chat/tools/types";
 import { formatNumber } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
 
-const props = defineProps<{ step: ToolStep; number: number; compactOpen: boolean }>();
+const props = defineProps<{ step: ToolStep; compactOpen: boolean }>();
 const emit = defineEmits<{ close: []; compact: [open: boolean] }>();
 const action = computed(() => resultAction(props.step));
 

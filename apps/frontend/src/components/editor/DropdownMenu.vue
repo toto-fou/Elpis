@@ -7,13 +7,7 @@ import { activeElement, keepInFrame } from "../../features/editor/layers";
 import { useLayer } from "../../utils/layers";
 import TransitionMenu from "../common/TransitionMenu.vue";
 
-const props = withDefaults(
-  defineProps<{ label: string; side?: "left" | "right"; direction?: "down" | "up"; width?: string }>(),
-  { side: "left", direction: "down", width: undefined },
-);
-/** Position modifiers of the menu in the skin's stylesheet. */
-const SIDE_CLASS = { left: "gauche", right: "droite" } as const;
-const DIRECTION_CLASS = { down: "bas", up: "haut" } as const;
+const props = defineProps<{ label: string; width?: string }>();
 const open = defineModel<boolean>({ default: false });
 const root = ref<HTMLElement | null>(null);
 const menu = ref<HTMLElement | null>(null);
@@ -79,14 +73,13 @@ function clickInside(e: MouseEvent): void {
   <div ref="root" class="ed2-ancre">
     <slot name="trigger" :open="open" :toggle="toggle"></slot>
     <div v-if="open" class="ed2-capture" @click="close(false)" @contextmenu.prevent="close(false)"></div>
-    <TransitionMenu :up="props.direction === 'up'">
+    <TransitionMenu>
       <div
         v-if="open"
         ref="menu"
         role="menu"
         :aria-label="props.label"
-        class="ed2-menu"
-        :class="['ed2-menu--' + SIDE_CLASS[props.side], 'ed2-menu--' + DIRECTION_CLASS[props.direction]]"
+        class="ed2-menu ed2-menu--droite ed2-menu--bas"
         :style="props.width ? { width: props.width } : undefined"
         @keydown="keyDown"
         @click="clickInside"

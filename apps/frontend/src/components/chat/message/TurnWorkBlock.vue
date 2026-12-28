@@ -235,7 +235,6 @@ const stepDetail = (list: readonly NumberedStep[]): NumberedStep | null =>
             <ToolCard
               v-if="stepDetail(b.steps)"
               :step="stepDetail(b.steps)!.step"
-              :number="stepDetail(b.steps)!.number"
               :compact-open="!!entry.msg._compactOpen"
               @close="toggleDetail(detail!)"
               @compact="(o: boolean) => thread.setMsgUi(entry, { _compactOpen: o })"

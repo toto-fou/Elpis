@@ -168,8 +168,6 @@ export function createEditorState() {
       selectionText: "",
       lineCount: 0,
     }),
-    mdPreview: ref(false),
-    svgPreview: ref(false),
     tabCtxMenu: ref<TabMenuState>({ show: false, x: 0, y: 0, path: "" }),
     dirtyTabs: ref(new Set<string>()),
     tabStripRef: ref<TabStripCommands | null>(null),

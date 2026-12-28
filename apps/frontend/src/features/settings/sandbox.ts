@@ -434,7 +434,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     await loadSpaceAndSnapshots();
   }
 
-  async function changeSandboxMode(_mode?: string): Promise<void> {
+  async function changeSandboxMode(): Promise<void> {
     if (sandboxBusy.value) return;
     const mode = "docker";
     const steps: TransitionStep[] = [

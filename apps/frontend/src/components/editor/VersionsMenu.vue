@@ -20,7 +20,7 @@ function historyOfFile(): void {
 </script>
 
 <template>
-  <DropdownMenu v-model="open" :label="t('editor:versions.menu_label')" side="right" width="250px">
+  <DropdownMenu v-model="open" :label="t('editor:versions.menu_label')" width="250px">
     <template #trigger="{ toggle }">
       <button
         type="button"

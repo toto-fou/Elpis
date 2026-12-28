@@ -177,7 +177,7 @@ function setImportBtn(el: unknown): void {
                     :aria-label="t('skills:tab.import_zip_label')"
                     @change="
                       ks.showSkillImportMenu = false;
-                      ks.importSkillZip($event, 'user');
+                      ks.importSkillZip($event);
                     "
                   />
                 </label>
@@ -201,7 +201,7 @@ function setImportBtn(el: unknown): void {
                     :aria-label="t('skills:tab.import_folder_label')"
                     @change="
                       ks.showSkillImportMenu = false;
-                      ks.importSkillFolder($event, 'user');
+                      ks.importSkillFolder($event);
                     "
                   />
                 </label>
@@ -223,7 +223,7 @@ function setImportBtn(el: unknown): void {
                     :aria-label="t('skills:tab.import_md_label')"
                     @change="
                       ks.showSkillImportMenu = false;
-                      ks.importSkillMd($event, 'user');
+                      ks.importSkillMd($event);
                     "
                   />
                 </label>

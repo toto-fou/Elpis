@@ -47,7 +47,7 @@ run Elpis on a dedicated machine or VM. Details below.
 **Boundaries**
 
 - Browser ↔ server: session, roles and permissions; previews of active files
-  (HTML, SVG) are served from an opaque origin.
+  (HTML, SVG) and of the servers of a sandbox run in an opaque origin.
 - User ↔ user: data filtered by account on the server side; one sandbox and
   one container per account.
 - Sandbox ↔ host: the container is the boundary (only the necessary

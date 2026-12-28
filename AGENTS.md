@@ -41,7 +41,7 @@ ELPIS_RACINE=$PWD APP_MODE=admin LOCAL_MCP_URL=http://127.0.0.1:8765/mcp \
   node/bin/node apps/core/dist/main.mjs                                  # console :8002
 ```
 
-Default ports: main 8001, admin 8002, web preview 8003, MCP tools (`toolhost`) 8765
+Default ports: main 8001, admin 8002, MCP tools (`toolhost`) 8765
 (the browser has no port: it runs in each sandbox),
 `llama-server` 8080. The instance configuration is `config.json` at the root
 (not versioned; template: `config.example.json`). The `?v=` of the files

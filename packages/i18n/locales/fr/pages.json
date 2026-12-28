@@ -39,9 +39,16 @@
     "no_family": "Aucune famille d'outils permise."
   },
   "preview": {
-    "reached": {
-      "title": "Adresse joignable",
-      "text": "Fermez cet onglet, puis cliquez sur Réessayer dans l'éditeur."
+    "title": "Aperçu web",
+    "safari": "Dans Safari, une application qui choisit sa page d'après l'adresse peut rester vide. Chrome, Edge et Firefox l'affichent.",
+    "outside": {
+      "title": "Page extérieure",
+      "text": "L'application mène à un autre site, qui ne s'affiche pas dans l'aperçu.",
+      "back": "Revenir à l'application"
+    },
+    "missing": {
+      "title": "Page non affichée",
+      "text": "C'est un fichier téléchargé, ou le serveur tarde à répondre."
     },
     "expired": {
       "title": "Aperçu expiré",

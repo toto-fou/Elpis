@@ -10,7 +10,7 @@ const ROOT = join(import.meta.dirname, "..", "..", "..");
 const LOCALES = join(import.meta.dirname, "..", "locales");
 const SOURCES = ["apps/frontend/src", "apps/core/src", "apps/toolhost/src", "packages"];
 /** Page templates the server fills with catalogue texts (`<!-- @text "ns:key" -->`). */
-const PAGES = ["apps/frontend/index.html", "apps/frontend/admin.html"];
+const PAGES = ["index", "admin", "webview"].map((name) => `apps/frontend/${name}.html`);
 const FILE = /\.(?:ts|mts|vue)$/u;
 const PATH = `(?:${NAMESPACES.join("|")}):[A-Za-z0-9_.-]+`;
 /** A key between quotes in the code (not between backquotes: comments and template strings do not count). */

@@ -19,10 +19,16 @@ function ajouterVary(reponse: FastifyReply): void {
     void reponse.header("vary", [...valeurs, "Cookie"].join(", "));
 }
 
-/** Point d'extension du core (`entetesFlux`) qui rejoue `onSend` avant une réponse en flux détournée ; créé par le premier venu. */
+/** Extension point of the core (`entetesFlux`) that replays `onSend` before a hijacked stream; created by the first to need it. */
 const PREPARATIONS_FLUX = "preparationsFlux";
 
-/** Pose la garde CSRF et la session (attributs du cookie lus une fois, comme SessionMiddleware) ; avant le montage des routes. */
+/** Browsers hold a `SameSite` cookie back from the requests of a foreign page, unless it leads the person here; Safari does not for the isolated page of a web preview. */
+const isHeldBack = ({ headers }: FastifyRequest, sameSite: string): boolean =>
+  sameSite !== "none" &&
+  headers["sec-fetch-site"] === "cross-site" &&
+  headers["sec-fetch-dest"] !== "document";
+
+/** Sets the CSRF guard and the session (cookie attributes read once); before the routes are mounted. */
 export function installerAuth(app: FastifyInstance, dep: DependancesAuth): void {
   const a = dep.attributsCookie();
   app.decorateRequest("session", null as unknown as Session);
@@ -38,7 +44,7 @@ export function installerAuth(app: FastifyInstance, dep: DependancesAuth): void 
         `[csrf] ${requete.method} ${url} refused, origin=${String(requete.headers.origin)} ` +
           `sec-fetch-site=${String(requete.headers["sec-fetch-site"])}`,
       );
-      // Compte visé lu dans le cookie signé (sans la base) : la requête est de toute façon refusée.
+      // Account aimed at, read from the signed cookie without the database: the request is refused anyway.
       const brut = valeurCookie(requete.headers.cookie, a.cookie_name);
       const uid =
         brut === undefined ? null : lireSession(brut, dep.secret(), a.max_age, maintenant(dep))?.["user_id"];
@@ -53,7 +59,9 @@ export function installerAuth(app: FastifyInstance, dep: DependancesAuth): void 
   });
 
   app.addHook("onRequest", async (requete: FastifyRequest) => {
-    const brut = valeurCookie(requete.headers.cookie, a.cookie_name);
+    const brut = isHeldBack(requete, a.same_site)
+      ? undefined
+      : valeurCookie(requete.headers.cookie, a.cookie_name);
     const donnees = brut === undefined ? null : lireSession(brut, dep.secret(), a.max_age, maintenant(dep));
     requete.session = new Session(donnees ?? {});
     requete.sessionInitialeVide = donnees === null;

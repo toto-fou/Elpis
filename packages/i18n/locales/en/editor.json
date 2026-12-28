@@ -910,11 +910,8 @@
     "restored_unsaved": "Your changes are restored (not saved)"
   },
   "web_preview": {
-    "restricted": "Isolated network",
-    "restricted_title": "The page loads nothing from outside your sandbox, as its network profile asks.",
-    "unreachable": "Your browser does not reach the preview's address. Open it in a tab to accept its certificate, then try again. If the tab does not open either, ask your administrator.",
-    "unreachable_http": "Your browser does not reach the preview's address. Its port is probably closed on the way: ask your administrator.",
-    "failed": "The preview could not be opened. Try again, or ask your administrator.",
+    "restricted": "Restricted network",
+    "restricted_title": "The page loads only what your sandbox may reach, as its network profile asks.",
     "servers": "Running servers",
     "width_full": "Width: full",
     "width_tablet": "Width: tablet",

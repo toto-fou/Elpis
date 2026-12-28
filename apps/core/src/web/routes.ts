@@ -27,7 +27,6 @@ import type { Process, RequetePublique } from "./urls-publiques";
 import type { ModeApp } from "../mode";
 import { PRODUCT_VERSION } from "../version";
 import type { DefinitionRoute, Famille } from "../routes";
-import { previewOriginFor } from "../web-preview";
 import { drapeauxVoix } from "../voice/config";
 
 const SANS_CACHE = {
@@ -189,7 +188,7 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
   const frontend = join(config.PROJECT_ROOT, "apps", "frontend");
   const pages = new Pages(frontend, config.BUILD_ID);
   const page =
-    (fichier: string, entetes: Record<string, string>) => (req: FastifyRequest, rep: FastifyReply) => {
+    (fichier: string, entetes: Record<string, string>) => (_req: FastifyRequest, rep: FastifyReply) => {
       let html: string;
       try {
         html = withDefaultSkin(pages.rendre(fichier, currentLanguage()));
@@ -202,7 +201,7 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
         .type("text/html; charset=utf-8")
         .headers({
           ...entetes,
-          ...enteteCsp(modeCspConfigure(), mode === "main" ? previewOriginFor(req) : ""),
+          ...enteteCsp(modeCspConfigure()),
         })
         .send(html);
     };

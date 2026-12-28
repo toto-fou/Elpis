@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/editor/preview.ts — editor web preview: a file (signed URL token) or a server of the sandbox (shown on the preview's own origin, once this page has traded a single-use ticket for access), free URL input, live refresh while typing. */
+/** apps/frontend/src/features/editor/preview.ts — editor web preview: a file (signed URL token) or a server of the sandbox (page `/webview` of Elpis), free URL input, live refresh while typing. */
 import { log } from "../../platform/log";
 import { computed, ref } from "vue";
-import { schemaReponseJetonApercu, webPreviewReplySchema, webServersReplySchema } from "@elpis/contracts";
+import { schemaReponseJetonApercu, webServersReplySchema } from "@elpis/contracts";
 
 import type { SessionManager } from "../auth/session";
+import type { ShownView } from "../web-preview/wrapper";
 import type { HttpClient } from "../../platform/http/client";
 
 interface ServerTarget {
@@ -47,10 +48,7 @@ export function parseServerUrl(raw: unknown): ServerTarget {
 const LOCAL_HOSTS = ["", "localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"];
 const LIVE_DELAY_MS = 700;
 const DEFAULT_PORT = 8080;
-const CLAIM_TIMEOUT_MS = 5000;
 
-/** `unreachable`: the browser does not reach the preview's address (certificate to accept, closed port). */
-type ServerState = "idle" | "opening" | "ready" | "unreachable" | "failed";
 type PreviewWidth = "full" | "tablet" | "phone";
 const WIDTHS: readonly PreviewWidth[] = ["full", "tablet", "phone"];
 
@@ -72,16 +70,13 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
   const previewLive = ref(false);
   const previewWidth = ref<PreviewWidth>("full");
   const previewServers = ref<{ port: number; name: string }[]>([]);
-  const previewServerState = ref<ServerState>("idle");
   const previewRestricted = ref(false);
-  /** Address to open in a tab when the browser does not accept its certificate yet. */
-  const previewClaimUrl = ref("");
   const serverSrc = ref("");
+  /** Page of Elpis around the server's own, whose address follows it. */
+  let shown: Window | null = null;
   /** The person typed or picked an address: a server found running no longer replaces it. */
   let addressChosen = false;
   let opening = 0;
-  /** One claim at a time: the last one asked for decides the server this browser sees. */
-  let claiming: Promise<unknown> = Promise.resolve();
 
   // The token travels in the path (opaque origin of the iframe); it belongs to the generation that obtained it.
   const previewToken = ref("");
@@ -100,7 +95,6 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
     forgetToken();
     opening++;
     serverSrc.value = "";
-    previewServerState.value = "idle";
     previewServers.value = [];
     addressChosen = false;
     previewServerHostWarn.value = "";
@@ -128,44 +122,6 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
     return inFlight;
   }
 
-  /** Gives this browser access to the current server; its address, or the state that says why not. */
-  async function requestAccess(
-    isCurrent = (): boolean => true,
-  ): Promise<{ url: string } | { state: "failed" | "unreachable" }> {
-    const address = previewServerPath.value;
-    const r = await deps.http.request(
-      "/api/web-preview/open",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ port: previewPort.value }),
-      },
-      { schema: webPreviewReplySchema },
-    );
-    if (r.type !== "ok") return { state: "failed" };
-    const { origin, claim, ticket, restricted } = r.value;
-    previewRestricted.value = restricted;
-    previewClaimUrl.value = claim;
-    const exchange = claiming.then(() =>
-      isCurrent()
-        ? fetch(claim, {
-            method: "POST",
-            body: ticket,
-            credentials: "include",
-            signal: AbortSignal.timeout(CLAIM_TIMEOUT_MS),
-          })
-        : null,
-    );
-    claiming = Promise.allSettled([exchange]);
-    try {
-      const done = await exchange;
-      return done?.ok ? { url: new URL(origin + address).href } : { state: "failed" };
-    } catch (err) {
-      log.debug("[editor] preview address not reached:", err);
-      return { state: "unreachable" };
-    }
-  }
-
   async function refreshServers(): Promise<void> {
     const r = await deps.http.request("/api/sandbox/web-servers", {}, { schema: webServersReplySchema });
     if (r.type === "ok") previewServers.value = r.value.servers;
@@ -174,7 +130,7 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
   async function openServer(): Promise<void> {
     const turn = ++opening;
     serverSrc.value = "";
-    previewServerState.value = "opening";
+    shown = null;
     const listed = refreshServers();
     if (!addressChosen) {
       await listed;
@@ -183,17 +139,32 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
       if (first && !previewServers.value.some((s) => s.port === previewPort.value))
         setAddress(first.port, "/");
     }
-    const access = await requestAccess(() => turn === opening);
-    if (turn !== opening) return;
-    previewServerState.value = "url" in access ? "ready" : access.state;
-    serverSrc.value = "url" in access ? access.url : "";
+    const query = new URLSearchParams({ port: String(previewPort.value), path: previewServerPath.value });
+    serverSrc.value = `/webview?${query}`;
     previewKey.value++;
   }
 
+  /** The page around the server says whether its network is restricted; a blank page, or one that says the session is over, has no view. */
+  function serverShown(event: Event): void {
+    const { contentWindow, contentDocument } = event.target as HTMLIFrameElement;
+    const view = contentDocument?.body.dataset["view"];
+    shown = view === undefined ? null : contentWindow;
+    previewRestricted.value = view !== undefined && (JSON.parse(view) as ShownView).isRestricted;
+  }
+
+  const addressOf = (port: number, path: string): string => `localhost:${port}${path}`;
   function setAddress(port: number, path: string): void {
     previewPort.value = port;
     previewServerPath.value = path;
-    previewServerUrl.value = "localhost:" + port + path;
+    previewServerUrl.value = addressOf(port, path);
+  }
+
+  /** The field follows the page, as in a browser, unless another address is being typed in it. */
+  function serverPageShown(path: string): void {
+    const port = previewPort.value;
+    const isFollowed = previewServerUrl.value === addressOf(port, previewServerPath.value);
+    previewServerPath.value = path;
+    if (isFollowed) previewServerUrl.value = addressOf(port, path);
   }
 
   function choosePreviewServer(port: number): void {
@@ -250,7 +221,9 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
 
   function reloadPreview(): void {
     if (previewSource.value !== "server") return refreshPreview();
-    if (readAddress()) addressChosen = true;
+    const isTyped = readAddress();
+    if (!isTyped && shown !== null) return shown.location.reload();
+    addressChosen ||= isTyped;
     void openServer();
   }
 
@@ -282,21 +255,11 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
     if (previewLive.value) _schedulePreviewLive();
     else _cancelPreviewLive();
   }
-  /** The tab opens at the click (a later one would be blocked), then receives the preview, which cannot reach back. */
   function openPreviewInNewTab(): void {
-    if (previewSource.value === "server") {
-      const tab = window.open("about:blank", "_blank");
-      if (!tab) return;
-      tab.opener = null;
-      void requestAccess().then((access) => {
-        if ("url" in access) tab.location.replace(access.url);
-        else if (access.state === "unreachable") tab.location.replace(previewClaimUrl.value);
-        else tab.close();
-      });
-      return;
-    }
     try {
-      window.open(previewSrc.value, "_blank", "noopener");
+      // A server's tab starts with a copy of what its page keeps, then forgets the one it comes from.
+      if (previewSource.value === "server") window.open(shown?.location.href ?? serverSrc.value);
+      else window.open(previewSrc.value, "_blank", "noopener");
     } catch (err) {
       log.debug("[editor] window open failed:", err);
     }
@@ -307,7 +270,6 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
     previewKey,
     previewSource,
     previewPort,
-    previewServerPath,
     previewServerUrl,
     previewServerHostWarn,
     previewToken,
@@ -315,13 +277,12 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
     previewLive,
     previewWidth,
     previewServers,
-    previewServerState,
     previewRestricted,
-    previewClaimUrl,
     openPreviewServer: openServer,
+    previewServerShown: serverShown,
+    previewServerPageShown: serverPageShown,
     choosePreviewServer,
     cyclePreviewWidth,
-    parsePreviewServerUrl: parseServerUrl,
     commitPreviewServerUrl,
     reloadPreview,
     refreshPreview,
@@ -330,6 +291,5 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
     _cancelPreviewLive,
     togglePreviewLive,
     openPreviewInNewTab,
-    forgetToken,
   };
 }

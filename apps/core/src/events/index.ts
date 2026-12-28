@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/events/index.ts — bus d'événements en mémoire, canal interne main → admin, redémarrage nécessaire. */
+/** apps/core/src/events/index.ts — event bus in memory, internal channel main → admin, restart needed. */
 import type { CoreModule } from "../core-module";
 export { brancherEvenements, RECYCLAGE, urlMainInterne } from "./branchement";
 export type { Evenements, OptionsAdmin, OptionsMain } from "./branchement";
@@ -21,6 +21,7 @@ export {
   KEPT_ROTATIONS,
   logLine,
   LOG_MAX_BYTES,
+  maskPreviewTokens,
   rotateIfFull,
 } from "./shared-log";
 export type { LogWriter } from "./shared-log";

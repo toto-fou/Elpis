@@ -209,10 +209,13 @@ export function createTabSession(dep: TabSessionDeps) {
     }
   }
 
-  /** Purges the outgoing account's snapshot and the account-less historical key. */
+  /** Purges the outgoing account's snapshot, what its web previews keep, and the account-less historical key. */
   function purgeSession(account: SessionAccount | null | undefined): void {
     try {
       sessionStorage.removeItem(sessionKey(account));
+      // Written by `features/web-preview/wrapper.ts`.
+      for (const key of Object.keys(sessionStorage))
+        if (key.startsWith("elpis.webview.")) sessionStorage.removeItem(key);
     } catch (err) {
       log.debug("[app] tab session snapshot not purged", err);
     }

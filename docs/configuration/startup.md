@@ -29,8 +29,6 @@ Without HTTPS, the listening address of main (8001) and admin (8002):
 | key missing from an existing config | `0.0.0.0` (installations that predate the setting, unchanged) |
 | `BIND` variable | takes precedence (break-glass) |
 
-The web preview of the editor listens on the same address, on port 8003 (`PREVIEW_PORT`); `BIND` does not apply to it.
-
 Single rule: `apps/core/src/ecoute.ts` (core), read by
 `./elpis › _bind_default` for its startup message. Writers: `./elpis configure` ("Access"
 question on the Access page, `--listen local|lan`, `ELPIS_CFG_LISTEN`) and

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/bac-instantanes.ts — bac du compte relayé par l'hôte d'outils : état et cycle de vie (`/api/sandbox/me`), instantanés (liste, flux NDJSON de création et de restauration), jeton d'aperçu servi par main. */
+/** packages/contracts/src/rest/bac-instantanes.ts — sandbox of the account, relayed by the tool host: state and life cycle (`/api/sandbox/me`), snapshots (list, NDJSON streams that make and restore one), preview token served by main. */
 import { z } from "zod";
 
 import { schemaProfilReseau } from "./admin-comptes";
@@ -7,21 +7,12 @@ import { dictionnaire, entier, horodatage } from "./commun";
 
 export const schemaReponseJetonApercu = z.object({ token: z.string(), expires: entier });
 
-/** Server of the sandbox to show in the editor. */
-export const webPreviewBodySchema = z.object({ port: z.int().min(1).max(65535) });
-/** Origin of the preview, and the address where the Elpis page trades the single-use ticket for access; `restricted`: the network profile keeps the page from the rest of the network. */
-export const webPreviewReplySchema = z.object({
-  origin: z.string(),
-  claim: z.string(),
-  ticket: z.string(),
-  restricted: z.boolean(),
-});
 /** TCP servers running in the sandbox. */
 export const webServersReplySchema = z.object({
   servers: z.array(z.object({ port: entier, name: z.string() })),
 });
 
-/** État du chargement de l'image du bac (`elapsed_s` en cours, `duration_s` une fois fini). */
+/** Loading of the sandbox image (`elapsed_s` while it runs, `duration_s` once done). */
 export const schemaEtatImageBac = z.object({
   status: z.string(),
   image: z.string().nullable(),
@@ -32,7 +23,7 @@ export const schemaEtatImageBac = z.object({
   duration_s: horodatage.optional(),
 });
 
-/** Conteneur du compte : existant, en attente (image ou démarrage), ou en erreur. */
+/** Container of the account: there, awaited (image or start), or in error. */
 export const schemaConteneurBacMoi = z.object({
   exists: z.boolean().optional(),
   running: z.boolean().optional(),
@@ -102,13 +93,13 @@ export type Instantane = z.infer<typeof schemaInstantane>;
 export const schemaReponseInstantanes = z.object({
   items: z.array(schemaInstantane),
   max: entier,
-  /** Marqueur d'une restauration interrompue ; `{}` si le marqueur est illisible. */
+  /** Mark of a restore that was cut short; `{}` when it cannot be read. */
   last_restore_incomplete: z.object({ snap_id: z.string().optional(), ts: horodatage.optional() }).nullable(),
 });
 export const schemaCorpsCreerInstantane = z.object({ name: z.string().optional() });
 export const schemaReponseSupprimerInstantane = z.object({ ok: z.literal(true), id: z.string() });
 
-/** Événements NDJSON de création et de restauration d'un instantané (une ligne JSON chacun). */
+/** NDJSON events of a snapshot being made or restored (one JSON line each). */
 export const schemaEvenementInstantane = z.discriminatedUnion("event", [
   z.object({ event: z.literal("preparing"), phase: z.enum(["snapshot", "restore"]) }),
   z.object({

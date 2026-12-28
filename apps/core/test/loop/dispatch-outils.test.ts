@@ -880,7 +880,7 @@ describe("lot complet et relances", () => {
     rec.ctxSize = 1000;
     const g = new TruncationGuard();
     const wm: Dict[] = [];
-    const sorties: boolean[] = [];
+    const sorties: (string | null)[] = [];
     for (const pt of [100, 990, 100])
       sorties.push(
         await g.cut("natif", ctx, rec, wm, {
@@ -889,8 +889,7 @@ describe("lot complet et relances", () => {
           iteration: 1,
         }),
       );
-    expect(sorties).toEqual([false, false, true]);
-    expect(g.stop).toBe("ctx_saturated");
+    expect(sorties).toEqual([null, null, "ctx_saturated"]);
     expect(evenements.map((e) => e["text"] ?? e["message"])).toEqual([
       "L'appel d'outil a été coupé (plafond de génération atteint) — nouvelle tentative avec un appel plus compact.",
       "L'appel d'outil a été coupé (fenêtre de contexte pleine) — nouvelle tentative avec un appel plus compact.",

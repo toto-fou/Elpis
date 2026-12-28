@@ -51,7 +51,6 @@ describe("usage cumulé publié par le run", () => {
   it("requêtes abouties puis coupées : cumul des deux, rien de rapporté ignoré, métriques du moteur intactes", () => {
     const vus: UsageRun[] = [];
     const rec = new RunRecord();
-    rec.usageAcc = {};
     rec.surUsage = (u) => void vus.push(u);
     rec.cumulIn = 1000;
     rec.cumulOut = 50;

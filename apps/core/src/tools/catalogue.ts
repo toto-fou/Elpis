@@ -173,14 +173,6 @@ function pourSousAgent(nom: string, definition: Dict): Dict {
   };
 }
 
-interface Catalogue {
-  /** Outil → config du serveur qui l'exécute. */
-  toolCfgMap: Map<string, McpConfig>;
-  toolsPayload: Dict[];
-  builtinHandlers: Map<string, OutilIntegre["handler"]>;
-  connectedServerNames: string[];
-}
-
 type RegleOutils = Pick<OptionsCatalogue, "readOnly" | "sousAgent">;
 
 /** Règle de la collecte : refus par nom, lecture seule du tour, périmètre du sous-agent. */
@@ -227,9 +219,10 @@ export async function collectMcpTools(
   builtinTools: ReadonlyMap<string, OutilIntegre> | Readonly<Record<string, OutilIntegre>> | null | undefined,
   surEvenement: SurEvenement,
   options: OptionsCatalogue = {},
-): Promise<Catalogue> {
+) {
   const refus = new Set(options.denyToolNames ?? []);
   const memoire = options.memoryEnabled ?? true;
+  /** Outil → config du serveur qui l'exécute. */
   const toolCfgMap = new Map<string, McpConfig>();
   let toolsPayload: Dict[] = [];
   const connectes: string[] = [];

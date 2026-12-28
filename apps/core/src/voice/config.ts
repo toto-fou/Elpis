@@ -16,48 +16,22 @@ const BORNES = {
   max_chars: [200, 4000],
 } as const;
 
+export type ConfigVoix = ReturnType<typeof configVoix>;
 /** Dictation: the speech-to-text service and its limits. */
-export type SttConfig = {
-  endpoint_url: string;
-  format: string;
-  model: string;
-  language: string;
-  prompt: string;
-  token: string;
-  logprob_min: number;
-  timeout_sec: number;
-  max_upload_mb: number;
-  max_utterance_sec: number;
-  max_concurrent: number;
-  verify: boolean;
-};
+export type SttConfig = ConfigVoix["stt"];
+/** Read aloud: the text-to-speech service and its limits. */
+export type TtsConfig = ConfigVoix["tts"];
 
 /** Language to recognise: the one the administrator fixed, else that of the person who dictates. */
 export function spokenLanguage(stt: Pick<SttConfig, "language">): string {
   return stt.language || new Intl.Locale(currentLanguage()).language;
 }
 
-/** Read aloud: the text-to-speech service and its limits. */
-export type TtsConfig = {
-  endpoint_url: string;
-  format: string;
-  model: string;
-  token: string;
-  voice: string;
-  speed: number;
-  timeout_sec: number;
-  max_chars: number;
-  max_concurrent: number;
-  verify: boolean;
-};
-
-export type ConfigVoix = { enabled: boolean; stt: SttConfig; tts: TtsConfig };
-
 const within = ([low, high]: readonly [number, number], v: number): number =>
   Math.max(low, Math.min(high, v));
 
 /** The `voice` section as applied: schema values within their bounds (a fractional integer key keeps its integer part, decimals are rounded to 3 places). */
-export function configVoix(file: ConfigFile = configFile()): ConfigVoix {
+export function configVoix(file: ConfigFile = configFile()) {
   const v = file.voice;
   const { stt, tts } = v;
   return {

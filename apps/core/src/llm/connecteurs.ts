@@ -11,21 +11,14 @@ import { readConnectorRow } from "./connector-row-schema";
 import { parseId } from "./identifiers";
 import type { ConnecteurPublic, ConnecteurSecret, PortConnecteurs } from "./ports";
 
-interface Preset {
-  readonly wire: string;
-  readonly base_url: string;
-  readonly label: string;
-  readonly admin_only: boolean;
-  readonly user_base_locked: boolean;
-}
-
-const nuage = (wire: string, base_url: string, label: string): Preset => ({
+const nuage = (wire: string, base_url: string, label: string) => ({
   wire,
   base_url,
   label,
   admin_only: false,
   user_base_locked: true,
 });
+type Preset = Readonly<ReturnType<typeof nuage>>;
 const local = (label: string): Preset => ({
   wire: "openai",
   base_url: "",

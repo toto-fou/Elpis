@@ -35,21 +35,10 @@ export function reglerSuiviPourTests(r: Partial<ReglagesSuivi> | null): void {
   reglages = r === null ? { ...DEFAUTS } : { ...reglages, ...r };
 }
 
-interface SuiviRun {
-  readonly uid: number;
-  readonly chatId: string;
-  readonly runId: string;
-  readonly chemin: string;
-  readonly fromSeq: number;
-}
+type SuiviRun = Readonly<ReturnType<typeof preparerSuivi>>;
 
 /** Run demandé (paramètre `run_id`, sinon le courant) et premier numéro à rendre ; 404 `run_not_found` s'il n'est pas le run courant du chat. */
-export function preparerSuivi(
-  uid: number,
-  chatId: string,
-  runIdDemande: string | null,
-  from: string | null,
-): SuiviRun {
+export function preparerSuivi(uid: number, chatId: string, runIdDemande: string | null, from: string | null) {
   const cur = currentRun(uid, chatId);
   const runId = (runIdDemande ?? "").trim() || cur?.run_id;
   if (cur === null || !runId || cur.run_id !== runId) throw new HttpError(404, "run_not_found");

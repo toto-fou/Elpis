@@ -9,36 +9,7 @@ import type { Base, Executeur } from "@elpis/db";
 import { ETATS_ACTIFS, ETATS_TERMINAUX, lireCharge, nombre } from "./rendu";
 import type { ChargeEvenement, EtatJob } from "./rendu";
 
-export interface Job {
-  readonly id: string;
-  readonly userId: number;
-  readonly chatId: string;
-  readonly label: string;
-  readonly command: string;
-  readonly state: EtatJob;
-  readonly wakeOn: string[];
-  readonly resumeNote: string;
-  readonly wake: boolean;
-  readonly depth: number;
-  readonly turn: Dict;
-  readonly pid: number | null;
-  readonly exitCode: number | null;
-  readonly signal: string | null;
-  readonly killBy: string;
-  readonly lastSeq: number;
-  readonly lastLine: string;
-  readonly createdAt: number;
-  readonly startedAt: number | null;
-  readonly endedAt: number | null;
-  /** Résultat déjà rendu par `execute_shell` (detach_and_wake) : tout événement du job est livré d'office. */
-  readonly inline: boolean;
-  /** `shell` : commande sur l'hôte d'outils ; `agent` : sous-agent lancé en fond, dans le process du core. */
-  readonly kind: GenreJob;
-  /** Sous-agent : identifiant, type, appel, progression, consommation, issue (`detail_json`). */
-  readonly detail: Dict;
-}
-
-type GenreJob = "shell" | "agent";
+export type Job = Readonly<ReturnType<typeof jobDeLigne>>;
 
 /** Événement non livré joint à son job (ce que le réveilleur et la livraison lisent). */
 export interface EvenementEnAttente {
@@ -89,7 +60,7 @@ function listeJson(v: unknown): string[] {
 
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : nombre(v));
 
-function jobDeLigne(r: Dict): Job {
+function jobDeLigne(r: Dict) {
   return {
     id: String(r["id"]),
     userId: Number(r["user_id"]),
@@ -111,8 +82,11 @@ function jobDeLigne(r: Dict): Job {
     createdAt: Number(r["created_at"]),
     startedAt: num(r["started_at"]),
     endedAt: num(r["ended_at"]),
+    /** Résultat déjà rendu par `execute_shell` (detach_and_wake) : tout événement du job est livré d'office. */
     inline: Number(r["inline_result"] ?? 0) !== 0,
-    kind: r["kind"] === "agent" ? "agent" : "shell",
+    /** `shell` : commande sur l'hôte d'outils ; `agent` : sous-agent lancé en fond, dans le process du core. */
+    kind: r["kind"] === "agent" ? ("agent" as const) : ("shell" as const),
+    /** Sous-agent : identifiant, type, appel, progression, consommation, issue (`detail_json`). */
     detail: dictJson(r["detail_json"]),
   };
 }

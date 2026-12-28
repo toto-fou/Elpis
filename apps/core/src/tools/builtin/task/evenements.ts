@@ -60,15 +60,7 @@ function eventText(v: unknown): string {
 const CONSO_VIDE: UsageRun = { entree: 0, sortie: 0, cache: 0, reflexion: 0 };
 
 /** Consommation d'un enfant pour la ligne, rapportée par le moteur : entrée (cache compris), sortie (réflexion comprise), part en cache, réflexion. */
-interface ChampsConso {
-  input_tokens: number;
-  output_tokens: number;
-  cache_tokens: number;
-  think_tokens: number;
-}
-
-/** Champs de consommation d'un enfant pour la ligne. */
-export function champsConso(u: UsageRun): ChampsConso {
+export function champsConso(u: UsageRun) {
   return {
     input_tokens: Math.trunc(u.entree),
     output_tokens: Math.trunc(u.sortie),
@@ -78,7 +70,7 @@ export function champsConso(u: UsageRun): ChampsConso {
 }
 
 /** Consommation finale : la plus grande des métriques du run et de l'usage publié (qui compte aussi les requêtes coupées, et seul existe après un délai dur ou une annulation) ; réflexion seulement si le moteur la rapporte, jamais estimée. */
-export function consoFinale(metrics: Dict, u: UsageRun): ChampsConso {
+export function consoFinale(metrics: Dict, u: UsageRun) {
   const m = metrics;
   return champsConso({
     entree: Math.max(eventCount(m["input_tokens"]), u.entree),

@@ -17,17 +17,7 @@ interface JaugeKv {
 }
 
 /** État de charge lu sur `/metrics` ; `null` = le moteur ne l'expose pas (ou métriques coupées). */
-export interface EtatCharge {
-  kv: JaugeKv | null;
-  en_cours: number | null;
-  en_attente: number | null;
-  debit_tps: number | null;
-  cache_prefixe_pct: number | null;
-  /** Délai moyen du premier jeton (s) des requêtes finies entre deux lectures (la dernière connue sans requête nouvelle), sinon depuis le démarrage. */
-  ttft_s: number | null;
-  /** Jetons de prefill calculés par seconde entre deux lectures (hors cache de préfixe). */
-  prefill_tps: number | null;
-}
+export type EtatCharge = ReturnType<typeof etatCharge>;
 
 const RE_LIGNE = /^([A-Za-z_:][A-Za-z0-9_:]*)(\{(.*)\})?\s+(\S+)/u;
 const DEBUT_NOM = /^[A-Za-z_]$/u;
@@ -202,7 +192,7 @@ export function etatCharge(
   profil: ProfilMoteur,
   texte: string | null | undefined,
   options: { cle?: string; capaciteKv?: number; maintenant?: number } = {},
-): EtatCharge {
+) {
   const ech = lireEchantillons(texte);
   const n = profil.metriques;
   const rep = n.etiquetteReplique;
@@ -233,7 +223,9 @@ export function etatCharge(
     en_attente: enAttente === null ? null : Math.trunc(enAttente),
     debit_tps: arrondi1(debit),
     cache_prefixe_pct: cache === null ? null : arrondi1(cache * 100),
+    /** Délai moyen du premier jeton (s) des requêtes finies entre deux lectures (la dernière connue sans requête nouvelle), sinon depuis le démarrage. */
     ttft_s: ttft === null || !Number.isFinite(ttft) ? null : Number(fixedText(ttft, 2)),
+    /** Jetons de prefill calculés par seconde entre deux lectures (hors cache de préfixe). */
     prefill_tps: arrondi1(prefill),
   };
 }

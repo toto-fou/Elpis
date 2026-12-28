@@ -834,15 +834,7 @@ export async function openNativeRound(
 }
 
 /** Réponse sans `tool_calls` natifs lue comme du texte : prose (purgée si ce n'était qu'un appel inconnu) et appels vers des outils connus. */
-interface TextReply {
-  rawText: string;
-  iterClean: string;
-  calls: AppelTexte[] | null;
-  /** Le texte s'arrête dans un appel vers un outil connu sans en être un : à relancer s'il a été coupé par la longueur, jamais exécuté. */
-  appelOuvert: boolean;
-  unknownText: string;
-  unknownNames: string[];
-}
+type TextReply = Awaited<ReturnType<typeof classifyTextReply>>;
 
 /** Seule une réponse faite d'appels en est un ; le balisage final d'une prose compte si le moteur déclare n'avoir aucun parseur d'outils. */
 export async function classifyTextReply(
@@ -850,7 +842,7 @@ export async function classifyTextReply(
   live: LiveText,
   iterClean: string,
   iteration: number,
-): Promise<TextReply> {
+) {
   let rawText = iterClean;
   let legacy = rawText ? Analyse.extractToolCalls(rawText) : null;
   if (!legacy) {
@@ -882,6 +874,7 @@ export async function classifyTextReply(
   }
   if (legacy) noterObservation(currentEngine(), "outils_en_texte");
   const ouvert = legacy || Analyse.LAST_PARSE_DIAGNOSTIC ? null : Analyse.openCallAtEnd(rawText);
+  /** Le texte s'arrête dans un appel vers un outil connu sans en être un : à relancer s'il a été coupé par la longueur, jamais exécuté. */
   const appelOuvert = ouvert === "" || (ouvert !== null && connus.has(ouvert));
   return { rawText, iterClean, calls: legacy, appelOuvert, unknownText, unknownNames };
 }

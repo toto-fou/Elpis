@@ -7,18 +7,7 @@ import { normalize, normText, signature } from "./normalisation";
 import type { TodoNormalise } from "./normalisation";
 
 /** `TodoWriteResult.model_dump()` : clés dans l'ordre du modèle ; `todos` alimente l'événement UI puis est retiré du résultat vu par le modèle. */
-export interface ResultatTodoWrite {
-  ok: true;
-  done: number;
-  total: number;
-  remaining: number;
-  in_progress: string;
-  completed_now: string[];
-  checklist: string;
-  notes: string[];
-  persisted: boolean;
-  todos: TodoNormalise[];
-}
+export type ResultatTodoWrite = Awaited<ReturnType<typeof buildResult>>;
 
 /** `persisted_fn` de `build_result` : écrit la liste normalisée, rend vrai si elle est enregistrée. */
 export type FonctionPersistance = (todos: TodoNormalise[]) => boolean | Promise<boolean>;
@@ -28,7 +17,7 @@ export async function buildResult(
   items: readonly unknown[] | null | undefined,
   prev: readonly unknown[],
   persistedFn?: FonctionPersistance | null,
-): Promise<ResultatTodoWrite> {
+) {
   const [todos, notes] = normalize(items, prev);
   const persisted = persistedFn ? Boolean(await persistedFn(todos)) : false;
   const c = counts(todos);
@@ -53,7 +42,7 @@ export async function buildResult(
   if (nEnCours > 1) notes.push(`${nEnCours} tasks are in_progress: keep exactly ONE in progress.`);
   if (todos.length > 0 && c.open === 0) notes.push("All tasks are closed.");
   return {
-    ok: true,
+    ok: true as const,
     done: c.done,
     total: c.total,
     remaining: c.open,

@@ -160,9 +160,7 @@ describe("appels uniques sans outils", () => {
       choices: [{ finish_reason: "stop", message: { content: "  « Migration TypeScript. »  \nsuite" } }],
       usage: {},
     };
-    expect(await generateChatTitle("m", "Comment migrer ?", "Réponse", { chatId: "c1" })).toBe(
-      "Migration TypeScript.",
-    );
+    expect(await generateChatTitle("m", "Comment migrer ?", { chatId: "c1" })).toBe("Migration TypeScript.");
     const o = (etat.recus[0] as Dict)["o"] as Dict;
     expect(o).toMatchObject({
       userId: "title",
@@ -175,9 +173,9 @@ describe("appels uniques sans outils", () => {
     expect((etat.recus[0] as Dict)["tools"]).toEqual([]);
     for (const douteux of ["", "ab", "<think>x", "x".repeat(81)]) {
       etat.reponse = { choices: [{ message: { content: douteux } }] };
-      expect(await generateChatTitle("m", "question", null)).toBeNull();
+      expect(await generateChatTitle("m", "question")).toBeNull();
     }
-    expect(await generateChatTitle("m", "   ", null)).toBeNull();
+    expect(await generateChatTitle("m", "   ")).toBeNull();
   });
 
   it("image prompt: the parameters of `enhance_prompt`", async () => {
@@ -247,7 +245,7 @@ describe("appels uniques sans outils", () => {
         vus.push(signal);
         signal.addEventListener("abort", () => ko(signal.reason), { once: true });
       });
-    const titre = generateChatTitle("m", "Comment migrer ?", null);
+    const titre = generateChatTitle("m", "Comment migrer ?");
     await vi.advanceTimersByTimeAsync(TITLE_TIMEOUT_S * 1000 - 1);
     expect(vus[0]!.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
@@ -255,7 +253,7 @@ describe("appels uniques sans outils", () => {
     expect(vus[0]!.aborted).toBe(true);
     expect(etat.recus).toHaveLength(1);
     const stop = new AbortController();
-    const arrete = generateChatTitle("m", "Comment migrer ?", null, { signal: stop.signal });
+    const arrete = generateChatTitle("m", "Comment migrer ?", { signal: stop.signal });
     stop.abort(new DOMException("stop", "AbortError"));
     await expect(arrete).rejects.toThrow("stop");
   });

@@ -448,7 +448,7 @@ describe.each(["vllm", "sglang"] as const)("moteur intégré %s (faux serveur fi
   });
 
   it("aucun chargement : inventaire du routeur vide, infill refusé sans appel au serveur", async () => {
-    expect((await m.inventaire.modelStatuses("", true)).size).toBe(0);
+    expect((await m.inventaire.modelStatuses({ force: true })).size).toBe(0);
     faux.etat.requetes.length = 0;
     const r = await m.infill.llmInfill("def f(", ")", null);
     expect(r).toMatchObject({ ok: false });

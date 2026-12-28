@@ -549,18 +549,15 @@ describe("modèles d'un routeur llama.cpp", () => {
     for (const c of V.inventaires) {
       if (c.illisible) s.texte("GET /v1/models", "pas du json{", c.statut);
       else s.json("GET /v1/models", c.corps, c.statut);
-      const st = await m.inventaire.modelStatuses("", true);
+      const st = await m.inventaire.modelStatuses({ force: true });
       expect(Object.fromEntries(st), `${c.statut} ${JSON.stringify(c.corps)}`).toEqual(c.statuts);
     }
     s.json("GET /v1/models", { data: [{ id: "a", status: { value: "loaded" } }] });
-    await m.inventaire.modelStatuses("", true);
+    await m.inventaire.modelStatuses({ force: true });
     s.json("GET /v1/models", { data: [] });
     expect(Object.fromEntries(await m.inventaire.modelStatuses())).toEqual({ a: "loaded" });
-    expect(await m.inventaire.isLoaded("a")).toBe(true);
-    expect(await m.inventaire.isLoaded("b")).toBe(false);
-    expect(await m.inventaire.isLoaded("")).toBeNull();
     m.inventaire.invalidateStatuses();
-    expect(await m.inventaire.isLoaded("a")).toBeNull();
+    expect((await m.inventaire.modelStatuses()).size).toBe(0);
   });
 
   it("connecteur : son propre cache et sa clé ; hors llama.cpp = vide sans requête", async () => {
@@ -577,7 +574,7 @@ describe("modèles d'un routeur llama.cpp", () => {
       expect(autre.requetes[0]?.entetes["authorization"]).toBe("Bearer k6");
       expect(m.inventaire.cachesAutres.get("conn:6")?.data.get("z")).toBe("loaded");
       const openai = new m.moteurs.EngineRef({ key: "conn:7", baseRoot: autre.url, providerType: "openai" });
-      expect((await m.inventaire.modelStatuses("", true, { engine: openai })).size).toBe(0);
+      expect((await m.inventaire.modelStatuses({ engine: openai, force: true })).size).toBe(0);
       expect(autre.requetes).toHaveLength(1);
     } finally {
       await autre.arreter();
@@ -596,7 +593,7 @@ describe("modèles d'un routeur llama.cpp", () => {
     ];
     s.sse("GET /models/sse", evenements("loaded"), { ouvert: true });
     const progression: unknown[] = [];
-    expect(await m.inventaire.watchLoad("q", "", (e, p, l) => void progression.push([e, p, l]))).toBe(true);
+    expect(await m.inventaire.watchLoad("q", (e, p, l) => void progression.push([e, p, l]))).toBe(true);
     expect(progression).toEqual([
       ["download", 25, ["download"]],
       ["b", 50, ["a", "b"]],
@@ -632,7 +629,7 @@ describe("modèles d'un routeur llama.cpp", () => {
     s.sse("GET /models/sse", [], { ouvert: true });
     const ctl = new AbortController();
     setTimeout(() => ctl.abort(), 50);
-    await expect(m.inventaire.watchLoad("q", "", null, { signal: ctl.signal })).rejects.toBeInstanceOf(
+    await expect(m.inventaire.watchLoad("q", null, { signal: ctl.signal })).rejects.toBeInstanceOf(
       m.client.CancelledError,
     );
   });

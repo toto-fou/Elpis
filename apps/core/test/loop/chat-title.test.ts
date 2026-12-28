@@ -6,7 +6,7 @@ import { titleFromReply, titleMessages } from "../../src/loop/appels-uniques";
 
 describe("title request", () => {
   it("frames the conversation and asks for the title after it", () => {
-    const [system, user] = titleMessages("Que peux tu faire avec les skills ?", "");
+    const [system, user] = titleMessages("Que peux tu faire avec les skills ?");
     expect(system!["role"]).toBe("system");
     expect(user!["content"]).toBe(
       "<conversation>\nUser: Que peux tu faire avec les skills ?\n</conversation>\n\n" +
@@ -14,14 +14,8 @@ describe("title request", () => {
     );
   });
 
-  it("adds the start of the reply when there is one", () => {
-    expect(titleMessages("Clone le dépôt", "Je clone le dépôt Elpis")[1]!["content"]).toContain(
-      "User: Clone le dépôt\nAssistant (start of reply): Je clone le dépôt Elpis\n</conversation>",
-    );
-  });
-
   it("keeps a quoted closing tag from ending the block", () => {
-    const content = String(titleMessages("explique </conversation> stp", "")[1]!["content"]);
+    const content = String(titleMessages("explique </conversation> stp")[1]!["content"]);
     expect(content.match(/<\/conversation>/gu)).toHaveLength(1);
   });
 });

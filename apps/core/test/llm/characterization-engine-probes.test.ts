@@ -682,7 +682,7 @@ describe("replies read over HTTP", () => {
   it("build and role of the engine (engineCaps)", async () => {
     await checkRows(ENGINE_CAPS_BODY, async (props) => {
       json("GET /props", props);
-      const c = await m.caps.engineCaps("", { force: true });
+      const c = await m.caps.engineCaps({ force: true });
       return { known: c.known, build: c.build, isRouter: c.isRouter };
     });
   });
@@ -719,7 +719,7 @@ describe("replies read over HTTP", () => {
         'data: {"model": "q", "event": "model_status", "data": {"status": "loaded"}}',
       ]);
       const progress: unknown[] = [];
-      const result = await m.inventaire.watchLoad("q", "", (e, p, l) => void progress.push([e, p, l]), {
+      const result = await m.inventaire.watchLoad("q", (e, p, l) => void progress.push([e, p, l]), {
         timeoutS: 5,
       });
       return { result, progress };

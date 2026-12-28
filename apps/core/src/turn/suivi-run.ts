@@ -113,6 +113,7 @@ export async function* evenementsDuRun(s: SuiviRun, options: OptionsSuivi): Asyn
     if (signal.aborted) return;
     if (items.length) {
       lostSince = null;
+      await reglages.dormir(0, signal);
       continue;
     }
     if (!replayDone) {

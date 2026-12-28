@@ -2,7 +2,7 @@
 /** apps/core/src/llm/tokens.ts — SEUL compteur de tokens : exact via la tokenisation du moteur de la cible (selon son profil), repli estimé (chars pondérés, ratio mesuré). */
 import { createHash } from "node:crypto";
 
-import { bestEffort, estDict, safeSlice } from "@elpis/common";
+import { bestEffort, estDict, setBounded } from "@elpis/common";
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -13,7 +13,6 @@ import type { EngineRef } from "./moteurs";
 import { surChangementDeModele } from "./registre-caches";
 import {
   callArguments,
-  callId,
   callName,
   callsOf,
   contentParts,
@@ -111,17 +110,39 @@ function imagePartCount(m: unknown): number {
   return contentParts(m)?.filter(isImagePart).length ?? 0;
 }
 
+/** What a message is counted from, with the model of an exact count: replaced when it changes, never written in place. */
+const countedFields = (m: Dict, modelId: string | null = null): unknown[] => [
+  modelId || "",
+  m["role"],
+  m["content"],
+  m["reasoning_content"],
+  m["tool_calls"],
+];
+
+/** Counts kept per message OBJECT (no recyclable address), with the fields each was read from. */
+type MessageMemo = WeakMap<object, readonly [fields: unknown[], count: number]>;
+const weightMemo: MessageMemo = new WeakMap();
+const tokenMemo: MessageMemo = new WeakMap();
+
+function keptCount(memo: MessageMemo, m: Dict, modelId: string | null = null): number | null {
+  const kept = memo.get(m);
+  return kept && countedFields(m, modelId).every((v, i) => v === kept[0][i]) ? kept[1] : null;
+}
+
+function messageChars(m: Dict): number {
+  let total = weightedLen(reflexionRenvoyee(m));
+  const text = textContent(m);
+  if (text !== null) total += weightedLen(text);
+  else for (const part of contentParts(m) ?? []) total += weightedLen(partText(part));
+  for (const tc of callsOf(m)) total += weightedLen(callName(tc)) + weightedLen(textArguments(tc));
+  weightMemo.set(m, [countedFields(m), total]);
+  return total;
+}
+
 /** Chars pondérés comptables (content texte, réflexion rendue, nom et arguments des tool_calls) : numérateur du ratio mesuré. */
 export function payloadChars(messages: readonly unknown[] | null | undefined): number {
   let total = 0;
-  for (const m of messages ?? []) {
-    if (!estDict(m)) continue;
-    total += weightedLen(reflexionRenvoyee(m));
-    const text = textContent(m);
-    if (text !== null) total += weightedLen(text);
-    else for (const part of contentParts(m) ?? []) total += weightedLen(partText(part));
-    for (const tc of callsOf(m)) total += weightedLen(callName(tc)) + weightedLen(textArguments(tc));
-  }
+  for (const m of messages ?? []) if (estDict(m)) total += keptCount(weightMemo, m) ?? messageChars(m);
   return total;
 }
 
@@ -202,7 +223,7 @@ export function imageForfaitTokens(messages: readonly unknown[] | null | undefin
 
 // ── Comptage exact (`/tokenize`, `/apply-template`) ─────────────────────────
 
-export const TOKENIZE_CACHE_MAX = 2048;
+export const TOKENIZE_CACHE_MAX = 32_768;
 /** LRU `(modèle du serveur, sha256[:24] du texte, add_special)` → nombre de tokens. */
 export const tokenizeCache = new Map<string, number>();
 const TOKENIZE_BACKOFF_S = 3.0;
@@ -259,7 +280,7 @@ async function tokenizeTarget(
     : { modelId: loaded.model, query: loaded.autoload ? "?" + loaded.autoload : "" };
 }
 
-/** Tokens EXACTS d'un texte (tokenizer du modèle du serveur de la cible), LRU 2048 ; `null` si indisponible. */
+/** EXACT tokens of a text (tokenizer of the model the target server runs), from the LRU when it holds it; `null` when unavailable. */
 export async function countTokensExact(
   text: string,
   modelId: string | null = null,
@@ -298,13 +319,7 @@ export async function countTokensExact(
   }
   const n = nombreDeJetons(r);
   if (n === null) return null;
-  tokenizeCache.delete(cle);
-  tokenizeCache.set(cle, n);
-  while (tokenizeCache.size > TOKENIZE_CACHE_MAX) {
-    const ancienne = tokenizeCache.keys().next().value;
-    if (ancienne === undefined) break;
-    tokenizeCache.delete(ancienne);
-  }
+  setBounded(tokenizeCache, cle, n, TOKENIZE_CACHE_MAX);
   return n;
 }
 
@@ -430,53 +445,10 @@ export async function countTokensForMessages(
 
 // ── Mémo de comptage par message ────────────────────────────────────────────
 
-/** Signature bon marché d'un message (rôle, blocs, taille, empreintes du texte et des tool_calls, modèle). */
-function signatureMemo(m: Dict, modelId: string | null): string {
-  const c = textContent(m);
-  const parts = contentParts(m);
-  let taille = 0;
-  let blocs = 0;
-  let empreinte: string[] = [];
-  if (c !== null) {
-    [taille, blocs, empreinte] = [c.length, 1, [safeSlice(c, 0, 24), safeSlice(c, -24)]];
-  } else if (parts !== null) {
-    for (const p of parts) taille += partText(p)?.length ?? 0;
-    blocs = parts.length;
-    const t0 = parts.map(partText).find((t) => t !== null) ?? "";
-    empreinte = [safeSlice(t0, 0, 24), safeSlice(t0, -24)];
-  }
-  const appels = callsOf(m).map((tc) => {
-    const args = textArguments(tc);
-    return [callId(tc) ?? "", callName(tc) ?? "", args.length, safeSlice(args, 0, 24), safeSlice(args, -24)];
-  });
-  return JSON.stringify([
-    roleOf(m),
-    blocs,
-    taille,
-    appels.length,
-    modelId || "",
-    appels,
-    empreinte,
-    reflexionRenvoyee(m).length,
-  ]);
-}
-
-/** Memo per message OBJECT (no recyclable address): signature, held content, tokens. */
-const memoMessages = new WeakMap<object, [string, unknown, number]>();
 const SHORT_TOKEN_MEMO_MAX = 512;
 const SHORT_TOKEN_CHARS = 512;
 /** Mémo par CONTENU des messages courts sans tool_calls (copies neuves d'un message élagué). */
 export const shortTokenMemo = new Map<string, number>();
-
-function memoLookup(m: Dict, modelId: string | null): number | null {
-  const ent = memoMessages.get(m);
-  if (ent === undefined) return null;
-  if (ent[0] !== signatureMemo(m, modelId) || ent[1] !== m["content"]) {
-    memoMessages.delete(m);
-    return null;
-  }
-  return ent[2];
-}
 
 function shortKey(m: Dict, modelId: string | null): string | null {
   const c = textContent(m);
@@ -495,17 +467,9 @@ function shortLookup(m: Dict, modelId: string | null): number | null {
 }
 
 function memoStore(m: Dict, modelId: string | null, tokens: number): void {
-  memoMessages.set(m, [signatureMemo(m, modelId), m["content"], tokens]);
+  tokenMemo.set(m, [countedFields(m, modelId), tokens]);
   const cle = shortKey(m, modelId);
-  if (cle !== null) {
-    shortTokenMemo.delete(cle);
-    shortTokenMemo.set(cle, tokens);
-    while (shortTokenMemo.size > SHORT_TOKEN_MEMO_MAX) {
-      const ancienne = shortTokenMemo.keys().next().value;
-      if (ancienne === undefined) break;
-      shortTokenMemo.delete(ancienne);
-    }
-  }
+  if (cle !== null) setBounded(shortTokenMemo, cle, tokens, SHORT_TOKEN_MEMO_MAX);
 }
 
 /** Texte brut d'UN message pour `/tokenize` : rôle, réflexion rendue, contenu texte, nom et arguments des tool_calls. */
@@ -528,7 +492,7 @@ export async function countMessagesTokensPerMsg(
   const textes: (string | null)[] = [];
   const memos: (number | null)[] = [];
   for (const m of messages) {
-    const enMemo = memoLookup(m, modelId) ?? shortLookup(m, modelId);
+    const enMemo = keptCount(tokenMemo, m, modelId) ?? shortLookup(m, modelId);
     memos.push(enMemo);
     textes.push(enMemo === null ? messageTextForTokenize(m) : null);
   }

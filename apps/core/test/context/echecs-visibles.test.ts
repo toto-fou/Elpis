@@ -11,7 +11,7 @@ import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { networkStatusLine } from "../../src/context/assemblage";
-import { resolveText } from "../../src/context/config-contexte";
+import { ContextConfig } from "../../src/context/config-contexte";
 import { chargerJson } from "../../src/context/elagage";
 import { installerProfilReseau } from "../../src/context/ports";
 import { bufferTokens } from "../../src/context/porte-compaction";
@@ -63,9 +63,11 @@ describe("legitimate values are not replaced by a fallback", () => {
 
 describe("system prompt files", () => {
   it("a missing file is quiet, an unreadable one is logged; both give an empty text", () => {
-    expect(resolveText({ file: join(dossier, "absent.md") })).toBe("");
+    const promptIn = (file: string): string =>
+      new ContextConfig({ system_prompt: { file } }).text("system_prompt", "");
+    expect(promptIn(join(dossier, "absent.md"))).toBe("");
     expect(warned("[context] system prompt file read")).toBe(false);
-    expect(resolveText({ file: dossier })).toBe("");
+    expect(promptIn(dossier)).toBe("");
     expect(warned("[context] system prompt file read")).toBe(true);
   });
 });

@@ -384,13 +384,11 @@ describe("capabilities of the built-in server", () => {
     s.json("GET /props", { total_slots: 4, model_path: "/modeles/qwen3-8b.Q4_K_M.gguf" });
     s.json("GET /slots", [{ id: 0 }]);
     expect(await m.capacites.detectLlamaCapabilities()).toEqual({
-      probed: true,
       slots_endpoint: true,
       total_slots: 4,
       loaded_model: "qwen3-8b.Q4_K_M",
       role: "single-model",
       max_instances: null,
-      probe_error: null,
     });
     expect(m.capacites.getLlamaCapabilities()["total_slots"]).toBe(4);
     expect(
@@ -398,7 +396,7 @@ describe("capabilities of the built-in server", () => {
     ).toEqual(["b", ".bashrc", "a.b", "..x", "...a", "sans"]);
   });
 
-  it("routeur : modèle chargé par /v1/models, /slots routé sans charger ; aucun chargé = slots en attente", async () => {
+  it("router: the loaded model comes from /v1/models, /slots is routed without loading; none loaded = /slots is not asked", async () => {
     s.json("GET /props", { role: "router", max_instances: 2 });
     s.json("GET /v1/models", {
       data: [
@@ -416,18 +414,23 @@ describe("capabilities of the built-in server", () => {
     expect(s.sur("/slots")[0]?.chemin).toBe("/slots?model=b%20c&autoload=false");
     s.json("GET /v1/models", { data: [] });
     expect(await m.capacites.detectLlamaCapabilities()).toMatchObject({
-      slots_pending: true,
+      role: "router",
+      loaded_model: null,
       slots_endpoint: false,
-      probe_error: null,
     });
+    expect(s.sur("/slots")).toHaveLength(1);
   });
 
-  it("unreachable server: the error is noted", async () => {
+  it("unreachable server: nothing is detected, the call does not fail", async () => {
     const mort = await moteurFrais(urlLlama(`http://127.0.0.1:${await portFerme()}`));
     try {
-      const caps = await mort.capacites.detectLlamaCapabilities(0.5);
-      expect(caps["probe_error"]).toBe("/props: All connection attempts failed");
-      expect(caps["slots_endpoint"]).toBe(false);
+      expect(await mort.capacites.detectLlamaCapabilities(0.5)).toEqual({
+        slots_endpoint: false,
+        total_slots: null,
+        loaded_model: null,
+        role: null,
+        max_instances: null,
+      });
     } finally {
       await mort.fermer();
       m.config.overrideConfig(urlLlama(s.url));

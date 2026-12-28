@@ -340,7 +340,7 @@ describe("enregistrements : formes pures", () => {
 
   it("identifiant de session reprenable : HMAC du secret d'instance (demi-paire remplacée)", () => {
     for (const c of V.sessions)
-      expect(m.flux.conversationId("u", c.chat, c.usage), JSON.stringify(c)).toBe(c.id);
+      if (c.usage === "chat") expect(m.flux.conversationId(c.chat), JSON.stringify(c)).toBe(c.id);
     expect(m.flux.headersWithConv({ a: "1" }, "")).toEqual({ a: "1" });
     expect(m.flux.headersWithConv(null, "abc")).toEqual({ "X-Conversation-Id": "abc" });
   });
@@ -582,18 +582,6 @@ describe("modèles d'un routeur llama.cpp", () => {
     } finally {
       await autre.arreter();
     }
-  });
-
-  it("charger / décharger : seulement avec l'API de modèles (routeur prouvé), corps {model}", async () => {
-    expect(await m.inventaire.loadModel("q")).toBe(false);
-    expect(s.sur("/models/load")).toHaveLength(0);
-    routeur();
-    m.caps.invalidate();
-    s.json("POST /models/load", { success: true });
-    s.texte("POST /models/unload", "non", 400);
-    expect(await m.inventaire.loadModel("q")).toBe(true);
-    expect(s.sur("/models/load")[0]?.json()).toEqual({ model: "q" });
-    expect(await m.inventaire.unloadModel("q")).toBe(false);
   });
 
   it("suivi réel d'un chargement sur /models/sse : progression, chargé, échec, flux indisponible", async () => {

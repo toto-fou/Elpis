@@ -228,7 +228,7 @@ describe("comptage : réflexion renvoyée au moteur", () => {
     const sans: Dict = { role: "assistant", content: "ok", tool_calls: [] };
     const avec: Dict = { ...sans, reasoning_content: "x".repeat(400) };
     expect(T.payloadChars([avec])).toBeGreaterThan(T.payloadChars([sans]) + 300);
-    expect(T.estTokensMessage(avec)).toBeGreaterThan(T.estTokensMessage(sans));
+    expect(T.estTokensMessageMeasured(avec)).toBeGreaterThan(T.estTokensMessageMeasured(sans));
     expect(T.messageTextForTokenize(avec)).toContain("x".repeat(400));
   });
 });

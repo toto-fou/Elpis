@@ -9,11 +9,9 @@ import type { Dict } from "@elpis/common";
 
 import { getChat } from "../../src/chat/stockage";
 import {
-  approxPromptTokens,
   countImageBlocks,
-  countMessagesTokensPerMsgEx,
+  countMessagesTokensPerMsg,
   countTokensForMessages,
-  estTokensMessage,
   estTokensMessageMeasured,
   imageForfaitTokens,
   measuredCharsPerToken,
@@ -140,16 +138,14 @@ async function counts(h: unknown[]): Promise<string> {
     await attempt(() => payloadChars(h)),
     await attempt(() => countImageBlocks(h)),
     await attempt(() => objects.map((m) => estTokensMessageMeasured(m))),
-    await attempt(() => objects.map((m) => estTokensMessage(m))),
     await attempt(() => measuredPromptTokens(h, { extraFixed: 3 })),
-    await attempt(() => approxPromptTokens(h)),
     await attempt(() => toolPromptTokens(h, null, { defsTokens: 5 })),
     await attempt(() => measuredRequestTokens(h, [{ type: "function" }])),
     await attempt(() => imageForfaitTokens(h)),
     await attempt(() => objects.map((m) => messageTextForTokenize(m))),
     await attempt(() => messagesTextOnly(objects)),
-    await attempt(() => countMessagesTokensPerMsgEx(objects)),
-    await attempt(() => countMessagesTokensPerMsgEx(objects)),
+    await attempt(() => countMessagesTokensPerMsg(objects)),
+    await attempt(() => countMessagesTokensPerMsg(objects)),
     await attempt(() => countTokensForMessages(h)),
   ];
   return out.join(" ¦ ");
@@ -211,499 +207,496 @@ const EXPECTED: Record<string, unknown> = {
   content: [
     [
       ["absent"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user"},{"role":"assistant"},{"role":"tool","tool_call_id":"c1"}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ 27 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user"},{"role":"assistant"},{"role":"tool","tool_call_id":"c1"}] ¦ [10,12,10] ¦ [10,12,10] ¦ 20',
     ],
     [
       ["null", "NaN"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":null},{"role":"assistant","content":null},{"role":"tool","tool_call_id":"c1","content":null}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ 27 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":null},{"role":"assistant","content":null},{"role":"tool","tool_call_id":"c1","content":null}] ¦ [10,12,10] ¦ [10,12,10] ¦ 20',
     ],
     [
       ['""', "[]"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":""},{"role":"assistant","content":""},{"role":"tool","tool_call_id":"c1","content":""}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ 27 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":""},{"role":"assistant","content":""},{"role":"tool","tool_call_id":"c1","content":""}] ¦ [10,12,10] ¦ [10,12,10] ¦ 20',
     ],
     [
       ['"c1 é"'],
-      '12 ¦ 0 ¦ [9,9,9] ¦ [9,9,9] ¦ 30 ¦ 27 ¦ 14 ¦ 33 ¦ 0 ¦ ["user\\nc1 é","assistant\\nc1 é","tool\\nc1 é"] ¦ [{"role":"user","content":"c1 é"},{"role":"assistant","content":"c1 é"},{"role":"tool","tool_call_id":"c1","content":"c1 é"}] ¦ [[12,15,12],0] ¦ [[12,15,12],0] ¦ 27',
+      '12 ¦ 0 ¦ [9,9,9] ¦ 30 ¦ 14 ¦ 33 ¦ 0 ¦ ["user\\nc1 é","assistant\\nc1 é","tool\\nc1 é"] ¦ [{"role":"user","content":"c1 é"},{"role":"assistant","content":"c1 é"},{"role":"tool","tool_call_id":"c1","content":"c1 é"}] ¦ [12,15,12] ¦ [12,15,12] ¦ 27',
     ],
     [
       ["0"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":0},{"role":"assistant","content":0},{"role":"tool","tool_call_id":"c1","content":0}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ 27 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":0},{"role":"assistant","content":0},{"role":"tool","tool_call_id":"c1","content":0}] ¦ [10,12,10] ¦ [10,12,10] ¦ 20',
     ],
     [
       ["1.0"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":1},{"role":"assistant","content":1},{"role":"tool","tool_call_id":"c1","content":1}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ 27 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":1},{"role":"assistant","content":1},{"role":"tool","tool_call_id":"c1","content":1}] ¦ [10,12,10] ¦ [10,12,10] ¦ 20',
     ],
     [
       ["2^64"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":18446744073709552000},{"role":"assistant","content":18446744073709552000},{"role":"tool","tool_call_id":"c1","content":18446744073709552000}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ 27 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":18446744073709552000},{"role":"assistant","content":18446744073709552000},{"role":"tool","tool_call_id":"c1","content":18446744073709552000}] ¦ [10,12,10] ¦ [10,12,10] ¦ 20',
     ],
     [
       ["true"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":true},{"role":"assistant","content":true},{"role":"tool","tool_call_id":"c1","content":true}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ 27 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":true},{"role":"assistant","content":true},{"role":"tool","tool_call_id":"c1","content":true}] ¦ [10,12,10] ¦ [10,12,10] ¦ 20',
     ],
     [
       ["false"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":false},{"role":"assistant","content":false},{"role":"tool","tool_call_id":"c1","content":false}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ 27 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":false},{"role":"assistant","content":false},{"role":"tool","tool_call_id":"c1","content":false}] ¦ [10,12,10] ¦ [10,12,10] ¦ 20',
     ],
     [
       ["{}"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":{}},{"role":"assistant","content":{}},{"role":"tool","tool_call_id":"c1","content":{}}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ 27 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":{}},{"role":"assistant","content":{}},{"role":"tool","tool_call_id":"c1","content":{}}] ¦ [10,12,10] ¦ [10,12,10] ¦ 20',
     ],
   ],
   toolCalls: [
     [
       ["absent"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a"}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a"}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["null", "NaN"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":null}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":null}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ['""'],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":""}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":""}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ['"c1 é"'],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":"c1 é"}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":"c1 é"}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["0"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":0}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":0}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["1.0"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":1}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":1}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["2^64"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":18446744073709552000}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":18446744073709552000}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["true"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":true}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":true}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["false"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":false}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":false}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["[]"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":[]}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":[]}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["{}"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":{}}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":{}}] ¦ [13] ¦ [13] ¦ 9',
     ],
   ],
   call: [
     [
       ["absent"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ["null", "NaN"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[null,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[null,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ['""'],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":["",{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":["",{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ['"c1 é"'],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":["c1 é",{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":["c1 é",{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ["0"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[0,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[0,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ["1.0"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[1,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[1,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ["2^64"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[18446744073709552000,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[18446744073709552000,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ["true"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[true,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[true,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ["false"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[false,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[false,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ["[]"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[[],{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[[],{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ["{}"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{},{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{},{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
   ],
   function: [
     [
       ["absent"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function"}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function"}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
     [
       ["null", "NaN"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":null}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":null}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
     [
       ['""'],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":""}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":""}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
     [
       ['"c1 é"'],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":"c1 é"}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":"c1 é"}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
     [
       ["0"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":0}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":0}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
     [
       ["1.0"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":1}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":1}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
     [
       ["2^64"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":18446744073709552000}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":18446744073709552000}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
     [
       ["true"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":true}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":true}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
     [
       ["false"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":false}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":false}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
     [
       ["[]"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":[]}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":[]}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
     [
       ["{}"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{}}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{}}]}] ¦ [12] ¦ [12] ¦ 8',
     ],
   ],
   name: [
     [
       ["absent"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"arguments":"{}"}}]}] ¦ [14] ¦ [14] ¦ 10',
     ],
     [
       ["null", "NaN"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":null,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":null,"arguments":"{}"}}]}] ¦ [14] ¦ [14] ¦ 10',
     ],
     [
       ['""'],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"","arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"","arguments":"{}"}}]}] ¦ [14] ¦ [14] ¦ 10',
     ],
     [
       ['"c1 é"'],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\nc1 é\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"c1 é","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ 12 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\nc1 é\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"c1 é","arguments":"{}"}}]}] ¦ [16] ¦ [16] ¦ 12',
     ],
     [
       ["0"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":0,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":0,"arguments":"{}"}}]}] ¦ [14] ¦ [14] ¦ 10',
     ],
     [
       ["1.0"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":1,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":1,"arguments":"{}"}}]}] ¦ [14] ¦ [14] ¦ 10',
     ],
     [
       ["2^64"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":18446744073709552000,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":18446744073709552000,"arguments":"{}"}}]}] ¦ [14] ¦ [14] ¦ 10',
     ],
     [
       ["true"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":true,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":true,"arguments":"{}"}}]}] ¦ [14] ¦ [14] ¦ 10',
     ],
     [
       ["false"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":false,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":false,"arguments":"{}"}}]}] ¦ [14] ¦ [14] ¦ 10',
     ],
     [
       ["[]"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":[],"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":[],"arguments":"{}"}}]}] ¦ [14] ¦ [14] ¦ 10',
     ],
     [
       ["{}"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":{},"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":{},"arguments":"{}"}}]}] ¦ [14] ¦ [14] ¦ 10',
     ],
   ],
   arguments: [
     [
       ["absent"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file"}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ 13 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file"}}]}] ¦ [17] ¦ [17] ¦ 13',
     ],
     [
       ["null", "NaN"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":null}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ 13 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":null}}]}] ¦ [17] ¦ [17] ¦ 13',
     ],
     [
       ['""'],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":""}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ 13 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":""}}]}] ¦ [17] ¦ [17] ¦ 13',
     ],
     [
       ['"c1 é"'],
-      '13 ¦ 0 ¦ [11] ¦ [11] ¦ 14 ¦ 11 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\nc1 é"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"c1 é"}}]}] ¦ [[20],0] ¦ [[20],0] ¦ 16',
+      '13 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\nc1 é"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"c1 é"}}]}] ¦ [20] ¦ [20] ¦ 16',
     ],
     [
       ["0"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":0}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ 13 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":0}}]}] ¦ [17] ¦ [17] ¦ 13',
     ],
     [
       ["1.0"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":1}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ 13 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":1}}]}] ¦ [17] ¦ [17] ¦ 13',
     ],
     [
       ["2^64"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":18446744073709552000}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ 13 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":18446744073709552000}}]}] ¦ [17] ¦ [17] ¦ 13',
     ],
     [
       ["true"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":true}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ 13 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":true}}]}] ¦ [17] ¦ [17] ¦ 13',
     ],
     [
       ["false"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":false}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ 13 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":false}}]}] ¦ [17] ¦ [17] ¦ 13',
     ],
     [
       ["[]"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":[]}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ 13 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":[]}}]}] ¦ [17] ¦ [17] ¦ 13',
     ],
     [
       ["{}"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":{}}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ 13 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":{}}}]}] ¦ [17] ¦ [17] ¦ 13',
     ],
   ],
   id: [
     [
       ["absent"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
     [
       ["null", "NaN"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":null,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":null,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
     [
       ['""'],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"","type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"","type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
     [
       ['"c1 é"'],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1 é","type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1 é","type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
     [
       ["0"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":0,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":0,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
     [
       ["1.0"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
     [
       ["2^64"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":18446744073709552000,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":18446744073709552000,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
     [
       ["true"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":true,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":true,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
     [
       ["false"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":false,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":false,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
     [
       ["[]"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":[],"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":[],"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
     [
       ["{}"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":{},"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ 14 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":{},"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [19] ¦ [19] ¦ 15',
     ],
   ],
   reasoning: [
     [
       ["absent"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a"}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a"}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["null", "NaN"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":null}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":null}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ['""'],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":""}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":""}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ['"c1 é"'],
-      '5 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 5 ¦ 15 ¦ 0 ¦ ["assistant\\nc1 é\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":"c1 é"}] ¦ [[13],0] ¦ [[13],0] ¦ 12',
+      '5 ¦ 0 ¦ [9] ¦ 12 ¦ 5 ¦ 15 ¦ 0 ¦ ["assistant\\nc1 é\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":"c1 é"}] ¦ [13] ¦ [13] ¦ 12',
     ],
     [
       ["0"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":0}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":0}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["1.0"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":1}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":1}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["2^64"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":18446744073709552000}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":18446744073709552000}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["true"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":true}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":true}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["false"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":false}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":false}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["[]"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":[]}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":[]}] ¦ [13] ¦ [13] ¦ 9',
     ],
     [
       ["{}"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":{}}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":{}}] ¦ [13] ¦ [13] ¦ 9',
     ],
   ],
   role: [
-    [
-      ["absent"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
-    ],
+    [["absent"], '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"content":"texte é"}] ¦ [11] ¦ [11] ¦ 7'],
     [
       ["null", "NaN"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":null,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":null,"content":"texte é"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ['""'],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":"","content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":"","content":"texte é"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ['"c1 é"'],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":"c1 é","content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":"c1 é","content":"texte é"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ["0"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":0,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":0,"content":"texte é"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ["1.0"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":1,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":1,"content":"texte é"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ["2^64"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":18446744073709552000,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":18446744073709552000,"content":"texte é"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ["true"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":true,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":true,"content":"texte é"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ["false"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":false,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":false,"content":"texte é"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ["[]"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":[],"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":[],"content":"texte é"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ["{}"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":{},"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ 13 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":{},"content":"texte é"}] ¦ [11] ¦ [11] ¦ 7',
     ],
   ],
   partText: [
     [
       ["absent", "null", "0", "1.0", "2^64", "NaN", "true", "false", "[]", "{}"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nb"] ¦ [{"role":"user","content":"b"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nb"] ¦ [{"role":"user","content":"b"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ['""'],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nb"] ¦ [{"role":"user","content":" b"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nb"] ¦ [{"role":"user","content":" b"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ['"c1 é"'],
-      '5 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 5 ¦ 15 ¦ 0 ¦ ["user\\nc1 é\\nb"] ¦ [{"role":"user","content":"c1 é b"}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '5 ¦ 0 ¦ [9] ¦ 12 ¦ 5 ¦ 15 ¦ 0 ¦ ["user\\nc1 é\\nb"] ¦ [{"role":"user","content":"c1 é b"}] ¦ [13] ¦ [13] ¦ 9',
     ],
   ],
   partType: [
     [
       ["absent", "null", '""', '"c1 é"', "0", "1.0", "2^64", "NaN", "true", "false", "[]", "{}"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nt"] ¦ [{"role":"user","content":"t"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nt"] ¦ [{"role":"user","content":"t"}] ¦ [11] ¦ [11] ¦ 7',
     ],
   ],
   part: [
     [
       ["absent", "null", '""', '"c1 é"', "0", "1.0", "2^64", "NaN", "true", "false", "[]", "{}"],
-      '0 ¦ 1 ¦ [1508] ¦ [1508] ¦ 1511 ¦ 1508 ¦ 5 ¦ 1514 ¦ 1500 ¦ ["user"] ¦ [{"role":"user","content":""}] ¦ [[1510],0] ¦ [[1510],0] ¦ 6',
+      '0 ¦ 1 ¦ [1508] ¦ 1511 ¦ 5 ¦ 1514 ¦ 1500 ¦ ["user"] ¦ [{"role":"user","content":""}] ¦ [1510] ¦ [1510] ¦ 6',
     ],
   ],
   entry: [
     [
       ["absent", "null", '""', '"c1 é"', "0", "1.0", "2^64", "NaN", "true", "false", "[]"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nq"] ¦ [{"role":"user","content":"q"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '1 ¦ 0 ¦ [8] ¦ 11 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nq"] ¦ [{"role":"user","content":"q"}] ¦ [11] ¦ [11] ¦ 7',
     ],
     [
       ["{}"],
-      '1 ¦ 0 ¦ [8,8] ¦ [8,8] ¦ 19 ¦ 16 ¦ 5 ¦ 22 ¦ 0 ¦ ["user\\nq",""] ¦ [{"role":"user","content":"q"},{}] ¦ [[11,8],0] ¦ [[11,8],0] ¦ 11',
+      '1 ¦ 0 ¦ [8,8] ¦ 19 ¦ 5 ¦ 22 ¦ 0 ¦ ["user\\nq",""] ¦ [{"role":"user","content":"q"},{}] ¦ [11,8] ¦ [11,8] ¦ 11',
     ],
   ],
   unread: [
     [
       ["absent"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}"}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}"}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
     [
       ["null", "NaN"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":null}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":null}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
     [
       ['""'],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":""}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":""}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
     [
       ['"c1 é"'],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":"c1 é"}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":"c1 é"}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
     [
       ["0"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":0}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":0}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
     [
       ["1.0"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":1}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":1}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
     [
       ["2^64"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":18446744073709552000}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":18446744073709552000}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
     [
       ["true"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":true}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":true}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
     [
       ["false"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":false}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":false}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
     [
       ["[]"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":[]}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":[]}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
     [
       ["{}"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":{}}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ 18 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":{}}}]}] ¦ [25] ¦ [25] ¦ 21',
     ],
   ],
   writer:
-    '124 ¦ 2 ¦ [11,3009,22,9,11,11,9,15] ¦ [11,3009,20,9,11,11,9,15] ¦ 3100 ¦ 3095 ¦ 47 ¦ 3103 ¦ 3000 ¦ ["system\\nS é 中文","user\\nlook é","assistant\\nthink 中\\nread_file\\nwrite_file\\n{\\"path\\": \\"b.txt\\"}\\n{}","tool\\nr0 😀","tool\\n{\\"ok\\": true}","tool\\nunknown tool","assistant\\nseen","user\\nunavailable tokenizer here"] ¦ [{"role":"system","content":"S é 中文"},{"role":"user","content":"look é"},{"role":"assistant","content":null,"reasoning_content":"think 中","tool_calls":[{"id":7,"type":"function","function":{"name":"read_file","arguments":{"path":"a.txt","n":1}}},{"id":"call_1","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"b.txt\\"}"}},{"id":"call_2","type":"function","function":{"name":"","arguments":"{}"}}]},{"role":"tool","tool_call_id":7,"content":"r0 😀"},{"role":"tool","tool_call_id":"call_1","content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":"call_2","content":"unknown tool"},{"role":"assistant","content":"seen"},{"role":"user","content":"unavailable tokenizer here"}] ¦ [[14,3013,37,12,16,16,15,15],1] ¦ [[14,3013,37,12,16,16,15,15],1] ¦ null',
+    '124 ¦ 2 ¦ [11,3009,22,9,11,11,9,15] ¦ 3100 ¦ 47 ¦ 3103 ¦ 3000 ¦ ["system\\nS é 中文","user\\nlook é","assistant\\nthink 中\\nread_file\\nwrite_file\\n{\\"path\\": \\"b.txt\\"}\\n{}","tool\\nr0 😀","tool\\n{\\"ok\\": true}","tool\\nunknown tool","assistant\\nseen","user\\nunavailable tokenizer here"] ¦ [{"role":"system","content":"S é 中文"},{"role":"user","content":"look é"},{"role":"assistant","content":null,"reasoning_content":"think 中","tool_calls":[{"id":7,"type":"function","function":{"name":"read_file","arguments":{"path":"a.txt","n":1}}},{"id":"call_1","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"b.txt\\"}"}},{"id":"call_2","type":"function","function":{"name":"","arguments":"{}"}}]},{"role":"tool","tool_call_id":7,"content":"r0 😀"},{"role":"tool","tool_call_id":"call_1","content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":"call_2","content":"unknown tool"},{"role":"assistant","content":"seen"},{"role":"user","content":"unavailable tokenizer here"}] ¦ [14,3013,37,12,16,16,15,15] ¦ [14,3013,37,12,16,16,15,15] ¦ null',
   measured: [
     4,
-    '124 ¦ 2 ¦ [10,3009,19,9,11,11,9,14] ¦ [11,3009,20,9,11,11,9,15] ¦ 3095 ¦ 3095 ¦ 45 ¦ 3097 ¦ 3000 ¦ ["system\\nS é 中文","user\\nlook é","assistant\\nthink 中\\nread_file\\nwrite_file\\n{\\"path\\": \\"b.txt\\"}\\n{}","tool\\nr0 😀","tool\\n{\\"ok\\": true}","tool\\nunknown tool","assistant\\nseen","user\\nunavailable tokenizer here"] ¦ [{"role":"system","content":"S é 中文"},{"role":"user","content":"look é"},{"role":"assistant","content":null,"reasoning_content":"think 中","tool_calls":[{"id":7,"type":"function","function":{"name":"read_file","arguments":{"path":"a.txt","n":1}}},{"id":"call_1","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"b.txt\\"}"}},{"id":"call_2","type":"function","function":{"name":"","arguments":"{}"}}]},{"role":"tool","tool_call_id":7,"content":"r0 😀"},{"role":"tool","tool_call_id":"call_1","content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":"call_2","content":"unknown tool"},{"role":"assistant","content":"seen"},{"role":"user","content":"unavailable tokenizer here"}] ¦ [[14,3013,37,12,16,16,15,14],1] ¦ [[14,3013,37,12,16,16,15,14],1] ¦ null',
+    '124 ¦ 2 ¦ [10,3009,19,9,11,11,9,14] ¦ 3095 ¦ 45 ¦ 3097 ¦ 3000 ¦ ["system\\nS é 中文","user\\nlook é","assistant\\nthink 中\\nread_file\\nwrite_file\\n{\\"path\\": \\"b.txt\\"}\\n{}","tool\\nr0 😀","tool\\n{\\"ok\\": true}","tool\\nunknown tool","assistant\\nseen","user\\nunavailable tokenizer here"] ¦ [{"role":"system","content":"S é 中文"},{"role":"user","content":"look é"},{"role":"assistant","content":null,"reasoning_content":"think 中","tool_calls":[{"id":7,"type":"function","function":{"name":"read_file","arguments":{"path":"a.txt","n":1}}},{"id":"call_1","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"b.txt\\"}"}},{"id":"call_2","type":"function","function":{"name":"","arguments":"{}"}}]},{"role":"tool","tool_call_id":7,"content":"r0 😀"},{"role":"tool","tool_call_id":"call_1","content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":"call_2","content":"unknown tool"},{"role":"assistant","content":"seen"},{"role":"user","content":"unavailable tokenizer here"}] ¦ [14,3013,37,12,16,16,15,14] ¦ [14,3013,37,12,16,16,15,14] ¦ null',
   ],
 };

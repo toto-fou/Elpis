@@ -208,7 +208,7 @@ describe("caches sur le faux llama-server", () => {
     const eng = new m.moteurs.EngineRef({ key: "conn:2", baseRoot: s.url });
     expect(await m.moteurs.useEngine(eng, () => m.parametres.getThinkingSupport("q"))).toBe(false);
     expect(m.parametres.thinkingCache.get("conn:2|q")).toBe(false);
-    m.parametres.invalidateParamsCache("q");
+    m.parametres.invalidateParamsCache();
     expect(m.parametres.thinkingCache.size).toBe(0);
   });
 
@@ -235,7 +235,7 @@ describe("caches sur le faux llama-server", () => {
     expect(p2["chat_template_kwargs"]).toEqual({ enable_thinking: true });
   });
 
-  it("continue_final_message : inconnu, noté, expiré ; invalidation par modèle, globale et au changement de modèle", async () => {
+  it("continue_final_message: unknown, noted, expired; dropped by a global invalidation and at a model change", async () => {
     expect(m.parametres.continueFinalSupport("q")).toBeNull();
     m.parametres.noteContinueFinalSupport("q", true);
     plusTard(299);
@@ -248,11 +248,9 @@ describe("caches sur le faux llama-server", () => {
     m.parametres.propsCache.set("q", { temperature: 1 });
     m.parametres.propsCache.set("conn:3|q", { temperature: 1 });
     m.parametres.propsCache.set("", { temperature: 1 });
-    m.parametres.propsCache.set("autre", { temperature: 1 });
-    m.parametres.invalidateParamsCache("q");
-    expect([...m.parametres.propsCache.keys()]).toEqual(["autre"]);
+    expect(m.modeles.invalidateAllModelCaches()["llm_params_entries_cleared"]).toBe(3);
+    expect(m.parametres.propsCache.size).toBe(0);
     expect(m.parametres.continueFinalSupport("q")).toBeNull();
-    expect(m.modeles.invalidateAllModelCaches()["llm_params_entries_cleared"]).toBe(1);
     m.parametres.propsCache.set("x", {});
     const registre = await import("../../src/llm/registre-caches");
     registre.viderAuChangement();
@@ -313,15 +311,16 @@ describe("caches sur le faux llama-server", () => {
       default_generation_settings: { params: { temperature: 0.4, top_k: 40 } },
       chat_template: "x",
     });
-    const vue = await m.parametres.describeEffectiveParams("q", "tools", { top_k: 5, seed: 3 });
+    const vue = await m.parametres.describeEffectiveParams("q", "tools");
     expect(vue).toMatchObject({
       props_unavailable: false,
       supports_thinking: false,
       supports_reasoning_effort: false,
       supports_continue_final_message: null,
-      effective: { ...V.constantes.TASK_PROFILES["tools"], top_k: 5, seed: 3 },
+      effective: { ...V.constantes.TASK_PROFILES["tools"], temperature: 0.4, top_k: 40 },
     });
-    expect((vue["param_sources"] as Dict)["top_k"]).toBe("user_override");
+    expect((vue["param_sources"] as Dict)["top_k"]).toBe("props");
+    expect((vue["sources"] as Dict)["user_override"]).toEqual({});
     expect(s.sur("/props").every((r) => r.chemin === "/props" || r.chemin.endsWith("&autoload=false"))).toBe(
       true,
     );

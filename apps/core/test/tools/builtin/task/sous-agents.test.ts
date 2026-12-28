@@ -747,7 +747,6 @@ describe("parallélisme des sous-agents d'un même tour (borne de l'administrate
       chatId: "c1",
       onCancelSnapshot: async () => undefined,
       iteration: 0,
-      emitProgressLog: false,
       bornes: new Map([["task", limite]]),
     });
     return { duree: performance.now() - t0, metas: prepared.map((_, i) => bilan(res.get(i)!)) };

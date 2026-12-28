@@ -495,7 +495,7 @@ describe("partiels et reprise d'un flux coupé", () => {
       ]),
     );
     const montre: string[] = [];
-    const conv = (await import("../../src/llm/providers/llama-flux")).conversationId("alice", "c1");
+    const conv = (await import("../../src/llm/providers/llama-flux")).conversationId("c1");
     etat.lookup.set(conv, { total_bytes: 7, is_done: true });
     etat.reprise = new FauxFlux([
       data({ choices: [{ delta: { content: "Bonjour" } }] }),
@@ -517,7 +517,7 @@ describe("partiels et reprise d'un flux coupé", () => {
 
   it("reprise coupée à son tour : le partiel couvre ce que l'écran a reçu", async () => {
     etat.caps = { resumableStream: true, payloadBudgetAvecOutils: false };
-    const conv = (await import("../../src/llm/providers/llama-flux")).conversationId("alice", "c1");
+    const conv = (await import("../../src/llm/providers/llama-flux")).conversationId("c1");
     etat.lookup = new Map([[conv, { total_bytes: 7, is_done: false }]]);
     etat.reprise = new FauxFlux(
       [

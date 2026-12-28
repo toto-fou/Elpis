@@ -7,7 +7,7 @@ import type { Dict } from "@elpis/common";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { StoredChat } from "../../src/chat/stockage";
-import { PRUNE_CLEARED_MARKER, userSuffixSig } from "../../src/context/elagage";
+import { userSuffixSig } from "../../src/context/elagage";
 import { LlmTarget } from "../../src/llm/cible";
 import { handoverRebaselineOk } from "../../src/turn/admission";
 import { drainCoalesced, FileEvenements } from "../../src/turn/evenements";
@@ -128,7 +128,7 @@ describe("expansion vers le modèle", () => {
     });
     // Décidé (H-03) : la sortie élaguée devient un condensé d'une ligne (outil, statut, taille).
     const attendu = structuredClone(S["expansions"]) as Dict[][];
-    expect(attendu[1]![3]!["content"]).toBe(PRUNE_CLEARED_MARKER);
+    expect(attendu[1]![3]!["content"]).toBe("[Old tool output cleared — use session_search to retrieve it]");
     attendu[1]![3]!["content"] =
       "[Old tool output cleared: lire ok, 11 chars — use session_search to retrieve it]";
     expect(obtenu).toStrictEqual(attendu);

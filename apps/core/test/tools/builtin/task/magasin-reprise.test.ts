@@ -12,7 +12,6 @@ import {
   get,
   peekTs,
   prune,
-  put,
   putAsync,
   storeDir,
 } from "../../../../src/tools/builtin/task/magasin-reprise";
@@ -50,10 +49,10 @@ describe("store de reprise des sous-agents", () => {
     expect(storeDir()).toBe("/tmp/elpis_task_resume");
   });
 
-  it("put puis get : JSON 0600 dans un dossier 0700, mtime calée sur ts (peekTs), relu tel quel", () => {
+  it("written then read: a 0600 JSON in a 0700 folder, its mtime set on ts (peekTs), read back as is", async () => {
     const ts = Date.now() / 1000 - 10;
     const rec = { ts, history: [{ role: "user", content: "é" }], n: 1 };
-    expect(put("alice", "t1-a", rec)).toBe(true);
+    expect(await putAsync("alice", "t1-a", rec)).toBe(true);
     const p = cheminEnregistrement("alice", "t1-a");
     expect(statSync(p).mode & 0o777).toBe(0o600);
     expect(statSync(dossier).mode & 0o777).toBe(0o700);
@@ -64,14 +63,6 @@ describe("store de reprise des sous-agents", () => {
     expect(peekTs("bob", "t1-a")).toBeNull();
   });
 
-  it("au-delà du plafond rien n'est écrit ; un record non sérialisable non plus", () => {
-    expect(put("alice", "gros", { ts: 1, blob: "x".repeat(MAX_BYTES) })).toBe(false);
-    const rond: Record<string, unknown> = { ts: 1 };
-    rond["moi"] = rond;
-    expect(put("alice", "rond", rond)).toBe(false);
-    expect(readdirSync(dossier)).toEqual([]);
-  });
-
   it("the asynchronous write refuses a record whose JSON text exceeds the cap, and one it cannot write", async () => {
     expect(await putAsync("alice", "gros-async", { ts: 1, blob: "x".repeat(MAX_BYTES) })).toBe(false);
     const rond: Record<string, unknown> = { ts: 1 };
@@ -80,8 +71,8 @@ describe("store de reprise des sous-agents", () => {
     expect(readdirSync(dossier)).toEqual([]);
   });
 
-  it("get retire un record périmé ou illisible, garde un non-objet", () => {
-    put("alice", "vieux", { ts: Date.now() / 1000 - 100 });
+  it("get removes an expired or unreadable record, keeps one that is not an object", async () => {
+    await putAsync("alice", "vieux", { ts: Date.now() / 1000 - 100 });
     expect(get("alice", "vieux", 50)).toBeNull();
     expect(peekTs("alice", "vieux")).toBeNull();
     writeFileSync(cheminEnregistrement("alice", "casse"), "{pas du json");
@@ -98,11 +89,11 @@ describe("store de reprise des sous-agents", () => {
     expect(peekTs("alice", "liste")).not.toBeNull();
   });
 
-  it("prune : TTL sur la mtime, puis cap en retirant les plus anciens ; dossier absent sans erreur", () => {
+  it("prune: TTL on the mtime, then a cap that removes the oldest; a missing folder is no error", async () => {
     const maintenant = 1_000_000;
     const ages: Record<string, number> = { a: 10, b: 500, c: 30, d: 20, e: 40 };
     for (const [c, age] of Object.entries(ages)) {
-      put("u", c, { ts: maintenant - age });
+      await putAsync("u", c, { ts: maintenant - age });
       utimesSync(cheminEnregistrement("u", c), maintenant - age, maintenant - age);
     }
     writeFileSync(path.join(dossier, "autre.tmp"), "x");

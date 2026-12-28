@@ -12,7 +12,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { addChatPrunedKeys, getChat, upsertChat } from "../../src/chat/stockage";
+import { finalizeTurnMeta, getChat, upsertChat } from "../../src/chat/stockage";
 import { pruneKey } from "../../src/context/elagage";
 import { creerFamilleChatCompression, reglerCompressionPourTests } from "../../src/chat/routes-compression";
 import { invalidateCache } from "../../src/llm/acces-moteurs";
@@ -87,7 +87,7 @@ describe.each(MOTEURS)("compression manuelle (%s)", (moteur) => {
       await upsertChat(t.base, c.uid, c.id, "T", etat ? [etat, ...c.messages] : c.messages, 100.0);
       if (c.elagage) {
         const hist = c.messages.at(-2)!["tool_history"] as Dict[];
-        await addChatPrunedKeys(t.base, c.uid, c.id, [pruneKey(hist[1]!)]);
+        await finalizeTurnMeta(t.base, c.uid, c.id, { prunedKeys: [pruneKey(hist[1]!)] });
       }
       if (c.verrou) verrousChat.acquire(c.verrou, c.uid, c.id);
     }

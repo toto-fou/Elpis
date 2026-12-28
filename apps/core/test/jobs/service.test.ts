@@ -559,7 +559,6 @@ describe("réveil d'une conversation", () => {
     const chat = await getChat(b.t.base, 1, "c1");
     const messages = [...(chat?.["messages"] as Dict[]), { role: "user", content: "Et alors ?" }];
     const tour = await ouvrirTour({ base: b.t.base }, 1, { chat_id: "c1", messages });
-    expect(tour.plan.depth).toBe(0);
     expect(tour.plan.jobSuffix).toContain(`<job_event id="${id2}"`);
     expect(tour.plan.jobSuffix).toContain('chain_depth="2"');
     for await (const e of runTurn(
@@ -610,14 +609,14 @@ describe("réveil d'une conversation", () => {
     expect(reveils(b, "skipped").map((d) => d["reason"])).toEqual(["wake_disabled"]);
     expect(await notificationsEnBase(b)).toEqual([]);
     expect(await enAttente(b.t.base, 1, "c1")).toHaveLength(1);
-    expect(await b.service.reveilCoupeDuChat(1, "c1")).toBe(true);
+    expect(await b.service.reveilPoseSurLeChat(1, "c1")).toBe(true);
     await b.service.poserReveil(1, "c1", false);
     await b.horloge.avancer(1, b.service);
     expect(b.tours).toHaveLength(1);
 
     await creerChat(b, 1, "c2");
     await compteJobsWake(b, 1, false);
-    expect(await b.service.reveilCoupeDuChat(1, "c2")).toBe(true);
+    expect(await b.service.reveilPoseSurLeChat(1, "c2")).toBeNull();
     const id2 = await lancerJob(b, 1, "c2");
     await b.service.recevoir(1, [ev(id2)], 0);
     await b.horloge.avancer(5, b.service);

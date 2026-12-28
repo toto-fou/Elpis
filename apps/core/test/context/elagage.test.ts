@@ -352,12 +352,11 @@ describe("budget dur, sélection des marques, pipeline par itération", () => {
   it.each(V.async.fits.map((f, i) => [i, f] as const))("pipeline n° %i", async (_i, f) => {
     const b = V.async.budgets[f.messages_de]!;
     const stats: Dict = {};
-    const vu = await fitContext(b.messages, {
+    const vu = await fitContext(pruneOldVisionFrames(b.messages, 1), {
       ctxSize: b.ctx,
       modelId: null,
       thinkingMode: f.thinking,
       toolsFixedTokens: b.fixe,
-      visionKeep: 1,
       realCtxTokens: f.reel,
       realCtxMsgCount: f.nb,
       statsOut: stats,

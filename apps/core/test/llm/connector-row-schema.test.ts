@@ -2,7 +2,7 @@
 /** apps/core/test/llm/connector-row-schema.test.ts — the readers of `llm_connectors` rows: the forms of each column and what an unreadable one gives, the key link that fails closed, a proof over arbitrary rows. */
 import { describe, expect, it } from "vitest";
 
-import { readConnectorLink, readConnectorRow, readLimits } from "../../src/llm/connector-row-schema";
+import { readConnectorLink, readConnectorRow } from "../../src/llm/connector-row-schema";
 
 /** A row as the writers leave it, with the joined vault columns and the old queue limit columns the views do not read. */
 const ROW: Record<string, unknown> = {
@@ -95,9 +95,18 @@ describe("rows of llm_connectors", () => {
     const instant = [1.5, 0, null, "1.5", Number.NaN, Number.POSITIVE_INFINITY];
     expect(instant.map((v) => read("created_at", v))).toEqual([1.5, 0, null, null, null, null]);
     const limit = [5, "5", 5n, 0, null, undefined, -1, 2.5, "abc", " 5"];
-    expect(limit.map((v) => readLimits(v === undefined ? {} : { context_window: v }).context_window)).toEqual(
-      [5, 5, 5, null, null, null, null, null, null, null],
-    );
+    expect(limit.map((v) => read("context_window", v))).toEqual([
+      5,
+      5,
+      5,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("a row without a public column throws, a row without the limit columns (before migration 0019) has no window, an id that does not read leaves the row out", () => {

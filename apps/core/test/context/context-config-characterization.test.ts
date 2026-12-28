@@ -200,11 +200,7 @@ function summary(cfg: ContextConfig): unknown {
       attempt(() => cfg.toolTimeoutS(n)),
     ]),
     disabled: attempt(() => cfg.disabledTools()),
-    gating: [
-      attempt(() => cfg.gatingEnabled()),
-      attempt(() => cfg.categoryGatedOut("git", "use git now")),
-      attempt(() => cfg.categoryGatedOut("git", "nothing")),
-    ],
+    gating: [attempt(() => cfg.gatingEnabled())],
     error: errorLabel(cfg),
     validate: traced(() => cfg.validate()),
   };
@@ -345,11 +341,7 @@ describe("tools", () => {
 describe("tool gating", () => {
   const gating = (_raw: unknown, file: string): unknown => {
     const cfg = chargerContextConfig(file);
-    return [
-      attempt(() => cfg.gatingEnabled()),
-      attempt(() => cfg.categoryGatedOut("git", "use git now")),
-      attempt(() => cfg.categoryGatedOut("git", "nothing")),
-    ];
+    return [attempt(() => cfg.gatingEnabled())];
   };
   it("enabled", () =>
     pin(
@@ -786,15 +778,15 @@ const EXPECTED: Record<string, unknown> = {
     ],
   ],
   "gating.enabled": [
-    [["absent", "null", '""', '"  "', "0", "false", '"false"'], "[[false,false,false],[]]"],
+    [["absent", "null", '""', '"  "', "0", "false", '"false"'], "[[false],[]]"],
     [
       ['"x"', '"5"', '" 12 "', '"2.9"', '"\\uFEFF5"', "2.9", "-4", "NaN", "1e400", "2^64", "[]", "{}"],
-      '[[false,false,false],["WARNING [context_config]"]]',
+      '[[false],["WARNING [context_config]"]]',
     ],
-    [["1", "true", '"oui"'], '[[true,false,true],["WARNING [context_config]"]]'],
+    [["1", "true", '"oui"'], '[[true],["WARNING [context_config]"]]'],
   ],
   "gating.gated": [
-    [["absent", "null", '""', '"  "', "{}"], "[[true,false,false],[]]"],
+    [["absent", "null", '""', '"  "', "{}"], "[[true],[]]"],
     [
       [
         '"x"',
@@ -815,18 +807,18 @@ const EXPECTED: Record<string, unknown> = {
         '"oui"',
         "[]",
       ],
-      '[[true,true,true],["WARNING [context_config]"]]',
+      '[[true],["WARNING [context_config]"]]',
     ],
   ],
   "gating.rule": [
-    [["absent", "null", '""', '"  "'], "[[true,false,false],[]]"],
+    [["absent", "null", '""', '"  "'], "[[true],[]]"],
     [
       ['"x"', '"5"', '" 12 "', '"2.9"', '"\\uFEFF5"', '"false"', '"oui"'],
-      '[[true,false,false],["WARNING [context_config]"]]',
+      '[[true],["WARNING [context_config]"]]',
     ],
     [
       ["2.9", "0", "1", "-4", "NaN", "1e400", "2^64", "true", "false", "[]", "{}"],
-      '[[true,true,true],["WARNING [context_config]","WARNING [context_config]"]]',
+      '[[true],["WARNING [context_config]","WARNING [context_config]"]]',
     ],
   ],
   "errors.entry": [
@@ -921,9 +913,9 @@ const EXPECTED: Record<string, unknown> = {
         "[]",
         "{}",
       ],
-      '{"tpc":0.30303030303030304,"est":30,"budget":[0.18,3072,0.75,16,2400,0.06,25000,50000,0.7,5898,26770],"texts":[["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"]],"tools":[[true,"DOC",0],[true,"DOC",0],[true,"DOC",0]],"disabled":[],"gating":[false,false,false],"error":null,"validate":[null,[]]}',
+      '{"tpc":0.30303030303030304,"est":30,"budget":[0.18,3072,0.75,16,2400,0.06,25000,50000,0.7,5898,26770],"texts":[["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"],["DEF","FB"]],"tools":[[true,"DOC",0],[true,"DOC",0],[true,"DOC",0]],"disabled":[],"gating":[false],"error":null,"validate":[null,[]]}',
     ],
   ],
   shipped:
-    '{"tpc":0.30303030303030304,"est":30,"budget":[0.18,3072,0.75,16,2400,0.06,25000,50000,0.7,5898,26770],"texts":[["5341:# Identity\\n\\nYou are Elpis, the AI assist","5341:# Identity\\n\\nYou are Elpis, the AI assist"],["4617:# Conversation compressor\\n\\nYou compress ","4617:# Conversation compressor\\n\\nYou compress "],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"]],"tools":[[true,"DOC",0],[true,"DOC",0],[true,"DOC",0]],"disabled":[],"gating":[true,false,false],"error":null,"validate":[null,[]]}',
+    '{"tpc":0.30303030303030304,"est":30,"budget":[0.18,3072,0.75,16,2400,0.06,25000,50000,0.7,5898,26770],"texts":[["5341:# Identity\\n\\nYou are Elpis, the AI assist","5341:# Identity\\n\\nYou are Elpis, the AI assist"],["4617:# Conversation compressor\\n\\nYou compress ","4617:# Conversation compressor\\n\\nYou compress "],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"]],"tools":[[true,"DOC",0],[true,"DOC",0],[true,"DOC",0]],"disabled":[],"gating":[true],"error":null,"validate":[null,[]]}',
 };

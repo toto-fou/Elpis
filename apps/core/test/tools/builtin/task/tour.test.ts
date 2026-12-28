@@ -101,7 +101,6 @@ it("borne propre 3 avec LLAMA_TOOL_PARALLELISM=2 : les trois sous-agents tournen
     chatId: "c1",
     onCancelSnapshot: async () => undefined,
     iteration: 0,
-    emitProgressLog: false,
     bornes: new Map([["task", 3]]),
   });
   expect(pic).toBe(3);

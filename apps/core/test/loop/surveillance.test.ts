@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/surveillance.test.ts — traceur contexte/perf : enregistrements rejoués, écriture NDJSON du jour, rapport hors ligne. */
+/** apps/core/test/loop/surveillance.test.ts — context/performance tracer: recorded calls replayed, NDJSON of the day. */
 import "../moteur-environnement";
 
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -11,7 +11,7 @@ import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { readReportedTimings, readReportedUsage } from "../../src/llm/usage";
-import { recordLlmCall, report, watchLlmCall, watchToolCall } from "../../src/loop/watch";
+import { recordLlmCall, watchLlmCall, watchToolCall } from "../../src/loop/watch";
 
 interface Appel {
   chat_id: string | null;
@@ -28,7 +28,7 @@ interface Appel {
 
 const V = JSON.parse(
   readFileSync(new URL("../vecteurs/boucle-surveillance.json", import.meta.url), "utf-8"),
-) as { appels: Appel[]; enregistrements: Dict[]; lignes: Dict[]; rapport: string };
+) as { appels: Appel[]; enregistrements: Dict[] };
 
 afterEach(() => {
   for (const v of ["LLAMA_WATCH", "LLAMA_WATCH_DIR", "LLAMA_WATCH_FULL"]) delete process.env[v];
@@ -52,15 +52,6 @@ describe("traceur contexte/perf", () => {
       process.env["LLAMA_WATCH_FULL"] = a.full ? "1" : "";
       expect(recordLlmCall(versAppel(a)), `appel ${i}`).toStrictEqual(V.enregistrements[i]);
     });
-  });
-
-  it("rapport hors ligne", () => {
-    const d = mkdtempSync(path.join(tmpdir(), "elpis-watch-"));
-    onTestFinished(() => rmSync(d, { recursive: true, force: true }));
-    const f = path.join(d, "watch.ndjson");
-    writeFileSync(f, V.lignes.map((l) => JSON.stringify(l)).join("\n") + "\n");
-    expect(report([f, path.join(d, "absent.ndjson")])).toBe(V.rapport);
-    expect(report([])).toBe("no record (empty files or LLAMA_WATCH inactive)");
   });
 
   it("without LLAMA_WATCH_DIR the traces go to the data folder, whatever the current folder", () => {

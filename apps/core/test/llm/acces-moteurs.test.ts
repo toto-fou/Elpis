@@ -137,8 +137,10 @@ describe("enregistrements", () => {
       ).toEqual(c.acces);
   });
 
-  it("_json_keys", () => {
-    for (const c of V.json_keys) expect(jsonKeys(new Set(c.keys), c.ordre)).toEqual(c.valeur);
+  it("the keys of an access come sorted, whatever their order in the policy", () => {
+    const recorded = V.json_keys.filter((c) => !c.ordre?.length);
+    expect(recorded.length).toBeGreaterThan(0);
+    for (const c of recorded) expect(jsonKeys(new Set(c.keys))).toEqual(c.valeur);
   });
 
   it("filter_shared_connectors sur un contexte de compte", () => {
@@ -313,13 +315,12 @@ describe.each(MOTEURS)("politiques en base (%s)", (moteur) => {
     expect(await canUseEngine(base, "abc", pk)).toBe(false);
   });
 
-  it("l'administrateur contourne les listes ; le rôle passé par l'appelant prime", async () => {
+  it("an administrator bypasses the lists; the role is the one of the account", async () => {
     await setPolicy(base, "user", id("admin"), { engine_keys: [], can_manage_models: false });
     expect(await effectiveEngineKeys(base, id("admin"))).toBeNull();
     expect(await canUseEngine(base, id("admin"), "builtin")).toBe(true);
     expect(await canManageModels(base, id("admin"))).toBe(true);
     await setPolicy(base, "user", id("alice"), { engine_keys: null, can_manage_models: false });
-    expect(await canManageModels(base, id("alice"), { isAdmin: true })).toBe(true);
     expect(await canManageModels(base, id("alice"))).toBe(false);
   });
 
@@ -403,7 +404,7 @@ describe.each(MOTEURS)("politiques en base (%s)", (moteur) => {
     expect(await effectiveEngineKeys(base, bob)).toEqual(new Set(["builtin"]));
   });
 
-  it("lecture en échec : fermé hors administrateur déclaré (aucun serveur, pas de gestion, contrôle d'accès en erreur)", async () => {
+  it("a failed read closes the access of every account, administrators included: no server, no management, an access check in error", async () => {
     await setPolicy(base, "user", id("alice"), { engine_keys: ["builtin"], can_manage_models: true });
     invalidateCache(base);
     await base.exec("DROP TABLE user_groups");
@@ -414,8 +415,7 @@ describe.each(MOTEURS)("politiques en base (%s)", (moteur) => {
       "engine access check failed: policies unreadable",
     );
     expect(await effectiveEngineKeys(base, id("admin"))).toEqual(new Set());
-    expect(await effectiveEngineKeys(base, id("admin"), { isAdmin: true })).toBeNull();
-    expect(await canUseEngine(base, id("admin"), "builtin", { isAdmin: true })).toBe(true);
+    await expect(canUseEngine(base, id("admin"), "builtin")).rejects.toThrow(PolitiquesIllisibles);
   });
 
   it("connecteur illisible : contrôle d'accès en erreur (jamais « partagé » par défaut)", async () => {

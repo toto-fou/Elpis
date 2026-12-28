@@ -34,7 +34,6 @@ interface VecteursJetons {
   messages: {
     ratio: number | null;
     message: Dict;
-    est: number;
     mesure: Record<string, number>;
     texte_tokenize: string;
     payload_chars: number;
@@ -45,7 +44,6 @@ interface VecteursJetons {
     payload_chars: number;
     images: number;
     forfait: number;
-    approx: number[];
     mesure: number[];
     outils: number[];
     texte_seul: unknown[] | null;
@@ -145,7 +143,6 @@ describe("repli estimé (vecteurs enregistrés)", () => {
         m.tokens.measuredRatio.set("", c.ratio + 0.5);
       }
       const ctx = `${String(c.ratio)} ${JSON.stringify(c.message)}`;
-      expect(m.tokens.estTokensMessage(c.message), ctx).toBe(c.est);
       expect(m.tokens.estTokensMessageMeasured(c.message, null), ctx).toBe(c.mesure["None"]);
       expect(m.tokens.estTokensMessageMeasured(c.message, "m1"), ctx).toBe(c.mesure["m1"]);
       expect(m.tokens.messageTextForTokenize(c.message), ctx).toBe(c.texte_tokenize);
@@ -154,7 +151,7 @@ describe("repli estimé (vecteurs enregistrés)", () => {
     }
   });
 
-  it("listes : forfaits image, approximations, part des outils, texte seul pour /apply-template", () => {
+  it("lists: flat image costs, measured counts, share of the tools, text only for /apply-template", () => {
     for (const c of V.listes) {
       m.tokens.measuredRatio.clear();
       m.tokens.measuredRatio.set("m1", 3.0);
@@ -162,11 +159,6 @@ describe("repli estimé (vecteurs enregistrés)", () => {
       expect(m.tokens.payloadChars(msgs)).toBe(c.payload_chars);
       expect(m.tokens.countImageBlocks(msgs)).toBe(c.images);
       expect(m.tokens.imageForfaitTokens(msgs)).toBe(c.forfait);
-      expect([
-        m.tokens.approxPromptTokens(msgs),
-        m.tokens.approxPromptTokens(msgs, { extraFixed: 100 }),
-        m.tokens.approxPromptTokens(msgs, { extraFixed: -5 }),
-      ]).toEqual(c.approx);
       expect([
         m.tokens.measuredPromptTokens(msgs, { modelId: "m1" }),
         m.tokens.measuredPromptTokens(msgs, { extraFixed: 7 }),
@@ -191,7 +183,7 @@ describe("comptage exact sur le faux llama-server", () => {
       { content: "bonjour", add_special: false, model: "m" },
     ]);
     expect(await m.tokens.countTokensExact("bonjour", "m", { addSpecial: true })).toBe(7);
-    expect(await m.tokens.countTokensExact("中文😀", null, { useCache: false })).toBe(3);
+    expect(await m.tokens.countTokensExact("中文😀")).toBe(3);
     expect(
       s
         .sur("/tokenize")
@@ -201,7 +193,7 @@ describe("comptage exact sur le faux llama-server", () => {
       { content: "bonjour", add_special: true, model: "m" },
       { content: "中文😀", add_special: false },
     ]);
-    expect(m.tokens.tokenizeCache.size).toBe(2);
+    expect(m.tokens.tokenizeCache.size).toBe(3);
   });
 
   it("cible hors llama.cpp : aucun compte exact, aucune requête", async () => {
@@ -299,14 +291,9 @@ describe("comptage exact sur le faux llama-server", () => {
     expect([...m.tokens.tokenizeCache.keys()].at(-1)).toContain('"m"');
   });
 
-  it("invalidation : par modèle (clé brute ou <serveur>|<modèle>), tout, ou au changement de modèle", async () => {
-    const cle = (mk: string) => JSON.stringify([mk, "h", false]);
-    for (const mk of ["m", "conn:3|m", "autre"]) m.tokens.tokenizeCache.set(cle(mk), 1);
-    m.tokens.invalidateTokenizeCache("m");
-    expect([...m.tokens.tokenizeCache.keys()]).toEqual([cle("autre")]);
-    m.tokens.invalidateTokenizeCache();
-    expect(m.tokens.tokenizeCache.size).toBe(0);
-    m.tokens.tokenizeCache.set(cle("m"), 1);
+  it("the cache is emptied at a model change, whatever the server and the model of its entries", async () => {
+    for (const mk of ["m", "conn:3|m", "autre"])
+      m.tokens.tokenizeCache.set(JSON.stringify([mk, "h", false]), 1);
     const registre = await import("../../src/llm/registre-caches");
     registre.viderAuChangement();
     expect(m.tokens.tokenizeCache.size).toBe(0);
@@ -372,44 +359,41 @@ describe("comptage exact sur le faux llama-server", () => {
   it("par message : surcoût + forfait image, mémo par objet et par contenu court, recompte si le contenu change", async () => {
     const a: Dict = { role: "user", content: "bonjour" };
     const b: Dict = { role: "user", content: [{ type: "text", text: "vu" }, { type: "image_url" }] };
-    const [n1, repli1] = await m.tokens.countMessagesTokensPerMsgEx([a, b], "m");
+    const n1 = await m.tokens.countMessagesTokensPerMsg([a, b], "m");
     expect(n1).toEqual(["user\nbonjour".length + 8, "user\nvu".length + 8 + m.tokens.IMAGE_TOKEN_COST]);
-    expect(repli1).toBe(0);
     const avant = s.sur("/tokenize").length;
     expect(
       await m.tokens.countMessagesTokensPerMsg([a, b, { role: "user", content: "bonjour" }], "m"),
     ).toEqual([n1[0], n1[1], n1[0]]);
     expect(s.sur("/tokenize")).toHaveLength(avant);
     a["content"] = "au revoir";
-    const [n2] = await m.tokens.countMessagesTokensPerMsgEx([a], "m");
+    const n2 = await m.tokens.countMessagesTokensPerMsg([a], "m");
     expect(n2).toEqual(["user\nau revoir".length + 8]);
     expect(s.sur("/tokenize")).toHaveLength(avant + 1);
   });
 
-  it("par message, serveur injoignable : repli au ratio mesuré, compté comme estimé", async () => {
+  it("per message, unreachable server: estimated from the measured ratio", async () => {
     m.tokens.measuredRatio.set("m", 2.0);
     const msgs: Dict[] = [
       { role: "user", content: "abcdefgh" },
       { role: "assistant", content: "" },
     ];
     await m.moteurs.useEngine(moteurVers(`http://127.0.0.1:${await portFerme()}`), async () => {
-      const [n, repli] = await m.tokens.countMessagesTokensPerMsgEx(msgs, "m");
-      expect(n).toEqual([8 + 4, 8 + 0]);
-      expect(repli).toBe(2);
+      expect(await m.tokens.countMessagesTokensPerMsg(msgs, "m")).toEqual([8 + 4, 8 + 0]);
     });
   });
 
   it("outils : JSON compact envoyé tel quel", async () => {
-    expect(await m.tokens.countToolsTokensEx([])).toEqual([0, false]);
-    expect(await m.tokens.countToolsTokensEx(null)).toEqual([0, false]);
+    expect(await m.tokens.countToolsTokens([])).toBe(0);
+    expect(await m.tokens.countToolsTokens(null)).toBe(0);
     // Compact JSON escapes a lone surrogate, so every payload is counted.
     for (const c of V.textes) {
       const avant = s.sur("/tokenize").length;
-      const r = await m.tokens.countToolsTokensEx([{ t: c.texte }], "m");
+      const r = await m.tokens.countToolsTokens([{ t: c.texte }], "m");
       const json = JSON.stringify([{ t: c.texte }]);
       expect(s.sur("/tokenize").length, c.texte).toBe(avant + 1);
       expect(s.sur("/tokenize").at(-1)?.json()).toMatchObject({ content: json });
-      expect(r).toEqual([Array.from(json).length, false]);
+      expect(r).toBe(Array.from(json).length);
     }
   });
 

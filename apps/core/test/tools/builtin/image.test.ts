@@ -243,11 +243,9 @@ describe("generate_image and edit_image", () => {
       contexteModele: async () => 0,
       titre: async () => null,
       boucle: async (o) => {
-        const tools = new Map(
-          o.builtinTools instanceof Map ? o.builtinTools : Object.entries(o.builtinTools ?? {}),
-        );
-        offered = [...tools.keys()];
-        await tools.get("generate_image")?.handler({ prompt: "a red fox" });
+        const tools = o.builtinTools ?? {};
+        offered = Object.keys(tools);
+        await tools["generate_image"]?.handler({ prompt: "a red fox" });
         return ["Here it is.", [], {}];
       },
     });

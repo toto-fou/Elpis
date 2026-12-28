@@ -9,13 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHARS_PER_TOKEN, config, readJsonFile } from "@elpis/config";
 import type { TextPath } from "@elpis/config";
 
-import {
-  chargerContextConfig,
-  ContextConfig,
-  CTX,
-  reload,
-  resolveText,
-} from "../../src/context/config-contexte";
+import { chargerContextConfig, ContextConfig, CTX } from "../../src/context/config-contexte";
 import { ingestTools, resetRegistry } from "../../src/tools/categories";
 /** What a call gives: its value, or the name and message of the error it throws. */
 type Attendu = { valeur: unknown } | { erreur: string; message: string };
@@ -33,7 +27,6 @@ interface Config {
   tool_description: Paire<string>[];
   tool_timeout_s: Paire<string>[];
   gating_enabled: Attendu;
-  category_gated_out: [string | null, string | null, Attendu][];
   est_tokens: Paire<string | null>[];
   validate: Attendu;
   validate_journal: [string, string][];
@@ -121,6 +114,10 @@ const TEXT_PATHS: ReadonlySet<string> = new Set<TextPath>([
   "assembly.separator",
 ]);
 
+/** The text of one node, read as the root text path of a file. */
+const textOf = (node: unknown, fallback: string): string =>
+  new ContextConfig({ system_prompt: node }).text("system_prompt", fallback);
+
 /** The node a dotted path names in a decoded file (the replay of the recorded text forms). */
 function nodeAt(raw: unknown, p: string): unknown {
   let node = raw;
@@ -147,7 +144,7 @@ describe("vecteurs enregistrés de context_config", () => {
 
   it("résolution d'un nœud de texte", () => {
     for (const { noeud, defaut, ...recorded } of v.noeuds)
-      row("node", `${JSON.stringify(noeud)} ${defaut}`, () => resolveText(local(noeud), defaut), recorded);
+      row("node", `${JSON.stringify(noeud)} ${defaut}`, () => textOf(local(noeud), defaut), recorded);
   });
 
   for (const c of v.configs) {
@@ -164,7 +161,7 @@ describe("vecteurs enregistrés de context_config", () => {
         row(
           c.nom,
           `text ${p}`,
-          () => (TEXT_PATHS.has(p) ? cfg.text(p as TextPath, "DEF") : resolveText(nodeAt(raw, p), "DEF")),
+          () => (TEXT_PATHS.has(p) ? cfg.text(p as TextPath, "DEF") : textOf(nodeAt(raw, p), "DEF")),
           a,
         );
       for (const [p, a] of c.override)
@@ -175,8 +172,6 @@ describe("vecteurs enregistrés de context_config", () => {
         row(label, `tool_description ${n}`, () => cfg.toolDescription(n, "DOC"), a);
       for (const [n, a] of c.tool_timeout_s) row(label, `tool_timeout_s ${n}`, () => cfg.toolTimeoutS(n), a);
       row(label, "gating_enabled", () => cfg.gatingEnabled(), c.gating_enabled);
-      for (const [cat, texte, a] of c.category_gated_out)
-        row(label, `category_gated_out ${cat} ${texte}`, () => cfg.categoryGatedOut(cat, texte), a);
       for (const [t, a] of c.est_tokens) row(label, `est_tokens ${t}`, () => cfg.estTokens(t), a);
       const valider = (): null => {
         cfg.validate();
@@ -225,26 +220,5 @@ describe("comportements des tests pytest", () => {
     expect(new ContextConfig({ budgets: { tokens_per_char: 0.5 } }).tpc).toBe(0.5);
     expect(new ContextConfig({ budgets: { tokens_per_char: 0.25 } }).estTokens("x".repeat(400))).toBe(100);
     expect(new ContextConfig({}).estTokens("x".repeat(100))).toBe(30);
-  });
-
-  it("gating par mots-clés : liste blanche des catégories gérées, casse ignorée", () => {
-    const cfg = new ContextConfig({
-      tool_gating: {
-        enabled: true,
-        gated: { git: "keyword:git,commit,branch", browser: "keyword:screenshot" },
-      },
-    });
-    expect(cfg.categoryGatedOut("git", "bonjour")).toBe(true);
-    expect(cfg.categoryGatedOut("git", "please commit this")).toBe(false);
-    expect(cfg.categoryGatedOut("browser", "take a SCREENSHOT")).toBe(false);
-    expect(cfg.categoryGatedOut("fs", "bonjour")).toBe(false);
-    expect(new ContextConfig({}).categoryGatedOut("git", "x")).toBe(false);
-  });
-
-  it("reload() recharge le singleton et la liaison importée le suit", () => {
-    const avant = CTX;
-    reload();
-    expect(CTX).not.toBe(avant);
-    expect(CTX.gatingEnabled()).toBe(avant.gatingEnabled());
   });
 });

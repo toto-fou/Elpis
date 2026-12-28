@@ -45,7 +45,6 @@ interface Etat {
   dict: unknown;
   dict_visibles: unknown;
   noms: unknown;
-  noms_visibles: unknown;
   caches: unknown;
   source: unknown;
   categorize: Paire<string | null>[];
@@ -109,7 +108,6 @@ function verifier(etat: Etat, fichier: string, contexte: string): void {
   expect(getToolCategoriesDict(), c("dict")).toEqual(etat.dict);
   expect(getToolCategoriesDict(false), c("dict_visibles")).toEqual(etat.dict_visibles);
   expect(trie(allToolNames()), c("noms")).toEqual(etat.noms);
-  expect(trie(allToolNames(false)), c("noms_visibles")).toEqual(etat.noms_visibles);
   expect(getHiddenCategories(), c("caches")).toEqual(etat.caches);
   expect(registrySource(), c("source")).toEqual(etat.source);
   for (const [n, a] of etat.categorize) expect(categorize(n), c(`categorize ${n}`)).toEqual(a);

@@ -37,7 +37,6 @@ import {
   posOrNone,
   presetsPublics,
   PROVIDER_PRESETS,
-  PROVIDER_TYPES,
   typesOuverts,
   updateSharedConnector,
   updateUserConnector,
@@ -45,7 +44,7 @@ import {
   vuePublique,
 } from "../../src/llm/connecteurs";
 import { EngineUnavailable, resolveLlmTarget } from "../../src/llm/cible";
-import { readLimits } from "../../src/llm/connector-row-schema";
+import { readConnectorRow } from "../../src/llm/connector-row-schema";
 import { installerConnecteurs } from "../../src/llm/ports";
 import { ErreurSecret } from "../../src/secrets/erreurs";
 import { listerSecrets } from "../../src/secrets/stockage";
@@ -54,7 +53,6 @@ type Dict = Record<string, unknown>;
 type Issue = { valeur: unknown } | { http: [number, unknown] };
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/llm-connecteurs.json", import.meta.url), "utf-8")) as {
-  provider_types: string[];
   presets: Dict;
   presets_publics: Dict;
   cloud: string[];
@@ -116,8 +114,7 @@ function withConfig<T>(config: unknown, read: () => T): T {
 }
 
 describe("enregistrements", () => {
-  it("presets et types : mêmes valeurs, même ordre", () => {
-    expect([...PROVIDER_TYPES]).toEqual(V.provider_types);
+  it("presets: same values, same order", () => {
     expect(Object.keys(PROVIDER_PRESETS)).toEqual(Object.keys(V.presets));
     expect(PROVIDER_PRESETS).toEqual(V.presets);
     expect(presetsPublics()).toEqual(V.presets_publics);
@@ -146,9 +143,10 @@ describe("enregistrements", () => {
         issue(() => posOrNone(entree)),
         JSON.stringify(entree),
       ).toEqual(attendu);
+    const stored = V.publiques[0]?.ligne;
     for (const { ligne, ...attendu } of V.limits_of)
       expect(
-        issue(() => readLimits(ligne)),
+        issue(() => ({ context_window: readConnectorRow({ ...stored, ...ligne })?.context_window })),
         JSON.stringify(ligne),
       ).toEqual(withoutQueueLimits(attendu));
   });

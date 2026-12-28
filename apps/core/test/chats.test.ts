@@ -14,7 +14,6 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  addChatPrunedKeys,
   archiveChatsBeyondCap,
   cleanCtxUsage,
   clearChatCtxUsage,
@@ -220,7 +219,10 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
         setChatTodos(b, u, c, readStoredTodos(Array.isArray(todos) ? todos : [])),
       get_chat_todos: ([u, c]) => getChatTodos(b, u, c),
       add_chat_pruned_keys: ([u, c, cles], kw) =>
-        addChatPrunedKeys(b, u, c, cles as unknown[], (kw["cap"] as number) ?? 500),
+        finalizeTurnMeta(b, u, c, {
+          prunedKeys: cles as unknown[],
+          cap: kw["cap"] as number | undefined,
+        }),
       clean_ctx_usage: ([brut]) => cleanCtxUsage(brut),
       finalize_turn_meta: ([u, c], kw) =>
         finalizeTurnMeta(b, u, c, {

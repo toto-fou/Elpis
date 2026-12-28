@@ -96,7 +96,7 @@ describe.skipIf(!URL_VLLM)("vrai vLLM (ELPIS_VLLM_URL)", () => {
       { role: "system", content: "Tu es Elpis, un assistant concis." },
       { role: "user", content: "Combien font deux et deux ?" },
     ];
-    m.tokens.invalidateTokenizeCache();
+    m.tokens.tokenizeCache.clear();
     const compte = await m.tokens.countRenderedPromptTokensExact(messages);
     const [statut, corps] = await lire(`${URL_VLLM}/v1/chat/completions`, {
       method: "POST",

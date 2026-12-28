@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
 import {
-  PRUNE_CLEARED_MARKER,
   applyPruneMarks,
   argsPruneKey,
   condensePrunedOutput,
@@ -216,7 +215,7 @@ describe("H-03 : condensé d'une ligne à la place du marqueur fixe", () => {
     expect(m).toContain(`url=https://h/${"p".repeat(70)}…,`);
     expect(m.endsWith("use session_search to retrieve it]")).toBe(true);
     expect(estMarqueurElague(m)).toBe(true);
-    expect(estMarqueurElague(PRUNE_CLEARED_MARKER)).toBe(true);
+    expect(estMarqueurElague("[Old tool output cleared — use session_search to retrieve it]")).toBe(true);
     expect(estMarqueurElague("[Old tool output cleared but\nuse session_search to retrieve it]")).toBe(false);
     expect(estMarqueurElague("sortie ordinaire")).toBe(false);
   });

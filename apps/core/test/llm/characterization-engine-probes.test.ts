@@ -12,9 +12,6 @@ import type { Moteur } from "./moteur-frais";
 type Row = [unknown, unknown];
 type Cols = [unknown, unknown[]];
 
-const SLOTS_HINT =
-  "/slots not reachable: in router mode, check that the default model can be loaded and that llama-server was not started with --no-slots.";
-
 // prettier-ignore
 const NCTX_COUNT_FORMS: Cols[] = [
   [4096, [4096, 4096, 4096, 4096]],
@@ -198,13 +195,13 @@ const INFOS_SGLANG_COUNT_FORMS: Cols[] = [
 
 // prettier-ignore
 const INFOS_SGLANG_FLAG_FORMS: Cols[] = [
-  [true, [true, true]],
-  [false, [false, false]],
-  [1, [null, null]],
-  [0, [null, null]],
-  ["true", [null, null]],
-  [null, [null, null]],
-  [undefined, [null, null]],
+  [true, [true]],
+  [false, [false]],
+  [1, [null]],
+  [0, [null]],
+  ["true", [null]],
+  [null, [null]],
+  [undefined, [null]],
 ];
 
 // prettier-ignore
@@ -334,11 +331,11 @@ const DOWNLOAD_BODY: Row[] = [
 
 // prettier-ignore
 const DETECT_PROPS_BODY: Row[] = [
-  [{}, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
-  [[], { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object" }],
-  [null, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object" }],
-  [{ role: "router" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
-  [{ role: "single-model", total_slots: 2 }, { probed: true, slots_endpoint: false, total_slots: 2, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
+  [{}, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null }],
+  [[], { slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null }],
+  [null, { slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null }],
+  [{ role: "router" }, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null }],
+  [{ role: "single-model", total_slots: 2 }, { slots_endpoint: false, total_slots: 2, loaded_model: null, role: "single-model", max_instances: null }],
 ];
 
 // prettier-ignore
@@ -368,28 +365,28 @@ const DETECT_MODEL_FORMS: Cols[] = [
 
 // prettier-ignore
 const DETECT_MODEL_ORDER: Row[] = [
-  [{ model_alias: "a", model: "b", default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ model: "b", default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "c", role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "d", role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ default_generation_settings: null }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ default_generation_settings: "x", model: "b" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ default_generation_settings: 0 }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ default_generation_settings: {} }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ model_alias: "a", model: "b", default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { slots_endpoint: false, total_slots: null, loaded_model: "a", role: "single-model", max_instances: null }],
+  [{ model: "b", default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null }],
+  [{ default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { slots_endpoint: false, total_slots: null, loaded_model: "c", role: "single-model", max_instances: null }],
+  [{ model_path: "/d.gguf" }, { slots_endpoint: false, total_slots: null, loaded_model: "d", role: "single-model", max_instances: null }],
+  [{ default_generation_settings: null }, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null }],
+  [{ default_generation_settings: "x", model: "b" }, { slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null }],
+  [{ default_generation_settings: 0 }, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null }],
+  [{ default_generation_settings: {} }, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null }],
 ];
 
 // prettier-ignore
 const DETECT_ROUTER_MODELS: Row[] = [
-  [{ data: [{ id: "a", status: { value: "unloaded" } }, { id: "b", status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "router", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ data: [{ id: "a", status: "loaded" }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "router", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ data: [{ status: { value: "loaded" } }, { id: "", status: { value: "loaded" } }, { id: 5, status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
-  [{ data: [{ id: "a", status: { value: "loaded", failed: true } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "router", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ data: [{ id: "a", status: { value: ["loaded"] } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
-  [{ data: [null, "x", [1], { id: "z", status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "z", role: "router", max_instances: null, probe_error: SLOTS_HINT }],
-  [{ data: "x" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
-  [{ data: null }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
-  [{}, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
-  [null, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
+  [{ data: [{ id: "a", status: { value: "unloaded" } }, { id: "b", status: { value: "loaded" } }] }, { slots_endpoint: false, total_slots: null, loaded_model: "b", role: "router", max_instances: null }],
+  [{ data: [{ id: "a", status: "loaded" }] }, { slots_endpoint: false, total_slots: null, loaded_model: "a", role: "router", max_instances: null }],
+  [{ data: [{ status: { value: "loaded" } }, { id: "", status: { value: "loaded" } }, { id: 5, status: { value: "loaded" } }] }, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null }],
+  [{ data: [{ id: "a", status: { value: "loaded", failed: true } }] }, { slots_endpoint: false, total_slots: null, loaded_model: "a", role: "router", max_instances: null }],
+  [{ data: [{ id: "a", status: { value: ["loaded"] } }] }, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null }],
+  [{ data: [null, "x", [1], { id: "z", status: { value: "loaded" } }] }, { slots_endpoint: false, total_slots: null, loaded_model: "z", role: "router", max_instances: null }],
+  [{ data: "x" }, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null }],
+  [{ data: null }, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null }],
+  [{}, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null }],
+  [null, { slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null }],
 ];
 
 // prettier-ignore
@@ -523,7 +520,6 @@ const EMPTY_INFOS = {
   contexte: null,
   capaciteKv: null,
   maxRequetes: null,
-  metriquesActives: null,
   jetonsEnCacheActifs: null,
   parseurReflexion: undefined,
   parseurOutils: undefined,
@@ -613,10 +609,7 @@ describe("what an engine says about itself (lireInfos)", () => {
       sglang("max_total_num_tokens", (r) => r.capaciteKv),
       sglang("max_running_requests", (r) => r.maxRequetes),
     ]);
-    await checkCols(INFOS_SGLANG_FLAG_FORMS, [
-      sglang("enable_metrics", (r) => r.metriquesActives),
-      sglang("enable_cache_report", (r) => r.jetonsEnCacheActifs),
-    ]);
+    await checkCols(INFOS_SGLANG_FLAG_FORMS, [sglang("enable_cache_report", (r) => r.jetonsEnCacheActifs)]);
     await checkCols(INFOS_SGLANG_PARSER_FORMS, [
       sglang("reasoning_parser", (r) => r.parseurReflexion),
       sglang("tool_call_parser", (r) => r.parseurOutils),

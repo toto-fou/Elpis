@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { MAX_TAG_LEN, motifBalise, sharedPrefixWithTag, ThinkTagSplitter } from "../../src/loop/balises-flux";
+import { motifBalise, sharedPrefixWithTag, ThinkTagSplitter } from "../../src/loop/balises-flux";
 import type { DecoupeurPensee, FluxSse } from "../../src/llm/providers/llamacpp";
 import { consumeLlamaSse, SseStreamResult } from "../../src/llm/providers/llamacpp";
 
@@ -14,7 +14,6 @@ type Etape = [[string, string][], boolean];
 type Global = { n: number; empreinte: string };
 
 interface Vecteurs {
-  max_tag_len: number;
   equivalences: Record<string, { lower: number[]; regex: number[] }>;
   prefixes: { queue: string; balise: string; k: number }[];
   decoupes: {
@@ -107,7 +106,6 @@ function comparerSuites(attendu: string, variantes: number[][], points: string[]
 
 describe("équivalences de casse sur les lettres des balises", () => {
   it("`toLowerCase()` (préfixe retenu) et le motif insensible à la casse (recherche) : mêmes caractères sur les 1 114 112 points de code", () => {
-    expect(MAX_TAG_LEN).toBe(V.max_tag_len);
     const cles = Object.keys(V.equivalences);
     const lower: Record<string, number[]> = Object.fromEntries(cles.map((b) => [b, []]));
     const regex: Record<string, number[]> = Object.fromEntries(cles.map((b) => [b, []]));

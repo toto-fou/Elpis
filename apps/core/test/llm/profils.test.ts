@@ -25,7 +25,6 @@ import {
   profilDe,
   profilDuType,
   texteReflexion,
-  TYPES_MOTEUR,
 } from "../../src/llm/profils";
 import { moteurFrais } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
@@ -34,7 +33,7 @@ const CLE = "cle-secrete-du-moteur-42";
 
 describe("table des profils", () => {
   it("un profil par type, alias de llama.engine compris ; un fournisseur cloud ou inconnu est générique", () => {
-    expect(TYPES_MOTEUR).toEqual(["llamacpp", "vllm", "sglang", "generic"]);
+    expect(Object.keys(PROFILS)).toEqual(["llamacpp", "vllm", "sglang", "generic"]);
     for (const [brut, type] of [
       ["vllm", "vllm"],
       ["vLLM", "vllm"],
@@ -428,7 +427,7 @@ describe.each(["vllm", "sglang"] as const)("moteur intégré %s (faux serveur fi
   });
 
   it("tokenisation exacte : texte (prompt) et conversation rendue (messages) en un appel", async () => {
-    m.tokens.invalidateTokenizeCache();
+    m.tokens.tokenizeCache.clear();
     faux.etat.requetes.length = 0;
     expect(await m.tokens.countTokensExact("Bonjour Elpis, ceci est un test.")).toBe(8);
     const messages = [

@@ -189,7 +189,7 @@ describe("appels courts (llama-http)", () => {
     expect(await m.http.llamaGet("/props", 0.1)).toBeNull();
   });
 
-  it("POST et DELETE : `_status` + corps, texte tronqué à 300, panne de transport nommée comme httpx", async () => {
+  it("POST: `_status` and the body, a text cut to 300, a transport failure named", async () => {
     s.json("POST /x", { ok: true }, 201);
     expect(await m.http.llamaPost("/x", { a: 1 })).toEqual({ _status: 201, ok: true });
     expect(s.sur("/x")[0]?.json()).toEqual({ a: 1 });
@@ -197,8 +197,6 @@ describe("appels courts (llama-http)", () => {
     expect(await m.http.llamaPost("/x", {})).toEqual({ _status: 200, text: "[1,2]" });
     s.texte("POST /x", "é".repeat(400), 500);
     expect(await m.http.llamaPost("/x", {})).toEqual({ _status: 500, text: "é".repeat(300) });
-    s.json("DELETE /x", { supprime: 1 });
-    expect(await m.http.llamaDelete("/x")).toEqual({ _status: 200, supprime: 1 });
     const mort = new m.moteurs.EngineRef({
       key: "conn:9",
       baseRoot: `http://127.0.0.1:${await portFerme()}`,
@@ -207,10 +205,6 @@ describe("appels courts (llama-http)", () => {
       _status: 0,
       error: "All connection attempts failed",
       error_type: "ConnectError",
-    });
-    expect(await m.http.llamaDelete("/x", 2, { engine: mort })).toEqual({
-      _status: 0,
-      error: "All connection attempts failed",
     });
   });
 

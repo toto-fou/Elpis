@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { put } from "../../src/tools/builtin/task/magasin-reprise";
+import { putAsync } from "../../src/tools/builtin/task/magasin-reprise";
 import { enfantsInterrompus, preparerAnnonceEnfants } from "../../src/turn/enfants-interrompus";
 import { reglerJournalPourTests, RunJournal } from "../../src/turn/journal-run";
 
@@ -49,7 +49,7 @@ describe("sous-agents d'un run coupé", () => {
     j.append({ type: "task_step", child_id: "t3-cc", agent: "explore", call_id: "a3", status: "final" });
     await j.flush();
     for (const id of ["t1-aa", "t2-bb", "t3-cc"])
-      put("alice", id, { agent: "explore", messages: [], ts: Date.now() / 1000 });
+      await putAsync("alice", id, { agent: "explore", messages: [], ts: Date.now() / 1000 });
     expect(enfantsInterrompus(1, "c1", "alice")).toEqual([
       { id: "t1-aa", agent: "explore", label: "mission t1-aa", run: "r1" },
     ]);
@@ -68,7 +68,7 @@ describe("sous-agents d'un run coupé", () => {
       depth: 0,
     });
     await j.flush();
-    put("alice", "t1-aa", { agent: "explore", messages: [], ts: Date.now() / 1000 });
+    await putAsync("alice", "t1-aa", { agent: "explore", messages: [], ts: Date.now() / 1000 });
     expect(enfantsInterrompus(1, "c1", "alice")).toEqual([
       { id: "t1-aa", agent: "explore", label: "mission t1-aa", run: "r1" },
     ]);

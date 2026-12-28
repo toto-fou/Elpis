@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Bilan } from "../../src/tools/builtin/task/bilan";
 import { rendreTache } from "../../src/tools/builtin/task/bilan";
-import { cheminEnregistrement, get, put } from "../../src/tools/builtin/task/magasin-reprise";
+import { cheminEnregistrement, get, putAsync } from "../../src/tools/builtin/task/magasin-reprise";
 import { runMcpTool, pickToolPayload, toolTimeoutJson } from "../../src/tools/mcp/clients";
 import type { McpConfig, PoolMcp } from "@elpis/mcp";
 
@@ -115,9 +115,11 @@ describe("resume records on disk", () => {
     rmSync(dossier, { recursive: true, force: true });
   });
 
-  it("written: non-ASCII, a float; read back: a bare NaN, text that is not JSON", () => {
+  it("written: non-ASCII, a float; read back: a bare NaN, text that is not JSON", async () => {
     const ts = Math.floor(Date.now() / 1000);
-    expect(put("alice", "c1", { ts, messages: [{ role: "user", content: "é" }], f: 1.5 })).toBe(true);
+    expect(await putAsync("alice", "c1", { ts, messages: [{ role: "user", content: "é" }], f: 1.5 })).toBe(
+      true,
+    );
     const p = cheminEnregistrement("alice", "c1");
     expect(readFileSync(p, "utf8")).toBe(`{"ts":${ts},"messages":[{"role":"user","content":"é"}],"f":1.5}`);
     expect(get("alice", "c1", 3600)).toStrictEqual({

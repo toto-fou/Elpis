@@ -59,6 +59,7 @@ function mount(refusPost?: string) {
   const ctx: CtxAdmin = {
     showToast: (m) => toasts.push(m),
     openConfirm: () => Promise.resolve(true),
+    openTypedConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,

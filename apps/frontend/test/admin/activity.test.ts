@@ -62,6 +62,7 @@ function mount(role = "admin", total = 1284, error: Record<string, unknown> = ER
   const ctx: CtxAdmin = {
     showToast: () => undefined,
     openConfirm: () => Promise.resolve(true),
+    openTypedConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,
@@ -248,6 +249,7 @@ describe("Appels d'outils : page", () => {
     const ctx: CtxAdmin = {
       showToast: () => undefined,
       openConfirm: () => Promise.resolve(true),
+      openTypedConfirm: () => Promise.resolve(true),
       openChoice: () => Promise.resolve("save"),
       nextTick: () => Vue.nextTick(),
       loadPublicConfig: () => undefined,

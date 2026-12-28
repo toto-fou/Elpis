@@ -24,6 +24,7 @@ function mount(choice: string | null) {
   const ctx: CtxAdmin = {
     showToast: () => undefined,
     openConfirm: () => Promise.resolve(true),
+    openTypedConfirm: () => Promise.resolve(true),
     openChoice: (_t, text) => {
       questions.push(text);
       return Promise.resolve(choice);

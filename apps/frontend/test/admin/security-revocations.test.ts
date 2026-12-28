@@ -30,6 +30,7 @@ async function mountPage(): Promise<HTMLElement> {
   const ctx: CtxAdmin = {
     showToast: () => undefined,
     openConfirm: () => Promise.resolve(false),
+    openTypedConfirm: () => Promise.resolve(false),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,

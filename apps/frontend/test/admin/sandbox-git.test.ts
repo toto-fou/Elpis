@@ -66,6 +66,7 @@ function mount() {
       confirmations.push(message);
       return Promise.resolve(true);
     },
+    openTypedConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,

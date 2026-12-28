@@ -78,6 +78,7 @@ function mount() {
   const ctx: CtxAdmin = {
     showToast: () => undefined,
     openConfirm: () => Promise.resolve(true),
+    openTypedConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,

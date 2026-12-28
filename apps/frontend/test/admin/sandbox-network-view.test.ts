@@ -86,6 +86,7 @@ async function mount(state: unknown = STATE) {
   const ctx: CtxAdmin = {
     showToast: (m) => void toasts.push(m),
     openConfirm: () => Promise.resolve(true),
+    openTypedConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,

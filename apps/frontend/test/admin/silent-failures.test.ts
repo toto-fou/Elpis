@@ -30,6 +30,7 @@ function mount(fakeFetch: Reponse) {
   const ctx: CtxAdmin = {
     showToast: (message, type) => void toasts.push({ message, type }),
     openConfirm: () => Promise.resolve(true),
+    openTypedConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,

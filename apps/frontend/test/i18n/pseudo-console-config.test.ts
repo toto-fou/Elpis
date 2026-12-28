@@ -68,6 +68,7 @@ function domaineReel(): ReturnType<typeof setupAdmin> {
   const ctx: CtxAdmin = {
     showToast: () => undefined,
     openConfirm: () => Promise.resolve(false),
+    openTypedConfirm: () => Promise.resolve(false),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,
@@ -136,8 +137,6 @@ describe("pseudo-language, console configuration", () => {
       promptsSelected: null,
       promptsEditorText: "",
       promptsEditorDirty: false,
-      promptsPreview: null,
-      promptsPreviewCats: [],
     });
     const hote = await monter(PromptsPage, domaine);
     expect(unmarked(hote, [])).toEqual([]);

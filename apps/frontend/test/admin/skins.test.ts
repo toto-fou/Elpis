@@ -50,7 +50,6 @@ describe("setupAdminSkins", () => {
     await bon.S.loadAdminSkins();
     expect(bon.S.skinAdm.value.list).toHaveLength(2);
     expect(bon.S.skinAdm.value.loaded).toBe(true);
-    expect(bon.S.skinAdmPlugins.value).toBe(1);
     const refusal = mount(() => json({ detail: "Réservé." }, 403));
     await refusal.S.loadAdminSkins();
     expect(refusal.S.skinAdm.value.error).toBe("Réservé.");

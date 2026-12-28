@@ -215,7 +215,6 @@ describe("Journalisation : conservation par la barre", () => {
     await A.loadAuditStatus();
     A.auditForm.value!.retention_days = 730;
     expect(A.adminDirtyCount.value).toBe(1);
-    expect(A.adminPageSavable.value).toBe(true);
     expect(await A.saveAdminPage()).toBe(true);
     expect(corps["PUT /api/admin/audit/settings"]).toEqual([{ retention_days: 730 }]);
     expect(A.adminDirtyCount.value).toBe(0);

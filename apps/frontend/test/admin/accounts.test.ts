@@ -112,14 +112,10 @@ function mount(
       return Promise.resolve(opts.confirme ?? false);
     },
     openChoice: () => Promise.resolve("save"),
-    ...(opts.typed === false
-      ? {}
-      : {
-          openTypedConfirm: (_t: string, _x: string, word: string) => {
-            mots.push(word);
-            return Promise.resolve(true);
-          },
-        }),
+    openTypedConfirm: (_t: string, _x: string, word: string) => {
+      mots.push(word);
+      return Promise.resolve(opts.typed ?? true);
+    },
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,
     systemAlert: ref(""),

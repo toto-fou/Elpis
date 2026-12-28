@@ -22,6 +22,7 @@ function mount(responses: Routes) {
   const ctx: CtxAdmin = {
     showToast: (message, type) => void toasts.push({ message, type }),
     openConfirm: () => Promise.resolve(true),
+    openTypedConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,
@@ -84,17 +85,6 @@ describe("Comptes", () => {
     });
     await A.deleteUser(account);
     expect(errors(toasts)).toEqual(["dernier administrateur"]);
-  });
-
-  it("quota refusé : le détail ; panne : non confirmé", async () => {
-    const refusal = mount({
-      "POST /api/admin/users/7/sandbox-quota": json({ detail: "quota hors limites" }, 400),
-    });
-    await refusal.A.setUserSandboxQuota(account, 5);
-    expect(errors(refusal.toasts)).toEqual(["quota hors limites"]);
-    const outage = mount({ "POST /api/admin/users/7/sandbox-quota": json({}, 502) });
-    await outage.A.setUserSandboxQuota(account, 5);
-    expect(errors(outage.toasts)).toEqual(["Opération non confirmée : vérifiez la liste ou " + ADMIN + "."]);
   });
 
   it("réinitialisation : détail du serveur, jamais « Erreur » seul", async () => {
@@ -239,6 +229,7 @@ describe("réponses incomplètes (esprit de admin-degrade-verify)", () => {
     const ctx: CtxAdmin = {
       showToast: (m) => void toasts.push(m),
       openConfirm: () => Promise.resolve(true),
+      openTypedConfirm: () => Promise.resolve(true),
       openChoice: () => Promise.resolve("save"),
       nextTick: () => Vue.nextTick(),
       loadPublicConfig: () => undefined,

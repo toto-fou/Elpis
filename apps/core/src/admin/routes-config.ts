@@ -67,7 +67,7 @@ import { sectionDict } from "./securite";
 import { closeEndpointClient } from "../context/compresseur";
 import type { Journal } from "../journal";
 import { estErreurOs } from "../ops/erreurs-os";
-import { cheminLisible, diffConfig } from "../audit-log/diff-config";
+import { cheminLisible, diffConfig } from "./config-diff";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import type { CoreModule } from "../core-module";
 

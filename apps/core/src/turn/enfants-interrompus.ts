@@ -3,7 +3,7 @@
 import { estDict, safeSlice } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
-import { idText } from "../context/history-message";
+import { idText } from "../llm/history-message";
 import { TASK_RESUME_TTL_S } from "../llm/constantes";
 import { peekTs } from "../tools/builtin/task/magasin-reprise";
 import { textOf } from "./fields";

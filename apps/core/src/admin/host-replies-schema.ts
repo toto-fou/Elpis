@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/host-replies-schema.ts — replies of the tool host's console routes: an item that does not read is skipped with a warning; a reply without its list gives `null` (running containers), no names (stopped containers) or a refusal (imported file count), and an error reply without text detail gives `null`. */
+/** apps/core/src/admin/host-replies-schema.ts — replies of the tool host's console routes: an item that does not read is skipped with a warning; a reply without its list gives `null` (running containers), no names (stopped containers) or a refusal (imported file count). */
 import { estDict, integerFromText, readEach, warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
@@ -44,12 +44,4 @@ export function importedFileCount(reply: unknown): number {
   const parsed = importReplySchema.safeParse(estDict(reply) ? reply : {});
   if (!parsed.success) throw new Error("the host did not report a file count");
   return parsed.data.files ?? 0;
-}
-
-const hostErrorSchema = z.object({ detail: z.string() });
-
-/** `detail` of an error reply, `null` when it holds none as text. */
-export function hostErrorDetail(reply: unknown): string | null {
-  const parsed = hostErrorSchema.safeParse(reply);
-  return parsed.success ? parsed.data.detail : null;
 }

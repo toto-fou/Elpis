@@ -8,7 +8,7 @@ import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { clipResumeThinking, RESUME_AFTER_THINK_INSTRUCTION } from "../loop/reprise-raisonnement";
 import { AppelsParId, mergeUserSuffix, pruneKey, userSuffixSig } from "../context/elagage";
-import { isEmptyContent, partText, resultId, roleOf, toolCallsOf } from "../context/history-message";
+import { isEmptyContent, partText, resultId, roleOf, toolCallsOf } from "../llm/history-message";
 import { copyFields } from "../images/messages";
 import { withoutRagContext } from "../secrets/annonce";
 import { nonEmptyList, nonEmptyText } from "./fields";

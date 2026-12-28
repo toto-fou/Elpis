@@ -45,7 +45,7 @@ import {
   stripSummaryMessages,
 } from "../context/etat-compression";
 import { embedChartConfigs } from "../charts/incrustation";
-import { contentParts, partText, roleOf, textContent } from "../context/history-message";
+import { contentParts, partText, roleOf, textContent } from "../llm/history-message";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";

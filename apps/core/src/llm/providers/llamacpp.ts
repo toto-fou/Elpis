@@ -4,7 +4,7 @@ import { estDict, parseStoredJson, stringifyExactInts, warnThrottled } from "@el
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
-import { isEmptyContent, messageText, reasoningContent, roleOf } from "../../context/history-message";
+import { isEmptyContent, messageText, reasoningContent, roleOf } from "../history-message";
 import { journal } from "../../journal";
 import { CancelledError } from "../client-http";
 import {

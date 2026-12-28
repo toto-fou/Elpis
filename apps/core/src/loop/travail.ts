@@ -6,7 +6,7 @@ import type { Dict } from "@elpis/common";
 
 import { applyPruneMarks, isEphemeral, stripInternalKeys } from "../context/elagage";
 import { prepareToolResultForModel } from "../context/tool-result-view";
-import { callId, contentText, resultId, roleOf, toolCallsOf } from "../context/history-message";
+import { callId, contentText, resultId, roleOf, toolCallsOf } from "../llm/history-message";
 import { isSummaryCarrier } from "../context/etat-compression";
 import { sansAlerteDisque } from "./dispatch-outils";
 import { SENTINELLE } from "./run";

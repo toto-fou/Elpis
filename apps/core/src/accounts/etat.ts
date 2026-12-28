@@ -4,8 +4,8 @@ import { getUsernameById, readUserSettings } from "@elpis/auth";
 import type { DependancesJetons } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
 
-import { travailBac } from "../admin/bac";
-import type { PortBac } from "../admin/bac";
+import { sandboxWorkDir } from "../sandbox";
+import type { SandboxPort } from "../sandbox";
 import { exigerAdminLocal } from "../identity/etat";
 import { profilReseauDesReglages } from "../relay/identite";
 import type { Journal } from "../journal";
@@ -19,7 +19,7 @@ export interface DependancesEtat {
   readonly maintenant: () => number;
   /** Suspension propagée aux process (flux, terminaux, exécutions, main compris) ; vrai si main l'a reçue. */
   readonly publierSuspension: (uid: number) => Promise<boolean>;
-  readonly bac?: PortBac | undefined;
+  readonly bac?: SandboxPort | undefined;
   readonly journal: Journal;
 }
 
@@ -124,7 +124,7 @@ async function detruireBac(dep: DependancesEtat, uid: number): Promise<boolean> 
     if (!dep.bac) throw new Error("no sandbox driver in this process");
     const username = (await getUsernameById(dep.base, uid)) || `user_${uid}`;
     const profil = profilReseauDesReglages(await readUserSettings(dep.base, uid));
-    await dep.bac.detruireConteneur(uid, username, travailBac(username, uid), profil);
+    await dep.bac.destroyContainer(uid, username, sandboxWorkDir(username, uid), profil);
     return true;
   } catch (e) {
     dep.journal.warn(

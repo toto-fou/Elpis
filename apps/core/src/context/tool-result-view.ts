@@ -7,7 +7,7 @@ import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { BUDGET } from "./budget";
 import { chargerJson, neutraliserResultat, politiqueElagage, truncateHeadTail } from "./elagage";
-import { tokensToChars, tokensToCharsStable } from "./tokens";
+import { tokensToChars, tokensToCharsStable } from "../llm/tokens";
 
 const DESKTOP_EL_KEEP = ["id", "label", "role", "center", "auto_id", "value", "do"];
 /** A key of a desktop element worth keeping: anything but null, empty text, an empty list or an empty object. */

@@ -4,7 +4,7 @@ import { estErreurAnnulation, safeSlice, stringifyExactInts, warnThrottled } fro
 import { masquerSecretsTexte, neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
-import { idText } from "../../../context/history-message";
+import { idText } from "../../../llm/history-message";
 import { resultIsToolFailure } from "../../../loop/contrat-resultat";
 import { emit } from "../../../loop/evenements";
 import type { SurEvenement } from "../../../loop/evenements";

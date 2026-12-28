@@ -10,7 +10,7 @@ import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { neutraliserBalisesHarnais } from "../../../context/elagage";
-import { callId, callName, resultId } from "../../../context/history-message";
+import { callId, callName, resultId } from "../../../llm/history-message";
 import type { ContexteParent } from "../../catalogue";
 import { renderChecklist } from "../format-todo";
 

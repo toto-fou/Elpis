@@ -16,8 +16,8 @@ import {
   resultId,
   textContent,
   toolCallsOf,
-} from "../context/history-message";
-import type { HistoryMessage } from "../context/history-message";
+} from "../llm/history-message";
+import type { HistoryMessage } from "../llm/history-message";
 import type { ReportedTimings, ReportedUsage } from "../llm/usage";
 
 const HEAD_CHARS = 160;

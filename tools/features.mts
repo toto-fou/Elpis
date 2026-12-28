@@ -40,7 +40,17 @@ export const APPS: Readonly<Record<string, App>> = {
       },
       {
         name: "services",
-        members: ["accounts", "git", "identity", "llm", "notifications", "observability", "relay", "secrets"],
+        members: [
+          "accounts",
+          "git",
+          "identity",
+          "llm",
+          "notifications",
+          "observability",
+          "relay",
+          "sandbox",
+          "secrets",
+        ],
       },
       { name: "engine", members: ["chat", "context", "loop", "prompts", "tools", "turn"] },
       {
@@ -55,6 +65,7 @@ export const APPS: Readonly<Record<string, App>> = {
           "memory",
           "projects",
           "routines",
+          "settings",
           "skills",
           "voice",
           "web-preview",

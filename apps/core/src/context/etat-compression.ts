@@ -9,7 +9,7 @@ import { journal } from "../journal";
 import { parseLedgerLines, renderArtifactLedger } from "./compression/serialiseur";
 import { CTX } from "./config-contexte";
 import { isEphemeral } from "./elagage";
-import { roleOf, textContent, toolCallsOf } from "./history-message";
+import { roleOf, textContent, toolCallsOf } from "../llm/history-message";
 
 const log = journal("elpis.compressor");
 

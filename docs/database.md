@@ -112,7 +112,7 @@ Reference schemas:
 | `is_admin` | INTEGER | |
 | `must_change_pwd` | INTEGER | Set by an admin reset |
 | `avatar` | TEXT | |
-| `settings_json` | TEXT | Per-user settings (allowed keys: `apps/core/src/accounts/reglages.ts`) |
+| `settings_json` | TEXT | Per-user settings (allowed keys: `apps/core/src/settings/document.ts`) |
 
 #### `chats`
 

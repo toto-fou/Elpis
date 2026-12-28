@@ -22,7 +22,7 @@ import {
   roleOf,
   textContent,
   toolCallsOf,
-} from "../../context/history-message";
+} from "../history-message";
 import { z } from "zod";
 
 import { journal } from "../../journal";

@@ -25,7 +25,7 @@ import {
   measuredPromptTokens,
   noteRealUsage,
   payloadChars,
-} from "../context/tokens";
+} from "../llm/tokens";
 import {
   callId,
   callName,
@@ -35,7 +35,7 @@ import {
   roleOf,
   textContent,
   toolCallsOf,
-} from "../context/history-message";
+} from "../llm/history-message";
 import { currentTarget } from "../llm/cible";
 import { declaredWindow } from "../llm/fenetre-contexte";
 import { getModelContextSize } from "../llm/modeles";

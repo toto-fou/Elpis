@@ -208,7 +208,7 @@ darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   default; Slate and the default stay enabled. The user setting `skin`
   is reset to the default if it points to a disabled skin (GET and PUT).
 - **Enforced skin.** With `enforced`, every account is read as one that chose nothing
-  (`accounts/reglages.ts`): the default skin, in its own colors. `GET /api/skins` then lists that
+  (`settings/document.ts`): the default skin, in its own colors. `GET /api/skins` then lists that
   skin alone, without palettes, and personal skins are off; the interface takes a list of one as
   "no choice" and shows its name. The skin sent by a `PUT` is ignored and the stored one is kept,
   so it comes back when the option is turned off. The mode stays the account's.
@@ -243,7 +243,7 @@ darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   (active feature) without changing its shape; `GET /api/skins/perso` gives `max`; the setting `skin = "perso:<id>"` is accepted only for the
   owner. Config: `skins.user_custom` (true by default, false: routes return
   403 and the skin goes back to the default) and `skins.user_max` (10). The account's folder goes
-  away with the account (`accounts/suppression.ts`) and follows the `SKINS_DIR` backup.
+  away with the account (`admin/account-deletion.ts`) and follows the `SKINS_DIR` backup.
 - **Mascots.** A single registry `apps/frontend/assets/mascotte/mascottes.json`,
   read by the server (validation of `welcome_mascot`) and served to the interface
   (`mascottes_catalogue`). Off by default: `welcome_mascot_on` absent or false

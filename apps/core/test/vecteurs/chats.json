@@ -2244,7 +2244,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"deleted\":0}",
+      "corps": "{\"ok\":true,\"deleted\":1}",
       "entetes": {}
     },
     {

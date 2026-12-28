@@ -9,7 +9,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleChats } from "../src/chat/routes-chats";
-import { enforceRecentChatsCap, getChat, listChats, upsertChat } from "../src/chat/stockage";
+import { archiveChatsBeyondCap, getChat, listChats, upsertChat } from "../src/chat/stockage";
 import { projectRoutes } from "../src/projects/routes";
 import { getProject, projectBlock, setChatProject } from "../src/projects/store";
 import { appTest } from "./aides";
@@ -112,20 +112,20 @@ describe("projects", () => {
     expect((await getChat(t.base, 1, id))?.project_id).toBeNull();
   });
 
-  it("never counts nor deletes a project chat for the cap", async () => {
+  it("never counts nor archives a project chat for the cap", async () => {
     vi.stubEnv("APP_MAX_RECENT_CHATS", "1");
     try {
       const p = await create("A");
       for (let i = 0; i < 5; i++) await upsertChat(t.base, 1, `c${i}`, "t", [], i + 1);
       for (const id of ["c0", "c1"]) await setChatProject(t.base, 1, id, p.id);
-      await enforceRecentChatsCap(t.base, 1);
+      await archiveChatsBeyondCap(t.base, 1);
       expect((await listChats(t.base, 1, 0)).map((c) => c.id)).toEqual(["c4", "c1", "c0"]);
     } finally {
       vi.unstubAllEnvs();
     }
   });
 
-  it("archives, never deletes, the chats beyond the cap once out of their project", async () => {
+  it("archives the chats beyond the cap once out of their project", async () => {
     vi.stubEnv("APP_MAX_RECENT_CHATS", "2");
     try {
       const p = await create("A");
@@ -134,7 +134,7 @@ describe("projects", () => {
       const moved = await call("PUT", "/api/saved/chats/c0/project", { project_id: null });
       expect(moved.json["archived"]).toBe(1);
       expect((await call("DELETE", `/api/projects/${p.id}`)).json["archived"]).toBe(2);
-      await enforceRecentChatsCap(t.base, 1);
+      await archiveChatsBeyondCap(t.base, 1);
       expect((await listChats(t.base, 1, 0)).map((c) => c.id)).toEqual(["c4", "c3"]);
       expect((await listChats(t.base, 1, 1)).map((c) => c.id)).toEqual(["c2", "c1", "c0"]);
     } finally {
@@ -154,6 +154,7 @@ describe("projects", () => {
       expect(listed).toEqual([
         ["c4", null],
         ["c3", null],
+        ["c2", null],
         ["c1", null],
         ["c0", null],
       ]);

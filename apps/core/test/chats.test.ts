@@ -11,20 +11,24 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { Dirent } from "node:fs";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   addChatPrunedKeys,
+  archiveChatsBeyondCap,
   cleanCtxUsage,
   clearChatCtxUsage,
   deleteChat,
   finalizeTurnMeta,
+  getChat,
   getChatPlanMode,
   getChatTodos,
+  listChats,
   setChatPlanMode,
   setChatTodos,
   setChatTools,
   setTitleIfDefault,
+  unarchiveChat,
   upsertChat,
 } from "../src/chat/stockage";
 import { creerFamilleChats } from "../src/chat/routes-chats";
@@ -272,6 +276,55 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
       .map((d) => relative(racine, join(d.parentPath, d.name)))
       .sort();
     expect(restants).toEqual(V.fichiers_restants);
+  });
+});
+
+describe.each(MOTEURS)("cap on active chats (%s)", (engine) => {
+  let t: BaseDeTest;
+  const ids = async (archived: number): Promise<string[]> =>
+    (await listChats(t.base, 1, archived)).map((c) => c.id);
+
+  beforeEach(async () => {
+    t = ouvrirBaseDeTest(engine);
+    await initDb(t.base);
+    await createUser(t.base, "alice", "mdp-alice");
+    vi.stubEnv("APP_MAX_RECENT_CHATS", "3");
+    for (let i = 0; i < 5; i++)
+      await upsertChat(t.base, 1, `c${i}`, `t${i}`, [{ role: "user", content: `m${i}` }], i + 1);
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await t.fermer();
+  });
+
+  it("archives the chats used longest ago with all they hold, and deletes none", async () => {
+    expect(await archiveChatsBeyondCap(t.base, 1)).toBe(2);
+    expect([await ids(0), await ids(1)]).toEqual([
+      ["c4", "c3", "c2"],
+      ["c1", "c0"],
+    ]);
+    expect(await getChat(t.base, 1, "c0")).toMatchObject({
+      title: "t0",
+      archived: true,
+      messages: [{ role: "user", content: "m0" }],
+    });
+    expect(await archiveChatsBeyondCap(t.base, 1)).toBe(0);
+  });
+
+  it("a restored chat keeps its place in the list and is not archived again at once", async () => {
+    await archiveChatsBeyondCap(t.base, 1);
+    await unarchiveChat(t.base, 1, "c0");
+    expect(await archiveChatsBeyondCap(t.base, 1)).toBe(1);
+    expect([await ids(0), await ids(1)]).toEqual([
+      ["c4", "c3", "c0"],
+      ["c2", "c1"],
+    ]);
+  });
+
+  it("shows every active chat of a cap lowered since", async () => {
+    vi.stubEnv("APP_MAX_RECENT_CHATS", "1");
+    expect(await ids(0)).toEqual(["c4", "c3", "c2", "c1", "c0"]);
   });
 });
 

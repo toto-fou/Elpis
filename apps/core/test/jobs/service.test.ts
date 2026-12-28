@@ -9,7 +9,7 @@ import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteChat, enforceRecentChatsCap, getChat, upsertChat } from "../../src/chat/stockage";
+import { deleteChat, archiveChatsBeyondCap, getChat, upsertChat } from "../../src/chat/stockage";
 import { installerServiceJobs } from "../../src/jobs/branchements";
 import { enAttente, listerJobs } from "../../src/jobs/magasin";
 import { ServiceJobs } from "../../src/jobs/service";
@@ -767,11 +767,11 @@ describe("arrêts, suppression, plafond, redémarrage", () => {
     expect(b.tours).toHaveLength(0);
   });
 
-  it("`enforceRecentChatsCap` épargne les conversations à job actif", async () => {
+  it("the cap leaves a chat with a running job active", async () => {
     const id = await lancerJob(b, 1, "c1");
     for (let i = 0; i < 205; i++) await upsertChat(b.t.base, 1, `n${i}`, "x", [], 2000 + i);
-    await enforceRecentChatsCap(b.t.base, 1);
-    expect(await getChat(b.t.base, 1, "c1")).not.toBeNull();
+    expect(await archiveChatsBeyondCap(b.t.base, 1)).toBeGreaterThan(100);
+    expect((await getChat(b.t.base, 1, "c1"))?.archived).toBe(false);
     expect((await listerJobs(b.t.base, 1, "c1")).map((j) => j.id)).toEqual([id]);
   });
 

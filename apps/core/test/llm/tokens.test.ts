@@ -151,6 +151,18 @@ describe("repli estimé (vecteurs enregistrés)", () => {
     }
   });
 
+  it("a message weighed once is weighed again when one of its fields is replaced", () => {
+    const msg: Dict = { role: "assistant", content: "abcd" };
+    const weigh = (): number => m.tokens.payloadChars([msg]);
+    expect([weigh(), weigh()]).toEqual([4, 4]);
+    msg["content"] = [{ type: "text", text: "abcdef" }];
+    expect(weigh()).toBe(6);
+    msg["reasoning_content"] = "xy";
+    expect(weigh()).toBe(8);
+    msg["tool_calls"] = [{ id: "c1", function: { name: "f", arguments: "{}" } }];
+    expect(weigh()).toBe(11);
+  });
+
   it("lists: flat image costs, measured counts, share of the tools, text only for /apply-template", () => {
     for (const c of V.listes) {
       m.tokens.measuredRatio.clear();
@@ -283,10 +295,10 @@ describe("comptage exact sur le faux llama-server", () => {
     expect(s.sur("/tokenize")).toHaveLength(0);
   });
 
-  it("LRU borné à 2048 : la plus ancienne clé sort", async () => {
+  it("LRU bounded to 32768: the oldest key leaves", async () => {
     for (let i = 0; i < m.tokens.TOKENIZE_CACHE_MAX; i++) m.tokens.tokenizeCache.set(`k${i}`, i);
     expect(await m.tokens.countTokensExact("neuf", "m")).toBe(4);
-    expect(m.tokens.tokenizeCache.size).toBe(2048);
+    expect(m.tokens.tokenizeCache.size).toBe(32_768);
     expect(m.tokens.tokenizeCache.has("k0")).toBe(false);
     expect([...m.tokens.tokenizeCache.keys()].at(-1)).toContain('"m"');
   });

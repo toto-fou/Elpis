@@ -261,6 +261,24 @@ describe("suivi : ping, revalidation de session, déconnexion", () => {
     sonde.mockRestore();
   });
 
+  it("a replay longer than one read gives the event loop back between two reads, every line in order", async () => {
+    let breaks = 0;
+    reglerJournalPourTests({ dossier: join(dossier, "runs"), balayage: false });
+    reglerSuiviPourTests({ dormir: async () => void (breaks += 1) });
+    const j = new RunJournal(1, "c", "r1");
+    await j.open({});
+    for (let i = 0; i < 30; i++) j.append({ type: "tool_result", text: "x".repeat(100_000) });
+    await j.close();
+    const seen: unknown[] = [];
+    for await (const ev of evenementsDuRun(preparerSuivi(1, "c", null, null), {
+      signal: new AbortController().signal,
+      revalider: async () => true,
+    }))
+      seen.push(ev["_s"]);
+    expect(seen).toEqual(Array.from({ length: 32 }, (_, i) => i + 1));
+    expect(breaks).toBe(2);
+  });
+
   const busy = (): Promise<boolean> =>
     Promise.reject(Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" }));
 

@@ -136,6 +136,87 @@ service; what the application writes goes under `user_db/`
 edited in the console), `user_sandboxes/` and the other data folders listed
 below. No service writes into a code folder.
 
+### Layers and names
+
+Inside an app, `src` is cut into members: its first-level folders and its root
+files. In the interface, `features/<name>` and `components/<name>` are one
+member. Each member sits in a layer; `tools/features.mts` is the map, and two
+lint rules read it:
+
+- `elpis/layer-order`: a member imports its own layer and the layers below it,
+  never one above;
+- `elpis/feature-door`: a member that has an `index.ts` is imported through it
+  only.
+
+The imports that already broke a rule are counted, file by file, in
+`eslint-suppressions.json`; a count only goes down.
+
+Layers, from bottom to top:
+
+- core: platform, services, engine, features, console, assembly
+- toolhost: platform, services, engine, features, assembly
+- web: platform, shared, features, shell
+
+A name is the same in every app that has it (`apps/core/src/<name>/`,
+`apps/toolhost/src/<name>/`,
+`apps/frontend/src/{features,components}/<name>/`); the map also lists the root
+files of each `src`.
+
+| Name | core | toolhost | web |
+| --- | --- | --- | --- |
+| `accounts` | services |  |  |
+| `admin` | console |  | features |
+| `agents` |  |  | features |
+| `app` |  |  | shell |
+| `appearance` | features |  |  |
+| `audit-log` | platform |  |  |
+| `auth` |  |  | shared |
+| `charts` | features |  |  |
+| `chat` | engine |  | features |
+| `cli` | console |  |  |
+| `common` |  |  | shared |
+| `context` | engine |  |  |
+| `desktop` | features |  | features |
+| `editor` |  |  | features |
+| `entries` |  |  | shell |
+| `events` | platform |  |  |
+| `executions` | features |  |  |
+| `files` |  | services |  |
+| `git` | services | features |  |
+| `identity` | services |  |  |
+| `images` | features |  | features |
+| `jobs` | features |  |  |
+| `llm` | services |  |  |
+| `loop` | engine |  |  |
+| `mascot` |  |  | features |
+| `mcp` |  | engine |  |
+| `memory` | features |  |  |
+| `notifications` | services |  |  |
+| `observability` | services |  |  |
+| `office` |  | features |  |
+| `ops` | console |  |  |
+| `platform` |  |  | platform |
+| `projects` | features |  | features |
+| `prompts` | engine |  |  |
+| `relay` | services |  |  |
+| `root` |  |  | shell |
+| `routines` | features |  | features |
+| `sandbox` |  | services |  |
+| `secrets` | services |  | features |
+| `settings` |  |  | features |
+| `skills` | features |  | features |
+| `studio` |  |  | features |
+| `styles` |  |  | platform |
+| `templates` |  |  | features |
+| `terminal` |  | features | features |
+| `tools` | engine |  |  |
+| `turn` | engine |  |  |
+| `types` |  |  | platform |
+| `utils` |  |  | platform |
+| `voice` | features |  | features |
+| `web` | platform |  |  |
+| `web-preview` | features |  |  |
+
 ### `apps/core/` — the TypeScript core
 
 - `src/main.ts` (process, signals), `composition.ts` (assembly), `modules.ts`

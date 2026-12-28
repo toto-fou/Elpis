@@ -226,11 +226,16 @@ enforce it, with a suppression baseline that only shrinks.
 - A change that does not alter a component's public API (its `index.ts`, its
   package `exports`, its contract schemas) touches only that component: code,
   its tests on `devs/main`. Touching
-  more than two other components (the features of one app, `core:*`, `toolhost:*`
-  or `web:*`, count as one; tests, `tools/`, `.github/`, docs and root files count
-  as none) requires a changed public entry point or the pull request
-  label `mechanical` (broad mechanical change) or `cross-component`;
-  `tools/scope.mts` checks it and blocks the merge.
+  more than two other components requires a changed public entry point or the
+  pull request label `mechanical` (broad mechanical change) or
+  `cross-component`; `tools/scope.mts` checks it and blocks the merge. It
+  counts one component per app, or one per feature name across the apps and
+  packages, and keeps the smaller count; tests, `tools/`, `.github/`, docs and
+  root files count as none.
+- Inside an app, imports follow the layers and doors of
+  [ARCHITECTURE.md](ARCHITECTURE.md) › Layers and names (`elpis/layer-order`,
+  `elpis/feature-door`). Add a new folder or root file to `tools/features.mts`;
+  add no entry for these rules to `eslint-suppressions.json`.
 - One pull request = one lot: never batch several `devs/main` lots into one
   pull request.
 

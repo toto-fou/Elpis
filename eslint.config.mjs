@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** eslint.config.mjs — lint of the TypeScript (apps/*, packages/*, services/browser) and of the web app (apps/frontend/src, apps/frontend/test, SFC). */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import { builtinRules } from "eslint/use-at-your-own-risk";
 import tseslint from "typescript-eslint";
 import pluginVue from "eslint-plugin-vue";
+
+import { APPS, placeOf, refusedBy } from "./tools/features.mts";
 
 /** Invariant 3: only apps/core/src/context/tokens.ts counts tokens (/tokenize and /apply-template requests); the chars/token ratio is defined in @elpis/config alone. */
 const TOKEN_COUNTER = "apps/core/src/context/tokens.ts";
@@ -251,6 +254,52 @@ const liveSettingsRule = {
   },
 };
 
+const hasDoor = (folder) => existsSync(path.join(import.meta.dirname, folder, "index.ts"));
+/** Imports between the members of an app (tools/features.mts), one rule id per kind so baseline counts stay apart: `direction` also refuses a file whose member the map does not list. */
+const boundaryRule = (kind) => ({
+  meta: {
+    type: "problem",
+    messages: {
+      direction:
+        "{{from}} ({{fromLayer}}) must not import {{to}} ({{toLayer}}): a layer imports itself and the layers below it (tools/features.mts).",
+      door: "{{from}} ({{fromLayer}}) must import {{to}} ({{toLayer}}) through its index.ts, not a file inside it.",
+      undeclared: "{{member}} is not in the map of {{app}}: add it to its layer in tools/features.mts.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const file = path
+      .relative(import.meta.dirname, context.filename)
+      .split(path.sep)
+      .join("/");
+    const place = placeOf(file);
+    if (place === null) return {};
+    if (place.layer < 0)
+      return kind === "direction"
+        ? { Program: (node) => context.report({ node, messageId: "undeclared", data: place }) }
+        : {};
+    const check = ({ source }) => {
+      const literal = source?.type === "TemplateLiteral" && source.expressions.length === 0;
+      const spec = literal ? source.quasis[0].value.cooked : source?.value;
+      if (typeof spec !== "string" || !spec.startsWith(".")) return;
+      const target = path.posix.join(path.posix.dirname(file), spec.replace(/\?.*$/, "")).replace(/\/$/, "");
+      const to = refusedBy(kind, place, target, hasDoor);
+      if (to !== null)
+        context.report({
+          node: source,
+          messageId: kind,
+          data: { from: place.member, fromLayer: place.layerName, to: to.member, toLayer: to.layerName },
+        });
+    };
+    return {
+      ImportDeclaration: check,
+      ExportNamedDeclaration: check,
+      ExportAllDeclaration: check,
+      ImportExpression: check,
+    };
+  },
+});
+
 /** Silent failures (own rule id, so baseline counts stay apart from the invariant selectors). */
 const MESSAGE_ERRORS =
   "Silent failure forbidden: narrow and handle, log and rethrow, or use bestEffort() from @elpis/common (AGENTS.md › Error handling: zero silent failure).";
@@ -431,6 +480,8 @@ const ELPIS_PLUGIN = {
     "no-silent-failure": silentErrorRule,
     "legacy-path": builtinRules.get("no-restricted-imports"),
     "legacy-dynamic-import": builtinRules.get("no-restricted-syntax"),
+    "layer-order": boundaryRule("direction"),
+    "feature-door": boundaryRule("door"),
   },
 };
 const ERROR_RULES = {
@@ -593,6 +644,10 @@ export default defineConfig(
       "vue/html-indent": "off",
       "vue/html-closing-bracket-newline": "off",
     },
+  },
+  {
+    files: Object.values(APPS).map((app) => `${app.src}/**/*.{ts,vue}`),
+    rules: { "elpis/layer-order": "error", "elpis/feature-door": "error" },
   },
   // Interface texts come from the catalogues; tests read the French text on purpose.
   {

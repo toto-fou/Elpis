@@ -23,7 +23,8 @@ import {
 import type { ConfigImage, EngineConfig } from "../images/config";
 import { VIDEO_MODE } from "../images/engine-reply-schema";
 import { forgetCapabilities, getProvider } from "../images/service";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { refusEcritureCle } from "../llm/cle-coffre";
 import { exactHttpOrigin } from "../secrets/scope";
 import type { Acteur } from "../secrets/stockage";
@@ -171,9 +172,7 @@ async function saveKey(data: z.infer<typeof schemaCorpsCleImages>, base: Base, a
   return { ok: true, ...(await etatCleImages(getImageConfig(), base)) };
 }
 
-function route(method: DefinitionRoute["methode"], path: string, handle: Traitement): DefinitionRoute {
-  return { methode: method, chemin: path, processus: ["admin"], acces: "admin", traiter: handle };
-}
+const route = routesOf(["admin"], "admin");
 
 /** Tests and models always answer 200 with `ok` (a failed test is not a failed request); the key is never sent back. */
 export function creerFamilleAdminImages(dep: DependancesAdminImages): Famille {

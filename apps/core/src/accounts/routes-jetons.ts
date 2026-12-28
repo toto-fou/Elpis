@@ -12,6 +12,7 @@ import { ListToolsResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { urlDeBase } from "./aides";
 import { auditerRequete } from "../audit-log/auditer";
 import { t } from "../language";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "./routes";
 import type { AccountsDeps } from "./routes";
@@ -90,119 +91,91 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
 
 const TOKEN_PATH = { path: { token_id: intParam() } } as const;
 
+const mainSession = routesOf(["main"], "session");
+
 export function creerFamilleJetons(dep: AccountsDeps): Famille {
   const base = dep.auth.base;
   return {
     nom: "jetons",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/api/tokens",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const tokens = await listerJetons(base, uid);
-          const pol = politique(dep.auth.config());
-          const url = urlDeBase(req);
-          let libelles: Readonly<Record<string, string>> = {};
-          try {
-            libelles = dep.libellesCategories?.() ?? {};
-          } catch {
-            libelles = {};
-          }
-          return {
-            tokens,
-            policy: {
-              ...pol,
-              families: pol.tools_families.map((f) => ({
-                name: f,
-                label: libelles[CATEGORIE_DE_FAMILLE[f] ?? f] || f,
-              })),
-            },
-            bridge_url: `${url}/api/mcp-bridge`,
-            tools_url: `${url}/api/tools`,
-          };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/tokens",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const corps = parseBody(req, schemaCorpsCreationJeton);
-          const type = corps.kind ?? "tools";
-          const jours = corps.days;
-          try {
-            const [token, item] = await creerJeton(
-              dep.auth,
-              uid,
-              type,
-              corps.name?.trim() || t("server:tool_token.default_name"),
-              corps.families ?? [],
-              jours === "" || jours === null ? undefined : jours,
-            );
-            auditerRequete(req, "token.create", {
-              token_id: item.id,
-              name: item.name,
-              type: item.kind,
-              expires_at: item.expires_at,
-            });
-            return { token, item };
-          } catch (e) {
-            if (e instanceof ErreurJeton) throw new HttpError(422, e.message);
-            throw e;
-          }
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/tokens/:token_id/regenerate",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const { token_id } = parseParams(req, TOKEN_PATH).path;
-          let sortie: Awaited<ReturnType<typeof regenererJeton>>;
-          try {
-            sortie = await regenererJeton(dep.auth, uid, token_id);
-          } catch (e) {
-            if (e instanceof ErreurJeton) throw new HttpError(422, e.message);
-            throw e;
-          }
-          if (!sortie) throw new HttpError(404, "Token not found.");
-          auditerRequete(req, "token.regenerate", { token_id, new_token_id: sortie[1].id });
-          return { token: sortie[0], item: sortie[1] };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/tokens/schema/:family",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          requestAccountId(req);
-          const { family } = parseParams(req, { path: { family: textParam() } }).path;
-          if (!politique(dep.auth.config()).tools_families.includes(family))
-            throw new HttpError(404, "Unknown tool family.");
-          return { family, tools: await outilsDeFamille(family) };
-        },
-      },
-      {
-        methode: "DELETE",
-        chemin: "/api/tokens/:token_id",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const { token_id } = parseParams(req, TOKEN_PATH).path;
-          if (!(await revoquerJeton(base, uid, token_id))) throw new HttpError(404, "Token not found.");
-          auditerRequete(req, "token.delete", { token_id });
-          return { ok: true };
-        },
-      },
+      mainSession("GET", "/api/tokens", async (req) => {
+        const uid = requestAccountId(req);
+        const tokens = await listerJetons(base, uid);
+        const pol = politique(dep.auth.config());
+        const url = urlDeBase(req);
+        let libelles: Readonly<Record<string, string>> = {};
+        try {
+          libelles = dep.libellesCategories?.() ?? {};
+        } catch {
+          libelles = {};
+        }
+        return {
+          tokens,
+          policy: {
+            ...pol,
+            families: pol.tools_families.map((f) => ({
+              name: f,
+              label: libelles[CATEGORIE_DE_FAMILLE[f] ?? f] || f,
+            })),
+          },
+          bridge_url: `${url}/api/mcp-bridge`,
+          tools_url: `${url}/api/tools`,
+        };
+      }),
+      mainSession("POST", "/api/tokens", async (req) => {
+        const uid = requestAccountId(req);
+        const corps = parseBody(req, schemaCorpsCreationJeton);
+        const type = corps.kind ?? "tools";
+        const jours = corps.days;
+        try {
+          const [token, item] = await creerJeton(
+            dep.auth,
+            uid,
+            type,
+            corps.name?.trim() || t("server:tool_token.default_name"),
+            corps.families ?? [],
+            jours === "" || jours === null ? undefined : jours,
+          );
+          auditerRequete(req, "token.create", {
+            token_id: item.id,
+            name: item.name,
+            type: item.kind,
+            expires_at: item.expires_at,
+          });
+          return { token, item };
+        } catch (e) {
+          if (e instanceof ErreurJeton) throw new HttpError(422, e.message);
+          throw e;
+        }
+      }),
+      mainSession("POST", "/api/tokens/:token_id/regenerate", async (req) => {
+        const uid = requestAccountId(req);
+        const { token_id } = parseParams(req, TOKEN_PATH).path;
+        let sortie: Awaited<ReturnType<typeof regenererJeton>>;
+        try {
+          sortie = await regenererJeton(dep.auth, uid, token_id);
+        } catch (e) {
+          if (e instanceof ErreurJeton) throw new HttpError(422, e.message);
+          throw e;
+        }
+        if (!sortie) throw new HttpError(404, "Token not found.");
+        auditerRequete(req, "token.regenerate", { token_id, new_token_id: sortie[1].id });
+        return { token: sortie[0], item: sortie[1] };
+      }),
+      mainSession("GET", "/api/tokens/schema/:family", async (req) => {
+        requestAccountId(req);
+        const { family } = parseParams(req, { path: { family: textParam() } }).path;
+        if (!politique(dep.auth.config()).tools_families.includes(family))
+          throw new HttpError(404, "Unknown tool family.");
+        return { family, tools: await outilsDeFamille(family) };
+      }),
+      mainSession("DELETE", "/api/tokens/:token_id", async (req) => {
+        const uid = requestAccountId(req);
+        const { token_id } = parseParams(req, TOKEN_PATH).path;
+        if (!(await revoquerJeton(base, uid, token_id))) throw new HttpError(404, "Token not found.");
+        auditerRequete(req, "token.delete", { token_id });
+        return { ok: true };
+      }),
     ],
   };
 }

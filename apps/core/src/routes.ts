@@ -4,6 +4,7 @@ import type {
   DefinitionRoute as DefinitionRouteHttp,
   Famille as FamilleHttp,
   Gardes as GardesHttp,
+  Traitement,
   VerificationRoute,
 } from "@elpis/http";
 
@@ -30,6 +31,14 @@ declare module "@elpis/http" {
 export type DefinitionRoute = DefinitionRouteHttp<ModeApp, Acces>;
 export type Famille = FamilleHttp<ModeApp, Acces>;
 export type Gardes = GardesHttp<Acces>;
+
+/** Builder of a family's routes, its process and access spelled at its creation: `routesOf(["admin"], "admin")`. */
+export function routesOf(
+  processus: readonly ModeApp[],
+  acces: Acces,
+): (methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement) => DefinitionRoute {
+  return (methode, chemin, traiter) => ({ methode, chemin, processus, acces, traiter });
+}
 
 /** Route de la console : jamais dans main, sauf le canal interne de process à process. */
 function estRouteAdministration(chemin: string): boolean {

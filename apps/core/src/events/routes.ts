@@ -7,6 +7,7 @@ import type { FastifyRequest } from "fastify";
 import type { Journal } from "../journal";
 import { guardRevalidation } from "./revalidation-guard";
 import { LIVE_BODY_MAX } from "../notifications/envoi";
+import { routesOf } from "../routes";
 import type { DefinitionRoute, Famille } from "../routes";
 import { servirCanal } from "./canal";
 import type { CanalInterne } from "./canal";
@@ -127,58 +128,42 @@ function signalerOuverture(ctx: ContexteRoutes, chemin: string): void {
   }
 }
 
+const mainInternal = routesOf(["main"], "interne");
+
 function routesMain(ctx: ContexteRoutes, main: ContexteMain): DefinitionRoute[] {
   return [
-    {
-      methode: "GET",
-      chemin: "/api/internal/events",
-      processus: ["main"],
-      acces: "interne",
-      traiter: (requete, reponse) => {
-        signalerOuverture(ctx, "/api/internal/events");
-        return servirCanal(reponse, main.canal, entete(requete, "last-event-id"), {
-          arret: ctx.arret,
-          graceMs: ctx.graceArretMs,
-          pingMs: main.pingCanalMs,
-          journal: ctx.journal,
-        });
-      },
-    },
-    {
-      methode: "POST",
-      chemin: "/api/internal/events",
-      processus: ["main"],
-      acces: "interne",
-      traiter: async (requete) => {
-        const corps = readJsonBody(requete);
-        const message: unknown = corps.present ? corps.value : undefined;
-        if (!estDict(message) || typeof message["type"] !== "string" || message["type"] === "")
-          throw new HttpError(400, TYPE_REQUIRED);
-        const type = message["type"];
-        if (!TYPES_ADMIN.has(type)) throw new HttpError(400, `Event type refused on this channel: ${type}`);
-        if (
-          (type === "session_revoked" || type === "account_suspended") &&
-          !accountEventSchema.safeParse(message).success
-        )
-          throw new HttpError(400, INVALID_ACCOUNT_ID);
-        if (type === "session_revoked") await applySessionRevocation(message, main.cibles);
-        else if (type === "account_suspended") await applyAccountSuspension(message, main.cibles);
-        else if (type === "model_cache_refresh") main.rafraichirModeles?.();
-        else if (type === "notification") {
-          const notification = notificationDeLAdmin(message);
-          if (notification === null) throw new HttpError(400, NOTIFICATION_INVALIDE);
-          ctx.systemEvents.broadcast(notification, { relais: false });
-        } else ctx.systemEvents.broadcast(message, { relais: false });
-        return { ok: true };
-      },
-    },
-    {
-      methode: "GET",
-      chemin: "/api/internal/status",
-      processus: ["main"],
-      acces: "interne",
-      traiter: () => main.empreinte.statut(),
-    },
+    mainInternal("GET", "/api/internal/events", (requete, reponse) => {
+      signalerOuverture(ctx, "/api/internal/events");
+      return servirCanal(reponse, main.canal, entete(requete, "last-event-id"), {
+        arret: ctx.arret,
+        graceMs: ctx.graceArretMs,
+        pingMs: main.pingCanalMs,
+        journal: ctx.journal,
+      });
+    }),
+    mainInternal("POST", "/api/internal/events", async (requete) => {
+      const corps = readJsonBody(requete);
+      const message: unknown = corps.present ? corps.value : undefined;
+      if (!estDict(message) || typeof message["type"] !== "string" || message["type"] === "")
+        throw new HttpError(400, TYPE_REQUIRED);
+      const type = message["type"];
+      if (!TYPES_ADMIN.has(type)) throw new HttpError(400, `Event type refused on this channel: ${type}`);
+      if (
+        (type === "session_revoked" || type === "account_suspended") &&
+        !accountEventSchema.safeParse(message).success
+      )
+        throw new HttpError(400, INVALID_ACCOUNT_ID);
+      if (type === "session_revoked") await applySessionRevocation(message, main.cibles);
+      else if (type === "account_suspended") await applyAccountSuspension(message, main.cibles);
+      else if (type === "model_cache_refresh") main.rafraichirModeles?.();
+      else if (type === "notification") {
+        const notification = notificationDeLAdmin(message);
+        if (notification === null) throw new HttpError(400, NOTIFICATION_INVALIDE);
+        ctx.systemEvents.broadcast(notification, { relais: false });
+      } else ctx.systemEvents.broadcast(message, { relais: false });
+      return { ok: true };
+    }),
+    mainInternal("GET", "/api/internal/status", () => main.empreinte.statut()),
   ];
 }
 

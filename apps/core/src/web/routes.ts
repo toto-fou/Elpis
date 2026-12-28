@@ -26,6 +26,7 @@ import { resoudreUrlPublique } from "./urls-publiques";
 import type { Process, RequetePublique } from "./urls-publiques";
 import type { ModeApp } from "../mode";
 import { PRODUCT_VERSION } from "../version";
+import { routesOf } from "../routes";
 import type { DefinitionRoute, Famille } from "../routes";
 import { drapeauxVoix } from "../voice/config";
 
@@ -183,6 +184,10 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
   };
 }
 
+const bothPublic = routesOf(["main", "admin"], "public");
+const mainPublic = routesOf(["main"], "public");
+const adminPublic = routesOf(["admin"], "public");
+
 /** Interface routes of a process; the `apps/frontend/` folder and the BUILD_ID come from the config. */
 export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexion): Famille {
   const frontend = join(config.PROJECT_ROOT, "apps", "frontend");
@@ -215,92 +220,53 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
     return rep.type("text/html; charset=utf-8").send(adminSeparatedPage());
   };
   const routes: DefinitionRoute[] = [
-    {
-      methode: ["GET", "HEAD"],
-      chemin: "/static/*",
-      processus: ["main", "admin"],
-      acces: "public",
-      traiter: servirStatique(frontend),
-    },
-    {
-      // HTML preview of code blocks: its own policy (about:srcdoc would inherit that of the page).
-      methode: "GET",
-      chemin: CHEMIN_APERCU_CODE,
-      processus: ["main", "admin"],
-      acces: "public",
-      traiter: (_req, rep) =>
-        rep
-          .type("text/html; charset=utf-8")
-          .headers({ ...SANS_CACHE, "content-security-policy": POLITIQUE_APERCU_CODE })
-          .send(PAGE_APERCU_CODE),
-    },
-    {
-      methode: "GET",
-      chemin: "/api/public-config",
-      processus: ["main", "admin"],
-      acces: "public",
-      traiter: async (req) => ({
-        ...configPublique(req, mode),
-        ...(methodes === undefined ? {} : await methodes()),
-      }),
-    },
-    {
-      methode: "GET",
-      chemin: "/api/welcome-image",
-      processus: ["main"],
-      acces: "public",
-      traiter: (_req, rep) => {
-        const logo = logoAccueil();
-        if (!logo) throw new HttpError(404, "No welcome logo stored.");
-        return rep
-          .type(logo.type.startsWith("text/") ? `${logo.type}; charset=utf-8` : logo.type)
-          .headers({ "cache-control": "public, max-age=31536000, immutable", etag: `"${logo.empreinte}"` })
-          .send(logo.octets);
-      },
-    },
-    {
-      // Specific to TS: application logo served separately (the data URI is not repeated in each bubble).
-      methode: "GET",
-      chemin: "/api/app-logo",
-      processus: ["main", "admin"],
-      acces: "public",
-      traiter: (_req, rep) => {
-        const logo = logoApplication();
-        if (!logo) throw new HttpError(404, "No application logo stored.");
-        return rep
-          .type(logo.type)
-          .headers({
-            "cache-control": "public, max-age=31536000, immutable",
-            etag: `"${logo.empreinte}"`,
-            "x-content-type-options": "nosniff",
-            "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-          })
-          .send(logo.octets);
-      },
-    },
+    bothPublic(["GET", "HEAD"], "/static/*", servirStatique(frontend)),
+    // HTML preview of code blocks: its own policy (about:srcdoc would inherit that of the page).
+    bothPublic("GET", CHEMIN_APERCU_CODE, (_req, rep) =>
+      rep
+        .type("text/html; charset=utf-8")
+        .headers({ ...SANS_CACHE, "content-security-policy": POLITIQUE_APERCU_CODE })
+        .send(PAGE_APERCU_CODE),
+    ),
+    bothPublic("GET", "/api/public-config", async (req) => ({
+      ...configPublique(req, mode),
+      ...(methodes === undefined ? {} : await methodes()),
+    })),
+    mainPublic("GET", "/api/welcome-image", (_req, rep) => {
+      const logo = logoAccueil();
+      if (!logo) throw new HttpError(404, "No welcome logo stored.");
+      return rep
+        .type(logo.type.startsWith("text/") ? `${logo.type}; charset=utf-8` : logo.type)
+        .headers({ "cache-control": "public, max-age=31536000, immutable", etag: `"${logo.empreinte}"` })
+        .send(logo.octets);
+    }),
+    // Specific to TS: application logo served separately (the data URI is not repeated in each bubble).
+    bothPublic("GET", "/api/app-logo", (_req, rep) => {
+      const logo = logoApplication();
+      if (!logo) throw new HttpError(404, "No application logo stored.");
+      return rep
+        .type(logo.type)
+        .headers({
+          "cache-control": "public, max-age=31536000, immutable",
+          etag: `"${logo.empreinte}"`,
+          "x-content-type-options": "nosniff",
+          "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        })
+        .send(logo.octets);
+    }),
   ];
   if (mode === "admin") {
     for (const chemin of ["/", "/admin", "/admin/"]) {
-      routes.push({
-        methode: "GET",
-        chemin,
-        processus: ["admin"],
-        acces: "public",
-        traiter: page("admin.html", { "cache-control": SANS_CACHE["cache-control"] }),
-      });
+      routes.push(
+        adminPublic("GET", chemin, page("admin.html", { "cache-control": SANS_CACHE["cache-control"] })),
+      );
     }
   } else {
     for (const chemin of APP_PATHS) {
-      routes.push({
-        methode: "GET",
-        chemin,
-        processus: ["main"],
-        acces: "public",
-        traiter: page("index.html", SANS_CACHE),
-      });
+      routes.push(mainPublic("GET", chemin, page("index.html", SANS_CACHE)));
     }
     for (const chemin of ["/admin", "/admin/"]) {
-      routes.push({ methode: "GET", chemin, processus: ["main"], acces: "public", traiter: adminRedirige });
+      routes.push(mainPublic("GET", chemin, adminRedirige));
     }
   }
   return { nom: "interface", routes };

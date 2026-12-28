@@ -26,7 +26,8 @@ import { z } from "zod";
 
 import type { Journal } from "../journal";
 import { auditerRequete } from "../audit-log/auditer";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { instanceFolders, restoreFromZip } from "../ops/restore";
 import type { RestoreFolders } from "../ops/restore";
 import { errorText } from "../ops/erreurs-os";
@@ -103,9 +104,7 @@ interface DependancesSauvegarde {
   readonly dossiers?: () => RestoreFolders;
 }
 
-function route(methode: "GET" | "POST", chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 /** The restore form: an uploaded archive and an optional scope text. */
 const RESTORE_FORM = z.object({

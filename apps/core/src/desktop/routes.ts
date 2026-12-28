@@ -28,7 +28,8 @@ import {
 } from "../bureau";
 import type { CoreModule } from "../core-module";
 import { journal } from "../journal";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 
 const log = journal("desktop");
 const CADDY_CA_FILE = "/etc/caddy/elpis-pki/ca.crt";
@@ -52,14 +53,8 @@ function caPath(): string {
   return configured.trim() || CADDY_CA_FILE;
 }
 
-function route(
-  method: "GET" | "POST",
-  path: string,
-  access: "session" | "public",
-  handle: Traitement,
-): DefinitionRoute {
-  return { methode: method, chemin: path, processus: ["main"], acces: access, traiter: handle };
-}
+const mainSession = routesOf(["main"], "session");
+const mainPublic = routesOf(["main"], "public");
 
 export function createDesktopRoutes(deps: DesktopRoutesDeps): Famille {
   const { base } = deps;
@@ -117,15 +112,15 @@ export function createDesktopRoutes(deps: DesktopRoutesDeps): Famille {
   return {
     nom: "desktop",
     routes: [
-      route("GET", "/api/desktop/targets", "session", targets),
-      route("GET", "/api/desktop/active-target", "session", activeTarget),
-      route("POST", "/api/desktop/active-target", "session", setTarget),
-      route("GET", "/api/desktop/agent-bundle", "public", agentBundle),
-      route("GET", "/api/desktop/install.sh", "public", shellInstaller),
-      route("GET", "/api/desktop/install.ps1", "public", powershellInstaller),
-      route("GET", "/api/desktop/ca.crt", "public", localCa),
-      route("GET", "/agent", "public", shellInstaller),
-      route("GET", "/agent.ps1", "public", powershellInstaller),
+      mainSession("GET", "/api/desktop/targets", targets),
+      mainSession("GET", "/api/desktop/active-target", activeTarget),
+      mainSession("POST", "/api/desktop/active-target", setTarget),
+      mainPublic("GET", "/api/desktop/agent-bundle", agentBundle),
+      mainPublic("GET", "/api/desktop/install.sh", shellInstaller),
+      mainPublic("GET", "/api/desktop/install.ps1", powershellInstaller),
+      mainPublic("GET", "/api/desktop/ca.crt", localCa),
+      mainPublic("GET", "/agent", shellInstaller),
+      mainPublic("GET", "/agent.ps1", powershellInstaller),
     ],
   };
 }

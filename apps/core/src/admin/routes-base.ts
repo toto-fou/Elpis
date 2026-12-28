@@ -15,7 +15,8 @@ import type { DependancesBascule } from "../ops/bascule";
 import type { SourceGenerations } from "../ops/redemarrage";
 import { checkTarget, describe, ErreurTransfert, transferer } from "../ops/transfert";
 import type { Cible, CibleServeur } from "../ops/transfert";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import { parseBody } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
@@ -100,13 +101,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
     ...(dep.generations === undefined ? {} : { generations: dep.generations }),
     ...(dep.pauseGenerationsMs === undefined ? {} : { pauseGenerationsMs: dep.pauseGenerationsMs }),
   };
-  const route = (methode: "GET" | "POST", chemin: string, traiter: Traitement): DefinitionRoute => ({
-    methode,
-    chemin,
-    processus: ["admin"],
-    acces: "admin",
-    traiter,
-  });
+  const route = routesOf(["admin"], "admin");
   return {
     nom: "admin-base",
     routes: [

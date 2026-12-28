@@ -53,7 +53,8 @@ import { diffConfig } from "./config-diff";
 import type { Journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
 import { acteurDe } from "../secrets/routes";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
 
 interface DependancesAdminIdentite {
@@ -71,13 +72,7 @@ const CIBLES_AUDIT_MAX = 5;
 
 const SANS_CACHE = { "cache-control": "no-store" };
 
-function route(
-  methode: "GET" | "PUT" | "POST" | "DELETE",
-  chemin: string,
-  traiter: Traitement,
-): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 /** Section `auth` du fichier (créée vide si absente) rangée dans `cfg`, `providers` toujours une liste. */
 function sectionAEcrire(cfg: Dict): { section: Dict; providers: unknown[] } {

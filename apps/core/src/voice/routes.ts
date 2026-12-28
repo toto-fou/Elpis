@@ -13,6 +13,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import { journal } from "../journal";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { AudioInvalide, DUREE_MINIMALE_MS, dureeMs, valideWavDictee } from "./audio";
 import type { EnTeteWav } from "./audio";
@@ -232,6 +233,8 @@ function erreurHttp(e: VoiceError): HttpError {
   return new HttpError(e.statut, e.message);
 }
 
+const mainSession = routesOf(["main"], "session");
+
 export function creerFamilleVoix(dep: DependancesVoix): Famille {
   const moteur: MoteurVoix = dep.moteur ?? { transcribe, synthesize: (t, cfg) => synthesize(t, cfg) };
 
@@ -351,15 +354,9 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
   return {
     nom: "voix",
     routes: [
-      { methode: "GET", chemin: "/api/voice/status", processus: ["main"], acces: "session", traiter: statut },
-      {
-        methode: "POST",
-        chemin: "/api/voice/transcribe",
-        processus: ["main"],
-        acces: "session",
-        traiter: transcrire,
-      },
-      { methode: "POST", chemin: "/api/voice/speak", processus: ["main"], acces: "session", traiter: parler },
+      mainSession("GET", "/api/voice/status", statut),
+      mainSession("POST", "/api/voice/transcribe", transcrire),
+      mainSession("POST", "/api/voice/speak", parler),
     ],
   };
 }

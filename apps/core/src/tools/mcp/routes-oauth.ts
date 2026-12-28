@@ -51,6 +51,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { urlDeBase } from "../../accounts/aides";
 import { auditerRefus, auditerRequete, ipDeRequete } from "../../audit-log/auditer";
+import { routesOf } from "../../routes";
 import type { Famille } from "../../routes";
 import { requestAccountId } from "../../accounts/routes";
 import {
@@ -293,6 +294,9 @@ function borner(v: unknown): string {
   return boundedText(strPy(v ?? ""), 100);
 }
 
+const mainPublic = routesOf(["main"], "public");
+const mainSession = routesOf(["main"], "session");
+
 export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
   const base = dep.oauth.base;
   const nomDe = (uid: number): Promise<string | null> =>
@@ -479,316 +483,246 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
       });
     },
     routes: [
-      {
-        methode: "GET",
-        chemin: "/.well-known/oauth-protected-resource",
-        processus: ["main"],
-        acces: "public",
-        traiter: (req, rep) => prm(req, rep),
-      },
-      {
-        methode: "GET",
-        chemin: `/.well-known/oauth-protected-resource${RESOURCE_PATH}`,
-        processus: ["main"],
-        acces: "public",
-        traiter: (req, rep) => prm(req, rep),
-      },
-      {
-        methode: "GET",
-        chemin: `/.well-known/oauth-protected-resource${RESOURCE_PATH}/:family`,
-        processus: ["main"],
-        acces: "public",
-        traiter: (req, rep) => prm(req, rep, (req.params as { family: string }).family),
-      },
-      {
-        methode: "GET",
-        chemin: "/.well-known/oauth-authorization-server",
-        processus: ["main"],
-        acces: "public",
-        traiter: (req, rep) => {
-          const pol = exigerActive();
-          const url = urlApp(req);
-          const meta: Record<string, unknown> = {
-            issuer: url,
-            authorization_endpoint: `${url}/oauth/authorize`,
-            token_endpoint: `${url}/oauth/token`,
-            revocation_endpoint: `${url}/oauth/revoke`,
-            scopes_supported: scopesSupported(pol),
-            response_types_supported: ["code"],
-            response_modes_supported: ["query"],
-            grant_types_supported: ["authorization_code", "refresh_token"],
-            token_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post"],
-            revocation_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post"],
-            code_challenge_methods_supported: ["S256"],
-            client_id_metadata_document_supported: true,
-            authorization_response_iss_parameter_supported: true,
-          };
-          if (pol.dcr_enabled) meta["registration_endpoint"] = `${url}/oauth/register`;
-          return json(rep, meta);
-        },
-      },
+      mainPublic("GET", "/.well-known/oauth-protected-resource", (req, rep) => prm(req, rep)),
+      mainPublic("GET", `/.well-known/oauth-protected-resource${RESOURCE_PATH}`, (req, rep) => prm(req, rep)),
+      mainPublic("GET", `/.well-known/oauth-protected-resource${RESOURCE_PATH}/:family`, (req, rep) =>
+        prm(req, rep, (req.params as { family: string }).family),
+      ),
+      mainPublic("GET", "/.well-known/oauth-authorization-server", (req, rep) => {
+        const pol = exigerActive();
+        const url = urlApp(req);
+        const meta: Record<string, unknown> = {
+          issuer: url,
+          authorization_endpoint: `${url}/oauth/authorize`,
+          token_endpoint: `${url}/oauth/token`,
+          revocation_endpoint: `${url}/oauth/revoke`,
+          scopes_supported: scopesSupported(pol),
+          response_types_supported: ["code"],
+          response_modes_supported: ["query"],
+          grant_types_supported: ["authorization_code", "refresh_token"],
+          token_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post"],
+          revocation_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post"],
+          code_challenge_methods_supported: ["S256"],
+          client_id_metadata_document_supported: true,
+          authorization_response_iss_parameter_supported: true,
+        };
+        if (pol.dcr_enabled) meta["registration_endpoint"] = `${url}/oauth/register`;
+        return json(rep, meta);
+      }),
       ...[
         "/.well-known/oauth-protected-resource",
         "/.well-known/oauth-authorization-server",
         "/oauth/register",
         "/oauth/token",
         "/oauth/revoke",
-      ].map((chemin) => ({
-        methode: "OPTIONS" as const,
-        chemin,
-        processus: ["main" as const],
-        acces: "public" as const,
-        traiter: preflight,
-      })),
-      {
-        methode: "POST",
-        chemin: "/oauth/register",
-        processus: ["main"],
-        acces: "public",
-        traiter: async (req, rep) => {
-          const pol = exigerActive();
-          if (!pol.dcr_enabled)
-            return json(
-              rep,
-              {
-                error: "access_denied",
-                error_description: "Dynamic registration disabled by the administrator.",
-              },
-              403,
-            );
-          const brut = corpsLu(req);
-          const octets = brut.length > 0 ? brut : Buffer.from("{}");
-          let meta: unknown;
-          try {
-            pyJsonLoadsOctets(octets);
-            meta = pyJsonLoads(texteJsonPy(octets));
-          } catch (e) {
-            if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
-              return json(rep, { error: "invalid_client_metadata", error_description: "Invalid JSON." }, 400);
-            throw e;
-          }
-          try {
-            const client = await registerClient(dep.oauth, meta);
-            auditerEnregistrement(req, {
-              client_id: client["client_id"],
-              client_name: borner(client["client_name"]),
-            });
-            return json(rep, client, 201);
-          } catch (e) {
-            if (e instanceof ErreurOAuth) return erreurOAuth(rep, e);
-            throw e;
-          }
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/oauth/authorize",
-        processus: ["main"],
-        acces: "public",
-        traiter: async (req, rep) => {
-          const pol = exigerActive();
-          const brute = decouperCible(req.originalUrl).requete;
-          const q = new Map(analyserRequete(brute));
-          // Connexion d'abord : un document CIMD n'est récupéré que pour un compte connecté.
-          const uid = await compteConnecte(req);
-          if (uid === null) {
-            const texte = decoderUtf8Py(Buffer.from(brute, "latin1"));
-            const suivant = "/oauth/authorize" + (texte ? `?${texte}` : "");
-            return rediriger(rep, "/?oauth_next=" + quotePy(suivant, ""));
-          }
-          const d = await validerDemande(req, rep, q, pol);
-          if ("refus" in d) return d.refus;
-          return pageConsentement(rep, uid, d);
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/oauth/authorize",
-        processus: ["main"],
-        acces: "public",
-        traiter: async (req, rep) => {
-          const pol = exigerActive();
-          const champs = analyserFormulaire(corpsLu(req));
-          if (champs === null) return refusalPage(rep, t("pages:oauth.unreadable_form"));
-          const claims = verifyClaims(champs.get("req")?.[0] ?? "", cleConsentement(), {
-            aud: CONSENT_AUD,
-            now: instant(),
-            maxSkewS: CONSENT_TTL_S,
-          });
-          const uid = await compteConnecte(req);
-          if (!claims || uid === null || intPy(veritePy(claims["uid"]) ? claims["uid"] : 0) !== uid)
-            return refusalPage(rep, t("pages:oauth.expired"));
-          const ruri = strPy(claims["ruri"]);
-          const state = strPy(veritePy(claims["st"]) ? claims["st"] : "");
-          const clientId = strPy(claims["cid"]);
-          const refuser = async (scope: string[]): Promise<void> =>
-            auditerRequete(
-              req,
-              "oauth.authorize.denied",
-              { client_id: clientId, scope },
-              { userId: uid, username: await nomDe(uid) },
-            );
-          const demandees = (veritePy(claims["fams"]) ? (claims["fams"] as unknown[]) : []).map((f) =>
-            strPy(f),
+      ].map((chemin) => mainPublic("OPTIONS", chemin, preflight)),
+      mainPublic("POST", "/oauth/register", async (req, rep) => {
+        const pol = exigerActive();
+        if (!pol.dcr_enabled)
+          return json(
+            rep,
+            {
+              error: "access_denied",
+              error_description: "Dynamic registration disabled by the administrator.",
+            },
+            403,
           );
-          if ((champs.get("decision") ?? [""])[0] !== "allow") {
-            await refuser(demandees);
-            return redirectionErreur(req, rep, ruri, state, "access_denied", "Access denied by the user.");
-          }
-          const choisies = new Set(champs.get("fam") ?? []);
-          const familles = demandees.filter((f) => choisies.has(f) && pol.families.includes(f));
-          if (familles.length === 0) {
-            await refuser([]);
-            return redirectionErreur(req, rep, ruri, state, "access_denied", "No family authorized.");
-          }
-          const code = await issueCode(dep.oauth, {
-            client_id: clientId,
-            user_id: uid,
-            redirect_uri: veritePy(claims["imp"]) ? "" : ruri,
-            code_challenge: strPy(claims["cc"]),
-            resource: strPy(claims["res"]),
-            families: familles,
+        const brut = corpsLu(req);
+        const octets = brut.length > 0 ? brut : Buffer.from("{}");
+        let meta: unknown;
+        try {
+          pyJsonLoadsOctets(octets);
+          meta = pyJsonLoads(texteJsonPy(octets));
+        } catch (e) {
+          if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
+            return json(rep, { error: "invalid_client_metadata", error_description: "Invalid JSON." }, 400);
+          throw e;
+        }
+        try {
+          const client = await registerClient(dep.oauth, meta);
+          auditerEnregistrement(req, {
+            client_id: client["client_id"],
+            client_name: borner(client["client_name"]),
           });
+          return json(rep, client, 201);
+        } catch (e) {
+          if (e instanceof ErreurOAuth) return erreurOAuth(rep, e);
+          throw e;
+        }
+      }),
+      mainPublic("GET", "/oauth/authorize", async (req, rep) => {
+        const pol = exigerActive();
+        const brute = decouperCible(req.originalUrl).requete;
+        const q = new Map(analyserRequete(brute));
+        // Connexion d'abord : un document CIMD n'est récupéré que pour un compte connecté.
+        const uid = await compteConnecte(req);
+        if (uid === null) {
+          const texte = decoderUtf8Py(Buffer.from(brute, "latin1"));
+          const suivant = "/oauth/authorize" + (texte ? `?${texte}` : "");
+          return rediriger(rep, "/?oauth_next=" + quotePy(suivant, ""));
+        }
+        const d = await validerDemande(req, rep, q, pol);
+        if ("refus" in d) return d.refus;
+        return pageConsentement(rep, uid, d);
+      }),
+      mainPublic("POST", "/oauth/authorize", async (req, rep) => {
+        const pol = exigerActive();
+        const champs = analyserFormulaire(corpsLu(req));
+        if (champs === null) return refusalPage(rep, t("pages:oauth.unreadable_form"));
+        const claims = verifyClaims(champs.get("req")?.[0] ?? "", cleConsentement(), {
+          aud: CONSENT_AUD,
+          now: instant(),
+          maxSkewS: CONSENT_TTL_S,
+        });
+        const uid = await compteConnecte(req);
+        if (!claims || uid === null || intPy(veritePy(claims["uid"]) ? claims["uid"] : 0) !== uid)
+          return refusalPage(rep, t("pages:oauth.expired"));
+        const ruri = strPy(claims["ruri"]);
+        const state = strPy(veritePy(claims["st"]) ? claims["st"] : "");
+        const clientId = strPy(claims["cid"]);
+        const refuser = async (scope: string[]): Promise<void> =>
           auditerRequete(
             req,
-            "oauth.authorize",
-            { client_id: clientId, scope: familles },
+            "oauth.authorize.denied",
+            { client_id: clientId, scope },
             { userId: uid, username: await nomDe(uid) },
           );
-          const params: [string, string][] = [
-            ["code", code],
-            ["iss", urlApp(req)],
-          ];
-          if (state) params.push(["state", state]);
-          return rediriger(rep, avecParametres(ruri, params));
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/oauth/token",
-        processus: ["main"],
-        acces: "public",
-        traiter: async (req, rep) => {
-          exigerActive();
-          const form = formulaire(req);
-          const grant = form.get("grant_type") ?? "";
-          let cid = "";
-          try {
-            let secret: string | null;
-            [cid, secret] = identifiantsClient(req, form);
-            const client = await authenticateClient(base, cid, secret);
-            const reussi = async (corps: Dict): Promise<FastifyReply> => {
-              const uid = await compteDuJeton(base, corps["access_token"]).catch((e: unknown) => {
-                warnThrottled("[mcp] oauth audit token account lookup failed", e);
-                return null;
-              });
-              auditerRequete(
-                req,
-                "oauth.token",
-                { client_id: cid, grant_type: borner(grant) },
-                { userId: uid, username: uid === null ? null : await nomDe(uid) },
-              );
-              return json(rep, corps);
-            };
-            if (grant === "authorization_code")
-              return await reussi(
-                await exchangeCode(dep.oauth, {
-                  code: form.get("code") ?? "",
-                  client,
-                  redirectUri: form.get("redirect_uri") ?? "",
-                  codeVerifier: form.get("code_verifier") ?? "",
-                  resource: form.get("resource") || null,
-                  appUrl: urlApp(req),
-                }),
-              );
-            if (grant === "refresh_token")
-              return await reussi(
-                await refresh(dep.oauth, {
-                  refreshToken: form.get("refresh_token") ?? "",
-                  client,
-                  scope: form.get("scope") || null,
-                  resource: form.get("resource") || null,
-                  appUrl: urlApp(req),
-                }),
-              );
-            throw new ErreurOAuth("unsupported_grant_type", "authorization_code or refresh_token.");
-          } catch (e) {
-            if (e instanceof ErreurOAuth) {
-              auditerRefus(req, "oauth.token.denied", {
-                client_id: borner(cid),
-                grant_type: borner(grant),
-                error: e.error,
-              });
-              return erreurOAuth(rep, e);
-            }
-            throw e;
-          }
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/oauth/revoke",
-        processus: ["main"],
-        acces: "public",
-        traiter: async (req, rep) => {
-          exigerActive();
-          const form = formulaire(req);
-          let cid = "";
-          try {
-            let secret: string | null;
-            [cid, secret] = identifiantsClient(req, form);
-            if (cid) await authenticateClient(base, cid, secret);
-          } catch (e) {
-            if (e instanceof ErreurOAuth) {
-              auditerRefus(req, "oauth.revoke.denied", { client_id: borner(cid), error: e.error });
-              return erreurOAuth(rep, e);
-            }
-            throw e;
-          }
-          const revoque = await revokeToken(dep.oauth, form.get("token") ?? "", cid || null);
-          if (revoque)
+        const demandees = (veritePy(claims["fams"]) ? (claims["fams"] as unknown[]) : []).map((f) =>
+          strPy(f),
+        );
+        if ((champs.get("decision") ?? [""])[0] !== "allow") {
+          await refuser(demandees);
+          return redirectionErreur(req, rep, ruri, state, "access_denied", "Access denied by the user.");
+        }
+        const choisies = new Set(champs.get("fam") ?? []);
+        const familles = demandees.filter((f) => choisies.has(f) && pol.families.includes(f));
+        if (familles.length === 0) {
+          await refuser([]);
+          return redirectionErreur(req, rep, ruri, state, "access_denied", "No family authorized.");
+        }
+        const code = await issueCode(dep.oauth, {
+          client_id: clientId,
+          user_id: uid,
+          redirect_uri: veritePy(claims["imp"]) ? "" : ruri,
+          code_challenge: strPy(claims["cc"]),
+          resource: strPy(claims["res"]),
+          families: familles,
+        });
+        auditerRequete(
+          req,
+          "oauth.authorize",
+          { client_id: clientId, scope: familles },
+          { userId: uid, username: await nomDe(uid) },
+        );
+        const params: [string, string][] = [
+          ["code", code],
+          ["iss", urlApp(req)],
+        ];
+        if (state) params.push(["state", state]);
+        return rediriger(rep, avecParametres(ruri, params));
+      }),
+      mainPublic("POST", "/oauth/token", async (req, rep) => {
+        exigerActive();
+        const form = formulaire(req);
+        const grant = form.get("grant_type") ?? "";
+        let cid = "";
+        try {
+          let secret: string | null;
+          [cid, secret] = identifiantsClient(req, form);
+          const client = await authenticateClient(base, cid, secret);
+          const reussi = async (corps: Dict): Promise<FastifyReply> => {
+            const uid = await compteDuJeton(base, corps["access_token"]).catch((e: unknown) => {
+              warnThrottled("[mcp] oauth audit token account lookup failed", e);
+              return null;
+            });
             auditerRequete(
               req,
-              "oauth.revoke",
-              { client_id: revoque.client_id },
-              { userId: revoque.user_id, username: await nomDe(revoque.user_id) },
+              "oauth.token",
+              { client_id: cid, grant_type: borner(grant) },
+              { userId: uid, username: uid === null ? null : await nomDe(uid) },
             );
-          return json(rep, {});
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/oauth/grants",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req, rep) => {
-          const uid = requestAccountId(req);
-          const items = await listGrants(base, uid, instant());
-          return reponseJsonPy(
-            rep,
-            { items, enabled: politiqueOauth(dep.oauth.config()).enabled },
-            { "Cache-Control": "no-store" },
+            return json(rep, corps);
+          };
+          if (grant === "authorization_code")
+            return await reussi(
+              await exchangeCode(dep.oauth, {
+                code: form.get("code") ?? "",
+                client,
+                redirectUri: form.get("redirect_uri") ?? "",
+                codeVerifier: form.get("code_verifier") ?? "",
+                resource: form.get("resource") || null,
+                appUrl: urlApp(req),
+              }),
+            );
+          if (grant === "refresh_token")
+            return await reussi(
+              await refresh(dep.oauth, {
+                refreshToken: form.get("refresh_token") ?? "",
+                client,
+                scope: form.get("scope") || null,
+                resource: form.get("resource") || null,
+                appUrl: urlApp(req),
+              }),
+            );
+          throw new ErreurOAuth("unsupported_grant_type", "authorization_code or refresh_token.");
+        } catch (e) {
+          if (e instanceof ErreurOAuth) {
+            auditerRefus(req, "oauth.token.denied", {
+              client_id: borner(cid),
+              grant_type: borner(grant),
+              error: e.error,
+            });
+            return erreurOAuth(rep, e);
+          }
+          throw e;
+        }
+      }),
+      mainPublic("POST", "/oauth/revoke", async (req, rep) => {
+        exigerActive();
+        const form = formulaire(req);
+        let cid = "";
+        try {
+          let secret: string | null;
+          [cid, secret] = identifiantsClient(req, form);
+          if (cid) await authenticateClient(base, cid, secret);
+        } catch (e) {
+          if (e instanceof ErreurOAuth) {
+            auditerRefus(req, "oauth.revoke.denied", { client_id: borner(cid), error: e.error });
+            return erreurOAuth(rep, e);
+          }
+          throw e;
+        }
+        const revoque = await revokeToken(dep.oauth, form.get("token") ?? "", cid || null);
+        if (revoque)
+          auditerRequete(
+            req,
+            "oauth.revoke",
+            { client_id: revoque.client_id },
+            { userId: revoque.user_id, username: await nomDe(revoque.user_id) },
           );
-        },
-      },
-      {
-        methode: "DELETE",
-        chemin: "/api/oauth/grants/:grant_id",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const { grant_id } = req.params as { grant_id: string };
-          const lot = await base.get<{ client_id: string }>(
-            "SELECT client_id FROM oauth_tokens WHERE grant_id=? AND user_id=? LIMIT 1",
-            [grant_id, uid],
-          );
-          if (!(await revokeGrant(base, uid, grant_id, instant())))
-            throw new HttpError(404, "Authorization not found.");
-          auditerRequete(req, "oauth.grant.delete", { grant_id, client_id: lot?.client_id ?? null });
-          return { ok: true };
-        },
-      },
+        return json(rep, {});
+      }),
+      mainSession("GET", "/api/oauth/grants", async (req, rep) => {
+        const uid = requestAccountId(req);
+        const items = await listGrants(base, uid, instant());
+        return reponseJsonPy(
+          rep,
+          { items, enabled: politiqueOauth(dep.oauth.config()).enabled },
+          { "Cache-Control": "no-store" },
+        );
+      }),
+      mainSession("DELETE", "/api/oauth/grants/:grant_id", async (req) => {
+        const uid = requestAccountId(req);
+        const { grant_id } = req.params as { grant_id: string };
+        const lot = await base.get<{ client_id: string }>(
+          "SELECT client_id FROM oauth_tokens WHERE grant_id=? AND user_id=? LIMIT 1",
+          [grant_id, uid],
+        );
+        if (!(await revokeGrant(base, uid, grant_id, instant())))
+          throw new HttpError(404, "Authorization not found.");
+        auditerRequete(req, "oauth.grant.delete", { grant_id, client_id: lot?.client_id ?? null });
+        return { ok: true };
+      }),
     ],
   };
 }

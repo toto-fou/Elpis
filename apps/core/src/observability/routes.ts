@@ -29,6 +29,7 @@ import { registry as registreParDefaut } from "./registre";
 import type { MetricsRegistry } from "./registre";
 import { CacheLecture } from "./cache-lecture";
 import { MesureCpu } from "./sondes";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -66,7 +67,8 @@ interface DependancesMetriques {
   readonly horlogeCache?: () => number;
 }
 
-const PROCESSUS = ["admin"] as const;
+const adminStaff = routesOf(["admin"], "staff");
+const adminOnly = routesOf(["admin"], "admin");
 const SANS_CACHE = { "cache-control": "no-cache" };
 const SANS_STOCKAGE = { "cache-control": "no-store" };
 
@@ -255,264 +257,215 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
   return {
     nom: "metriques",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/api/admin/stats-dynamic",
-        processus: PROCESSUS,
-        acces: "staff",
-        traiter: async (req, rep) => {
-          const { query } = parseParams(req, {
-            query: {
-              scope_hours: intParam().default(24),
-              ids: textParam().optional(),
-              layout: intParam().default(0),
-            },
+      adminStaff("GET", "/api/admin/stats-dynamic", async (req, rep) => {
+        const { query } = parseParams(req, {
+          query: {
+            scope_hours: intParam().default(24),
+            ids: textParam().optional(),
+            layout: intParam().default(0),
+          },
+        });
+        const portee = [24, 168, 720].includes(query.scope_hours) ? query.scope_hours : 24;
+        void rep.headers(SANS_CACHE);
+        if (query.layout === 1) return { layout: registre.getLayout() };
+        const debut = performance.now();
+        let corps: Dict;
+        if (query.ids) {
+          const voulus = query.ids
+            .split(",")
+            .map((s) => s.trim())
+            .filter((s) => s)
+            .slice(0, 100);
+          corps = { data: await registre.getWidgetsData(dep.contexte, voulus, portee), partial: true };
+        } else corps = await registre.getDashboardConfig(dep.contexte, portee);
+        void rep.header("server-timing", `calc;dur=${(performance.now() - debut).toFixed(1)}`);
+        return corps;
+      }),
+      adminOnly("GET", "/api/admin/metrics/scrape-token", async (_req, rep) => {
+        const jeton = jetonScrape();
+        void rep.headers(SANS_STOCKAGE);
+        return { configured: Boolean(jeton), token: jeton || null };
+      }),
+      adminOnly("POST", "/api/admin/metrics/scrape-token", async (req, rep) => {
+        const action = parseBody(req, schemaCorpsJetonScrape.optional())?.action ?? "generate";
+        const jeton = action === "revoke" ? "" : genererJeton();
+        await sousVerrouConfigJson(() => {
+          const cfg = lireConfigPourEcrire();
+          sectionDict(cfg, "metrics")["scrape_token"] = jeton;
+          writeConfigJson(cfg);
+        });
+        auditerRequete(req, `admin.metrics.scrape_token.${action}`);
+        void rep.headers(SANS_STOCKAGE);
+        return { configured: Boolean(jeton), token: jeton || null };
+      }),
+      routesOf(["admin"], "public")("GET", "/api/admin/metrics/prometheus", async (req, rep) => {
+        const { token } = parseParams(req, { query: { token: textParam().optional() } }).query;
+        const autorise = scrapeAutorise(jetonScrape(), req.headers.authorization ?? "", token);
+        if (!autorise) await exigerEquipe(req);
+        const texte = await textePrometheus({
+          base,
+          systeme: dep.contexte.systeme,
+          cpuPourcent,
+          echantillons: (dep.echantillons ?? echantillonsDuProcess)(),
+          pid: dep.pid ?? process.pid,
+          santeLlm: dep.contexte.santeLlm,
+        });
+        return rep.headers(SANS_CACHE).type("text/plain; version=0.0.4; charset=utf-8").send(texte);
+      }),
+      adminStaff("GET", "/api/admin/export-metrics", async (req, rep) => {
+        exigerLectureConsole(req);
+        const { query } = parseParams(req, {
+          query: { days: intParam().default(7), target: textParam().default("metric_events") },
+        });
+        if (query.target !== "metric_events" && query.target !== "usage_events")
+          throw new HttpError(400, "Unknown export target");
+        const texte = await exporterCsv(base, query.target, query.days);
+        auditerRequete(req, "admin.metrics.export", {
+          days: query.days,
+          target: query.target,
+          format: "csv",
+        });
+        const nom = `${query.target}_${query.days}j_${Math.trunc(Date.now() / 1000)}.csv`;
+        return rep
+          .header("content-disposition", `attachment; filename=${nom}`)
+          .type("text/csv; charset=utf-8")
+          .send(texte);
+      }),
+      adminOnly("POST", "/api/admin/metrics/purge", async (req, rep) => {
+        const corps = parseBody(req, schemaCorpsPurgeMetriques);
+        const cibles = corps.targets;
+        if (!cibles.length) throw new HttpError(400, "No target: specify targets");
+        const inconnues = cibles.filter((c) => !Object.hasOwn(PURGEABLES, c));
+        if (inconnues.length) throw new HttpError(400, `Unknown target: ${inconnues.slice(0, 3).join(", ")}`);
+        const simulation = corps.dry_run ?? true;
+        const { comptes, supprimees } = simulation
+          ? await purger(base, cibles, corps, true)
+          : await base.transaction((tx) => purger(tx, cibles, corps, false));
+        if (!simulation) {
+          registre.invalider();
+          syntheseOutils.invalider();
+          auditerRequete(req, "admin.metrics.purge", {
+            targets: cibles,
+            deleted: supprimees,
+            from: corps.from ?? null,
+            to: corps.to ?? null,
+            event_types: corps.event_types ?? null,
+            sources: corps.sources ?? null,
           });
-          const portee = [24, 168, 720].includes(query.scope_hours) ? query.scope_hours : 24;
-          void rep.headers(SANS_CACHE);
-          if (query.layout === 1) return { layout: registre.getLayout() };
-          const debut = performance.now();
-          let corps: Dict;
-          if (query.ids) {
-            const voulus = query.ids
-              .split(",")
-              .map((s) => s.trim())
-              .filter((s) => s)
-              .slice(0, 100);
-            corps = { data: await registre.getWidgetsData(dep.contexte, voulus, portee), partial: true };
-          } else corps = await registre.getDashboardConfig(dep.contexte, portee);
-          void rep.header("server-timing", `calc;dur=${(performance.now() - debut).toFixed(1)}`);
-          return corps;
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/metrics/scrape-token",
-        processus: PROCESSUS,
-        acces: "admin",
-        traiter: async (_req, rep) => {
-          const jeton = jetonScrape();
-          void rep.headers(SANS_STOCKAGE);
-          return { configured: Boolean(jeton), token: jeton || null };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/admin/metrics/scrape-token",
-        processus: PROCESSUS,
-        acces: "admin",
-        traiter: async (req, rep) => {
-          const action = parseBody(req, schemaCorpsJetonScrape.optional())?.action ?? "generate";
-          const jeton = action === "revoke" ? "" : genererJeton();
-          await sousVerrouConfigJson(() => {
-            const cfg = lireConfigPourEcrire();
-            sectionDict(cfg, "metrics")["scrape_token"] = jeton;
-            writeConfigJson(cfg);
-          });
-          auditerRequete(req, `admin.metrics.scrape_token.${action}`);
-          void rep.headers(SANS_STOCKAGE);
-          return { configured: Boolean(jeton), token: jeton || null };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/metrics/prometheus",
-        processus: PROCESSUS,
-        acces: "public",
-        traiter: async (req, rep) => {
-          const { token } = parseParams(req, { query: { token: textParam().optional() } }).query;
-          const autorise = scrapeAutorise(jetonScrape(), req.headers.authorization ?? "", token);
-          if (!autorise) await exigerEquipe(req);
-          const texte = await textePrometheus({
-            base,
-            systeme: dep.contexte.systeme,
-            cpuPourcent,
-            echantillons: (dep.echantillons ?? echantillonsDuProcess)(),
-            pid: dep.pid ?? process.pid,
-            santeLlm: dep.contexte.santeLlm,
-          });
-          return rep.headers(SANS_CACHE).type("text/plain; version=0.0.4; charset=utf-8").send(texte);
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/export-metrics",
-        processus: PROCESSUS,
-        acces: "staff",
-        traiter: async (req, rep) => {
-          exigerLectureConsole(req);
-          const { query } = parseParams(req, {
-            query: { days: intParam().default(7), target: textParam().default("metric_events") },
-          });
-          if (query.target !== "metric_events" && query.target !== "usage_events")
-            throw new HttpError(400, "Unknown export target");
-          const texte = await exporterCsv(base, query.target, query.days);
-          auditerRequete(req, "admin.metrics.export", {
-            days: query.days,
-            target: query.target,
-            format: "csv",
-          });
-          const nom = `${query.target}_${query.days}j_${Math.trunc(Date.now() / 1000)}.csv`;
-          return rep
-            .header("content-disposition", `attachment; filename=${nom}`)
-            .type("text/csv; charset=utf-8")
-            .send(texte);
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/admin/metrics/purge",
-        processus: PROCESSUS,
-        acces: "admin",
-        traiter: async (req, rep) => {
-          const corps = parseBody(req, schemaCorpsPurgeMetriques);
-          const cibles = corps.targets;
-          if (!cibles.length) throw new HttpError(400, "No target: specify targets");
-          const inconnues = cibles.filter((c) => !Object.hasOwn(PURGEABLES, c));
-          if (inconnues.length)
-            throw new HttpError(400, `Unknown target: ${inconnues.slice(0, 3).join(", ")}`);
-          const simulation = corps.dry_run ?? true;
-          const { comptes, supprimees } = simulation
-            ? await purger(base, cibles, corps, true)
-            : await base.transaction((tx) => purger(tx, cibles, corps, false));
-          if (!simulation) {
-            registre.invalider();
-            syntheseOutils.invalider();
-            auditerRequete(req, "admin.metrics.purge", {
-              targets: cibles,
-              deleted: supprimees,
-              from: corps.from ?? null,
-              to: corps.to ?? null,
-              event_types: corps.event_types ?? null,
-              sources: corps.sources ?? null,
-            });
-            await bestEffort("[observability] metrics purge wal checkpoint", () => walCheckpoint(base));
-          }
-          void rep.headers(SANS_CACHE);
-          return { dry_run: simulation, counted: comptes, deleted: supprimees };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/observability/tool-failures",
-        processus: PROCESSUS,
-        acces: "staff",
-        traiter: async (req, rep) => {
-          const { query } = parseParams(req, {
-            query: {
-              hours: intParam().default(24),
-              limit: intParam().default(50),
-              status: textParam().optional(),
-              offset: intParam().default(0),
-              q: textParam().default(""),
-              sort: textParam().default(""),
-              dir: textParam().default(""),
-              tool: textParam().default(""),
-              server: textParam().default(""),
-            },
-          });
-          const heures = Math.max(1, Math.min(720, query.hours));
-          const limite = Math.max(1, Math.min(500, query.limit));
-          const debut = decalage(query.offset);
-          if (query.status && !["error", "blocked", "timeout"].includes(query.status))
-            throw new HttpError(400, "status must be one of ['blocked', 'error', 'timeout']");
-          const ordre = clauseTri(
-            query.sort,
-            query.dir,
-            TRIS_ERREURS_OUTILS,
-            { expr: "ts", sens: "DESC" },
-            "id",
+          await bestEffort("[observability] metrics purge wal checkpoint", () => walCheckpoint(base));
+        }
+        void rep.headers(SANS_CACHE);
+        return { dry_run: simulation, counted: comptes, deleted: supprimees };
+      }),
+      adminStaff("GET", "/api/admin/observability/tool-failures", async (req, rep) => {
+        const { query } = parseParams(req, {
+          query: {
+            hours: intParam().default(24),
+            limit: intParam().default(50),
+            status: textParam().optional(),
+            offset: intParam().default(0),
+            q: textParam().default(""),
+            sort: textParam().default(""),
+            dir: textParam().default(""),
+            tool: textParam().default(""),
+            server: textParam().default(""),
+          },
+        });
+        const heures = Math.max(1, Math.min(720, query.hours));
+        const limite = Math.max(1, Math.min(500, query.limit));
+        const debut = decalage(query.offset);
+        if (query.status && !["error", "blocked", "timeout"].includes(query.status))
+          throw new HttpError(400, "status must be one of ['blocked', 'error', 'timeout']");
+        const ordre = clauseTri(
+          query.sort,
+          query.dir,
+          TRIS_ERREURS_OUTILS,
+          { expr: "ts", sens: "DESC" },
+          "id",
+        );
+        // Période (idx_tcm_ts), puis `status != 'success'` toujours présent (SQLite choisit l'index partiel idx_tcm_status), outil, serveur, recherche.
+        const where = ["ts > ?"];
+        const params: Valeur[] = [Date.now() / 1000 - heures * 3600];
+        where.push("status != 'success'");
+        if (query.status) {
+          where.push("status = ?");
+          params.push(query.status);
+        }
+        if (query.tool) {
+          where.push("tool_name = ?");
+          params.push(query.tool.slice(0, 200));
+        }
+        if (query.server) {
+          where.push("server_name = ?");
+          params.push(query.server.slice(0, 200));
+        }
+        const rech = conditionRecherche(query.q, ["tool_name", "server_name", "run_id", "error_short"]);
+        if (rech !== null) {
+          where.push(rech.sql);
+          params.push(...rech.params);
+        }
+        const items: Dict[] = [];
+        let total: number;
+        try {
+          const lignes = await base.valeurs(
+            "SELECT ts, run_id, user_id, pipeline_id, node_id, member_id, " +
+              "       tool_name, server_name, status, duration_ms, error_short " +
+              `FROM tool_call_metrics WHERE ${where.join(" AND ")} ` +
+              `${ordre} LIMIT ? OFFSET ?`,
+            [...params, limite, debut],
           );
-          // Période (idx_tcm_ts), puis `status != 'success'` toujours présent (SQLite choisit l'index partiel idx_tcm_status), outil, serveur, recherche.
-          const where = ["ts > ?"];
-          const params: Valeur[] = [Date.now() / 1000 - heures * 3600];
-          where.push("status != 'success'");
-          if (query.status) {
-            where.push("status = ?");
-            params.push(query.status);
-          }
-          if (query.tool) {
-            where.push("tool_name = ?");
-            params.push(query.tool.slice(0, 200));
-          }
-          if (query.server) {
-            where.push("server_name = ?");
-            params.push(query.server.slice(0, 200));
-          }
-          const rech = conditionRecherche(query.q, ["tool_name", "server_name", "run_id", "error_short"]);
-          if (rech !== null) {
-            where.push(rech.sql);
-            params.push(...rech.params);
-          }
-          const items: Dict[] = [];
-          let total: number;
-          try {
-            const lignes = await base.valeurs(
-              "SELECT ts, run_id, user_id, pipeline_id, node_id, member_id, " +
-                "       tool_name, server_name, status, duration_ms, error_short " +
-                `FROM tool_call_metrics WHERE ${where.join(" AND ")} ` +
-                `${ordre} LIMIT ? OFFSET ?`,
-              [...params, limite, debut],
-            );
-            for (const r of lignes)
-              items.push({
-                ts: r[0],
-                run_id: r[1],
-                user_id: r[2],
-                pipeline_id: r[3],
-                node_id: r[4],
-                member_id: r[5],
-                tool_name: r[6],
-                server_name: r[7],
-                status: r[8],
-                duration_ms: r[9],
-                error_short: r[10],
-              });
-            const [n] = await base.valeurs(
-              `SELECT COUNT(*) FROM tool_call_metrics WHERE ${where.join(" AND ")}`,
-              params,
-            );
-            total = storedCount(n?.[0], "tool failure count");
-          } catch (e) {
-            // Une base en échec n'est pas « aucune erreur » : la console doit le dire.
-            log.warn(`[obs/tool-failures] query failed: ${e instanceof Error ? e.message : String(e)}`);
-            throw new HttpError(503, "Cannot read tool calls");
-          }
-          void rep.headers(SANS_CACHE);
-          return { items, total, offset: debut, limit: limite, hours: heures };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/observability/tool-summary",
-        processus: PROCESSUS,
-        acces: "staff",
-        traiter: async (req, rep) => {
-          const { query } = parseParams(req, {
-            query: {
-              hours: intParam().default(24),
-              limit: intParam().default(100),
-              fresh: intParam().default(0),
-            },
-          });
-          const heures = Math.max(1, Math.min(720, query.hours));
-          const limite = Math.max(1, Math.min(500, query.limit));
-          let synthese: SyntheseOutils;
-          try {
-            synthese = await syntheseOutils.lire(
-              `${heures}|${limite}`,
-              () => calculerSyntheseOutils(base, heures, limite),
-              query.fresh === 1,
-            );
-          } catch (e) {
-            log.warn(`[obs/tool-summary] query failed: ${e instanceof Error ? e.message : String(e)}`);
-            throw new HttpError(503, "Cannot read tool calls");
-          }
-          const { totals, perTool } = synthese;
-          void rep.headers(SANS_CACHE);
-          return { totals, per_tool: perTool, hours: heures };
-        },
-      },
+          for (const r of lignes)
+            items.push({
+              ts: r[0],
+              run_id: r[1],
+              user_id: r[2],
+              pipeline_id: r[3],
+              node_id: r[4],
+              member_id: r[5],
+              tool_name: r[6],
+              server_name: r[7],
+              status: r[8],
+              duration_ms: r[9],
+              error_short: r[10],
+            });
+          const [n] = await base.valeurs(
+            `SELECT COUNT(*) FROM tool_call_metrics WHERE ${where.join(" AND ")}`,
+            params,
+          );
+          total = storedCount(n?.[0], "tool failure count");
+        } catch (e) {
+          // Une base en échec n'est pas « aucune erreur » : la console doit le dire.
+          log.warn(`[obs/tool-failures] query failed: ${e instanceof Error ? e.message : String(e)}`);
+          throw new HttpError(503, "Cannot read tool calls");
+        }
+        void rep.headers(SANS_CACHE);
+        return { items, total, offset: debut, limit: limite, hours: heures };
+      }),
+      adminStaff("GET", "/api/admin/observability/tool-summary", async (req, rep) => {
+        const { query } = parseParams(req, {
+          query: {
+            hours: intParam().default(24),
+            limit: intParam().default(100),
+            fresh: intParam().default(0),
+          },
+        });
+        const heures = Math.max(1, Math.min(720, query.hours));
+        const limite = Math.max(1, Math.min(500, query.limit));
+        let synthese: SyntheseOutils;
+        try {
+          synthese = await syntheseOutils.lire(
+            `${heures}|${limite}`,
+            () => calculerSyntheseOutils(base, heures, limite),
+            query.fresh === 1,
+          );
+        } catch (e) {
+          log.warn(`[obs/tool-summary] query failed: ${e instanceof Error ? e.message : String(e)}`);
+          throw new HttpError(503, "Cannot read tool calls");
+        }
+        const { totals, perTool } = synthese;
+        void rep.headers(SANS_CACHE);
+        return { totals, per_tool: perTool, hours: heures };
+      }),
     ],
   };
 }

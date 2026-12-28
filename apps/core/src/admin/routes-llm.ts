@@ -40,7 +40,8 @@ import { invalidateStatuses } from "../llm/providers/llama-modeles";
 import { builtinEngine } from "../llm/moteurs";
 import { dernierRapportIntegre, sonderMoteur } from "../llm/sonde-moteur";
 import { relireMoteurIntegre } from "../llm/relecture-moteur";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { exigerLectureConsole } from "./garde-console";
 import { acteurDe } from "../secrets/routes";
 import type { CoreModule } from "../core-module";
@@ -51,9 +52,7 @@ interface DependancesAdminLlm {
 
 const SANS_CACHE = { "cache-control": "no-cache" } as const;
 
-function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 export function auditer(req: FastifyRequest, action: string, details: Dict, reussi = true): void {
   auditerRequete(req, action, details, reussi ? {} : { issue: "failure" });

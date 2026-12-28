@@ -31,7 +31,8 @@ import { capabilities, knownCapabilities, modelName } from "./service";
 import { storeUpload, UPLOAD_BODY_MAX } from "./upload";
 import { prepareVideo, startVideo, stopVideo, videoOf } from "./video";
 import type { SessionWatch } from "../relay/session-watch";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import {
   boolParam,
@@ -134,9 +135,7 @@ async function sendImage(...args: Parameters<typeof reponseFichier>): Promise<Fa
   }
 }
 
-function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["main"], acces: "session", traiter };
-}
+const route = routesOf(["main"], "session");
 
 /** Reading, keeping and deleting the account's images only needs owning them; another account's image answers 404, like a missing one; sending, creating or editing one needs the engine open to the account. */
 export function creerFamilleImages(dep: ImageRoutesDeps): Famille {

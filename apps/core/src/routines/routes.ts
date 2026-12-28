@@ -36,7 +36,8 @@ import {
 import { NOT_ALLOWED, routinesAllowed, routinesPolicy } from "./policy";
 import type { Scheduler } from "./scheduler";
 import type { Routine } from "./rows-schema";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { builtinEngine } from "../llm/moteurs";
 import { refusDeCle } from "../secrets/erreurs";
 import { requestAccountId } from "../accounts/routes";
@@ -54,9 +55,7 @@ const WEBHOOK_EVENTS_MAX = 16;
 const NOT_FOUND = "Routine not found";
 const WEBHOOKS_OFF = "Public webhooks are turned off on this server: ask your administrator.";
 
-function route(method: DefinitionRoute["methode"], path: string, handle: Traitement): DefinitionRoute {
-  return { methode: method, chemin: path, processus: ["main"], acces: "session", traiter: handle };
-}
+const route = routesOf(["main"], "session");
 
 const routineIdOf = (req: FastifyRequest): number =>
   parseParams(req, { path: { routine_id: intParam() } }).path.routine_id;

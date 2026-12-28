@@ -20,6 +20,7 @@ import {
   wipeAll,
 } from "@elpis/browser/shared";
 import type { SiteCredential, SiteCredentials } from "@elpis/browser/shared";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { genreAttachable } from "../secrets/attache";
 import { listOrigins } from "../secrets/scope";
@@ -32,7 +33,7 @@ interface DependancesAx {
   readonly base: Base;
 }
 
-const PROCESSUS = ["main", "admin"] as const;
+const bothSession = routesOf(["main", "admin"], "session");
 
 /** Role re-read from the database (`is_admin`: 1 admin, 2 moderator); 403 with the standard message otherwise. */
 async function exigerRole(
@@ -87,113 +88,65 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
   return {
     nom: "ax",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/api/ax/sites",
-        processus: PROCESSUS,
-        acces: "session",
-        traiter: async (req) => {
-          requestAccountId(req);
-          const sites = await listSitesWithStats(base, await identifiantsDuCoffre(base, req));
-          return { sites, count: sites.length };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/ax/sites/:site/tree-ascii",
-        processus: PROCESSUS,
-        acces: "session",
-        traiter: async (req) => {
-          requestAccountId(req);
-          const s = site(req);
-          const ascii = await renderFullDomForPrompt(base, s, 50000);
-          if (ascii) return { site: s, ascii };
-          if (!(await siteKnown(base, s))) throw introuvable(s);
-          return { site: s, ascii: "(no DOM recorded yet)" };
-        },
-      },
-      {
-        methode: "DELETE",
-        chemin: "/api/ax/sites/:site",
-        processus: PROCESSUS,
-        acces: "session",
-        traiter: async (req) => {
-          await exigerEquipe(base, req);
-          const { path, query } = parseParams(req, {
-            path: { site: textParam() },
-            query: { include_credentials: boolParam().default(false) },
-          });
-          const r = await deleteSite(base, path.site, query.include_credentials);
-          if ("error" in r) throw new HttpError(500, r.error);
-          return r;
-        },
-      },
-      {
-        methode: "DELETE",
-        chemin: "/api/ax/sites/:site/credentials",
-        processus: PROCESSUS,
-        acces: "session",
-        traiter: async (req) => {
-          await exigerEquipe(base, req);
-          return { deleted: (await deleteCredentials(base, site(req))) ? 1 : 0 };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/ax/sites/:site/mark-stale",
-        processus: PROCESSUS,
-        acces: "session",
-        traiter: async (req) => {
-          await exigerEquipe(base, req);
-          const r = await markSiteStale(base, site(req));
-          if ("error" in r) throw new HttpError(500, r.error);
-          return r;
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/ax/bulk-delete",
-        processus: PROCESSUS,
-        acces: "session",
-        traiter: async (req) => {
-          await exigerEquipe(base, req);
-          const corps = parseBody(req, schemaCorpsLotAx);
-          if (corps.sites.length === 0) throw new HttpError(400, "No sites provided");
-          return deleteSitesBulk(base, corps.sites, corps.include_credentials ?? false);
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/ax/bulk-mark-stale",
-        processus: PROCESSUS,
-        acces: "session",
-        traiter: async (req) => {
-          await exigerEquipe(base, req);
-          const corps = parseBody(req, schemaCorpsLotAx);
-          if (corps.sites.length === 0) throw new HttpError(400, "No sites provided");
-          let total = 0;
-          for (const s of corps.sites) {
-            const r = await markSiteStale(base, s);
-            total += "marked" in r ? r.marked : 0;
-          }
-          return { marked: total, sites_processed: corps.sites.length };
-        },
-      },
-      {
-        methode: "DELETE",
-        chemin: "/api/ax/all",
-        processus: PROCESSUS,
-        acces: "session",
-        traiter: async (req) => {
-          const uid = await exigerRole(base, req, [1], "Full admin required for wipe");
-          const { confirm } = parseParams(req, { query: { confirm: textParam().default("") } }).query;
-          if (confirm !== "WIPE") throw new HttpError(400, "confirmation required: pass confirm=WIPE");
-          const r = await wipeAll(base);
-          if ("error" in r) throw new HttpError(500, r.error);
-          journal("ax").warn(`[ax] WIPE ALL requested by user_id=${uid}`);
-          return r;
-        },
-      },
+      bothSession("GET", "/api/ax/sites", async (req) => {
+        requestAccountId(req);
+        const sites = await listSitesWithStats(base, await identifiantsDuCoffre(base, req));
+        return { sites, count: sites.length };
+      }),
+      bothSession("GET", "/api/ax/sites/:site/tree-ascii", async (req) => {
+        requestAccountId(req);
+        const s = site(req);
+        const ascii = await renderFullDomForPrompt(base, s, 50000);
+        if (ascii) return { site: s, ascii };
+        if (!(await siteKnown(base, s))) throw introuvable(s);
+        return { site: s, ascii: "(no DOM recorded yet)" };
+      }),
+      bothSession("DELETE", "/api/ax/sites/:site", async (req) => {
+        await exigerEquipe(base, req);
+        const { path, query } = parseParams(req, {
+          path: { site: textParam() },
+          query: { include_credentials: boolParam().default(false) },
+        });
+        const r = await deleteSite(base, path.site, query.include_credentials);
+        if ("error" in r) throw new HttpError(500, r.error);
+        return r;
+      }),
+      bothSession("DELETE", "/api/ax/sites/:site/credentials", async (req) => {
+        await exigerEquipe(base, req);
+        return { deleted: (await deleteCredentials(base, site(req))) ? 1 : 0 };
+      }),
+      bothSession("POST", "/api/ax/sites/:site/mark-stale", async (req) => {
+        await exigerEquipe(base, req);
+        const r = await markSiteStale(base, site(req));
+        if ("error" in r) throw new HttpError(500, r.error);
+        return r;
+      }),
+      bothSession("POST", "/api/ax/bulk-delete", async (req) => {
+        await exigerEquipe(base, req);
+        const corps = parseBody(req, schemaCorpsLotAx);
+        if (corps.sites.length === 0) throw new HttpError(400, "No sites provided");
+        return deleteSitesBulk(base, corps.sites, corps.include_credentials ?? false);
+      }),
+      bothSession("POST", "/api/ax/bulk-mark-stale", async (req) => {
+        await exigerEquipe(base, req);
+        const corps = parseBody(req, schemaCorpsLotAx);
+        if (corps.sites.length === 0) throw new HttpError(400, "No sites provided");
+        let total = 0;
+        for (const s of corps.sites) {
+          const r = await markSiteStale(base, s);
+          total += "marked" in r ? r.marked : 0;
+        }
+        return { marked: total, sites_processed: corps.sites.length };
+      }),
+      bothSession("DELETE", "/api/ax/all", async (req) => {
+        const uid = await exigerRole(base, req, [1], "Full admin required for wipe");
+        const { confirm } = parseParams(req, { query: { confirm: textParam().default("") } }).query;
+        if (confirm !== "WIPE") throw new HttpError(400, "confirmation required: pass confirm=WIPE");
+        const r = await wipeAll(base);
+        if ("error" in r) throw new HttpError(500, r.error);
+        journal("ax").warn(`[ax] WIPE ALL requested by user_id=${uid}`);
+        return r;
+      }),
     ],
   };
 }

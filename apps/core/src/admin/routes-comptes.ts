@@ -68,7 +68,8 @@ import {
   setPolicy,
 } from "../llm/acces-moteurs";
 import { profilReseauDesReglages } from "../relay/identite";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { purgeAccountOnHosts, sandboxDriver, sandboxWorkDir } from "../sandbox";
 import type { SandboxPort } from "../sandbox";
 import { requestAccountId } from "../accounts/routes";
@@ -89,13 +90,7 @@ interface DependancesAdminComptes {
 
 const MO = 1024 * 1024;
 
-function route(
-  methode: "GET" | "POST" | "PUT" | "DELETE",
-  chemin: string,
-  traiter: Traitement,
-): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 /** Level stored in `users.is_admin` for each role. */
 const LEVELS: Readonly<Record<Role, number>> = { user: 0, admin: 1, moderator: 2 };

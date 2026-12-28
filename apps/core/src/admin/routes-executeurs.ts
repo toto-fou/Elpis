@@ -38,7 +38,8 @@ import type { Journal } from "../journal";
 import { auditerRequete as auditer } from "../audit-log/auditer";
 import { resolveNetworkProfileId } from "../relay/identite";
 import { assign, countsByHost } from "../relay/placement";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { syncUserMirror } from "../skills/bibliotheque";
 import type { CoreModule } from "../core-module";
 
@@ -51,9 +52,7 @@ interface DependancesAdminExecuteurs {
   readonly machine?: () => Promise<HoteMachine>;
 }
 
-function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 const idCompte = (req: FastifyRequest): number =>
   parseParams(req, { path: { user_id: intParam() } }).path.user_id;

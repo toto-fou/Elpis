@@ -38,6 +38,7 @@ import {
   pullRequestRequestSchema,
   typedCredentialRequestSchema,
 } from "./internal-requests-schema";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
 
@@ -102,223 +103,165 @@ function signedContext(uid: number, username: string, identity: Identity): GitCo
   };
 }
 
+const mainService = routesOf(["main"], "service");
+
 export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
   const base = dep.auth.base;
   return {
     nom: "interne-toolhost",
     routes: [
-      {
-        methode: "POST",
-        chemin: "/api/internal/tokens/introspect",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const token = parseBody(req, introspectRequestSchema).token.trim();
-          if (!token) throw new HttpError(400, "token required");
-          const d = await resoudreJeton(dep.auth, token);
-          if (!d) return { ok: false };
-          const ident = await identityOf(dep, d.user_id);
-          if (!ident) return { ok: false };
-          return { ok: true, ...ident, kind: d.kind, families: [...d.families] };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/internal/identity",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const q = parseParams(req, {
-            query: { username: textParam().default(""), canonical: textParam().default("") },
-          }).query;
-          const name = (q.username || "").trim();
-          if (!name) throw new HttpError(400, "username required");
-          const row = await getUser(base, name);
-          const id = row ? (row.id ?? null) : q.canonical === "1" ? await canonicalId(base, name) : null;
-          if (id === null) return { ok: false };
-          const ident = await identityOf(dep, id);
-          return ident ? { ok: true, ...ident } : { ok: false };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/internal/git/credential",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req, rep) => {
-          const { uid, username, identity } = await signedAccount(dep, req);
-          const { remote_url } = parseParams(req, { query: { remote_url: textParam().default("") } }).query;
-          if (!remote_url) throw new HttpError(400, "remote_url required");
-          let cred: Awaited<ReturnType<typeof resolveGitCredential>> = null;
-          try {
-            cred = await resolveGitCredential(base, uid, remote_url, signedContext(uid, username, identity));
-          } catch (e) {
-            const name = e instanceof Error ? e.name : typeof e;
-            dep.journal.warn(`[internal] git credential resolution failed: ${name}`);
-          }
-          rep.header("cache-control", "no-store");
-          if (!cred) return { ok: true, credential: null };
+      mainService("POST", "/api/internal/tokens/introspect", async (req) => {
+        const token = parseBody(req, introspectRequestSchema).token.trim();
+        if (!token) throw new HttpError(400, "token required");
+        const d = await resoudreJeton(dep.auth, token);
+        if (!d) return { ok: false };
+        const ident = await identityOf(dep, d.user_id);
+        if (!ident) return { ok: false };
+        return { ok: true, ...ident, kind: d.kind, families: [...d.families] };
+      }),
+      mainService("GET", "/api/internal/identity", async (req) => {
+        const q = parseParams(req, {
+          query: { username: textParam().default(""), canonical: textParam().default("") },
+        }).query;
+        const name = (q.username || "").trim();
+        if (!name) throw new HttpError(400, "username required");
+        const row = await getUser(base, name);
+        const id = row ? (row.id ?? null) : q.canonical === "1" ? await canonicalId(base, name) : null;
+        if (id === null) return { ok: false };
+        const ident = await identityOf(dep, id);
+        return ident ? { ok: true, ...ident } : { ok: false };
+      }),
+      mainService("GET", "/api/internal/git/credential", async (req, rep) => {
+        const { uid, username, identity } = await signedAccount(dep, req);
+        const { remote_url } = parseParams(req, { query: { remote_url: textParam().default("") } }).query;
+        if (!remote_url) throw new HttpError(400, "remote_url required");
+        let cred: Awaited<ReturnType<typeof resolveGitCredential>> = null;
+        try {
+          cred = await resolveGitCredential(base, uid, remote_url, signedContext(uid, username, identity));
+        } catch (e) {
+          const name = e instanceof Error ? e.name : typeof e;
+          dep.journal.warn(`[internal] git credential resolution failed: ${name}`);
+        }
+        rep.header("cache-control", "no-store");
+        if (!cred) return { ok: true, credential: null };
+        return {
+          ok: true,
+          credential: {
+            username: gitUser(cred.provider_type, cred.username),
+            token: cred.token,
+            host: cred.host,
+          },
+        };
+      }),
+      mainService("GET", "/api/internal/git/connector-hosts", async (req) => {
+        const { uid } = await signedAccount(dep, req);
+        return { ok: true, scopes: await listConnectorScopes(base, uid) };
+      }),
+      mainService("POST", "/api/internal/git/pr", async (req) => {
+        const { uid, username, identity } = await signedAccount(dep, req);
+        const d = parseBody(req, pullRequestRequestSchema);
+        // the Git rule of the profile also bounds PRs: never on a repo the relay would refuse
+        if (!ruleCovers(await accountGitRule(base, uid), d.remote_url))
           return {
             ok: true,
-            credential: {
-              username: gitUser(cred.provider_type, cred.username),
-              token: cred.token,
-              host: cred.host,
+            result: {
+              outcome: "error",
+              message: "git_rule_refused",
+              hint: "The repository is not allowed by the Git rule of the sandbox network profile: PR not opened; only the administrator can change the rule.",
             },
           };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/internal/git/connector-hosts",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { uid } = await signedAccount(dep, req);
-          return { ok: true, scopes: await listConnectorScopes(base, uid) };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/internal/git/pr",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { uid, username, identity } = await signedAccount(dep, req);
-          const d = parseBody(req, pullRequestRequestSchema);
-          // the Git rule of the profile also bounds PRs: never on a repo the relay would refuse
-          if (!ruleCovers(await accountGitRule(base, uid), d.remote_url))
-            return {
-              ok: true,
-              result: {
-                outcome: "error",
-                message: "git_rule_refused",
-                hint: "The repository is not allowed by the Git rule of the sandbox network profile: PR not opened; only the administrator can change the rule.",
-              },
-            };
-          const result = await openPrForHost(base, uid, d, {
-            context: signedContext(uid, username, identity),
-            report: (e) =>
-              dep.journal.warn(
-                `[internal] git credential resolution failed: ${e instanceof Error ? e.name : typeof e}`,
-              ),
-          });
-          if (result["outcome"] === "error")
+        const result = await openPrForHost(base, uid, d, {
+          context: signedContext(uid, username, identity),
+          report: (e) =>
             dep.journal.warn(
-              `[git] PR not opened (user=${uid}): ${typeof result["message"] === "string" ? result["message"] : ""}`,
-            );
-          return { ok: true, result };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/internal/desktop/anchor",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { username } = await signedAccount(dep, req);
-          const q = parseParams(req, {
-            query: { target: textParam({ max: 200 }), query: textParam({ min: 1, max: 2000 }) },
-          }).query;
-          const pinned = await ancresDeLaBase(base).lookupActionAnchor(obsKey(username, q.target), q.query);
-          return { ok: true, anchor: pinned };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/internal/desktop/anchor",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { username } = await signedAccount(dep, req);
-          const a = parseBody(req, anchorRequestSchema);
-          await ancresDeLaBase(base).recordActionAnchor(obsKey(username, a.target), a.query, a.auto_id, {
-            role: a.role,
-            center: a.center,
-          });
-          return { ok: true };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/internal/sandbox/quota",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { user_id } = parseParams(req, { query: { user_id: intParam().default(0) } }).query;
-          if (!user_id) throw new HttpError(400, "user_id required");
-          // A database failure is not "no override": the host reads the 500 as an unknown quota.
-          return { ok: true, quota_mb: (await readUserSettings(base, user_id)).sandbox_quota_mb };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/internal/git/credential",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { uid, username } = await signedAccount(dep, req);
-          const c = parseBody(req, typedCredentialRequestSchema);
-          // only the editor clone (origin set by the host, typed by the human) saves: no agent tool receives a token
-          if (c.origine !== "editeur")
-            return { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" };
-          let id: number | null = null;
-          const target = c.target;
-          try {
-            id = await saveGitCredential(
-              base,
-              uid,
-              target,
-              c.username.trim(),
-              c.token,
-              { userId: uid, username, ip: null },
-              { scope: c.scope ?? null, ...(dep.http ? { http: dep.http } : {}) },
-            );
-          } catch (e) {
-            const name = e instanceof ErreurSecret ? e.code : e instanceof Error ? e.name : typeof e;
-            dep.journal.warn(`[internal] git credential not saved: ${name}`);
-          }
-          return {
-            ok: true,
-            saved: id !== null,
-            connector_id: id,
-            host: id === null ? "" : (readRepoUrl(target)?.host ?? ""),
-          };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/internal/git/legacy-credentials",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { uid, username } = await signedAccount(dep, req);
-          const data = base64Strict(parseBody(req, legacyCredentialsRequestSchema).data_b64);
-          if (data === null) throw new HttpError(400, "data_b64 required");
-          let refusals = 0;
-          // sandbox file the agent can edit: only for a host already registered by the account or an admin
-          const n = await base.ecriture(() =>
-            importLegacyGitCredentials(
-              base,
-              uid,
-              data,
-              { userId: uid, username, ip: null },
-              {
-                admitted: async (host) =>
-                  (await isHostRegistered(base, uid, host)) && serverAllowed(base, uid, host),
-                onRefused: () => void (refusals += 1),
-              },
+              `[internal] git credential resolution failed: ${e instanceof Error ? e.name : typeof e}`,
             ),
+        });
+        if (result["outcome"] === "error")
+          dep.journal.warn(
+            `[git] PR not opened (user=${uid}): ${typeof result["message"] === "string" ? result["message"] : ""}`,
           );
-          if (n > 0)
-            dep.journal.info(`[git] ${n} connector(s) imported from .git-credentials.json (user=${uid})`);
-          if (refusals > 0)
-            dep.journal.warn(
-              `[git] ${refusals} host(s) of .git-credentials.json without a registered connector: not imported (user=${uid})`,
-            );
-          return n < 0 ? { ok: false } : { ok: true, created: n, ...(refusals ? { refused: refusals } : {}) };
-        },
-      },
+        return { ok: true, result };
+      }),
+      mainService("GET", "/api/internal/desktop/anchor", async (req) => {
+        const { username } = await signedAccount(dep, req);
+        const q = parseParams(req, {
+          query: { target: textParam({ max: 200 }), query: textParam({ min: 1, max: 2000 }) },
+        }).query;
+        const pinned = await ancresDeLaBase(base).lookupActionAnchor(obsKey(username, q.target), q.query);
+        return { ok: true, anchor: pinned };
+      }),
+      mainService("POST", "/api/internal/desktop/anchor", async (req) => {
+        const { username } = await signedAccount(dep, req);
+        const a = parseBody(req, anchorRequestSchema);
+        await ancresDeLaBase(base).recordActionAnchor(obsKey(username, a.target), a.query, a.auto_id, {
+          role: a.role,
+          center: a.center,
+        });
+        return { ok: true };
+      }),
+      mainService("GET", "/api/internal/sandbox/quota", async (req) => {
+        const { user_id } = parseParams(req, { query: { user_id: intParam().default(0) } }).query;
+        if (!user_id) throw new HttpError(400, "user_id required");
+        // A database failure is not "no override": the host reads the 500 as an unknown quota.
+        return { ok: true, quota_mb: (await readUserSettings(base, user_id)).sandbox_quota_mb };
+      }),
+      mainService("POST", "/api/internal/git/credential", async (req) => {
+        const { uid, username } = await signedAccount(dep, req);
+        const c = parseBody(req, typedCredentialRequestSchema);
+        // only the editor clone (origin set by the host, typed by the human) saves: no agent tool receives a token
+        if (c.origine !== "editeur")
+          return { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" };
+        let id: number | null = null;
+        const target = c.target;
+        try {
+          id = await saveGitCredential(
+            base,
+            uid,
+            target,
+            c.username.trim(),
+            c.token,
+            { userId: uid, username, ip: null },
+            { scope: c.scope ?? null, ...(dep.http ? { http: dep.http } : {}) },
+          );
+        } catch (e) {
+          const name = e instanceof ErreurSecret ? e.code : e instanceof Error ? e.name : typeof e;
+          dep.journal.warn(`[internal] git credential not saved: ${name}`);
+        }
+        return {
+          ok: true,
+          saved: id !== null,
+          connector_id: id,
+          host: id === null ? "" : (readRepoUrl(target)?.host ?? ""),
+        };
+      }),
+      mainService("POST", "/api/internal/git/legacy-credentials", async (req) => {
+        const { uid, username } = await signedAccount(dep, req);
+        const data = base64Strict(parseBody(req, legacyCredentialsRequestSchema).data_b64);
+        if (data === null) throw new HttpError(400, "data_b64 required");
+        let refusals = 0;
+        // sandbox file the agent can edit: only for a host already registered by the account or an admin
+        const n = await base.ecriture(() =>
+          importLegacyGitCredentials(
+            base,
+            uid,
+            data,
+            { userId: uid, username, ip: null },
+            {
+              admitted: async (host) =>
+                (await isHostRegistered(base, uid, host)) && serverAllowed(base, uid, host),
+              onRefused: () => void (refusals += 1),
+            },
+          ),
+        );
+        if (n > 0)
+          dep.journal.info(`[git] ${n} connector(s) imported from .git-credentials.json (user=${uid})`);
+        if (refusals > 0)
+          dep.journal.warn(
+            `[git] ${refusals} host(s) of .git-credentials.json without a registered connector: not imported (user=${uid})`,
+          );
+        return n < 0 ? { ok: false } : { ok: true, created: n, ...(refusals ? { refused: refusals } : {}) };
+      }),
     ],
   };
 }

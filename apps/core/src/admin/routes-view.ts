@@ -13,7 +13,8 @@ import { sharedLogPath } from "../events/shared-log";
 import type { EntreeHistorique } from "../events/systeme";
 import type { Journal } from "../journal";
 import { currentLanguage } from "../language";
-import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import { intParam, numberParam, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -34,9 +35,7 @@ interface AdminOverviewDependencies {
   readonly maintenant?: () => number;
 }
 
-function route(methode: "GET", chemin: string, acces: Acces, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces, traiter };
-}
+const adminStaff = routesOf(["admin"], "staff");
 
 /** Comma-separated values of a parameter, `null` if it is missing or empty. */
 function csvValues(v: string | undefined): string[] | null {
@@ -153,9 +152,9 @@ export function createAdminOverviewFamily(deps: AdminOverviewDependencies): Fami
   return {
     nom: "admin-vue",
     routes: [
-      route("GET", "/api/admin/overview", "staff", overview),
-      route("GET", "/api/admin/restart-status", "staff", restartStatus),
-      route("GET", "/api/admin/logs/recent", "staff", recentLogs),
+      adminStaff("GET", "/api/admin/overview", overview),
+      adminStaff("GET", "/api/admin/restart-status", restartStatus),
+      adminStaff("GET", "/api/admin/logs/recent", recentLogs),
     ],
   };
 }

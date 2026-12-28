@@ -24,7 +24,8 @@ import { BUILTIN_KEY, resolveEngineForUser } from "../llm/moteurs";
 import { cancelChild } from "../tools/builtin/task/registre";
 import { getRun } from "../routines/store";
 import { processScheduler } from "../routines/scheduler";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import {
   controleRaisonnementDuProcess,
   getActiveChatTask,
@@ -50,9 +51,7 @@ interface DependancesChatControle {
   readonly arret?: AbortSignal | undefined;
 }
 
-function route(methode: "GET" | "POST", chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["main"], acces: "session", traiter };
-}
+const route = routesOf(["main"], "session");
 
 function chatDuChemin(req: FastifyRequest): string {
   return parseParams(req, { path: { chat_id: textParam() } }).path.chat_id;

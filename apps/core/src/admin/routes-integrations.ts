@@ -35,16 +35,15 @@ import { getToolCategoriesDict } from "../tools/categories";
 import { isServiceReachable } from "../tools/mcp/clients";
 import { assembleSystemMessages, listKnownCategories, preview } from "../prompts/system";
 import { hostFromSpec } from "../relay/hotes";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
 
 interface DependancesAdminIntegrations {
   readonly journal: Journal;
 }
 
-function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 // ── System prompts ──────────────────────────────────────────────────────────
 

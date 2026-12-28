@@ -7,7 +7,8 @@ import type { FastifyRequest } from "fastify";
 
 import { exporter, runAccessible, timeline } from "./chronologie";
 import { getRun } from "./registre";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import { parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -18,9 +19,7 @@ interface DependancesExecutions {
 
 const ID = /^[a-z]{1,16}-[A-Za-z0-9_-]{1,64}$/u;
 
-function route(chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode: "GET", chemin, processus: ["main"], acces: "session", traiter };
-}
+const mainSession = routesOf(["main"], "session");
 
 /** Réservé au compte propriétaire : identifiant inconnu, mal formé ou d'un autre compte → 404, sans distinction. */
 async function runDuCompte(base: Base, req: FastifyRequest): Promise<Dict> {
@@ -37,8 +36,10 @@ export function creerFamilleExecutions(dep: DependancesExecutions): Famille {
   return {
     nom: "executions",
     routes: [
-      route("/api/runs/:run_id/timeline", async (req) => timeline(base, await runDuCompte(base, req))),
-      route("/api/runs/:run_id/export", async (req, rep) => {
+      mainSession("GET", "/api/runs/:run_id/timeline", async (req) =>
+        timeline(base, await runDuCompte(base, req)),
+      ),
+      mainSession("GET", "/api/runs/:run_id/export", async (req, rep) => {
         const run = await runDuCompte(base, req);
         const corps = JSON.stringify(await exporter(base, run), null, 2);
         return rep

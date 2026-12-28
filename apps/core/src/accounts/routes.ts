@@ -68,6 +68,7 @@ import { lireReglagesAuth } from "../identity/reglages";
 import { auditerRefus, auditerRequete } from "../audit-log/auditer";
 import { typeStatique } from "../web/statiques";
 import type { Journal } from "../journal";
+import { routesOf } from "../routes";
 import type { DefinitionRoute, Famille } from "../routes";
 import {
   enregistrerBorne,
@@ -287,6 +288,9 @@ async function saveAvatar(request: FastifyRequest, deps: AccountsDeps, prefix: s
   return name;
 }
 
+const bothPublic = routesOf(["main", "admin"], "public");
+const bothSession = routesOf(["main", "admin"], "session");
+
 export function createAccountFamily(deps: AccountsDeps): Famille {
   const base = deps.auth.base;
   const loginRate = new DebitConnexion();
@@ -313,38 +317,32 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
   return {
     nom: "comptes",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/api/me-lite",
-        processus: ["main", "admin"],
-        acces: "public",
-        traiter: async (req, rep) => {
-          void rep.headers(NO_CACHE);
-          const uid = sessionAccountId((key) => req.session.get(key));
-          if (uid === undefined || uid === null) return { logged_in: false };
-          try {
-            if (!(await validerSession(req.session, uid, dependancesSession(deps.auth))).valide)
-              return { logged_in: false };
-          } catch (e) {
-            warnThrottled("[auth] session status check failed, logged out", e);
+      bothPublic("GET", "/api/me-lite", async (req, rep) => {
+        void rep.headers(NO_CACHE);
+        const uid = sessionAccountId((key) => req.session.get(key));
+        if (uid === undefined || uid === null) return { logged_in: false };
+        try {
+          if (!(await validerSession(req.session, uid, dependancesSession(deps.auth))).valide)
             return { logged_in: false };
-          }
-          const row = await ligneUtilisateur(base, uid);
-          if (!row) return { logged_in: false };
-          if (mustChangePassword(row.must_change_pwd))
-            return { logged_in: false, must_change_password: true, id: row.id, username: row.username };
-          return {
-            logged_in: true,
-            id: row.id,
-            username: row.username,
-            is_admin: [1, 2].includes(Number(row.is_admin)),
-            role: ROLES[Number(row.is_admin)] ?? "user",
-            avatar: row.avatar ?? null,
-            // Field present only for an account without a local password: the reply of a local account does not change.
-            ...(aMotDePasseLocal(row) ? {} : { password_managed: true }),
-          };
-        },
-      },
+        } catch (e) {
+          warnThrottled("[auth] session status check failed, logged out", e);
+          return { logged_in: false };
+        }
+        const row = await ligneUtilisateur(base, uid);
+        if (!row) return { logged_in: false };
+        if (mustChangePassword(row.must_change_pwd))
+          return { logged_in: false, must_change_password: true, id: row.id, username: row.username };
+        return {
+          logged_in: true,
+          id: row.id,
+          username: row.username,
+          is_admin: [1, 2].includes(Number(row.is_admin)),
+          role: ROLES[Number(row.is_admin)] ?? "user",
+          avatar: row.avatar ?? null,
+          // Field present only for an account without a local password: the reply of a local account does not change.
+          ...(aMotDePasseLocal(row) ? {} : { password_managed: true }),
+        };
+      }),
       {
         methode: "POST",
         chemin: "/api/login-lite",
@@ -507,197 +505,154 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
           return { ok: true, logout_url: logoutUrl };
         },
       },
-      {
-        methode: "POST",
-        chemin: "/api/users/change-password",
-        processus: ["main", "admin"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          rejeterInterSite((name) => entete(req, name), netlocServeur(req));
-          const body = parseBody(req, schemaCorpsChangementMotDePasse);
-          const password = body.new_password;
-          const previous = body.old_password ?? "";
-          if (password === "") throw new HttpError(400, t("server:password.required"));
-          const me = await ligneUtilisateur(base, uid);
-          if (!me) throw new HttpError(404, "User not found");
-          const refuse = (reason: string, e: HttpError): never => {
-            auditerRefus(req, "auth.password.change.denied", { reason });
-            throw e;
-          };
-          const refuseManaged = (): never =>
-            refuse("no_local_password", new HttpError(403, t("server:password.managed")));
-          if (!aMotDePasseLocal(me)) refuseManaged();
-          if (previous === "") {
-            if (!mustChangePassword(me.must_change_pwd))
-              refuse("missing_old_password", new HttpError(400, t("server:password.old_required")));
-          } else {
-            const key = `password:${uid}`;
-            const attempt = takeAttempt(key, key, now(deps));
-            if ((await verifyUser(base, String(me.username), previous)) === null)
-              refuse("bad_old_password", new HttpError(400, t("server:password.old_wrong")));
-            loginRate.reussite(attempt, now(deps));
-          }
-          try {
-            validerMotDePasse(password, deps.auth.config());
-          } catch (e) {
-            if (e instanceof HttpError) refuse("policy", e);
-            throw e;
-          }
-          try {
-            await resetUserPassword(base, uid, password);
-          } catch (e) {
-            if (e instanceof ErreurSansMotDePasseLocal) refuseManaged();
-            throw e;
-          }
-          const changedAt = now(deps);
-          await leverMinSession(base, uid, changedAt);
-          renouvelerSession(req.session, changedAt);
-          const cut = await revokeAccountAccess(deps.auth, uid);
-          await base.run("UPDATE users SET must_change_pwd=0 WHERE id=?", [uid]);
-          auditerRequete(req, "auth.password.change", {});
-          if (!cut.revoked) {
-            reportRevocationFailure(req, deps.journal, "password_change", cut.failure);
-            throw new HttpError(503, t("server:password.changed_access_kept"));
-          }
-          return { ok: true };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/users/lite",
-        processus: ["main", "admin"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const me = await ligneUtilisateur(base, uid);
-          const admin = Number(me?.is_admin) === 1;
-          const labels = new Map(lireReglagesAuth().providers.map((f) => [f.id, f.label]));
-          return {
-            users: await getUsersLite(base, uid, !admin, (id) => labels.get(id) ?? null),
-            my_groups: await getUserGroups(base, uid),
-          };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/settings/avatar",
-        processus: ["main", "admin"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const name = await saveAvatar(req, deps, `${uid}_`);
-          try {
-            const former = (await ligneUtilisateur(base, uid))?.avatar;
-            if (former && former !== name) removeAvatar(former);
-          } catch (e) {
-            deps.journal.warn(
-              { err: e },
-              `[avatar] deleting the previous avatar failed (uid=${uid}): orphan file in AVATAR_DIR`,
-            );
-          }
-          await updateUserAvatar(base, uid, name);
-          return { ok: true, avatar: name };
-        },
-      },
-      {
-        methode: "DELETE",
-        chemin: "/api/settings/avatar",
-        processus: ["main", "admin"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          try {
-            const current = (await ligneUtilisateur(base, uid))?.avatar;
-            if (current) removeAvatar(current);
-          } catch (e) {
-            deps.journal.warn(
-              { err: e },
-              `[avatar] deleting the avatar file failed (uid=${uid}): orphan file in AVATAR_DIR`,
-            );
-          }
-          await updateUserAvatar(base, uid, null);
-          return { ok: true };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/settings/assistant-avatar",
-        processus: ["main"],
-        acces: "session",
-        // Deliberate: route kept (inventory, contracts) but refused for everyone; already uploaded files are kept.
-        traiter: () => {
-          throw new HttpError(403, ASSISTANT_AVATAR_REFUSAL);
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/avatars/:filename",
-        processus: ["main", "admin"],
-        acces: "public",
-        traiter: async (req, rep: FastifyReply) => {
-          const name = (req.params as { filename: string }).filename;
-          if (!name || name.includes("/")) throw new HttpError(404, "Not Found");
-          if (["..", "\\", "\x00"].some((c) => name.includes(c)))
-            throw new HttpError(400, "Invalid filename");
-          let dfd = -1;
-          let fd = -1;
-          let ext: string | null;
-          try {
-            dfd = openAvatarDir();
-            fd = openLeaf(dfd, name);
-            const head = Buffer.alloc(64);
-            ext =
-              fstatSync(fd).size > config.MAX_AVATAR_BYTES
-                ? null
-                : extensionImage(head.subarray(0, readSync(fd, head, 0, 64, 0)));
-          } catch {
-            ext = null;
-          } finally {
-            if (dfd >= 0) closeSync(dfd);
-          }
-          if (ext === null) {
-            if (fd >= 0) closeSync(fd);
-            throw new HttpError(404, "Avatar not found");
-          }
-          try {
-            // Only an image recognized by its signature is served, under its own type and sandboxed; the same inode, reopened through the descriptor.
-            return await reponseFichier(req, rep, `/proc/self/fd/${fd}`, {
-              mediaType: typeStatique(`avatar${ext}`),
-              headers: {
-                "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-              },
-            });
-          } finally {
-            closeSync(fd);
-          }
-        },
-      },
+      bothSession("POST", "/api/users/change-password", async (req) => {
+        const uid = requestAccountId(req);
+        rejeterInterSite((name) => entete(req, name), netlocServeur(req));
+        const body = parseBody(req, schemaCorpsChangementMotDePasse);
+        const password = body.new_password;
+        const previous = body.old_password ?? "";
+        if (password === "") throw new HttpError(400, t("server:password.required"));
+        const me = await ligneUtilisateur(base, uid);
+        if (!me) throw new HttpError(404, "User not found");
+        const refuse = (reason: string, e: HttpError): never => {
+          auditerRefus(req, "auth.password.change.denied", { reason });
+          throw e;
+        };
+        const refuseManaged = (): never =>
+          refuse("no_local_password", new HttpError(403, t("server:password.managed")));
+        if (!aMotDePasseLocal(me)) refuseManaged();
+        if (previous === "") {
+          if (!mustChangePassword(me.must_change_pwd))
+            refuse("missing_old_password", new HttpError(400, t("server:password.old_required")));
+        } else {
+          const key = `password:${uid}`;
+          const attempt = takeAttempt(key, key, now(deps));
+          if ((await verifyUser(base, String(me.username), previous)) === null)
+            refuse("bad_old_password", new HttpError(400, t("server:password.old_wrong")));
+          loginRate.reussite(attempt, now(deps));
+        }
+        try {
+          validerMotDePasse(password, deps.auth.config());
+        } catch (e) {
+          if (e instanceof HttpError) refuse("policy", e);
+          throw e;
+        }
+        try {
+          await resetUserPassword(base, uid, password);
+        } catch (e) {
+          if (e instanceof ErreurSansMotDePasseLocal) refuseManaged();
+          throw e;
+        }
+        const changedAt = now(deps);
+        await leverMinSession(base, uid, changedAt);
+        renouvelerSession(req.session, changedAt);
+        const cut = await revokeAccountAccess(deps.auth, uid);
+        await base.run("UPDATE users SET must_change_pwd=0 WHERE id=?", [uid]);
+        auditerRequete(req, "auth.password.change", {});
+        if (!cut.revoked) {
+          reportRevocationFailure(req, deps.journal, "password_change", cut.failure);
+          throw new HttpError(503, t("server:password.changed_access_kept"));
+        }
+        return { ok: true };
+      }),
+      bothSession("GET", "/api/users/lite", async (req) => {
+        const uid = requestAccountId(req);
+        const me = await ligneUtilisateur(base, uid);
+        const admin = Number(me?.is_admin) === 1;
+        const labels = new Map(lireReglagesAuth().providers.map((f) => [f.id, f.label]));
+        return {
+          users: await getUsersLite(base, uid, !admin, (id) => labels.get(id) ?? null),
+          my_groups: await getUserGroups(base, uid),
+        };
+      }),
+      bothSession("POST", "/api/settings/avatar", async (req) => {
+        const uid = requestAccountId(req);
+        const name = await saveAvatar(req, deps, `${uid}_`);
+        try {
+          const former = (await ligneUtilisateur(base, uid))?.avatar;
+          if (former && former !== name) removeAvatar(former);
+        } catch (e) {
+          deps.journal.warn(
+            { err: e },
+            `[avatar] deleting the previous avatar failed (uid=${uid}): orphan file in AVATAR_DIR`,
+          );
+        }
+        await updateUserAvatar(base, uid, name);
+        return { ok: true, avatar: name };
+      }),
+      bothSession("DELETE", "/api/settings/avatar", async (req) => {
+        const uid = requestAccountId(req);
+        try {
+          const current = (await ligneUtilisateur(base, uid))?.avatar;
+          if (current) removeAvatar(current);
+        } catch (e) {
+          deps.journal.warn(
+            { err: e },
+            `[avatar] deleting the avatar file failed (uid=${uid}): orphan file in AVATAR_DIR`,
+          );
+        }
+        await updateUserAvatar(base, uid, null);
+        return { ok: true };
+      }),
+      // Deliberate: route kept (inventory, contracts) but refused for everyone; already uploaded files are kept.
+      routesOf(["main"], "session")("POST", "/api/settings/assistant-avatar", () => {
+        throw new HttpError(403, ASSISTANT_AVATAR_REFUSAL);
+      }),
+      bothPublic("GET", "/avatars/:filename", async (req, rep: FastifyReply) => {
+        const name = (req.params as { filename: string }).filename;
+        if (!name || name.includes("/")) throw new HttpError(404, "Not Found");
+        if (["..", "\\", "\x00"].some((c) => name.includes(c))) throw new HttpError(400, "Invalid filename");
+        let dfd = -1;
+        let fd = -1;
+        let ext: string | null;
+        try {
+          dfd = openAvatarDir();
+          fd = openLeaf(dfd, name);
+          const head = Buffer.alloc(64);
+          ext =
+            fstatSync(fd).size > config.MAX_AVATAR_BYTES
+              ? null
+              : extensionImage(head.subarray(0, readSync(fd, head, 0, 64, 0)));
+        } catch {
+          ext = null;
+        } finally {
+          if (dfd >= 0) closeSync(dfd);
+        }
+        if (ext === null) {
+          if (fd >= 0) closeSync(fd);
+          throw new HttpError(404, "Avatar not found");
+        }
+        try {
+          // Only an image recognized by its signature is served, under its own type and sandboxed; the same inode, reopened through the descriptor.
+          return await reponseFichier(req, rep, `/proc/self/fd/${fd}`, {
+            mediaType: typeStatique(`avatar${ext}`),
+            headers: {
+              "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+            },
+          });
+        } finally {
+          closeSync(fd);
+        }
+      }),
       guideRoute({ chemin: "/api/help/readme", processus: ["main"], acces: "session" }, "user-guide.md"),
       guideRoute({ chemin: "/api/admin/help", processus: ["admin"], acces: "staff" }, "admin-guide.md"),
-      {
-        methode: "GET",
-        chemin: "/api/help/media/:lang/:name",
-        processus: ["main", "admin"],
-        acces: "session",
-        traiter: async (req, rep: FastifyReply) => {
-          const { lang, name } = req.params as { lang: string; name: string };
-          if (!isLanguageCode(lang) || !HELP_CLIP.test(name)) throw new HttpError(404, "Not Found");
-          const target = join(config.PROJECT_ROOT, HELP_CLIPS_DIR, lang, name);
-          const info = await stat(target, { bigint: true }).catch((e: unknown) => {
-            if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return null;
-            throw e;
-          });
-          if (!info?.isFile()) throw new HttpError(404, "Not Found");
-          // Revalidated at each read (a 304 without body): a clip replaced by an update shows at once.
-          const headers = {
-            "cache-control": "private, no-cache",
-            etag: entetesStat(info.mtimeNs, info.size).etag,
-          };
-          if (req.headers["if-none-match"] === headers.etag) return rep.code(304).headers(headers).send();
-          return reponseFichier(req, rep, target, { mediaType: "video/webm", headers });
-        },
-      },
+      bothSession("GET", "/api/help/media/:lang/:name", async (req, rep: FastifyReply) => {
+        const { lang, name } = req.params as { lang: string; name: string };
+        if (!isLanguageCode(lang) || !HELP_CLIP.test(name)) throw new HttpError(404, "Not Found");
+        const target = join(config.PROJECT_ROOT, HELP_CLIPS_DIR, lang, name);
+        const info = await stat(target, { bigint: true }).catch((e: unknown) => {
+          if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return null;
+          throw e;
+        });
+        if (!info?.isFile()) throw new HttpError(404, "Not Found");
+        // Revalidated at each read (a 304 without body): a clip replaced by an update shows at once.
+        const headers = {
+          "cache-control": "private, no-cache",
+          etag: entetesStat(info.mtimeNs, info.size).etag,
+        };
+        if (req.headers["if-none-match"] === headers.etag) return rep.code(304).headers(headers).send();
+        return reponseFichier(req, rep, target, { mediaType: "video/webm", headers });
+      }),
     ],
   };
 }

@@ -19,6 +19,7 @@ import {
   urlMainRedemarrage,
 } from "../ops/redemarrage";
 import type { ReponseMain, SourceGenerations } from "../ops/redemarrage";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import { HttpError, warnThrottled } from "@elpis/common";
@@ -56,102 +57,77 @@ function corpsDeMain(texte: string): Record<string, unknown> {
   return corps as Record<string, unknown>;
 }
 
+const adminOnly = routesOf(["admin"], "admin");
+
 export function creerFamilleAdminCycle(dep: DependancesAdminCycle): Famille {
   const journal = dep.journal;
   const generations = dep.generations ?? activeGenerations;
   return {
     nom: "admin-cycle",
     routes: [
-      {
-        methode: "POST",
-        chemin: "/api/admin/restart",
-        processus: ["admin"],
-        acces: "admin",
-        traiter: async (req) => {
-          const mainUrl = urlMainRedemarrage(dep.env);
-          let r: ReponseMain;
-          try {
-            r = await appelerRestartSelf(mainUrl, dep.jetonMain?.() ?? "", { fetch: dep.fetch });
-          } catch (e) {
-            journal.warn(`[admin/restart] HTTP call to main failed: ${messageErreurReseau(e)}`);
-            auditerRequete(req, "admin.restart.failed", { target: "main" });
-            return { ok: false, target: "main", error: messageErreurReseau(e) };
-          }
-          if (r.statut !== 200) {
-            journal.warn(
-              `[admin/restart] main returned ${r.statut} for restart-self: ${r.texte.slice(0, 200)}`,
-            );
-            auditerRequete(req, "admin.restart.failed", { target: "main" });
-            return { ok: false, target: "main", main_status: r.statut };
-          }
-          auditerRequete(req, "admin.restart", { target: "main" });
-          const corps = corpsDeMain(r.texte);
-          return {
-            ok: true,
-            target: "main",
-            main_url: mainUrl,
-            active_generations: Object.hasOwn(corps, "active_generations")
-              ? corps["active_generations"]
-              : null,
-            drain_max_s: Object.hasOwn(corps, "drain_max_s") ? corps["drain_max_s"] : null,
-          };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/admin/internal/restart-self",
-        processus: ["main", "admin"],
-        acces: "interne",
-        traiter: async () => {
-          planifierRechargement(dep.cycle, journal, DELAI_RECHARGEMENT_MS, generations);
-          let actives: number | null = null;
-          try {
-            actives = (await generations()) ?? 0;
-          } catch (e) {
-            warnThrottled("[admin/restart-self] generations unreadable", e);
-          }
-          return {
-            ok: true,
-            scheduled_in_sec: 5,
-            pid: process.pid,
-            method: "sighup",
-            active_generations: actives,
-            drain_max_s: gracefulDrainSeconds(),
-          };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: CHEMIN_GENERATIONS,
-        processus: ["main"],
-        acces: "interne",
-        traiter: async () => ({ active_generations: await activeGenerations() }),
-      },
-      {
-        methode: "POST",
-        chemin: "/api/admin/cache/invalidate",
-        processus: ["admin"],
-        acces: "admin",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          let resume: Record<string, unknown>;
-          try {
-            resume = (dep.invaliderCaches ?? invalidateAllModelCaches)();
-          } catch (e) {
-            throw new HttpError(
-              500,
-              `Cache invalidation error: ${e instanceof Error ? e.message : String(e)}`,
-            );
-          }
-          const nom = (await getUsernameById(dep.base, uid)) || `user_${uid}`;
-          dep.systemEvents.broadcast({
-            type: "log",
-            message: `[CACHE] Global invalidation requested by ${nom}`,
-            level: "INFO",
-          });
-          return { ok: true, cleared: resume };
-        },
-      },
+      adminOnly("POST", "/api/admin/restart", async (req) => {
+        const mainUrl = urlMainRedemarrage(dep.env);
+        let r: ReponseMain;
+        try {
+          r = await appelerRestartSelf(mainUrl, dep.jetonMain?.() ?? "", { fetch: dep.fetch });
+        } catch (e) {
+          journal.warn(`[admin/restart] HTTP call to main failed: ${messageErreurReseau(e)}`);
+          auditerRequete(req, "admin.restart.failed", { target: "main" });
+          return { ok: false, target: "main", error: messageErreurReseau(e) };
+        }
+        if (r.statut !== 200) {
+          journal.warn(
+            `[admin/restart] main returned ${r.statut} for restart-self: ${r.texte.slice(0, 200)}`,
+          );
+          auditerRequete(req, "admin.restart.failed", { target: "main" });
+          return { ok: false, target: "main", main_status: r.statut };
+        }
+        auditerRequete(req, "admin.restart", { target: "main" });
+        const corps = corpsDeMain(r.texte);
+        return {
+          ok: true,
+          target: "main",
+          main_url: mainUrl,
+          active_generations: Object.hasOwn(corps, "active_generations") ? corps["active_generations"] : null,
+          drain_max_s: Object.hasOwn(corps, "drain_max_s") ? corps["drain_max_s"] : null,
+        };
+      }),
+      routesOf(["main", "admin"], "interne")("POST", "/api/admin/internal/restart-self", async () => {
+        planifierRechargement(dep.cycle, journal, DELAI_RECHARGEMENT_MS, generations);
+        let actives: number | null = null;
+        try {
+          actives = (await generations()) ?? 0;
+        } catch (e) {
+          warnThrottled("[admin/restart-self] generations unreadable", e);
+        }
+        return {
+          ok: true,
+          scheduled_in_sec: 5,
+          pid: process.pid,
+          method: "sighup",
+          active_generations: actives,
+          drain_max_s: gracefulDrainSeconds(),
+        };
+      }),
+      routesOf(["main"], "interne")("GET", CHEMIN_GENERATIONS, async () => ({
+        active_generations: await activeGenerations(),
+      })),
+      adminOnly("POST", "/api/admin/cache/invalidate", async (req) => {
+        const uid = requestAccountId(req);
+        let resume: Record<string, unknown>;
+        try {
+          resume = (dep.invaliderCaches ?? invalidateAllModelCaches)();
+        } catch (e) {
+          throw new HttpError(500, `Cache invalidation error: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        const nom = (await getUsernameById(dep.base, uid)) || `user_${uid}`;
+        dep.systemEvents.broadcast({
+          type: "log",
+          message: `[CACHE] Global invalidation requested by ${nom}`,
+          level: "INFO",
+        });
+        return { ok: true, cleared: resume };
+      }),
     ],
   };
 }

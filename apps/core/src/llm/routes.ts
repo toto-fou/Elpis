@@ -69,6 +69,7 @@ import { diffusion, ErreurPortAbsent } from "./ports";
 import { profilDe, vuePubliqueProfil } from "./profils";
 import { contexteAnnonce, getLlmHealth, setLoadedModelCache } from "./sante";
 import { infosServeur } from "./sonde-moteur";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { auditer, refusStockage } from "../admin/routes-llm";
 import { requestAccountId } from "../accounts/routes";
@@ -769,17 +770,7 @@ async function infill(dep: DependancesLlm, req: FastifyRequest): Promise<unknown
 }
 
 export function creerFamilleLlm(dep: DependancesLlm): Famille {
-  const route = (
-    methode: "GET" | "POST" | "PUT" | "DELETE",
-    chemin: string,
-    traiter: (req: FastifyRequest, rep: FastifyReply) => unknown,
-  ) => ({
-    methode,
-    chemin,
-    processus: ["main"] as const,
-    acces: "session" as const,
-    traiter,
-  });
+  const route = routesOf(["main"], "session");
   return {
     nom: "llm",
     routes: [

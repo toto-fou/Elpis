@@ -32,7 +32,8 @@ import { engineForTarget } from "../llm/moteurs";
 import { resolveOpenTarget } from "../llm/open-target";
 import { getCurrentlyLoadedModel } from "../llm/sante";
 import { usageScope } from "../observability/usage-contexte";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { manualCompressionActive, manualCompressionBegin, manualCompressionEnd } from "../turn/admission";
 import { isGenerationActive } from "../turn/etat";
 import { countOf, wholeNumber } from "../turn/fields";
@@ -53,9 +54,7 @@ export function reglerCompressionPourTests(f: LlamaChatFn | null): void {
   resumeurDeTest = f;
 }
 
-function route(methode: "GET" | "POST", chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["main"], acces: "session", traiter };
-}
+const route = routesOf(["main"], "session");
 
 function rechargerConfig(): void {
   try {

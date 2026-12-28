@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import type { Plugin } from "vite";
 
+import { AGENT_TYPES } from "./src/features/admin/agent-types.ts";
+
 /** A field of the console index: each text is the literal read in the template, or a catalogue key (the literal is then empty). */
 export interface AdminField<K extends string = string> {
   page: string;
@@ -83,6 +85,8 @@ const EMPTY = new Set([
   "track",
   "wbr",
 ]);
+/** A row repeated over the subagent types. */
+const RE_LOOP = /<(\w+)\s+v-for="\(text, type\) in AGENT_TYPES"[\s\S]*?<\/\1>/g;
 const RE_PAGE = /(?:adm\.)?adminTab\s*===?\s*'([a-z0-9-]+)'/g;
 const RE_NAME = /<([a-zA-Z][^\t\n\r\f />\0]*)(?:\s|\/(?!>))*/y;
 const RE_ATTR = /((?<=['"\s/])[^\s/>][^\s/=>]*)(\s*=+\s*('[^']*'|"[^"]*"|(?!['"])[^>\s]*))?(?:\s|\/(?!>))*/y;
@@ -126,7 +130,12 @@ class Indexer {
     if (pages.length === 1 && !vif.includes("includes(")) frame.page = pages[0]!;
     const classes = (a.get("class") ?? "").split(/\s+/).filter(Boolean);
     if (classes.includes("adm-row")) frame.row = { label: "", labelKey: null, hint: "", hintKey: null };
-    const row = this.context("row");
+    // The components drawing a whole row (`…Row`) carry its label and hint as attributes.
+    if (tag.endsWith("row")) {
+      const [label, hint] = [readAttr(a, "label"), readAttr(a, "hint")];
+      frame.row = { label: label.text, labelKey: label.key, hint: hint.text, hintKey: hint.key };
+    }
+    const row = frame.row ?? this.context("row");
     if (
       classes.includes("adm-row__label") &&
       row !== null &&
@@ -254,6 +263,20 @@ function withoutComments(text: string): string {
   return out + text.slice(copied);
 }
 
+/** Each row repeated over the subagent types, written out once per type. */
+function unfold(template: string): string {
+  return template.replace(RE_LOOP, (row) =>
+    Object.entries(AGENT_TYPES)
+      .map(([type, text]) =>
+        row
+          .replace(/:data-field="`([^`]*)\$\{type\}`"/g, `data-field="$1${type}"`)
+          .replace("t(text.label)", `t('${text.label}')`)
+          .replace("t(text.hint)", `t('${text.hint}')`),
+      )
+      .join(""),
+  );
+}
+
 /** The English catalogue's texts by namespace, read once: a key of a template must exist there. */
 const catalogues = new Map<string, unknown>();
 function catalogueHas(key: string): boolean {
@@ -277,7 +300,7 @@ export function buildIndex(dir: string = SOURCES): AdminField[] {
     .filter((f) => PAGE_FILE.test(f))
     .sort();
   for (const f of files) {
-    const text = withoutComments(readFileSync(join(dir, f), "utf8"));
+    const text = unfold(withoutComments(readFileSync(join(dir, f), "utf8")));
     const ix = new Indexer();
     ix.feed(text);
     if (ix.dropped.length > 0) {

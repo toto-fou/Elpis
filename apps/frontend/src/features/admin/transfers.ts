@@ -10,7 +10,6 @@ import {
 } from "@elpis/contracts";
 import type { BackupStep } from "@elpis/contracts";
 import type { z } from "zod";
-import type { Ref } from "vue";
 
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
@@ -27,42 +26,6 @@ import type { ApiResult } from "../../platform/http/result";
 
 const dayHour = dateFormatter({ day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-interface TransferState {
-  active: boolean;
-  mode: string;
-  title: string;
-  filename: string;
-  loaded: number;
-  total: number;
-  percent: number;
-  indeterminate: boolean;
-  error: string | null;
-  done: boolean;
-  waiting: boolean;
-  waitLabel: string;
-  elapsed: number;
-}
-
-interface RemoteBackupConfig {
-  enabled: boolean;
-  connector: string;
-  scope: string;
-  host: string;
-  port: number;
-  user: string;
-  remote_path: string;
-  dest_path: string;
-  strict_host_key_checking: boolean;
-  key_present: boolean;
-  last_send: { at?: number; filename?: string; [key: string]: unknown } | null;
-  password_present: boolean;
-  schedule_enabled: boolean;
-  schedule_every: number;
-  schedule_unit: string;
-  next_run_at: number | null;
-  [key: string]: unknown;
-}
-
 const BACKUP_TITLES: Readonly<Record<string, TextKey>> = Object.freeze({
   full: "admin:transfers.backup.title_full",
   db: "admin:transfers.backup.title_db",
@@ -74,7 +37,7 @@ const RESTORE_TITLES: Readonly<Record<string, TextKey>> = Object.freeze({
   sandboxes: "admin:transfers.restore.title_sandboxes",
 });
 
-const emptyTransfer = (): TransferState => ({
+const emptyTransfer = () => ({
   active: false,
   mode: "download",
   title: "",
@@ -83,7 +46,7 @@ const emptyTransfer = (): TransferState => ({
   total: 0,
   percent: 0,
   indeterminate: false,
-  error: null,
+  error: null as string | null,
   done: false,
   waiting: false,
   waitLabel: "",
@@ -138,7 +101,7 @@ export function createTransfers(b: BaseAdmin) {
   const { vue, ctx, http } = b;
   const { computed, ref } = vue;
   const { showToast } = ctx;
-  const transferModal: Ref<TransferState> = ref(emptyTransfer());
+  const transferModal = ref(emptyTransfer());
   let cancel: (() => void) | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -438,7 +401,7 @@ export function createTransfers(b: BaseAdmin) {
   }
 
   // ── Sauvegarde distante ──────────────────────────────────────────────────
-  const remoteBackup: Ref<RemoteBackupConfig> = ref({
+  const remoteBackup = ref({
     enabled: false,
     connector: "sftp",
     scope: "full",
@@ -449,12 +412,12 @@ export function createTransfers(b: BaseAdmin) {
     dest_path: "",
     strict_host_key_checking: true,
     key_present: false,
-    last_send: null,
+    last_send: null as { at?: number; [key: string]: unknown } | null,
     password_present: false,
     schedule_enabled: false,
     schedule_every: 1,
     schedule_unit: "days",
-    next_run_at: null,
+    next_run_at: null as number | null,
   });
   const remoteKeyFp = ref("");
   const remoteBackupBusy = ref(false);
@@ -485,7 +448,7 @@ export function createTransfers(b: BaseAdmin) {
       reportReadFailure(ctx, r, t("admin:transfers.remote.unavailable"));
       return;
     }
-    remoteBackup.value = r.value as unknown as RemoteBackupConfig;
+    remoteBackup.value = r.value as unknown as typeof remoteBackup.value;
     remoteKeyFp.value = remoteBackup.value.key_present ? t("admin:data.remote.key_installed") : "";
     ownRemoteBackup = JSON.stringify(remoteBackup.value);
   }

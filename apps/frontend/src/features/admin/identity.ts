@@ -274,49 +274,6 @@ export const LIST_INPUTS = {
 } as const;
 type GroupList = keyof typeof LIST_INPUTS;
 
-/** Provider form: all text, converted on send; the secret lives there only while typing. */
-interface ProviderForm {
-  isNew: boolean;
-  type: "oidc";
-  id: string;
-  /** True as soon as the administrator types the identifier: it is no longer derived from the label. */
-  id_touche: boolean;
-  label: string;
-  ca_pem: string;
-  required_groups: string[];
-  groupe_saisi: string;
-  droits_actifs: boolean;
-  roles_enabled: boolean;
-  admin_groups: string[];
-  moderator_groups: string[];
-  admin_saisi: string;
-  moderator_saisi: string;
-  map_enabled: boolean;
-  map: Match[];
-  map_externe: string;
-  map_groupe: number;
-  freshness_days: string;
-  secret: string;
-  issuer: string;
-  client_id: string;
-  client_auth: string;
-  id_token_alg: string;
-  scopes: string;
-  subject_claim: string;
-  username_claim: string;
-  email_claim: string;
-  name_claim: string;
-  groups_claim: string;
-  required_acr: string;
-  required_amr: string;
-  mfa_acr: string;
-  max_age_sec: string;
-  clock_skew_sec: string;
-  session_max_age_sec: string;
-  rp_initiated: boolean;
-  backchannel: boolean;
-}
-
 const digit = (n: number): string => String(n);
 const words = (t: string): string[] => t.split(/[\s,]+/u).filter((x) => x !== "");
 
@@ -353,24 +310,26 @@ export function secondFactorPhrase(f: SecondFactorInput, adminGroups: boolean): 
   });
 }
 
-function emptyForm(): ProviderForm {
+/** Provider form: all text, converted on send; the secret lives there only while typing. */
+function emptyForm() {
   return {
     isNew: true,
-    type: "oidc",
+    type: "oidc" as const,
     id: "",
+    /** True as soon as the administrator types the identifier: it is no longer derived from the label. */
     id_touche: false,
     label: "",
     ca_pem: "",
-    required_groups: [],
+    required_groups: [] as string[],
     groupe_saisi: "",
     droits_actifs: false,
     roles_enabled: false,
-    admin_groups: [],
-    moderator_groups: [],
+    admin_groups: [] as string[],
+    moderator_groups: [] as string[],
     admin_saisi: "",
     moderator_saisi: "",
     map_enabled: false,
-    map: [],
+    map: [] as Match[],
     map_externe: "",
     map_groupe: 0,
     freshness_days: "",
@@ -395,6 +354,7 @@ function emptyForm(): ProviderForm {
     backchannel: false,
   };
 }
+type ProviderForm = ReturnType<typeof emptyForm>;
 
 /** True when a roles or groups option is on or filled in. */
 function rightsPresent(f: ProviderForm): boolean {

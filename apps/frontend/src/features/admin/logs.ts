@@ -27,15 +27,8 @@ const STREAM_URL = "/api/system-events?logs=1";
 const RECONNECT_MIN_MS = 5000;
 const RECONNECT_MAX_MS = 60000;
 
-interface LogFilters {
-  services: string[];
-  levels: string[];
-  categories: string[];
-  query: string;
-}
-
-function initialFilters(): LogFilters {
-  const empty: LogFilters = { services: [], levels: [], categories: [], query: "" };
+function initialFilters() {
+  const empty = { services: [] as string[], levels: [] as string[], categories: [] as string[], query: "" };
   try {
     const brut: unknown = JSON.parse(localStorage.getItem(FILTERS_KEY) ?? "null");
     if (!isObject(brut)) return empty;
@@ -78,7 +71,7 @@ function logEntry(rec: Record<string, unknown>, id: string): LogEntry | null {
 export function createLogs(b: BaseAdmin) {
   const { vue, ctx } = b;
   const { computed, ref, watch } = vue;
-  const logFilters: Ref<LogFilters> = ref(initialFilters());
+  const logFilters = ref(initialFilters());
   /** Log buffer, 800 entries at most. */
   const liveLogs: Ref<LogEntry[]> = ref([]);
   const logAutoScroll = ref(true);

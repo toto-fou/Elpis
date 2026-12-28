@@ -71,11 +71,6 @@ export interface AccessResult {
   models: { ok: boolean; via: string; own: boolean };
 }
 
-interface UsersSort {
-  field: string;
-  dir: 1 | -1;
-}
-
 const ACCESS_SOURCES: Readonly<Record<string, TextKey>> = {
   admin: "admin:accounts.access.source.admin",
   user: "admin:accounts.access.source.user",
@@ -141,7 +136,7 @@ export function createAccounts(b: BaseAdmin) {
 
   // ── Account table ────────────────────────────────────────────────────
   const usersSearch = ref("");
-  const usersSort: Ref<UsersSort> = ref({ field: "id", dir: 1 });
+  const usersSort = ref({ field: "id", dir: 1 as 1 | -1 });
   const usersPage = ref(1);
   const usersFilters: Ref<string[]> = ref([]);
   const ACCOUNT_FILTERS: Readonly<Record<string, (u: CompteConsole) => boolean>> = {

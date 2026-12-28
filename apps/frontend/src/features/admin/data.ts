@@ -14,15 +14,6 @@ import type { BaseAdmin } from "./state";
 
 type TreeNode = Record<string, unknown>;
 
-interface BaseForm {
-  backend: string;
-  host: string;
-  port: number | string;
-  name: string;
-  user: string;
-  tls: string;
-  password: string;
-}
 interface DetailTestBase {
   version?: string;
   tables?: number | string;
@@ -75,13 +66,6 @@ interface VoiceTrialState {
   error: string | null;
   warnings?: string[];
 }
-interface VoiceModels {
-  state: string;
-  models: { id: string; [key: string]: unknown }[];
-  current: unknown;
-  detail: string;
-  error: string;
-}
 interface ImageResult {
   ok?: boolean;
   error?: string;
@@ -91,29 +75,11 @@ interface ImageResult {
   warnings?: string[];
   [key: string]: unknown;
 }
-interface ImageTrialState {
-  state: string;
-  res: ImageResult | null;
-  error: string | null;
-  adjusted: boolean;
-}
-interface ImageModels {
-  state: string;
-  models: { id: string; label: string; [key: string]: unknown }[];
-  error: string;
-}
-interface ImageKeyState {
-  has: boolean;
-  stale: boolean;
-  draft: string;
-  state: string;
-  error: string;
-}
 
-const voiceModelsEmpty = (): VoiceModels => ({
+const voiceModelsEmpty = () => ({
   state: "idle",
-  models: [],
-  current: null,
+  models: [] as { id: string; [key: string]: unknown }[],
+  current: null as unknown,
   detail: "",
   error: "",
 });
@@ -125,10 +91,10 @@ export function createData(b: BaseAdmin) {
 
   // ── Database ──────────────────────────────────────────────────────
   const dbState: Ref<ReponseBase | null> = ref(null);
-  const dbForm: Ref<BaseForm> = ref({
+  const dbForm = ref({
     backend: "postgres",
     host: "127.0.0.1",
-    port: 5432,
+    port: 5432 as number | string,
     name: "elpis",
     user: "elpis",
     tls: "off",
@@ -349,10 +315,7 @@ export function createData(b: BaseAdmin) {
     };
   }
 
-  const voiceModels: Ref<Record<"stt" | "tts", VoiceModels>> = ref({
-    stt: voiceModelsEmpty(),
-    tts: voiceModelsEmpty(),
-  });
+  const voiceModels = ref({ stt: voiceModelsEmpty(), tts: voiceModelsEmpty() });
   const voiceSequence = { stt: 0, tts: 0 };
   const voiceTimers: Record<"stt" | "tts", ReturnType<typeof setTimeout> | null> = {
     stt: null,
@@ -396,7 +359,7 @@ export function createData(b: BaseAdmin) {
       };
       return;
     }
-    const models = asObjectArray(res["models"]) as VoiceModels["models"];
+    const models = asObjectArray(res["models"]) as typeof voiceModels.value.stt.models;
     voiceModels.value[section] = {
       state: "ok",
       models,
@@ -434,9 +397,18 @@ export function createData(b: BaseAdmin) {
   }
 
   // ── Moteur d'images ──────────────────────────────────────────────────────
-  const imageTest: Ref<ImageTrialState> = ref({ state: "idle", res: null, error: null, adjusted: false });
-  const imageModels: Ref<ImageModels> = ref({ state: "idle", models: [], error: "" });
-  const imageKey: Ref<ImageKeyState> = ref({ has: false, stale: false, draft: "", state: "idle", error: "" });
+  const imageTest = ref({
+    state: "idle",
+    res: null as ImageResult | null,
+    error: null as string | null,
+    adjusted: false,
+  });
+  const imageModels = ref({
+    state: "idle",
+    models: [] as { id: string; label: string; [key: string]: unknown }[],
+    error: "",
+  });
+  const imageKey = ref({ has: false, stale: false, draft: "", state: "idle", error: "" });
   let sequenceImages = 0;
   let imagesTimer: ReturnType<typeof setTimeout> | null = null;
   const formImage = ():
@@ -567,7 +539,7 @@ export function createData(b: BaseAdmin) {
     const models = (Array.isArray(res["models"]) ? res["models"] : []).map((m) =>
       typeof m === "string" ? { id: m, label: m } : asObject(m),
     );
-    imageModels.value = { state: "ok", models: models as ImageModels["models"], error: "" };
+    imageModels.value = { state: "ok", models: models as typeof imageModels.value.models, error: "" };
   }
   watch(
     () => {

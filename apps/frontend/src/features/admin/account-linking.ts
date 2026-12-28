@@ -11,13 +11,7 @@ import { t } from "../../platform/i18n";
 
 const BASE = "/api/admin/auth/providers";
 
-interface PrelinkForm {
-  user_id: number;
-  expected: string;
-  waiver: boolean;
-}
-
-const emptyPrelinkForm = (): PrelinkForm => ({ user_id: 0, expected: "", waiver: false });
+const emptyPrelinkForm = () => ({ user_id: 0, expected: "", waiver: false });
 
 export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof createIdentity>) {
   const { vue, ctx, e, links, http } = b;
@@ -29,7 +23,7 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
   const prelinks: Ref<RattachementPrepare[]> = ref([]);
   const prelinksError = ref("");
   const prelinksBusy = ref(false);
-  const prelinkForm: Ref<PrelinkForm> = ref(emptyPrelinkForm());
+  const prelinkForm = ref(emptyPrelinkForm());
   const prelinkChoice = ref("");
   let prelinkSequence = 0;
 

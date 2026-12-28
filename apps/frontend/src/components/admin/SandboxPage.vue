@@ -3,9 +3,10 @@
 <script setup lang="ts">
 import { useAdminDomain } from "../../features/admin/domain";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleNumberRow from "./ConsoleNumberRow.vue";
 import ConsoleRow from "./ConsoleRow.vue";
-import ConsoleSwitch from "./ConsoleSwitch.vue";
-import ConsoleNumberField from "./ConsoleNumberField.vue";
+import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
+import ConsoleTextRow from "./ConsoleTextRow.vue";
 import NetworkProfilePanel from "./NetworkProfilePanel.vue";
 import { t } from "../../platform/i18n";
 
@@ -141,66 +142,50 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
           :hint="t('admin:sandbox.limits.help')"
         />
         <div class="adm-rows">
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="sb-mem"
+            v-model="adm.execConfig.limits.memory_mb"
+            data-field="exec:limits.memory_mb"
             :label="t('admin:sandbox.limits.memory')"
             :hint="t('admin:sandbox.limits.memory_help')"
-            for="sb-mem"
-          >
-            <ConsoleNumberField
-              id="sb-mem"
-              v-model="adm.execConfig.limits.memory_mb"
-              data-field="exec:limits.memory_mb"
-              min="256"
-              max="65536"
-              class="font-mono"
-              :unit="t('admin:fields.unit_mb')"
-            />
-          </ConsoleRow>
-          <ConsoleRow
+            min="256"
+            max="65536"
+            class="font-mono"
+            :unit="t('admin:fields.unit_mb')"
+          />
+          <ConsoleNumberRow
+            id="sb-cpu"
+            v-model="adm.execConfig.limits.cpu_quota_pct"
+            data-field="exec:limits.cpu_quota_pct"
             :label="t('admin:sandbox.limits.cpu')"
             :hint="t('admin:sandbox.limits.cpu_help')"
-            for="sb-cpu"
-          >
-            <ConsoleNumberField
-              id="sb-cpu"
-              v-model="adm.execConfig.limits.cpu_quota_pct"
-              data-field="exec:limits.cpu_quota_pct"
-              min="10"
-              max="1600"
-              class="font-mono"
-              unit="%"
-            />
-          </ConsoleRow>
-          <ConsoleRow
+            min="10"
+            max="1600"
+            class="font-mono"
+            unit="%"
+          />
+          <ConsoleNumberRow
+            id="sb-pids"
+            v-model="adm.execConfig.limits.pids_max"
+            data-field="exec:limits.pids_max"
             :label="t('admin:sandbox.limits.processes')"
             :hint="t('admin:sandbox.limits.processes_help')"
-            for="sb-pids"
-          >
-            <ConsoleNumberField
-              id="sb-pids"
-              v-model="adm.execConfig.limits.pids_max"
-              data-field="exec:limits.pids_max"
-              min="16"
-              max="8192"
-              class="font-mono"
-              :unit="t('admin:sandbox.limits.pids_unit')"
-            />
-          </ConsoleRow>
-          <ConsoleRow
+            min="16"
+            max="8192"
+            class="font-mono"
+            :unit="t('admin:sandbox.limits.pids_unit')"
+          />
+          <ConsoleNumberRow
+            id="sb-timeout"
+            v-model="adm.execConfig.limits.timeout_s"
+            data-field="exec:limits.timeout_s"
             :label="t('admin:sandbox.limits.timeout')"
             :hint="t('admin:sandbox.limits.timeout_help')"
-            for="sb-timeout"
-          >
-            <ConsoleNumberField
-              id="sb-timeout"
-              v-model="adm.execConfig.limits.timeout_s"
-              data-field="exec:limits.timeout_s"
-              min="5"
-              max="7200"
-              class="font-mono"
-              :unit="t('admin:fields.unit_s')"
-            />
-          </ConsoleRow>
+            min="5"
+            max="7200"
+            class="font-mono"
+            :unit="t('admin:fields.unit_s')"
+          />
         </div>
       </section>
 
@@ -215,36 +200,28 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
           :hint="t('admin:sandbox.disk.help')"
         />
         <div class="adm-rows">
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="sb-disk-warn"
+            v-model="adm.execConfig.disk.warn_pct"
+            data-field="exec:disk.warn_pct"
             :label="t('admin:sandbox.disk.warn')"
             :hint="t('admin:sandbox.disk.warn_help')"
-            for="sb-disk-warn"
-          >
-            <ConsoleNumberField
-              id="sb-disk-warn"
-              v-model="adm.execConfig.disk.warn_pct"
-              data-field="exec:disk.warn_pct"
-              min="10"
-              max="99"
-              class="font-mono"
-              unit="%"
-            />
-          </ConsoleRow>
-          <ConsoleRow
+            min="10"
+            max="99"
+            class="font-mono"
+            unit="%"
+          />
+          <ConsoleNumberRow
+            id="sb-disk-refuse"
+            v-model="adm.execConfig.disk.refuse_pct"
+            data-field="exec:disk.refuse_pct"
             :label="t('admin:sandbox.disk.refuse')"
             :hint="t('admin:sandbox.disk.refuse_help')"
-            for="sb-disk-refuse"
-          >
-            <ConsoleNumberField
-              id="sb-disk-refuse"
-              v-model="adm.execConfig.disk.refuse_pct"
-              data-field="exec:disk.refuse_pct"
-              min="11"
-              max="100"
-              class="font-mono"
-              unit="%"
-            />
-          </ConsoleRow>
+            min="11"
+            max="100"
+            class="font-mono"
+            unit="%"
+          />
           <p
             v-if="adm.execConfig.disk.warn_pct >= adm.execConfig.disk.refuse_pct"
             role="alert"
@@ -267,79 +244,59 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
           :hint="t('admin:sandbox.policy.help')"
         />
         <div class="adm-rows">
-          <ConsoleRow
+          <ConsoleSwitchRow
+            id="sb-force-docker"
+            v-model="adm.execConfig.force_user_docker"
+            data-field="exec:force_user_docker"
             :label="t('admin:sandbox.policy.force_docker')"
             :hint="t('admin:sandbox.policy.force_docker_help')"
-            for="sb-force-docker"
-          >
-            <ConsoleSwitch
-              id="sb-force-docker"
-              v-model="adm.execConfig.force_user_docker"
-              data-field="exec:force_user_docker"
-              :on-label="t('admin:sandbox.policy.forced')"
-              :off-label="t('admin:sandbox.policy.optional')"
-            />
-          </ConsoleRow>
+            :on-label="t('admin:sandbox.policy.forced')"
+            :off-label="t('admin:sandbox.policy.optional')"
+          />
 
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="sb-idle"
+            v-model="adm.execConfig.idle_kill_hours"
+            data-field="exec:idle_kill_hours"
             :label="t('admin:sandbox.policy.idle')"
             :hint="t('admin:sandbox.policy.idle_help')"
-            for="sb-idle"
-          >
-            <ConsoleNumberField
-              id="sb-idle"
-              v-model="adm.execConfig.idle_kill_hours"
-              data-field="exec:idle_kill_hours"
-              min="0"
-              max="168"
-              class="font-mono"
-              :unit="t('admin:fields.unit_hours')"
-            />
-          </ConsoleRow>
+            min="0"
+            max="168"
+            class="font-mono"
+            :unit="t('admin:fields.unit_hours')"
+          />
 
           <details class="adm-details adm-details--rows">
             <summary :title="t('admin:sandbox.advanced.title_attr')">
               {{ t("admin:sandbox.advanced.title") }}
             </summary>
-            <ConsoleRow
+            <ConsoleSwitchRow
+              id="sb-allow-sudo"
+              v-model="adm.execConfig.allow_sudo"
+              data-field="exec:allow_sudo"
               :label="t('admin:sandbox.advanced.sudo')"
               :hint="t('admin:sandbox.advanced.sudo_help')"
-              for="sb-allow-sudo"
-            >
-              <ConsoleSwitch
-                id="sb-allow-sudo"
-                v-model="adm.execConfig.allow_sudo"
-                data-field="exec:allow_sudo"
-                :on-label="t('admin:sandbox.advanced.sudo_allowed')"
-                :off-label="t('admin:sandbox.advanced.sudo_refused')"
-              />
-            </ConsoleRow>
-            <ConsoleRow
+              :on-label="t('admin:sandbox.advanced.sudo_allowed')"
+              :off-label="t('admin:sandbox.advanced.sudo_refused')"
+            />
+            <ConsoleTextRow
+              id="sb-exec-user"
+              v-model="adm.execConfig.exec_user"
+              data-field="exec:exec_user"
               :label="t('admin:sandbox.advanced.identity')"
               :hint="t('admin:sandbox.advanced.identity_help')"
-              for="sb-exec-user"
-            >
-              <input
-                id="sb-exec-user"
-                v-model="adm.execConfig.exec_user"
-                data-field="exec:exec_user"
-                :placeholder="IDENTITY_PLACEHOLDER"
-                class="set-input font-mono text-xs max-w-[14rem]"
-              />
-            </ConsoleRow>
-            <ConsoleRow
+              :placeholder="IDENTITY_PLACEHOLDER"
+              class="set-input font-mono text-xs max-w-[14rem]"
+            />
+            <ConsoleTextRow
+              id="sb-runtime"
+              v-model="adm.execConfig.runtime"
+              data-field="exec:runtime"
               :label="t('admin:sandbox.advanced.runtime')"
               :hint="t('admin:sandbox.advanced.runtime_help')"
-              for="sb-runtime"
-            >
-              <input
-                id="sb-runtime"
-                v-model="adm.execConfig.runtime"
-                data-field="exec:runtime"
-                :placeholder="RUNTIME_PLACEHOLDER"
-                class="set-input font-mono text-xs max-w-[14rem]"
-              />
-            </ConsoleRow>
+              :placeholder="RUNTIME_PLACEHOLDER"
+              class="set-input font-mono text-xs max-w-[14rem]"
+            />
             <div class="adm-row adm-row--top">
               <div>
                 <label
@@ -425,96 +382,72 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
               />
             </div>
           </ConsoleRow>
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="sb-job-wakes-per-hour"
+            v-model="adm.execConfig.jobs.wakes_per_hour"
+            data-field="exec:jobs.wakes_per_hour"
             :label="t('admin:sandbox.tasks.wakes')"
             :hint="t('admin:sandbox.tasks.wakes_help')"
-            for="sb-job-wakes-per-hour"
-          >
-            <ConsoleNumberField
-              id="sb-job-wakes-per-hour"
-              v-model="adm.execConfig.jobs.wakes_per_hour"
-              data-field="exec:jobs.wakes_per_hour"
-              min="1"
-              max="600"
-              class="font-mono"
-              :unit="t('admin:sandbox.tasks.wakes_unit')"
-            />
-          </ConsoleRow>
-          <ConsoleRow
+            min="1"
+            max="600"
+            class="font-mono"
+            :unit="t('admin:sandbox.tasks.wakes_unit')"
+          />
+          <ConsoleNumberRow
+            id="sb-job-max-runtime-h"
+            v-model="adm.execConfig.jobs.max_runtime_h"
+            data-field="exec:jobs.max_runtime_h"
             :label="t('admin:sandbox.tasks.max_duration')"
             :hint="t('admin:sandbox.tasks.max_duration_help')"
-            for="sb-job-max-runtime-h"
-          >
-            <ConsoleNumberField
-              id="sb-job-max-runtime-h"
-              v-model="adm.execConfig.jobs.max_runtime_h"
-              data-field="exec:jobs.max_runtime_h"
-              min="1"
-              max="720"
-              class="font-mono"
-              :unit="t('admin:fields.unit_hours')"
-            />
-          </ConsoleRow>
-          <ConsoleRow
+            min="1"
+            max="720"
+            class="font-mono"
+            :unit="t('admin:fields.unit_hours')"
+          />
+          <ConsoleNumberRow
+            id="sb-job-event-max-bytes"
+            v-model="adm.execConfig.jobs.event_max_bytes"
+            data-field="exec:jobs.event_max_bytes"
             :label="t('admin:sandbox.tasks.event_size')"
             :hint="t('admin:sandbox.tasks.event_size_help')"
-            for="sb-job-event-max-bytes"
-          >
-            <ConsoleNumberField
-              id="sb-job-event-max-bytes"
-              v-model="adm.execConfig.jobs.event_max_bytes"
-              data-field="exec:jobs.event_max_bytes"
-              min="256"
-              max="65536"
-              class="font-mono"
-              :unit="t('admin:fields.unit_bytes')"
-            />
-          </ConsoleRow>
-          <ConsoleRow
+            min="256"
+            max="65536"
+            class="font-mono"
+            :unit="t('admin:fields.unit_bytes')"
+          />
+          <ConsoleNumberRow
+            id="sb-job-wake-max-bytes"
+            v-model="adm.execConfig.jobs.wake_max_bytes"
+            data-field="exec:jobs.wake_max_bytes"
             :label="t('admin:sandbox.tasks.wake_size')"
             :hint="t('admin:sandbox.tasks.wake_size_help')"
-            for="sb-job-wake-max-bytes"
-          >
-            <ConsoleNumberField
-              id="sb-job-wake-max-bytes"
-              v-model="adm.execConfig.jobs.wake_max_bytes"
-              data-field="exec:jobs.wake_max_bytes"
-              min="1024"
-              max="262144"
-              class="font-mono"
-              :unit="t('admin:fields.unit_bytes')"
-            />
-          </ConsoleRow>
-          <ConsoleRow
+            min="1024"
+            max="262144"
+            class="font-mono"
+            :unit="t('admin:fields.unit_bytes')"
+          />
+          <ConsoleNumberRow
+            id="sb-job-wake-concurrency"
+            v-model="adm.execConfig.jobs.wake_concurrency"
+            data-field="exec:jobs.wake_concurrency"
             :label="t('admin:sandbox.tasks.concurrent')"
             :hint="t('admin:sandbox.tasks.concurrent_help')"
-            for="sb-job-wake-concurrency"
-          >
-            <ConsoleNumberField
-              id="sb-job-wake-concurrency"
-              v-model="adm.execConfig.jobs.wake_concurrency"
-              data-field="exec:jobs.wake_concurrency"
-              min="1"
-              max="8"
-              class="font-mono"
-              :unit="t('admin:fields.unit_turns')"
-            />
-          </ConsoleRow>
-          <ConsoleRow
+            min="1"
+            max="8"
+            class="font-mono"
+            :unit="t('admin:fields.unit_turns')"
+          />
+          <ConsoleNumberRow
+            id="sb-job-retention-days"
+            v-model="adm.execConfig.jobs.retention_days"
+            data-field="exec:jobs.retention_days"
             :label="t('admin:sandbox.tasks.retention')"
             :hint="t('admin:sandbox.tasks.retention_help')"
-            for="sb-job-retention-days"
-          >
-            <ConsoleNumberField
-              id="sb-job-retention-days"
-              v-model="adm.execConfig.jobs.retention_days"
-              data-field="exec:jobs.retention_days"
-              min="1"
-              max="365"
-              class="font-mono"
-              :unit="t('admin:fields.unit_days')"
-            />
-          </ConsoleRow>
+            min="1"
+            max="365"
+            class="font-mono"
+            :unit="t('admin:fields.unit_days')"
+          />
         </div>
       </section>
 

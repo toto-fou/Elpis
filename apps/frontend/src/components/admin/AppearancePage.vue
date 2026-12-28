@@ -5,6 +5,7 @@ import { useAdminDomain } from "../../features/admin/domain";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
+import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
 import { t } from "../../platform/i18n";
 import { skinDescription, skinLabel } from "../../utils/look-names";
 
@@ -239,18 +240,14 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
         :class="adm.skinAdm.enforced ? 'opacity-50' : ''"
         :title="adm.skinAdm.enforced ? t('admin:appearance.skins.no_effect') : undefined"
       >
-        <ConsoleRow
+        <ConsoleSwitchRow
+          id="cfg-skins-user-custom"
+          v-model="adm.configForm.skins.user_custom"
+          data-field="config:skins.user_custom"
           :label="t('admin:appearance.personal.allow')"
           :hint="t('admin:appearance.personal.allow_help')"
-          for="cfg-skins-user-custom"
-        >
-          <ConsoleSwitch
-            id="cfg-skins-user-custom"
-            v-model="adm.configForm.skins.user_custom"
-            data-field="config:skins.user_custom"
-            :disabled="adm.skinAdm.enforced"
-          />
-        </ConsoleRow>
+          :disabled="adm.skinAdm.enforced"
+        />
         <ConsoleRow
           :label="t('admin:appearance.personal.cap')"
           :hint="t('admin:appearance.personal.cap_help')"

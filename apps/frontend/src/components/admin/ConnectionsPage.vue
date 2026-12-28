@@ -7,7 +7,10 @@ import { useAdminDomain } from "../../features/admin/domain";
 import { consoleProfile, declaredType } from "../../features/admin/engines";
 import { IMAGES_TABS, VOICE_TABS, tabsWithChanges } from "../../features/admin/tabs";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleNumberRow from "./ConsoleNumberRow.vue";
 import ConsoleRow from "./ConsoleRow.vue";
+import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
+import ConsoleTextRow from "./ConsoleTextRow.vue";
 import EngineCapabilities from "./EngineCapabilities.vue";
 import ConsoleSubtabs from "./ConsoleSubtabs.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
@@ -332,51 +335,39 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               </div>
             </ConsoleRow>
 
-            <ConsoleRow
+            <ConsoleTextRow
+              id="cnx-llama-model"
+              v-model="adm.configForm.llama.model"
+              data-field="config:llama.model"
               :label="t('admin:connections.engine.model')"
               :hint="t('admin:connections.engine.model_help')"
-              for="cnx-llama-model"
-            >
-              <input
-                id="cnx-llama-model"
-                v-model="adm.configForm.llama.model"
-                data-field="config:llama.model"
-                :placeholder="t('admin:connections.engine.model_placeholder')"
-                class="set-input"
-              />
-            </ConsoleRow>
+              :placeholder="t('admin:connections.engine.model_placeholder')"
+              class="set-input"
+            />
 
             <details class="adm-details adm-details--rows">
               <summary>{{ t("admin:connections.engine.advanced") }}</summary>
-              <ConsoleRow
+              <ConsoleTextRow
+                id="cnx-llama-url"
+                v-model="adm.configForm.llama.url"
+                data-field="config:llama.url"
                 :label="t('admin:connections.engine.url')"
                 :hint="t('admin:connections.engine.url_help')"
-                for="cnx-llama-url"
-              >
-                <input
-                  id="cnx-llama-url"
-                  v-model="adm.configForm.llama.url"
-                  data-field="config:llama.url"
-                  :placeholder="t('admin:connections.engine.url_placeholder', { port: profile.port })"
-                  class="set-input font-mono text-xs"
-                />
-              </ConsoleRow>
+                :placeholder="t('admin:connections.engine.url_placeholder', { port: profile.port })"
+                class="set-input font-mono text-xs"
+              />
 
-              <ConsoleRow
+              <ConsoleTextRow
+                id="cnx-llama-key"
+                v-model="adm.configForm.llama.api_key"
+                data-field="config:llama.api_key"
                 :label="t('admin:connections.engine.api_key')"
                 :hint="t('admin:connections.engine.api_key_help')"
-                for="cnx-llama-key"
-              >
-                <input
-                  id="cnx-llama-key"
-                  v-model="adm.configForm.llama.api_key"
-                  data-field="config:llama.api_key"
-                  type="password"
-                  autocomplete="new-password"
-                  :placeholder="t('admin:connections.engine.none')"
-                  class="set-input font-mono text-xs"
-                />
-              </ConsoleRow>
+                type="password"
+                autocomplete="new-password"
+                :placeholder="t('admin:connections.engine.none')"
+                class="set-input font-mono text-xs"
+              />
 
               <ConsoleRow
                 :label="t('admin:connections.engine.retry')"
@@ -660,19 +651,15 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
       <section v-if="adm.adminTab === 'compression'" id="compression-endpoint" class="adm-card scroll-mt-32">
         <ConsoleCardHead icon="ph-arrows-in-line-vertical" :title="t('admin:connections.vision.service')" />
         <div v-if="adm.compressionCfg" class="adm-rows">
-          <ConsoleRow
+          <ConsoleTextRow
+            id="cnx-comp-url"
+            v-model="adm.compressionCfg.endpoint_url"
+            data-field="compression:endpoint_url"
             :label="t('admin:connections.engine.address')"
             :hint="t('admin:connections.vision.service_help')"
-            for="cnx-comp-url"
-          >
-            <input
-              id="cnx-comp-url"
-              v-model="adm.compressionCfg.endpoint_url"
-              data-field="compression:endpoint_url"
-              :placeholder="t('admin:connections.vision.url_placeholder')"
-              class="set-input font-mono text-xs"
-            />
-          </ConsoleRow>
+            :placeholder="t('admin:connections.vision.url_placeholder')"
+            class="set-input font-mono text-xs"
+          />
           <ConsoleRow
             :label="t('admin:connections.engine.model')"
             :hint="t('admin:connections.vision.model_help')"
@@ -709,19 +696,15 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
           :hint="t('admin:connections.vision.help')"
         />
         <div v-if="adm.configForm && adm.configForm.vision" class="adm-rows">
-          <ConsoleRow
+          <ConsoleTextRow
+            id="cnx-vision-url"
+            v-model="adm.configForm.vision.endpoint_url"
+            data-field="config:vision.endpoint_url"
             :label="t('admin:connections.engine.address')"
             :hint="t('admin:connections.vision.url_help')"
-            for="cnx-vision-url"
-          >
-            <input
-              id="cnx-vision-url"
-              v-model="adm.configForm.vision.endpoint_url"
-              data-field="config:vision.endpoint_url"
-              :placeholder="t('admin:connections.vision.parse_placeholder')"
-              class="set-input font-mono text-xs"
-            />
-          </ConsoleRow>
+            :placeholder="t('admin:connections.vision.parse_placeholder')"
+            class="set-input font-mono text-xs"
+          />
 
           <ConsoleRow
             :label="t('admin:connections.vision.format')"
@@ -743,20 +726,16 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
             </select>
           </ConsoleRow>
 
-          <ConsoleRow
+          <ConsoleTextRow
             v-if="adm.configForm.vision.format === 'llm-chat'"
+            id="cnx-vision-model"
+            v-model="adm.configForm.vision.model"
+            data-field="config:vision.model"
             :label="t('admin:connections.engine.model')"
             :hint="t('admin:connections.vision.model_router_help')"
-            for="cnx-vision-model"
-          >
-            <input
-              id="cnx-vision-model"
-              v-model="adm.configForm.vision.model"
-              data-field="config:vision.model"
-              :placeholder="t('admin:connections.vision.model_vision_placeholder')"
-              class="set-input font-mono text-xs max-w-sm"
-            />
-          </ConsoleRow>
+            :placeholder="t('admin:connections.vision.model_vision_placeholder')"
+            class="set-input font-mono text-xs max-w-sm"
+          />
 
           <ConsoleRow
             v-if="adm.configForm.vision.format === 'llm-chat'"
@@ -817,17 +796,13 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
           :hint="t('admin:connections.voice.help')"
         />
         <div v-if="adm.configForm && adm.configForm.voice" class="adm-rows">
-          <ConsoleRow
+          <ConsoleSwitchRow
+            id="cnx-voice-on"
+            v-model="adm.configForm.voice.enabled"
+            data-field="config:voice.enabled"
             :label="t('admin:connections.voice.activation')"
             :hint="t('admin:connections.voice.enable_help')"
-            for="cnx-voice-on"
-          >
-            <ConsoleSwitch
-              id="cnx-voice-on"
-              v-model="adm.configForm.voice.enabled"
-              data-field="config:voice.enabled"
-            />
-          </ConsoleRow>
+          />
 
           <div class="adm-row adm-row--full">
             <ConsoleSubtabs
@@ -1818,20 +1793,16 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
           :hint="t('admin:connections.mcp.help')"
         />
         <div v-if="adm.configForm && adm.configForm.mcp" class="adm-rows">
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="cnx-mcp-ttl"
+            v-model="adm.configForm.mcp.tools_cache_ttl_sec"
+            data-field="config:mcp.tools_cache_ttl_sec"
             :label="t('admin:connections.mcp.cache')"
             :hint="t('admin:connections.mcp.cache_help')"
-            for="cnx-mcp-ttl"
-          >
-            <ConsoleNumberField
-              id="cnx-mcp-ttl"
-              v-model="adm.configForm.mcp.tools_cache_ttl_sec"
-              data-field="config:mcp.tools_cache_ttl_sec"
-              min="0"
-              max="86400"
-              :unit="t('admin:fields.unit_s')"
-            />
-          </ConsoleRow>
+            min="0"
+            max="86400"
+            :unit="t('admin:fields.unit_s')"
+          />
         </div>
       </section>
 
@@ -1842,48 +1813,36 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
           :hint="t('admin:connections.mcp.tokens_help')"
         />
         <div v-if="adm.configForm && adm.configForm.mcp && adm.configForm.mcp.tokens" class="adm-rows">
-          <ConsoleRow
+          <ConsoleSwitchRow
+            id="cnx-tok-on"
+            v-model="adm.configForm.mcp.tokens.tools_enabled"
+            data-field="config:mcp.tokens.tools_enabled"
             :label="t('admin:connections.mcp.tokens')"
             :hint="t('admin:connections.mcp.tokens_enable_help')"
-            for="cnx-tok-on"
-          >
-            <ConsoleSwitch
-              id="cnx-tok-on"
-              v-model="adm.configForm.mcp.tokens.tools_enabled"
-              data-field="config:mcp.tokens.tools_enabled"
-              :on-label="t('admin:connections.mcp.enabled')"
-              :off-label="t('admin:connections.mcp.disabled')"
-            />
-          </ConsoleRow>
+            :on-label="t('admin:connections.mcp.enabled')"
+            :off-label="t('admin:connections.mcp.disabled')"
+          />
 
-          <ConsoleRow
+          <ConsoleTextRow
+            id="cnx-tok-fam"
+            v-model="adm.configForm.mcp.tokens.tools_families"
+            data-field="config:mcp.tokens.tools_families"
             :label="t('admin:connections.mcp.families')"
             :hint="t('admin:connections.mcp.families_help')"
-            for="cnx-tok-fam"
-          >
-            <input
-              id="cnx-tok-fam"
-              v-model="adm.configForm.mcp.tokens.tools_families"
-              data-field="config:mcp.tokens.tools_families"
-              :placeholder="t('admin:connections.mcp.families_placeholder')"
-              class="set-input font-mono text-xs"
-            />
-          </ConsoleRow>
+            :placeholder="t('admin:connections.mcp.families_placeholder')"
+            class="set-input font-mono text-xs"
+          />
 
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="cnx-tok-days"
+            v-model="adm.configForm.mcp.tokens.max_days"
+            data-field="config:mcp.tokens.max_days"
             :label="t('admin:connections.mcp.max_duration')"
             :hint="t('admin:connections.mcp.max_duration_help')"
-            for="cnx-tok-days"
-          >
-            <ConsoleNumberField
-              id="cnx-tok-days"
-              v-model="adm.configForm.mcp.tokens.max_days"
-              data-field="config:mcp.tokens.max_days"
-              min="0"
-              max="3650"
-              :unit="t('admin:fields.unit_days')"
-            />
-          </ConsoleRow>
+            min="0"
+            max="3650"
+            :unit="t('admin:fields.unit_days')"
+          />
 
           <ConsoleRow
             :label="t('admin:connections.mcp.per_account')"
@@ -1910,63 +1869,47 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
           :hint="t('admin:connections.mcp.oauth_help')"
         />
         <div v-if="adm.configForm && adm.configForm.mcp && adm.configForm.mcp.oauth" class="adm-rows">
-          <ConsoleRow
+          <ConsoleSwitchRow
+            id="cnx-oa-on"
+            v-model="adm.configForm.mcp.oauth.enabled"
+            data-field="config:mcp.oauth.enabled"
             :label="t('admin:connections.mcp.oauth')"
             :hint="t('admin:connections.mcp.oauth_enable_help')"
-            for="cnx-oa-on"
-          >
-            <ConsoleSwitch
-              id="cnx-oa-on"
-              v-model="adm.configForm.mcp.oauth.enabled"
-              data-field="config:mcp.oauth.enabled"
-              :on-label="t('admin:connections.mcp.oauth_on')"
-              :off-label="t('admin:connections.mcp.oauth_off')"
-            />
-          </ConsoleRow>
+            :on-label="t('admin:connections.mcp.oauth_on')"
+            :off-label="t('admin:connections.mcp.oauth_off')"
+          />
 
-          <ConsoleRow
+          <ConsoleSwitchRow
+            id="cnx-oa-dcr"
+            v-model="adm.configForm.mcp.oauth.dcr_enabled"
+            data-field="config:mcp.oauth.dcr_enabled"
             :label="t('admin:connections.mcp.dynamic')"
             :hint="t('admin:connections.mcp.dynamic_help')"
-            for="cnx-oa-dcr"
-          >
-            <ConsoleSwitch
-              id="cnx-oa-dcr"
-              v-model="adm.configForm.mcp.oauth.dcr_enabled"
-              data-field="config:mcp.oauth.dcr_enabled"
-              :on-label="t('admin:connections.mcp.dynamic_allowed')"
-              :off-label="t('admin:connections.mcp.dynamic_refused')"
-            />
-          </ConsoleRow>
+            :on-label="t('admin:connections.mcp.dynamic_allowed')"
+            :off-label="t('admin:connections.mcp.dynamic_refused')"
+          />
 
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="cnx-oa-ttl"
+            v-model="adm.configForm.mcp.oauth.access_ttl_s"
+            data-field="config:mcp.oauth.access_ttl_s"
             :label="t('admin:connections.mcp.access_ttl')"
             :hint="t('admin:connections.mcp.access_ttl_help')"
-            for="cnx-oa-ttl"
-          >
-            <ConsoleNumberField
-              id="cnx-oa-ttl"
-              v-model="adm.configForm.mcp.oauth.access_ttl_s"
-              data-field="config:mcp.oauth.access_ttl_s"
-              min="300"
-              max="86400"
-              :unit="t('admin:fields.unit_seconds')"
-            />
-          </ConsoleRow>
+            min="300"
+            max="86400"
+            :unit="t('admin:fields.unit_seconds')"
+          />
 
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="cnx-oa-days"
+            v-model="adm.configForm.mcp.oauth.refresh_days"
+            data-field="config:mcp.oauth.refresh_days"
             :label="t('admin:connections.mcp.grant_ttl')"
             :hint="t('admin:connections.mcp.grant_ttl_help')"
-            for="cnx-oa-days"
-          >
-            <ConsoleNumberField
-              id="cnx-oa-days"
-              v-model="adm.configForm.mcp.oauth.refresh_days"
-              data-field="config:mcp.oauth.refresh_days"
-              min="1"
-              max="3650"
-              :unit="t('admin:fields.unit_days')"
-            />
-          </ConsoleRow>
+            min="1"
+            max="3650"
+            :unit="t('admin:fields.unit_days')"
+          />
 
           <div class="adm-row">
             <div>

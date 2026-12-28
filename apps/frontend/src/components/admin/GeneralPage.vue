@@ -12,6 +12,8 @@ import ImageCropper from "../common/ImageCropper.vue";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
+import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
+import ConsoleTextRow from "./ConsoleTextRow.vue";
 import { t } from "../../platform/i18n";
 import { mascotLabel } from "../../utils/look-names";
 
@@ -52,75 +54,55 @@ const skinColors = computed({
           :hint="t('admin:general.identity.help')"
         />
         <div v-if="adm.configForm.app_info" class="adm-rows">
-          <ConsoleRow
+          <ConsoleTextRow
+            id="cfg-app-name"
+            v-model="adm.configForm.app_info.name"
+            data-field="config:app_info.name"
             :label="t('admin:general.identity.name')"
             :hint="t('admin:general.identity.name_help')"
-            for="cfg-app-name"
-          >
-            <input
-              id="cfg-app-name"
-              v-model="adm.configForm.app_info.name"
-              data-field="config:app_info.name"
-              placeholder="Elpis"
-              class="set-input"
-            />
-          </ConsoleRow>
+            placeholder="Elpis"
+            class="set-input"
+          />
 
-          <ConsoleRow
+          <ConsoleTextRow
+            id="cfg-app-version"
+            v-model="adm.configForm.app_info.version"
+            data-field="config:app_info.version"
             :label="t('admin:general.identity.version')"
             :hint="t('admin:general.identity.version_help')"
-            for="cfg-app-version"
-          >
-            <input
-              id="cfg-app-version"
-              v-model="adm.configForm.app_info.version"
-              data-field="config:app_info.version"
-              :placeholder="PRODUCT_VERSION"
-              class="set-input max-w-[12rem]"
-            />
-          </ConsoleRow>
+            :placeholder="PRODUCT_VERSION"
+            class="set-input max-w-[12rem]"
+          />
 
-          <ConsoleRow
+          <ConsoleTextRow
+            id="cfg-app-team"
+            v-model="adm.configForm.app_info.team_name"
+            data-field="config:app_info.team_name"
             :label="t('admin:general.identity.team')"
             :hint="t('admin:general.identity.team_help')"
-            for="cfg-app-team"
-          >
-            <input
-              id="cfg-app-team"
-              v-model="adm.configForm.app_info.team_name"
-              data-field="config:app_info.team_name"
-              :placeholder="t('admin:general.identity.team_placeholder')"
-              class="set-input"
-            />
-          </ConsoleRow>
+            :placeholder="t('admin:general.identity.team_placeholder')"
+            class="set-input"
+          />
 
-          <ConsoleRow
+          <ConsoleTextRow
+            id="cfg-app-engine"
+            v-model="adm.configForm.app_info.engine"
+            data-field="config:app_info.engine"
             :label="t('admin:general.identity.engine')"
             :hint="t('admin:general.identity.engine_help')"
-            for="cfg-app-engine"
-          >
-            <input
-              id="cfg-app-engine"
-              v-model="adm.configForm.app_info.engine"
-              data-field="config:app_info.engine"
-              :placeholder="ENGINE_PLACEHOLDER"
-              class="set-input"
-            />
-          </ConsoleRow>
+            :placeholder="ENGINE_PLACEHOLDER"
+            class="set-input"
+          />
 
-          <ConsoleRow
+          <ConsoleTextRow
+            id="cfg-app-desc"
+            v-model="adm.configForm.app_info.description"
+            data-field="config:app_info.description"
             :label="t('admin:general.identity.description')"
             :hint="t('admin:general.identity.description_help')"
-            for="cfg-app-desc"
-          >
-            <input
-              id="cfg-app-desc"
-              v-model="adm.configForm.app_info.description"
-              data-field="config:app_info.description"
-              :placeholder="t('admin:fields.optional')"
-              class="set-input"
-            />
-          </ConsoleRow>
+            :placeholder="t('admin:fields.optional')"
+            class="set-input"
+          />
 
           <ConsoleRow
             :label="t('admin:general.identity.icon')"
@@ -247,18 +229,14 @@ const skinColors = computed({
               </option>
             </select>
           </ConsoleRow>
-          <ConsoleRow
+          <ConsoleSwitchRow
             v-if="IN_PROGRESS"
+            id="cfg-langue-apercu"
+            v-model="adm.configForm.i18n.preview"
+            data-field="config:i18n.preview"
             :label="t('admin:general.language.preview')"
             :hint="t('admin:general.language.preview_help')"
-            for="cfg-langue-apercu"
-          >
-            <ConsoleSwitch
-              id="cfg-langue-apercu"
-              v-model="adm.configForm.i18n.preview"
-              data-field="config:i18n.preview"
-            />
-          </ConsoleRow>
+          />
         </div>
       </section>
 
@@ -611,33 +589,25 @@ const skinColors = computed({
           :hint="t('admin:general.login.help')"
         />
         <div v-if="adm.configForm.login_page" class="adm-rows">
-          <ConsoleRow
+          <ConsoleTextRow
+            id="cfg-login-title"
+            v-model="adm.configForm.login_page.title"
+            data-field="config:login_page.title"
             :label="t('admin:general.login.heading')"
             :hint="t('admin:general.login.header_help')"
-            for="cfg-login-title"
-          >
-            <input
-              id="cfg-login-title"
-              v-model="adm.configForm.login_page.title"
-              data-field="config:login_page.title"
-              :placeholder="t('admin:general.login.heading_placeholder')"
-              class="set-input"
-            />
-          </ConsoleRow>
+            :placeholder="t('admin:general.login.heading_placeholder')"
+            class="set-input"
+          />
 
-          <ConsoleRow
+          <ConsoleTextRow
+            id="cfg-login-sub"
+            v-model="adm.configForm.login_page.subtitle"
+            data-field="config:login_page.subtitle"
             :label="t('admin:general.login.subtitle')"
             :hint="t('admin:general.login.subtitle_help')"
-            for="cfg-login-sub"
-          >
-            <input
-              id="cfg-login-sub"
-              v-model="adm.configForm.login_page.subtitle"
-              data-field="config:login_page.subtitle"
-              :placeholder="t('admin:fields.optional')"
-              class="set-input"
-            />
-          </ConsoleRow>
+            :placeholder="t('admin:fields.optional')"
+            class="set-input"
+          />
 
           <ConsoleRow
             :label="t('admin:general.identity.icon')"
@@ -812,18 +782,14 @@ const skinColors = computed({
       <section v-if="adm.adminTab === 'rights'" id="features" class="adm-card scroll-mt-32">
         <ConsoleCardHead icon="ph-toggle-right" :title="t('admin:general.features.title')" />
         <div class="adm-rows">
-          <ConsoleRow
+          <ConsoleSwitchRow
             v-if="adm.configForm.features"
+            id="cfg-feat-office"
+            v-model="adm.configForm.features.office_preview"
+            data-field="config:features.office_preview"
             :label="t('admin:general.features.office')"
             :hint="t('admin:general.features.office_help')"
-            for="cfg-feat-office"
-          >
-            <ConsoleSwitch
-              id="cfg-feat-office"
-              v-model="adm.configForm.features.office_preview"
-              data-field="config:features.office_preview"
-            />
-          </ConsoleRow>
+          />
         </div>
       </section>
 

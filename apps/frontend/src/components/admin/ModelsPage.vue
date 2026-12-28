@@ -4,7 +4,7 @@
 import { useAdminDomain } from "../../features/admin/domain";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleRow from "./ConsoleRow.vue";
-import ConsoleSwitch from "./ConsoleSwitch.vue";
+import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
 import { t } from "../../platform/i18n";
 
 const adm = useAdminDomain();
@@ -19,19 +19,15 @@ const TOKENS_PLACEHOLDER = "80000";
       <section v-if="adm.adminTab === 'compression'" id="compression-rules" class="adm-card scroll-mt-32">
         <ConsoleCardHead icon="ph-arrows-in-line-vertical" :title="t('admin:models.compression.rules')" />
         <div v-if="adm.compressionCfg" class="adm-rows">
-          <ConsoleRow
+          <ConsoleSwitchRow
+            id="llm-comp-enabled"
+            v-model="adm.compressionCfg.enabled"
+            data-field="compression:enabled"
             :label="t('admin:models.compression.allowed')"
             :hint="t('admin:models.compression.allowed_help')"
-            for="llm-comp-enabled"
-          >
-            <ConsoleSwitch
-              id="llm-comp-enabled"
-              v-model="adm.compressionCfg.enabled"
-              data-field="compression:enabled"
-              :on-label="t('admin:models.compression.allowed')"
-              :off-label="t('admin:models.compression.forbidden')"
-            />
-          </ConsoleRow>
+            :on-label="t('admin:models.compression.allowed')"
+            :off-label="t('admin:models.compression.forbidden')"
+          />
 
           <ConsoleRow
             v-if="adm.compressionCfg.enabled"
@@ -139,20 +135,16 @@ const TOKENS_PLACEHOLDER = "80000";
             </div>
           </ConsoleRow>
 
-          <ConsoleRow
+          <ConsoleSwitchRow
             v-if="adm.configForm && adm.configForm.app"
+            id="llm-model-selector"
+            v-model="adm.configForm.app.enable_model_selector"
+            data-field="config:app.enable_model_selector"
             :label="t('admin:models.access.selector')"
             :hint="t('admin:models.access.selector_help')"
-            for="llm-model-selector"
-          >
-            <ConsoleSwitch
-              id="llm-model-selector"
-              v-model="adm.configForm.app.enable_model_selector"
-              data-field="config:app.enable_model_selector"
-              :on-label="t('admin:models.access.shown')"
-              :off-label="t('admin:models.access.hidden')"
-            />
-          </ConsoleRow>
+            :on-label="t('admin:models.access.shown')"
+            :off-label="t('admin:models.access.hidden')"
+          />
         </div>
       </section>
     </div>

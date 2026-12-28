@@ -8,6 +8,7 @@ import { formatDateTime, formatDecimals } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleRow from "./ConsoleRow.vue";
+import ConsoleTextRow from "./ConsoleTextRow.vue";
 
 const adm = useAdminDomain();
 const COOKIE_NAME_PLACEHOLDER = "mcpwebui_session";
@@ -234,19 +235,15 @@ const accounts = computed(() => {
               </select>
             </div>
 
-            <ConsoleRow
+            <ConsoleTextRow
+              id="sec-cookie-name"
+              v-model="adm.configForm.security.session.cookie_name"
+              data-field="config:security.session.cookie_name"
               :label="t('admin:security.sessions.cookie_name')"
               :hint="t('admin:security.sessions.restart_help')"
-              for="sec-cookie-name"
-            >
-              <input
-                id="sec-cookie-name"
-                v-model="adm.configForm.security.session.cookie_name"
-                data-field="config:security.session.cookie_name"
-                :placeholder="COOKIE_NAME_PLACEHOLDER"
-                class="set-input font-mono text-xs max-w-sm"
-              />
-            </ConsoleRow>
+              :placeholder="COOKIE_NAME_PLACEHOLDER"
+              class="set-input font-mono text-xs max-w-sm"
+            />
           </details>
 
           <div class="adm-row adm-row--top">

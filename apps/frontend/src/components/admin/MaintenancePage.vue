@@ -6,6 +6,7 @@ import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleRow from "./ConsoleRow.vue";
+import ConsoleTextRow from "./ConsoleTextRow.vue";
 
 const adm = useAdminDomain();
 const RSYNC = "rsync";
@@ -294,22 +295,18 @@ const RSYNC = "rsync";
                 />
               </div>
             </ConsoleRow>
-            <ConsoleRow
+            <ConsoleTextRow
+              id="mnt-remote-path"
+              v-model="adm.remoteBackup.remote_path"
               :label="
                 adm.remoteBackup.connector === RSYNC
                   ? t('admin:data.remote.target_path')
                   : t('admin:data.remote.remote_folder')
               "
               :hint="t('admin:data.remote.path_hint')"
-              for="mnt-remote-path"
-            >
-              <input
-                id="mnt-remote-path"
-                v-model="adm.remoteBackup.remote_path"
-                :placeholder="t('admin:data.remote.path_placeholder')"
-                class="set-input font-mono text-xs"
-              />
-            </ConsoleRow>
+              :placeholder="t('admin:data.remote.path_placeholder')"
+              class="set-input font-mono text-xs"
+            />
             <ConsoleRow
               v-if="adm.remoteBackup.connector === RSYNC"
               :label="t('admin:data.remote.password_label')"
@@ -395,19 +392,15 @@ const RSYNC = "rsync";
             </ConsoleRow>
           </template>
 
-          <ConsoleRow
+          <ConsoleTextRow
             v-if="adm.remoteBackup.connector === 'mounted'"
+            id="mnt-remote-dest"
+            v-model="adm.remoteBackup.dest_path"
             :label="t('admin:data.remote.dest_folder')"
             :hint="t('admin:data.remote.mounted_hint')"
-            for="mnt-remote-dest"
-          >
-            <input
-              id="mnt-remote-dest"
-              v-model="adm.remoteBackup.dest_path"
-              :placeholder="t('admin:data.remote.mounted_placeholder')"
-              class="set-input font-mono text-xs"
-            />
-          </ConsoleRow>
+            :placeholder="t('admin:data.remote.mounted_placeholder')"
+            class="set-input font-mono text-xs"
+          />
 
           <div class="adm-row" data-remote-schedule>
             <div>

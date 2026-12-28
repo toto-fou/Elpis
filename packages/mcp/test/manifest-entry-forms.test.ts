@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp/test/manifest-entry-forms.test.ts — how `normalizeEntry` reads every field of a manifest entry, form by form. */
+/** packages/mcp/test/manifest-entry-forms.test.ts — how `readEntry` reads every field of a manifest entry, form by form. */
 import "./environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { normalizeEntry } from "../src";
+import { readEntry } from "../src";
 import { capturerJournal } from "./aides";
 
 type Dict = Record<string, unknown>;
@@ -39,7 +39,7 @@ function read(raw: unknown, fields: string[], asObject = false): Dict {
   const warnings: string[] = [];
   let out: Dict;
   try {
-    const e = normalizeEntry("n", raw, warnings) as unknown as Dict | null;
+    const e = readEntry("n", raw, warnings).entry as unknown as Dict | null;
     if (e === null) out = { refused: true };
     else if (asObject) out = { value: Object.fromEntries(fields.map((f) => [f, e[f]])) };
     else out = { value: fields.length === 1 ? e[fields[0] ?? ""] : fields.map((f) => e[f]) };

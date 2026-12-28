@@ -26,7 +26,6 @@ export function printingSandbox(test: BacTest, stdout: Buffer): BacShell {
         duration_s: 0.01,
         timed_out: false,
         executor_tag: "docker.user.test",
-        container_id: null,
       };
     },
   };

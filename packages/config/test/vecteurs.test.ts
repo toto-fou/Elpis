@@ -32,11 +32,8 @@ import {
 } from "../src/settings";
 import type { Settings } from "../src/settings";
 import {
-  builtinLocalMcp,
-  builtinLocalMcpUrl,
   dbPassword,
   featureEnabled,
-  getDesktopTarget,
   httpsEnabled,
   httpsPorts,
   maxRecentChats,
@@ -67,9 +64,6 @@ interface Fonctions {
   max_recent_chats: Appel;
   sandbox_import_max_pct: Appel;
   db_password: Appel;
-  builtin_local_mcp: Appel;
-  builtin_local_mcp_url: Appel;
-  get_desktop_target: [string, Appel][];
 }
 
 interface Attendu {
@@ -275,12 +269,6 @@ function observerFonctions(noms: Fonctions, j: [string, string][]): Fonctions {
     max_recent_chats: appel(maxRecentChats, j),
     sandbox_import_max_pct: appel(sandboxImportMaxPct, j),
     db_password: appel(dbPassword, j),
-    builtin_local_mcp: appel(builtinLocalMcp, j),
-    builtin_local_mcp_url: appel(builtinLocalMcpUrl, j),
-    get_desktop_target: noms.get_desktop_target.map(([nom]) => [
-      nom,
-      appel(() => getDesktopTarget(nom, false), j),
-    ]),
   };
 }
 

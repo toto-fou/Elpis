@@ -6,7 +6,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import { createServer, Socket } from "node:net";
 import type { AddressInfo, Server } from "node:net";
 
-import { creerGardes, installerAuth, MANDATAIRES_DE_CONFIANCE } from "@elpis/auth";
+import { creerGardes, installerAuth } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import { initDb } from "@elpis/db";
 import { ErreurOperation } from "@elpis/db";
@@ -29,6 +29,7 @@ import {
   installerGestionErreurs,
   installerLecteurCorps,
   installerMultipart,
+  MANDATAIRES_DE_CONFIANCE,
 } from "@elpis/http";
 import { poserIdentite } from "../aides-session";
 

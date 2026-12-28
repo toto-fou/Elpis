@@ -1836,7 +1836,6 @@
   "textes": [
     {
       "texte": "",
-      "splitlines": [],
       "split": [],
       "lstrip": "",
       "rstrip": "",
@@ -1846,9 +1845,6 @@
     },
     {
       "texte": "a",
-      "splitlines": [
-        "a"
-      ],
       "split": [
         "a"
       ],
@@ -1860,10 +1856,6 @@
     },
     {
       "texte": "a\nb",
-      "splitlines": [
-        "a",
-        "b"
-      ],
       "split": [
         "a",
         "b"
@@ -1876,11 +1868,6 @@
     },
     {
       "texte": "a\r\nb\rc",
-      "splitlines": [
-        "a",
-        "b",
-        "c"
-      ],
       "split": [
         "a",
         "b",
@@ -1894,9 +1881,6 @@
     },
     {
       "texte": "a\n",
-      "splitlines": [
-        "a"
-      ],
       "split": [
         "a"
       ],
@@ -1908,10 +1892,6 @@
     },
     {
       "texte": "a\n\n",
-      "splitlines": [
-        "a",
-        ""
-      ],
       "split": [
         "a"
       ],
@@ -1923,9 +1903,6 @@
     },
     {
       "texte": "\n",
-      "splitlines": [
-        ""
-      ],
       "split": [],
       "lstrip": "",
       "rstrip": "",
@@ -1935,17 +1912,6 @@
     },
     {
       "texte": "a\u000bb\fc\u001cd\u001de\u001ef\u0085g\u2028h\u2029i",
-      "splitlines": [
-        "a",
-        "b",
-        "c",
-        "d",
-        "e",
-        "f",
-        "g",
-        "h",
-        "i"
-      ],
       "split": [
         "a",
         "b",
@@ -1965,9 +1931,6 @@
     },
     {
       "texte": "  x  y\t",
-      "splitlines": [
-        "  x  y\t"
-      ],
       "split": [
         "x",
         "y"
@@ -1980,9 +1943,6 @@
     },
     {
       "texte": "\u00a0x\u3000",
-      "splitlines": [
-        "\u00a0x\u3000"
-      ],
       "split": [
         "x"
       ],
@@ -1994,9 +1954,6 @@
     },
     {
       "texte": "\ufeff x",
-      "splitlines": [
-        "\ufeff x"
-      ],
       "split": [
         "\ufeff",
         "x"
@@ -2009,9 +1966,6 @@
     },
     {
       "texte": "\ud83d\ude00a\ud83d\ude00b",
-      "splitlines": [
-        "\ud83d\ude00a\ud83d\ude00b"
-      ],
       "split": [
         "\ud83d\ude00a\ud83d\ude00b"
       ],
@@ -2023,9 +1977,6 @@
     },
     {
       "texte": "\u001f x \u001f",
-      "splitlines": [
-        "\u001f x \u001f"
-      ],
       "split": [
         "x"
       ],
@@ -2037,9 +1988,6 @@
     },
     {
       "texte": "\u180ex\u200b",
-      "splitlines": [
-        "\u180ex\u200b"
-      ],
       "split": [
         "\u180ex\u200b"
       ],
@@ -2051,9 +1999,6 @@
     },
     {
       "texte": "\u00e9\u00e9\u00e9\ud83d\ude00\ud83d\ude00\ud83d\ude00",
-      "splitlines": [
-        "\u00e9\u00e9\u00e9\ud83d\ude00\ud83d\ude00\ud83d\ude00"
-      ],
       "split": [
         "\u00e9\u00e9\u00e9\ud83d\ude00\ud83d\ude00\ud83d\ude00"
       ],

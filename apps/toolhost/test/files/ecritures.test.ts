@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/files/ecritures.test.ts — écritures de l'éditeur par l'agent (exec_bridge.py) : refus traduits en HTTP, chemins validés avant l'agent, opérations sur le vrai agent. */
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { HttpError } from "@elpis/common";
@@ -15,9 +15,6 @@ import {
   sandboxDelete,
   sandboxMkdir,
   sandboxRename,
-  sandboxStatMtime,
-  sandboxWriteBytes,
-  sandboxWriteText,
   validateRelPath,
 } from "../../src/files/ecritures";
 import { BacTest, dossierTemporaire, PYTHON } from "./aides";
@@ -87,15 +84,11 @@ describe.skipIf(!PYTHON)("par le vrai agent", () => {
     nettoyer();
   });
 
-  it("écritures, ajout par morceaux, dossiers, renommage, copie, suppression, vidage, mtime", async () => {
+  it("ajout par morceaux, dossiers, renommage, copie, suppression, vidage", async () => {
     const w = (p: string): string => path.join(bac.sandboxPath, p);
-    await sandboxWriteText(agent, "/work/d/a.txt", "été\n");
-    expect(readFileSync(w("d/a.txt"), "utf-8")).toBe("été\n");
-    expect(await http(sandboxWriteText(agent, "b.txt", "x\ud800"))).toEqual([
-      400,
-      "Invalid content (character that cannot be encoded)",
-    ]);
-    await sandboxWriteBytes(agent, "c.bin", Buffer.from([0, 1, 2]));
+    mkdirSync(w("d"));
+    writeFileSync(w("d/a.txt"), "été\n");
+    writeFileSync(w("c.bin"), Buffer.from([0, 1, 2]));
     expect(await sandboxAppendChunk(agent, "up/x.part", Buffer.from("ab"), { truncate: true })).toBe(2);
     expect(await sandboxAppendChunk(agent, "up/x.part", Buffer.from("cde"), { truncate: false })).toBe(5);
     expect(
@@ -114,11 +107,7 @@ describe.skipIf(!PYTHON)("par le vrai agent", () => {
       expect(await http(sandboxDelete(agent, racineAlias))).toEqual([400, "Invalid target for deletion"]);
     await sandboxDelete(agent, "d2");
     await sandboxDelete(agent, "d2");
-    const mtime = await sandboxStatMtime(agent, "d/a.txt");
-    expect(mtime).toBeCloseTo(statSync(w("d/a.txt")).mtimeMs / 1000, 2);
-    expect(await sandboxStatMtime(agent, "absent")).toBeNull();
     expect(await sandboxClear(agent, 1)).toBeGreaterThan(0);
-    expect(await sandboxStatMtime(agent, "d/a.txt")).toBeNull();
   });
 
   it("conteneur arrêté : 503 de l'éditeur", async () => {

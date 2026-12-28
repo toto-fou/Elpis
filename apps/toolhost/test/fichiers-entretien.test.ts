@@ -7,10 +7,10 @@ import path from "node:path";
 import { Journal } from "@elpis/http";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { NO_CALLBACK } from "../src/files/common";
 import { arreterPerimesAuDemarrage, BALAYAGES, boucleBalayage } from "../src/files/entretien";
 import { quotaMb } from "../src/files/quota";
 import { arreterFilsCalcul, avecFilCalcul, DelaiCalcul, SessionCalcul } from "../src/files/calcul-execution";
+import { NO_CALLBACK } from "./no-callback";
 
 const CATASTROPHE = { query: "(a+)+$", replacement: "x", regex: true, caseSensitive: true };
 const SIMPLE = { query: "a", replacement: "b", regex: false, caseSensitive: true };

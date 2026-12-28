@@ -94,7 +94,6 @@ describe.each(MOTEURS)("suspension : accès non interactifs révoqués (%s)", (m
     const cree = (await registerClient(
       od,
       { redirect_uris: ["https://c.example/cb"], client_name: "C" },
-      "dcr",
       1000,
     )) as Record<string, string>;
     client = (await getClient(t.base, cree["client_id"])) as ClientOAuth;

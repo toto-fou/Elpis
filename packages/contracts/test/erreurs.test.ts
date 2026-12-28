@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { schemaEmplacement, schemaErreur422, schemaErreurApi } from "../src/erreurs";
+import { schemaErreur422, schemaErreurApi } from "../src/erreurs";
 
 interface Cas {
   nom: string;
@@ -32,7 +32,8 @@ describe("erreurs HTTP", () => {
   it.each(validations.map((c) => [c.nom, c] as const))("%s est un 422 de Pydantic", (_nom, c) => {
     const r = schemaErreur422.safeParse(c.corps);
     expect(r.success, JSON.stringify(r.error?.issues)).toBe(true);
-    for (const e of r.data?.detail ?? []) expect(schemaEmplacement.safeParse(e.loc[0]).success).toBe(true);
+    for (const e of r.data?.detail ?? [])
+      expect(["body", "query", "path", "header", "cookie"]).toContain(e.loc[0]);
   });
 
   it("garde les champs supplémentaires et distingue un 422 levé à la main", () => {

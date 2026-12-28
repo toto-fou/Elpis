@@ -11,7 +11,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
-import { NO_CALLBACK } from "../src/files/common";
 import { ATTENTE_DISQUE_MS, gardeDisque } from "../src/mcp/disque";
 import type { GardeDisque } from "../src/mcp/disque";
 import { Space, installSpaceFactory } from "../src/mcp/space";
@@ -19,6 +18,7 @@ import { outilsFs } from "../src/mcp/fs/famille";
 import { outilsShell } from "../src/mcp/shell/outil";
 import type { AppuisShell } from "../src/mcp/shell/outil";
 import type { AppuisJobs } from "../src/mcp/shell/jobs/outil";
+import { NO_CALLBACK } from "./no-callback";
 
 const MIO = 1024 * 1024;
 const META = { username: "alice", user_id: "7", chat_id: "c-1", call_id: "k1" };

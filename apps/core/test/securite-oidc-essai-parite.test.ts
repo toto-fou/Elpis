@@ -422,7 +422,6 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("essai à blanc et vraie conn
       run: (sql) => Promise.reject(new Error(`écriture : ${sql}`)),
       exec: (sql) => Promise.reject(new Error(`écriture : ${sql}`)),
       insertId: (sql) => Promise.reject(new Error(`écriture : ${sql}`)),
-      runMany: (sql) => Promise.reject(new Error(`écriture : ${sql}`)),
     };
     const t = Date.now() / 1000;
     const prouve = await createUser(b.t.base, "l-prouve", "mdp-l-1");
@@ -470,7 +469,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("essai à blanc et vraie conn
         /provisionnement|ouverture|connexion"|comptes\/etat|createExternalUser|ouvrirSession/u,
       );
     expect(src).not.toMatch(
-      /\.run\(|\.exec\(|insertId|runMany|ecriture\(|transaction\(|createExternalUser|poserSuspension|poserReactivation|rattacher\(|etablirConnexion/u,
+      /\.run\(|\.exec\(|insertId|ecriture\(|transaction\(|createExternalUser|poserSuspension|poserReactivation|rattacher\(|etablirConnexion/u,
     );
   });
 });

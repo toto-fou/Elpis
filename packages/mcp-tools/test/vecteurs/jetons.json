@@ -61,16 +61,6 @@
     {"claims":{"families":"git"},"famille":"memory","refuse":true},
     {"claims":{"families":"git"},"famille":"fs","refuse":true}
   ],
-  "liaisons": [
-    {"hote":"127.0.0.1","jetons":false,"ok":true},
-    {"hote":"localhost","jetons":false,"ok":true},
-    {"hote":" LOCALHOST ","jetons":false,"ok":true},
-    {"hote":"::1","jetons":false,"ok":true},
-    {"hote":"0.0.0.0","jetons":false,"ok":false},
-    {"hote":"0.0.0.0","jetons":true,"ok":true},
-    {"hote":"","jetons":false,"ok":false},
-    {"hote":"192.168.0.2","jetons":true,"ok":true}
-  ],
   "familles": [
     "fs",
     "shell",

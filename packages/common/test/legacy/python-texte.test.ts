@@ -34,15 +34,11 @@ describe("negative prefixes", () => {
 });
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/python_texte.json", import.meta.url), "utf-8")) as {
-  decoupes: { texte: string; sep: string | null; max: number; morceaux?: string[]; erreur?: string }[];
+  decoupes: { texte: string; morceaux: string[] }[];
 };
 
 describe("str.split (recording)", () => {
-  it("str.split(sep, maxsplit) : séparateur, blancs Unicode, reste après maxsplit, séparateur vide", () => {
-    for (const c of V.decoupes) {
-      const appel = (): string[] => splitPy(c.texte, c.sep, c.max);
-      if (c.erreur !== undefined) expect(appel, JSON.stringify(c)).toThrow(c.erreur);
-      else expect(appel(), JSON.stringify(c)).toEqual(c.morceaux);
-    }
+  it("str.split(): blancs Unicode", () => {
+    for (const c of V.decoupes) expect(splitPy(c.texte), JSON.stringify(c)).toEqual(c.morceaux);
   });
 });

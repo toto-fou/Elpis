@@ -130,7 +130,6 @@ describe.each(MOTEURS)("accès non interactifs d'un compte local en mode réserv
     const cree = (await registerClient(
       od,
       { redirect_uris: ["https://c.example/cb"], client_name: "C" },
-      "dcr",
       1000,
     )) as Record<string, string>;
     const client = (await getClient(b.t.base, cree["client_id"] as string)) as ClientOAuth;

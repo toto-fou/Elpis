@@ -11,7 +11,6 @@ import {
   DELEGATION_AUDIENCE,
   forgetAll,
   fromMeta,
-  identityAsRow,
   identityFromDict,
   identityToDict,
   MissingServiceTokenError,
@@ -143,7 +142,7 @@ describe("identityFromDict and fromMeta", () => {
     it(`from_dict ${i} ${JSON.stringify(cas.entree).slice(0, 50)}`, () => {
       const obtenu = essai(() => {
         const r = identityFromDict(cas.entree);
-        return r === null ? null : { ...identityToDict(r), as_row: identityAsRow(r) };
+        return r === null ? null : identityToDict(r);
       });
       expect(obtenu).toEqual(attendu(cas));
     });
@@ -229,9 +228,7 @@ describe("comportement porté des tests pytest", () => {
     [null, false],
     [false, false],
   ])("modérateur non admin : is_admin=%s → %s (test_identity_from_dict_modo_non_admin)", (brut, admin) => {
-    const ident = identityFromDict({ user_id: 7, username: "u7", is_admin: brut });
-    expect(ident?.is_admin).toBe(admin);
-    expect(ident === null ? null : identityAsRow(ident).is_admin).toBe(admin ? 1 : 0);
+    expect(identityFromDict({ user_id: 7, username: "u7", is_admin: brut })?.is_admin).toBe(admin);
   });
 
   it("revendications : audience, clé et délai (test_delegation_origine_mcp)", () => {

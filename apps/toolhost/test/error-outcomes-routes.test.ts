@@ -10,12 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { creerAppToolhost } from "../src/app";
-import { NO_CALLBACK } from "../src/files/common";
 import { trouverRuff } from "../src/files/outils";
 import { createFilesFamily } from "../src/files/family";
 import { schemaCorpsTailleTerminal } from "@elpis/contracts";
 import { lireTaille } from "../src/terminal/control-frame-schema";
 import { configTest, entetes, journalMuet } from "./aides";
+import { NO_CALLBACK } from "./no-callback";
 
 let root = "";
 let cleanup: () => void = () => undefined;

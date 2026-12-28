@@ -8,7 +8,7 @@ import type { Dict } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { asStr, err, foldConfusable, ok, unquote } from "../src/boite";
+import { err, foldConfusable, ok, unquote } from "../src/boite";
 import type { ContexteAppel } from "../src/contexte";
 import { contenuElide } from "../src/contenu-elide";
 import { ouvrirEnMemoire } from "../src/memoire";
@@ -507,7 +507,7 @@ describe("text of a tool value", () => {
     ["quoted text", "  'x' ", "x"],
   ];
   it.each(rows)("%s", (_name, value, text) => {
-    expect([unquote(value), asStr(value, "def")]).toEqual([text, value === null ? "def" : text]);
+    expect(unquote(value)).toBe(text);
   });
 });
 

@@ -2,7 +2,7 @@
 /** packages/security/test/url-whatwg.test.ts — accord urlsplit/WHATWG (E40) : même hôte et même port pour la garde et le client, sinon refus. */
 import { describe, expect, it } from "vitest";
 
-import { cibleNonAmbigue, urlNonAmbigue } from "../src/url-whatwg";
+import { cibleNonAmbigue } from "../src/url-whatwg";
 
 describe("accord urlsplit/WHATWG", () => {
   it.each([
@@ -14,7 +14,6 @@ describe("accord urlsplit/WHATWG", () => {
     "http://user:mdp@example.com/",
     "http://10.0.0.5/",
   ])("%s : même lecture", (url) => {
-    expect(urlNonAmbigue(url)).toBe(true);
     expect(cibleNonAmbigue(url)).toBeInstanceOf(URL);
   });
 
@@ -28,14 +27,11 @@ describe("accord urlsplit/WHATWG", () => {
     ["ftp://example.com/", "schéma hors http(s)"],
     ["javascript:alert(1)", "schéma hors http(s)"],
   ])("%s : refusée (%s)", (url) => {
-    expect(urlNonAmbigue(url)).toBe(false);
     expect(cibleNonAmbigue(url)).toBeNull();
   });
 
-  it("URL illisible : urlsplit lève (cibleNonAmbigue aussi), WHATWG refuse (null), urlNonAmbigue répond faux", () => {
+  it("URL illisible : urlsplit lève (cibleNonAmbigue aussi), WHATWG refuse (null)", () => {
     expect(() => cibleNonAmbigue("http://[::1/")).toThrow();
-    expect(urlNonAmbigue("http://[::1/")).toBe(false);
     expect(cibleNonAmbigue("http://example.com:abc/")).toBeNull();
-    expect(urlNonAmbigue("http://example.com:abc/")).toBe(false);
   });
 });

@@ -15,13 +15,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Dict } from "@elpis/common";
+import { safeSandboxName } from "@elpis/config";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import {
   extractPwScreenshotUrl,
   extractPwVisionCapture,
   getPwSessionOwner,
-  proprietaire,
   PW_VERB_ALIASES,
   pwOwner,
   pwOwnerPath,
@@ -73,7 +73,7 @@ describe("recorded vectors of the session owner", () => {
   it("propriétaire transmis au service : nom sûr ou empreinte, après safe_sandbox_name", () => {
     for (const c of v.proprietaires) {
       expect(pwOwner(c.nom), String(c.nom)).toBe(c.pw_owner);
-      expect(proprietaire(c.nom), String(c.nom)).toBe(c.proprietaire);
+      expect(pwOwner(safeSandboxName(c.nom)), String(c.nom)).toBe(c.proprietaire);
     }
   });
 

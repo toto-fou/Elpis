@@ -237,7 +237,7 @@ export async function rejouer(etapes: readonly Etape[], base: string): Promise<D
   return sortie;
 }
 
-/** Service TS seul sur un port libre (the origin gate on every path). */
+/** Service TS seul sur un port libre. */
 export async function demarrerTs(o: {
   serveur: ServeurOutils;
   verificateur: VerificateurJetons | null;
@@ -248,7 +248,6 @@ export async function demarrerTs(o: {
     verificateur: o.verificateur,
     http: o.transport === "http" ? "/mcp" : null,
     sse: o.transport === "sse" ? "/sse" : null,
-    porteSurTout: true,
     pingMs: 0,
   });
   const srv: Server = createServer((req, res) => {

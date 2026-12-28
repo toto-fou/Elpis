@@ -126,7 +126,6 @@ describe("export CSV", () => {
       `"gpt;'=1+1;","x;""'@SUM(A1)","a\n'-2+3",a\t'+1,"a;b","a,=1"\r\n`,
     );
     expect(sansFormule({ cmd: "x;=1" }, JSON.stringify({ cmd: "x;=1" }))).toBe('{"cmd":"x;\'=1"}');
-    expect(sansFormule("a,=1", "a,=1", ";")).toBe("a,'=1");
   });
 
   it("export des métriques : une valeur négative reste un nombre", async () => {

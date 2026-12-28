@@ -508,11 +508,6 @@ describe("errors: input → name and message thrown", () => {
       { thrown: ["InvalidToken", "invalid Fernet token"] },
     ],
     [
-      "Fernet decrypt: fractional ttl",
-      () => fernet.decrypt(TOKEN_TEXT, 1.5),
-      { thrown: ["RangeError", "ttl must be an integer"] },
-    ],
-    [
       "Fernet encrypt: fractional time",
       () => fernet.encryptAtTime(Buffer.from("x"), 1.5),
       { thrown: ["RangeError", "current_time must be an integer"] },

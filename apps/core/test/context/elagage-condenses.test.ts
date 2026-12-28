@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import { createHash } from "node:crypto";
 
 import { overrideConfig } from "@elpis/config";
-import { contientContenuElide } from "@elpis/mcp-tools";
+import { estContenuElide } from "@elpis/mcp-tools";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
@@ -319,8 +319,8 @@ describe("H-04 : arguments volumineux des écritures anciennes condensés", () =
 
   it("le condensé émis est celui que l'hôte d'outils refuse à l'écriture (motif partagé)", () => {
     const elide = JSON.parse(condenseWriteArguments(JSON.stringify({ path: "a", content: contenu }))) as Dict;
-    expect(contientContenuElide(elide["content"])).toBe(true);
-    expect(contientContenuElide(elide["path"])).toBe(false);
+    expect(estContenuElide(elide["content"])).toBe(true);
+    expect(estContenuElide(elide["path"])).toBe(false);
   });
 
   it("edit_file multi : chaque long champ condensé, les champs courts et l'action gardés", () => {

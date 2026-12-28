@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CHARS_PER_TOKEN, config, isTextPath, readJsonFile } from "@elpis/config";
+import { CHARS_PER_TOKEN, config, readJsonFile } from "@elpis/config";
 import type { TextPath } from "@elpis/config";
 
 import {
@@ -107,6 +107,20 @@ function preparerRegistre(categories: string[], nom: string): void {
     ingestTools(categories.map((c) => ({ name: `outil_${c}`, _meta: { category: c } })));
 }
 
+/** The text paths the application reads; the other recorded ones are read from the decoded file. */
+const TEXT_PATHS: ReadonlySet<string> = new Set<TextPath>([
+  "system_prompt",
+  "compression.system_prompt",
+  "compression.reinjection_note",
+  "context.sandbox_prefix",
+  "context.compact_retry",
+  "vision.image_caption",
+  "result_formatting.fallback_wrapper",
+  "memory.header_template",
+  "skills.header",
+  "assembly.separator",
+]);
+
 /** The node a dotted path names in a decoded file (the replay of the recorded text forms). */
 function nodeAt(raw: unknown, p: string): unknown {
   let node = raw;
@@ -150,7 +164,7 @@ describe("vecteurs enregistrés de context_config", () => {
         row(
           c.nom,
           `text ${p}`,
-          () => (isTextPath(p) ? cfg.text(p, "DEF") : resolveText(nodeAt(raw, p), "DEF")),
+          () => (TEXT_PATHS.has(p) ? cfg.text(p as TextPath, "DEF") : resolveText(nodeAt(raw, p), "DEF")),
           a,
         );
       for (const [p, a] of c.override)

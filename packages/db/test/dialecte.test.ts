@@ -13,7 +13,6 @@ import {
   greatest,
   groupConcat,
   jsonGet,
-  jsonGetNum,
   jsonGetParam,
   jsonGetParamNum,
   localDatetime,
@@ -21,7 +20,6 @@ import {
   localPartInt,
   localStrftime,
   noLimit,
-  nullsFirst,
   round,
   segmentsDecalage,
   utcStrftime,
@@ -33,7 +31,7 @@ import { firstWord, qmarkVersDollar, splitStatements } from "../src/sql";
 interface Fragment {
   fonction: string;
   args: (string | number)[];
-  options: { distinct?: boolean; desc?: boolean };
+  options: { distinct?: boolean };
   dialecte: Dialecte;
   sortie?: string;
   erreur?: string;
@@ -69,9 +67,7 @@ const APPELS: Record<string, (f: Fragment) => string> = {
   cast_float: (f) => castFloat(s(f.args[0]), f.dialecte),
   no_limit: (f) => noLimit(f.dialecte),
   bytes_order: (f) => bytesOrder(s(f.args[0]), f.dialecte),
-  nulls_first: (f) => nullsFirst(s(f.args[0]), f.dialecte, f.options.desc),
   json_get: (f) => jsonGet(s(f.args[0]), s(f.args[1]), f.dialecte),
-  json_get_num: (f) => jsonGetNum(s(f.args[0]), s(f.args[1]), f.dialecte),
   json_get_param: (f) => jsonGetParam(s(f.args[0]), f.dialecte),
   json_get_param_num: (f) => jsonGetParamNum(s(f.args[0]), f.dialecte),
   utc_strftime: (f) => utcStrftime(s(f.args[0]), s(f.args[1]), f.dialecte),

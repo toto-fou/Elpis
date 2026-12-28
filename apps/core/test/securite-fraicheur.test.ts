@@ -253,7 +253,6 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
       const cree = (await registerClient(
         od,
         { redirect_uris: ["https://c.example/cb"], client_name: "C" },
-        "dcr",
         1000,
       )) as Record<string, string>;
       const client = (await getClient(b.t.base, cree["client_id"] as string)) as ClientOAuth;

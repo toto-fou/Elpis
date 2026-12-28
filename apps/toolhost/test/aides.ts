@@ -5,18 +5,41 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { Journal } from "@elpis/http";
+import { FAMILY_NAMES } from "@elpis/mcp";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";
 import { compose } from "../src/composition";
 import type { Composition, CompositionOptions } from "../src/composition";
-import { defaultConfig } from "../src/config";
 import type { ToolhostConfig } from "../src/config";
 
 export const lignesJournal: string[] = [];
 export const journalMuet = new Journal({ niveau: "trace", sortie: (l) => lignesJournal.push(l) });
 export const SVC = "svc-jeton-de-service-de-test";
+
+/** Configuration of a host with every family, nothing else set. */
+export function defaultConfig(): ToolhostConfig {
+  return {
+    host: "127.0.0.1",
+    port: 8765,
+    transport: "streamable-http",
+    transports: ["http", "sse"],
+    token: "",
+    token_file: "",
+    families: [...FAMILY_NAMES],
+    familles_natives: [],
+    sandbox_dir: "",
+    db_path: "",
+    app_url: "",
+    pw_dir: "",
+    desktop_dir: "",
+    identity_max_skew_s: 60,
+    source: "defaults",
+    path: null,
+    warnings: [],
+  };
+}
 
 export function configTest(partiel: Partial<ToolhostConfig> = {}): ToolhostConfig {
   return { ...defaultConfig(), token: SVC, families: ["fs", "git"], ...partiel };

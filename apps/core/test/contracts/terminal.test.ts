@@ -4,12 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { Terminal, Terminaux } from "@elpis/toolhost";
 import { attendre, boucleWs, FausseSocket, FauxPty, journalMuet, tamponner } from "@elpis/toolhost/test";
-import {
-  decoderTrameTerminal,
-  encoderControleTerminal,
-  FERMETURES_TERMINAL,
-  schemaTrameTerminalServeur,
-} from "@elpis/contracts";
+import { schemaControleTerminal, schemaTrameTerminalServeur } from "@elpis/contracts";
 
 function demarrer(): { pty: FauxPty; socket: FausseSocket; boucle: Promise<void> } {
   const pty = new FauxPty();
@@ -26,19 +21,15 @@ function demarrer(): { pty: FauxPty; socket: FausseSocket; boucle: Promise<void>
 function textes(socket: FausseSocket): unknown[] {
   return socket.trames
     .filter((t) => !t.binaire)
-    .map((t) => {
-      const d = decoderTrameTerminal(String(t.donnees));
-      expect(d, String(t.donnees)).not.toBeNull();
-      return d;
-    });
+    .map((t) => schemaTrameTerminalServeur.parse(JSON.parse(String(t.donnees))));
 }
 
 describe("contrat du WebSocket du terminal (boucle réelle du toolhost)", () => {
   it("accueil, pong, sortie binaire, redimensionnement, fin du shell puis 1000", async () => {
     const { pty, socket, boucle } = demarrer();
     await attendre(() => socket.trames.length > 0);
-    socket.recevoir(encoderControleTerminal({ op: "resize", rows: 40, cols: 120 }));
-    socket.recevoir(encoderControleTerminal({ op: "ping" }));
+    socket.recevoir(JSON.stringify(schemaControleTerminal.parse({ op: "resize", rows: 40, cols: 120 })));
+    socket.recevoir(JSON.stringify(schemaControleTerminal.parse({ op: "ping" })));
     socket.recevoir(Buffer.from("ls\r"), true);
     pty.emettre(Buffer.from("fichier.txt\r\n"));
     await attendre(() => socket.trames.length >= 3);
@@ -52,22 +43,23 @@ describe("contrat du WebSocket du terminal (boucle réelle du toolhost)", () => 
     expect(socket.trames.filter((t) => t.binaire).map((t) => String(t.donnees))).toEqual(["fichier.txt\r\n"]);
     expect(pty.tailles).toEqual([[40, 120]]);
     expect(Buffer.concat(pty.ecrits).toString()).toBe("ls\r");
-    expect(socket.ferme).toBe(FERMETURES_TERMINAL.normale);
+    expect(socket.ferme).toBe(1000);
   });
 
   it("trames du serveur : `session_expired` du relais, types inconnus et formes invalides refusés", () => {
     expect(schemaTrameTerminalServeur.parse(JSON.parse('{"type": "session_expired"}'))).toEqual({
       type: "session_expired",
     });
-    expect(decoderTrameTerminal('{"type": "hello"}')).toBeNull();
-    expect(decoderTrameTerminal('{"type": "autre"}')).toBeNull();
-    expect(decoderTrameTerminal("pas du json")).toBeNull();
+    expect(schemaTrameTerminalServeur.safeParse({ type: "hello" }).success).toBe(false);
+    expect(schemaTrameTerminalServeur.safeParse({ type: "autre" }).success).toBe(false);
   });
 
   it("contrôles du client : bornes de taille et de forme", () => {
-    expect(() => encoderControleTerminal({ op: "resize", rows: 0, cols: 80 })).toThrow();
-    expect(encoderControleTerminal({ op: "resize", rows: 24, cols: 80 })).toBe(
-      '{"op":"resize","rows":24,"cols":80}',
-    );
+    expect(schemaControleTerminal.safeParse({ op: "resize", rows: 0, cols: 80 }).success).toBe(false);
+    expect(schemaControleTerminal.parse({ op: "resize", rows: 24, cols: 80 })).toEqual({
+      op: "resize",
+      rows: 24,
+      cols: 80,
+    });
   });
 });

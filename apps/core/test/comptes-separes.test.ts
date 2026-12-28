@@ -2,7 +2,6 @@
 /** apps/core/test/comptes-separes.test.ts — un compte par service (`ELPIS_GROUPE_DONNEES`, ici le groupe principal de ce compte) : base SQLite, verrous, journal de sécurité, graphiques et mot de passe de base ouverts au groupe ; compte unique inchangé. */
 import {
   chmodSync,
-  closeSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -18,7 +17,7 @@ import { join } from "node:path";
 
 import { overrideConfig } from "@elpis/config";
 import { hardenPermissions } from "@elpis/db";
-import { stopAudit, auditEvent, configureAudit, openFolderUnder } from "@elpis/security";
+import { stopAudit, auditEvent, configureAudit } from "@elpis/security";
 import { VerrouFichier } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -80,12 +79,6 @@ describe("sous le groupe des données", () => {
     }
     const [nom] = readdirSync(audit);
     expect([mode(audit), mode(join(audit, nom as string))]).toEqual([0o770, 0o660]);
-  });
-
-  it("a folder opened under a root with a mode gets that mode", () => {
-    const fd = openFolderUnder(dossier, "a/b", { creer: true, modeDossier: 0o750 });
-    closeSync(fd);
-    expect(mode(join(dossier, "a", "b"))).toBe(0o750);
   });
 
   it("graphiques lisibles par l'hôte d'outils (0750/0640), mot de passe de base lisible par le groupe (0640)", () => {

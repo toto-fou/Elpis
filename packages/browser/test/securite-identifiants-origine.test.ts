@@ -126,9 +126,9 @@ describe.each(MOTEURS)("identifiants de sites liés à l'origine exacte (%s)", (
     await ligne("http://192.168.0.20:8080", "bob");
     await ligne("https://autre.lan", "alice");
 
-    expect(await deleteCredentials(t.base, ":8080", "alice")).toBe(true);
-    expect(await cles()).toEqual(["http://192.168.0.20:8080", "https://autre.lan"]);
-    expect(await deleteCredentials(t.base, ":8080", "alice")).toBe(false);
+    expect(await deleteCredentials(t.base, ":8080")).toBe(true);
+    expect(await cles()).toEqual(["https://autre.lan"]);
+    expect(await deleteCredentials(t.base, ":8080")).toBe(false);
 
     await ancienne(":8080");
     expect(await deleteCredentials(t.base, "http://192.168.0.99:8080/x")).toBe(true);

@@ -86,15 +86,6 @@ describe("verrou d'écriture", () => {
     expect(verrouillageActif()).toBe(true);
   });
 
-  it("annulation pendant l'attente : rien de tenu, l'erreur d'annulation remonte", async () => {
-    const a = await prendreVerrouEcriture("/x/i");
-    const arret = new AbortController();
-    setTimeout(() => arret.abort(new Error("request canceled")), 100);
-    await expect(prendreVerrouEcriture("/x/i", { signal: arret.signal })).rejects.toThrow("request canceled");
-    a.rendre();
-    expect((await prendreVerrouEcriture("/x/i", { delaiS: 0 })).obtenu).toBe(true);
-  });
-
   it("dossier des sidecars en 0700 ; sidecar ou dossier remplacés par un lien : jamais suivis, fail-open", async () => {
     const a = await prendreVerrouEcriture("/x/j");
     a.rendre();

@@ -185,7 +185,6 @@ function bacDuScenario(sc: Brut, journal: unknown[]): BacShell {
         duration_s: r.duree,
         timed_out: r.timed_out,
         executor_tag: "docker.user.alice",
-        container_id: null,
       };
     },
   };

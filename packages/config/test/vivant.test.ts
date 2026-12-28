@@ -23,7 +23,6 @@ import {
   configView,
   dbPassword,
   featureEnabled,
-  getDesktopTarget,
   getDesktopTargets,
   markCompressionCurrent,
   maxRecentChats,
@@ -299,16 +298,17 @@ describe("rechargements à chaud", () => {
         ],
       },
     });
-    expect(getDesktopTarget("a")?.agent_url).toBe("http://a");
-    expect(getDesktopTarget("")?.name).toBe("b");
-    expect(getDesktopTarget("inconnue")?.name).toBe("b");
+    expect(getDesktopTargets().map((t) => [t.name, t.agent_url, t.default])).toEqual([
+      ["a", "http://a", false],
+      ["b", "http://b", true],
+    ]);
     const cibles = getDesktopTargets(false);
     cibles.pop();
     expect(config.DESKTOP_TARGETS).toHaveLength(2);
     ecrireAilleurs({ desktop: { targets: [] } });
     const plusTard = new Date(Date.now() + 10_000);
     utimesSync(fichier, plusTard, plusTard);
-    expect(getDesktopTarget("a")).toBeNull();
+    expect(getDesktopTargets()).toEqual([]);
   });
 });
 

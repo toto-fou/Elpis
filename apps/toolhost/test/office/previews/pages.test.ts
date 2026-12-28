@@ -10,10 +10,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "../../files/aides";
 import { creerAppToolhost } from "../../../src/app";
-import { NO_CALLBACK } from "../../../src/files/common";
 import { engine } from "../../../src/office/engine/pool";
 import { officeRoutes } from "../../../src/office/previews/routes";
 import { configTest, entetes, journalMuet } from "../../aides";
+import { NO_CALLBACK } from "../../no-callback";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const V: any = JSON.parse(

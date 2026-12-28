@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { describe, expect, it } from "vitest";
 
-import { asStr, unquote } from "../src/boite";
+import { unquote } from "../src/boite";
 import { decoderCurseur, ErreurProtocole } from "../src/serveur";
 
 const CASES = 10_000;
@@ -98,14 +98,12 @@ describe("arbitrary inputs: the declared result or failure, never another throw"
     expect(offsets).toBeGreaterThan(1_000);
   });
 
-  it("a tool value gives its text (asStr: the default for null), the value unchanged", () => {
+  it("a tool value gives its text, the value unchanged", () => {
     const random = generator(83);
     for (let i = 0; i < CASES; i++) {
       const v = value(random);
       const before = structuredClone(v);
-      const text = unquote(v);
-      expect(typeof text).toBe("string");
-      expect(asStr(v, "def")).toBe(v === null ? "def" : text);
+      expect(typeof unquote(v)).toBe("string");
       expect(isDeepStrictEqual(v, before)).toBe(true);
     }
   });

@@ -67,23 +67,23 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("correctifs du SSO OIDC (%s)"
     essai: number | null,
     ip: (i: number) => string = (i) => `ip${i}`,
   ): Promise<void> => {
-    await b.t.base.runMany(
-      SQL_FLUX,
-      Array.from({ length: n }, (_v, i) => [
-        `h-${id}-${essai}-${i}`,
-        id,
-        "b",
-        ip(i),
-        "n",
-        "v",
-        "app",
-        null,
-        essai,
-        "auth",
-        1,
-        4_000_000_000,
-      ]),
-    );
+    await b.t.base.transaction(async (x) => {
+      for (let i = 0; i < n; i++)
+        await x.run(SQL_FLUX, [
+          `h-${id}-${essai}-${i}`,
+          id,
+          "b",
+          ip(i),
+          "n",
+          "v",
+          "app",
+          null,
+          essai,
+          "auth",
+          1,
+          4_000_000_000,
+        ]);
+    });
   };
 
   beforeEach(async () => {

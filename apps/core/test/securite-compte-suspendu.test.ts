@@ -164,7 +164,6 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
     const cree = (await registerClient(
       od,
       { redirect_uris: ["https://c.example/cb"], client_name: "C" },
-      "dcr",
       1000,
     )) as Record<string, string>;
     const client = (await getClient(t.base, cree["client_id"])) as ClientOAuth;

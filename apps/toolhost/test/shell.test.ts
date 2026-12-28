@@ -39,7 +39,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { McpHttpClient, pickToolPayload } from "@elpis/core/test";
 import { demarrerTs } from "@elpis/mcp-tools/test";
-import { NO_CALLBACK } from "../src/files/common";
 import { CONCURRENT_NOTE } from "../src/mcp/changes";
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { emitCapMinTokens, oublierPlancherDebord, plancherDebord } from "../src/mcp/shell/budget";
@@ -68,6 +67,7 @@ import {
   Tampon,
 } from "../src/mcp/shell/pont";
 import type { AgentOutils, BacShell } from "../src/mcp/shell/pont";
+import { NO_CALLBACK } from "./no-callback";
 
 const ARGS_REGLAGES = { ...reglagesPont };
 
@@ -128,7 +128,6 @@ class BacLocal implements BacShell {
           duration_s: (performance.now() - t0) / 1000,
           timed_out: delai,
           executor_tag: "docker.user.test",
-          container_id: null,
         });
       });
     });

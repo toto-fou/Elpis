@@ -848,14 +848,14 @@ describe.each(["sqlite", "postgres"] as const)("sessions du terminal sur %s", (m
       t = ouvrirBaseDeTest(moteur);
       const s = new SessionsTerminal(() => Promise.resolve((t as BaseDeTest).base));
       const lignes = await Promise.all(
-        [1, 2, 3, 4, 5, 6].map((i) => s.inserer(50, null, `n${i}`).catch((e: unknown) => e)),
+        [1, 2, 3, 4, 5, 6].map((i) => s.inserer(50, `n${i}`).catch((e: unknown) => e)),
       );
       const refus = lignes.filter((l) => l instanceof HttpError) as HttpError[];
       expect(refus.map((e) => [e.statusCode, e.detail])).toEqual([
         [429, { error: "limit_reached", max: 4, current: 4 }],
         [429, { error: "limit_reached", max: 4, current: 4 }],
       ]);
-      await s.inserer(51, 3, "équipe");
+      await s.inserer(51, "équipe");
       const miennes = await s.lister(50);
       expect(miennes).toHaveLength(4);
       expect(Object.keys(miennes[0] ?? {})).toEqual([
@@ -874,7 +874,7 @@ describe.each(["sqlite", "postgres"] as const)("sessions du terminal sur %s", (m
       expect(await s.renommer(id, 50, "   ")).toBe(false);
       expect(await s.supprimer(id, 51)).toBe(false);
       expect(await s.supprimer(id, 50)).toBe(true);
-      expect(await s.lister(51, 3)).toHaveLength(1);
+      expect(await s.lister(51)).toHaveLength(1);
       await (t as BaseDeTest).base.run("UPDATE terminal_sessions SET last_connected_at = 1 WHERE uid = 50");
       expect(await s.purger()).toBe(3);
       expect(await s.lister(50)).toEqual([]);

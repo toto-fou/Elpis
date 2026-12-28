@@ -205,6 +205,7 @@ function liaison(o: Partial<RelayBinding> & { id: string; origins: string[] }): 
     kind: "web-login",
     tls: "strict",
     placeholder: null,
+    durationMs: 15 * 60_000,
     resoudre: async () => {
       resolutions++;
       return { username: "alice", secret: SECRET };

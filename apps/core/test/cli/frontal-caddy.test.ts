@@ -12,7 +12,7 @@ import { forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { defaultConfig } from "@elpis/toolhost";
+import { defaultConfig } from "@elpis/toolhost/test";
 import { composeCore } from "../../src/composition";
 import { adresseEcoute } from "../../src/ecoute";
 import { installerCrochetJournal } from "../../src/journal";

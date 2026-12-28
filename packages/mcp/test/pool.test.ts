@@ -129,9 +129,7 @@ describe("délais", () => {
     expect(MCP_HANDSHAKE_TIMEOUT_S).toBe(DELAIS["MCP_HANDSHAKE_TIMEOUT_S"]);
     expect([DRAINAGE_S]).toEqual(DELAIS["drainage"]);
     expect([EXCLUSIVITE_NETTOYAGE_S]).toEqual(DELAIS["exclusivite_nettoyage"]);
-    const p = pool();
-    expect(p.IDLE_TIMEOUT_SEC).toBe(600);
-    expect(p.CLEANUP_INTERVAL_SEC).toBe(120);
+    expect(pool().IDLE_TIMEOUT_SEC).toBe(600);
   });
 });
 

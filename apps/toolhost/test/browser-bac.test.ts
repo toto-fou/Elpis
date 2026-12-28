@@ -81,6 +81,7 @@ describe("relais d'un compte inactif et autorité", () => {
         origins: ["https://a.example"],
         tls: "strict",
         placeholder: null,
+        durationMs: 15 * 60_000,
         resoudre: async () => null,
       });
       const t = Date.now();

@@ -8,13 +8,13 @@ import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadConfig, readTokenFile } from "../src/config";
-import { NO_CALLBACK } from "../src/files/common";
 import { bornee, espaceLibre, quotaOctetsImport, remplissageVolume } from "../src/files/quota";
 import { fallbackUnlessAbsent, warnUnlessAbsent } from "../src/redacted-cause";
 import { ptyMaxParCompte } from "../src/terminal/pty";
 import { quotaOctets } from "../src/terminal/quota";
 import { SessionsTerminal } from "../src/terminal/sessions";
 import { parseUtf8Json } from "../src/utf8-json";
+import { NO_CALLBACK } from "./no-callback";
 
 const warn = vi.fn();
 let racine = "";

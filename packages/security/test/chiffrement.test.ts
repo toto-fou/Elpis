@@ -26,7 +26,6 @@ import {
   encryptFromParts,
   encryptionKeyPath,
   Fernet,
-  InvalidToken,
 } from "../src/chiffrement";
 import type { SourceCle } from "../src/chiffrement";
 import { attendu, essai, keyFromConfig, vecteurs } from "./aides";
@@ -76,25 +75,13 @@ describe("altered tokens: the refusals at the Fernet level", () => {
   }
 });
 
-describe("durée de vie (decrypt_at_time)", () => {
-  for (const cas of vecteurs.fernet.ttl) {
-    const ttl = BigInt(cas.ttl);
-    it(cas.nom, () => {
-      const obtenu = essai(() =>
-        new Fernet(cas.cle).decryptAtTime(cas.jeton, ttl, BigInt(cas.maintenant)).toString("hex"),
-      );
-      expect(obtenu).toEqual(attendu(cas));
-    });
-  }
-
-  it("decrypt sans ttl ne regarde pas l'heure ; avec ttl, elle compte", () => {
+describe("time of a token", () => {
+  it("decrypt ne regarde pas l'heure", () => {
     const cle = Fernet.generateKey();
     const ancien = new Fernet(cle).encryptAtTime(Buffer.from("x"), 1000);
     expect(new Fernet(cle).decrypt(ancien).toString()).toBe("x");
-    expect(() => new Fernet(cle).decrypt(ancien, 60)).toThrow(InvalidToken);
     const futur = new Fernet(cle).encryptAtTime(Buffer.from("y"), Math.floor(Date.now() / 1000) + 3600);
-    expect(() => new Fernet(cle).decrypt(futur, 7200)).toThrow(InvalidToken);
-    expect(new Fernet(cle).decrypt(new Fernet(cle).encrypt(Buffer.from("z")), 60).toString()).toBe("z");
+    expect(new Fernet(cle).decrypt(futur).toString()).toBe("y");
   });
 
   it("refuses a time outside 0..2^64-1 or not whole, and an IV that is not 16 bytes (RangeError)", () => {

@@ -6,12 +6,12 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { schemaCorpsReglages, USER_SETTING_KEYS } from "@elpis/contracts";
+import { schemaCorpsReglages } from "@elpis/contracts";
 
 import { ADMIN_PORT_SETTINGS, writeAccountSettings } from "../src/settings/document";
 import { journalMuet } from "./aides";
 
-const WRITABLE: ReadonlySet<string> = USER_SETTING_KEYS;
+const WRITABLE: ReadonlySet<string> = new Set(Object.keys(schemaCorpsReglages.shape));
 
 /** Closed-choice display settings and their values (the body schema's enums). */
 const CHOICES: Readonly<Record<string, readonly string[]>> = {

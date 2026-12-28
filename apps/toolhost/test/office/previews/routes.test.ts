@@ -13,7 +13,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTes
 
 import { BacTest, dossierTemporaire, PYTHON } from "../../files/aides";
 import { creerAppToolhost } from "../../../src/app";
-import { NO_CALLBACK } from "../../../src/files/common";
 import { engine } from "../../../src/office/engine/pool";
 import { cacheRoot } from "../../../src/office/previews/cache";
 import { resetPruneTimes } from "../../../src/office/previews/prune";
@@ -23,6 +22,7 @@ import type { EngineCall, Made } from "../../../src/office/engine/calls";
 import { OfficeError } from "@elpis/office";
 import { AnalyseurXml, analyserTout, parcourir } from "../../../src/office/xml";
 import { configTest, entetes, journalMuet } from "../../aides";
+import { NO_CALLBACK } from "../../no-callback";
 
 const CT_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
 const CT_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";

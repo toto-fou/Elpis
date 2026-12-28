@@ -657,24 +657,13 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("connexion par SSO OIDC (%s)"
     it("plafond de 5 000 flux par fournisseur : refusé pour un préfixe qui en détient déjà plus de 20", async () => {
       const adresse = adresseNeuve();
       const prefixe = empreinteAdresses(adresse).slice(0, 64);
-      const lignesFlux = Array.from({ length: 5000 }, (_v, i) => [
-        `h${i}`,
-        "sso",
-        "b",
-        `${prefixe}:${i}`,
-        "n",
-        "v",
-        "app",
-        null,
-        null,
-        "auth",
-        1,
-        4_000_000_000,
-      ]);
-      await b.t.base.runMany(
-        "INSERT INTO auth_flows(state_hash, provider_id, browser_hash, ip_hash, nonce, code_verifier, target, oauth_next, trial_admin, stage, created_at, expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-        lignesFlux,
-      );
+      await b.t.base.transaction(async (x) => {
+        for (let i = 0; i < 5000; i++)
+          await x.run(
+            "INSERT INTO auth_flows(state_hash, provider_id, browser_hash, ip_hash, nonce, code_verifier, target, oauth_next, trial_admin, stage, created_at, expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            [`h${i}`, "sso", "b", `${prefixe}:${i}`, "n", "v", "app", null, null, "auth", 1, 4_000_000_000],
+          );
+      });
       expect((await b.demarrer({ adresse })).reponse.statusCode).toBe(429);
     });
 

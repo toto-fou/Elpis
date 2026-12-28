@@ -8,6 +8,7 @@ export {
   journalMuet,
   SVC,
   configTest,
+  defaultConfig,
   enveloppe,
   entetes,
   hoteTest,

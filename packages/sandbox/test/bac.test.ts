@@ -19,9 +19,9 @@ import { VerrouFichier } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  bacDuCompte,
   callDocker,
   DockerCli,
-  ensureContainerRunning,
   ensureImageLoaded,
   ensureWorkSubdir,
   getImageLoadState,
@@ -398,7 +398,6 @@ describe("exec en flux (test_user_sandbox_stream.py)", () => {
         .map(([, d]) => d)
         .join(""),
     ).toBe("err1\n");
-    expect(r.container_id).toBe("cid");
   });
 
   it("rappel cassé sans effet ; entrée écrite puis fermée", async () => {
@@ -575,9 +574,9 @@ describe("CLI Docker", () => {
 });
 
 describe("compte courant", () => {
-  it("ensureContainerRunning : 503 si le conteneur ne tourne pas", async () => {
+  it("bacDuCompte : dossier de travail du compte créé", async () => {
     fauxDocker({});
-    await expect(ensureContainerRunning(5)).rejects.toMatchObject({ statusCode: 503 });
+    expect((await bacDuCompte(5)).sandboxPath).toBe(path.join(tmp, "sb", "user_5", "work"));
     expect(existsSync(path.join(tmp, "sb", "user_5", "work"))).toBe(true);
   });
 });

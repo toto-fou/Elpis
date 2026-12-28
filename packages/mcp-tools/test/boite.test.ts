@@ -6,7 +6,6 @@ import { z } from "zod";
 
 import {
   asList,
-  asStr,
   brancherSurchargesErreurs,
   clipText,
   err,
@@ -21,7 +20,7 @@ import {
 } from "../src/boite";
 import { avecJeton } from "../src/contexte";
 import type { ContexteAppel, OptionsJournal } from "../src/contexte";
-import { jsonText, parseRelayedJson } from "../src/json-text";
+import { jsonText } from "../src/json-text";
 import { ouvrirEnMemoire } from "../src/memoire";
 import { ServeurOutils } from "../src/serveur";
 import { ClientBrut } from "./aides";
@@ -34,7 +33,7 @@ const V = lireEnregistrement<{
   ok: unknown[];
   err: unknown[];
   clip: ({ texte: unknown; max: number | null; label: string } & Essai)[];
-  quelconques: { v: unknown; unquote?: Essai; as_str?: Essai; as_list: Essai }[];
+  quelconques: { v: unknown; unquote?: Essai; as_list: Essai }[];
   glob: { rel: string; motif: string; ok: boolean }[];
   replis: { nom: string; pli: string }[];
   jumeaux: { paires: [string, string][]; message: string | null }[];
@@ -114,7 +113,6 @@ describe("input tolerance (recorded vectors)", () => {
     V.quelconques.map((q) => [String(typeof q.v === "object" ? JSON.stringify(q.v) : q.v), q] as const),
   )("%s", (_n, q) => {
     if (q.unquote) rejouer(() => unquote(q.v), q.unquote, "unquote");
-    if (q.as_str) rejouer(() => asStr(q.v, "def"), q.as_str, "as_str");
     rejouer(() => asList(q.v), q.as_list, "as_list");
   });
 });
@@ -198,13 +196,6 @@ describe("glob, folds, twins, titles, chat ids, JSON (vectors)", () => {
   it("jsonText: the text of a tool result", () => {
     for (const j of V.json) expect(jsonText(j.v), j.texte).toBe(j.texte);
     expect(jsonText({ a: ["x\udfff"] })).toBe('{"a":["x\\udfff"]}');
-  });
-
-  it("a relayed JSON text is written back with every number as it was written", () => {
-    const text = '{"a":[2.0,1e2,-0,0.1,12345678901234567890,7],"b":{"c":1.50},"d":"2.0"}';
-    expect(jsonText(parseRelayedJson(text))).toBe(text);
-    expect(jsonText({ option: parseRelayedJson("[1.0]"), n: 3 })).toBe('{"option":[1.0],"n":3}');
-    expect(() => parseRelayedJson("[NaN]")).toThrow(SyntaxError);
   });
 });
 

@@ -9,7 +9,6 @@ import {
   lstripPy,
   prefixePy,
   rstripPy,
-  splitlinesPy,
   splitPy,
   ErreurPython,
   intPy,
@@ -26,7 +25,6 @@ interface Vecteurs {
   flottants: ({ texte: string } & Attendu)[];
   textes: {
     texte: string;
-    splitlines: string[];
     split: string[];
     lstrip: string;
     rstrip: string;
@@ -77,10 +75,9 @@ describe(`vecteurs Python : Unicode ${v.unicode} de Python 3.13`, () => {
     for (const c of v.flottants) rejouer(() => floatPy(c.texte), c, `float(${JSON.stringify(c.texte)})`);
   });
 
-  it("splitlines, split, strip, len, tranche et lower sur des textes piégeux", () => {
+  it("split, strip, len, tranche et lower sur des textes piégeux", () => {
     for (const t of v.textes) {
       const ctx = JSON.stringify(t.texte);
-      expect(splitlinesPy(t.texte), ctx).toEqual(t.splitlines);
       expect(splitPy(t.texte), ctx).toEqual(t.split);
       expect(lstripPy(t.texte), ctx).toBe(t.lstrip);
       expect(rstripPy(t.texte), ctx).toBe(t.rstrip);

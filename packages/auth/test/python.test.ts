@@ -11,12 +11,7 @@ import { describe, expect, it } from "vitest";
 import { valeurCookie } from "../src/cookie";
 import { estInterSite } from "../src/csrf";
 import { exigerJetonService, exigerUtilisateur } from "../src/garde";
-import {
-  analyserMandataires,
-  estMandataireDeConfiance,
-  ipClient,
-  mandatairesDuJournal,
-} from "../src/ip-client";
+import { analyserMandataires, estMandataireDeConfiance, mandatairesDuJournal } from "../src/ip-client";
 import { estLocalDirect } from "../src/local";
 import { fluxEncoreValide, Session, validerSession } from "../src/session";
 import type { LigneUtilisateur } from "../src/session";
@@ -53,7 +48,6 @@ interface Vecteurs {
   }[];
   ip_client: {
     reseaux: { spec: string; reseaux: string[]; hotes: Record<string, boolean> }[];
-    resolutions: { spec: string; pair: string | null; xff: string | null; ip: string }[];
   };
 }
 
@@ -315,15 +309,6 @@ describe("mandataires de confiance (_parse_trusted_proxies, _is_trusted_proxy)",
   it("ACCESS_LOG_TRUSTED_PROXIES : boucle locale par défaut, vide = aucun mandataire", () => {
     expect(estMandataireDeConfiance("127.0.0.9", mandatairesDuJournal({}))).toBe(true);
     expect(mandatairesDuJournal({ ACCESS_LOG_TRUSTED_PROXIES: "" })).toEqual([]);
-  });
-});
-
-describe("_resolve_client_ip", () => {
-  it.each(
-    V.ip_client.resolutions.map((c) => [`${c.spec} ${String(c.pair)} ${JSON.stringify(c.xff)}`, c] as const),
-  )("%s", (_n, c) => {
-    const entetes = c.xff === null ? {} : { "x-forwarded-for": c.xff };
-    expect(ipClient(c.pair, entetes, analyserMandataires(c.spec))).toBe(c.ip);
   });
 });
 

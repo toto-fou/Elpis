@@ -220,7 +220,6 @@ async function jouer(sc: Scenario, sb: UserSandbox, cli: FauxCli): Promise<unkno
         stderr: r.stderr.toString("latin1"),
         timed_out: r.timed_out,
         executor_tag: r.executor_tag,
-        container_id: r.container_id,
       };
     }
     case "stop":

@@ -187,10 +187,8 @@ describe("base Python réelle (SQLite, init_db() de la version Python)", () => {
       )
       .sort((a, b) => rang(a[0], a[3]) - rang(b[0], b[3]));
     for (const [, , , sql] of objets) await t.base.exec(sql);
-    await t.base.runMany(
-      "INSERT INTO schema_migrations(name, applied_at) VALUES (?, 0)",
-      python.migrations.map((n) => [n]),
-    );
+    for (const n of python.migrations)
+      await t.base.run("INSERT INTO schema_migrations(name, applied_at) VALUES (?, 0)", [n]);
   });
   afterEach(async () => t.fermer());
 

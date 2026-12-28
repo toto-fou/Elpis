@@ -5,13 +5,7 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { AgentClient } from "../src/files";
-import {
-  contenuElide,
-  contientContenuElide,
-  estContenuElide,
-  ouvrirEnMemoire,
-  ServeurOutils,
-} from "@elpis/mcp-tools";
+import { contenuElide, estContenuElide, ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -72,10 +66,9 @@ describe("motif partagé avec l'élagage du core", () => {
     expect(MARQUEUR).toMatch(
       /^\[content elided: 20000 chars, sha256 [0-9a-f]{12} — re-read the file if needed\]$/u,
     );
-    expect(contientContenuElide(`avant ${MARQUEUR} après`)).toBe(true);
-    expect(contientContenuElide("the content elided here was a draft")).toBe(false);
-    expect(contientContenuElide("[content elided: many chars, sha256 3f2a]")).toBe(false);
-    expect(contientContenuElide(42)).toBe(false);
+    expect(estContenuElide("the content elided here was a draft")).toBe(false);
+    expect(estContenuElide("[content elided: many chars, sha256 3f2a]")).toBe(false);
+    expect(estContenuElide(42)).toBe(false);
     expect([estContenuElide(MARQUEUR), estContenuElide(`\n ${MARQUEUR} \n`)]).toEqual([true, true]);
     expect(estContenuElide(`avant ${MARQUEUR}`)).toBe(false);
     expect(estContenuElide(MARQUEUR.replace(" — re-read the file if needed", ""))).toBe(false);

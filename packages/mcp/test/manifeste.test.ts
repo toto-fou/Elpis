@@ -15,8 +15,8 @@ import {
   builtinClientCfgs,
   hostStdioCommand,
   exportServers,
-  normalizeEntry,
   forgetManifest,
+  readEntry,
   reload,
   resolveExternalCfg,
   serviceUpstream,
@@ -126,7 +126,7 @@ function vueEntree(e: ServerEntry | null, racine: string): unknown {
   return sansRacine({ ...out, is_builtin: e.isBuiltin, is_network: e.isNetwork, token: e.token }, racine);
 }
 
-/** A recorded key `"null"` stands for the absent host name. */
+/** A recorded key `"null"` stands for the absent server name. */
 function cle(k: string): string | null {
   return k === "null" ? null : k;
 }
@@ -170,30 +170,20 @@ function scenario(m: Manifest, racine: string, attendu: Dict): Dict {
     toolhost: m.toolhost()?.name ?? null,
     toolhosts: m.toolhosts(false).map((e) => e.name),
     toolhosts_actifs: m.toolhosts().map((e) => e.name),
-    apps: m.apps().map((e) => e.name),
     builtins: m.builtins(false).map((e) => e.name),
     externals: m.externals(false).map((e) => e.name),
     families: m.families(),
     toolhost_families: m.toolhostFamilies(),
     default_on_categories: [...m.defaultOnCategories()].sort(),
-    default_on_externals: m.defaultOnExternals(),
-    hotes: Object.fromEntries(
-      Object.keys(attendu["hotes"] as Dict).map((k) => [
-        k,
-        {
-          host: sansRacine(m.host(cle(k)), racine),
-          base: appel(racine, () => m.hostBaseUrl(cle(k))),
-          mcp: appel(racine, () => m.mcpBaseUrl(cle(k))),
-          jeton: m.hostToken(cle(k)),
-        },
-      ]),
-    ),
+    hote: {
+      host: sansRacine(m.host(), racine),
+      base: appel(racine, () => m.hostBaseUrl()),
+      mcp: appel(racine, () => m.mcpBaseUrl()),
+      jeton: m.hostToken(),
+    },
     entry_for_family: Object.fromEntries(FAMILLES.map((f) => [f, m.entryForFamily(f)?.name ?? null])),
     get: Object.fromEntries(Object.keys(attendu["get"] as Dict).map((k) => [k, m.get(cle(k))?.name ?? null])),
-    builtin_client_cfg: sansRacine(
-      [builtinClientCfg(null), builtinClientCfg(["fs", "git"], "Local tools")],
-      racine,
-    ),
+    builtin_client_cfg: sansRacine([builtinClientCfg(null), builtinClientCfg(["fs", "git"])], racine),
     builtin_client_cfgs: sansRacine([builtinClientCfgs(null), builtinClientCfgs(["git"])], racine),
     resolve_external_cfg: Object.fromEntries(
       [...noms, "absent"].map((n) => [n, sansRacine(resolveExternalCfg(n), racine)]),
@@ -256,7 +246,9 @@ describe("fonctions isolées", () => {
     expect(cas.length).toBe(39);
     for (const c of cas) {
       const avert: string[] = [];
-      const out = appel(racine, () => vueEntree(normalizeEntry(c["nom"] as string, c["raw"], avert), racine));
+      const out = appel(racine, () =>
+        vueEntree(readEntry(c["nom"] as string, c["raw"], avert).entry, racine),
+      );
       expect(out, c["nom"] as string).toEqual(c["out"]);
       expect(avert, c["nom"] as string).toEqual(c["warnings"]);
     }

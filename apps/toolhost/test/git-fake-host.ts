@@ -5,10 +5,10 @@ import type { AgentClient } from "../src/files";
 import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";
-import { NO_CALLBACK } from "../src/files/common";
 import { LOCK_FREE } from "../src/git/repo";
 import { gitNetwork, gitRoutes } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
+import { NO_CALLBACK } from "./no-callback";
 
 export type Call = unknown[];
 

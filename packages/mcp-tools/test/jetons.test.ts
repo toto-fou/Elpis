@@ -9,11 +9,10 @@ import {
   creerVerificateur,
   erreurConfigJetons,
   jetonDelegue,
-  liaisonPermise,
   VerificateurJetons,
 } from "../src/jetons";
 import type { IdentiteJeton } from "../src/jetons";
-import { familleDuChemin, famillesCachees } from "../src/portee";
+import { famillesCachees } from "../src/portee";
 import { delegatedGrantSchema, tokenClaimsSchema } from "../src/token-claims-schema";
 import type { TokenClaims } from "../src/token-claims-schema";
 import { lireEnregistrement } from "./vecteurs";
@@ -26,13 +25,12 @@ const V = lireEnregistrement<{
   }[];
   delegations: ({ entree: Dict; refuse?: true } & { client_id?: string; scopes?: string[]; claims?: Dict })[];
   cachees: { claims: Dict | null; famille: string | null; cachees?: string[]; refuse?: true }[];
-  liaisons: { hote: string; jetons: boolean; ok: boolean }[];
   familles: string[];
 }>("jetons");
 
 const SERVICE = "svc-0123456789abcdef";
 
-describe("table, delegation, scope, binding (recorded vectors)", () => {
+describe("table, delegation, scope (recorded vectors)", () => {
   it("familles connues", () => {
     expect([...FAMILY_NAMES]).toEqual(V.familles);
   });
@@ -76,19 +74,6 @@ describe("table, delegation, scope, binding (recorded vectors)", () => {
         c.cachees,
       );
     }
-  });
-
-  it("bind_allowed", () => {
-    for (const l of V.liaisons) expect(liaisonPermise(l.hote, l.jetons), l.hote).toBe(l.ok);
-  });
-
-  it("segment de famille d'un chemin monté", () => {
-    expect(familleDuChemin("")).toBeNull();
-    expect(familleDuChemin("/")).toBeNull();
-    expect(familleDuChemin("Git/")).toBe("git");
-    expect(familleDuChemin("skill_run")).toBe("skill_run");
-    expect(familleDuChemin("a/b")).toBeUndefined();
-    expect(familleDuChemin("..")).toBeUndefined();
   });
 });
 

@@ -15,7 +15,7 @@ import {
   overrideExpectedVersion,
 } from "../../src/files/agent";
 import { archiveDoneSchema, archiveItemSchema } from "../../src/files/agent-frames-schema";
-import { sandboxAppendChunk, sandboxClear, sandboxStatMtime } from "../../src/files/ecritures";
+import { sandboxAppendChunk, sandboxClear } from "../../src/files/ecritures";
 import { findRepos } from "../../src/files/git";
 import { BacTest, dossierTemporaire } from "./aides";
 
@@ -758,29 +758,6 @@ describe("frames of the sandbox agent", () => {
       "clear",
       allFields("clear", base, (t) => json(t), run),
     );
-  });
-
-  it("stat mtime: the mtime_ns of the single entry", async () => {
-    const run = (c: AgentClient): Promise<unknown> => sandboxStatMtime(c, "a");
-    const cases: Case[] = [
-      ...formCases("stat-mtime", STAT_FILE, "mtime_ns", (t) => json(`{"entries":[${t}]}`), run),
-      ...["-1", "-1000000001", "1764000000123456789", "9007199254740993", "0"].map((v) => ({
-        label: `stat-mtime/value/${v}`,
-        reply: json(`{"entries":[${withField(STAT_FILE, "mtime_ns", JSON.stringify(v))}]}`),
-        run,
-      })),
-      {
-        label: "stat-mtime/two-entries",
-        reply: json(`{"entries":[${text(STAT_FILE)},${text(STAT_FILE)}]}`),
-        run,
-      },
-      { label: "stat-mtime/no-entries", reply: json('{"entries":[]}'), run },
-      { label: "stat-mtime/entry-not-object", reply: json('{"entries":[7]}'), run },
-      { label: "stat-mtime/entry-null", reply: json('{"entries":[null]}'), run },
-      { label: "stat-mtime/missing-entry", reply: json('{"entries":[{"path":"a","kind":"missing"}]}'), run },
-      { label: "stat-mtime/refusal", reply: json('{"error":"denied","message":"m"}', 403), run },
-    ];
-    await check("stat-mtime", cases);
   });
 
   it("find repos: path and kind of the listed entries", async () => {
@@ -3184,35 +3161,6 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "clear/failed/negbig": "HttpError Sandbox emptying: invalid response from the sandbox environment",
     "clear/failed/arr": "HttpError Sandbox emptying: invalid response from the sandbox environment",
     "clear/failed/obj": "HttpError Sandbox emptying: invalid response from the sandbox environment",
-  },
-  "stat-mtime": {
-    "stat-mtime/mtime_ns/absent": "ok null",
-    "stat-mtime/mtime_ns/null": "ok null",
-    "stat-mtime/mtime_ns/str": "ok null",
-    "stat-mtime/mtime_ns/numstr": "ok 7.000000000000001e-9",
-    "stat-mtime/mtime_ns/emptystr": "ok null",
-    "stat-mtime/mtime_ns/int": "ok null",
-    "stat-mtime/mtime_ns/neg": "ok null",
-    "stat-mtime/mtime_ns/zero": "ok null",
-    "stat-mtime/mtime_ns/float": "ok null",
-    "stat-mtime/mtime_ns/intfloat": "ok null",
-    "stat-mtime/mtime_ns/true": "ok null",
-    "stat-mtime/mtime_ns/false": "ok null",
-    "stat-mtime/mtime_ns/big": "ok null",
-    "stat-mtime/mtime_ns/negbig": "ok null",
-    "stat-mtime/mtime_ns/arr": "ok null",
-    "stat-mtime/mtime_ns/obj": "ok null",
-    "stat-mtime/value/-1": "ok -9.999999717180685e-10",
-    "stat-mtime/value/-1000000001": "ok -1.000000001",
-    "stat-mtime/value/1764000000123456789": "ok 1764000000.1234567",
-    "stat-mtime/value/9007199254740993": "ok 9007199.254740993",
-    "stat-mtime/value/0": "ok 0",
-    "stat-mtime/two-entries": "ok null",
-    "stat-mtime/no-entries": "ok null",
-    "stat-mtime/entry-not-object": "ok null",
-    "stat-mtime/entry-null": "ok null",
-    "stat-mtime/missing-entry": "ok null",
-    "stat-mtime/refusal": "ok null",
   },
   repos: {
     "repos/path/absent": "AgentError bad_response | invalid list line | 0 | {}",

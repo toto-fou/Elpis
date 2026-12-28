@@ -77,44 +77,35 @@ describe("valeurs relues", () => {
   });
 });
 
-describe("un seul json.loads, trois modes", () => {
-  it("« valeurs » par défaut : FlottantPy, bigint, objets ordinaires", () => {
-    expect(pyJsonLoads("[1.0, 9007199254740993]", { mode: "valeurs" })).toEqual(
-      pyJsonLoads("[1.0, 9007199254740993]"),
-    );
+const octets = (texte: string): unknown => pyJsonLoadsOctets(new TextEncoder().encode(texte));
+
+describe("json.loads d'un texte ou des octets d'un corps", () => {
+  it("texte : FlottantPy, bigint, objets ordinaires", () => {
     expect(pyJsonLoads("[1.0, 9007199254740993]")).toEqual([new FlottantPy(1), 9007199254740993n]);
   });
 
-  it("« corps » : erreurs du scanner C, objets sans prototype, ordre Python des clés entières", () => {
-    const o = pyJsonLoads('{"b": 1, "1": [1.0, -0], "c": NaN}', { mode: "corps" }) as Record<string, unknown>;
+  it("octets : erreurs du scanner C, objets sans prototype, ordre Python des clés entières", () => {
+    const o = octets('{"b": 1, "1": [1.0, -0], "c": NaN}') as Record<string, unknown>;
     expect(Object.getPrototypeOf(o)).toBeNull();
     expect(clesOrdonnees(o)).toEqual(["b", "1", "c"]);
     expect(o["1"]).toEqual([1, 0]);
     expect(Object.is((o["1"] as number[])[1], 0)).toBe(true);
     expect(Number.isNaN(o["c"])).toBe(true);
-    const mauvais = () => pyJsonLoads('{"a":\n 1,}', { mode: "corps" });
+    const mauvais = () => octets('{"a":\n 1,}');
     expect(mauvais).toThrow(ErreurJsonPy);
     expect(mauvais).toThrow("Illegal trailing comma before end of object: line 2 column 3 (char 8)");
-    expect(() => pyJsonLoads("[".repeat(10_000), { mode: "corps" })).toThrow(ErreurLecturePy);
-    expect(pyJsonLoadsOctets(new TextEncoder().encode('{"\u00e9": "é"}'))).toEqual(
-      pyJsonLoads('{"\u00e9": "é"}', { mode: "corps" }),
-    );
-  });
-
-  it("« natif » : objets de JSON.parse, NaN et ±Infinity par l'analyseur de repli", () => {
-    const o = pyJsonLoads('{"a": [NaN, -Infinity], "b": 1.0}', { mode: "natif" }) as Record<string, unknown>;
-    expect(Object.getPrototypeOf(o)).toBe(Object.prototype);
-    expect(o).toEqual({ a: [Number.NaN, -Infinity], b: 1 });
-    expect(() => pyJsonLoads("{,}", { mode: "natif" })).toThrow(SyntaxError);
+    expect(() => octets("[".repeat(10_000))).toThrow(ErreurLecturePy);
+    expect(octets('{"\u00e9": "é"}')).toEqual({ é: "é" });
   });
 });
 
 describe("ordre Python des clés entières : relu, réécrit, modifié (enregistrement)", () => {
-  const modes = ["valeurs", "corps", "natif"] as const;
-  it.each(modes.flatMap((mode) => V.ordre.map((c, i) => [mode, i, c] as const)))(
+  const lecteurs = { texte: pyJsonLoads, octets } as const;
+  const formes = ["texte", "octets"] as const;
+  it.each(formes.flatMap((forme) => V.ordre.map((c, i) => [forme, i, c] as const)))(
     "%s, cas %i",
-    (mode, _i, c) => {
-      const d = pyJsonLoads(c.texte, { mode }) as Record<string, unknown>;
+    (forme, _i, c) => {
+      const d = lecteurs[forme](c.texte) as Record<string, unknown>;
       expect(pyJsonDumps(d, { ensureAscii: false })).toBe(c.relu);
       expect(pyJsonDumps(d, { ensureAscii: false, indent: 2 })).toBe(c.indente);
       poserCle(d, "5", "e");
@@ -124,9 +115,9 @@ describe("ordre Python des clés entières : relu, réécrit, modifié (enregist
     },
   );
 
-  it("« natif » : un très grand tableau ne déborde pas la pile en cherchant une clé entière", () => {
+  it("un très grand tableau ne déborde pas la pile en cherchant une clé entière", () => {
     const texte = `{"t": [${"0,".repeat(300_000)}0], "a": "1x", "2": 3}`;
-    const d = pyJsonLoads(texte, { mode: "natif" }) as Record<string, unknown>;
+    const d = pyJsonLoads(texte) as Record<string, unknown>;
     expect(clesOrdonnees(d)).toEqual(["t", "a", "2"]);
     expect((d["t"] as unknown[]).length).toBe(300_001);
   });

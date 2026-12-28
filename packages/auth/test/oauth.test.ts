@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { ErreurPython, pyJsonLoads } from "@elpis/common/legacy";
+import { ErreurPython } from "@elpis/common/legacy";
 import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -48,9 +48,7 @@ type Resultat = {
   etat: Record<string, unknown[][]>;
 };
 
-const V = pyJsonLoads(readFileSync(new URL("./vecteurs/oauth.json", import.meta.url), "utf-8"), {
-  mode: "natif",
-}) as {
+const V = JSON.parse(readFileSync(new URL("./vecteurs/oauth.json", import.meta.url), "utf-8")) as {
   politiques: { config: unknown; politique: unknown; scopes: string[]; portees: Record<string, string[]> }[];
   ressources: {
     r: string;
@@ -198,7 +196,7 @@ describe.each(MOTEURS)("stockage OAuth (%s)", (moteur) => {
         else if (nom === "avancer") horloge += kw["s"] as number;
         else if (nom === "plafond") plafond = kw["n"] as number;
         else if (nom === "register_client") {
-          const out = (await registerClient(dep, kw["meta"], "dcr", plafond)) as Record<string, string>;
+          const out = (await registerClient(dep, kw["meta"], plafond)) as Record<string, string>;
           valeurs["c"]?.push(out["client_id"] ?? "");
           valeurs["s"]?.push(out["client_secret"] ?? "");
           r = out;

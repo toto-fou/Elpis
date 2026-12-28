@@ -73,7 +73,6 @@ export async function goldenHost(o: {
       : null,
     http: "/mcp",
     sse: "/sse",
-    porteSurTout: true,
     pingMs: 0,
   });
   const paths: string[] = [];

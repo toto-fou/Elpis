@@ -61,7 +61,8 @@ import {
   SOURCE_MAX_BYTES,
 } from "../../src/images/service";
 import { dimensionsImage } from "@elpis/images";
-import { prepareSource, reduireCapture, reduireLargeur, tailleVignette, vignette } from "@elpis/images";
+import { prepareSource, reduireCapture, reduireLargeur, THUMB_SIDE, vignette } from "@elpis/images";
+import { tailleVignette } from "@elpis/images/pixels";
 import type { Dict } from "@elpis/common";
 import { lireJpeg, webpAvecAlpha } from "./fabrique";
 import { FauxMoteur } from "./faux-moteur";
@@ -223,7 +224,7 @@ describe("types communs (imagegen/base.py)", () => {
     expect(dataUrl(Uint8Array.from([0, 1, 0xfe, 0xff]))).toBe(sous("base.data_url"));
     for (const c of sous<V[]>("base.vignettes")) {
       const [w, h] = c["taille"] as [number, number];
-      expect(tailleVignette(w, h), `${w}x${h}`).toEqual(c["vignette"]);
+      expect(tailleVignette(w, h, THUMB_SIDE), `${w}x${h}`).toEqual(c["vignette"]);
     }
     expect(sous("base.constantes")).toEqual({
       hint: "Check Administration › Models & services › Images.",

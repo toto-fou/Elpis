@@ -25,7 +25,6 @@ vi.mock("@elpis/config", async (original) => {
 import { apresValidation, ouvrirBase, ouvrirSceauImages, tableColumns, walCheckpoint } from "../src/index";
 import type { Base, Executeur } from "../src/index";
 import { publishedGeneration } from "../src/startup";
-import { schemaIncomplet } from "../src/schema";
 import type { config as configReel } from "@elpis/config";
 
 let dir: string;
@@ -71,12 +70,6 @@ describe("tableColumns", () => {
 });
 
 describe("traced fallbacks", () => {
-  it("schemaIncomplet: a failing check is taken as incomplete and warned about", async () => {
-    await base.fermer();
-    expect(await schemaIncomplet(base)).toBe(true);
-    expect(lines.some((l) => l.startsWith("WARNING") && l.includes("schema check failed"))).toBe(true);
-  });
-
   it("walCheckpoint: a failing checkpoint does not throw and is warned about", async () => {
     await base.fermer();
     await expect(walCheckpoint(base)).resolves.toBeUndefined();

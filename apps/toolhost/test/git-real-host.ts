@@ -9,7 +9,6 @@ import { vi } from "vitest";
 
 import { creerAppToolhost } from "../src/app";
 import { AgentClient, stopRelays, forgetLegacySeen } from "../src/files";
-import { NO_CALLBACK } from "../src/files/common";
 import type { FilesCallback } from "../src/files/common";
 import { gitRoutes } from "../src/git/routes";
 import { Space } from "../src/mcp/space";
@@ -21,6 +20,7 @@ import { gitQuery } from "../src/mcp/git/query";
 import { configTest, entetes, journalMuet } from "./aides";
 import { BacTest, dossierTemporaire } from "./files/aides";
 import { demarrerAmont, git } from "./files/amont-git";
+import { NO_CALLBACK } from "./no-callback";
 
 export interface RealHost {
   /** Folder of the test; the sandbox root (/work) is inside. */

@@ -27,7 +27,6 @@ import {
   kidCoffre,
   kidDe,
   lireCleCoffre,
-  octetsCleCoffre,
   SecretIndechiffrable,
   validerCleCoffre,
 } from "../src/coffre";
@@ -131,8 +130,7 @@ describe("clé du coffre : validateur unique", () => {
       o.toString("hex"),
       o.toString("hex").toUpperCase(),
     ])
-      expect(octetsCleCoffre(t)?.equals(o), t).toBe(true);
-    expect(validerCleCoffre(o.toString("base64"))).toMatchObject({ kid: kidAttendu(o) });
+      expect(validerCleCoffre(t), t).toEqual({ octets: o, kid: kidAttendu(o) });
     for (const t of [
       o.toString("base64").replace(/=$/u, ""),
       o.toString("base64url"),
@@ -142,18 +140,18 @@ describe("clé du coffre : validateur unique", () => {
       "x".repeat(44),
       `${o.toString("base64").slice(0, 20)} ${o.toString("base64").slice(20)}`,
     ])
-      expect(octetsCleCoffre(t), t).toBeNull();
+      expect(validerCleCoffre(t), t).toHaveProperty("motif");
     for (const degeneree of [Buffer.alloc(32), Buffer.alloc(32, 0xab)]) {
-      expect(validerCleCoffre(degeneree.toString("base64"))).toEqual({
-        motif: "degenerate key (one repeated byte)",
-      });
-      expect(octetsCleCoffre(degeneree.toString("hex"))).toBeNull();
+      for (const forme of ["base64", "hex"] as const)
+        expect(validerCleCoffre(degeneree.toString(forme))).toEqual({
+          motif: "degenerate key (one repeated byte)",
+        });
     }
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     const b64 = o.toString("base64");
     const dernier = alphabet.indexOf(b64.at(-2) ?? "A");
     const nonCanonique = `${b64.slice(0, -2)}${alphabet[dernier + 1] ?? "B"}=`;
-    expect(octetsCleCoffre(nonCanonique)).toBeNull();
+    expect(validerCleCoffre(nonCanonique)).toHaveProperty("motif");
   });
 });
 
@@ -202,9 +200,9 @@ describe("clé du coffre : précédence et repli", () => {
     chargerCleCoffre();
     const enc = chiffrerSecret("valeur", "aad");
     expect(statSync(r.repli).mode & 0o777).toBe(0o600);
-    const octets = octetsCleCoffre(readFileSync(r.repli, "latin1"));
-    expect(octets).not.toBeNull();
-    expect(kidDe(enc)).toBe(kidAttendu(octets as Buffer));
+    const lue = validerCleCoffre(readFileSync(r.repli, "latin1"));
+    if (!("octets" in lue)) throw new Error(lue.motif);
+    expect(kidDe(enc)).toBe(kidAttendu(lue.octets));
     configurerCoffre(r);
     expect(cleCoffre()).toMatchObject({ source: "repli", chemin: r.repli });
     expect(dechiffrerSecret(enc, "aad")).toBe("valeur");

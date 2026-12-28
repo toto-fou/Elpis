@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { invalidateConfigCache } from "@elpis/config";
 
-import { declaredHosts, normalizeEntry, forgetManifest, originAllowed, allowedOrigins, reload } from "../src";
+import { declaredHosts, forgetManifest, originAllowed, allowedOrigins, readEntry, reload } from "../src";
 import {
   ENTRY_TOLERATED,
   HOST_TOLERATED,
@@ -201,7 +201,7 @@ describe("what was declared counts, readable or not", () => {
 describe("tables written as pair lists", () => {
   it("headers, env and fallback env read as tables, an empty list as no entries", () => {
     const warnings: string[] = [];
-    const e = normalizeEntry(
+    const e = readEntry(
       "n",
       {
         url: "http://h",
@@ -210,14 +210,14 @@ describe("tables written as pair lists", () => {
         "x-elpis": { fallback: { command: "c", env: [{ name: "K", value: 2 }] } },
       },
       warnings,
-    );
+    ).entry;
     expect(e?.headers).toEqual({ A: "1" });
     expect(e?.env).toEqual({});
     expect(e?.fallback?.env).toEqual({ K: "2" });
   });
 
   it("an env variable named like a tolerated key is kept", () => {
-    expect(normalizeEntry("n", { command: "c", env: { type: "x", serve: "y" } }, [])?.env).toEqual({
+    expect(readEntry("n", { command: "c", env: { type: "x", serve: "y" } }, []).entry?.env).toEqual({
       type: "x",
       serve: "y",
     });
@@ -225,8 +225,8 @@ describe("tables written as pair lists", () => {
 });
 
 describe("command line words", () => {
-  const entry = (extra: Dict): ReturnType<typeof normalizeEntry> =>
-    normalizeEntry("n", { command: "c", ...extra }, []);
+  const entry = (extra: Dict): ReturnType<typeof readEntry>["entry"] =>
+    readEntry("n", { command: "c", ...extra }, []).entry;
 
   it("text and whole numbers are kept as text", () => {
     expect(entry({ args: ["--port", 8080, "x y", ""] })?.args).toEqual(["--port", "8080", "x y", ""]);
@@ -236,7 +236,7 @@ describe("command line words", () => {
   it("a decimal number is read as its text, with a warning", () => {
     const warnings: string[] = [];
     expect(
-      normalizeEntry("n", { command: "c", args: ["--ratio", 0.5], env: { A: 1.25 } }, warnings),
+      readEntry("n", { command: "c", args: ["--ratio", 0.5], env: { A: 1.25 } }, warnings).entry,
     ).toMatchObject({
       args: ["--ratio", "0.5"],
       env: { A: "1.25" },
@@ -250,7 +250,7 @@ describe("command line words", () => {
   it("no Python spelling reaches a command line", () => {
     for (const bad of [true, false, Number.NaN, Infinity, null, { a: 1 }, ["a"]]) {
       const warnings: string[] = [];
-      expect(normalizeEntry("n", { command: "c", args: ["a", bad] }, warnings), String(bad)).toBeNull();
+      expect(readEntry("n", { command: "c", args: ["a", bad] }, warnings).entry, String(bad)).toBeNull();
       expect(warnings[0]).toContain("n/args/1");
     }
     expect(entry({ args: "abc" })).toBeNull();
@@ -274,13 +274,13 @@ describe("hosts: resolution and tombstones", () => {
     expect(m.host()).toEqual({});
     expect(m.hostBaseUrl()).toBe("");
     expect(m.hostToken()).toBe("");
-    expect(m.host("other")).toEqual({ url: "http://other", token: "t-other" });
+    expect(m.sandbox_hosts.get("other")).toEqual({ url: "http://other", token: "t-other" });
   });
 
   it("a placement block that cannot be read chooses no host implicitly", () => {
     const m = load({ mcpServers: SERVERS, toolHosts: { a: { url: "http://a" } }, placement: { host: true } });
     expect(m.host()).toEqual({});
-    expect(m.host("a")).toEqual({ url: "http://a" });
+    expect(m.sandbox_hosts.get("a")).toEqual({ url: "http://a" });
   });
 
   it("a host or a placement that is not an object leaves a tombstone like an unreadable one", () => {
@@ -292,7 +292,7 @@ describe("hosts: resolution and tombstones", () => {
     expect(m.hostToken()).toBe("");
     const p = load({ mcpServers: SERVERS, toolHosts: { a: { url: "http://a" } }, placement: ["a"] });
     expect(p.host()).toEqual({});
-    expect(p.host("a")).toEqual({ url: "http://a" });
+    expect(p.sandbox_hosts.get("a")).toEqual({ url: "http://a" });
   });
 
   it("a whole-number placement host is read as its digits", () => {
@@ -310,14 +310,14 @@ describe("hosts: resolution and tombstones", () => {
       mcpServers: SERVERS,
       toolHosts: { a: { url: "http://a", serve: { transports: ["HTTP", "streamable_http", "SSE"] } } },
     });
-    expect(m.host("a").serve?.transports).toEqual(["http", "streamable-http", "sse"]);
+    expect(m.sandbox_hosts.get("a")?.serve?.transports).toEqual(["http", "streamable-http", "sse"]);
   });
 
   it("a placement that names a host not declared gives no host and no token, never another's", () => {
     const toolHosts = { a: { url: "http://a", token: "ta" }, main: { url: "http://m", token: "tm" } };
     const m = load({ mcpServers: SERVERS, toolHosts, placement: { host: "zzz" } });
     expect([m.host(), m.hostBaseUrl(), m.mcpBaseUrl(), m.hostToken()]).toEqual([{}, "", "", ""]);
-    expect(m.host("a")).toEqual(toolHosts.a);
+    expect(m.sandbox_hosts.get("a")).toEqual(toolHosts.a);
     const spaced = load({ mcpServers: SERVERS, toolHosts, placement: { host: " a " } });
     expect(spaced.host()).toEqual(toolHosts.a);
     const own = { " a ": { url: "http://own" }, ...toolHosts };
@@ -487,10 +487,10 @@ describe("proofs on arbitrary values", () => {
       }
     });
 
-  it("normalizeEntry never throws and its result keeps the declared types", () => {
+  it("readEntry never throws and its result keeps the declared types", () => {
     const next = generator(4242);
     for (let i = 0; i < 10000; i++) {
-      const e = normalizeEntry("n", next(), []);
+      const e = readEntry("n", next(), []).entry;
       if (e === null) continue;
       expect(typeof e.url).toBe("string");
       expect(e.args.every((a) => typeof a === "string")).toBe(true);

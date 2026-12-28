@@ -30,13 +30,6 @@ export interface Vecteurs {
       cle: string;
       jeton: string;
     } & Resultat<string>)[];
-    ttl: ({
-      nom: string;
-      cle: string;
-      jeton: string;
-      ttl: string;
-      maintenant: string;
-    } & Resultat<string>)[];
     derivation: Cas<string, string>[];
     coercition: (Cas<string, string> & { effective: string | null })[];
   };

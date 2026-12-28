@@ -7,8 +7,8 @@ import { config } from "@elpis/config";
 import { FAMILY_NAMES, forgetManifest } from "@elpis/mcp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { applyEnvironment, isBindAllowed, loadConfig, defaultConfig, schemaErrors } from "../src/config";
-import { dossierTemporaire } from "./aides";
+import { applyEnvironment, isBindAllowed, loadConfig, schemaErrors } from "../src/config";
+import { defaultConfig, dossierTemporaire } from "./aides";
 
 afterEach(() => {
   vi.unstubAllEnvs();

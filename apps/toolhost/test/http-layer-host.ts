@@ -10,7 +10,6 @@ import type { FastifyInstance } from "fastify";
 import { creerAppToolhost } from "../src/app";
 import { createScreenshotFamily } from "../src/captures";
 import { AgentError } from "../src/files";
-import { NO_CALLBACK } from "../src/files/common";
 import type { FilesContext } from "../src/files/common";
 import { routesDownloadJobs } from "../src/files/download-jobs";
 import { writeRoutes } from "../src/files/write";
@@ -31,6 +30,7 @@ import type { SessionsTerminal } from "../src/terminal/sessions";
 import { creerFamilleTerminal } from "../src/terminal/routes";
 import { creerFamilleTrames } from "../src/trames";
 import { configTest, entetes, journalMuet } from "./aides";
+import { NO_CALLBACK } from "./no-callback";
 
 /** Status and `detail` of a reply (`"ok"` for a success, the first 60 characters of a reply that is not JSON). */
 type Outcome = readonly [number, unknown];

@@ -13,7 +13,6 @@ import {
   chmodSync,
   constants,
   existsSync,
-  lstatSync,
 } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { createServer } from "node:net";
@@ -104,15 +103,15 @@ describe("primitives par descripteurs", () => {
     }
   });
 
-  it("l'écriture ne traverse aucun lien ; dossiers créés au mode demandé", () => {
+  it("l'écriture ne traverse aucun lien ; dossiers manquants créés", () => {
     symlinkSync(path.dirname(racine), path.join(racine, "lien"));
     expect(() => writeUnder(racine, "lien/x.txt", Buffer.from("x"))).toThrow(SandboxPathError);
     expect(existsSync(path.join(path.dirname(racine), "x.txt"))).toBe(false);
-    writeUnder(racine, "a/b/c.txt", Buffer.from("c"), { modeDossier: 0o700 });
-    expect(lstatSync(path.join(racine, "a")).mode & 0o777).toBe(0o700);
+    writeUnder(racine, "a/b/c.txt", Buffer.from("c"));
+    expect(readFileSync(path.join(racine, "a", "b", "c.txt"), "utf-8")).toBe("c");
   });
 
-  it("open_path_at, reopen, open_leaf(allow_dir)", () => {
+  it("open_path_at, reopen, open_leaf", () => {
     mkdirSync(path.join(racine, "d"));
     writeFileSync(path.join(racine, "d", "f"), "contenu");
     symlinkSync("f", path.join(racine, "d", "l"));
@@ -128,11 +127,6 @@ describe("primitives par descripteurs", () => {
       expect(lire(reopen(ffd, constants.O_RDONLY))).toBe("contenu");
       closeSync(ffd);
       expect(() => openLeaf(openFolderUnder(racine), "d")).toThrow("is a directory");
-      const r = openFolderUnder(racine);
-      const dossier = openLeaf(r, "d", { dossierPermis: true });
-      expect(readdirSync(`/proc/self/fd/${dossier}`).sort()).toEqual(["f", "l"]);
-      closeSync(dossier);
-      closeSync(r);
     } finally {
       closeSync(dfd);
     }

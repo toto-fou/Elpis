@@ -33,11 +33,13 @@ describe.each(MOTEURS)("%s", (moteur) => {
     expect(await t.base.all("SELECT nom FROM k WHERE nom LIKE ?", ["u%"])).toEqual([{ nom: "un" }]);
   });
 
-  it("runMany est atomique", async () => {
-    expect((await t.base.runMany("INSERT INTO k(nom) VALUES (?)", [["a"], ["b"], ["c"]])).changes).toBe(3);
-    await expect(t.base.runMany("INSERT INTO k(nom) VALUES (?)", [["d"], ["a"]])).rejects.toBeInstanceOf(
-      ErreurIntegrite,
-    );
+  it("une transaction en échec n'écrit rien, avec l'erreur d'intégrité", async () => {
+    const inserer = (noms: readonly string[]): Promise<void> =>
+      t.base.transaction(async (x) => {
+        for (const nom of noms) await x.run("INSERT INTO k(nom) VALUES (?)", [nom]);
+      });
+    await inserer(["a", "b", "c"]);
+    await expect(inserer(["d", "a"])).rejects.toBeInstanceOf(ErreurIntegrite);
     expect(await t.base.get("SELECT COUNT(*) AS n FROM k WHERE nom = 'd'")).toEqual({ n: 0 });
   });
 
@@ -70,10 +72,6 @@ describe.each(MOTEURS)("%s", (moteur) => {
     const a = await t.base.insertId("INSERT INTO k(nom) VALUES ('r1') RETURNING id");
     const b = await t.base.insertId("WITH v(x) AS (SELECT 'r2') INSERT INTO k(nom) SELECT x FROM v");
     expect(b).toBe(a + 1);
-    expect(await t.base.runMany("INSERT INTO k(nom) VALUES (?)", [])).toEqual({
-      changes: 0,
-      lastInsertRowid: null,
-    });
   });
 
   it("transactions imbriquées en parallèle : sérialisées, chacune annulée seule, erreur d'origine gardée", async () => {

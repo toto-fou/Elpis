@@ -19,7 +19,6 @@ import { userIdFor, usernameFor, userNetworkProfileId, verify } from "../src/ide
 import { brancherComptes, brancherJournal } from "../src/ports";
 import { blockRemoteUrlReason } from "../src/ssrf";
 import { traceFailure } from "../src/trace";
-import { urlNonAmbigue } from "../src/url-whatwg";
 import { capturerJournal } from "./aides";
 
 let dir: string;
@@ -164,12 +163,6 @@ describe("ssrf guard stays closed", () => {
         Promise.reject(Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" })),
     });
     expect(reason).toBe("unresolvable_host");
-    expect(lines.map((l) => l[0])).toEqual(["DEBUG"]);
-  });
-
-  it("unparsable URL: refused as ambiguous with a debug trace", () => {
-    const lines = capturerJournal();
-    expect(urlNonAmbigue("http://[bad")).toBe(false);
     expect(lines.map((l) => l[0])).toEqual(["DEBUG"]);
   });
 });

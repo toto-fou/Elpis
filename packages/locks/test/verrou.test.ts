@@ -41,15 +41,19 @@ import {
 import { executer, systeme, systemeSync } from "../src/es";
 import type { Proc } from "../src/es";
 import {
-  creerVerrou,
+  creerVerrouP,
   decoderContenu,
   ligneVerrou,
-  lireVerrou,
+  lireVerrouP,
   PEREMPTION_DEFAUT_MS,
   Reprise,
   surchargerReglages,
 } from "../src/verrou";
 import type { EtatFichier } from "../src/verrou";
+
+const lireVerrou = (chemin: string): Promise<EtatFichier | null> => executer(lireVerrouP(chemin));
+const creerVerrou = (chemin: string, ligne: Uint8Array): Promise<boolean> =>
+  executer(creerVerrouP(chemin, ligne));
 
 interface Vecteurs {
   lignes: {

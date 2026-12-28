@@ -7,10 +7,10 @@ import { invalidateSandboxUsage } from "@elpis/sandbox";
 import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { NO_CALLBACK } from "../src/files/common";
 import { alerteRemplissage, refusRemplissage, reglagesRemplissage } from "../src/files/quota";
 import { ATTENTE_DISQUE_MS, auPlus } from "../src/mcp/disque";
 import { dossierTemporaire } from "./files/aides";
+import { NO_CALLBACK } from "./no-callback";
 
 const MIO = 1024 * 1024;
 const quota = (q: number | null | undefined) => ({ ...NO_CALLBACK, accountQuota: () => Promise.resolve(q) });

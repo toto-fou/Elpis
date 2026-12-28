@@ -85,7 +85,7 @@ describe("connexion d'entreprise : réglages, secrets, droits (SQLite)", () => {
           journal: journalMuet,
           revoquer: async (uid) => void revoques.push(uid),
         }),
-        creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => undefined }),
+        creerFamilleAdminConfig({ journal: journalMuet }),
         creerFamilleSecrets({ base: t.base, auth }),
       ],
       gardes,

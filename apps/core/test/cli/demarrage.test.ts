@@ -11,9 +11,11 @@ import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { wireModules } from "../../src/core-module";
+import type { CoreContext } from "../../src/core-module";
 import { CycleDeVie } from "../../src/cycle";
-import type { Evenements } from "../../src/events/branchement";
-import { creerFamillesExploitation } from "../../src/ops/http-routes";
+import { module as llmPorts } from "../../src/llm/branchement";
+import { module as backgroundOperations } from "../../src/ops/background";
 import { inscrirePurge, runMaintenanceOnce } from "../../src/ops/entretien";
 import type { NomPurge } from "../../src/ops/entretien";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";
@@ -43,11 +45,7 @@ describe("démarrage des process", () => {
     invalidateConfigCache();
     const t = ouvrirBaseDeTest("sqlite");
     const base = t.base;
-    const evenements = {
-      systemEvents: { broadcast: () => Promise.resolve() },
-      versMain: undefined,
-      diffuserPartout: () => Promise.resolve(),
-    } as unknown as Evenements;
+    const events = { systemEvents: { broadcast: () => Promise.resolve() }, versMain: undefined };
     try {
       for (const mode of ["admin", "main"] as const) {
         const vus: string[] = [];
@@ -59,8 +57,9 @@ describe("démarrage des process", () => {
         const port = (serveur.address() as AddressInfo).port;
         const urlAvant = overrideConfig({ LLAMA_URL: `http://127.0.0.1:${port}/v1/chat/completions` });
         const cycle = new CycleDeVie(journalMuet);
-        creerFamillesExploitation({ base, cycle, journal: journalMuet, evenements });
-        await cycle.demarrer(mode);
+        const ctx = { base, cycle, journal: journalMuet, events } as unknown as CoreContext;
+        wireModules(mode === "main" ? [llmPorts, backgroundOperations] : [llmPorts], ctx, "jobs");
+        await cycle.demarrer();
         // main sonde aussi le profil llama.cpp en arrière-plan : santé, modèles, version (/props), métriques, tokenisation.
         const attendus =
           mode === "main"
@@ -108,17 +107,8 @@ describe("démarrage des process", () => {
         `INSERT INTO editor_webhook_deliveries(delivery_id, routine_id, received_at) VALUES ('d', 1, ${vieux});` +
         `INSERT INTO session_messages(user_id, app, session_id, role, content, ts) VALUES (1, 'chat', 's', 'user', 'vieux', ${vieux});`,
     );
-    const evenements = {
-      systemEvents: { broadcast: () => Promise.resolve() },
-      versMain: undefined,
-      diffuserPartout: () => Promise.resolve(),
-    } as unknown as Evenements;
-    creerFamillesExploitation({
-      base: t.base,
-      cycle: new CycleDeVie(journalMuet),
-      journal: journalMuet,
-      evenements,
-    });
+    const ctx = { base: t.base, cycle: new CycleDeVie(journalMuet), journal: journalMuet };
+    wireModules([backgroundOperations], ctx as unknown as CoreContext, "jobs");
     try {
       const out = await runMaintenanceOnce(t.base, { journal: journalMuet });
       expect(

@@ -1391,11 +1391,7 @@
      "username": "alice"
     }
    ],
-   "evenements": [
-    [
-     "fermer_client"
-    ]
-   ],
+   "evenements": [],
    "config": "{\n  \"app_info\": {\n    \"name\": \"Elpis\",\n    \"version\": \"1.0.0\"\n  },\n  \"metrics\": {\n    \"scrape_token\": \"jeton-actuel\"\n  },\n  \"security\": {\n    \"https\": {\n      \"enabled\": false,\n      \"main_port\": 443,\n      \"admin_port\": \"8443\"\n    },\n    \"session\": {\n      \"https_only\": false,\n      \"max_age_sec\": 3600,\n      \"cookie_name\": \"ck\",\n      \"global_min_ts\": 1800000000,\n      \"same_site\": \"lax\"\n    },\n    \"password_policy\": {\n      \"min_length\": 8\n    },\n    \"listen\": \"local\"\n  },\n  \"database\": {\n    \"backend\": \"sqlite\"\n  },\n  \"image\": {\n    \"api_key_enc\": \"enc-1\",\n    \"url\": \"http://img\"\n  },\n  \"llm\": {\n    \"compression\": {\n      \"enabled\": false,\n      \"keep_recent_turns\": 50,\n      \"keep_bridge_turns\": 1,\n      \"external_model\": \"petit\",\n      \"endpoint_url\": \"http://h:8081/v1/chat/completions\",\n      \"endpoint_model\": \"m\",\n      \"endpoint_timeout_sec\": 30,\n      \"max_per_chat\": 7\n    },\n    \"compaction\": {\n      \"buffer_tokens\": 0,\n      \"partial_target_ratio\": 0.5,\n      \"threshold_pct\": 30,\n      \"threshold_tokens\": 2048\n    },\n    \"scheduling_mode\": \"fair\"\n  },\n  \"executors\": {\n    \"memory_mb\": 512\n  },\n  \"backup\": {}\n}\n",
    "bak": null
   },
@@ -1455,11 +1451,7 @@
      "username": "alice"
     }
    ],
-   "evenements": [
-    [
-     "fermer_client"
-    ]
-   ],
+   "evenements": [],
    "config": "{\n  \"app_info\": {\n    \"name\": \"Elpis\",\n    \"version\": \"1.0.0\"\n  },\n  \"metrics\": {\n    \"scrape_token\": \"jeton-actuel\"\n  },\n  \"security\": {\n    \"https\": {\n      \"enabled\": false,\n      \"main_port\": 443,\n      \"admin_port\": \"8443\"\n    },\n    \"session\": {\n      \"https_only\": false,\n      \"max_age_sec\": 3600,\n      \"cookie_name\": \"ck\",\n      \"global_min_ts\": 1800000000,\n      \"same_site\": \"lax\"\n    },\n    \"password_policy\": {\n      \"min_length\": 8\n    },\n    \"listen\": \"local\"\n  },\n  \"database\": {\n    \"backend\": \"sqlite\"\n  },\n  \"image\": {\n    \"api_key_enc\": \"enc-1\",\n    \"url\": \"http://img\"\n  },\n  \"llm\": {\n    \"compression\": {\n      \"enabled\": false,\n      \"keep_recent_turns\": 50,\n      \"keep_bridge_turns\": 1,\n      \"external_model\": \"\",\n      \"endpoint_url\": \"http://h/V1/Chat/Completions\",\n      \"endpoint_model\": \"\",\n      \"endpoint_timeout_sec\": 30,\n      \"max_per_chat\": 7\n    },\n    \"compaction\": {\n      \"buffer_tokens\": 0,\n      \"partial_target_ratio\": 0.5,\n      \"threshold_pct\": 0,\n      \"threshold_tokens\": 4000000\n    },\n    \"scheduling_mode\": \"fair\"\n  },\n  \"executors\": {\n    \"memory_mb\": 512\n  },\n  \"backup\": {}\n}\n",
    "bak": null
   },
@@ -1492,11 +1484,7 @@
      "username": "alice"
     }
    ],
-   "evenements": [
-    [
-     "fermer_client"
-    ]
-   ],
+   "evenements": [],
    "config": "{\n  \"app_info\": {\n    \"name\": \"Elpis\",\n    \"version\": \"1.0.0\"\n  },\n  \"metrics\": {\n    \"scrape_token\": \"jeton-actuel\"\n  },\n  \"security\": {\n    \"https\": {\n      \"enabled\": false,\n      \"main_port\": 443,\n      \"admin_port\": \"8443\"\n    },\n    \"session\": {\n      \"https_only\": false,\n      \"max_age_sec\": 3600,\n      \"cookie_name\": \"ck\",\n      \"global_min_ts\": 1800000000,\n      \"same_site\": \"lax\"\n    },\n    \"password_policy\": {\n      \"min_length\": 8\n    },\n    \"listen\": \"local\"\n  },\n  \"database\": {\n    \"backend\": \"sqlite\"\n  },\n  \"image\": {\n    \"api_key_enc\": \"enc-1\",\n    \"url\": \"http://img\"\n  },\n  \"llm\": {\n    \"compression\": {\n      \"enabled\": false,\n      \"keep_recent_turns\": 50,\n      \"keep_bridge_turns\": 1,\n      \"external_model\": \"\",\n      \"endpoint_url\": \"\",\n      \"endpoint_model\": \"\",\n      \"endpoint_timeout_sec\": 30,\n      \"max_per_chat\": 7\n    },\n    \"compaction\": {\n      \"buffer_tokens\": 0,\n      \"partial_target_ratio\": 0.9,\n      \"threshold_pct\": 0,\n      \"threshold_tokens\": 4000000\n    },\n    \"scheduling_mode\": \"fair\"\n  },\n  \"executors\": {\n    \"memory_mb\": 512\n  },\n  \"backup\": {}\n}\n",
    "bak": null
   },
@@ -2430,11 +2418,7 @@
      "username": "alice"
     }
    ],
-   "evenements": [
-    [
-     "fermer_client"
-    ]
-   ],
+   "evenements": [],
    "config": null,
    "bak": null
   },

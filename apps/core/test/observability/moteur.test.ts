@@ -181,7 +181,7 @@ describe("échantillonneur et cycle de vie", () => {
       journal: journalMuet,
     });
     expect(moteur.moniteur?.actif).toBe(false);
-    await cycle.demarrer("admin");
+    await cycle.demarrer();
     expect([moteur.moniteur?.actif, moteur.echantillonneur.actif]).toEqual([true, true]);
     const collectees = await sampleOnce(t.base, echantillonsDuProcess(null), 1);
     expect(collectees["proc_sse_clients"]).toBe(3);
@@ -204,7 +204,7 @@ describe("échantillonneur et cycle de vie", () => {
     expect(moteur.moniteur).toBeNull();
     expect(moteur.contexte.historique()).toEqual([]);
     cycle.annoncerArret();
-    await cycle.demarrer("main");
+    await cycle.demarrer();
     expect(moteur.echantillonneur.actif).toBe(false);
   });
 });

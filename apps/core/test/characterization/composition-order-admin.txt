@@ -1,40 +1,19 @@
 brancherGardeUrl
-brancherCoffreMcpDuCore
-installerComptesMemoire
-installerIndexSessions
-installerComptesSkills
-installerPrimitivesBureau
-installerAncres
-installerComptesBureau
-abort listener: abort
-startup: browser sessions of subagents of the previous process modes=main background
-brancherPurgeRevocations
+brancherCoffreMcp
 startup: SSO provider discovery background
-stop: desktop agent connections
-abort listener: abort
 stop: shared log
 abort listener: abort
-startup: internal channel main → admin modes=admin background
-brancherMoteurMetriques
-startup: system monitor modes=admin
+startup: internal channel main → admin background
+startup: system monitor
 startup: process sampler
 abort listener: abort
 stop: metrics engine
-installerPublicationNotifications
 setLogHistory
-brancherLlm
-brancherDiffusionLlm
-brancherBoucle
-brancherContexte
-brancherExecutions
-brancherTour
-brancherObservabilite
-wireMcpTools
-wireToolInvalidation
-installerClientVoix
-abort listener: abort
-stop: accounts' /work access
+installerConnecteurs
+installerDiffusion
 startup: llama capabilities detection background
-startup: inference engine probe modes=main background
-startup: daily maintenance modes=main background
-startup: remote backup modes=main background
+installerPorteeExecution
+installRoutineScope
+installerManifesteMcp
+stop: accounts' /work access
+installerClientVoix

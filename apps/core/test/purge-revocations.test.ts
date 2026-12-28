@@ -77,7 +77,7 @@ describe.each(MOTEURS)("purge des révocations (%s)", (moteur) => {
     await expect(purgerUnePasse(auth(base as never), journalMuet)).resolves.toBe(0);
   });
 
-  it("main : purge au démarrage puis à chaque période, arrêt propre au signal d'arrêt ; admin : rien", async () => {
+  it("purge au démarrage puis à chaque période, arrêt propre au signal d'arrêt", async () => {
     await revoquerSid(t.base, "perimee", null, 1, 1);
     const cycle = new CycleDeVie(journalMuet);
     let finir: () => void = () => undefined;
@@ -85,18 +85,12 @@ describe.each(MOTEURS)("purge des révocations (%s)", (moteur) => {
     const dormir = vi.fn(async () => {
       if (dormir.mock.calls.length >= 2) finir();
     });
-    brancherPurgeRevocations("main", cycle, auth(), journalMuet, { dormir, intervalleMs: 10 });
-    await cycle.demarrer("main");
+    brancherPurgeRevocations(cycle, auth(), journalMuet, { dormir, intervalleMs: 10 });
+    await cycle.demarrer();
     await deuxPassages;
     cycle.annoncerArret();
     await cycle.executerArrets();
     expect(await estRevoquee(t.base, "perimee")).toBe(false);
     expect(dormir).toHaveBeenCalledTimes(2);
-
-    const cycleAdmin = new CycleDeVie(journalMuet);
-    const dormirAdmin = vi.fn(async () => undefined);
-    brancherPurgeRevocations("admin", cycleAdmin, auth(), journalMuet, { dormir: dormirAdmin });
-    await cycleAdmin.demarrer("admin");
-    expect(dormirAdmin).not.toHaveBeenCalled();
   });
 });

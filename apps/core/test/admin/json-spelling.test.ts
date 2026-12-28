@@ -57,7 +57,7 @@ describe("config.json written by the console", () => {
     j = journalDeTest("admin");
     app = await appTest({
       mode: "admin",
-      familles: [creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => {} })],
+      familles: [creerFamilleAdminConfig({ journal: journalMuet })],
       gardes: {
         admin: (req) => {
           req.utilisateur = { id: 1, username: "root" };

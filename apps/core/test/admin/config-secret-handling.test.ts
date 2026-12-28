@@ -88,7 +88,7 @@ describe("secrets of config.json through the configuration routes", () => {
     restore = overrideConfig({ CONFIG_JSON_PATH: file });
     app = await appTest({
       mode: "admin",
-      familles: [creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => {} })],
+      familles: [creerFamilleAdminConfig({ journal: journalMuet })],
       gardes: {
         admin: (req) => {
           req.utilisateur = { id: 1, username: "root" };

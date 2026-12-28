@@ -142,7 +142,7 @@ describe("pré-chauffage des outils MCP", () => {
     const app = await appTest(await composeCore("main", t.base, journalMuet, dep(), { cycle }));
     try {
       expect(await categoriesVues(app, BOB)).toEqual([]);
-      await cycle.demarrer("main");
+      await cycle.demarrer();
       let vues: string[] = [];
       for (let n = 0; n < 100 && vues.length < 2; n++) {
         await attendre(50);
@@ -170,7 +170,7 @@ describe("pré-chauffage des outils MCP", () => {
       vi.stubEnv("MCP_PREWARM", prewarm);
       const cycle = new CycleDeVie(journalMuet);
       await composeCore(mode, t.base, journalMuet, dep(), { cycle });
-      await cycle.demarrer(mode);
+      await cycle.demarrer();
       await attendre(200);
       expect([poolMcp.taille, hote.initialisations], mode).toEqual([0, 0]);
       cycle.annoncerArret();

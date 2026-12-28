@@ -14,7 +14,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { invalidateSkillsScanCache, slugFromSkillMd } from "../../src/skills/bibliotheque";
-import { creerFamilleSkills, installerPortsSkills } from "../../src/skills/routes";
+import { installerPortsSkills } from "../../src/skills/ports";
+import { creerFamilleSkills } from "../../src/skills/routes";
 import { appTest } from "../aides";
 import { ecrireArbre, poserEnv } from "./arbre";
 

@@ -163,7 +163,7 @@ beforeAll(async () => {
   app = await appTest({
     mode: "admin",
     familles: [
-      creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => {} }),
+      creerFamilleAdminConfig({ journal: journalMuet }),
       creerFamilleAdminAudit({ journal: journalMuet }),
       createAdminSecurityFamily({
         base: db.base,

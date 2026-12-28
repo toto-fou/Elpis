@@ -16,7 +16,7 @@ import { CycleDeVie } from "../../src/cycle";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerPublicationNotifications } from "../../src/notifications/envoi";
 import { installLeader, processLeader } from "../../src/routines/leader";
-import { installScheduler, processScheduler } from "../../src/routines/scheduler";
+import { installScheduler, processScheduler } from "../../src/routines/ports";
 import { appTest, journalMuet } from "../aides";
 
 /** Routes of B1-24 under session (`routes-inventory.json`: main only); the webhook delivery is public. */
@@ -89,7 +89,7 @@ describe("routines dans la composition", () => {
     installerCrochetJournal((_niveau, message) => void lines.push(message));
     const p = processScheduler();
     expect([p !== null, processLeader() !== null]).toEqual([true, true]);
-    await cycle.demarrer("main");
+    await cycle.demarrer();
     expect(lines.some((l) => l.includes("[ROUTINES] scheduler started"))).toBe(true);
     const start = performance.now();
     await cycle.executerArrets(2000, 2000);

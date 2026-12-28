@@ -114,12 +114,7 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
           },
           sonderPort: async (port) => ouverts.has(port),
         }),
-        creerFamilleAdminConfig({
-          journal: journalMuet,
-          fermerClientCompression: async () => {
-            evenements.push(["fermer_client"]);
-          },
-        }),
+        creerFamilleAdminConfig({ journal: journalMuet }),
       ],
       gardes: {
         admin: (req) => role(req, [1], "Admin required"),

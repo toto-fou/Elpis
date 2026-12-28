@@ -25,6 +25,7 @@ import {
   urlMainInterneBrute,
   urlMainRedemarrage,
 } from "../../src/ops/redemarrage";
+import { internalRestartFamily } from "../../src/ops/restart-routes";
 import { verrousChat } from "../../src/turn/etat";
 import { appTest, journalMuet, lignesJournal } from "../aides";
 import { journalDeTest } from "../audit-log/aides-journal";
@@ -105,12 +106,12 @@ describe("routes de redémarrage (vecteurs)", () => {
       familles: [
         creerFamilleAdminCycle({
           base: t.base,
-          cycle,
           journal: journalMuet,
           systemEvents,
           jetonMain: () => jetonInterne(SECRET),
           env,
         }),
+        internalRestartFamily({ cycle, journal: journalMuet }),
       ],
       gardes: gardesDeTest(t.base),
     });
@@ -237,7 +238,6 @@ describe("cache/invalidate : panne de l'invalidation", () => {
       familles: [
         creerFamilleAdminCycle({
           base: t.base,
-          cycle: new CycleDeVie(journalMuet),
           journal: journalMuet,
           systemEvents: new SystemEvents({ ecrireJournal: (l) => notes.push({ type: "log", ...l }) }),
           invaliderCaches: () => {
@@ -355,12 +355,7 @@ describe("rechargement par le cycle de vie", () => {
     const cycle = new CycleDeVie(journalMuet);
     const t = ouvrirBaseDeTest("sqlite");
     await initDb(t.base);
-    const famille = creerFamilleAdminCycle({
-      base: t.base,
-      cycle,
-      journal: journalMuet,
-      systemEvents: new SystemEvents(),
-    });
+    const famille = internalRestartFamily({ cycle, journal: journalMuet });
     const main = await appTest({ mode: "main", familles: [famille], gardes: gardesDeTest(t.base) });
     const admin = await appTest({ mode: "admin", familles: [famille], gardes: gardesDeTest(t.base) });
     try {
@@ -401,11 +396,9 @@ describe("rechargement par le cycle de vie", () => {
     const app = await appTest({
       mode: "admin",
       familles: [
-        creerFamilleAdminCycle({
-          base: t.base,
+        internalRestartFamily({
           cycle: new CycleDeVie(journalMuet),
           journal: journalMuet,
-          systemEvents: new SystemEvents(),
           generations: () => Promise.resolve(7),
         }),
       ],

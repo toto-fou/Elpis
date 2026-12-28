@@ -115,11 +115,10 @@ describe("inventaire des routes de B1-34", () => {
         for (const r of attendues) {
           const cle = `${r.methodes[0]} ${cheminFastify(r.chemin)}`;
           const m = montees.get(cle);
+          // The restart channel serves both processes; every other route here belongs to a console family.
+          const family = cle.includes("/internal/") ? "internal-restart" : "admin-";
           if (r.process.includes(mode))
-            expect([m?.acces, m?.famille.startsWith("admin-")], `${mode} ${cle}`).toEqual([
-              MODULES[cle],
-              true,
-            ]);
+            expect([m?.acces, m?.famille.startsWith(family)], `${mode} ${cle}`).toEqual([MODULES[cle], true]);
           else expect(m, `${mode} ${cle}`).toBeUndefined();
         }
         for (const [cle, [process, acces]] of Object.entries(AJOUTEES)) {

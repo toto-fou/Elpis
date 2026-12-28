@@ -160,7 +160,7 @@ describe("what the interface sends reaches the handlers", () => {
     app = await appTest({
       mode: "admin",
       familles: [
-        creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => {} }),
+        creerFamilleAdminConfig({ journal: journalMuet }),
         creerFamilleAdminLlm({ base: db.base }),
         creerFamilleSauvegarde({ base: db.base, journal: journalMuet, env: {} }),
       ],

@@ -49,9 +49,7 @@ describe("config.json : l'éditeur générique et la section `auth`", () => {
     });
     app = await appTest({
       mode: "admin",
-      familles: [
-        creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => undefined }),
-      ],
+      familles: [creerFamilleAdminConfig({ journal: journalMuet })],
       gardes: {
         admin: async (req) => void (req.utilisateur = { id: 1, username: "chef" }),
         staff: async (req) => void (req.utilisateur = { id: 1, username: "chef" }),

@@ -35,15 +35,11 @@ function recording<T extends Record<string, unknown>>(mod: T, names: readonly st
   return wrapped as T;
 }
 
-vi.mock("@elpis/mcp", async (orig) => recording(await orig<Record<string, unknown>>(), ["brancherGardeUrl"]));
-vi.mock("../../src/secrets/mcp", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["brancherCoffreMcpDuCore"]),
+vi.mock("@elpis/mcp", async (orig) =>
+  recording(await orig<Record<string, unknown>>(), ["brancherGardeUrl", "brancherCoffreMcp"]),
 );
 vi.mock("../../src/memory", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["installerComptesMemoire", "installerIndexSessions"]),
-);
-vi.mock("../../src/skills/ports", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["installerComptesSkills"]),
 );
 vi.mock("../../src/bureau", async (orig) =>
   recording(await orig<Record<string, unknown>>(), [
@@ -55,17 +51,8 @@ vi.mock("../../src/bureau", async (orig) =>
 vi.mock("../../src/routines/leader", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["installLeader"]),
 );
-vi.mock("../../src/routines/scheduler", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["installScheduler"]),
-);
-vi.mock("../../src/ops/purge-revocations", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["brancherPurgeRevocations"]),
-);
-vi.mock("../../src/identity/oidc/rechauffement", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["maintenirDecouvertesChaudes"]),
-);
-vi.mock("../../src/observability/demarrage", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["brancherMoteurMetriques"]),
+vi.mock("../../src/routines/ports", async (orig) =>
+  recording(await orig<Record<string, unknown>>(), ["installScheduler", "installRoutineScope"]),
 );
 vi.mock("../../src/notifications/envoi", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["installerPublicationNotifications"]),
@@ -76,8 +63,8 @@ vi.mock("../../src/jobs/branchements", async (orig) =>
 vi.mock("../../src/observability/access-log", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["setLogHistory"]),
 );
-vi.mock("../../src/llm/branchement", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["brancherLlm", "brancherDiffusionLlm"]),
+vi.mock("../../src/llm/ports", async (orig) =>
+  recording(await orig<Record<string, unknown>>(), ["installerConnecteurs", "installerDiffusion"]),
 );
 vi.mock("../../src/loop/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherBoucle"]),
@@ -91,11 +78,14 @@ vi.mock("../../src/executions/branchements", async (orig) =>
 vi.mock("../../src/turn/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherTour"]),
 );
-vi.mock("../../src/observability/branchements", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["brancherObservabilite"]),
+vi.mock("../../src/loop/ports", async (orig) =>
+  recording(await orig<Record<string, unknown>>(), ["installerPorteeExecution"]),
+);
+vi.mock("../../src/tools/ports", async (orig) =>
+  recording(await orig<Record<string, unknown>>(), ["installerManifesteMcp"]),
 );
 vi.mock("../../src/tools/mcp/clients", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["wireMcpTools", "wireToolInvalidation"]),
+  recording(await orig<Record<string, unknown>>(), ["wireToolInvalidation"]),
 );
 vi.mock("../../src/voice/ports", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["installerClientVoix"]),
@@ -119,14 +109,9 @@ class CycleEnregistreur extends CycleDeVie {
     };
   }
 
-  override auDemarrage(
-    nom: string,
-    executer: () => unknown,
-    options: { modes?: readonly string[]; arrierePlan?: boolean } = {},
-  ): void {
-    const modes = options.modes ? ` modes=${options.modes.join(",")}` : "";
-    calls.order.push(`startup: ${nom}${modes}${options.arrierePlan ? " background" : ""}`);
-    super.auDemarrage(nom, executer as () => Promise<void>, options as never);
+  override auDemarrage(nom: string, executer: () => unknown, options: { arrierePlan?: boolean } = {}): void {
+    calls.order.push(`startup: ${nom}${options.arrierePlan ? " background" : ""}`);
+    super.auDemarrage(nom, executer as () => Promise<void>, options);
   }
   override alArret(nom: string, executer: () => unknown): void {
     calls.order.push(`stop: ${nom}`);
@@ -223,8 +208,8 @@ describe("composer(): startup failure", () => {
   });
 
   it("a failing port installer stops composer() before the lifecycle is wired", async () => {
-    calls.failOn = "installerComptesMemoire";
-    await expect(composerAvecCycle("admin")).rejects.toThrow("injected failure in installerComptesMemoire");
+    calls.failOn = "brancherGardeUrl";
+    await expect(composerAvecCycle("admin")).rejects.toThrow("injected failure in brancherGardeUrl");
     expect(calls.order.filter((c) => c.startsWith("startup:") || c.startsWith("stop:"))).toEqual([]);
   });
 });

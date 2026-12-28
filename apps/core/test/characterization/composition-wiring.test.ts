@@ -14,13 +14,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Composition } from "../../src/composition";
 import { composeCore } from "../../src/composition";
 import type { CoreContext, CoreModule } from "../../src/core-module";
+import { JOBS } from "../../src/core-module";
 import { BRIDGE } from "../../src/relay/routes";
-import { metricsEngine } from "../../src/observability/routes";
+import { METRICS_ENGINE } from "../../src/observability/demarrage";
 import { oidcConfigurations } from "../../src/identity/oidc/configuration";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
-import { CORE_MODULES } from "../../src/modules";
+import { MODULES as CONSOLE_MODULES } from "../../src/modules-admin";
+import { MODULES as CHAT_MODULES } from "../../src/modules-main";
 import { journalMuet } from "../aides";
 
 const installed = vi.hoisted(() => [] as string[]);
@@ -104,36 +106,35 @@ function spy(): { module: CoreModule; ctx: () => CoreContext } {
 }
 
 describe("composition wiring", () => {
-  it.each(["main", "admin"] as const)(
-    "mode %s: extensions in order, the bridge extension after the guards",
-    async (mode) => {
-      const probe = spy();
-      const composition = await compose(mode, [...CORE_MODULES, probe.module]);
-      // The main process also answers the web previews.
-      expect(composition.extensions).toHaveLength(mode === "main" ? 5 : 4);
-      for (const extension of composition.extensions.slice(0, 3)) await extension({} as never);
-      expect(installed).toEqual(["installerMaintenance", "installerAuth", "installerRefusGeneriques"]);
-      const bridge = probe.ctx().require(BRIDGE);
-      expect(composition.extensions[3]).toBe(bridge.extension);
-      expect(composition.familles).toContain(bridge.famille);
-    },
-  );
-
-  it("the SSO configurations and the metrics engine are one instance for all their readers", async () => {
+  it("the guards first in both processes, then the MCP bridge and the web previews in the chat alone", async () => {
     const probe = spy();
-    await compose("main", [...CORE_MODULES, probe.module]);
+    const chat = await compose("main", [...CHAT_MODULES, probe.module]);
+    const adminConsole = await compose("admin", CONSOLE_MODULES);
+    expect([chat.extensions.length, adminConsole.extensions.length]).toEqual([5, 3]);
+    for (const { extensions } of [chat, adminConsole]) {
+      installed.length = 0;
+      for (const extension of extensions.slice(0, 3)) await extension({} as never);
+      expect(installed).toEqual(["installerMaintenance", "installerAuth", "installerRefusGeneriques"]);
+    }
+    const bridge = probe.ctx().require(BRIDGE);
+    expect(chat.extensions[3]).toBe(bridge.extension);
+    expect(chat.familles).toContain(bridge.famille);
+  });
+
+  it("the SSO configurations are one instance for all their readers", async () => {
+    const probe = spy();
+    await compose("main", [...CHAT_MODULES, probe.module]);
     const ctx = probe.ctx();
     expect(oidcConfigurations(ctx)).toBe(oidcConfigurations(ctx));
-    expect(metricsEngine(ctx)).toBe(metricsEngine(ctx));
   });
 
   it("two compositions in one process get their own instances", async () => {
     const first = spy();
     const second = spy();
-    await compose("main", [...CORE_MODULES, first.module]);
-    await compose("main", [...CORE_MODULES, second.module]);
+    await compose("main", [...CHAT_MODULES, first.module]);
+    await compose("main", [...CHAT_MODULES, second.module]);
     expect(oidcConfigurations(first.ctx())).not.toBe(oidcConfigurations(second.ctx()));
-    expect(metricsEngine(first.ctx())).not.toBe(metricsEngine(second.ctx()));
+    expect(first.ctx().require(METRICS_ENGINE)).not.toBe(second.ctx().require(METRICS_ENGINE));
   });
 
   it("a late field read before its stage fails the boot, naming the module and the stage", async () => {
@@ -141,25 +142,20 @@ describe("composition wiring", () => {
     await expect(compose("main", [early])).rejects.toThrow(
       "early at auth: context field 'events' is read before the 'bus' stage",
     );
-    const tooSoon: CoreModule = { name: "too-soon", wire: { relay: (ctx) => void ctx.jobs } };
-    await expect(compose("main", [tooSoon])).rejects.toThrow("too-soon at relay: context field 'jobs'");
+    const tooSoon: CoreModule = { name: "too-soon", wire: { relay: (ctx) => void ctx.require(JOBS) } };
+    await expect(compose("main", [tooSoon])).rejects.toThrow("too-soon at relay: context object 'jobs'");
   });
 
   it("a published object is required only after it is provided, once", async () => {
     const probe = spy();
-    await compose("main", [...CORE_MODULES, probe.module]);
+    await compose("main", [...CHAT_MODULES, probe.module]);
     expect(() => probe.ctx().provide(BRIDGE, probe.ctx().require(BRIDGE))).toThrow("provided twice");
     const missing: CoreModule = { name: "missing", wire: { auth: (ctx) => void ctx.require(BRIDGE) } };
     await expect(compose("main", [missing])).rejects.toThrow("missing at auth");
   });
 
-  it("refuses a module list with a duplicate name or an empty modes list", async () => {
+  it("refuses a module list with a duplicate name", async () => {
     const a: CoreModule = { name: "same" };
     await expect(compose("main", [a, a])).rejects.toThrow("'same' is listed twice");
-    await expect(compose("main", [{ name: "nobody", modes: [] }])).rejects.toThrow("empty modes list");
-  });
-
-  it("the real module list is valid", () => {
-    expect(new Set(CORE_MODULES.map((m) => m.name)).size).toBe(CORE_MODULES.length);
   });
 });

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/core-module.test.ts — module runner: mode filter, wiring order per stage, extensions and route families collected in module order. */
+/** apps/core/test/core-module.test.ts — module runner: wiring order per stage, extensions and route families collected in module order. */
 import { describe, expect, it } from "vitest";
 
 import {
-  jobsOf,
   memoKey,
   moduleBusHooks,
   moduleExtensions,
@@ -17,24 +16,19 @@ import type { Famille } from "../src/routes";
 
 const family = (nom: string): Famille => ({ nom, routes: [] });
 
-function contextOf(mode: "main" | "admin", jobs: unknown = null): CoreContext {
-  return { mode, jobs } as unknown as CoreContext;
-}
+const context = {} as unknown as CoreContext;
 
 describe("core module runner", () => {
-  it("runs the wiring of a stage in module order and skips the other modes", () => {
+  it("runs the wiring of a stage in module order", () => {
     const seen: string[] = [];
     const modules: CoreModule[] = [
       { name: "a", wire: { bus: () => void seen.push("a") } },
-      { name: "main-only", modes: ["main"], wire: { bus: () => void seen.push("main-only") } },
       { name: "b", wire: { bus: () => void seen.push("b"), jobs: () => void seen.push("b-jobs") } },
     ];
-    wireModules(modules, contextOf("admin"), "bus");
+    wireModules(modules, context, "bus");
     expect(seen).toEqual(["a", "b"]);
-    wireModules(modules, contextOf("main"), "bus");
-    expect(seen).toEqual(["a", "b", "a", "main-only", "b"]);
-    wireModules(modules, contextOf("main"), "jobs");
-    expect(seen.at(-1)).toBe("b-jobs");
+    wireModules(modules, context, "jobs");
+    expect(seen).toEqual(["a", "b", "b-jobs"]);
   });
 
   it("a failing wiring step names its module and stage, keeps the cause and stops the later modules", () => {
@@ -52,7 +46,7 @@ describe("core module runner", () => {
     ];
     let failure: unknown;
     try {
-      wireModules(modules, contextOf("main"), "auth");
+      wireModules(modules, context, "auth");
     } catch (e) {
       failure = e;
     }
@@ -66,16 +60,9 @@ describe("core module runner", () => {
     const modules: CoreModule[] = [
       { name: "one", routes: () => family("one") },
       { name: "none" },
-      { name: "admin-only", modes: ["admin"], routes: () => family("admin") },
       { name: "two", routes: () => [family("two-a"), family("two-b")] },
     ];
-    expect(moduleRoutes(modules, contextOf("main")).map((f) => f.nom)).toEqual(["one", "two-a", "two-b"]);
-    expect(moduleRoutes(modules, contextOf("admin")).map((f) => f.nom)).toEqual([
-      "one",
-      "admin",
-      "two-a",
-      "two-b",
-    ]);
+    expect(moduleRoutes(modules, context).map((f) => f.nom)).toEqual(["one", "two-a", "two-b"]);
   });
 
   it("collects extensions in module order", () => {
@@ -85,23 +72,16 @@ describe("core module runner", () => {
       { name: "x", extensions: () => [first] },
       { name: "y", extensions: () => [second] },
     ];
-    expect(moduleExtensions(modules, contextOf("main"))).toEqual([first, second]);
-  });
-
-  it("jobsOf refuses a context without a jobs service", () => {
-    expect(() => jobsOf(contextOf("admin"))).toThrow("jobs service missing in mode admin");
-    const service = {};
-    expect(jobsOf(contextOf("main", service))).toBe(service);
+    expect(moduleExtensions(modules, context)).toEqual([first, second]);
   });
 
   it("memo keys are distinct even for the same name", () => {
     expect(memoKey("same").id).not.toBe(memoKey("same").id);
   });
 
-  it("validates unique names and non-empty modes", () => {
+  it("validates unique names", () => {
     expect(() => validateModules([{ name: "a" }, { name: "a" }])).toThrow("'a' is listed twice");
-    expect(() => validateModules([{ name: "a", modes: [] }])).toThrow("empty modes list");
-    expect(() => validateModules([{ name: "a" }, { name: "b", modes: ["main"] }])).not.toThrow();
+    expect(() => validateModules([{ name: "a" }, { name: "b" }])).not.toThrow();
   });
 
   it("merges bus hooks and refuses the same hook from two modules", () => {
@@ -112,7 +92,7 @@ describe("core module runner", () => {
         { name: "a", busHooks: () => ({ canSeeModels }) },
         { name: "b", busHooks: () => ({ onStreamOpen }) },
       ],
-      contextOf("main"),
+      context,
     );
     expect(merged).toEqual({ canSeeModels, onStreamOpen });
     expect(() =>
@@ -121,7 +101,7 @@ describe("core module runner", () => {
           { name: "a", busHooks: () => ({ canSeeModels }) },
           { name: "b", busHooks: () => ({ canSeeModels }) },
         ],
-        contextOf("main"),
+        context,
       ),
     ).toThrow("bus hook 'canSeeModels' given twice");
   });
@@ -133,7 +113,7 @@ describe("core module runner", () => {
       { name: "none" },
       { name: "b", stopAccount: () => 3 },
     ];
-    expect(stopAccountEverywhere(modules, contextOf("main"), 7)).toBe(5);
+    expect(stopAccountEverywhere(modules, context, 7)).toBe(5);
     expect(seen).toEqual([7]);
   });
 });

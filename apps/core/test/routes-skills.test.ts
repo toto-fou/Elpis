@@ -18,7 +18,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { composeCore } from "../src/composition";
-import { installerPortsSkills } from "../src/skills/routes";
+import { installerPortsSkills } from "../src/skills/ports";
 import { creerFamilleSkills } from "../src/skills/routes";
 import type { DependancesSkills } from "../src/skills/routes";
 import { withWriteLock, invalidateSkillsScanCache, writeLock } from "../src/skills/bibliotheque";

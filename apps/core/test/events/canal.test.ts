@@ -60,7 +60,7 @@ async function lancer(
 ): Promise<Process> {
   const { app } = await appAuthentifiee(mode, evt.famille, env.dep, journal);
   await app.listen({ port: 0, host: "127.0.0.1" });
-  await cycle.demarrer(mode);
+  await cycle.demarrer();
   let arrete = false;
   const p: Process = {
     cycle,

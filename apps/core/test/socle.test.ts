@@ -175,19 +175,18 @@ describe("en-têtes de sécurité", () => {
 });
 
 describe("cycle de vie", () => {
-  it("ordre, modes, échec toléré, arrière-plan, arrêt", async () => {
+  it("ordre, échec toléré, arrière-plan, arrêt", async () => {
     const ordre: string[] = [];
     const cycle = new CycleDeVie(journalMuet);
     cycle.auDemarrage("a", () => ordre.push("a"));
     cycle.auDemarrage("echec", () => {
       throw new Error("x");
     });
-    cycle.auDemarrage("admin-seul", () => ordre.push("admin"), { modes: ["admin"] });
     cycle.auDemarrage("fond", async () => ordre.push("fond"), { arrierePlan: true });
     cycle.auDemarrage("b", () => ordre.push("b"));
     cycle.alArret("z1", () => ordre.push("z1"));
     cycle.alArret("z2", () => ordre.push("z2"));
-    await cycle.demarrer("main");
+    await cycle.demarrer();
     expect(cycle.arretEnCours).toBe(false);
     await cycle.executerArrets();
     expect(cycle.signalArret.aborted).toBe(true);

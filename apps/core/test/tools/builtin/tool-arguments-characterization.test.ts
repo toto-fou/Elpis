@@ -23,7 +23,7 @@ import { RunContext, RunRecord } from "../../../src/loop/run";
 import { LiveText } from "../../../src/loop/texte-direct";
 import { getRoutine } from "../../../src/routines/store";
 import { invalidateSkillsScanCache } from "../../../src/skills/bibliotheque";
-import { installerPortsSkills } from "../../../src/skills/routes";
+import { installerPortsSkills } from "../../../src/skills/ports";
 import { buildAgentBuiltinTool } from "../../../src/tools/builtin/agent-save";
 import { buildImageBuiltinTools } from "../../../src/tools/builtin/image";
 import { buildQuestionBuiltinTool } from "../../../src/tools/builtin/question";

@@ -44,7 +44,7 @@ describe("journal de sécurité : réglages et sécurité de la console", () => 
     app = await appTest({
       mode: "admin",
       familles: [
-        creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => {} }),
+        creerFamilleAdminConfig({ journal: journalMuet }),
         createAdminSecurityFamily({
           base: t.base,
           auth: dependancesParDefaut(t.base),

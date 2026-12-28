@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/admin/routines-console.test.ts — console › Routines: settings read as the policy applies them, administrators only kept on save, a routine turned off stops its runs. */
+/** apps/core/test/admin/routines-console.test.ts — console › Routines: settings read as the policy applies them, administrators only kept on save, a routine turned off ends its waiting and lost runs. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createAdminRoutinesFamily } from "../../src/admin/routes-routines";
 import { routinesPolicy } from "../../src/routines/policy";
-import { Scheduler } from "../../src/routines/scheduler";
 import { createRoutine } from "../../src/routines/store";
 import { ingestTools, resetRegistry } from "../../src/tools/categories";
 import { appTest, journalMuet } from "../aides";
@@ -22,7 +21,6 @@ import { useRoutinesPolicy } from "../routines/policy-config";
 let t: BaseDeTest;
 let app: FastifyInstance;
 let dir: string;
-let scheduler: Scheduler;
 let restore: () => void = () => undefined;
 
 beforeEach(async () => {
@@ -34,13 +32,9 @@ beforeEach(async () => {
     { name: "read_file", _meta: { category: { name: "fs" } } },
     { name: "web_search", _meta: { category: { name: "browser" } } },
   ]);
-  scheduler = new Scheduler({
-    base: t.base,
-    leader: { held: false, tryAcquire: async () => false, release: async () => undefined },
-  });
   app = await appTest({
     mode: "admin",
-    familles: [createAdminRoutinesFamily({ base: t.base, journal: journalMuet, scheduler })],
+    familles: [createAdminRoutinesFamily({ base: t.base, journal: journalMuet })],
     gardes: { admin: (req) => void (req.utilisateur = { id: 1, username: "root" }) },
   });
 });
@@ -103,7 +97,7 @@ describe("console › Routines settings", () => {
     expect(routinesPolicy().groups).toEqual([]);
   });
 
-  it("a routine turned off by an administrator: its running run flagged, its waiting run cancelled; turned on, runs untouched", async () => {
+  it("a routine turned off by an administrator: its running run left to the chat process, its waiting and lost runs cancelled; turned on, runs untouched", async () => {
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', 's', 'h', 0)",
     );
@@ -116,25 +110,28 @@ describe("console › Routines settings", () => {
       mcp_servers: [],
     });
     const now = Date.now() / 1000;
-    const insert = (status: string): Promise<number> =>
+    const insert = (status: string, heartbeat = now): Promise<number> =>
       t.base.insertId(
         'INSERT INTO editor_routine_runs(routine_id, owner_user_id, status, "trigger", started_at, heartbeat_at) ' +
           "VALUES (?, 1, ?, 'schedule', ?, ?)",
-        [rid, status, now, now],
+        [rid, status, now - 900, heartbeat],
       );
-    const running = await insert("running");
+    await insert("running");
     await insert("waiting");
+    await insert("running", now - 600);
     const toggle = async (action: string): Promise<unknown> =>
       (await app.inject({ method: "POST", url: `/api/admin/routines/${rid}/${action}` })).json();
     const statuses = async (): Promise<unknown[]> =>
-      (await t.base.all("SELECT status FROM editor_routine_runs ORDER BY id")).map((r) => r["status"]);
-    const flags = (scheduler as unknown as { cancellations: Map<string, number> }).cancellations;
+      (await t.base.all("SELECT status, duration_ms FROM editor_routine_runs ORDER BY id")).map((r) => [
+        r["status"],
+        r["duration_ms"],
+      ]);
+    const untouched = await statuses();
     expect(await toggle("enable")).toEqual({ ok: true, enabled: true });
-    expect([await statuses(), flags.size]).toEqual([["running", "waiting"], 0]);
+    expect(await statuses()).toEqual(untouched);
     expect(await toggle("disable")).toEqual({ ok: true, enabled: false });
-    expect([await statuses(), [...flags.keys()]]).toEqual([
-      ["running", "cancelled"],
-      [`1|routine:${rid}:run:${running}`],
-    ]);
+    const [running, waiting, lost] = await statuses();
+    expect([running, waiting]).toEqual([untouched[0], ["cancelled", 0]]);
+    expect(lost).toEqual(["cancelled", 300_000]);
   });
 });

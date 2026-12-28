@@ -2,7 +2,7 @@
 
 exports[`composer(): boot side effects > mode admin: extensions and guards 1`] = `
 {
-  "extensions": 4,
+  "extensions": 3,
   "gardes": [
     "admin",
     "interne",

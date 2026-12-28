@@ -1,21 +1,19 @@
 brancherGardeUrl
-brancherCoffreMcpDuCore
+brancherCoffreMcp
 installerComptesMemoire
 installerIndexSessions
-installerComptesSkills
 installerPrimitivesBureau
 installerAncres
 installerComptesBureau
+startup: warm-up of the MCP tools background
+startup: browser sessions of subagents of the previous process background
+startup: session revocation purge background
+startup: SSO provider discovery background
 abort listener: abort
 installLeader
 installScheduler
-startup: routine scheduler modes=main background
+startup: routine scheduler background
 stop: routine scheduler
-startup: warm-up of the MCP tools modes=main background
-startup: browser sessions of subagents of the previous process modes=main background
-brancherPurgeRevocations
-startup: session revocation purge modes=main background
-startup: SSO provider discovery background
 abort listener: abort
 stop: relay to the tool host
 startup: web preview
@@ -25,32 +23,32 @@ stop: desktop agent connections
 abort listener: abort
 stop: shared log
 abort listener: abort
-startup: startup fingerprint modes=main
-brancherMoteurMetriques
+startup: startup fingerprint
 startup: process sampler
 abort listener: abort
 stop: metrics engine
 installerPublicationNotifications
 brancherJobs
-startup: background jobs waker modes=main
+startup: background jobs waker
 stop: background jobs waker
 setLogHistory
-brancherLlm
-brancherDiffusionLlm
+installerConnecteurs
+installerDiffusion
+startup: llama capabilities detection background
 brancherBoucle
 brancherContexte
 brancherExecutions
+installerPorteeExecution
 brancherTour
-brancherObservabilite
-wireMcpTools
+installerPorteeExecution
+installRoutineScope
+installerManifesteMcp
 wireToolInvalidation
-installerClientVoix
 creerServeurEnProcessus
 enregistrerFamillesEnProcessus
 stop: in-process MCP server
 abort listener: abort
 stop: accounts' /work access
-startup: llama capabilities detection background
-startup: inference engine probe modes=main background
-startup: daily maintenance modes=main background
-startup: remote backup modes=main background
+startup: inference engine probe background
+startup: daily maintenance background
+startup: remote backup background

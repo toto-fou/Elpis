@@ -45,6 +45,7 @@ const { installerMetriquesBoucle } = await import("../../src/loop/ports");
 const { installerCrochetJournal } = await import("../../src/journal");
 const P = await import("../../src/routines/scheduler");
 const { routinesPolicy } = await import("../../src/routines/policy");
+const { ORPHAN_STALE_AFTER_S } = await import("../../src/routines/store");
 
 type Scenario = { nom: string; debut: number; pas: Record<string, unknown>[] };
 
@@ -87,7 +88,7 @@ describe("fonctions pures du planificateur (enregistrement)", () => {
       P.TICK_SECONDS,
       P.HEARTBEAT_SECONDS,
       P.RECONCILE_EVERY_TICKS,
-      P.ORPHAN_STALE_AFTER_S,
+      ORPHAN_STALE_AFTER_S,
       routinesPolicy().slotsPerAccount,
       P.SETTINGS.runMaxAttempts,
       P.SETTINGS.runRetryBackoffS,

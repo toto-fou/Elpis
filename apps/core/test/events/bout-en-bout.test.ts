@@ -189,8 +189,8 @@ describe("bus d'événements composé (main et admin)", () => {
     try {
       await appMain.listen({ host: "127.0.0.1", port: portMain });
       await appAdmin.listen({ host: "127.0.0.1", port: 0 });
-      await cycleMain.demarrer("main");
-      await cycleAdmin.demarrer("admin");
+      await cycleMain.demarrer();
+      await cycleAdmin.demarrer();
       await attendreQue(() => admin.events.abonnement?.connecte === true, 5_000, "canal interne");
       await attendreQue(() => Array.isArray(modelCache["models"]), 5_000, "sonde de main");
       await toutRelaye();
@@ -295,8 +295,8 @@ describe("bus d'événements composé (main et admin)", () => {
     try {
       await appMain.listen({ host: "127.0.0.1", port: portMain });
       await appAdmin.listen({ host: "127.0.0.1", port: 0 });
-      await cycleMain.demarrer("main");
-      await cycleAdmin.demarrer("admin");
+      await cycleMain.demarrer();
+      await cycleAdmin.demarrer();
       await attendreQue(() => admin.events.abonnement?.connecte === true, 5_000, "canal interne");
       const maintenant = Math.floor(Date.now() / 1000);
       const cookie = (uid: number): Record<string, string> => ({

@@ -25,7 +25,7 @@ import {
   verrousChat,
   viderEtatPourTests,
 } from "../../src/turn/etat";
-import { installScheduler } from "../../src/routines/scheduler";
+import { installScheduler } from "../../src/routines/ports";
 import type { Scheduler } from "../../src/routines/scheduler";
 import { reglerJournalPourTests, RunJournal } from "../../src/turn/journal-run";
 import { appTest } from "../aides";

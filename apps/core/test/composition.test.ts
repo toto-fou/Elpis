@@ -432,7 +432,7 @@ describe("composition du core", () => {
       urlMainInterne(),
       false,
     ]);
-    await cycle.demarrer("main");
+    await cycle.demarrer();
     const statut = await appMain.inject({
       method: "GET",
       url: "/api/internal/status",
@@ -643,7 +643,7 @@ describe("nettoyage des navigateurs des sous-agents au démarrage", () => {
     expect(appels).toEqual([
       {
         nom: "browser sessions of subagents of the previous process",
-        options: { modes: ["main"], arrierePlan: true },
+        options: { arrierePlan: true },
       },
     ]);
     for (const v of ["0", "false", "no", ""])

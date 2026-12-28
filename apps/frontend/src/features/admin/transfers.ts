@@ -134,17 +134,10 @@ export function backupProgressLabel(task: BackupTask): string {
   });
 }
 
-/** Readable waiting time: "8 s", "1 min 05 s". */
-export function formatElapsed(sec: unknown): string {
-  const s = Math.max(0, Math.floor(Number(sec) || 0));
-  if (s < 60) return s + " s";
-  return Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s";
-}
-
 export function createTransfers(b: BaseAdmin) {
   const { vue, ctx, http } = b;
   const { computed, ref } = vue;
-  const { showToast, openConfirm } = ctx;
+  const { showToast } = ctx;
   const transferModal: Ref<TransferState> = ref(emptyTransfer());
   let cancel: (() => void) | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -393,14 +386,12 @@ export function createTransfers(b: BaseAdmin) {
     const base = scope === "db" || scope === "full";
     const warning =
       t("admin:transfers.restore.warning") + (base ? " " + t("admin:transfers.restore.warning_base") : "");
-    const confirmed = ctx.openTypedConfirm
-      ? await ctx.openTypedConfirm(
-          restoreTitle,
-          warning,
-          t("admin:transfers.restore.word"),
-          t("admin:transfers.restore.choose"),
-        )
-      : await openConfirm(restoreTitle, warning, true, t("admin:transfers.restore.choose"));
+    const confirmed = await ctx.openTypedConfirm(
+      restoreTitle,
+      warning,
+      t("admin:transfers.restore.word"),
+      t("admin:transfers.restore.choose"),
+    );
     if (!confirmed) return;
     entry.onchange = async (ev: Event) => {
       const file = ev.target instanceof HTMLInputElement ? ev.target.files?.[0] : undefined;
@@ -642,9 +633,7 @@ export function createTransfers(b: BaseAdmin) {
   return {
     transferModal,
     closeTransferModal,
-    formatElapsed,
     downloadWithModal,
-    uploadWithModal,
     exportMetrics,
     downloadBackup,
     restoreScope,

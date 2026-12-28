@@ -31,7 +31,6 @@ import { focusKeeper as creerGardeFocus, trapTab } from "../../utils/focus";
 import { copyText } from "../../utils/dom";
 import { failureMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
-import { confirmByWord } from "./confirmation";
 import type { BaseAdmin } from "./state";
 import { trackLoading } from "./load-tracking";
 import { t } from "../../platform/i18n";
@@ -124,7 +123,6 @@ export function providerState(p: { enabled: boolean; active: boolean }): {
 }
 
 interface ActivationCondition {
-  id: "public_url" | "https" | "local_admin" | "required_group" | "secret" | "trial" | "saved";
   ok: boolean;
   /** What to do before enabling. */
   reason: string;
@@ -136,37 +134,31 @@ interface ActivationCondition {
 function activationConditions(state: ReglagesAuthConsole, p: FournisseurAuth | null): ActivationCondition[] {
   return [
     {
-      id: "public_url",
       ok: state.public_url !== "",
       reason: t("admin:sso.conditions.base_url"),
       inoperative: t("admin:sso.conditions.base_url"),
     },
     {
-      id: "https",
       ok: state.prerequisites.cookie_secure,
       reason: t("admin:sso.conditions.https"),
       inoperative: t("admin:sso.conditions.https_broken"),
     },
     {
-      id: "local_admin",
       ok: state.prerequisites.local_admins >= 1,
       reason: t("admin:sso.conditions.no_local_admin"),
       inoperative: t("admin:sso.conditions.no_local_admin_broken"),
     },
     {
-      id: "required_group",
       ok: (p?.required_groups.length ?? 0) > 0,
       reason: t("admin:sso.conditions.required_missing"),
       inoperative: t("admin:sso.conditions.required_missing"),
     },
     {
-      id: "secret",
       ok: p?.has_secret ?? false,
       reason: t("admin:sso.conditions.secret_missing"),
       inoperative: t("admin:sso.conditions.secret_missing"),
     },
     {
-      id: "trial",
       ok: p?.tested ?? false,
       reason: t("admin:sso.conditions.trial_required"),
       inoperative: t("admin:sso.conditions.trial_redo"),
@@ -868,7 +860,7 @@ export function createIdentity(b: BaseAdmin) {
     authState.value
       ? [
           ...activationConditions(authState.value, authProvider.value),
-          { id: "saved", ok: !authChanged.value, reason: t("admin:sso.drawer.unsaved"), inoperative: "" },
+          { ok: !authChanged.value, reason: t("admin:sso.drawer.unsaved"), inoperative: "" },
         ]
       : [],
   );
@@ -929,8 +921,7 @@ export function createIdentity(b: BaseAdmin) {
     const confirm = !enabledProvider && authAdminToConfirm.value;
     if (
       confirm &&
-      !(await confirmByWord(
-        ctx,
+      !(await ctx.openTypedConfirm(
         t("admin:sso.admin_role_title"),
         t("admin:sso.admin_role_body", { word: t("admin:sso.confirm_word") }),
         t("admin:sso.confirm_word"),
@@ -1164,8 +1155,7 @@ export function createIdentity(b: BaseAdmin) {
   /** Deletes a provider after typing its identifier; `ouvert`: called from the drawer. */
   async function authDelete(id: string, open = true): Promise<boolean> {
     if (authBusy.value || id === "") return false;
-    const ok = await confirmByWord(
-      ctx,
+    const ok = await ctx.openTypedConfirm(
       t("admin:sso.delete_title"),
       t("admin:sso.delete_body", { id }),
       id,
@@ -1208,7 +1198,6 @@ export function createIdentity(b: BaseAdmin) {
     authModeError,
     authListError,
     authUrlChanged,
-    authModeChanged,
     authUrlFrozen,
     authModeAdminsReason,
     authModeHelp,

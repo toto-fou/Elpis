@@ -10,7 +10,7 @@ const adm = useAdminDomain();
 <template>
   <Transition name="modal">
     <div
-      v-if="adm.resetTarget || adm.resetTargets.length"
+      v-if="adm.resetTarget"
       class="fixed inset-0 z-[6000] flex items-center justify-center bg-slate-900/80 p-4"
       @click.self="adm.closeReset"
     >

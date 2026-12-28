@@ -57,7 +57,8 @@ export interface CtxAdmin {
     choice: DialogChoice[],
     cancel: string,
   ): Promise<string | null | undefined>;
-  openTypedConfirm?(title: string, text: string, word: string, label: string): Promise<boolean>;
+  /** Confirmation of an irreversible action by typing a word. */
+  openTypedConfirm(title: string, text: string, word: string, label: string): Promise<boolean>;
   nextTick(): Promise<void>;
   handleSessionExpired?(): unknown;
   loadPublicConfig(): unknown;

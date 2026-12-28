@@ -37,19 +37,7 @@ import { createTransfers } from "./transfers";
 import type { CtxAdmin, RefsAdmin, VueApi } from "./types";
 import { t } from "../../platform/i18n";
 
-/** Typed confirmation (irreversible); falls back to the simple confirmation if the host does not provide it. */
-function withConfirmationInput(ctx: CtxAdmin): CtxAdmin {
-  if (ctx.openTypedConfirm) return ctx;
-  return Object.create(ctx, {
-    openTypedConfirm: {
-      value: (title: string, text: string, _word: string, label: string): Promise<boolean> =>
-        ctx.openConfirm(title, text, true, label),
-    },
-  }) as CtxAdmin;
-}
-
-export function setupAdmin(vue: VueApi, refs: RefsAdmin, ctxHote: CtxAdmin, http: HttpClient) {
-  const ctx = withConfirmationInput(ctxHote);
+export function setupAdmin(vue: VueApi, refs: RefsAdmin, ctx: CtxAdmin, http: HttpClient) {
   const e = createAdminState(vue);
   const links = {} as AdminLinks;
   const b: BaseAdmin = {

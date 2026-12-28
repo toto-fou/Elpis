@@ -17,10 +17,6 @@ const unknownPage = (id: string): PageAdmin => ({
     return t("admin:nav.unknown_page");
   },
   entry: "",
-  entryLabelKey: "admin:nav.unknown_page",
-  get entryLabel() {
-    return t("admin:nav.unknown_page");
-  },
   wide: true,
   stores: [],
   loaders: [],
@@ -96,7 +92,6 @@ export function createNavigation(b: BaseAdmin) {
   const retryLoading = (): void => {
     for (const failure of pageLoading.value.failures) void failure.retry();
   };
-  const adminTabTitle = computed(() => t(adminPage.value.labelKey));
 
   const lastPagePerEntry: Record<string, string> = {};
   const adminH1: Ref<HTMLElement | null> = ref(null);
@@ -243,7 +238,6 @@ export function createNavigation(b: BaseAdmin) {
     adminCanOpen,
     adminNav,
     adminPage,
-    adminTabTitle,
     pageLoading,
     retryLoading,
     adminH1,

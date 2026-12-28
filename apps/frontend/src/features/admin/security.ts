@@ -4,8 +4,6 @@ import { schemaHttpsStatusResponse, schemaConsoleSessionsResponse } from "@elpis
 import type { HttpsStatusResponse } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { confirmByWord } from "./confirmation";
-
 import { asObject } from "../../utils/json-read";
 import { isHttpUrl } from "../../utils/safe-url";
 import { objectSchema, reportFailure, reportReadFailure } from "./failure";
@@ -39,8 +37,7 @@ export function createSecurity(b: BaseAdmin) {
 
   /** Global confirmation: all signed-in users (except the operator) are signed out on their next request. */
   async function revokeAllSessions(): Promise<void> {
-    const confirmed = await confirmByWord(
-      ctx,
+    const confirmed = await ctx.openTypedConfirm(
       t("admin:security.sessions.revoke_title"),
       t("admin:security.sessions.revoke_body"),
       t("admin:security.sessions.revoke_word"),

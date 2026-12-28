@@ -78,7 +78,6 @@ function completeConfig(raw: Tree): ConfigAdmin {
   } else {
     if (!w["width"]) w["width"] = 96;
     if (!w["height"]) w["height"] = 96;
-    for (const k of ["gap_text", "gap_bottom", "bg_color", "icon_bg", "text_color"]) delete w[k];
     if (typeof w["icon"] === "string" && w["icon"].includes(" "))
       w["icon"] = w["icon"].split(" ")[0] || "ph-sparkle";
   }
@@ -523,15 +522,6 @@ export function createConfig(b: BaseAdmin) {
     readAsData(f, (data) => {
       const form = configForm.value;
       if (!form) return;
-      if (!form.welcome) {
-        form.welcome = {
-          type: "image",
-          icon: "ph-sparkle text-blue-500",
-          width: 96,
-          height: 96,
-          image_b64: "",
-        } as ConfigAdmin["welcome"];
-      }
       form.welcome.image_b64 = data;
       form.welcome.type = "image";
     });
@@ -541,7 +531,6 @@ export function createConfig(b: BaseAdmin) {
   function addDesktopTarget(): void {
     const form = configForm.value;
     if (!form) return;
-    if (!form.desktop) form.desktop = { targets: [], screenshot_format: "png", screenshot_quality: 85 };
     if (!Array.isArray(form.desktop.targets)) form.desktop.targets = [];
     form.desktop.targets.push({
       name: "",

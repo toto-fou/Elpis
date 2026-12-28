@@ -122,10 +122,6 @@ export function createData(b: BaseAdmin) {
   const { vue, ctx, e, links, http } = b;
   const { computed, ref, watch } = vue;
   const { showToast, openConfirm } = ctx;
-  const confirmInput = (title: string, confirmText: string, word: string, label: string): Promise<boolean> =>
-    ctx.openTypedConfirm
-      ? ctx.openTypedConfirm(title, confirmText, word, label)
-      : openConfirm(title, confirmText, true, label);
 
   // ── Database ──────────────────────────────────────────────────────
   const dbState: Ref<ReponseBase | null> = ref(null);
@@ -225,7 +221,7 @@ export function createData(b: BaseAdmin) {
     }, 1500);
   }
   async function migrateDatabase(): Promise<void> {
-    const ok = await confirmInput(
+    const ok = await ctx.openTypedConfirm(
       t("admin:data.migrate.confirm_title"),
       t("admin:data.migrate.confirm_text"),
       t("admin:data.migrate.confirm_word"),

@@ -16,8 +16,7 @@ import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { asObjectArray, asObject } from "../../utils/json-read";
 import { profileName } from "../../utils/network-profile";
-import { confirmByWord } from "./confirmation";
-import { adminFailureMessage, objectSchema, reportFailure, reportReadFailure } from "./failure";
+import { objectSchema, reportFailure, reportReadFailure } from "./failure";
 import { localDateTime } from "./timestamps";
 import type { BaseAdmin, DisplayedGroup } from "./state";
 import { readPath } from "./state";
@@ -263,8 +262,7 @@ export function createAccounts(b: BaseAdmin) {
     const targets = othersThanMe();
     if (!targets.length) return;
     const names = targets.map((u) => u.username).join(", ");
-    const confirmed = await confirmByWord(
-      ctx,
+    const confirmed = await ctx.openTypedConfirm(
       t("admin:accounts.delete_many.title", { count: targets.length, n: formatNumber(targets.length) }),
       t("admin:accounts.delete_many.text", { names }) +
         (targets.some((u) => u.identity) ? " " + deletionNote() : ""),
@@ -448,8 +446,7 @@ export function createAccounts(b: BaseAdmin) {
   }
 
   async function deleteUser(u: CompteConsole): Promise<void> {
-    const confirmed = await confirmByWord(
-      ctx,
+    const confirmed = await ctx.openTypedConfirm(
       t("admin:accounts.delete_one.title", { name: u.username }),
       t("admin:accounts.delete_one.text") + (u.identity ? " " + deletionNote() : ""),
       t("admin:accounts.delete_word"),
@@ -492,145 +489,38 @@ export function createAccounts(b: BaseAdmin) {
     void links.loadAdminStats();
   }
 
-  async function setUserSandboxQuota(u: CompteConsole, newMb: unknown): Promise<void> {
-    const mo = parseInt(String(newMb), 10);
-    if (isNaN(mo) || mo < 0) {
-      showToast(t("admin:accounts.toast.quota_invalid"), "error");
-      return;
-    }
-    const r = await http.request(
-      `/api/admin/users/${u.id}/sandbox-quota`,
-      { method: "POST" },
-      { json: { quota_mb: mo } },
-    );
-    if (r.type === "ok") {
-      showToast(t("admin:accounts.toast.quota", { name: u.username, mb: mo }));
-      u.sandbox_quota_mb = mo;
-    } else
-      reportFailure(ctx, r, t("admin:accounts.quota_not_saved"), {
-        detail: true,
-        ...unconfirmed(),
-      });
-  }
-
-  /** Imposes a network profile (empty value: choice given back to the account). The event is received to rewrite the `<select>` on refusal. */
-  async function setUserNetworkProfile(u: CompteConsole, ev?: Event): Promise<void> {
-    const el = ev?.target instanceof HTMLSelectElement ? ev.target : null;
-    const pid = String(el?.value || "");
-    const before = u.forced_network_profile_id || "";
-    if (pid === before) return;
-    const restore = (): void => {
-      u.forced_network_profile_id = before;
-      if (el) el.value = before;
-    };
-    if (pid) {
-      const prof = usersNetProfiles.value.find((p) => p.id === pid);
-      const ok = await openConfirm(
-        t("admin:accounts.network.force_title", {
-          profile: prof ? profileName(prof) : pid,
-          name: u.username,
-        }),
-        t("admin:accounts.network.force_text"),
-        false,
-        t("admin:accounts.network.force"),
-      );
-      if (!ok) {
-        restore();
-        return;
-      }
-    }
-    const r = await http.request(
-      `/api/admin/users/${u.id}/network-profile`,
-      { method: "POST" },
-      { json: { profile_id: pid || null }, schema: objectSchema },
-    );
-    if (r.type !== "ok") {
-      restore();
-      reportFailure(ctx, r, t("admin:accounts.network_profile_failed"), {
-        detail: true,
-        ...unconfirmed(),
-      });
-      return;
-    }
-    const d = r.value;
-    u.forced_network_profile_id =
-      typeof d["forced_network_profile_id"] === "string" ? d["forced_network_profile_id"] : "";
-    u.network_profile_id =
-      typeof d["network_profile_id"] === "string" && d["network_profile_id"]
-        ? d["network_profile_id"]
-        : u.network_profile_id;
-    showToast(
-      pid
-        ? t("admin:accounts.toast.profile_forced", { name: u.username })
-        : t("admin:accounts.toast.profile_released", { name: u.username }),
-      "success",
-    );
-  }
-
   // ── Password reset ─────────────────────────────────────────
   const resetTarget: Ref<CompteConsole | null> = ref(null);
   const newPasswordInput = ref("");
-  const resetTargets: Ref<CompteConsole[]> = ref([]);
   function openResetModal(u: CompteConsole): void {
     if (u.has_local_password === false) return;
-    resetTargets.value = [];
     resetTarget.value = u;
     newPasswordInput.value = "";
   }
   /** One account at a time: a common temporary password would open each account to the other holders. */
   function resetSelection(): void {
-    const targets = othersThanMe();
-    if (targets.length !== 1 || targets[0]?.has_local_password === false) return;
-    resetTargets.value = [];
-    resetTarget.value = targets[0] ?? null;
-    newPasswordInput.value = "";
+    const [target, ...others] = othersThanMe();
+    if (target && !others.length) openResetModal(target);
   }
   function closeReset(): void {
     resetTarget.value = null;
-    resetTargets.value = [];
   }
-  const resetLabel = computed(() =>
-    resetTargets.value.length
-      ? t("admin:accounts.reset_accounts", { count: resetTargets.value.length })
-      : (resetTarget.value?.username ?? ""),
-  );
+  const resetLabel = computed(() => resetTarget.value?.username ?? "");
   async function confirmReset(): Promise<void> {
-    const targets = resetTargets.value.length
-      ? resetTargets.value
-      : resetTarget.value
-        ? [resetTarget.value]
-        : [];
-    if (!targets.length || !newPasswordInput.value) return;
-    let failures = 0;
-    let detail: string | null = null;
-    for (const target of targets) {
-      const r = await http.request(
-        "/api/admin/reset-password",
-        { method: "POST" },
-        { json: { target_id: target.id, new_password: newPasswordInput.value } },
-      );
-      if (r.type !== "ok") {
-        failures += 1;
-        detail =
-          adminFailureMessage(r, t("admin:accounts.reset_failed"), {
-            detail: true,
-          }) ?? detail;
-      }
+    const target = resetTarget.value;
+    if (!target || !newPasswordInput.value) return;
+    const r = await http.request(
+      "/api/admin/reset-password",
+      { method: "POST" },
+      { json: { target_id: target.id, new_password: newPasswordInput.value } },
+    );
+    if (r.type !== "ok") {
+      reportFailure(ctx, r, t("admin:accounts.reset_failed"), { detail: true });
+      return;
     }
-    if (!failures) {
-      showToast(
-        targets.length > 1
-          ? t("admin:accounts.toast.passwords_changed", { count: targets.length })
-          : t("admin:accounts.toast.ok"),
-      );
-      closeReset();
-      newPasswordInput.value = "";
-    } else if (detail !== null) {
-      showToast(
-        targets.length > 1 ? t("admin:accounts.toast.reset_failed", { failed: failures, detail }) : detail,
-        "error",
-      );
-    }
+    showToast(t("admin:accounts.toast.ok"));
+    closeReset();
+    newPasswordInput.value = "";
   }
 
   // ── Groupes ──────────────────────────────────────────────────────────────
@@ -1059,7 +949,6 @@ export function createAccounts(b: BaseAdmin) {
     addSelectionToGroup,
     deleteSelection,
     resetSelection,
-    resetTargets,
     resetLabel,
     closeReset,
     usersPage,
@@ -1069,8 +958,6 @@ export function createAccounts(b: BaseAdmin) {
     toggleUsersSort,
     loadUsers,
     deleteUser,
-    setUserSandboxQuota,
-    setUserNetworkProfile,
     resetTarget,
     newPasswordInput,
     openResetModal,

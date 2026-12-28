@@ -73,7 +73,6 @@ export function createAgentsAdmin(b: BaseAdmin) {
     agentsBoundsTasks,
     agentsBoundsTokens,
     agentsBoundsBackgroundDelay,
-    agentsSaving,
     loadAgentsConfig,
     saveAgentsConfig,
   };

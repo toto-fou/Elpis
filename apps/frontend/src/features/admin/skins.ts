@@ -201,7 +201,6 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
   const skinImportInput: Ref<HTMLInputElement | null> = ref(null);
   const skinImportErr = ref("");
   const skinEd: Ref<SkinEditor | null> = ref(null);
-  const skinAdmPlugins = computed(() => skinAdm.value.list.filter((s) => s.source === "plugin").length);
   const json = (method: string, body: unknown): RequestInit => ({
     method,
     headers: { "Content-Type": "application/json" },
@@ -581,7 +580,6 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     SKIN_TOKENS,
     skinAdm,
     skinAdmBusy,
-    skinAdmPlugins,
     skinImportInput,
     skinImportErr,
     skinEd,

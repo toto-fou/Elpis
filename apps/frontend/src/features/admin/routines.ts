@@ -119,7 +119,6 @@ export function createRoutinesAdmin(b: BaseAdmin) {
     routinesConfig: e.routinesConfig,
     routinesSlotsBounds: ROUTINE_SLOTS_BOUNDS,
     routinesWaitBounds: ROUTINE_WAIT_MINUTES_BOUNDS,
-    routinesSaving,
     toolCategories,
     adminRoutines,
     adminRoutinesLoading,

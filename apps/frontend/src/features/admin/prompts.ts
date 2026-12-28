@@ -13,8 +13,6 @@ import { formatDecimals } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 
-type PromptPreview = typeof schemaReponseApercuPrompt._output;
-
 interface PromptGroup {
   id: string;
   label: TextKey;
@@ -111,7 +109,6 @@ export function createPrompts(b: BaseAdmin) {
   const promptsList: Ref<SystemPrompt[]> = ref([]);
   const promptsEditorText = ref("");
   const promptsLoading = ref(false);
-  const promptsPreview: Ref<PromptPreview | null> = ref(null);
   const promptsPreviewCats: Ref<string[]> = ref([]);
   const promptsCollapsed: Ref<Set<string>> = ref(new Set());
 
@@ -266,18 +263,14 @@ export function createPrompts(b: BaseAdmin) {
       {},
       { schema: schemaReponseApercuPrompt },
     );
-    if (r.type === "ok") promptsPreview.value = r.value;
-    else reportReadFailure(ctx, r, t("admin:prompts.preview_failed"));
+    if (r.type !== "ok") reportReadFailure(ctx, r, t("admin:prompts.preview_failed"));
   }
 
   return {
-    promptsList,
     promptsSelected,
     promptsEditorText,
     promptsEditorDirty,
     promptsLoading,
-    promptsPreview,
-    promptsPreviewCats,
     loadSystemPrompts,
     selectPrompt,
     savePrompt,

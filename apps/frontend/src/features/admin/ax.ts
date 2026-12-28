@@ -14,10 +14,6 @@ export function createAx(b: BaseAdmin) {
   const { vue, ctx, http } = b;
   const { ref } = vue;
   const { showToast, openConfirm } = ctx;
-  const confirmTyped = (title: string, message: string, word: string, label: string): Promise<boolean> =>
-    ctx.openTypedConfirm
-      ? ctx.openTypedConfirm(title, message, word, label)
-      : openConfirm(title, message, true, label);
   const memory = createAxMemory(b);
   const { axSites, axExpanded, axTrees, toggleAxSite } = memory;
   const axSelected: Ref<string[]> = ref([]);
@@ -144,7 +140,7 @@ export function createAx(b: BaseAdmin) {
     await loadAxSites();
   }
   async function confirmWipeAll(): Promise<void> {
-    const ok = await confirmTyped(
+    const ok = await ctx.openTypedConfirm(
       t("admin:connections.ax.wipe_title"),
       t("admin:connections.ax.wipe_body"),
       t("admin:connections.ax.wipe_word"),

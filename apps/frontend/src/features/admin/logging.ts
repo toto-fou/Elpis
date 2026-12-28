@@ -8,7 +8,6 @@ import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import { copyText } from "../../utils/dom";
 import { declareDraft } from "./drafts";
-import { confirmByWord } from "./confirmation";
 import { reportReadFailure, failureText } from "./failure";
 import type { BaseAdmin } from "./state";
 import { trackLoading } from "./load-tracking";
@@ -223,8 +222,7 @@ export function createLogging(b: BaseAdmin) {
       return false;
     }
     auditFreezeError.value = "";
-    const ok = await confirmByWord(
-      ctx,
+    const ok = await ctx.openTypedConfirm(
       t("admin:logging.freeze.title"),
       t("admin:logging.freeze_confirm_text", { reason }),
       t("admin:logging.freeze.word"),
@@ -237,8 +235,7 @@ export function createLogging(b: BaseAdmin) {
   /** Lifts the freeze after the word "LEVER". */
   async function liftFreeze(): Promise<boolean> {
     if (auditFreezeInProgress.value) return false;
-    const ok = await confirmByWord(
-      ctx,
+    const ok = await ctx.openTypedConfirm(
       t("admin:logging.lift.title"),
       t("admin:logging.lift.text"),
       t("admin:logging.lift.word"),

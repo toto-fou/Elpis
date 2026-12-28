@@ -28,16 +28,6 @@ export function reportReadFailure(
   return reportFailure(ctx, r, message, { network: message });
 }
 
-/** Failure message of an outcome, or `null` if there is nothing to add. */
-export function adminFailureMessage(
-  r: ApiResult<unknown>,
-  fallback: string,
-  opts: OptionsFailure = {},
-): string | null {
-  if (opts.ambigu !== undefined && r.type === "network" && opts.network === undefined) return opts.ambigu;
-  return failureMessage(r, fallback, { ...opts, unconfirmed: opts.ambigu });
-}
-
 /** Error toast of a failed outcome; returns `true` if a message was shown. */
 export function reportFailure(
   ctx: Pick<CtxAdmin, "showToast">,
@@ -45,7 +35,8 @@ export function reportFailure(
   fallback: string,
   opts: OptionsFailure = {},
 ): boolean {
-  const message = adminFailureMessage(r, fallback, opts);
+  const network = opts.network ?? opts.ambigu;
+  const message = failureMessage(r, fallback, { detail: opts.detail, network, unconfirmed: opts.ambigu });
   if (message === null) return false;
   ctx.showToast(message, "error");
   return true;

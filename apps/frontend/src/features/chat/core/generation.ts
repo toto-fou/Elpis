@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/generation.ts — generation turn (ported from `app-chat.js`): send, NDJSON stream read and followed, resumes (409, cut after tools), stop, continuation, "answer now", regeneration, live context gauge. */
+import { recordedRun } from "@elpis/common/thread-runs";
 import { schemaReponseNouveauChat } from "@elpis/contracts";
 import { nextTick } from "vue";
 import { z } from "zod";
@@ -13,7 +14,7 @@ import { readNdjson } from "../../../platform/streams/ndjson";
 import type { SessionManager } from "../../auth/session";
 import { StreamTracker } from "../stream-tracker";
 import { endTurn } from "./turn-end.ts";
-import type { ReadRun } from "./state.ts";
+import type { Draft, ReadRun } from "./state.ts";
 import { fmtTokens } from "./formats.ts";
 import { bubbleHead } from "../list/grouping.ts";
 import { WAITING_PHRASES } from "./waiting-phrase.ts";
@@ -32,6 +33,9 @@ const RESUME_CLEAR: Readonly<Dict> = Object.freeze({
   toolLoopStats: null,
 });
 
+/** Id of a new run: 16 hexadecimal digits. */
+const newRunId = (): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 const isObject = (v: unknown): v is Dict => !!v && typeof v === "object" && !Array.isArray(v);
 const wait = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
 
@@ -215,7 +219,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
   }
 
   /** Reply refused before the stream (business states, no retry); true if the turn is closed. */
-  async function domainRefusal(rep: Response): Promise<boolean> {
+  async function domainRefusal(rep: Response, run: ReadRun): Promise<boolean> {
     if (rep.status === 429) {
       const msg = t("chat:core.generation.too_many_requests");
       const msgs = l.getStreamMsgs();
@@ -232,14 +236,29 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       return true;
     }
     if (rep.status === 409) {
-      await refus409(rep);
+      await refusal409(rep, run);
       return true;
     }
     return false;
   }
 
-  // 409: server unavailable (pair abandoned), generation already running (followed), other operation.
-  async function refus409(rep: Response): Promise<void> {
+  /** The chat went on without this page: its thread is read again and its running answer followed; false when it is not read. */
+  async function readAgain(run: ReadRun): Promise<boolean> {
+    const id = String(run.chatId);
+    const shown = (): boolean => String(r.currentChatId.value) === id;
+    if (!shown()) return run.detached;
+    const unsent = f.unsent.some((d) => d.run.chatId === id);
+    epilogue(run, run.gen);
+    await l.loadChat(id, { force: true });
+    // Not read: a message sent meanwhile, if any, is refused in turn.
+    if (shown() && f.knownRuns === run.known) return f.activeGen !== run.gen;
+    if (shown() && !unsent && !f.knownRuns.has(recordedRun(run.id)))
+      ctx.showToast(t("chat:core.generation.chat_updated"), "info");
+    return true;
+  }
+
+  // 409: server unavailable (pair abandoned), chat gone on without this page (read again), other operation.
+  async function refusal409(rep: Response, run: ReadRun): Promise<void> {
     let reason = "";
     let detail: unknown = null;
     try {
@@ -267,19 +286,13 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       void l.loadAvailableModels();
       return;
     }
-    const inProgress = reason === "generation_running";
+    if ((reason === "chat_changed" || reason === "generation_running") && (await readAgain(run))) return;
     const msg =
       reason === "compression_running"
         ? t("chat:core.generation.compaction_running")
-        : inProgress
-          ? t("chat:core.generation.already_running")
-          : t("chat:core.generation.operation_running");
-    markError({ isError: !inProgress, errorMessage: msg, ...(inProgress ? {} : { errorKind: "busy" }) });
+        : t("chat:core.generation.operation_running");
+    markError({ isError: true, errorMessage: msg, errorKind: "busy" });
     ctx.showToast(msg, "info");
-    if (inProgress) {
-      const sfc = String(f.streamingForChatId || "");
-      l.followRun(r.currentChatId.value || (sfc.indexOf("__pending_") === 0 ? "" : sfc), { silent: true });
-    }
   }
 
   function idFinal(): string {
@@ -395,6 +408,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     return JSON.stringify({
       messages: payload,
       chat_id: run.chatId && !run.chatId.startsWith("__") ? run.chatId : "",
+      run_id: run.id,
+      known_runs: Object.fromEntries([...run.known, [recordedRun(run.id), false]]),
       resumable: true,
       ctx_size: getCtxSize(),
       active_mcp_servers: activeServers(mcp),
@@ -507,6 +522,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       if (attempts > 0) {
         resetRetry();
         await wait(attempts * 1500);
+        if (run.stopped || (!run.detached && f.currentRun !== run)) return;
       }
       try {
         const sMsgs = run.detached ? runMsgs : l.getStreamMsgs();
@@ -523,6 +539,10 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
           credentials: "same-origin",
         });
         e.reconnecting.value = false;
+        if (rep.ok) {
+          run.known.set(recordedRun(run.id), false);
+          f.unsent = f.unsent.filter((d) => d.run.chatId !== run.chatId);
+        }
         if (rep.ok && secrets && run.chatId && !run.chatId.startsWith("__")) l.sentSecrets(run.chatId);
         if (run.detached) {
           if (rep.ok) l.markRunActive(run.chatId);
@@ -535,7 +555,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         }
         if (rep.ok) l.markRunActive(run.chatId);
         if (rep.status === 401) throw new Erreur401("401");
-        if (await domainRefusal(rep)) return;
+        if (await domainRefusal(rep, run)) return;
         if (!rep.ok) throw new Error("HTTP " + rep.status);
         await readStream(rep, run, mine);
         return;
@@ -564,7 +584,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     }
   }
 
-  async function doGenerate(continuation: boolean): Promise<void> {
+  async function doGenerate(continuation: boolean, draft?: Draft): Promise<void> {
     // Double-send guard set before any wait.
     r.isStreaming.value = true;
     try {
@@ -575,7 +595,14 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     f.todoTouchedThisTurn = false;
     const mine = ++f.activeGen;
     const runMsgs = r.messages.value;
-    const run: ReadRun = { gen: mine, chatId: null, posted: false, detached: false };
+    const run: ReadRun = {
+      id: newRunId(),
+      known: f.knownRuns,
+      gen: mine,
+      chatId: null,
+      posted: false,
+      detached: false,
+    };
     f.currentRun = run;
     f.pendingReattach = null;
     let bubble = -1;
@@ -610,6 +637,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       // Stopped during creation: the stop already closed the bubble, nothing is sent.
       if (!run.detached && f.currentRun !== run) return;
       run.chatId ||= String(r.currentChatId.value || "__pending_" + Date.now());
+      if (draft) f.unsent.push({ ...draft, run });
       if (!run.detached) f.streamingForChatId = run.chatId;
       if (e.followedRunChatId.value && String(e.followedRunChatId.value) === String(f.streamingForChatId))
         l.stopFollowRun();
@@ -650,8 +678,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     }
   }
 
-  async function generateResponse(): Promise<void> {
-    await doGenerate(false);
+  async function generateResponse(draft?: Draft): Promise<void> {
+    await doGenerate(false, draft);
   }
 
   // Steps and sub-agents still running: stopped, with the duration reached.
@@ -721,10 +749,16 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     );
   }
 
-  /** Requests the stop server-side; a server refusal or a transport failure is reported to the user. */
+  /** Requests the stop server-side: an answer under way ends where the page has it, unless the request fails, which is reported to the user. */
   function requestStop(cid: string): void {
     const sessionActive = captureSession(session);
+    const run = f.currentRun;
+    const endsHere = (yes: boolean): void => {
+      if (run?.known.has(recordedRun(run.id))) run.known.set(recordedRun(run.id), yes);
+    };
+    endsHere(true);
     const warn = (): void => {
+      endsHere(false);
       if (!sessionActive()) return;
       ctx.showToast(t("chat:core.generation.stop_failed"), "error");
     };
@@ -911,7 +945,6 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     seedLiveCtx,
     clearLiveCtx,
     ensureServerChat,
-    doGenerate,
     generateResponse,
     stopGeneration,
     continueGeneration,

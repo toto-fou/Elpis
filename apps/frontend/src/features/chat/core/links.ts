@@ -3,7 +3,7 @@
 import type { ResumeReveil } from "@elpis/contracts";
 
 import type { MarkdownEngine } from "../render/markdown.ts";
-import type { ChatState, StreamState, QuestionAsk } from "./state.ts";
+import type { ChatState, Draft, StreamState, QuestionAsk } from "./state.ts";
 import type { StreamParts } from "./stream-render.ts";
 import type { ChatContext, StreamData, ChatMessageData, Dict, ChatRootRefs } from "./types.ts";
 
@@ -65,12 +65,11 @@ export interface ChatLinks {
   markRunActive(chatId: unknown): void;
   markRunDone(chatId: unknown): void;
   stopFollowRun(): void;
-  followRun(chatId: unknown, opts?: { silent?: boolean }): void;
   setFollowBubble(on: boolean): void;
   reattachOrFollow(chatId: string, wake?: ResumeReveil): Promise<void>;
   handleStreamEvent(data: StreamData): Promise<void>;
-  doGenerate(continuation: boolean): Promise<void>;
-  generateResponse(): Promise<void>;
+  generateResponse(draft?: Draft): Promise<void>;
+  giveBack(chatId: string): void;
   sendMessage(): Promise<void>;
   /** Secrets chosen on a new chat, sent with its first turn (`null`: the whole server set stays). */
   pendingSecrets(): number[] | null;

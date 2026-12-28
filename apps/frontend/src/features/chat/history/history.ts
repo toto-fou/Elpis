@@ -95,6 +95,8 @@ export interface HistoryDeps {
   attachRun?: (id: string, status: RunStatus) => unknown;
   followRun?: (id: string, opts: { silent: boolean }) => unknown;
   _parseFileBlocks(content: unknown): { files?: unknown; displayContent?: unknown };
+  /** A thread was read from the server, or a new one starts. */
+  threadRead?: (id: string, messages: readonly HistoryMessage[]) => void;
   scrollToBottom(force?: boolean): void;
   settleScrollBottom?: () => void;
   _revokeAllWebShotBlobs(): void;
@@ -466,6 +468,7 @@ export function createChatHistory(
     messages.value = [];
     currentChatId.value = null;
     currentChatTitle.value = "";
+    deps.threadRead?.("", []);
     deps.setTodoList?.([]);
     deps.applyChatTools?.(typeof deps.defaultToolKeys === "function" ? deps.defaultToolKeys() : []);
     deps.applyChatPlanMode?.(false);
@@ -526,6 +529,7 @@ export function createChatHistory(
     deps._vsInitTail(built.length);
     messages.value = built;
     shown = { id, n: built.length, last: built[built.length - 1] };
+    deps.threadRead?.(id, raws);
     deps.applyChatCtxUsage?.(d.ctx_usage, d.id as string);
     if (isNarrow()) showSidebar.value = false;
     isUserScrolling.value = false;
@@ -579,8 +583,8 @@ export function createChatHistory(
       if (r.type === "ok") {
         const text = r.value;
         if (text !== preview) {
-          // A send started from the preview keeps its thread: the chat is re-read on the next return.
-          if (preview !== null && isStreaming.value) {
+          // A send started from the thread on screen keeps it: the chat is re-read on the next return.
+          if ((sameChat || preview !== null) && isStreaming.value) {
             forgetChat(id);
             return;
           }

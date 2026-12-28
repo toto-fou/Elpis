@@ -4,6 +4,7 @@ import { getUsernameById, ligneUtilisateur, readUserSettings } from "@elpis/auth
 import type { StoredSettings } from "@elpis/auth";
 import { bestEffort, bestEffortDetached, estDict, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { recordedRun } from "@elpis/common/thread-runs";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { englishName } from "@elpis/i18n";
@@ -60,6 +61,7 @@ import { retirerFichiersJoints } from "./fichiers-joints";
 import type { Persister } from "./persistance";
 import { jobsTour } from "./ports-jobs";
 import type { OrigineReveil } from "./ports-jobs";
+import { refuseStalePage } from "./stale-page";
 import type { TurnBody } from "./turn-body-schema";
 
 const log = journal("uvicorn.error");
@@ -437,6 +439,8 @@ export async function prepareTurn(
       );
     }
   }
+  if (chatReadFailed && data.known_runs) throw new HttpError(503, "chat_unreadable");
+  await refuseStalePage(base, uid, chatId, existingChat?.messages, data);
   const planMode = chatReadFailed
     ? await getChatPlanMode(base, uid, chatId)
     : (existingChat?.plan_mode ?? false);
@@ -479,8 +483,10 @@ export async function prepareTurn(
   const isContinue = data.is_continue;
   const derniereQuestion = lastUserText(messages);
   const resumable = data.resumable;
-  const runId = tokenHex(8);
-  const execId = `chat-${runId}`;
+  const runId = data.run_id ?? tokenHex(8);
+  const execId = recordedRun(runId);
+  const question = isContinue ? undefined : msgs.findLast((m) => m["role"] === "user");
+  if (question) question["run_ids"] = [execId];
   const epingles = data.pinned_skills.filter((s): s is string => typeof s === "string" && s !== "");
 
   const project = existingChat?.project_id ? await getProject(base, uid, existingChat.project_id) : null;

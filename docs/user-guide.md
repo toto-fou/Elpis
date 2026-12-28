@@ -739,6 +739,7 @@ The application keeps a limited number of active chats, set by the administrator
 - The sidebar search reads only titles. Give a meaningful title to the chats you will want to find again.
 - Export as **Markdown** to take the exchange into a document, as **JSON** to also keep the measurements of each answer.
 - If a chat shows "This chat no longer exists.", it was deleted from another tab or another computer. The list updates by itself.
+- The same chat can be open in two tabs or on two computers. If you write in the one that is behind, your message is not sent: the chat is brought up to date and your message comes back to the composer. Read what is new, then send it again.
 
 ## Projects
 <!-- help: projects -->

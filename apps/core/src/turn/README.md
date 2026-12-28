@@ -23,6 +23,11 @@ The other chat routes:
 
 - **One turn at a time per conversation**: in-memory presence lock, a single main process
   (`apps/core/src/turn/etat.ts`). A compaction or a generation already running returns 409.
+- **A page that is behind erases nothing**: a turn replaces the stored thread by the one of its page, so the page
+  sends what it has read of the chat (`known_runs`) and the id it draws for its turn (`run_id`, carried by the
+  question and its answer). `apps/core/src/turn/stale-page.ts` answers 409 `chat_changed`, before any write, when
+  the stored thread holds a question the page does not know or an answer it has not read to its end: another tab,
+  a connection cut during the answer. The page reads the thread again, and the message goes back to its input area.
 - **Presence lock never lost**: any exception between taking it and opening the stream releases it. It is
   then reserved until the turn claims it, and a safety net releases it if nobody claims it. If lost, it
   would return 409 on this chat until restart.

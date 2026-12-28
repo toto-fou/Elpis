@@ -14,14 +14,7 @@ const SID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const NOM_PAR_DEFAUT_RE = /^Terminal ([0-9]+)\n?$/u;
 const COLONNES = "id, uid, tid, name, created_at, last_connected_at";
 
-interface LigneSession {
-  id: string;
-  uid: number;
-  tid: number | null;
-  name: string;
-  created_at: number;
-  last_connected_at: number;
-}
+type LigneSession = ReturnType<typeof ligne>;
 
 /** `_valid_sid` : 1 à 64 caractères `[A-Za-z0-9_-]`, rien d'autre (pas même un saut de ligne final). */
 export function sidValide(sid: string): boolean {
@@ -54,7 +47,7 @@ function maintenant(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-function ligne(r: Record<string, unknown>): LigneSession {
+function ligne(r: Record<string, unknown>) {
   return {
     id: String(r["id"]),
     uid: Number(r["uid"]),

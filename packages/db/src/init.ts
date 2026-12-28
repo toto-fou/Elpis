@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 
 import { bestEffort, bitsInterdits, groupeDonnees, modePartage } from "@elpis/common";
 
-import type { Base, Executeur, StatsPool } from "./base";
+import type { Base, Executeur } from "./base";
 import { ErreurBase } from "./erreurs";
 import { MigrationDifferee, MIGRATIONS_TS } from "./migration";
 import type { ContexteMigration, Migration, NotesMigration, PortsMigration } from "./migration";
@@ -179,18 +179,6 @@ export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitRep
   });
 }
 
-export interface DbInfo {
-  backend: string;
-  location: string;
-  generation: number;
-  version: string;
-  size_bytes: number | null;
-  migrations: number;
-  last_migration: string | null;
-  pending_migrations: string[];
-  pool: StatsPool | null;
-}
-
 export interface DbInfoOptions {
   location: string;
   /** Required with SQLite: the size is that of the file and its WAL journal. */
@@ -213,7 +201,7 @@ export function describeLocation(r: {
 }
 
 /** `db_info` : moteur, version, emplacement, taille, migrations, pool. */
-export async function dbInfo(base: Base, options: DbInfoOptions): Promise<DbInfo> {
+export async function dbInfo(base: Base, options: DbInfoOptions) {
   const sqlitePath = options.cheminSqlite;
   if (base.dialecte === "sqlite" && !sqlitePath)
     throw new Error("infoBase: cheminSqlite required with SQLite");

@@ -108,27 +108,8 @@ export interface DependancesOAuth extends PorteFraicheur {
   avertir?(message: string, erreur: unknown): void;
 }
 
-export interface PolitiqueOAuth {
-  enabled: boolean;
-  dcr_enabled: boolean;
-  access_ttl_s: number;
-  refresh_days: number;
-  families: string[];
-}
-
-export interface ClientOAuth {
-  client_id: string;
-  kind: string;
-  name: string;
-  has_secret: boolean;
-  secret_hash: string;
-  auth_method: string;
-  redirect_uris: string[];
-  metadata: Dict;
-  created_at: number;
-  fetched_at: unknown;
-  last_used_at: unknown;
-}
+export type PolitiqueOAuth = ReturnType<typeof politiqueOauth>;
+export type ClientOAuth = ReturnType<typeof client>;
 
 export interface ClientDuRelais {
   user_id: number;
@@ -164,7 +145,7 @@ function entierBorne(v: unknown, defaut: number, bas: number, haut: number): num
 }
 
 /** `policy()` : politique OAuth relue à chaud, bornée par celle des jetons d'outils. */
-export function politiqueOauth(config: unknown): PolitiqueOAuth {
+export function politiqueOauth(config: unknown) {
   const tp = politique(config);
   let refreshDays = entierBorne(valeur(config, "mcp.oauth.refresh_days", 30), 30, 1, 3650);
   if (tp.max_days) refreshDays = Math.min(refreshDays, tp.max_days);
@@ -309,7 +290,7 @@ function jsonOu(brut: unknown, defaut: unknown): unknown {
 
 type LigneClient = Record<string, unknown>;
 
-function client(r: LigneClient): ClientOAuth {
+function client(r: LigneClient) {
   const redirections = jsonOu(r["redirect_uris"], []);
   const meta = jsonOu(r["metadata"], {});
   return {

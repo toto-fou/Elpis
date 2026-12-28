@@ -3,6 +3,7 @@
 import { bacDuCompte, SYSTEM_PATH } from "@elpis/sandbox";
 
 import { envInt } from "@elpis/config";
+import type { NoeudArbre } from "@elpis/contracts";
 import { AgentClient, AgentError, parAgent as withFilesAgent } from ".";
 import type { GitSource, GrepFileHit, GrepHit, ListEntry, StatEntry } from ".";
 import type { FastifyReply } from "fastify";
@@ -119,13 +120,7 @@ export function noCache(reply: FastifyReply): FastifyReply {
 }
 
 /** Node of the explorer tree. */
-export interface FileNode {
-  name: string;
-  path: string;
-  type: "folder" | "file";
-  children?: FileNode[];
-  size?: number;
-}
+export type FileNode = NoeudArbre;
 
 /** Order of the editor's tree: folders first, then names without case, then exact names. */
 export function treeOrder(a: FileNode, b: FileNode): number {

@@ -7,7 +7,7 @@ import { tokenDigest, tokenUrlsafe } from "@elpis/security";
 import { bestEffort, integerFromText, readEach, readOne, safeSlice } from "@elpis/common";
 
 import { ownedTokenRowSchema, tokenRowSchema } from "./account-rows-schema";
-import type { TokenRow as Row } from "./account-rows-schema";
+import type { TokenRow } from "./account-rows-schema";
 import { accesPerimeDe, COLONNES_IDENTITE, compteSuspendu, JOINTURE_IDENTITE } from "./etat-compte";
 import type { PorteFraicheur } from "./etat-compte";
 
@@ -35,24 +35,7 @@ export class AccessRevocationError extends Error {
   }
 }
 
-export interface Politique {
-  tools_enabled: boolean;
-  tools_families: string[];
-  max_days: number;
-  max_per_user: number;
-}
-
-export interface Jeton {
-  id: number;
-  user_id: number;
-  kind: string;
-  name: string;
-  hint: string;
-  families: string[];
-  created_at: number;
-  expires_at: number | null;
-  last_used_at: number | null;
-}
+export type Politique = ReturnType<typeof politique>;
 
 export interface JetonResolu {
   id: number;
@@ -79,7 +62,7 @@ function maintenant(dep: DependancesJetons): number {
 }
 
 /** Personal tool token policy: `mcp.tokens` of the configuration, families reduced to the known external ones, lifetime and quota bounded. */
-export function politique(config: unknown): Politique {
+export function politique(config: unknown) {
   const t = configFileOf(config).mcp.tokens;
   const requested = t.tools_families ?? FAMILLES_EXTERNES;
   return {
@@ -125,20 +108,6 @@ export function validerDemandeOutils(
   return [retenues, d ? t + d * 86400 : null];
 }
 
-function toToken(r: Row): Jeton {
-  return {
-    id: r.id,
-    user_id: r.user_id,
-    kind: r.kind,
-    name: r.name,
-    hint: r.hint,
-    families: r.families,
-    created_at: r.created_at,
-    expires_at: r.expires_at,
-    last_used_at: r.last_used_at,
-  };
-}
-
 export async function verifierQuota(x: Executeur, userId: number, pol: Politique, t: number): Promise<void> {
   const r = await x.get<{ n: number }>(
     "SELECT COUNT(*) AS n FROM tool_tokens WHERE user_id=? AND kind=? AND (expires_at IS NULL OR expires_at>?)",
@@ -157,7 +126,7 @@ export async function creerJeton(
   nom = "",
   fams: readonly string[] = [],
   jours?: number | string,
-): Promise<[string, Jeton]> {
+): Promise<[string, TokenRow]> {
   if (type !== TOKEN_KIND) throw new ErreurJeton("Unknown token type.");
   const pol = politique(dep.config());
   if (!pol.tools_enabled) throw new ErreurJeton("Tool tokens are turned off by the administrator.");
@@ -224,10 +193,9 @@ export async function resoudreJeton(
     return null;
   }
   if (!r) return null;
-  const lue = readOne(ownedTokenRowSchema, r, "[auth] personal token row refused");
-  if (lue === null || lue.kind !== TOKEN_KIND || compteSuspendu(r)) return null;
+  const l = readOne(ownedTokenRowSchema, r, "[auth] personal token row refused");
+  if (l === null || l.kind !== TOKEN_KIND || compteSuspendu(r)) return null;
   if (await accesPerimeDe(dep, r, maintenant(dep))) return null;
-  const l = toToken(lue);
   if (l.expires_at !== null && l.expires_at <= maintenant(dep)) return null;
   const fams = l.families.filter((f) => pol.tools_families.includes(f));
   if (!fams.length) return null;
@@ -235,7 +203,7 @@ export async function resoudreJeton(
   return {
     id: l.id,
     user_id: l.user_id,
-    username: lue.username,
+    username: l.username,
     kind: TOKEN_KIND,
     name: l.name,
     families: fams,
@@ -243,23 +211,22 @@ export async function resoudreJeton(
   };
 }
 
-export async function listerJetons(x: Executeur, userId: number): Promise<Jeton[]> {
+export async function listerJetons(x: Executeur, userId: number): Promise<TokenRow[]> {
   const sql = `SELECT ${COLONNES} FROM tool_tokens WHERE user_id=? AND kind=?`;
   return readEach(
     tokenRowSchema,
     await x.all(`${sql} ORDER BY created_at DESC, id DESC`, [userId, TOKEN_KIND]),
     "[auth] personal token row refused",
-  ).map(toToken);
+  );
 }
 
-export async function lireJeton(x: Executeur, userId: number, id: number): Promise<Jeton | null> {
+export async function lireJeton(x: Executeur, userId: number, id: number): Promise<TokenRow | null> {
   const r = await x.get(`SELECT ${COLONNES} FROM tool_tokens WHERE id=? AND user_id=? AND kind=?`, [
     id,
     userId,
     TOKEN_KIND,
   ]);
-  const lue = r ? readOne(tokenRowSchema, r, "[auth] personal token row refused") : null;
-  return lue === null ? null : toToken(lue);
+  return r ? readOne(tokenRowSchema, r, "[auth] personal token row refused") : null;
 }
 
 export async function revoquerJeton(x: Executeur, userId: number, id: number): Promise<boolean> {
@@ -271,7 +238,7 @@ export async function regenererJeton(
   dep: DependancesJetons,
   userId: number,
   id: number,
-): Promise<[string, Jeton] | null> {
+): Promise<[string, TokenRow] | null> {
   return dep.base.ecriture(async (x) => {
     const ancien = await lireJeton(x, userId, id);
     if (!ancien) return null;

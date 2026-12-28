@@ -6,6 +6,7 @@ import { castFloat, greatest } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { Verrou } from "@elpis/mcp";
 import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/security";
+import type { z } from "zod";
 
 import { axNodeRowSchema, axNodeCountSchema, axSelectorRowSchema, axSumSchema } from "./ax-rows-schema";
 import { parseChatMessageText } from "./tool-call-schema";
@@ -147,12 +148,7 @@ async function retirerIdentifiantsDuSite(x: Executeur, site: string): Promise<nu
 
 // ── Lecture ──────────────────────────────────────────────────────────────
 
-export interface Selector {
-  strategy: string;
-  value: string;
-  success_count: number;
-  failure_count: number;
-}
+export type Selector = z.infer<typeof axSelectorRowSchema>;
 
 export interface DomNode {
   id: number;

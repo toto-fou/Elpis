@@ -12,6 +12,7 @@ import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
 import ConsoleTextRow from "./ConsoleTextRow.vue";
 import EngineCapabilities from "./EngineCapabilities.vue";
+import ModelPicker from "./ModelPicker.vue";
 import ConsoleSubtabs from "./ConsoleSubtabs.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 import ConsoleNumberField from "./ConsoleNumberField.vue";
@@ -41,6 +42,12 @@ const engineType = computed(() => declaredType(adm.configForm?.llama?.engine));
 const profile = computed(() => consoleProfile(engineType.value));
 // The report describes the saved engine: another type in the form waits for a save.
 const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !== engineType.value);
+
+/** Shows the form of an engine: the local one, a connector, or a new one. */
+function selectEngine(id: string): void {
+  adm.engineSel = id;
+  adm.onEngineSelect();
+}
 </script>
 
 <template>
@@ -74,10 +81,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   type="button"
                   class="adm-btn adm-tool adm-btn--sm"
                   :class="adm.engineSel === '__new__' ? 'border-blue-300 bg-blue-50 text-blue-700' : ''"
-                  @click="
-                    adm.engineSel = '__new__';
-                    adm.onEngineSelect();
-                  "
+                  @click="selectEngine('__new__')"
                 >
                   <i class="ph ph-plus" aria-hidden="true"></i> {{ t("common:actions.add") }}
                 </button>
@@ -94,18 +98,8 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                       ? 'border-blue-300 bg-blue-50/50'
                       : 'border-transparent hover:border-slate-200'
                   "
-                  @click="
-                    adm.engineSel = '__local__';
-                    adm.onEngineSelect();
-                  "
-                  @keydown.enter.prevent="
-                    adm.engineSel = '__local__';
-                    adm.onEngineSelect();
-                  "
-                  @keydown.space.prevent="
-                    adm.engineSel = '__local__';
-                    adm.onEngineSelect();
-                  "
+                  @click="selectEngine('__local__')"
+                  @keydown.enter.space.prevent="selectEngine('__local__')"
                 >
                   <i
                     class="ph ph-cpu text-base shrink-0"
@@ -144,18 +138,8 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                       ? 'border-blue-300 bg-blue-50/50'
                       : 'border-transparent hover:border-slate-200'
                   "
-                  @click="
-                    adm.engineSel = String(c.id);
-                    adm.onEngineSelect();
-                  "
-                  @keydown.enter.prevent="
-                    adm.engineSel = String(c.id);
-                    adm.onEngineSelect();
-                  "
-                  @keydown.space.prevent="
-                    adm.engineSel = String(c.id);
-                    adm.onEngineSelect();
-                  "
+                  @click="selectEngine(String(c.id))"
+                  @keydown.enter.space.prevent="selectEngine(String(c.id))"
                 >
                   <i
                     class="ph ph-plugs-connected text-base shrink-0"
@@ -868,66 +852,32 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 for="cnx-voice-stt-model"
               >
                 <div class="flex items-center gap-2">
-                  <span
-                    v-if="adm.configForm.voice.stt.format === 'whisper.cpp'"
-                    class="text-sm text-slate-600"
-                    :title="adm.voiceModels.stt.detail"
+                  <ModelPicker
+                    id="cnx-voice-stt-model"
+                    v-model="adm.configForm.voice.stt.model"
+                    data-field="config:voice.stt.model"
+                    :source="adm.voiceModels.stt"
+                    :absent="
+                      t('admin:connections.voice.absent_from_server', {
+                        name: adm.configForm.voice.stt.model,
+                      })
+                    "
+                    :placeholder="t('admin:connections.voice.model_placeholder')"
+                    :reread-label="t('admin:connections.voice.reread_models')"
+                    @reread="adm.loadVoiceModels('stt')"
                   >
-                    {{
-                      adm.voiceModels.stt.state === "err"
-                        ? adm.voiceModels.stt.error
-                        : t("admin:connections.voice.default_loaded")
-                    }}
-                  </span>
-                  <template v-else>
-                    <select
-                      v-if="adm.voiceModels.stt.models.length"
-                      id="cnx-voice-stt-model"
-                      v-model="adm.configForm.voice.stt.model"
-                      data-field="config:voice.stt.model"
-                      class="set-select w-full max-w-sm font-mono text-xs"
+                    <span
+                      v-if="adm.configForm.voice.stt.format === 'whisper.cpp'"
+                      class="text-sm text-slate-600"
+                      :title="adm.voiceModels.stt.detail"
                     >
-                      <option
-                        v-if="
-                          adm.configForm.voice.stt.model &&
-                          !adm.voiceModels.stt.models.some((m) => m.id === adm.configForm?.voice.stt.model)
-                        "
-                        :value="adm.configForm.voice.stt.model"
-                      >
-                        {{
-                          t("admin:connections.voice.absent_from_server", {
-                            name: adm.configForm.voice.stt.model,
-                          })
-                        }}
-                      </option>
-                      <option v-for="m in adm.voiceModels.stt.models" :key="m.id" :value="m.id">
-                        {{ m.label || m.id }}
-                      </option>
-                    </select>
-                    <input
-                      v-else
-                      id="cnx-voice-stt-model"
-                      v-model="adm.configForm.voice.stt.model"
-                      data-field="config:voice.stt.model"
-                      :placeholder="t('admin:connections.voice.model_placeholder')"
-                      :title="adm.voiceModels.stt.error || t('admin:connections.voice.list_unavailable')"
-                      class="set-input font-mono text-xs"
-                    />
-                  </template>
-                  <button
-                    type="button"
-                    :disabled="adm.voiceModels.stt.state === 'busy'"
-                    class="adm-btn adm-btn--icon"
-                    :title="t('admin:connections.voice.reread_title')"
-                    :aria-label="t('admin:connections.voice.reread_models')"
-                    @click="adm.loadVoiceModels('stt')"
-                  >
-                    <i
-                      class="ph ph-arrows-clockwise"
-                      :class="adm.voiceModels.stt.state === 'busy' ? 'animate-spin' : ''"
-                      aria-hidden="true"
-                    ></i>
-                  </button>
+                      {{
+                        adm.voiceModels.stt.state === "err"
+                          ? adm.voiceModels.stt.error
+                          : t("admin:connections.voice.default_loaded")
+                      }}
+                    </span>
+                  </ModelPicker>
                 </div>
               </ConsoleRow>
               <ConsoleRow
@@ -1023,43 +973,15 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 for="cnx-voice-tts-model"
               >
                 <div class="flex items-center gap-2">
-                  <select
-                    v-if="adm.voiceModels.tts.models.length"
+                  <ModelPicker
                     id="cnx-voice-tts-model"
                     v-model="adm.configForm.voice.tts.model"
                     data-field="config:voice.tts.model"
-                    class="set-select w-full max-w-sm font-mono text-xs"
-                  >
-                    <option v-if="!adm.configForm.voice.tts.model" value="" disabled>
-                      {{ t("admin:connections.voice.choose") }}
-                    </option>
-                    <option v-for="m in adm.voiceModels.tts.models" :key="m.id" :value="m.id">
-                      {{ m.label || m.id }}
-                    </option>
-                  </select>
-                  <input
-                    v-else
-                    id="cnx-voice-tts-model"
-                    v-model="adm.configForm.voice.tts.model"
-                    data-field="config:voice.tts.model"
+                    :source="adm.voiceModels.tts"
                     :placeholder="t('admin:connections.voice.tts_model_placeholder')"
-                    :title="adm.voiceModels.tts.error || t('admin:connections.voice.list_unavailable')"
-                    class="set-input font-mono text-xs"
+                    :reread-label="t('admin:connections.voice.reread_models')"
+                    @reread="adm.loadVoiceModels('tts')"
                   />
-                  <button
-                    type="button"
-                    :disabled="adm.voiceModels.tts.state === 'busy'"
-                    class="adm-btn adm-btn--icon"
-                    :title="t('admin:connections.voice.reread_title')"
-                    :aria-label="t('admin:connections.voice.reread_models')"
-                    @click="adm.loadVoiceModels('tts')"
-                  >
-                    <i
-                      class="ph ph-arrows-clockwise"
-                      :class="adm.voiceModels.tts.state === 'busy' ? 'animate-spin' : ''"
-                      aria-hidden="true"
-                    ></i>
-                  </button>
                 </div>
               </ConsoleRow>
 
@@ -1073,58 +995,25 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   </p>
                 </div>
                 <div class="flex items-center gap-2">
-                  <select
-                    v-if="adm.configForm.voice.tts.format !== 'openai' && adm.voiceModels.tts.models.length"
+                  <ModelPicker
                     id="cnx-voice-voix"
                     v-model="adm.configForm.voice.tts.voice"
                     data-field="config:voice.tts.voice"
-                    class="set-select w-full max-w-sm font-mono text-xs"
-                  >
-                    <option
-                      v-if="
-                        adm.configForm.voice.tts.voice &&
-                        !adm.voiceModels.tts.models.some((m) => m.id === adm.configForm?.voice.tts.voice)
-                      "
-                      :value="adm.configForm.voice.tts.voice"
-                    >
-                      {{
-                        t("admin:connections.voice.absent_voice", { name: adm.configForm.voice.tts.voice })
-                      }}
-                    </option>
-                    <option v-for="m in adm.voiceModels.tts.models" :key="m.id" :value="m.id">
-                      {{ m.label || m.id }}
-                    </option>
-                  </select>
-                  <input
-                    v-else
-                    id="cnx-voice-voix"
-                    v-model="adm.configForm.voice.tts.voice"
-                    data-field="config:voice.tts.voice"
+                    :source="adm.voiceModels.tts"
+                    :absent="
+                      t('admin:connections.voice.absent_voice', { name: adm.configForm.voice.tts.voice })
+                    "
                     :placeholder="
                       adm.configForm.voice.tts.format === 'openai' ? 'alloy' : 'fr_FR-siwis-medium'
                     "
-                    :title="
+                    :typed="
                       adm.configForm.voice.tts.format === 'openai'
                         ? t('admin:connections.voice.voice_hint')
-                        : adm.voiceModels.tts.error || t('admin:connections.voice.list_unavailable')
+                        : undefined
                     "
-                    class="set-input font-mono text-xs"
+                    :reread-label="t('admin:connections.voice.reread_voices')"
+                    @reread="adm.loadVoiceModels('tts')"
                   />
-                  <button
-                    v-if="adm.configForm.voice.tts.format !== 'openai'"
-                    type="button"
-                    :disabled="adm.voiceModels.tts.state === 'busy'"
-                    class="adm-btn adm-btn--icon"
-                    :title="t('admin:connections.voice.reread_title')"
-                    :aria-label="t('admin:connections.voice.reread_voices')"
-                    @click="adm.loadVoiceModels('tts')"
-                  >
-                    <i
-                      class="ph ph-arrows-clockwise"
-                      :class="adm.voiceModels.tts.state === 'busy' ? 'animate-spin' : ''"
-                      aria-hidden="true"
-                    ></i>
-                  </button>
                 </div>
               </div>
 
@@ -1386,66 +1275,32 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               for="cnx-image-model"
             >
               <div class="flex items-center gap-2 min-w-0">
-                <span
-                  v-if="adm.configForm.image.provider === 'sdcpp'"
-                  class="text-sm text-slate-600 font-mono truncate"
-                  :title="adm.imageModels.error"
+                <ModelPicker
+                  id="cnx-image-model"
+                  v-model="adm.configForm.image.model"
+                  data-field="config:image.model"
+                  :source="adm.imageModels"
+                  :absent="
+                    t('admin:connections.images.absent_from_server', { name: adm.configForm.image.model })
+                  "
+                  :placeholder="t('admin:connections.images.model_placeholder')"
+                  :reread-label="t('admin:connections.voice.reread_models')"
+                  @reread="adm.loadImageModels()"
                 >
-                  {{
-                    adm.imageModels.state === "err"
-                      ? adm.imageModels.error
-                      : (adm.imageModels.models[0] &&
-                          (adm.imageModels.models[0].label || adm.imageModels.models[0].id)) ||
-                        t("admin:connections.voice.default_loaded")
-                  }}
-                </span>
-                <template v-else>
-                  <select
-                    v-if="adm.imageModels.models.length"
-                    id="cnx-image-model"
-                    v-model="adm.configForm.image.model"
-                    data-field="config:image.model"
-                    class="set-select w-full max-w-sm font-mono text-xs"
+                  <span
+                    v-if="adm.configForm.image.provider === 'sdcpp'"
+                    class="text-sm text-slate-600 font-mono truncate"
+                    :title="adm.imageModels.error"
                   >
-                    <option
-                      v-if="
-                        adm.configForm.image.model &&
-                        !adm.imageModels.models.some((m) => m.id === adm.configForm?.image.model)
-                      "
-                      :value="adm.configForm.image.model"
-                    >
-                      {{
-                        t("admin:connections.images.absent_from_server", { name: adm.configForm.image.model })
-                      }}
-                    </option>
-                    <option v-for="m in adm.imageModels.models" :key="m.id" :value="m.id">
-                      {{ m.label || m.id }}
-                    </option>
-                  </select>
-                  <input
-                    v-else
-                    id="cnx-image-model"
-                    v-model="adm.configForm.image.model"
-                    data-field="config:image.model"
-                    :placeholder="t('admin:connections.images.model_placeholder')"
-                    :title="adm.imageModels.error || t('admin:connections.voice.list_unavailable')"
-                    class="set-input font-mono text-xs"
-                  />
-                </template>
-                <button
-                  type="button"
-                  :disabled="adm.imageModels.state === 'busy'"
-                  class="adm-btn adm-btn--icon"
-                  :title="t('admin:connections.voice.reread_title')"
-                  :aria-label="t('admin:connections.voice.reread_models')"
-                  @click="adm.loadImageModels()"
-                >
-                  <i
-                    class="ph ph-arrows-clockwise"
-                    :class="adm.imageModels.state === 'busy' ? 'animate-spin' : ''"
-                    aria-hidden="true"
-                  ></i>
-                </button>
+                    {{
+                      adm.imageModels.state === "err"
+                        ? adm.imageModels.error
+                        : (adm.imageModels.models[0] &&
+                            (adm.imageModels.models[0].label || adm.imageModels.models[0].id)) ||
+                          t("admin:connections.voice.default_loaded")
+                    }}
+                  </span>
+                </ModelPicker>
               </div>
             </ConsoleRow>
             <template v-if="adm.configForm.image.url && adm.configForm.image.url.startsWith('https')">

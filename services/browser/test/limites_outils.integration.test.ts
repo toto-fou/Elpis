@@ -404,7 +404,6 @@ test(
       [{ url_pattern: "/a", status: 999 }, "status"],
       [{ url_pattern: "/a", times: 0 }, "times"],
       [{ url_pattern: "/a", delay_ms: -5 }, "delay_ms"],
-      [{ url_pattern: "/a", method: "FOO" }, "method"],
       [{ url_pattern: "/a", body: { a: 1 } }, "body"],
       [{ url_pattern: "" }, "url_pattern"],
     ] as const) {

@@ -4,6 +4,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
+import { effectScope, ref } from "vue";
+
+import { SessionManager } from "../../src/features/auth/session";
+import { setupEditor } from "../../src/features/editor/editor";
+import { clientSurFetch, json } from "../aides";
 
 const SRC = join(import.meta.dirname, "../../src");
 const read = (...p: string[]): string => readFileSync(join(SRC, ...p), "utf8");
@@ -20,10 +25,28 @@ describe("interrupted restore marker", () => {
     }
   });
 
-  it("the editor relays it to the template", () => {
-    const js = read("features", "editor", "editor.ts");
-    expect(js.split("restoreIncomplete").length - 1).toBeGreaterThanOrEqual(2);
-    expect(js).toContain("dismissRestoreIncomplete");
+  it("the editor relays it to the template", async () => {
+    const marker = { snap_id: "s1", ts: 1_700_000_000 };
+    const scope = effectScope();
+    const ed = scope.run(() =>
+      setupEditor(
+        new SessionManager(),
+        { user: ref({ id: 1, username: "a" }), settings: ref({}) },
+        {
+          showToast: () => {},
+          http: clientSurFetch(() => json({ items: [], max: 10, last_restore_incomplete: marker })),
+          openConfirm: () => Promise.resolve(true),
+          openPrompt: () => Promise.resolve(null),
+          showSidebar: ref(true),
+        },
+      ),
+    )!;
+    await ed.loadSnapshots();
+    expect(ed.restoreIncomplete.value).toEqual(marker);
+    expect(ed.restoreIncompleteWhen()).not.toBe("");
+    await ed.dismissRestoreIncomplete();
+    expect(ed.restoreIncomplete.value).toBeNull();
+    scope.stop();
   });
 
   it("the template shows a dismissible banner", () => {

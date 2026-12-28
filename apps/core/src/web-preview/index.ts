@@ -1,87 +1,145 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/web-preview/index.ts — editor web preview (main only): address of the preview, ticket route, and its listener with the process. */
-import type { Server } from "node:http";
+/** apps/core/src/web-preview/index.ts — editor web preview (main only): the page around a view, and the views themselves, on Elpis's own address. */
+import { join } from "node:path";
 
-import { metaSession, revaliderFlux } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
-import { config, configFile, httpsEnabled, httpsPorts, sessionCookieAttrs } from "@elpis/config";
-import { webPreviewBodySchema } from "@elpis/contracts";
-import { parseBody } from "@elpis/http";
-import { LANGUAGE_COOKIE } from "@elpis/i18n";
-import { chargerConfigBac } from "@elpis/sandbox/shared";
-import type { FastifyRequest } from "fastify";
+import { estInterSite, exigerUtilisateur, metaSession, revaliderFlux } from "@elpis/auth";
+import { HttpError, warnThrottled } from "@elpis/common";
+import { config } from "@elpis/config";
+import { intParam, parseParams, textParam } from "@elpis/http";
+import { chargerConfigBac, profilParId } from "@elpis/sandbox/shared";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import { requestAccountId } from "../accounts/routes";
 import { memoKey } from "../core-module";
 import type { CoreContext, CoreModule } from "../core-module";
-import { hoteParDefaut } from "../ecoute";
-import { COOKIE_LIAISON } from "../identity/oidc/flux";
+import { currentLanguage } from "../language";
 import { AUCUN_HOTE, entetesRelais, identiteRelais, sandboxHostFor } from "../relay";
-import { Grants } from "./grants";
+import { escapeHtml } from "../web/html";
+import { Pages } from "../web/pages";
+import { frontEndNames } from "./headers";
 import type { PageNetwork } from "./headers";
-import { previewOrigin, requestOrigin } from "./origin";
-import { CLAIM_PATH, createPreviewServer } from "./server";
+import { expired, noticePage, NOTICE_POLICY, wrapperPolicy } from "./page";
+import { createRelay, FRAMES, readViewPath, WEB_VIEW } from "./relay";
+import type { Relay } from "./relay";
+import { Views } from "./views";
+import type { Asker } from "./views";
 
-const LISTEN_PORT = 8003;
-const NO_NETWORK: PageNetwork = { mode: "none", ips: [], domains: [], ports: [] };
+const SWEEP_MS = 30_000;
+/** Everything Elpis itself shows in a frame. */
+const FRAMED = /^\/(?:webview|apercu-code|api\/sandbox\/(?:pv\/|office\/pdf\/)[^?]*)(?:\?|$)/u;
 
 interface WebPreview {
-  readonly grants: Grants;
-  server: Server | null;
+  readonly views: Views;
+  readonly pages: Pages;
+  readonly relay: Relay;
 }
-
-const PREVIEW = memoKey<WebPreview>("web-preview");
-const previewOf = (ctx: CoreContext): WebPreview =>
-  ctx.memo(PREVIEW, () => ({ grants: new Grants(), server: null }));
 
 /** Network profile applied to the account's sandbox; an unknown one counts as no network. */
-async function networkOf(uid: number): Promise<PageNetwork> {
-  const id = (await identiteRelais(uid)).network_profile_id;
-  return chargerConfigBac().network_profiles.find((p) => p.id === id) ?? NO_NETWORK;
+async function readNetwork(uid: number): Promise<PageNetwork> {
+  return profilParId(chargerConfigBac(), (await identiteRelais(uid)).network_profile_id);
 }
 
-function listenPort(): number {
-  const port = Number(process.env["PREVIEW_PORT"] ?? LISTEN_PORT);
-  if (Number.isInteger(port) && port > 0 && port <= 65535) return port;
-  throw new Error("PREVIEW_PORT: expected a port number");
-}
-
-/** Origin of the preview for the page that asks. */
-export function previewOriginFor(req: FastifyRequest): string {
-  return previewOrigin(requestOrigin(req), {
-    url: configFile().security.preview_url,
-    https: httpsEnabled(),
-    httpsPort: httpsPorts().preview,
-    directPort: listenPort(),
-  });
-}
-
-async function start(ctx: CoreContext): Promise<void> {
-  const preview = previewOf(ctx);
-  const server = createPreviewServer({
-    grants: preview.grants,
+function create(): WebPreview {
+  const views = new Views();
+  const pages = new Pages(join(config.PROJECT_ROOT, "apps", "frontend"), config.BUILD_ID);
+  const relay = createRelay({
+    views,
     host: async (uid) => {
       const host = await sandboxHostFor(uid);
       if (host === null || !host.token) throw new Error(AUCUN_HOTE);
       return { url: host.url, headers: await entetesRelais(host, uid) };
     },
-    network: networkOf,
-    isReserved: (name) =>
-      name === sessionCookieAttrs().cookie_name || name === COOKIE_LIAISON || name === LANGUAGE_COOKIE,
+    network: readNetwork,
+    script: () => pages.code("webview-page"),
   });
-  const host = hoteParDefaut(config.CONFIG_JSON_PATH, ctx.journal);
-  // A port already taken leaves the application without its preview, not without itself.
-  await new Promise<void>((done) => {
-    server.once("error", (e) => {
-      ctx.journal.error(`[preview] not listening on ${host}:${listenPort()}: ${e.message}`);
-      done();
-    });
-    server.listen(listenPort(), host, () => {
-      preview.server = server;
-      ctx.journal.info(`[preview] listening on ${host}:${listenPort()}`);
-      done();
-    });
+  return { views, pages, relay };
+}
+
+const PREVIEW = memoKey<WebPreview>("web-preview");
+const previewOf = (ctx: CoreContext): WebPreview => ctx.memo(PREVIEW, create);
+
+const sessionId = (req: FastifyRequest): string => String(req.session.get("_sid") ?? "");
+
+/** Account and session a request carries, trusted for nothing more than turning away somebody else. */
+function askerOf(req: FastifyRequest): Asker | null {
+  const uid = req.session.get("user_id");
+  return typeof uid === "number" ? { uid, session: sessionId(req) } : null;
+}
+
+/** The frame around a view asks for it every minute with the session: a session refused, even for its idle time, ends the view. */
+async function checkSession(ctx: CoreContext, req: FastifyRequest, id: string): Promise<void> {
+  try {
+    await exigerUtilisateur(req, ctx.auth);
+  } catch (e) {
+    if (!(e instanceof HttpError)) throw e;
+    previewOf(ctx).views.end(id);
+  }
+}
+
+/** Requests to a view are answered here; elsewhere, only what Elpis shows in a frame may be asked for by one. */
+function answerViews(ctx: CoreContext, app: FastifyInstance): void {
+  const { relay } = previewOf(ctx);
+  app.addHook("onRequest", async (req, reply) => {
+    const path = readViewPath(req.originalUrl);
+    if (path === null) {
+      const dest = String(req.headers["sec-fetch-dest"]);
+      if (dest !== "document" && FRAMES.has(dest) && !FRAMED.test(req.originalUrl))
+        throw new HttpError(403, "This address is not shown in a frame.");
+      return;
+    }
+    void reply.hijack();
+    const o = { ...path, host: req.host, asker: askerOf(req) };
+    const isCheck = path.path === "" && req.method === "HEAD" && o.asker !== null;
+    try {
+      if (isCheck) await checkSession(ctx, req, path.id);
+      await (req.ws ? relay.upgrade(req.raw, o) : relay.answer(req.raw, reply.raw, o));
+    } catch (e) {
+      warnThrottled("[preview] request refused", e);
+      req.raw.socket.destroy();
+    }
   });
+}
+
+/** Opened by the editor or by the person, never by another site: its address says which server and which page. */
+async function showWrapper(
+  ctx: CoreContext,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<FastifyReply> {
+  if (estInterSite(req.headers, req.host)) throw new HttpError(403, "Opened from another site.");
+  const { port, path } = parseParams(req, {
+    query: { port: intParam({ min: 1, max: 65_535 }), path: textParam().default("/") },
+  }).query;
+  const { views, pages } = previewOf(ctx);
+  const uid = requestAccountId(req);
+  const session = sessionId(req);
+  const loginTs = req.session.get("_login_ts");
+  const meta = metaSession(req.session);
+  const id = views.open({
+    uid,
+    session,
+    port,
+    language: currentLanguage(),
+    frontEnd: frontEndNames(req.headers),
+    isLive: () => revaliderFlux(ctx.auth, uid, loginTs, session, meta),
+  });
+  const base = `${WEB_VIEW}/${id}`;
+  const isRestricted = (await readNetwork(uid)).mode !== "bridge";
+  const view = JSON.stringify({
+    base,
+    port,
+    path: path.startsWith("/") ? path : "/",
+    account: uid,
+    isRestricted,
+  });
+  return reply
+    .type("text/html; charset=utf-8")
+    .headers({
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "content-security-policy": wrapperPolicy({ host: req.host, base, port }),
+    })
+    .send(pages.rendre("webview.html", currentLanguage()).replace('"@view"', () => `"${escapeHtml(view)}"`));
 }
 
 export const module: CoreModule = {
@@ -89,49 +147,36 @@ export const module: CoreModule = {
   modes: ["main"],
   wire: {
     relay: (ctx) => {
-      ctx.cycle.auDemarrage("web preview", () => start(ctx));
-      ctx.cycle.signalArret.addEventListener("abort", () => previewOf(ctx).grants.close(), { once: true });
-      ctx.cycle.alArret("web preview", () => {
-        previewOf(ctx).server?.close();
-        previewOf(ctx).server?.closeAllConnections();
+      const { relay } = previewOf(ctx);
+      let timer: NodeJS.Timeout | undefined;
+      ctx.cycle.auDemarrage("web preview", () => {
+        timer = setInterval(relay.sweep, SWEEP_MS).unref();
       });
+      ctx.cycle.signalArret.addEventListener("abort", () => relay.close(), { once: true });
+      ctx.cycle.alArret("web preview", () => clearInterval(timer));
     },
   },
+  extensions: (ctx) => [(app) => answerViews(ctx, app)],
   routes: (ctx) => ({
     nom: "web-preview",
+    contexte: (app) => {
+      // Shown as a page, in the editor or alone in a tab.
+      app.setErrorHandler((e, req, reply) => {
+        if (!(e instanceof HttpError) || ![401, 403].includes(e.statusCode)) throw e;
+        return reply
+          .code(e.statusCode)
+          .type("text/html; charset=utf-8")
+          .headers({ "cache-control": "no-store", "content-security-policy": NOTICE_POLICY })
+          .send(noticePage(...expired(req.headers.cookie)));
+      });
+    },
     routes: [
       {
-        methode: "POST",
-        chemin: "/api/web-preview/open",
+        methode: "GET",
+        chemin: WEB_VIEW,
         processus: ["main"],
         acces: "session",
-        traiter: async (req, reply) => {
-          const { port } = parseBody(req, webPreviewBodySchema);
-          const preview = previewOf(ctx);
-          if (preview.server === null)
-            throw new HttpError(503, "The web preview is not running on this server.");
-          const uid = requestAccountId(req);
-          const embedder = requestOrigin(req);
-          const origin = previewOriginFor(req);
-          // On Elpis's own origin the page would act as the account.
-          if (!embedder || !origin || origin === embedder)
-            throw new HttpError(
-              503,
-              "The address of the web preview is not usable: check security.preview_url.",
-            );
-          const loginTs = req.session.get("_login_ts");
-          const sid = req.session.get("_sid");
-          const meta = metaSession(req.session);
-          const isLive = (): Promise<boolean> => revaliderFlux(ctx.auth, uid, loginTs, sid, meta);
-          const ticket = preview.grants.ticket({ uid, port, origin, embedder, isLive });
-          void reply.header("cache-control", "no-store");
-          return {
-            origin,
-            claim: origin + CLAIM_PATH,
-            ticket,
-            restricted: (await networkOf(uid)).mode !== "bridge",
-          };
-        },
+        traiter: (req, reply) => showWrapper(ctx, req, reply),
       },
     ],
   }),

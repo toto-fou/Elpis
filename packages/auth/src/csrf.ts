@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/src/csrf.ts — garde CSRF globale (security/csrf.py) : requête mutante et cross-site portant le cookie de session → 403. */
+/** packages/auth/src/csrf.ts — global CSRF guard: a mutating cross-site request that carries the session cookie gets a 403. */
 import { isIP } from "node:net";
 
 const SITES_PERMIS = new Set(["same-origin", "none"]);
@@ -57,7 +57,7 @@ export function netlocUrl(url: string): string {
   return netloc;
 }
 
-/** `is_cross_site` : Sec-Fetch-Site d'abord, Origin (`null` ou hôte ≠ Host) en repli ; ni l'un ni l'autre = client non navigateur, toléré. */
+/** Sec-Fetch-Site first, else Origin (`null`, or another host than Host); with neither, it is not a browser: tolerated. */
 export function estInterSite(e: Entetes, hoteParDefaut = ""): boolean {
   const site = entete(e, "sec-fetch-site").trim().toLowerCase();
   if (site) return !SITES_PERMIS.has(site);
@@ -76,10 +76,10 @@ export function estInterSite(e: Entetes, hoteParDefaut = ""): boolean {
   return false;
 }
 
-/** Préfixes laissés libres (webhooks signés appelables cross-origin). */
-export const PREFIXES_EXEMPTES_CSRF: readonly string[] = ["/api/webhooks/"];
+/** Paths that other pages may call: signed webhooks, and web previews, whose isolated page is foreign to Elpis and which act with no session. */
+export const PREFIXES_EXEMPTES_CSRF: readonly string[] = ["/api/webhooks/", "/webview/"];
 
-/** Routes qui ouvrent une session : contrôlées même sans cookie (CSRF de connexion). */
+/** Routes that open a session: checked even without a cookie (login CSRF). */
 const CHEMINS_CSRF_SANS_COOKIE: ReadonlySet<string> = new Set([
   "/api/login-lite",
   "/api/auth/oidc/link-proof",
@@ -87,7 +87,7 @@ const CHEMINS_CSRF_SANS_COOKIE: ReadonlySet<string> = new Set([
 
 const DEPART_SSO = /^\/api\/auth\/oidc\/[a-z0-9][a-z0-9-]{0,30}\/start$/u;
 
-/** Vrai pour une route qui ouvre une session ou lance un flux de connexion (`login-lite`, départ SSO d'un fournisseur). */
+/** True for a route that opens a session or starts a sign-in (`login-lite`, start of a provider's SSO). */
 export function cheminSansCookie(chemin: string): boolean {
   return CHEMINS_CSRF_SANS_COOKIE.has(chemin) || DEPART_SSO.test(chemin);
 }

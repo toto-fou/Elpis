@@ -61,8 +61,7 @@ Multi-process application:
 | **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Word, PowerPoint and Excel files made in its own threads (`packages/office`) |
 | **llama-server** | 8080 | Local inference engine, standalone |
 | **browser-service** | — (Unix socket in each sandbox) | Node + Playwright (`pw_*` tools), started by the tool host inside each account's sandbox — optional |
-| **Web preview** | 8003 (inside main) | Servers of an account's sandbox shown in the editor, on their own port so that a previewed page has its own origin; see `apps/core/src/web-preview/` |
-| **Caddy** | 443/8443/8444/80 | Local TLS front end — optional |
+| **Caddy** | 443/8443/80 | Local TLS front end — optional |
 | **desktop-agent** | 8765 (on the controlled machine) | Windows/Linux screen control — optional |
 
 The main and admin processes share the **same session secret** (injected by
@@ -115,7 +114,7 @@ flowchart TB
     end
 
     subgraph Edge["Front end (optional)"]
-        Caddy["Caddy :443/:8443/:8444<br/>local PKI · catch-all"]
+        Caddy["Caddy :443/:8443<br/>local PKI · catch-all"]
     end
 
     subgraph AppServer["Application server (TypeScript core)"]
@@ -171,8 +170,8 @@ Four distinct roles coexist:
 flowchart LR
     subgraph host1["Application host"]
         direction TB
-        c["Caddy :443 · :8443 · :8444 · :80"]
-        m["main :8001<br/>web preview :8003"]
+        c["Caddy :443 · :8443 · :80"]
+        m["main :8001"]
         a["admin :8002"]
         s["toolhost :8765<br/>(apps/toolhost, Node)"]
         d[["user_db/ · user_sandboxes/<br/>user_skills/ · user_skins/"]]
@@ -563,7 +562,7 @@ independent of the state of the Routines feature.
 
 | Mechanism | Module | Note |
 |---|---|---|
-| **CSRF** | `packages/auth/src/csrf.ts` | On mutating requests; `Sec-Fetch-Site` primary, `Origin` as fallback; no cookie ⇒ tolerated; exemption `/api/webhooks/`; WebSocket handshakes are checked separately |
+| **CSRF** | `packages/auth/src/csrf.ts` | On mutating requests; `Sec-Fetch-Site` primary, `Origin` as fallback; no cookie ⇒ tolerated; exemptions `/api/webhooks/` and `/webview/` (web previews, where the page is foreign to Elpis and acts with no session); WebSocket handshakes are checked separately. A session cookie sent for a page of another site is ignored, except when a link opens Elpis (`installer.ts`) |
 | **Swallowed errors** | `apps/core/src/observability/traces.ts` | Deliberately swallowed error: counted and logged with its stack, without changing the flow; never a cancellation |
 | **Sessions** | `packages/config/src/live.ts` › `sessionCookieAttrs()`; signed cookie `packages/auth/src/cookie.ts` | **Single** source of cookie attributes; `max_age` aligned with the logical expiry |
 | **Revocation** | `revoked_sessions` + `security.session.global_min_ts` | Logout really revokes server-side |
@@ -572,7 +571,8 @@ independent of the state of the Routines feature.
 | **Encryption at rest** | `packages/security/src/chiffrement.ts` | Fernet (format also read by the remaining Python): `decryptStrict` reads, without ever creating a key, the former LLM connector, image engine and MCP values and the AX site passwords being moved into the secrets vault |
 | **Secrets vault** | `packages/security/src/coffre.ts`, `apps/core/src/secrets/` | AES-256-GCM, AAD per secret, key outside the database (`/etc/elpis/vault.key`); a value reaches the tool host only, by the signed internal resolution; see [Secrets vault](secrets.md#secrets-vault) |
 | **Security headers** | `packages/http/src/entetes.ts` | `nosniff`, `Referrer-Policy`, `frame-ancestors` set if absent, errors included |
-| **Page CSP** | `apps/core/src/web/pages.ts` › `POLITIQUE_CSP`, `POLITIQUE_APERCU_CODE`; set by `apps/core/src/web/routes.ts` | Chat and console: `script-src 'self'` plus the hash of the appearance script (`SCRIPT_HABILLAGE`), no other inline script nor `eval`, per `security.csp` (`enforce` by default); frames limited to Elpis and to the origin of the web preview. HTML preview of code blocks (`/apercu-code`): its own policy, always set (`allow-scripts` sandbox, inline content scripts, no network access) |
+| **Web preview** | `apps/core/src/web-preview/` | Servers of the sandbox shown by the editor under `/webview/<id>/`: their page has no origin (`sandbox` of the frame and of the reply), the id belongs to one session. A frame shows nothing else of Elpis than what Elpis frames itself |
+| **Page CSP** | `apps/core/src/web/pages.ts` › `POLITIQUE_CSP`, `POLITIQUE_APERCU_CODE`; set by `apps/core/src/web/routes.ts` | Chat and console: `script-src 'self'` plus the hash of the appearance script (`SCRIPT_HABILLAGE`), no other inline script nor `eval`, per `security.csp` (`enforce` by default). HTML preview of code blocks (`/apercu-code`): its own policy, always set (`allow-scripts` sandbox, inline content scripts, no network access) |
 | **Anti-SSRF** | `packages/security/src/ssrf.ts`, `apps/core/src/git/guard.ts` | Remote Git URLs, AX diagnostics |
 | **Bounded bodies** | `packages/http/src/app.ts` (`limiteCorps` per route) | An upload beyond its route's limit is refused |
 | **Path traversal** | editor paths normalized by the tool host (`apps/toolhost/src/files/`); links resolved by the container agent | Single chokepoint |

@@ -53,7 +53,6 @@ const running = computed(() => ed.previewServers.some((s) => s.port === ed.previ
       <i class="ph" :class="ICONS[ed.previewWidth]" aria-hidden="true"></i>
     </button>
     <button
-      v-if="ed.previewSource === 'file' || !ed.previewRestricted"
       :title="t('editor:area.open_in_browser_tab')"
       :aria-label="t('editor:area.open_in_browser_tab')"
       class="shrink-0 w-6 h-5 flex items-center justify-center rounded hover:bg-white/5 hover:text-white"

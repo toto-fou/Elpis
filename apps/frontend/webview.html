@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="@lang" dir="@dir">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><!-- @text "pages:preview.title" --></title>
+    <style>
+        html, body { height: 100%; margin: 0; font: 14px/1.6 system-ui, sans-serif; }
+        body { display: flex; flex-direction: column; background: #fff; color: #1e293b; }
+        iframe { flex: 1; min-height: 0; border: 0; background: #fff; }
+        header { padding: 4px 12px; font-size: 12px; background: #1e293b; color: #e2e8f0; }
+        [role=alert] { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; padding: 24px;
+            text-align: center; background: #f8fafc; }
+        [hidden] { display: none; }
+        p { margin: 0; max-width: 420px; }
+        a { overflow-wrap: anywhere; max-width: 420px; color: #1d4ed8; }
+        a:not([href]) { color: inherit; }
+        button { justify-self: center; font: inherit; padding: 6px 14px; border: 1px solid #94a3b8; border-radius: 6px;
+            background: #fff; color: inherit; cursor: pointer; }
+        @media (prefers-color-scheme: dark) {
+            [role=alert] { background: #0f172a; color: #e2e8f0; }
+            a { color: #93c5fd; }
+            button { background: #1e293b; }
+        }
+    </style>
+    <!-- @entree webview -->
+</head>
+<!-- The application runs in this frame without an origin: it reaches neither Elpis nor the session. -->
+<body data-view="@view">
+    <header hidden><b><!-- @text "pages:preview.title" --></b></header>
+    <header id="safari" hidden><!-- @text "pages:preview.safari" --></header>
+    <iframe sandbox="allow-scripts allow-forms allow-modals allow-downloads" allow="clipboard-write"></iframe>
+    <div id="outside" role="alert" hidden>
+        <b><!-- @text "pages:preview.outside.title" --></b>
+        <p><!-- @text "pages:preview.outside.text" --></p>
+        <a target="_blank" rel="noopener noreferrer"></a>
+        <button type="button"><!-- @text "pages:preview.outside.back" --></button>
+    </div>
+    <div id="missing" role="alert" hidden>
+        <b><!-- @text "pages:preview.missing.title" --></b>
+        <p><!-- @text "pages:preview.missing.text" --></p>
+        <button type="button"><!-- @text "pages:preview.outside.back" --></button>
+    </div>
+</body>
+</html>

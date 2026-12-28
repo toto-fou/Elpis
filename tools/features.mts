@@ -158,6 +158,7 @@ export const APPS: Readonly<Record<string, App>> = {
           "templates",
           "terminal",
           "voice",
+          "web-preview",
         ],
       },
       { name: "shell", members: ["app", "entries", "root", "A11yAnnouncer.vue"] },

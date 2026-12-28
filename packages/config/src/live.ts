@@ -52,7 +52,6 @@ export interface CookieAttributes {
 export interface HttpsPorts {
   main: number;
   admin: number;
-  preview: number;
 }
 
 const STALE_MS = 1000;
@@ -161,7 +160,7 @@ export function httpsEnabled(): boolean {
 /** Ports of the Caddy front end. */
 export function httpsPorts(): HttpsPorts {
   const https = configFile().security.https;
-  return { main: https.main_port, admin: https.admin_port, preview: https.preview_port };
+  return { main: https.main_port, admin: https.admin_port };
 }
 
 /** `app.sandbox_import_max_pct`, read live, bounded to [1, 100]. */

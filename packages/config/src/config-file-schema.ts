@@ -733,10 +733,7 @@ const security = section({
     enabled: httpsSwitch(),
     main_port: int(443),
     admin_port: int(8443),
-    preview_port: int(8444),
   }),
-  /** Origin of the web preview behind another front end or under its own host name (`https://preview.example.org`, under the same parent domain as Elpis: its cookie would not be kept in the frame otherwise); empty: the host of the page, on the preview's port. */
-  preview_url: text(""),
   // Password rules: an unreadable value is never weaker than the default (a minimum length of 12, each class required).
   password_policy: section({
     min_length: failClosed(int(0), 12),

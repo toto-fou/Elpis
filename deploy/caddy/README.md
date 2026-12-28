@@ -10,7 +10,7 @@ Users type `https://<ip>` — or even just `<ip>` (port 80
 redirects). On the **first** connection, the browser shows the
 "connection not secure" warning (unknown local certificate):
 **"Advanced" → "Accept the Risk and Continue"**. One click, once
-per machine and per port (443, 8443 for admin, 8444 for the web preview) — the certificate is
+per machine and per port (443, and 8443 for admin) — the certificate is
 stable for 10 years, so the warning never comes back.
 
 > Why this single warning is unavoidable: without a public domain,
@@ -33,7 +33,6 @@ Import → check "Trust this CA to identify websites".
 browser ──https──▶ Caddy (same host, catch-all) ──http 127.0.0.1──▶ services
    :443  ─────────────────────────────────────────▶ 127.0.0.1:8001  (main)
    :8443 ─────────────────────────────────────────▶ 127.0.0.1:8002  (admin)
-   :8444 ─────────────────────────────────────────▶ 127.0.0.1:8003  (web preview)
    :80   ─ redirects 302 to https + serves /ca.crt (optional import)
          └ EXCEPTION @bootstrap: installers served IN CLEAR ─▶ :8001
 ```
@@ -185,8 +184,8 @@ Debian anyway; for a complete bundle, run `sudo apt-get update` and try again.
 - **Never regenerate the CA** (`/etc/caddy/elpis-pki/ca.*`): machines that
   imported it would lose trust. The script preserves it;
   do not delete the folder by hand.
-- **Duplicated ports**: `443/8443/8444` exist in the Caddyfile AND
-  in `config.json › security.https.{main_port,admin_port,preview_port}`
+- **Duplicated ports**: `443/8443` exist in the Caddyfile AND
+  in `config.json › security.https.{main_port,admin_port}`
   (the toggle's anti-lockout guard + URL synthesis). Keep them aligned.
 - **`security.https` belongs to the toggle, and nobody else.** The console's
   "Main config" editor sends back the ENTIRE config.json: without

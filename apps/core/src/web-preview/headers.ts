@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/web-preview/headers.ts — headers between the browser and a previewed server: the server believes it answers on `localhost:PORT`, and nothing it sends acts on Elpis, which shares the host name. */
+/** apps/core/src/web-preview/headers.ts — headers between the browser and a previewed server: the server believes it answers on `localhost:PORT`, its page is isolated from Elpis, and nothing it sends acts on the host name they share. */
+import type { ProfilReseau } from "@elpis/sandbox/shared";
+
+import type { IncomingHttpHeaders } from "node:http";
 
 const HOP_BY_HOP = new Set([
   "connection",
@@ -13,128 +16,172 @@ const HOP_BY_HOP = new Set([
 ]);
 /** Added by the front end: they would tell the server it is not on localhost. */
 const FRONT_END = /^(?:forwarded|via|x-real-ip|x-forwarded-.+)$/u;
-/** Act on the whole host name (Elpis included), keep the page from being framed, or let a file outlive its server. */
+/** What a browser sends to open a page, and what a body needs. */
+const FROM_BROWSER =
+  /^(?:accept|cache|content|dnt|if|origin|pragma|priority|range|save|sec|transfer|upgrade|user)(?:-|$)/u;
+/** Written again by Elpis, or no business of the server. */
+const REPLACED_IN_REQUEST = new Set(["cookie", "host", "referer", "sec-fetch-storage-access"]);
+/** Act on the whole host name (Elpis included) or on the web server in front of it, ask the person for a password in its name, keep the page from being shown, or load an address outside the view. */
 const DROPPED_FROM_REPLY = new Set([
+  "accept-ch",
+  "activate-storage-access",
   "age",
   "alt-svc",
   "cache-control",
   "clear-site-data",
+  "critical-ch",
+  "document-isolation-policy",
   "expires",
+  "link",
   "nel",
+  "origin-agent-cluster",
   "pragma",
-  "public-key-pins",
-  "public-key-pins-report-only",
+  "referrer-policy",
+  "refresh",
   "report-to",
   "reporting-endpoints",
   "service-worker-allowed",
+  "set-cookie",
   "set-login",
+  "speculation-rules",
   "strict-transport-security",
+  "transfer-encoding",
+  "use-as-dictionary",
+  "www-authenticate",
   "x-frame-options",
+  "x-sendfile",
 ]);
-const CSP = /^content-security-policy(?:-report-only)?$/u;
-const LOCAL_URL = /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::([0-9]+))?(?=[/?#]|$)/iu;
+/** Rights and policies of another page, sessions and reports the browser would attach to the host name, orders to an nginx in front of Elpis (its streams excepted). */
+const DROPPED_FAMILIES =
+  /^(?:access-control|attribution-reporting|content-security-policy|cross-origin|public-key-pins|sec|secure-session|x-accel)(?:-|$)(?!buffering$)/u;
+const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])$/u;
+/** A host name a content policy can carry (an IPv6 address cannot be written there). */
+const POLICY_HOST = /^[a-z0-9.-]+(?::\d{1,5})?$/iu;
 
-/** What both directions need to know about the previewed server. */
-export interface HeaderContext {
+/** Where a view is, seen from the browser. */
+export interface ViewAddress {
+  /** Host name and port of Elpis, as the browser asks for them. */
+  readonly host: string;
+  /** `/webview/<id>` */
+  readonly base: string;
   readonly port: number;
-  /** Origin of the preview as the browser sees it. */
-  readonly origin: string;
-  /** Cookies of Elpis itself: neither shown to the server nor set by it. */
-  readonly isReserved: (cookie: string) => boolean;
 }
 
-function* pairs(raw: readonly string[]): Generator<[string, string]> {
+export function* pairs(raw: readonly string[]): Generator<[string, string]> {
   for (let i = 0; i + 1 < raw.length; i += 2) yield [raw[i] ?? "", raw[i + 1] ?? ""];
 }
 
-const cookieName = (cookie: string): string => (cookie.split("=", 1)[0] ?? "").trim();
+/** Names a front end adds to every request, such as who the person is or the password it asks for: the browser had none of them to open the view. */
+export const frontEndNames = (h: IncomingHttpHeaders): ReadonlySet<string> =>
+  new Set(Object.keys(h).filter((name) => !FROM_BROWSER.test(name)));
 
-/** Browser → server, as a flat list (order and duplicates kept). */
-export function requestHeaders(raw: readonly string[], c: HeaderContext, upgrade = false): string[] {
-  const local = `http://localhost:${c.port}`;
-  const out = ["Host", `localhost:${c.port}`];
+/** Browser → server, as a flat list (order and duplicates kept): what a page of `localhost:PORT` would send. */
+export function requestHeaders(
+  raw: readonly string[],
+  o: {
+    port: number;
+    cookie: string;
+    page: string;
+    frontEnd: ReadonlySet<string>;
+    isPlain?: boolean;
+    isUpgrade?: boolean;
+  },
+): string[] {
+  const local = `http://localhost:${o.port}`;
+  const out = ["Host", `localhost:${o.port}`];
   for (const [name, value] of pairs(raw)) {
     const key = name.toLowerCase();
-    if (key === "host" || HOP_BY_HOP.has(key) || FRONT_END.test(key)) continue;
-    if (key === "cookie") {
-      const kept = value.split(";").filter((x) => !c.isReserved(cookieName(x)));
-      if (kept.length > 0) out.push(name, kept.join(";").trim());
-    } else if ((key === "origin" || key === "referer") && value.startsWith(c.origin))
-      out.push(name, local + value.slice(c.origin.length));
-    else out.push(name, value);
+    if (HOP_BY_HOP.has(key) || FRONT_END.test(key) || REPLACED_IN_REQUEST.has(key)) continue;
+    if (o.frontEnd.has(key) || (key === "accept-encoding" && o.isPlain)) continue;
+    out.push(name, key === "origin" ? local : key === "sec-fetch-site" ? "same-origin" : value);
   }
-  if (upgrade) out.push("Connection", "Upgrade", "Upgrade", "websocket");
+  out.push("Referer", local + o.page);
+  if (o.cookie) out.push("Cookie", o.cookie);
+  if (o.isUpgrade) out.push("Connection", "Upgrade", "Upgrade", "websocket");
   return out;
 }
 
-/** A policy without `frame-ancestors`, which Elpis decides. */
-function withoutAncestors(policy: string): string {
-  return policy
-    .split(";")
-    .filter((d) => !/^\s*frame-ancestors(?:\s|$)/iu.test(d))
-    .join(";")
-    .trim();
+/** Address of a redirect: under the view for the server itself, whatever name it uses; `null` when unreadable. */
+export function replyLocation(value: string, path: string, v: ViewAddress): string | null {
+  const local = `http://localhost:${v.port}`;
+  if (!URL.canParse(value, local + path)) return null;
+  const u = new URL(value, local + path);
+  const isServer =
+    u.host.toLowerCase() === v.host.toLowerCase() ||
+    (LOCAL_HOST.test(u.hostname) && Number(u.port || 80) === v.port);
+  return isServer ? v.base + u.pathname + u.search + u.hash : u.href;
 }
 
-/** Attributes that make the browser drop a cookie over plain HTTP. */
-const HTTPS_ONLY = /^\s*(?:secure|partitioned|samesite\s*=\s*none)\s*$/iu;
-
-/** `null` for a cookie of Elpis or without a name (its value could pass for one); never for other hosts (`Domain`). */
-function replyCookie(value: string, c: HeaderContext): string | null {
-  if (/^\s*=/u.test(value) || c.isReserved(cookieName(value))) return null;
-  const [pair = "", ...attributes] = value.split(";");
-  const secure = c.origin.startsWith("https:");
-  return [
-    pair,
-    ...attributes.filter((a) => !/^\s*domain\s*=/iu.test(a) && (secure || !HTTPS_ONLY.test(a))),
-  ].join(";");
+/** Lets the isolated page, which has no origin, read a reply; nothing here depends on the cookies of the browser. */
+export function pageAccess(origin: string | undefined, names: readonly string[] = []): string[] {
+  if (origin !== "null") return [];
+  const out = ["Access-Control-Allow-Origin", "null", "Access-Control-Allow-Credentials", "true"];
+  return names.length > 0 ? [...out, "Access-Control-Expose-Headers", names.join(", ")] : out;
 }
 
-/** Redirect to the server itself, whichever local name it uses, brought back to the preview's origin. */
-function replyLocation(value: string, c: HeaderContext): string {
-  const m = LOCAL_URL.exec(value);
-  return m !== null && Number(m[1] ?? 80) === c.port ? c.origin + value.slice(m[0].length) : value;
-}
+/** Never kept by the browser, never named to another site, isolated even when opened alone. */
+export const viewHeaders = (policy: string): string[] => [
+  "Cache-Control",
+  "no-store",
+  "Referrer-Policy",
+  "no-referrer",
+  "Content-Security-Policy",
+  policy,
+];
 
-/** Server → browser, `policy` added. Nothing is cached: two previewed servers share the origin, and the browser would run a file of one in the page of the other. */
-export function replyHeaders(raw: readonly string[], c: HeaderContext, policy: string): string[] {
+/** What the relay does with a body: passed on as it is, or adapted to the view. */
+export type Body = "as-is" | "module" | "page" | "style";
+
+/** Server → browser, for a request to `path`. */
+export function replyHeaders(
+  raw: readonly string[],
+  v: ViewAddress,
+  o: { path: string; origin: string | undefined; policy: string; body: Body },
+): string[] {
   const out: string[] = [];
   for (const [name, value] of pairs(raw)) {
     const key = name.toLowerCase();
-    if (HOP_BY_HOP.has(key) || DROPPED_FROM_REPLY.has(key)) continue;
-    if (key === "set-cookie") {
-      const cookie = replyCookie(value, c);
-      if (cookie !== null) out.push(name, cookie);
-    } else if (key === "location") out.push(name, replyLocation(value, c));
-    else if (CSP.test(key)) {
-      const kept = withoutAncestors(value);
-      if (kept) out.push(name, kept);
-    } else out.push(name, value);
+    if (HOP_BY_HOP.has(key) || DROPPED_FROM_REPLY.has(key) || DROPPED_FAMILIES.test(key)) continue;
+    if (o.body !== "as-is" && (key === "content-length" || key === "etag")) continue;
+    if (key === "location") {
+      const location = replyLocation(value, o.path, v);
+      if (location !== null) out.push(name, location);
+    } else if (o.body === "page" && key === "content-type") out.push(name, "text/html; charset=utf-8");
+    else out.push(name, value);
   }
-  out.push("Cache-Control", "no-store", "Content-Security-Policy", policy);
-  return out;
+  const names = [...new Set([...pairs(out)].map(([name]) => name))];
+  return [...out, ...viewHeaders(o.policy), ...pageAccess(o.origin, names)];
 }
+
+/** Addresses of a view in a content policy, or all of Elpis when its host name cannot be written there; under both schemes, since a policy takes one for the other on the default ports only. */
+function sources({ host, base }: ViewAddress, scheme: "http" | "ws", end = "/"): string[] {
+  if (!POLICY_HOST.test(host)) return ["'self'"];
+  return [scheme, `${scheme}s`].map((s) => `${s}://${host}${base}${end}`);
+}
+
+/** The pages of a view, for the frame that shows them. */
+export const pageSources = (v: ViewAddress): string => sources(v, "http").join(" ");
+
+/** All that the page of a view may ask of Elpis: its server and its cookies. */
+const viewSources = (v: ViewAddress): string[] => [
+  ...new Set([...sources(v, "http"), ...sources(v, "http", ""), ...sources(v, "ws")]),
+];
 
 /** Network profile of the sandbox, as far as the page is concerned. */
-export interface PageNetwork {
-  readonly mode: string;
-  readonly ips: readonly string[];
-  readonly domains: readonly string[];
-  readonly ports: readonly number[];
-}
+export type PageNetwork = Pick<ProfilReseau, "mode" | "ips" | "domains" | "ports">;
 
-const NO_POPUPS = "sandbox allow-scripts allow-same-origin allow-forms allow-modals allow-downloads";
+/** Isolation of a view, never with `allow-same-origin`: its page would act as the account. */
+export const ISOLATION = "sandbox allow-scripts allow-forms allow-modals allow-downloads";
 
-/** Policy of a previewed page: framed by Elpis only; under a filtered network profile, the page loads nothing from hosts the sandbox could not reach. */
-export function pagePolicy(embedder: string, network: PageNetwork): string {
-  const ancestors = `frame-ancestors ${embedder}`;
-  if (network.mode === "bridge") return ancestors;
+/** Policy of a view; under a filtered network profile, its page loads nothing from hosts the sandbox could not reach. */
+export function viewPolicy(network: PageNetwork, v: ViewAddress): string {
+  if (network.mode === "bridge") return ISOLATION;
   const hosts =
     network.mode === "none"
       ? []
       : [...network.domains, ...network.ips].filter((h) => /^(?:\*\.)?[a-z0-9.-]+$/iu.test(h));
-  const ports = network.ports.length > 0 ? network.ports : [80, 443];
-  const allowed = hosts.flatMap((h) => ports.map((p) => `${h}:${p}`));
-  const sources = ["'self'", "data:", "blob:", ...allowed].join(" ");
-  return `default-src ${sources} 'unsafe-inline' 'unsafe-eval'; form-action ${sources}; ${NO_POPUPS}; ${ancestors}`;
+  // A host alone stands for 80 and 443, as a profile without ports does.
+  const ports = network.ports.length > 0 ? network.ports.map((p) => `:${p}`) : [""];
+  const allowed = [...viewSources(v), ...hosts.flatMap((h) => ports.map((p) => h + p))].join(" ");
+  return `default-src ${allowed} data: blob: 'unsafe-inline' 'unsafe-eval'; form-action ${allowed}; ${ISOLATION}`;
 }

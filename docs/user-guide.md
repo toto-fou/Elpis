@@ -1063,9 +1063,11 @@ To see an application running in your sandbox, switch the source from **File** t
 
 - The servers already running are listed above the page: pick one to show it. If yours is not started yet, the page appears as soon as it answers.
 - The buttons on the right change the width (full, tablet, phone) and open the page in a browser tab.
-- It works with every network profile. With a restricted one, the page loads nothing from outside your sandbox and does not open in a browser tab.
-- One server is shown at a time per browser: a page left open on another one stops working.
-- Your pages must call their own server with relative addresses (`/api/…`): `http://localhost:8000` written in a page means your computer, not the sandbox.
+- It works with every network profile. With a restricted one, the page loads only what your sandbox may reach.
+- The page is yours alone: its address shows nothing to another account, and stops with your session.
+- Your pages reach their own server as they are written (`/api/…` or `http://localhost:5173/api/…`). Another port of the sandbox is out of their reach: have your development server pass these requests on (its *proxy* setting).
+- A page of another site does not open inside the preview: the preview gives its link. Service workers, shared workers, IndexedDB and text editors that write into an empty frame do not work there.
+- In Safari, an application that chooses its page from the address (Vue Router, React Router) may stay on an empty page: use Chrome, Edge or Firefox.
 
 [Show the rendering of a Markdown file next to its text](media/help/en/editor-markdown-preview.webm)
 
@@ -2292,7 +2294,7 @@ Your sandbox only has the network access that its profile allows. When several p
 
 #### A server preview shows a connection error
 
-The service you started in the sandbox is not listening on that port, or it answers in HTTPS: the preview expects plain HTTP. Check that it is really started. If the preview says that your browser does not reach its address, open it in a tab to accept its certificate, then press **Retry**. See [The sandbox and the code editor](#the-sandbox-and-the-code-editor).
+The service you started in the sandbox is not listening on that port, or it answers in HTTPS: the preview expects plain HTTP. Check that it is really started. See [The sandbox and the code editor](#the-sandbox-and-the-code-editor).
 
 #### The editor stays frozen
 

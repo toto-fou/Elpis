@@ -49,8 +49,6 @@ export interface Fournisseur {
   readonly title: TextKey;
   readonly type: string;
   readonly width: string;
-  readonly icon: string;
-  readonly color: string;
   readonly category: string;
   readonly purgeSpec: Dict | null;
   /** Durée de vie d'un résultat gardé, en ms ; absente = selon la période (20, 30 ou 60 s). */
@@ -65,8 +63,6 @@ export interface DefinitionFournisseur {
   title: TextKey;
   type: string;
   width?: string;
-  icon?: string;
-  color?: string;
   category?: string;
   eventTypes?: readonly string[];
   purgeSpec?: Dict | null;
@@ -83,8 +79,6 @@ export function fournisseur(d: DefinitionFournisseur): Fournisseur {
     title: d.title,
     type: d.type,
     width: d.width ?? "1/2",
-    icon: d.icon ?? "ph-chart-bar",
-    color: d.color ?? "blue",
     category: d.category ?? "general",
     purgeSpec:
       d.purgeSpec !== undefined
@@ -98,7 +92,29 @@ export function fournisseur(d: DefinitionFournisseur): Fournisseur {
   };
 }
 
-const SCOPE_HOURS_CHOICES = [24, 168, 720] as const;
+/** What a figure tile shows: value and unit, then what the state adds (state, detail) or replaces (colour). */
+export type Reading = Dict & { value: unknown; unit: unknown };
+
+/** A figure tile, a quarter of the width: `read` receives the period of the list, then the one asked for as it came. */
+export function tile(
+  d: Omit<DefinitionFournisseur, "type" | "width" | "getData"> & {
+    icon: string;
+    color: string;
+    read(ctx: ContexteMetriques, hours: number, asked?: number): Promise<Reading>;
+  },
+): Fournisseur {
+  return fournisseur({
+    ...d,
+    type: "value",
+    width: "1/4",
+    getData: async (ctx, asked) => {
+      const { value, unit, ...state } = await d.read(ctx, scopeHours(asked), asked);
+      return { value, unit, color: d.color, icon: d.icon, ...state };
+    },
+  });
+}
+
+export const SCOPE_HOURS_CHOICES = [24, 168, 720] as const;
 
 /** `_scope_hours` : 24, 168 ou 720 ; toute autre fenêtre retombe sur 24 h. */
 export function scopeHours(override: number | null = null): number {

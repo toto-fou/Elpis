@@ -15,11 +15,8 @@ import { aggregateSeries, couleur, granularityFor, planBuckets, resolveTz, toCha
 import type { Agregat } from "../series";
 import { tokenBreakdown, usageCacheTotals, usageGroup, usageTotals } from "../usage-registre";
 import type { Decoupe } from "../usage-registre";
-import { bucketLabel, fournisseur, maintenant, percent, tightScopeLabel } from "./base";
+import { bucketLabel, fournisseur, maintenant, percent, scopeHours, tightScopeLabel, tile } from "./base";
 import type { Fournisseur } from "./base";
-
-const DEFAULT_SCOPE_HOURS = 24;
-const AVAILABLE_SCOPES = [24, 168, 720] as const;
 
 /** Libellés des sources : l'identifiant technique n'atteint jamais l'écran. */
 const SOURCE_LABELS: Readonly<Record<string, TextKey>> = {
@@ -47,12 +44,6 @@ const STATUS_LABELS: Readonly<Record<string, TextKey>> = {
 
 const PURGE_USAGE: Dict = { target: "usage_events" };
 const PURGE_RUNS: Dict = { target: "editor_routine_runs", destructive: true };
-
-/** `_scope` : 24, 168 ou 720, 24 sinon. */
-export function scope(override: number | null = null): number {
-  const h = Math.trunc(override ?? DEFAULT_SCOPE_HOURS);
-  return (AVAILABLE_SCOPES as readonly number[]).includes(h) ? h : DEFAULT_SCOPE_HOURS;
-}
 
 function since(hours: number): number {
   return maintenant() - hours * 3600;
@@ -168,18 +159,15 @@ const WEEKDAYS: readonly TextKey[] = [
 /** Usage widgets, in the order of the dashboard. */
 export function fournisseursUsage(): Fournisseur[] {
   return [
-    fournisseur({
+    tile({
       id: "usage_tokens",
       title: "server:metrics.title.usage_tokens",
-      type: "value",
-      width: "1/4",
       icon: "ph-lightning",
       color: "emerald",
       category: "volume",
       purgeSpec: PURGE_USAGE,
-      getData: async (c, s) => {
-        const h = scope(s);
-        const totals = await usageTotals(c.base, since(h));
+      read: async (c, hours) => {
+        const totals = await usageTotals(c.base, since(hours));
         const b = tokenBreakdown(totals["input_tokens"], totals["output_tokens"], {
           cacheReadTokens: totals["cache_read_tokens"],
           thinkingTokens: totals["thinking_tokens"],
@@ -194,30 +182,25 @@ export function fournisseursUsage(): Fournisseur[] {
             : "");
         return {
           value: fmtTokens(totals["total_tokens"]),
-          unit: t("server:metrics.unit.tokens_over", { period: tightScopeLabel(h) }),
-          color: "emerald",
-          icon: "ph-lightning",
+          unit: t("server:metrics.unit.tokens_over", { period: tightScopeLabel(hours) }),
           detail,
         };
       },
     }),
-    fournisseur({
+    tile({
       id: "usage_offhours",
       title: "server:metrics.title.usage_offhours",
-      type: "value",
-      width: "1/4",
       icon: "ph-moon",
       color: "violet",
       category: "activity",
       purgeSpec: PURGE_USAGE,
-      getData: async (c, s) => {
-        const h = scope(s);
+      read: async (c, hours) => {
         const row = await c.base.get(
           `SELECT COALESCE(SUM(input_tokens + output_tokens), 0) AS total,
                            COALESCE(SUM(CASE WHEN ${businessSql(c.base.dialecte)} THEN
                                         input_tokens + output_tokens ELSE 0 END), 0) AS inside
                     FROM usage_events WHERE ts > ?`,
-          [since(h)],
+          [since(hours)],
         );
         const total = row ? storedAmount(row["total"], "token total") : 0.0;
         const dedans = row ? storedAmount(row["inside"], "token total") : 0.0;
@@ -227,8 +210,6 @@ export function fournisseursUsage(): Fournisseur[] {
         return {
           value: percent(pct),
           unit: t("server:metrics.unit.of_tokens"),
-          color: "violet",
-          icon: "ph-moon",
           detail: t("server:metrics.detail.off_hours", {
             tokens: fmtTokens(dehors),
             start: t("server:metrics.hour", { hour: debut }),
@@ -238,24 +219,20 @@ export function fournisseursUsage(): Fournisseur[] {
         };
       },
     }),
-    fournisseur({
+    tile({
       id: "usage_turns",
       title: "server:metrics.title.usage_turns",
-      type: "value",
-      width: "1/4",
       icon: "ph-arrows-clockwise",
       color: "sky",
       category: "volume",
       purgeSpec: PURGE_USAGE,
-      getData: async (c, s) => {
-        const totals = await usageTotals(c.base, since(scope(s)));
+      read: async (c, hours) => {
+        const totals = await usageTotals(c.base, since(hours));
         const tours = storedCount(totals["turns"], "usage figure");
         const parTour = tours ? Math.trunc(storedCount(totals["total_tokens"], "usage figure") / tours) : 0;
         return {
           value: tours,
           unit: t("server:metrics.unit.turns"),
-          color: "sky",
-          icon: "ph-arrows-clockwise",
           detail: t("server:metrics.detail.per_turn", {
             tokens: fmtTokens(parTour),
             iterations: storedCount(totals["iterations"], "usage figure"),
@@ -263,17 +240,15 @@ export function fournisseursUsage(): Fournisseur[] {
         };
       },
     }),
-    fournisseur({
+    tile({
       id: "usage_failure_rate",
       title: "server:metrics.title.usage_failure_rate",
-      type: "value",
-      width: "1/4",
       icon: "ph-warning-circle",
       color: "rose",
       category: "performance",
       purgeSpec: PURGE_USAGE,
-      getData: async (c, s) => {
-        const totals = await usageTotals(c.base, since(scope(s)));
+      read: async (c, hours) => {
+        const totals = await usageTotals(c.base, since(hours));
         const tours = storedCount(totals["turns"], "usage figure");
         const echecs = storedCount(totals["failures"], "usage figure");
         const pct = tours ? Number(fixedText((100.0 * echecs) / tours, 1)) : 0.0;
@@ -281,25 +256,22 @@ export function fournisseursUsage(): Fournisseur[] {
           value: percent(pct),
           unit: t("server:metrics.unit.failed_turns", { failures: echecs, turns: tours }),
           color: pct < 1 ? "emerald" : pct < 5 ? "amber" : "rose",
-          icon: "ph-warning-circle",
           state: pct < 1 ? null : pct < 5 ? "warn" : "danger",
         };
       },
     }),
-    fournisseur({
+    tile({
       id: "usage_cache",
       title: "server:metrics.title.usage_cache",
-      type: "value",
-      width: "1/4",
       icon: "ph-database",
       color: "cyan",
       category: "performance",
       purgeSpec: PURGE_USAGE,
-      getData: async (c, s) => {
-        const totals = await usageCacheTotals(c.base, since(scope(s)));
+      read: async (c, hours) => {
+        const totals = await usageCacheTotals(c.base, since(hours));
         const [lu, cree] = [totals.cache_read_tokens, totals.cache_creation_tokens];
         if (lu === 0 && cree === 0)
-          return { value: "—", unit: t("server:metrics.unit.unused"), color: "slate", icon: "ph-database" };
+          return { value: "—", unit: t("server:metrics.unit.unused"), color: "slate" };
         const total = totals.input_total;
         const ratio = total ? Number(fixedText((100.0 * lu) / total, 1)) : 0.0;
         const detail =
@@ -309,40 +281,32 @@ export function fournisseursUsage(): Fournisseur[] {
         return {
           value: percent(ratio),
           unit: t("server:metrics.unit.input_from_cache"),
-          color: "cyan",
-          icon: "ph-database",
           detail,
         };
       },
     }),
-    fournisseur({
+    tile({
       id: "usage_thinking",
       title: "server:metrics.title.usage_thinking",
-      type: "value",
-      width: "1/4",
       icon: "ph-brain",
       color: "amber",
       category: "volume",
       purgeSpec: PURGE_USAGE,
-      getData: async (c, s) => {
-        const totals = await usageTotals(c.base, since(scope(s)));
+      read: async (c, hours) => {
+        const totals = await usageTotals(c.base, since(hours));
         const sortie = storedCount(totals["output_tokens"], "usage figure");
         const reflexion = storedCount(totals["thinking_tokens"], "usage figure");
-        if (sortie <= 0)
-          return { value: "—", unit: t("server:metrics.unit.no_output"), color: "slate", icon: "ph-brain" };
+        if (sortie <= 0) return { value: "—", unit: t("server:metrics.unit.no_output"), color: "slate" };
         if (reflexion <= 0)
           return {
             value: "—",
             unit: t("server:metrics.unit.no_thinking"),
             color: "slate",
-            icon: "ph-brain",
             detail: t("server:metrics.detail.all_answer", { tokens: fmtTokens(sortie) }),
           };
         return {
           value: percent(Number(fixedText((100.0 * reflexion) / sortie, 1))),
           unit: t("server:metrics.unit.of_output"),
-          color: "amber",
-          icon: "ph-brain",
           detail: t("server:metrics.detail.thinking_answer", {
             thinking: fmtTokens(reflexion),
             answer: fmtTokens(totals["response_tokens"]),
@@ -355,8 +319,6 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.routine_runs",
       type: "value",
       width: "1/4",
-      icon: "ph-clock-countdown",
-      color: "indigo",
       category: "activity",
       purgeSpec: PURGE_RUNS,
       getData: async (c, s) => {
@@ -365,7 +327,7 @@ export function fournisseursUsage(): Fournisseur[] {
                           SUM(CASE WHEN status='error' THEN 1 ELSE 0 END) AS ko,
                           SUM(CASE WHEN status IN ('skipped','orphaned') THEN 1 ELSE 0 END) AS lost
                    FROM editor_routine_runs WHERE started_at > ?`,
-          [since(scope(s))],
+          [since(scopeHours(s))],
         );
         const n = storedCount(row?.["n"], "usage figure");
         const ko = storedCount(row?.["ko"], "usage figure");
@@ -380,16 +342,14 @@ export function fournisseursUsage(): Fournisseur[] {
         };
       },
     }),
-    fournisseur({
+    tile({
       id: "scheduler_health",
       title: "server:metrics.title.scheduler_health",
-      type: "value",
-      width: "1/4",
       icon: "ph-heartbeat",
       color: "teal",
       category: "system",
       eventTypes: ["scheduler_skip", "maintenance_pass"],
-      getData: async (c) => {
+      read: async (c) => {
         const now = maintenant();
         const dernierBattement = await lastHeartbeatAt(c.base);
         const [entretien] = await c.base.valeurs(
@@ -406,7 +366,6 @@ export function fournisseursUsage(): Fournisseur[] {
             value: t("server:metrics.value.scheduler_stopped"),
             unit: t("server:metrics.unit.no_leader"),
             color: "rose",
-            icon: "ph-heartbeat",
             state: "danger",
           };
         return {
@@ -417,7 +376,6 @@ export function fournisseursUsage(): Fournisseur[] {
               })
             : t("server:metrics.unit.maintenance_never"),
           color: nSauts ? "amber" : "teal",
-          icon: "ph-heartbeat",
           state: nSauts ? "warn" : null,
           detail: nSauts
             ? t("server:metrics.detail.skipped_minutes", { count: nSauts })
@@ -430,12 +388,10 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.usage_timeline",
       type: "bar_stacked",
       width: "full",
-      icon: "ph-chart-bar",
-      color: "blue",
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const h = scope(s);
+        const h = scopeHours(s);
         const plan = planBuckets(since(h), null, granularityFor(h));
         const agg = await aggregateSeries(c.base, {
           table: "usage_events",
@@ -452,12 +408,10 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.usage_turns_timeline",
       type: "line",
       width: "1/2",
-      icon: "ph-chart-line",
-      color: "sky",
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const h = scope(s);
+        const h = scopeHours(s);
         const plan = planBuckets(since(h), null, granularityFor(h));
         const agg = await aggregateSeries(c.base, {
           table: "usage_events",
@@ -474,13 +428,11 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.usage_thinking_timeline",
       type: "bar_stacked",
       width: "1/2",
-      icon: "ph-brain",
-      color: "amber",
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
         const answer = greatest(["output_tokens - thinking_tokens", "0"], c.base.dialecte);
-        return partsTimeline(c.base, scope(s), [
+        return partsTimeline(c.base, scopeHours(s), [
           ["server:metrics.part.thinking", "COALESCE(SUM(thinking_tokens),0)"],
           ["server:metrics.part.response", `COALESCE(SUM(${answer}),0)`],
         ]);
@@ -491,8 +443,6 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.usage_input_timeline",
       type: "bar_stacked",
       width: "1/2",
-      icon: "ph-database",
-      color: "cyan",
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
@@ -506,7 +456,7 @@ export function fournisseursUsage(): Fournisseur[] {
         };
         const chart = await partsTimeline(
           c.base,
-          scope(s),
+          scopeHours(s),
           PARTS_ENTREE.map(([part, label]) => [label, expressions[part]] as const),
         );
         for (const [i, ds] of (chart["datasets"] as Dict[]).entries())
@@ -519,12 +469,10 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.usage_by_source",
       type: "doughnut",
       width: "1/4",
-      icon: "ph-chart-pie",
-      color: "violet",
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const rows = await usageGroup(c.base, "source", since(scope(s)), { limit: 12 });
+        const rows = await usageGroup(c.base, "source", since(scopeHours(s)), { limit: 12 });
         return {
           labels: rows.map((r) => {
             const cle = r["key"];
@@ -547,12 +495,10 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.usage_by_model",
       type: "bar_stacked",
       width: "1/2",
-      icon: "ph-robot",
-      color: "indigo",
       category: "volume",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const rows = await usageGroup(c.base, "model", since(scope(s)), {
+        const rows = await usageGroup(c.base, "model", since(scopeHours(s)), {
           limit: 10,
           cacheEcrit: true,
         });
@@ -571,12 +517,10 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.usage_top_users",
       type: "bar_stacked",
       width: "1/2",
-      icon: "ph-users",
-      color: "emerald",
       category: "activity",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const rows = await usageGroup(c.base, "user_id", since(scope(s)), {
+        const rows = await usageGroup(c.base, "user_id", since(scopeHours(s)), {
           limit: 10,
           cacheEcrit: true,
         });
@@ -596,8 +540,6 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.usage_heatmap",
       type: "bar_stacked",
       width: "full",
-      icon: "ph-calendar",
-      color: "violet",
       category: "activity",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
@@ -607,7 +549,7 @@ export function fournisseursUsage(): Fournisseur[] {
                           ${localPartInt("%H", "ts", d)} AS hh,
                           COALESCE(SUM(input_tokens + output_tokens),0) AS v
                    FROM usage_events WHERE ts > ? GROUP BY dow, hh`,
-          [since(scope(s))],
+          [since(scopeHours(s))],
         );
         const grille = new Map<string, number>();
         for (const r of rows)
@@ -637,12 +579,10 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.routine_runs_timeline",
       type: "bar_stacked",
       width: "1/2",
-      icon: "ph-clock-countdown",
-      color: "indigo",
       category: "activity",
       purgeSpec: PURGE_RUNS,
       getData: async (c, s) => {
-        const h = scope(s);
+        const h = scopeHours(s);
         const plan = planBuckets(since(h), null, granularityFor(h));
         const agg = await aggregateSeries(c.base, {
           table: "editor_routine_runs",
@@ -659,12 +599,10 @@ export function fournisseursUsage(): Fournisseur[] {
       title: "server:metrics.title.usage_user_peaks",
       type: "table",
       width: "full",
-      icon: "ph-trend-up",
-      color: "amber",
       category: "activity",
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
-        const h = scope(s);
+        const h = scopeHours(s);
         const debut = since(h);
         const gran = granularityFor(h);
         const plan = planBuckets(debut, null, gran);

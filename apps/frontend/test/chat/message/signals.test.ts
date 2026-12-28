@@ -88,7 +88,6 @@ describe("signaux sobres", () => {
     const carte = monter(() =>
       h(ToolCard, {
         step: { name: "read_file", status: "done", result: "{}" },
-        number: 3,
         compactOpen: false,
       }),
     );
@@ -105,7 +104,6 @@ describe("signaux sobres", () => {
           status: "done",
           stats: { tokens_before: 31_000, tokens_after: 9000, new_state: { summary_xml: "<s/>" } },
         },
-        number: 1,
         compactOpen: false,
       }),
     );

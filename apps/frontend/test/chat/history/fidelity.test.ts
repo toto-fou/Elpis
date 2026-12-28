@@ -136,7 +136,6 @@ describe("affichage du rechargé", () => {
     const hote = monter(() =>
       h(ToolCard, {
         step: { name: "read_file", status: "done", result: "x", resultLength: 2600 },
-        number: 1,
         compactOpen: false,
       }),
     );

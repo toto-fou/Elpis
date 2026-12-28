@@ -56,7 +56,7 @@ const unmount = (): void => {
 describe("pseudo-language, chat messages, tools and images", () => {
   it("tool card: parameters, result and compaction", async () => {
     const step = { name: "read_file", status: "done", args: { path: "a.txt" }, result: '{"error":"absent"}' };
-    const card = mount(ToolCard, { step, number: 1, compactOpen: false });
+    const card = mount(ToolCard, { step, compactOpen: false });
     await nextTick();
     expect(unmarked(card, ["read_file", "path", "a.txt", "absent"])).toEqual([]);
     unmount();
@@ -80,7 +80,6 @@ describe("pseudo-language, chat messages, tools and images", () => {
           path: "endpoint",
         },
       },
-      number: 0,
       compactOpen: false,
     });
     await nextTick();

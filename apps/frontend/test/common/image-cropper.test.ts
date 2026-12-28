@@ -57,7 +57,6 @@ async function monter(forme: "round" | "square" = "round"): Promise<void> {
         file: fichier.value,
         heading: "Recadrer la photo",
         shape: forme,
-        side: 512,
         fileName: "avatar",
         onConfirm: (f: File) => evenements.push(["valider", f.name]),
         onCancel: () => evenements.push(["annuler"]),

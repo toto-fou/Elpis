@@ -64,7 +64,6 @@ describe("module des skills", () => {
     });
     await s.loadAllSkills(true);
     expect(s.totalSkillsCount.value).toBe(2);
-    expect(s.filteredTotalCount.value).toBe(2);
     await s.loadAllSkills({} as never);
     expect(s.skillsError.value).toBe("");
   });
@@ -140,7 +139,7 @@ describe("module des skills", () => {
       if (u.startsWith("/api/skills/file")) return json({ id: "alpha", path: "SKILL.md", content: "# a" });
       return json({}, i ? 404 : 404);
     });
-    await s.importSkillZip(new File(["x"], "alpha.zip"), "user");
+    await s.importSkillZip(new File(["x"], "alpha.zip"));
     expect(confirmations[0]).toContain("alpha");
     const imports = appels.filter(([, u]) => u.startsWith("/api/skills/import?"));
     expect(imports.map(([, u]) => u)).toEqual([

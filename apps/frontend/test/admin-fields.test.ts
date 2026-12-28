@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
+import { parse } from "vue/compiler-sfc";
 
 import { ADMIN_FIELDS } from "virtual:admin-fields";
 
@@ -35,6 +36,29 @@ describe("index des champs de la console", () => {
     }
     expect(expected).toBeGreaterThan(0);
     expect(champs.length).toBe(expected + AGENT_FIELDS.length);
+  });
+
+  it("no field under a condition sits in the slot of a row: the change list, drawn before it, would miss its label", () => {
+    interface Node {
+      tag?: string;
+      props?: { name: string; value?: { content: string } }[];
+      children?: Node[];
+    }
+    const late: string[] = [];
+    let inSlot = 0;
+    const walk = (node: Node, slot: boolean, conditional: boolean): void => {
+      const under =
+        conditional || (slot && !!node.props?.some((p) => /^(if|else-if|else|for)$/.test(p.name)));
+      const field = node.props?.find((p) => p.name === "data-field")?.value?.content;
+      if (field && slot) inSlot++;
+      if (field && under) late.push(field);
+      for (const child of node.children ?? []) walk(child, slot || node.tag === "ConsoleRow", under);
+    };
+    const dir = join(FRONTEND, "src", "components", "admin");
+    for (const f of readdirSync(dir).filter((n) => /^\w+Page\.vue$/.test(n)))
+      walk(parse(readFileSync(join(dir, f), "utf8")).descriptor.template!.ast as Node, false, false);
+    expect(inSlot).toBeGreaterThan(0);
+    expect(late).toEqual([]);
   });
 
   it("indexes the three fields of each subagent type, under its own label", () => {

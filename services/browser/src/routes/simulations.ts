@@ -149,25 +149,21 @@ export function registerMockRoutes(app: Application, ctx: ServiceContext) {
     "/mock/add",
     getSession,
     async (req: Request<MockAddBody>, res: Response): Promise<Response | void> => {
-      try {
-        const v = validMock(req.body);
-        if (v.error) return res.status(400).json(v.error);
-        await ensureMockHandler(req.session!);
-        req.session!._mocks = req.session!._mocks || [];
-        const id = `mock_${Math.random().toString(36).substring(2, 10)}`;
-        req.session!._mocks.push({ id, ...v.mock, _used: 0, _exhausted: false });
-        const n = req.session!._mocks.length;
-        res.json({
-          status: "added",
-          id,
-          mocks_count: n,
-          is_regex: v.mock.is_regex,
-          ...(n > 1 ? { note: PRIORITY_NOTE } : {}),
-          ...(v.warning ? { warning: v.warning } : {}),
-        });
-      } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
-      }
+      const v = validMock(req.body);
+      if (v.error) return res.status(400).json(v.error);
+      await ensureMockHandler(req.session!);
+      req.session!._mocks = req.session!._mocks || [];
+      const id = `mock_${Math.random().toString(36).substring(2, 10)}`;
+      req.session!._mocks.push({ id, ...v.mock, _used: 0, _exhausted: false });
+      const n = req.session!._mocks.length;
+      res.json({
+        status: "added",
+        id,
+        mocks_count: n,
+        is_regex: v.mock.is_regex,
+        ...(n > 1 ? { note: PRIORITY_NOTE } : {}),
+        ...(v.warning ? { warning: v.warning } : {}),
+      });
     },
   );
 

@@ -280,25 +280,21 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
     getSession,
     autoSnapshot,
     async (req: Request<ElementCaptureBody>, res: Response): Promise<Response | void> => {
+      const { page } = req.session!;
+      const params = req.body;
+      const loc = await locatorFromParams(ctx, page, params, req.sessionId);
+      if (!loc) return res.status(400).json({ error: "Provide ref/by_* params to identify the element" });
+      const fname = explicitScreenshotName(req);
+      const fpath = path.join(SCREENSHOT_DIR, fname);
       try {
-        const { page } = req.session!;
-        const params = req.body;
-        const loc = await locatorFromParams(ctx, page, params, req.sessionId);
-        if (!loc) return res.status(400).json({ error: "Provide ref/by_* params to identify the element" });
-        const fname = explicitScreenshotName(req);
-        const fpath = path.join(SCREENSHOT_DIR, fname);
-        try {
-          await loc
-            .scrollIntoViewIfNeeded({ timeout: 3000 })
-            .catch(tolerated("observation.scrollIntoViewIfNeeded"));
-          await loc.screenshot({ path: fpath, timeout: 8000 });
-        } catch (e) {
-          return res.status(500).json({ error: `element_screenshot failed: ${(e as Error).message}` });
-        }
-        res.json({ status: "success", screenshot: fname });
+        await loc
+          .scrollIntoViewIfNeeded({ timeout: 3000 })
+          .catch(tolerated("observation.scrollIntoViewIfNeeded"));
+        await loc.screenshot({ path: fpath, timeout: 8000 });
       } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
+        return res.status(500).json({ error: `element_screenshot failed: ${(e as Error).message}` });
       }
+      res.json({ status: "success", screenshot: fname });
     },
   );
 
@@ -308,295 +304,291 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
     getSession,
     autoSnapshot,
     async (req: Request<unknown, QueryObserve>, res: Response) => {
-      try {
-        const { page } = req.session!;
-        const mode = ["indexed", "ax", "som"].includes(req.query.mode!) ? req.query.mode! : "indexed";
-        const viewportOnly = req.query.viewport_only !== "false";
-        const maxItems = Math.max(1, Math.min(parseInt(req.query.max_items!) || 30, 200));
-        const sinceStep = parseInt(req.query.since_step!) || 0;
-        const pierceShadow = req.query.pierce_shadow !== "false";
+      const { page } = req.session!;
+      const mode = ["indexed", "ax", "som"].includes(req.query.mode!) ? req.query.mode! : "indexed";
+      const viewportOnly = req.query.viewport_only !== "false";
+      const maxItems = Math.max(1, Math.min(parseInt(req.query.max_items!) || 30, 200));
+      const sinceStep = parseInt(req.query.since_step!) || 0;
+      const pierceShadow = req.query.pierce_shadow !== "false";
 
-        // For som mode we annotate first, screenshot, then strip annotations.
-        const wantAnnotation = mode === "som";
+      // For som mode we annotate first, screenshot, then strip annotations.
+      const wantAnnotation = mode === "som";
 
-        const data = await page.evaluate(
-          ({ viewportOnly, maxItems, wantAnnotation, pierceShadow, srcUnique }) => {
-            const unique: typeof uniqueSelector = new Function(`return (${srcUnique})`)();
-            // Mirror buildBestSelector from smart_inspect (kept inline for self-containment).
-            function buildSel(el: Element) {
-              const tag = el.tagName.toLowerCase();
-              if (el.id && !/^\d/.test(el.id) && !/^:r/.test(el.id) && el.id.length < 60) return `#${el.id}`;
-              for (const a of ["data-testid", "data-cy", "data-qa", "data-test"]) {
-                const v = el.getAttribute(a);
-                if (v && v.length < 100) return `[${a}="${v.replace(/[\\"]/g, "\\$&")}"]`;
-              }
-              if (["input", "select", "textarea"].includes(tag)) {
-                const n = el.getAttribute("name");
-                if (n) return `${tag}[name="${n.replace(/[\\"]/g, "\\$&")}"]`;
-              }
-              const al = el.getAttribute("aria-label");
-              if (al && al.length < 80) return `[aria-label="${al.replace(/[\\"]/g, "\\$&")}"]`;
-              if (["button", "a"].includes(tag)) {
-                const t = (el.textContent || "").trim().replace(/\s+/g, " ");
-                if (t && t.length <= 30)
-                  return `${tag}:has-text("${t.substring(0, 30).replace(/[\\"]/g, "\\$&")}")`;
-              }
-              return tag;
+      const data = await page.evaluate(
+        ({ viewportOnly, maxItems, wantAnnotation, pierceShadow, srcUnique }) => {
+          const unique: typeof uniqueSelector = new Function(`return (${srcUnique})`)();
+          // Mirror buildBestSelector from smart_inspect (kept inline for self-containment).
+          function buildSel(el: Element) {
+            const tag = el.tagName.toLowerCase();
+            if (el.id && !/^\d/.test(el.id) && !/^:r/.test(el.id) && el.id.length < 60) return `#${el.id}`;
+            for (const a of ["data-testid", "data-cy", "data-qa", "data-test"]) {
+              const v = el.getAttribute(a);
+              if (v && v.length < 100) return `[${a}="${v.replace(/[\\"]/g, "\\$&")}"]`;
             }
-            const interactiveQuery = [
-              "a[href]",
-              "a[onclick]",
-              "button",
-              'input:not([type="hidden"])',
-              "select",
-              "textarea",
-              '[role="button"]',
-              '[role="link"]',
-              '[role="checkbox"]',
-              '[role="radio"]',
-              '[role="tab"]',
-              '[role="menuitem"]',
-              '[role="option"]',
-              '[role="combobox"]',
-              '[role="treeitem"]',
-              '[role="gridcell"]',
-              '[role="listbox"]',
-              '[role="switch"]',
-              "[onclick]",
-              '[tabindex]:not([tabindex="-1"])',
-              '[draggable="true"]',
-            ].join(", ");
-            // Same heuristic pass as smart_inspect, for the apps built on <div>.
-            const WIDGET_CLASS =
-              /(^|\s)(gwt-|x-btn|x-grid|x-tool|x-tab|v-button|v-select|dijit|z-button|ui-button|ui-menu-item|mdc-button|mat-button|ant-btn|el-button|btn|button|clickable|link|menu-item|list-item|option|tab)/i;
-            const _semantic = Array.from(document.querySelectorAll<Field>(interactiveQuery));
-            // Open shadow roots, as in smart_inspect.
-            const _shadowHosts: Element[] = [];
-            const _inShadow = new WeakMap<Element, string>();
-            if (pierceShadow) {
-              const walkShadow = (root: Document | ShadowRoot, depth: number) => {
-                if (depth > 4) return;
-                for (const host of root.querySelectorAll("*")) {
-                  const sr = host.shadowRoot;
-                  if (!sr) continue;
-                  _shadowHosts.push(host);
-                  const hostSel = buildSel(host);
-                  for (const el of sr.querySelectorAll<Field>(interactiveQuery)) {
-                    if (!_inShadow.has(el)) {
-                      _inShadow.set(el, hostSel);
-                      _semantic.push(el);
-                    }
+            if (["input", "select", "textarea"].includes(tag)) {
+              const n = el.getAttribute("name");
+              if (n) return `${tag}[name="${n.replace(/[\\"]/g, "\\$&")}"]`;
+            }
+            const al = el.getAttribute("aria-label");
+            if (al && al.length < 80) return `[aria-label="${al.replace(/[\\"]/g, "\\$&")}"]`;
+            if (["button", "a"].includes(tag)) {
+              const t = (el.textContent || "").trim().replace(/\s+/g, " ");
+              if (t && t.length <= 30)
+                return `${tag}:has-text("${t.substring(0, 30).replace(/[\\"]/g, "\\$&")}")`;
+            }
+            return tag;
+          }
+          const interactiveQuery = [
+            "a[href]",
+            "a[onclick]",
+            "button",
+            'input:not([type="hidden"])',
+            "select",
+            "textarea",
+            '[role="button"]',
+            '[role="link"]',
+            '[role="checkbox"]',
+            '[role="radio"]',
+            '[role="tab"]',
+            '[role="menuitem"]',
+            '[role="option"]',
+            '[role="combobox"]',
+            '[role="treeitem"]',
+            '[role="gridcell"]',
+            '[role="listbox"]',
+            '[role="switch"]',
+            "[onclick]",
+            '[tabindex]:not([tabindex="-1"])',
+            '[draggable="true"]',
+          ].join(", ");
+          // Same heuristic pass as smart_inspect, for the apps built on <div>.
+          const WIDGET_CLASS =
+            /(^|\s)(gwt-|x-btn|x-grid|x-tool|x-tab|v-button|v-select|dijit|z-button|ui-button|ui-menu-item|mdc-button|mat-button|ant-btn|el-button|btn|button|clickable|link|menu-item|list-item|option|tab)/i;
+          const _semantic = Array.from(document.querySelectorAll<Field>(interactiveQuery));
+          // Open shadow roots, as in smart_inspect.
+          const _shadowHosts: Element[] = [];
+          const _inShadow = new WeakMap<Element, string>();
+          if (pierceShadow) {
+            const walkShadow = (root: Document | ShadowRoot, depth: number) => {
+              if (depth > 4) return;
+              for (const host of root.querySelectorAll("*")) {
+                const sr = host.shadowRoot;
+                if (!sr) continue;
+                _shadowHosts.push(host);
+                const hostSel = buildSel(host);
+                for (const el of sr.querySelectorAll<Field>(interactiveQuery)) {
+                  if (!_inShadow.has(el)) {
+                    _inShadow.set(el, hostSel);
+                    _semantic.push(el);
                   }
-                  walkShadow(sr, depth + 1);
                 }
-              };
-              try {
-                walkShadow(document, 0);
-              } catch (e) {
-                if (!(e instanceof DOMException || e instanceof RangeError)) throw e;
+                walkShadow(sr, depth + 1);
               }
-            }
-            const _semSet = new WeakSet<Element>(_semantic);
-            const _pool: { el: Field; why: string }[] = [];
-            for (const el of document.querySelectorAll<Field>(
-              "div, span, td, li, i, img, p, label, section, a",
-            )) {
-              if (_semSet.has(el)) continue;
-              let cs2: CSSStyleDeclaration;
-              try {
-                cs2 = window.getComputedStyle(el);
-              } catch {
-                continue;
-              }
-              const why =
-                cs2.cursor === "pointer"
-                  ? "cursor"
-                  : typeof el.onclick === "function"
-                    ? "onclick-prop"
-                    : typeof el.className === "string" && WIDGET_CLASS.test(el.className)
-                      ? "widget-class"
-                      : null;
-              if (!why) continue;
-              if (el.querySelector(interactiveQuery)) continue;
-              _pool.push({ el, why });
-            }
-            const _pSet = new WeakSet<Element>(_pool.map((p) => p.el));
-            const _why = new WeakMap<Element, string>(_pool.map((p) => [p.el, p.why]));
-            const _heur = _pool
-              .filter((p) => {
-                let a = p.el.parentElement,
-                  h = 0;
-                while (a && h < 8) {
-                  if (_pSet.has(a)) return false;
-                  a = a.parentElement;
-                  h++;
-                }
-                return true;
-              })
-              .map((p) => p.el);
-
-            const seen = new WeakSet<Element>();
-            const items: ItemObserve[] = [];
-            let i = 0;
-            const _all = _semantic.concat(_heur);
-            const omitted = { offscreen: 0, hidden: 0, too_small: 0, over_max: 0 };
-            for (const el of _all) {
-              if (seen.has(el)) continue;
-              seen.add(el);
-              const r = el.getBoundingClientRect();
-              if (items.length >= maxItems) {
-                if (r.width < 2 || r.height < 2) omitted.too_small++;
-                else if (viewportOnly && (r.bottom < -50 || r.top > window.innerHeight + 50))
-                  omitted.offscreen++;
-                else omitted.over_max++;
-                continue;
-              }
-              if (r.width < 2 || r.height < 2) {
-                omitted.too_small++;
-                continue;
-              }
-              const cs = window.getComputedStyle(el);
-              if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") {
-                omitted.hidden++;
-                continue;
-              }
-              if (viewportOnly && (r.bottom < -50 || r.top > window.innerHeight + 50)) {
-                omitted.offscreen++;
-                continue;
-              }
-              const tag = el.tagName.toLowerCase();
-              let type = tag;
-              if (tag === "input") type = `input:${el.getAttribute("type") || "text"}`;
-              else if (el.getAttribute("role")) type = `role:${el.getAttribute("role")}`;
-              const text = (
-                el.textContent ||
-                (el.type === "password" ? "" : el.value) ||
-                el.getAttribute("placeholder") ||
-                el.getAttribute("aria-label") ||
-                ""
-              )
-                .trim()
-                .replace(/\s+/g, " ")
-                .substring(0, 80);
-              const sel = unique(el, buildSel(el), buildSel);
-              const it: ItemObserve = {
-                i: i++,
-                type,
-                text,
-                selector: sel,
-                target_dsl: `css=${sel}`,
-                rect: {
-                  x: Math.round(r.left),
-                  y: Math.round(r.top),
-                  w: Math.round(r.width),
-                  h: Math.round(r.height),
-                },
-                in_viewport: r.top >= 0 && r.top < window.innerHeight,
-              };
-              if (_why.has(el)) it.detected_by = _why.get(el);
-              if (_inShadow.has(el)) {
-                it.in_shadow = true;
-                it.shadow_host = _inShadow.get(el);
-              }
-              if (el.getAttribute("draggable") === "true") it.draggable = true;
-              const _e = el.getAttribute("aria-expanded");
-              if (_e !== null) it.expanded = _e === "true";
-              if (tag === "select") {
-                it.options = Array.from(el.options || [])
-                  .slice(0, 25)
-                  .map((o) => ({ value: o.value, label: (o.text || "").trim(), selected: o.selected }));
-              }
-              items.push(it);
-              if (wantAnnotation) {
-                const lbl = document.createElement("div");
-                lbl.textContent = String(i - 1);
-                lbl.style.cssText = `position:fixed;z-index:99999;background:#FF0000;color:#FFF;font-size:11px;font-weight:bold;padding:1px 4px;border-radius:3px;pointer-events:none;line-height:1.2;left:${r.left}px;top:${Math.max(0, r.top - 16)}px;`;
-                lbl.className = "__pw_annotation__";
-                document.body.appendChild(lbl);
-                const border = document.createElement("div");
-                border.style.cssText = `position:fixed;z-index:99998;border:2px solid #FF0000;pointer-events:none;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`;
-                border.className = "__pw_annotation__";
-                document.body.appendChild(border);
-              }
-            }
-            return {
-              items,
-              url: location.href,
-              candidates_total: _all.length,
-              omitted,
-              shadow_hosts: _shadowHosts.length,
             };
-          },
-          {
-            mode,
-            viewportOnly,
-            maxItems,
-            wantAnnotation,
-            pierceShadow,
-            srcUnique: sourceOf(uniqueSelector),
-          },
-        );
-        for (const it of data.items) it.target_dsl = `css=${echapperDsl(it.selector)}`;
+            try {
+              walkShadow(document, 0);
+            } catch (e) {
+              if (!(e instanceof DOMException || e instanceof RangeError)) throw e;
+            }
+          }
+          const _semSet = new WeakSet<Element>(_semantic);
+          const _pool: { el: Field; why: string }[] = [];
+          for (const el of document.querySelectorAll<Field>(
+            "div, span, td, li, i, img, p, label, section, a",
+          )) {
+            if (_semSet.has(el)) continue;
+            let cs2: CSSStyleDeclaration;
+            try {
+              cs2 = window.getComputedStyle(el);
+            } catch {
+              continue;
+            }
+            const why =
+              cs2.cursor === "pointer"
+                ? "cursor"
+                : typeof el.onclick === "function"
+                  ? "onclick-prop"
+                  : typeof el.className === "string" && WIDGET_CLASS.test(el.className)
+                    ? "widget-class"
+                    : null;
+            if (!why) continue;
+            if (el.querySelector(interactiveQuery)) continue;
+            _pool.push({ el, why });
+          }
+          const _pSet = new WeakSet<Element>(_pool.map((p) => p.el));
+          const _why = new WeakMap<Element, string>(_pool.map((p) => [p.el, p.why]));
+          const _heur = _pool
+            .filter((p) => {
+              let a = p.el.parentElement,
+                h = 0;
+              while (a && h < 8) {
+                if (_pSet.has(a)) return false;
+                a = a.parentElement;
+                h++;
+              }
+              return true;
+            })
+            .map((p) => p.el);
 
-        // SoM screenshot pass + strip annotations
-        let screenshot = null;
-        if (mode === "som") {
-          const fname = explicitScreenshotName(req);
-          const shot = await bestEffort("observation.screenshot", () =>
-            page.screenshot({ path: path.join(SCREENSHOT_DIR, fname), fullPage: false }),
-          );
-          if (shot !== undefined) screenshot = fname;
-          await page
-            .evaluate(() => document.querySelectorAll(".__pw_annotation__").forEach((el) => el.remove()))
-            .catch(tolerated("observation.evaluate"));
-        }
-
-        // since_step diff (uses smart_inspect's snapshot store for cross-tool consistency)
-        const s = req.session!;
-        s._inspectSnapshots = s._inspectSnapshots || {};
-        const upcomingStep = callStep(req);
-        s._inspectSnapshots[upcomingStep] = new Set(
-          data.items.map((it) => `${it.selector}|${it.type}|${it.text}`),
-        );
-        const snapKeys = Object.keys(s._inspectSnapshots)
-          .map(Number)
-          .sort((a, b) => a - b);
-        while (snapKeys.length > 20) {
-          delete s._inspectSnapshots[snapKeys.shift()!];
-        }
-
-        let items = data.items;
-        let diff = null;
-        if (sinceStep > 0 && s._inspectSnapshots[sinceStep]) {
-          const prev = s._inspectSnapshots[sinceStep];
-          items = data.items.filter((it) => !prev.has(`${it.selector}|${it.type}|${it.text}`));
-          diff = { since_step: sinceStep, total_now: data.items.length, added_or_changed: items.length };
-        }
-
-        // Render an indexed text view if asked
-        const indexedText = items
-          .map((it) => {
-            const t = it.text ? ` "${it.text.substring(0, 60)}"` : "";
-            return `[${it.i}] ${it.type}${t}`;
-          })
-          .join("\n");
-
-        res.json({
+          const seen = new WeakSet<Element>();
+          const items: ItemObserve[] = [];
+          let i = 0;
+          const _all = _semantic.concat(_heur);
+          const omitted = { offscreen: 0, hidden: 0, too_small: 0, over_max: 0 };
+          for (const el of _all) {
+            if (seen.has(el)) continue;
+            seen.add(el);
+            const r = el.getBoundingClientRect();
+            if (items.length >= maxItems) {
+              if (r.width < 2 || r.height < 2) omitted.too_small++;
+              else if (viewportOnly && (r.bottom < -50 || r.top > window.innerHeight + 50))
+                omitted.offscreen++;
+              else omitted.over_max++;
+              continue;
+            }
+            if (r.width < 2 || r.height < 2) {
+              omitted.too_small++;
+              continue;
+            }
+            const cs = window.getComputedStyle(el);
+            if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") {
+              omitted.hidden++;
+              continue;
+            }
+            if (viewportOnly && (r.bottom < -50 || r.top > window.innerHeight + 50)) {
+              omitted.offscreen++;
+              continue;
+            }
+            const tag = el.tagName.toLowerCase();
+            let type = tag;
+            if (tag === "input") type = `input:${el.getAttribute("type") || "text"}`;
+            else if (el.getAttribute("role")) type = `role:${el.getAttribute("role")}`;
+            const text = (
+              el.textContent ||
+              (el.type === "password" ? "" : el.value) ||
+              el.getAttribute("placeholder") ||
+              el.getAttribute("aria-label") ||
+              ""
+            )
+              .trim()
+              .replace(/\s+/g, " ")
+              .substring(0, 80);
+            const sel = unique(el, buildSel(el), buildSel);
+            const it: ItemObserve = {
+              i: i++,
+              type,
+              text,
+              selector: sel,
+              target_dsl: `css=${sel}`,
+              rect: {
+                x: Math.round(r.left),
+                y: Math.round(r.top),
+                w: Math.round(r.width),
+                h: Math.round(r.height),
+              },
+              in_viewport: r.top >= 0 && r.top < window.innerHeight,
+            };
+            if (_why.has(el)) it.detected_by = _why.get(el);
+            if (_inShadow.has(el)) {
+              it.in_shadow = true;
+              it.shadow_host = _inShadow.get(el);
+            }
+            if (el.getAttribute("draggable") === "true") it.draggable = true;
+            const _e = el.getAttribute("aria-expanded");
+            if (_e !== null) it.expanded = _e === "true";
+            if (tag === "select") {
+              it.options = Array.from(el.options || [])
+                .slice(0, 25)
+                .map((o) => ({ value: o.value, label: (o.text || "").trim(), selected: o.selected }));
+            }
+            items.push(it);
+            if (wantAnnotation) {
+              const lbl = document.createElement("div");
+              lbl.textContent = String(i - 1);
+              lbl.style.cssText = `position:fixed;z-index:99999;background:#FF0000;color:#FFF;font-size:11px;font-weight:bold;padding:1px 4px;border-radius:3px;pointer-events:none;line-height:1.2;left:${r.left}px;top:${Math.max(0, r.top - 16)}px;`;
+              lbl.className = "__pw_annotation__";
+              document.body.appendChild(lbl);
+              const border = document.createElement("div");
+              border.style.cssText = `position:fixed;z-index:99998;border:2px solid #FF0000;pointer-events:none;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`;
+              border.className = "__pw_annotation__";
+              document.body.appendChild(border);
+            }
+          }
+          return {
+            items,
+            url: location.href,
+            candidates_total: _all.length,
+            omitted,
+            shadow_hosts: _shadowHosts.length,
+          };
+        },
+        {
           mode,
-          url: data.url,
-          items,
-          indexed: mode === "indexed" ? indexedText : undefined,
-          screenshot,
-          diff,
-          step: upcomingStep,
-          count: items.length,
-          candidates_total: data.candidates_total,
-          omitted: data.omitted,
-          shadow_hosts: data.shadow_hosts,
-        });
-      } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
+          viewportOnly,
+          maxItems,
+          wantAnnotation,
+          pierceShadow,
+          srcUnique: sourceOf(uniqueSelector),
+        },
+      );
+      for (const it of data.items) it.target_dsl = `css=${echapperDsl(it.selector)}`;
+
+      // SoM screenshot pass + strip annotations
+      let screenshot = null;
+      if (mode === "som") {
+        const fname = explicitScreenshotName(req);
+        const shot = await bestEffort("observation.screenshot", () =>
+          page.screenshot({ path: path.join(SCREENSHOT_DIR, fname), fullPage: false }),
+        );
+        if (shot !== undefined) screenshot = fname;
+        await page
+          .evaluate(() => document.querySelectorAll(".__pw_annotation__").forEach((el) => el.remove()))
+          .catch(tolerated("observation.evaluate"));
       }
+
+      // since_step diff (uses smart_inspect's snapshot store for cross-tool consistency)
+      const s = req.session!;
+      s._inspectSnapshots = s._inspectSnapshots || {};
+      const upcomingStep = callStep(req);
+      s._inspectSnapshots[upcomingStep] = new Set(
+        data.items.map((it) => `${it.selector}|${it.type}|${it.text}`),
+      );
+      const snapKeys = Object.keys(s._inspectSnapshots)
+        .map(Number)
+        .sort((a, b) => a - b);
+      while (snapKeys.length > 20) {
+        delete s._inspectSnapshots[snapKeys.shift()!];
+      }
+
+      let items = data.items;
+      let diff = null;
+      if (sinceStep > 0 && s._inspectSnapshots[sinceStep]) {
+        const prev = s._inspectSnapshots[sinceStep];
+        items = data.items.filter((it) => !prev.has(`${it.selector}|${it.type}|${it.text}`));
+        diff = { since_step: sinceStep, total_now: data.items.length, added_or_changed: items.length };
+      }
+
+      // Render an indexed text view if asked
+      const indexedText = items
+        .map((it) => {
+          const t = it.text ? ` "${it.text.substring(0, 60)}"` : "";
+          return `[${it.i}] ${it.type}${t}`;
+        })
+        .join("\n");
+
+      res.json({
+        mode,
+        url: data.url,
+        items,
+        indexed: mode === "indexed" ? indexedText : undefined,
+        screenshot,
+        diff,
+        step: upcomingStep,
+        count: items.length,
+        candidates_total: data.candidates_total,
+        omitted: data.omitted,
+        shadow_hosts: data.shadow_hosts,
+      });
     },
   );
 }

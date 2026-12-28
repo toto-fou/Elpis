@@ -10,7 +10,7 @@ import { DIALOG_DEFAULT_WHEN_UNARMED } from "../events.ts";
 import { giveFile } from "../handover.ts";
 import { CEILING_HINT, OUTPUT_CEILING, locatorFromParams, smartResolveLocator } from "../locator.ts";
 import { RECORDINGS_DIR } from "../settings.ts";
-import { errorDetails, codedError, interceptors, replyError } from "../request.ts";
+import { errorDetails, codedError, interceptors } from "../request.ts";
 import type { CodedError } from "../request.ts";
 import { boundValue, describeLocator, paramsOf } from "../result_util.ts";
 import type { TargetParams } from "../result_util.ts";
@@ -141,29 +141,21 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     "/save_state",
     getSession,
     async (req: Request<SessionBody>, res: Response): Promise<Response | void> => {
-      try {
-        // Cookies of a session opened for a secret never reach the disk; the others are kept by the tool host.
-        if (req.session!.tls || req.session!._hasLoggedIn)
-          return res.status(403).json({
-            error: "This session was used with a vault secret: its cookies and storage are not saved.",
-            code: "secret_session_not_saved",
-          });
-        const state = await req.session!.context.storageState();
-        res.json({ status: "saved", state_id: req.body.session_id, state });
-      } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
-      }
+      // Cookies of a session opened for a secret never reach the disk; the others are kept by the tool host.
+      if (req.session!.tls || req.session!._hasLoggedIn)
+        return res.status(403).json({
+          error: "This session was used with a vault secret: its cookies and storage are not saved.",
+          code: "secret_session_not_saved",
+        });
+      const state = await req.session!.context.storageState();
+      res.json({ status: "saved", state_id: req.body.session_id, state });
     },
   );
 
   app.post("/stop", getSession, async (req: Request, res: Response) => {
-    try {
-      // Same closing as the reaper (screenshots cleaned, session removed); this request already holds the session lock.
-      const recordings = await closeSession(ctx, req.sessionId!, "stop", { lockHeld: true });
-      res.json({ status: "closed", ...(recordings.length ? { recordings } : {}) });
-    } catch (e) {
-      replyError(res, e);
-    }
+    // Same closing as the reaper (screenshots cleaned, session removed); this request already holds the session lock.
+    const recordings = await closeSession(ctx, req.sessionId!, "stop", { lockHeld: true });
+    res.json({ status: "closed", ...(recordings.length ? { recordings } : {}) });
   });
 
   // Stops the tracing and writes a .zip to open with `npx playwright show-trace`.
@@ -171,21 +163,17 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     "/trace_export",
     getSession,
     async (req: Request<SessionBody>, res: Response): Promise<Response | void> => {
-      try {
-        if (!req.session!.traceActive)
-          return res.json({ ok: false, error: "tracing not active (start the session with trace=true)" });
-        const { id } = req.session!;
-        const file = `trace_${id}_${Date.now()}.zip`;
-        // Among the recordings of the session: a trace its account did not get is given again when the session closes.
-        const local = path.join(RECORDINGS_DIR, id, file);
-        await req.session!.context.tracing.stop({ path: local });
-        req.session!.traceActive = false;
-        const given = await giveFile(`downloads/${req.session!.group}`, file, local);
-        fs.rmSync(local, { force: true });
-        res.json({ ok: true, file: given.path, hint: "Open it with: npx playwright show-trace <file>" });
-      } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
-      }
+      if (!req.session!.traceActive)
+        return res.json({ ok: false, error: "tracing not active (start the session with trace=true)" });
+      const { id } = req.session!;
+      const file = `trace_${id}_${Date.now()}.zip`;
+      // Among the recordings of the session: a trace its account did not get is given again when the session closes.
+      const local = path.join(RECORDINGS_DIR, id, file);
+      await req.session!.context.tracing.stop({ path: local });
+      req.session!.traceActive = false;
+      const given = await giveFile(`downloads/${req.session!.group}`, file, local);
+      fs.rmSync(local, { force: true });
+      res.json({ ok: true, file: given.path, hint: "Open it with: npx playwright show-trace <file>" });
     },
   );
   // Address of the active tab alone: /smart_inspect reads the whole page.
@@ -226,158 +214,151 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     "/wait_for_dynamic",
     getSession,
     async (req: Request<WaitDynamicBody>, res: Response): Promise<Response | void> => {
-      try {
-        const { page } = req.session!;
-        const {
-          selector,
-          condition = "visible", // visible | hidden | attached | detached | text_contains | text_changes | attribute_changes | count_increases | count_decreases
-          expected_text = "",
-          attribute = "",
-          expected_value = "",
-          timeout = 15000,
-          poll_interval = 200,
-          baseline = null,
-        } = req.body;
+      const { page } = req.session!;
+      const {
+        selector,
+        condition = "visible", // visible | hidden | attached | detached | text_contains | text_changes | attribute_changes | count_increases | count_decreases
+        expected_text = "",
+        attribute = "",
+        expected_value = "",
+        timeout = 15000,
+        poll_interval = 200,
+        baseline = null,
+      } = req.body;
 
-        const start = Date.now();
-        const params = paramsOf(req.body);
-        let loc = await locatorFromParams(ctx, page, params, req.sessionId, { first: false });
-        let via = loc ? "official" : null;
-        if (!loc && selector) {
-          const r = await smartResolveLocator(page, selector).catch(
-            transient("misc.smartResolveLocator", null),
-          );
-          if (r && r.locator) {
-            loc = r.locator;
-            via = `smart:${r.strategy || "selector"}`;
-          }
-        }
-        if (!loc && selector) {
-          loc = page.locator(selector);
-          via = "raw";
-        }
-        if (!loc) return res.status(400).json({ error: "selector or by_* params required", condition });
-        const first = loc.first();
-        const label = selector || describeLocator(params, { first: false }) || "?";
-
-        let polled: ProbeState | null = null;
-        let actualAttr: string | null = null;
-        const probe = async (): Promise<ProbeState> => {
-          const count = await loc.count().catch(transient("misc.count", 0));
-          if (!count) {
-            actualAttr = null;
-            return { count: 0, text: null, attr: null, visible: false };
-          }
-          const text = (
-            (await first.textContent({ timeout: 800 }).catch(transient("misc.textContent", null))) || ""
-          )
-            .replace(/\s+/g, " ")
-            .trim()
-            .substring(0, 500);
-          let attr = attribute
-            ? await first
-                .getAttribute(attribute, { timeout: 800 })
-                .catch(transient("misc.getAttribute", null))
-            : null;
-          actualAttr = attr;
-          // The value attribute of a password field is never returned (hidden too when the check fails).
-          if (
-            attr !== null &&
-            String(attribute).toLowerCase() === "value" &&
-            (await first
-              .evaluate((el: HTMLInputElement) => el.type === "password", undefined, { timeout: 800 })
-              .catch(tolerated("misc.evaluate", true)))
-          )
-            attr = "[password value hidden]";
-          const visible = await first.isVisible().catch(transient("misc.isVisible", false));
-          return { count, text, attr, visible };
-        };
-        const report = (extra: object) => ({
-          condition,
-          selector: label,
-          via,
-          elapsed_ms: Date.now() - start,
-          polled_value: polled,
-          ...extra,
-        });
-        const done = (status: string, extra: object = {}) => res.json({ status, ...report(extra) });
-        const notYet = (error: string, extra: object = {}) =>
-          res.status(408).json({ error, ...report(extra) });
-
-        // Native Playwright case: locator states
-        if (["visible", "hidden", "attached", "detached"].includes(condition)) {
-          try {
-            await first.waitFor({
-              state: condition as "visible" | "hidden" | "attached" | "detached",
-              timeout,
-            });
-            polled = await probe();
-            const box =
-              condition === "visible"
-                ? await first.boundingBox().catch(tolerated("misc.boundingBox", null))
-                : null;
-            return done(condition === "visible" ? "found" : condition, box ? { box } : {});
-          } catch {
-            polled = await probe();
-            return notYet(`Timeout: '${label}' not ${condition} within ${timeout}ms`);
-          }
-        }
-        const KNOWN = [
-          "text_contains",
-          "text_changes",
-          "count_increases",
-          "count_decreases",
-          "attribute_changes",
-        ];
-        if (!KNOWN.includes(condition))
-          return res.status(400).json({
-            error: `unknown condition '${condition}'`,
-            hint: "visible|hidden|attached|detached|" + KNOWN.join("|"),
-          });
-
-        // Baseline: the client's (previous slice), otherwise the current state
-        const initial = baseline && typeof baseline === "object" ? baseline : await probe();
-        polled = initial;
-        while (Date.now() - start < timeout) {
-          const cur = await probe();
-          polled = cur;
-          // A text inside a hidden element is not displayed: the condition waits until it shows.
-          if (condition === "text_contains" && cur.count && cur.text!.includes(expected_text)) {
-            // Container without height (floating children): the text can show while the container counts as hidden.
-            if (!cur.visible && expected_text)
-              cur.visible = await first
-                .getByText(expected_text)
-                .first()
-                .isVisible()
-                .catch(transient("misc.isVisible", false));
-            if (cur.visible) return done("matched", { text: cur.text });
-          }
-          if (condition === "text_changes" && cur.count && initial.text !== null && cur.text !== initial.text)
-            return done("changed", { from: initial.text, to: cur.text });
-          if (condition === "count_increases" && cur.count > (initial.count || 0))
-            return done("changed", { from: initial.count || 0, to: cur.count });
-          if (condition === "count_decreases" && cur.count < (initial.count || 0))
-            return done("changed", { from: initial.count || 0, to: cur.count });
-          if (condition === "attribute_changes" && attribute && cur.count) {
-            if (expected_value && actualAttr === expected_value)
-              return done("matched", { attribute, value: cur.attr });
-            if (!expected_value && initial.attr !== null && cur.attr !== initial.attr)
-              return done("changed", { attribute, from: initial.attr, to: cur.attr });
-          }
-          await page.waitForTimeout(poll_interval);
-        }
-        const elementHidden =
-          condition === "text_contains" &&
-          polled.count &&
-          !polled.visible &&
-          polled.text!.includes(expected_text);
-        return notYet(
-          `Timeout after ${timeout}ms — condition '${condition}' on '${label}' not met${elementHidden ? " (the text is there, but the element is hidden)" : ""}`,
-          { baseline: initial },
+      const start = Date.now();
+      const params = paramsOf(req.body);
+      let loc = await locatorFromParams(ctx, page, params, req.sessionId, { first: false });
+      let via = loc ? "official" : null;
+      if (!loc && selector) {
+        const r = await smartResolveLocator(page, selector).catch(
+          transient("misc.smartResolveLocator", null),
         );
-      } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
+        if (r && r.locator) {
+          loc = r.locator;
+          via = `smart:${r.strategy || "selector"}`;
+        }
       }
+      if (!loc && selector) {
+        loc = page.locator(selector);
+        via = "raw";
+      }
+      if (!loc) return res.status(400).json({ error: "selector or by_* params required", condition });
+      const first = loc.first();
+      const label = selector || describeLocator(params, { first: false }) || "?";
+
+      let polled: ProbeState | null = null;
+      let actualAttr: string | null = null;
+      const probe = async (): Promise<ProbeState> => {
+        const count = await loc.count().catch(transient("misc.count", 0));
+        if (!count) {
+          actualAttr = null;
+          return { count: 0, text: null, attr: null, visible: false };
+        }
+        const text = (
+          (await first.textContent({ timeout: 800 }).catch(transient("misc.textContent", null))) || ""
+        )
+          .replace(/\s+/g, " ")
+          .trim()
+          .substring(0, 500);
+        let attr = attribute
+          ? await first.getAttribute(attribute, { timeout: 800 }).catch(transient("misc.getAttribute", null))
+          : null;
+        actualAttr = attr;
+        // The value attribute of a password field is never returned (hidden too when the check fails).
+        if (
+          attr !== null &&
+          String(attribute).toLowerCase() === "value" &&
+          (await first
+            .evaluate((el: HTMLInputElement) => el.type === "password", undefined, { timeout: 800 })
+            .catch(tolerated("misc.evaluate", true)))
+        )
+          attr = "[password value hidden]";
+        const visible = await first.isVisible().catch(transient("misc.isVisible", false));
+        return { count, text, attr, visible };
+      };
+      const report = (extra: object) => ({
+        condition,
+        selector: label,
+        via,
+        elapsed_ms: Date.now() - start,
+        polled_value: polled,
+        ...extra,
+      });
+      const done = (status: string, extra: object = {}) => res.json({ status, ...report(extra) });
+      const notYet = (error: string, extra: object = {}) => res.status(408).json({ error, ...report(extra) });
+
+      // Native Playwright case: locator states
+      if (["visible", "hidden", "attached", "detached"].includes(condition)) {
+        try {
+          await first.waitFor({
+            state: condition as "visible" | "hidden" | "attached" | "detached",
+            timeout,
+          });
+          polled = await probe();
+          const box =
+            condition === "visible"
+              ? await first.boundingBox().catch(tolerated("misc.boundingBox", null))
+              : null;
+          return done(condition === "visible" ? "found" : condition, box ? { box } : {});
+        } catch {
+          polled = await probe();
+          return notYet(`Timeout: '${label}' not ${condition} within ${timeout}ms`);
+        }
+      }
+      const KNOWN = [
+        "text_contains",
+        "text_changes",
+        "count_increases",
+        "count_decreases",
+        "attribute_changes",
+      ];
+      if (!KNOWN.includes(condition))
+        return res.status(400).json({
+          error: `unknown condition '${condition}'`,
+          hint: "visible|hidden|attached|detached|" + KNOWN.join("|"),
+        });
+
+      // Baseline: the client's (previous slice), otherwise the current state
+      const initial = baseline && typeof baseline === "object" ? baseline : await probe();
+      polled = initial;
+      while (Date.now() - start < timeout) {
+        const cur = await probe();
+        polled = cur;
+        // A text inside a hidden element is not displayed: the condition waits until it shows.
+        if (condition === "text_contains" && cur.count && cur.text!.includes(expected_text)) {
+          // Container without height (floating children): the text can show while the container counts as hidden.
+          if (!cur.visible && expected_text)
+            cur.visible = await first
+              .getByText(expected_text)
+              .first()
+              .isVisible()
+              .catch(transient("misc.isVisible", false));
+          if (cur.visible) return done("matched", { text: cur.text });
+        }
+        if (condition === "text_changes" && cur.count && initial.text !== null && cur.text !== initial.text)
+          return done("changed", { from: initial.text, to: cur.text });
+        if (condition === "count_increases" && cur.count > (initial.count || 0))
+          return done("changed", { from: initial.count || 0, to: cur.count });
+        if (condition === "count_decreases" && cur.count < (initial.count || 0))
+          return done("changed", { from: initial.count || 0, to: cur.count });
+        if (condition === "attribute_changes" && attribute && cur.count) {
+          if (expected_value && actualAttr === expected_value)
+            return done("matched", { attribute, value: cur.attr });
+          if (!expected_value && initial.attr !== null && cur.attr !== initial.attr)
+            return done("changed", { attribute, from: initial.attr, to: cur.attr });
+        }
+        await page.waitForTimeout(poll_interval);
+      }
+      const elementHidden =
+        condition === "text_contains" &&
+        polled.count &&
+        !polled.visible &&
+        polled.text!.includes(expected_text);
+      return notYet(
+        `Timeout after ${timeout}ms — condition '${condition}' on '${label}' not met${elementHidden ? " (the text is there, but the element is hidden)" : ""}`,
+        { baseline: initial },
+      );
     },
   );
 
@@ -386,40 +367,36 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     "/dialog",
     getSession,
     async (req: Request<DialogBody>, res: Response): Promise<Response | void> => {
-      try {
-        const st = req.session!.dialogState;
-        const { action = "status", input_text = "", times = 1, sticky = false } = req.body;
-        // The view tells what applies when nothing is armed, the history, and whether the last dialog followed the armed policy or the default.
-        const view = () => ({
-          armed: st.pending,
-          last: st.last,
-          seen: st.count,
-          history: st.history.slice(-10),
-          last_policy: st.last ? st.last.policy : null,
-          default_when_unarmed: DIALOG_DEFAULT_WHEN_UNARMED,
-          sticky: !!(st.pending && st.pending.sticky),
-        });
+      const st = req.session!.dialogState;
+      const { action = "status", input_text = "", times = 1, sticky = false } = req.body;
+      // The view tells what applies when nothing is armed, the history, and whether the last dialog followed the armed policy or the default.
+      const view = () => ({
+        armed: st.pending,
+        last: st.last,
+        seen: st.count,
+        history: st.history.slice(-10),
+        last_policy: st.last ? st.last.policy : null,
+        default_when_unarmed: DIALOG_DEFAULT_WHEN_UNARMED,
+        sticky: !!(st.pending && st.pending.sticky),
+      });
 
-        if (action === "status") return res.json({ status: "success", ...view() });
-        if (action === "reset") {
-          st.pending = null;
-          return res.json({ status: "success", ...view() });
-        }
-        if (action !== "accept" && action !== "dismiss") {
-          return res
-            .status(400)
-            .json({ error: `unknown dialog action "${action}"`, hint: "accept|dismiss|status|reset" });
-        }
-        st.pending = {
-          action,
-          input_text: String(input_text || ""),
-          remaining: Math.max(1, Math.min(parseInt(String(times), 10) || 1, 20)),
-          sticky: sticky === true || sticky === "true",
-        };
-        res.json({ status: "armed", ...view() });
-      } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
+      if (action === "status") return res.json({ status: "success", ...view() });
+      if (action === "reset") {
+        st.pending = null;
+        return res.json({ status: "success", ...view() });
       }
+      if (action !== "accept" && action !== "dismiss") {
+        return res
+          .status(400)
+          .json({ error: `unknown dialog action "${action}"`, hint: "accept|dismiss|status|reset" });
+      }
+      st.pending = {
+        action,
+        input_text: String(input_text || ""),
+        remaining: Math.max(1, Math.min(parseInt(String(times), 10) || 1, 20)),
+        sticky: sticky === true || sticky === "true",
+      };
+      res.json({ status: "armed", ...view() });
     },
   );
 }

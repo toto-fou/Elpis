@@ -37,78 +37,74 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
     getSession,
     autoSnapshot,
     async (req: Request<NewTabBody>, res: Response): Promise<Response | void> => {
-      try {
-        const { context } = req.session!;
-        // `switch`: the new tab becomes the active one (by default the current tab stays).
-        const { url, switch: toggle = false } = req.body;
-        if (url) {
-          const reason = urlRefusal(url);
-          if (reason) return replyRefusal(res, url, reason);
-        }
-        const newPage = await context.newPage();
-        wireTab(req.session!, newPage);
-        let navError: string | null = null,
-          nav: Record<string, unknown> = {};
-        if (url) {
-          // As in /action: a goto that throws is classified, never an opaque 500.
-          const prevUrl = newPage.url(); // about:blank for a new tab
-          let resp: NavigationResponse | null = null;
-          try {
-            resp = await newPage.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-          } catch (e) {
-            navError = (e as Error).message;
-          }
-          // No wait for the network after a failed navigation, as in /action.
-          if (!navError) await networkQuiet(newPage);
-          let landed: string;
-          try {
-            landed = newPage.url();
-          } catch {
-            landed = prevUrl;
-          }
-          if (navError) landed = await urlAfterFailure(newPage, prevUrl);
-          const outcome = classifyNavOutcome(url, prevUrl, landed, navError);
-          if (outcome.httpStatus !== 200) {
-            // Real failure: the tab stays open and the error of the navigation is told.
-            req.session!.tabs.push(newPage);
-            if (toggle) req.session!.page = newPage;
-            return res.status(outcome.httpStatus).json({
-              ...outcome.body,
-              tab_index: req.session!.tabs.length - 1,
-              ...tabsState(req.session!.tabs, req.session!.page),
-            });
-          }
-          nav = {
-            ...(outcome.body.nav_warning ? { nav_warning: outcome.body.nav_warning } : {}),
-            ...(await detailsNavigation(resp, url, landed)),
-          };
-        }
-        req.session!.tabs.push(newPage);
-        const index = req.session!.tabs.length - 1;
-        if (toggle) {
-          req.session!.page = newPage;
-          await newPage.bringToFront();
-        }
-        const state = tabsState(req.session!.tabs, req.session!.page);
-        res.json({
-          status: "success",
-          tab_index: index,
-          url: newPage.url(),
-          title: await newPage.title().catch(tolerated("onglets.title", "")),
-          ...state,
-          switched: !!toggle,
-          ...nav,
-          ...(toggle
-            ? {}
-            : {
-                note:
-                  `Tab ${index} opened in the background: actions still run on tab index ${state.active}. ` +
-                  `Pass switch=true, or call pw_page(action="tab_switch", index=${index}), to act on it.`,
-              }),
-        });
-      } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
+      const { context } = req.session!;
+      // `switch`: the new tab becomes the active one (by default the current tab stays).
+      const { url, switch: toggle = false } = req.body;
+      if (url) {
+        const reason = urlRefusal(url);
+        if (reason) return replyRefusal(res, url, reason);
       }
+      const newPage = await context.newPage();
+      wireTab(req.session!, newPage);
+      let navError: string | null = null,
+        nav: Record<string, unknown> = {};
+      if (url) {
+        // As in /action: a goto that throws is classified, never an opaque 500.
+        const prevUrl = newPage.url(); // about:blank for a new tab
+        let resp: NavigationResponse | null = null;
+        try {
+          resp = await newPage.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+        } catch (e) {
+          navError = (e as Error).message;
+        }
+        // No wait for the network after a failed navigation, as in /action.
+        if (!navError) await networkQuiet(newPage);
+        let landed: string;
+        try {
+          landed = newPage.url();
+        } catch {
+          landed = prevUrl;
+        }
+        if (navError) landed = await urlAfterFailure(newPage, prevUrl);
+        const outcome = classifyNavOutcome(url, prevUrl, landed, navError);
+        if (outcome.httpStatus !== 200) {
+          // Real failure: the tab stays open and the error of the navigation is told.
+          req.session!.tabs.push(newPage);
+          if (toggle) req.session!.page = newPage;
+          return res.status(outcome.httpStatus).json({
+            ...outcome.body,
+            tab_index: req.session!.tabs.length - 1,
+            ...tabsState(req.session!.tabs, req.session!.page),
+          });
+        }
+        nav = {
+          ...(outcome.body.nav_warning ? { nav_warning: outcome.body.nav_warning } : {}),
+          ...(await detailsNavigation(resp, url, landed)),
+        };
+      }
+      req.session!.tabs.push(newPage);
+      const index = req.session!.tabs.length - 1;
+      if (toggle) {
+        req.session!.page = newPage;
+        await newPage.bringToFront();
+      }
+      const state = tabsState(req.session!.tabs, req.session!.page);
+      res.json({
+        status: "success",
+        tab_index: index,
+        url: newPage.url(),
+        title: await newPage.title().catch(tolerated("onglets.title", "")),
+        ...state,
+        switched: !!toggle,
+        ...nav,
+        ...(toggle
+          ? {}
+          : {
+              note:
+                `Tab ${index} opened in the background: actions still run on tab index ${state.active}. ` +
+                `Pass switch=true, or call pw_page(action="tab_switch", index=${index}), to act on it.`,
+            }),
+      });
     },
   );
 
@@ -117,25 +113,21 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
     getSession,
     autoSnapshot,
     async (req: Request<TabBody>, res: Response): Promise<Response | void> => {
-      try {
-        const { tab_index } = req.body;
-        if (!Number.isInteger(tab_index) || tab_index < 0 || tab_index >= req.session!.tabs.length) {
-          return res.status(400).json({
-            error: `Tab ${tab_index} does not exist (${req.session!.tabs.length} tab(s), index 0 to ${req.session!.tabs.length - 1}).`,
-          });
-        }
-        req.session!.page = req.session!.tabs[tab_index]!;
-        await req.session!.page.bringToFront();
-        res.json({
-          status: "success",
-          tab_index,
-          url: req.session!.page.url(),
-          title: await req.session!.page.title().catch(tolerated("onglets.title", "")),
-          ...tabsState(req.session!.tabs, req.session!.page),
+      const { tab_index } = req.body;
+      if (!Number.isInteger(tab_index) || tab_index < 0 || tab_index >= req.session!.tabs.length) {
+        return res.status(400).json({
+          error: `Tab ${tab_index} does not exist (${req.session!.tabs.length} tab(s), index 0 to ${req.session!.tabs.length - 1}).`,
         });
-      } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
       }
+      req.session!.page = req.session!.tabs[tab_index]!;
+      await req.session!.page.bringToFront();
+      res.json({
+        status: "success",
+        tab_index,
+        url: req.session!.page.url(),
+        title: await req.session!.page.title().catch(tolerated("onglets.title", "")),
+        ...tabsState(req.session!.tabs, req.session!.page),
+      });
     },
   );
 
@@ -144,78 +136,62 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
     getSession,
     autoSnapshot,
     async (req: Request<TabBody>, res: Response): Promise<Response | void> => {
-      try {
-        const { tab_index } = req.body;
-        const s = req.session!;
-        if (s.tabs.length === 1) return res.status(400).json({ error: "The last tab cannot be closed." });
-        if (!Number.isInteger(tab_index) || tab_index < 0 || tab_index >= s.tabs.length) {
-          return res.status(400).json({
-            error: `Tab ${tab_index} does not exist (${s.tabs.length} tab(s), index 0 to ${s.tabs.length - 1}).`,
-          });
-        }
-        // Closing on request: no announcement, and the active tab only changes when it is the closed one.
-        const target = s.tabs.at(tab_index)!;
-        target.__elpisClosedByService = true;
-        await target.close();
-        removeTab(s, target);
-        await s.page.bringToFront();
-        res.json({ status: "closed", remaining_tabs: s.tabs.length, ...tabsState(s.tabs, s.page) });
-      } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
+      const { tab_index } = req.body;
+      const s = req.session!;
+      if (s.tabs.length === 1) return res.status(400).json({ error: "The last tab cannot be closed." });
+      if (!Number.isInteger(tab_index) || tab_index < 0 || tab_index >= s.tabs.length) {
+        return res.status(400).json({
+          error: `Tab ${tab_index} does not exist (${s.tabs.length} tab(s), index 0 to ${s.tabs.length - 1}).`,
+        });
       }
+      // Closing on request: no announcement, and the active tab only changes when it is the closed one.
+      const target = s.tabs.at(tab_index)!;
+      target.__elpisClosedByService = true;
+      await target.close();
+      removeTab(s, target);
+      await s.page.bringToFront();
+      res.json({ status: "closed", remaining_tabs: s.tabs.length, ...tabsState(s.tabs, s.page) });
     },
   );
 
   app.get("/list_tabs", getSession, autoSnapshot, async (req: Request, res: Response) => {
-    try {
-      const tabs = [];
-      for (let i = 0; i < req.session!.tabs.length; i++) {
-        const p = req.session!.tabs[i]!;
-        try {
-          tabs.push({
-            index: i,
-            url: p.url(),
-            title: await p.title().catch(tolerated("onglets.title", "")),
-            active: p === req.session!.page,
-          });
-        } catch {
-          tabs.push({ index: i, error: "page closed" });
-        }
+    const tabs = [];
+    for (let i = 0; i < req.session!.tabs.length; i++) {
+      const p = req.session!.tabs[i]!;
+      try {
+        tabs.push({
+          index: i,
+          url: p.url(),
+          title: await p.title().catch(tolerated("onglets.title", "")),
+          active: p === req.session!.page,
+        });
+      } catch {
+        tabs.push({ index: i, error: "page closed" });
       }
-      res.json({ tabs, count: tabs.length, active: req.session!.tabs.indexOf(req.session!.page) });
-    } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
     }
+    res.json({ tabs, count: tabs.length, active: req.session!.tabs.indexOf(req.session!.page) });
   });
 
   app.get("/frames", getSession, autoSnapshot, async (req: Request, res: Response) => {
-    try {
-      const frames = getAllFrames(req.session!.page).map((f, i) => ({
-        index: i,
-        url: f.url(),
-        name: f.name(),
-        isMain: f === req.session!.page.mainFrame(),
-        isDetached: f.isDetached(),
-      }));
-      res.json({ frames, count: frames.length });
-    } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
-    }
+    const frames = getAllFrames(req.session!.page).map((f, i) => ({
+      index: i,
+      url: f.url(),
+      name: f.name(),
+      isMain: f === req.session!.page.mainFrame(),
+      isDetached: f.isDetached(),
+    }));
+    res.json({ frames, count: frames.length });
   });
 
   app.post("/print_pdf", getSession, autoSnapshot, async (req: Request<SessionBody>, res: Response) => {
-    try {
-      const { page } = req.session!;
-      const filename = `page_${req.body.session_id}_${Date.now()}.pdf`;
-      const pdf = await page.pdf({
-        format: "A4",
-        printBackground: true,
-        margin: { top: "1cm", bottom: "1cm", left: "1cm", right: "1cm" },
-      });
-      const { file, path } = await giveFile(`downloads/${req.session!.group}`, filename, pdf);
-      res.json({ status: "success", file, path });
-    } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
-    }
+    const { page } = req.session!;
+    const filename = `page_${req.body.session_id}_${Date.now()}.pdf`;
+    const pdf = await page.pdf({
+      format: "A4",
+      printBackground: true,
+      margin: { top: "1cm", bottom: "1cm", left: "1cm", right: "1cm" },
+    });
+    const { file, path } = await giveFile(`downloads/${req.session!.group}`, filename, pdf);
+    res.json({ status: "success", file, path });
   });
 }

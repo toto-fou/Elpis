@@ -48,27 +48,7 @@ const DALLE3 = /^dall-e-3/iu;
 const CA_MAX = 64 * 1024;
 
 /** The `image` section as applied: schema values within their bounds. `api_key_enc` is the legacy encrypted key of config.json, never read as a key (only reported, then moved to the vault at startup). */
-export type ConfigImage = {
-  enabled: boolean;
-  provider: string;
-  url: string;
-  model: string;
-  api_key_enc: string;
-  verify: boolean;
-  ca_pem: string;
-  timeout_sec: number;
-  max_concurrent: number;
-  max_n: number;
-  max_side: number;
-  default_side: number;
-  size_policy: string;
-  sizes: string[];
-  edit_mode: string;
-  keep_per_user: number;
-  groups: number[];
-  tool_max_calls: number;
-  enhance_enabled: boolean;
-};
+export type ConfigImage = ReturnType<typeof getImageConfig>;
 
 /** What a call to an image engine needs: the configuration, and the key the console form typed (the vault key is looked up otherwise). */
 export type EngineConfig = ConfigImage & { api_key?: string };
@@ -107,7 +87,7 @@ function sizeList(sizes: readonly string[]): string[] {
 }
 
 /** The `image` section of config.json through its schema, bounds applied at each read; sd-server: free sizes, one slot. */
-export function getImageConfig(file: ConfigFile = configFile()): ConfigImage {
+export function getImageConfig(file: ConfigFile = configFile()) {
   const s = file.image;
   const provider = s.provider;
   const policy = provider === "sdcpp" ? "free" : s.size_policy;
@@ -194,14 +174,7 @@ export function imageReady(cfg?: Pick<ConfigImage, "enabled" | "url">): boolean 
 export function features(
   cfg: Pick<ConfigImage, "provider" | "edit_mode" | "model">,
   caps: Readonly<Dict> | null,
-): {
-  seed: boolean;
-  negative: boolean;
-  steps: boolean;
-  strength: boolean;
-  edit: boolean;
-  mask: boolean;
-} {
+) {
   const sd = cfg.provider === "sdcpp";
   const announced = readEngineFeatures(caps);
   const edit = sd ? announced.ref_images || cfg.edit_mode === "ref" : !DALLE3.test(cfg.model);

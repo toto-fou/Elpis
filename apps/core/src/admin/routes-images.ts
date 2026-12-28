@@ -55,8 +55,8 @@ function verifyOf(v: boolean | string): boolean {
 /** The saved configuration and what the form replaces in it; the key typed, else the vault's when its scope covers the tested address. */
 async function merged(data: ImageForm, saved: ConfigImage, base: Base): Promise<EngineConfig> {
   const cfg: EngineConfig = { ...saved };
-  const provider = (data.provider ?? "").trim().toLowerCase();
-  if ((PROVIDERS as readonly string[]).includes(provider)) cfg.provider = provider;
+  const provider = PROVIDERS.find((p) => p === (data.provider ?? "").trim().toLowerCase());
+  if (provider !== undefined) cfg.provider = provider;
   if (data.url != null) cfg.url = normUrl(data.url);
   if (data.model != null) cfg.model = data.model.trim();
   if (data.verify != null) cfg.verify = verifyOf(data.verify);

@@ -57,7 +57,6 @@ import type { Journal } from "../journal";
 import { lireConfigPourEcrire } from "../admin/aides";
 import { errorText, estErreurOs } from "./erreurs-os";
 import { readLastSend } from "./last-send-schema";
-import type { LastSend } from "./last-send-schema";
 import { backupIncomplete, createTemporary, isBackupScope, makeBackupZip, SCOPES } from "./backup";
 
 const CONNECTORS = ["sftp", "mounted", "rsync"] as const;
@@ -132,42 +131,25 @@ function get(d: Dict, key: string, fallback: unknown): unknown {
 }
 
 /** `backup.remote` as the operations code reads it: trimmed, clamped, with its defaults; no secret. */
-export type RemoteConfig = {
-  enabled: boolean;
-  connector: string;
-  scope: string;
-  host: string;
-  port: number;
-  user: string;
-  remote_path: string;
-  dest_path: string;
-  strict_host_key_checking: boolean;
-  schedule_enabled: boolean;
-  schedule_every: number;
-  schedule_unit: string;
-  key_path: string;
-  known_hosts: string;
-  timeout_sec: number;
-  last_send: Pick<LastSend, "at" | "ok" | "ok_at" | "trigger" | "filename" | "error">;
-};
+export type RemoteConfig = ReturnType<typeof normalizeRemoteConfig>;
 
 type UnreadableKey = "connector" | "scope" | "known_hosts" | "key_path";
 const UNREADABLE_KEYS: readonly UnreadableKey[] = ["connector", "scope", "known_hosts", "key_path"];
 
 /** Text keys that were present and not text, per normalized configuration: the configuration is invalid while any is listed (never a guessed default). Kept off the object so it is neither stored nor shown. */
-const unreadableOf = new WeakMap<RemoteConfig, readonly UnreadableKey[]>();
+const unreadableOf = new WeakMap<object, readonly UnreadableKey[]>();
 
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 
 /** `backup.remote` (config.json or an incoming form) through the config schema, then trimmed and clamped. */
-export function normalizeRemoteConfig(raw: unknown): RemoteConfig {
+export function normalizeRemoteConfig(raw: unknown) {
   const r = configFileOf({ backup: { remote: raw } }).backup.remote;
   const last = readLastSend(estDict(raw) ? raw["last_send"] : undefined);
   const unit = trimWhiteSpace(r.schedule_unit) || "days";
   const unreadable = UNREADABLE_KEYS.filter(
     (k) => estDict(raw) && raw[k] !== null && raw[k] !== undefined && typeof raw[k] !== "string",
   );
-  const normalized: RemoteConfig = {
+  const normalized = {
     enabled: r.enabled,
     connector: trimWhiteSpace(r.connector) || "sftp",
     scope: trimWhiteSpace(r.scope) || "full",

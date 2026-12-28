@@ -14,15 +14,7 @@ const BASE_SURE = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/u;
 const REFUS_INTER_SITE = "Cross-site request refused.";
 
 /** `security.password_policy` of a configuration, read as `validerMotDePasse` applies it: minimum length (0: none) and the four required character classes. */
-interface PasswordPolicy {
-  readonly minLength: number;
-  readonly requireUppercase: boolean;
-  readonly requireLowercase: boolean;
-  readonly requireNumbers: boolean;
-  readonly requireSpecial: boolean;
-}
-
-export function passwordPolicy(file: ConfigFile): PasswordPolicy {
+export function passwordPolicy(file: ConfigFile) {
   const policy = file.security.password_policy;
   return {
     minLength: policy.min_length,

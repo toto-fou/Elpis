@@ -30,19 +30,7 @@ interface FluxCree {
   readonly empreinteReglages?: string | null;
 }
 
-export interface FluxLu {
-  readonly providerId: string;
-  readonly browserHash: string;
-  readonly nonce: string;
-  readonly codeVerifier: string;
-  readonly cible: CibleFlux;
-  readonly oauthNext: string | null;
-  readonly essaiAdmin: number | null;
-  readonly etape: string;
-  readonly expiresAt: number;
-  /** Empreinte des réglages au départ d'un essai ; `null` hors essai. */
-  readonly empreinteReglages: string | null;
-}
+export type FluxLu = Readonly<ReturnType<typeof fluxLu>>;
 
 export const empreinte = (texte: string): string => createHash("sha256").update(texte, "utf8").digest("hex");
 
@@ -176,17 +164,19 @@ function empreinteDuFlux(json: string | null): string | null {
 const COLONNES_FLUX =
   "provider_id, browser_hash, nonce, code_verifier, target, oauth_next, trial_admin, stage, profile_json, expires_at";
 
-function fluxLu(l: LigneFlux): FluxLu {
+function fluxLu(l: LigneFlux) {
+  const cible: CibleFlux = l.target === "console" ? "console" : "app";
   return {
     providerId: l.provider_id,
     browserHash: l.browser_hash,
     nonce: l.nonce,
     codeVerifier: l.code_verifier,
-    cible: l.target === "console" ? "console" : "app",
+    cible,
     oauthNext: l.oauth_next,
     essaiAdmin: l.trial_admin === null ? null : Number(l.trial_admin),
     etape: l.stage,
     expiresAt: Number(l.expires_at),
+    /** Empreinte des réglages au départ d'un essai ; `null` hors essai. */
     empreinteReglages: empreinteDuFlux(l.profile_json),
   };
 }

@@ -41,20 +41,7 @@ export function entierPositif(v: unknown): number {
   return Math.max(0, storedCount(v, "usage count"));
 }
 
-export interface Decoupe {
-  input: number;
-  cache: number;
-  input_new: number;
-  cache_creation: number;
-  /** Cache écrit borné à l'entrée hors cache lu, et le reste : lu + écrit + hors cache = entrée. */
-  cache_write: number;
-  uncached: number;
-  tools: number;
-  output: number;
-  thinking: number;
-  response: number;
-  cache_pct: number;
-}
+export type Decoupe = ReturnType<typeof tokenBreakdown>;
 
 /** `token_breakdown` : entrée = cache + utile (outils compris), sortie = réflexion + réponse, part du cache en % de l'entrée. */
 export function tokenBreakdown(
@@ -66,7 +53,7 @@ export function tokenBreakdown(
     thinkingTokens?: unknown;
     toolTokens?: unknown;
   } = {},
-): Decoupe {
+) {
   const inp = entierPositif(inputTokens);
   const out = entierPositif(outputTokens);
   const cache = Math.min(entierPositif(o.cacheReadTokens ?? 0), inp);
@@ -78,6 +65,7 @@ export function tokenBreakdown(
     cache,
     input_new: inp - cache,
     cache_creation: entierPositif(o.cacheCreationTokens ?? 0),
+    /** Cache écrit borné à l'entrée hors cache lu, et le reste : lu + écrit + hors cache = entrée. */
     cache_write: ecrit,
     uncached: inp - cache - ecrit,
     tools,

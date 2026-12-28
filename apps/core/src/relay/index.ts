@@ -10,6 +10,7 @@ import { Agent } from "undici";
 import type { WebSocket } from "ws";
 
 import { base } from "../base";
+import { memoKey } from "../core-module";
 import type { CoreModule } from "../core-module";
 import { journal as journalDomaine } from "../journal";
 import type { Journal } from "../journal";
@@ -284,12 +285,24 @@ export { PREVIEW_PREFIXES, RELAY_PREFIXES } from "./chemins";
 export { sandboxHostFor } from "./hotes";
 export { entetesRelais, identiteRelais } from "./identite";
 
-/** Sandbox relay routes, main only; the relay itself is built by the base. */
+const RELAY = memoKey<Relais>("relay");
+
+/** Relay to the tool host, closed with the process; a revoked account loses its terminals. */
 export const module: CoreModule = {
   name: "relay",
-  modes: ["main"],
-  routes: (ctx) => {
-    if (ctx.relay === undefined) throw new Error("relay missing in main");
-    return [ctx.relay.famille, familleJetonApercu];
+  wire: {
+    relay: (ctx) => {
+      const relay = creerRelais({
+        journal: ctx.journal.child({ domaine: "sandbox-relay" }),
+        arret: ctx.cycle.signalArret,
+        auth: ctx.auth,
+      });
+      ctx.provide(RELAY, relay);
+      ctx.cycle.alArret("relay to the tool host", () => relay.fermer());
+    },
   },
+  busHooks: (ctx) => ({
+    closeTerminals: (uid, sid) => ctx.require(RELAY).fermerTerminauxDuCompte(uid, sid),
+  }),
+  routes: (ctx) => [ctx.require(RELAY).famille, familleJetonApercu],
 };

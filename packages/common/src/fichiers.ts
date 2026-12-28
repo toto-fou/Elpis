@@ -84,6 +84,30 @@ export function decoderUtf8(octets: Buffer): string {
   }
 }
 
+const UTF8 = new Set(["utf8", "u8", "utf", "cp65001"]);
+const LATIN1 = new Set(["latin1", "iso88591", "iso885911987", "l1", "cp819", "8859", "latin"]);
+const ASCII = new Set(["ascii", "usascii", "646", "us"]);
+
+/** Text of a body in its declared encoding, invalid bytes replaced; an unknown encoding is read as UTF-8. */
+export function decodeReplacing(body: Uint8Array, encoding: string): string {
+  const n = encoding.toLowerCase().replace(/[-_ ]/g, "");
+  if (LATIN1.has(n)) return Buffer.from(body).toString("latin1");
+  if (ASCII.has(n)) {
+    let s = "";
+    for (const o of body) s += o < 0x80 ? String.fromCharCode(o) : String.fromCharCode(0xfffd);
+    return s;
+  }
+  if (n === "utf8sig") return new TextDecoder("utf-8").decode(body);
+  if (!UTF8.has(n)) {
+    try {
+      return new TextDecoder(encoding).decode(body);
+    } catch (e) {
+      if (!(e instanceof RangeError)) throw e;
+    }
+  }
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(body);
+}
+
 /** An unreadable value (bytes that are not UTF-8, a text UTF-8 cannot encode, a path that does not resolve), as opposed to a failure of the disk. */
 export function estErreurValeur(e: unknown): boolean {
   return e instanceof UnresolvablePathError || e instanceof ErreurDecodage || e instanceof Utf8EncodeError;

@@ -11,9 +11,9 @@ import type { ServiceJobs } from "./service";
 import { sandboxHostFor } from "../relay/hotes";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
-import { signedAccount } from "../relay/http-routes";
+import { signedAccount } from "../relay/identite";
+import { JOBS } from "../core-module";
 import type { CoreModule } from "../core-module";
-import { jobsOf } from "../core-module";
 
 interface DependancesInterneJobs {
   readonly auth: DependancesAuth & DependancesJetons;
@@ -106,6 +106,5 @@ export function creerFamilleInterneJobs(dep: DependancesInterneJobs): Famille {
 
 export const module: CoreModule = {
   name: "internal-jobs",
-  modes: ["main"],
-  routes: (ctx) => creerFamilleInterneJobs({ auth: ctx.auth, service: jobsOf(ctx) }),
+  routes: (ctx) => creerFamilleInterneJobs({ auth: ctx.auth, service: ctx.require(JOBS) }),
 };

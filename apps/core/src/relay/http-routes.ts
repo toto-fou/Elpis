@@ -14,10 +14,8 @@ import { base64Strict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readRepoUrl } from "@elpis/common/repo-url";
 import { ruleCovers } from "@elpis/sandbox/shared";
-import { intParam, parseBody, parseParams, premierEntete, textParam } from "@elpis/http";
-import { IDENTITY_HEADER, verify } from "@elpis/security";
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { Identity } from "@elpis/security";
-import type { FastifyRequest } from "fastify";
 
 import { ancresDeLaBase, obsKey } from "../bureau";
 import { isHostRegistered, listConnectorScopes, resolveGitCredential } from "../git/connectors";
@@ -29,8 +27,7 @@ import { accountGitRule, serverAllowed } from "../git/rule";
 import { importLegacyGitCredentials, saveGitCredential } from "../git/resolver";
 import type { Journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
-import { jetonServiceDuManifeste } from "../identity/service-token";
-import { resolveNetworkProfileId } from "./identite";
+import { resolveNetworkProfileId, signedAccount } from "./identite";
 import {
   anchorRequestSchema,
   introspectRequestSchema,
@@ -73,19 +70,6 @@ async function identityOf(dep: InternalDeps, uid: number): Promise<Dict | null> 
     network_profile_id: resolveNetworkProfileId(settings),
     is_admin: admin === 1 || admin === true || admin === 1n,
   };
-}
-
-/** Account of the `X-Elpis-Identity` envelope signed with the service token, re-read from the database: never from the body or the request; the verified envelope follows (conversation, sub-agent). */
-export async function signedAccount(
-  dep: Pick<InternalDeps, "auth">,
-  req: FastifyRequest,
-): Promise<{ uid: number; username: string; identity: Identity }> {
-  const ident = verify(premierEntete(req, IDENTITY_HEADER), jetonServiceDuManifeste());
-  if (ident === null || ident.user_id <= 0) throw new HttpError(401, "identity envelope missing or invalid");
-  const row = await ligneUtilisateur(dep.auth.base, ident.user_id);
-  if (!row || compteSuspendu(row) || row.username !== ident.username)
-    throw new HttpError(403, "unknown account");
-  return { uid: ident.user_id, username: ident.username, identity: ident };
 }
 
 /** Conversation of a routine run (`runChatKey`: `routine:<id>:run:<id>`), the run's sub-agents included (`…#task-<id>`); group 1: the run key. */

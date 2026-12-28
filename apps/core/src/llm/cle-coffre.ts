@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/cle-coffre.ts — clé d'un connecteur LLM dans le coffre (`kind llm`, portée `{connector_id}`, lien `llm_connectors.secret_id`) : lue avec le connecteur à chaque résolution (aucun cache), état honnête (`has_key`, `key_error`), écriture et suppression journalisées. */
+import { HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { ErreurCleConnecteur } from "@elpis/contracts";
 import {
@@ -183,4 +184,11 @@ export function refusEcritureCle(e: unknown): { statut: number; message: string 
     secret_value_required: "The key is empty.",
   };
   return { statut: r.statut, message: messages[r.code] ?? r.message };
+}
+
+/** Failed writing of a connector: the refusal of the vault with its status, else 503; never the value of the key. */
+export function refusStockage(prefix: string, e: unknown): HttpError {
+  const refusal = refusEcritureCle(e);
+  if (refusal !== null) return new HttpError(refusal.statut, `${prefix}: ${refusal.message}`);
+  return new HttpError(503, `${prefix}: ${safeSlice(e instanceof Error ? e.message : String(e), 0, 160)}`);
 }

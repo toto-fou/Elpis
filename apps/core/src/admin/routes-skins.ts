@@ -17,6 +17,7 @@ import {
   skinDetail,
   skinEnforced,
 } from "../appearance/skins";
+import type { CoreModule } from "../core-module";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { HttpError } from "@elpis/common";
@@ -122,3 +123,8 @@ export function creerFamilleAdminSkins(): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-skins",
+  routes: () => creerFamilleAdminSkins(),
+};

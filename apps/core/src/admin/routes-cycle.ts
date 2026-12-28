@@ -1,40 +1,28 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-cycle.ts — restart of main from the console, `restart-self` (internal channel) and invalidation of the model caches. */
+/** apps/core/src/admin/routes-cycle.ts — restart of main from the console and invalidation of the model caches. */
 import { getUsernameById } from "@elpis/auth";
 import type { Executeur } from "@elpis/db";
 
-import type { CycleDeVie } from "../cycle";
+import type { CoreModule } from "../core-module";
 import type { SystemEvents } from "../events";
 import type { Journal } from "../journal";
 import { auditerRequete } from "../audit-log/auditer";
 import { invalidateAllModelCaches } from "../llm/modeles";
-import {
-  activeGenerations,
-  appelerRestartSelf,
-  CHEMIN_GENERATIONS,
-  DELAI_RECHARGEMENT_MS,
-  gracefulDrainSeconds,
-  messageErreurReseau,
-  planifierRechargement,
-  urlMainRedemarrage,
-} from "../ops/redemarrage";
-import type { ReponseMain, SourceGenerations } from "../ops/redemarrage";
+import { appelerRestartSelf, messageErreurReseau, urlMainRedemarrage } from "../ops/redemarrage";
+import type { ReponseMain } from "../ops/redemarrage";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
-import { HttpError, warnThrottled } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 
 interface DependancesAdminCycle {
   readonly base: Executeur;
-  readonly cycle: CycleDeVie;
   readonly journal: Journal;
   readonly systemEvents: SystemEvents;
-  /** Jeton interne vers main (process admin) ; absent dans main. */
+  /** Internal token towards main. */
   readonly jetonMain?: () => string;
   readonly fetch?: typeof fetch;
   readonly env?: Record<string, string | undefined>;
-  /** Générations en cours vues par ce process (admin : celles de main) ; défaut : celles de ce process. */
-  readonly generations?: SourceGenerations;
   /** Pour les tests : `invalidate_all_model_caches`. */
   readonly invaliderCaches?: () => Record<string, unknown>;
 }
@@ -61,7 +49,6 @@ const adminOnly = routesOf(["admin"], "admin");
 
 export function creerFamilleAdminCycle(dep: DependancesAdminCycle): Famille {
   const journal = dep.journal;
-  const generations = dep.generations ?? activeGenerations;
   return {
     nom: "admin-cycle",
     routes: [
@@ -92,26 +79,6 @@ export function creerFamilleAdminCycle(dep: DependancesAdminCycle): Famille {
           drain_max_s: Object.hasOwn(corps, "drain_max_s") ? corps["drain_max_s"] : null,
         };
       }),
-      routesOf(["main", "admin"], "interne")("POST", "/api/admin/internal/restart-self", async () => {
-        planifierRechargement(dep.cycle, journal, DELAI_RECHARGEMENT_MS, generations);
-        let actives: number | null = null;
-        try {
-          actives = (await generations()) ?? 0;
-        } catch (e) {
-          warnThrottled("[admin/restart-self] generations unreadable", e);
-        }
-        return {
-          ok: true,
-          scheduled_in_sec: 5,
-          pid: process.pid,
-          method: "sighup",
-          active_generations: actives,
-          drain_max_s: gracefulDrainSeconds(),
-        };
-      }),
-      routesOf(["main"], "interne")("GET", CHEMIN_GENERATIONS, async () => ({
-        active_generations: await activeGenerations(),
-      })),
       adminOnly("POST", "/api/admin/cache/invalidate", async (req) => {
         const uid = requestAccountId(req);
         let resume: Record<string, unknown>;
@@ -131,3 +98,14 @@ export function creerFamilleAdminCycle(dep: DependancesAdminCycle): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-cycle",
+  routes: (ctx) =>
+    creerFamilleAdminCycle({
+      base: ctx.base,
+      journal: ctx.journal.child({ domaine: "admin" }),
+      systemEvents: ctx.events.systemEvents,
+      ...(ctx.events.versMain ? { jetonMain: ctx.events.versMain.jeton } : {}),
+    }),
+};

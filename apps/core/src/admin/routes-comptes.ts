@@ -46,7 +46,7 @@ import type { Role } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { auditer } from "./aides";
+import { auditerRequete as auditer } from "../audit-log/auditer";
 import { setAsideAccountSandbox } from "./sandbox-set-aside";
 import type { SetAsideSandbox } from "./sandbox-set-aside";
 import { definirAccesBureau, lireCorpsAccesLlm, vueAccesLlm, vueCiblesBureau } from "./comptes";
@@ -75,7 +75,6 @@ import type { SandboxPort } from "../sandbox";
 import { requestAccountId } from "../accounts/routes";
 import { boolParam, intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
-import { brancherPurgeRevocations } from "../ops/purge-revocations";
 
 interface DependancesAdminComptes {
   readonly base: Base;
@@ -663,10 +662,6 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
 export const module: CoreModule = {
   name: "admin-accounts",
-  wire: {
-    scheduler: (ctx) =>
-      brancherPurgeRevocations(ctx.mode, ctx.cycle, ctx.auth, ctx.journal.child({ domaine: "sessions" })),
-  },
   routes: (ctx) =>
     creerFamilleAdminComptes({
       base: ctx.base,

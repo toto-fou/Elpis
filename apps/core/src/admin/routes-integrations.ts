@@ -37,6 +37,8 @@ import { assembleSystemMessages, listKnownCategories, preview } from "../prompts
 import { hostFromSpec } from "../relay/hotes";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
+import { CLIENT_VOIX } from "../voice/client";
+import { installerClientVoix } from "../voice/ports";
 import type { CoreModule } from "../core-module";
 
 interface DependancesAdminIntegrations {
@@ -215,5 +217,6 @@ export function creerFamilleAdminIntegrations(dep: DependancesAdminIntegrations)
 
 export const module: CoreModule = {
   name: "admin-integrations",
+  wire: { jobs: () => installerClientVoix(CLIENT_VOIX) },
   routes: (ctx) => creerFamilleAdminIntegrations({ journal: ctx.journal.child({ domaine: "admin" }) }),
 };

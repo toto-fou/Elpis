@@ -24,7 +24,8 @@ import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
-import { auditer, lireConfigPourEcrire } from "./aides";
+import { auditerRequete as auditer } from "../audit-log/auditer";
+import { readConfigToRewrite } from "../ops/config-file";
 import {
   caddyEcoute,
   hoteDEcoute,
@@ -133,7 +134,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
     const operator = requestAccountId(req);
     const t = now();
     await sousVerrouConfigJson(() => {
-      const cfg = lireConfigPourEcrire();
+      const cfg = readConfigToRewrite();
       const sess = sectionDict(sectionDict(cfg, "security"), "session");
       sess["global_min_ts"] = t;
       writeConfigJson(cfg);
@@ -218,7 +219,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
         );
     }
     const host = await sousVerrouConfigJson(() => {
-      const cfg = lireConfigPourEcrire();
+      const cfg = readConfigToRewrite();
       const auth = reglagesAuthDepuis(cfg["auth"]);
       if (!active && [...auth.providers, ...auth.invalides].some((p) => p.enabled))
         throw new HttpError(
@@ -252,7 +253,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
     const { listen } = parseBody(req, schemaListenBody);
     let previous = "";
     const host = await sousVerrouConfigJson(() => {
-      const cfg = lireConfigPourEcrire();
+      const cfg = readConfigToRewrite();
       const sec = sectionDict(cfg, "security");
       previous = modeEcoute(cfg);
       if (configFileOf(cfg).security.https.enabled !== false)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-llm.ts — `/api/admin` of the LLM engine: shared connectors and allow-list, the built-in engine's report, captured traffic. */
-import { HttpError, safeSlice } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   schemaCorpsConnecteurPartage,
@@ -32,7 +32,7 @@ import {
   updateSharedConnector,
 } from "../llm/connecteurs";
 import type { ChampsMiseAJour } from "../llm/connecteurs";
-import { refusEcritureCle } from "../llm/cle-coffre";
+import { refusStockage } from "../llm/cle-coffre";
 import { invalidateCache as oublierFenetres } from "../llm/fenetre-contexte";
 import { testConnector } from "../llm/providers/decouverte";
 import { invalidate as oublierCapacites } from "../llm/providers/llama-capacites";
@@ -53,17 +53,6 @@ interface DependancesAdminLlm {
 const SANS_CACHE = { "cache-control": "no-cache" } as const;
 
 const route = routesOf(["admin"], "admin");
-
-export function auditer(req: FastifyRequest, action: string, details: Dict, reussi = true): void {
-  auditerRequete(req, action, details, reussi ? {} : { issue: "failure" });
-}
-
-/** Échec d'écriture d'un connecteur : refus du coffre avec son statut, sinon 503 ; jamais la valeur de la clé. */
-export function refusStockage(prefixe: string, e: unknown): HttpError {
-  const refus = refusEcritureCle(e);
-  if (refus !== null) return new HttpError(refus.statut, `${prefixe}: ${refus.message}`);
-  return new HttpError(503, `${prefixe}: ${safeSlice(e instanceof Error ? e.message : String(e), 0, 160)}`);
-}
 
 /** Liste blanche relue sur la config (`_allowed_provider_types`). */
 function autorises(): string[] {
@@ -111,7 +100,7 @@ async function creerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): P
   } catch (e) {
     throw refusStockage("Cannot store the connector", e);
   }
-  auditer(req, "llm.connector.create", {
+  auditerRequete(req, "llm.connector.create", {
     connector_id: cid,
     provider_type: champs["provider_type"],
     scope: "shared",
@@ -137,7 +126,7 @@ async function modifierConnecteur(dep: DependancesAdminLlm, req: FastifyRequest)
     throw refusStockage("Update failed", e);
   }
   if (!ok) throw new HttpError(404, "Connector not found or nothing to change");
-  auditer(req, "llm.connector.update", { connector_id: cid, scope: "shared" });
+  auditerRequete(req, "llm.connector.update", { connector_id: cid, scope: "shared" });
   oublierFenetres();
   oublierMoteur();
   return { ok: true };
@@ -148,7 +137,7 @@ async function supprimerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest
   if (!(await deleteSharedConnector(dep.base, cid, acteurDe(req))))
     throw new HttpError(404, "Connector not found");
   const purgees = await purgeEngineKey(dep.base, connectorKey(cid));
-  auditer(req, "llm.connector.delete", {
+  auditerRequete(req, "llm.connector.delete", {
     connector_id: cid,
     scope: "shared",
     access_lists_purged: purgees,
@@ -175,7 +164,7 @@ async function definirAutorises(req: FastifyRequest): Promise<Dict> {
   await modifierConfigJson((cfg) => {
     sectionDict(cfg, "llm")["allowed_provider_types"] = permis;
   });
-  auditer(req, "llm.allowed_providers.set", { allowed: permis });
+  auditerRequete(req, "llm.allowed_providers.set", { allowed: permis });
   return { ok: true, allowed: permis };
 }
 
@@ -191,7 +180,12 @@ async function rapportIntegre(rep: FastifyReply): Promise<Dict> {
 async function testerIntegre(req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
   relireMoteurIntegre();
   const rapport = await sonderMoteur(builtinEngine(), { generation: true });
-  auditer(req, "llm.engine.test", { type: rapport.type, joignable: rapport.joignable }, !!rapport.joignable);
+  auditerRequete(
+    req,
+    "llm.engine.test",
+    { type: rapport.type, joignable: rapport.joignable },
+    rapport.joignable ? {} : { issue: "failure" },
+  );
   void rep.headers(SANS_CACHE);
   return { rapport };
 }

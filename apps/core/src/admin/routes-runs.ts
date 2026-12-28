@@ -9,6 +9,7 @@ import { getRun, KINDS, numberColumns } from "../executions/registre";
 import { CacheLecture } from "../observability/cache-lecture";
 import { clauseTri, conditionRecherche, decalage } from "./liste-paginee";
 import { auditerRequete } from "../audit-log/auditer";
+import type { CoreModule } from "../core-module";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
@@ -302,3 +303,8 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-runs",
+  routes: (ctx) => creerFamilleAdminRuns({ base: ctx.base }),
+};

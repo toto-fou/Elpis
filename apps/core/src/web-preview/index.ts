@@ -144,7 +144,6 @@ async function showWrapper(
 
 export const module: CoreModule = {
   name: "web-preview",
-  modes: ["main"],
   wire: {
     relay: (ctx) => {
       const { relay } = previewOf(ctx);

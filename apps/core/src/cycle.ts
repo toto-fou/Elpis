@@ -3,7 +3,6 @@
 import { CycleDeVie as CycleDeVieBase } from "@elpis/http";
 
 import type { Journal } from "./journal";
-import type { ModeApp } from "./mode";
 
 /** Arrêt gracieux de main.ts : les générations en cours ont jusqu'à 300 s (`drain_max_s` des routes de redémarrage). */
 export const DELAI_ARRET_MS = 300_000;
@@ -17,7 +16,7 @@ export function codeDeSortie(redemarrage: boolean, reussi: boolean): number {
   return reussi ? 0 : 1;
 }
 
-export class CycleDeVie extends CycleDeVieBase<ModeApp> {
+export class CycleDeVie extends CycleDeVieBase {
   private redemarreur: (() => void) | undefined;
   private redemarrageDemande = false;
 
@@ -28,10 +27,6 @@ export class CycleDeVie extends CycleDeVieBase<ModeApp> {
   /** Tâches de fond suivies et pas encore terminées (`_bg_tasks`). */
   get nombreTachesFond(): number {
     return this.enCours.size;
-  }
-
-  override demarrer(mode: ModeApp): Promise<void> {
-    return super.demarrer(mode);
   }
 
   /** Posé par main.ts : un redémarrage demandé passe par l'arrêt gracieux (SIGHUP, sortie 75), que systemd ou relance.sh relance. */

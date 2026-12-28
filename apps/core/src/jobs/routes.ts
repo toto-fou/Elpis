@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/routes.ts — tâches de fond vues par l'utilisateur : liste (`/jobs`, `/jobs all`), arrêt, « Ne pas me réveiller » d'une conversation, signal de saisie en cours. */
+import { lireFraicheurs } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import { schemaCorpsArretJobs, schemaCorpsReveilChat } from "@elpis/contracts";
 import { parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
+import { brancherJobs } from "./branchements";
 import type { ServiceJobs } from "./service";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
+import { JOBS } from "../core-module";
 import type { CoreModule } from "../core-module";
-import { jobsOf } from "../core-module";
 
 interface DependancesFamilleJobs {
   readonly service: ServiceJobs;
@@ -64,6 +66,17 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
 
 export const module: CoreModule = {
   name: "jobs",
-  modes: ["main"],
-  routes: (ctx) => creerFamilleJobs({ service: jobsOf(ctx) }),
+  wire: {
+    bus: (ctx) => {
+      const acces = {
+        fraicheursFournisseurs: async () => lireFraicheurs(ctx.auth),
+        localReserveAuxAdmins: ctx.isLocalLoginAdminsOnly,
+      };
+      ctx.provide(
+        JOBS,
+        brancherJobs(ctx.base, ctx.cycle, (m) => ctx.events.diffuserPartout(m), { acces }),
+      );
+    },
+  },
+  routes: (ctx) => creerFamilleJobs({ service: ctx.require(JOBS) }),
 };

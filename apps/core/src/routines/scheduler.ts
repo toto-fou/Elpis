@@ -61,7 +61,9 @@ import { getToolCategoriesDict, toolsDeniedFor } from "../tools/categories";
 import { buildSkillsBlock } from "../prompts/system";
 import {
   admitOrQueueRun,
+  cancelRun,
   endWaitingRun,
+  ORPHAN_STALE_AFTER_S,
   promoteWaitingRun,
   claimMinuteFire,
   getRoutineInternal,
@@ -119,7 +121,6 @@ function eventBlock(context: string): string {
 export const TICK_SECONDS = 60;
 export const HEARTBEAT_SECONDS = 60;
 export const RECONCILE_EVERY_TICKS = 5;
-export const ORPHAN_STALE_AFTER_S = 300.0;
 /** Seconds between two passes over this process's waiting runs (promotion, expiry, heartbeat). */
 export const QUEUE_PASS_SECONDS = 15;
 /** Seconds between two checks that the routines of this process's running runs are still on (turned off from another process: the console). */
@@ -705,24 +706,12 @@ export class Scheduler {
     return true;
   }
 
-  /** A run stopped by its owner: a waiting run ends `cancelled` (database first; promoted meanwhile, stopped as running), a running run is flagged and cut, or `cancelled` at once when its heartbeat is stale; its status, `null` while its stop is under way. */
+  /** A run stopped by its owner: ended at once in the database (`cancelRun`), or flagged and cut while it runs; its status, `null` while its stop is under way. */
   async stopRun(uid: number, run: RoutineRun): Promise<string | null> {
-    let current = run;
-    if (current.status === "waiting") {
-      const cancelled = await endWaitingRun(this.base, run.id, { status: "cancelled", reason: "" });
-      this.forgetWaiting(run.id);
-      if (cancelled) return "cancelled";
-      current = (await getRun(this.base, run.id, uid)) ?? current;
-    }
-    if (current.status !== "running") return current.status;
-    const hb = current.heartbeat_at;
-    if (hb === null || Date.now() / 1000 - hb > ORPHAN_STALE_AFTER_S) {
-      const start = current.started_at || Date.now() / 1000;
-      const duration = Math.trunc(Math.max(0, (hb ?? start) - start) * 1000);
-      return (await markRunCancelled(this.base, run.id, duration)) ? "cancelled" : current.status;
-    }
-    this.requestStop(uid, current.routine_id, run.id);
-    return null;
+    const status = await cancelRun(this.base, uid, run);
+    if (run.status === "waiting") this.forgetWaiting(run.id);
+    if (status === null) this.requestStop(uid, run.routine_id, run.id);
+    return status;
   }
 
   /** A routine turned off: each of its running and waiting runs stopped as by its owner. */
@@ -1213,17 +1202,6 @@ export class Scheduler {
       }
     }
   }
-}
-
-let current: Scheduler | null = null;
-
-/** Set by the main composition: in-flight runs and loop liveness (process sampler, B1-32). */
-export function installScheduler(p: Scheduler | null): void {
-  current = p;
-}
-
-export function processScheduler(): Scheduler | null {
-  return current;
 }
 
 /** The engine's `/health`; a failed probe lets the run go (it will log the real error). */

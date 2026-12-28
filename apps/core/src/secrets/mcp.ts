@@ -3,9 +3,17 @@
 import { HttpError } from "@elpis/common";
 import { VALEUR_SECRET_MAX } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
-import { brancherCoffreMcp, SecretMcpIndisponible, secretsDeJson, secretsEnJson } from "@elpis/mcp";
+import {
+  brancherCoffreMcp,
+  brancherGardeUrl,
+  SecretMcpIndisponible,
+  secretsDeJson,
+  secretsEnJson,
+} from "@elpis/mcp";
 import type { ActeurMcp, CoffreMcp, ContexteSecretMcp, MotifSecretMcp, SecretsServeur } from "@elpis/mcp";
+import { blockRemoteUrlReason } from "@elpis/security";
 
+import type { CoreModule } from "../core-module";
 import { ErreurSecret } from "./erreurs";
 import { readPolicy } from "./scope";
 import {
@@ -155,3 +163,14 @@ export function refusMcpEnHttp(e: unknown): HttpError | null {
     );
   return new HttpError(e.statut, `Vault: ${e.message}`);
 }
+
+/** Remote MCP servers in both processes: their secrets read in the vault, their addresses checked. */
+export const module: CoreModule = {
+  name: "mcp-vault",
+  wire: {
+    auth: () => {
+      brancherGardeUrl((url, schemas) => blockRemoteUrlReason(url, { allowSchemes: schemas }));
+      brancherCoffreMcpDuCore();
+    },
+  },
+};

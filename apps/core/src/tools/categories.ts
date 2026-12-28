@@ -6,7 +6,9 @@ import path from "node:path";
 import { estDict, expandHome, safeSlice, warnThrottled, decimalFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { inUserDb, readJsonFile } from "@elpis/config";
+import { load as loadManifest } from "@elpis/mcp";
 
+import type { CoreModule } from "../core-module";
 import { journal } from "../journal";
 import { parseCategoryRegistry } from "./category-registry-schema";
 import type {
@@ -15,7 +17,7 @@ import type {
   ToolAnnotations,
   ToolPolicy,
 } from "./category-registry-schema";
-import { manifesteMcp } from "./ports";
+import { installerManifesteMcp, manifesteMcp } from "./ports";
 import { readToolDescriptors, toolAnnotationsOf, toolMeta, toolText } from "./tool-descriptor-schema";
 import type { ToolDescriptor } from "./tool-descriptor-schema";
 
@@ -404,3 +406,11 @@ export function registrySource(): string {
 }
 
 export const manifestSource = registrySource;
+
+/** The registry reads the categories on by default in the `mcp.json` manifest. */
+export const module: CoreModule = {
+  name: "tool-categories",
+  wire: {
+    jobs: () => installerManifesteMcp({ defaultOnCategories: () => loadManifest().defaultOnCategories() }),
+  },
+};

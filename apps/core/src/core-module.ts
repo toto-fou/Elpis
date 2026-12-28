@@ -11,22 +11,19 @@ import type { lecteurActifs } from "./identity/fraicheur";
 import type { ServiceJobs } from "./jobs/service";
 import type { Journal } from "./journal";
 import type { ModeApp } from "./mode";
-import type { Relais } from "./relay";
 import type { Famille } from "./routes";
-import type { Scheduler } from "./routines/scheduler";
 
 export interface OptionsComposition {
   /** Process lifecycle: stopping streams, main fingerprint, relay closing; absent, a lifecycle that never starts. */
   readonly cycle?: CycleDeVie;
   /** Resolution, judge and authorities of the SSO outbound client; tests slip in a fake provider. */
   readonly oidcOutbound?: OutboundOptions;
-  /** Modules to compose; absent, the core modules of `modules.ts`. */
+  /** Modules to compose; absent, those of the process (`modules-main.ts`, `modules-admin.ts`). */
   readonly modules?: readonly CoreModule[];
 }
 
-/** Boot milestones of the base, in order: a module wires "after X" when the base has just finished X. */
-export const WIRE_STAGES = ["auth", "scheduler", "relay", "bus", "jobs"] as const;
-export type WireStage = (typeof WIRE_STAGES)[number];
+/** Boot stages, in order; the base builds the event bus just before "bus". */
+export type WireStage = "auth" | "scheduler" | "relay" | "bus" | "jobs";
 
 /** Typed key of a per-composition object (see `CoreContext.memo` and `CoreContext.provide`). */
 export interface MemoKey<T> {
@@ -45,9 +42,11 @@ export interface BusHooks {
   readonly onStreamOpen?: () => void;
   /** Main only: refresh of the model status a staff stream reads. */
   readonly onModelsRefresh?: () => void;
+  /** Main only: closes the relayed terminals of an account (`null`: all of them), of one session with `sid`; number closed. */
+  readonly closeTerminals?: (uid: number | null, sid?: string) => number;
 }
 
-/** Everything a module may use; the fields built by the base late in the boot throw when read before their stage. */
+/** Everything a module may use. */
 export interface CoreContext {
   readonly mode: ModeApp;
   readonly base: Base;
@@ -56,14 +55,8 @@ export interface CoreContext {
   readonly cycle: CycleDeVie;
   readonly isLocalLoginAdminsOnly: () => boolean;
   readonly activeProviders: ReturnType<typeof lecteurActifs>;
-  /** Available from the "scheduler" stage. */
-  readonly scheduler: Scheduler;
-  /** Available from the "relay" stage; only main has one. */
-  readonly relay: Relais | undefined;
-  /** Available from the "bus" stage. */
+  /** Available from the "bus" stage; throws before. */
   readonly events: Evenements;
-  /** Available from the "jobs" stage; only main has one. */
-  readonly jobs: ServiceJobs | null;
   /** One instance per composition, built on first use: only for objects whose construction has no side effect. */
   memo<T>(key: MemoKey<T>, make: () => T): T;
   /** Publishes an object built by a wiring step, once per key. */
@@ -76,9 +69,7 @@ export interface CoreContext {
 
 export interface CoreModule {
   readonly name: string;
-  /** Process modes that load the module (wiring and mounting); absent, all of them. */
-  readonly modes?: readonly ModeApp[];
-  /** Boot wiring, run synchronously when the base reaches the stage; modules run in the order of `modules.ts`. */
+  /** Boot wiring, run synchronously when the base reaches the stage; modules run in the order of their list. */
   readonly wire?: Readonly<Partial<Record<WireStage, (ctx: CoreContext) => void>>>;
   /** Contribution to the event bus, read before the bus is built. */
   readonly busHooks?: (ctx: CoreContext) => BusHooks;
@@ -89,23 +80,20 @@ export interface CoreModule {
   readonly stopAccount?: (ctx: CoreContext, uid: number) => number;
 }
 
-function loaded(modules: readonly CoreModule[], mode: ModeApp): readonly CoreModule[] {
-  return modules.filter((m) => m.modes === undefined || m.modes.includes(mode));
-}
+/** The background jobs of the conversations, published by the chat process alone. */
+export const JOBS = memoKey<ServiceJobs>("jobs");
 
-/** Refuses a module list that cannot be told apart or that no mode would load. */
+/** Refuses a module list whose members cannot be told apart. */
 export function validateModules(modules: readonly CoreModule[]): void {
   const names = new Set<string>();
   for (const m of modules) {
     if (names.has(m.name)) throw new Error(`core module '${m.name}' is listed twice`);
     names.add(m.name);
-    if (m.modes !== undefined && m.modes.length === 0)
-      throw new Error(`core module '${m.name}' has an empty modes list`);
   }
 }
 
 export function wireModules(modules: readonly CoreModule[], ctx: CoreContext, stage: WireStage): void {
-  for (const m of loaded(modules, ctx.mode)) {
+  for (const m of modules) {
     try {
       m.wire?.[stage]?.(ctx);
     } catch (e) {
@@ -115,10 +103,10 @@ export function wireModules(modules: readonly CoreModule[], ctx: CoreContext, st
   }
 }
 
-/** Hooks of every loaded module merged; two modules giving the same hook is a defect. */
+/** Hooks of every module merged; two modules giving the same hook is a defect. */
 export function moduleBusHooks(modules: readonly CoreModule[], ctx: CoreContext): BusHooks {
   const merged: { -readonly [K in keyof BusHooks]: BusHooks[K] } = {};
-  for (const m of loaded(modules, ctx.mode)) {
+  for (const m of modules) {
     const hooks = m.busHooks?.(ctx) ?? {};
     for (const key of Object.keys(hooks) as (keyof BusHooks)[]) {
       if (merged[key] !== undefined) throw new Error(`bus hook '${key}' given twice (module '${m.name}')`);
@@ -129,11 +117,11 @@ export function moduleBusHooks(modules: readonly CoreModule[], ctx: CoreContext)
 }
 
 export function moduleExtensions(modules: readonly CoreModule[], ctx: CoreContext): Extension[] {
-  return loaded(modules, ctx.mode).flatMap((m) => m.extensions?.(ctx) ?? []);
+  return modules.flatMap((m) => m.extensions?.(ctx) ?? []);
 }
 
 export function moduleRoutes(modules: readonly CoreModule[], ctx: CoreContext): Famille[] {
-  return loaded(modules, ctx.mode).flatMap((m) => {
+  return modules.flatMap((m) => {
     const r = m.routes?.(ctx);
     return r === undefined ? [] : Array.isArray(r) ? [...r] : [r as Famille];
   });
@@ -142,12 +130,6 @@ export function moduleRoutes(modules: readonly CoreModule[], ctx: CoreContext): 
 /** Executions cut for the account, summed over the modules in order. */
 export function stopAccountEverywhere(modules: readonly CoreModule[], ctx: CoreContext, uid: number): number {
   let stopped = 0;
-  for (const m of loaded(modules, ctx.mode)) stopped += m.stopAccount?.(ctx, uid) ?? 0;
+  for (const m of modules) stopped += m.stopAccount?.(ctx, uid) ?? 0;
   return stopped;
-}
-
-/** The jobs service of a main-only module: its absence in main is a boot defect, never an empty default. */
-export function jobsOf(ctx: CoreContext): ServiceJobs {
-  if (ctx.jobs === null) throw new Error(`jobs service missing in mode ${ctx.mode}`);
-  return ctx.jobs;
 }

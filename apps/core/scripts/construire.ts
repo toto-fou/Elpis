@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/scripts/construire.ts — bundle de production du core (dist/main.mjs, dist/exploitation.mjs, thread dist/pixels.mjs avec ses codecs WebAssembly), module natif par cible, licences des paquets livrés. */
+/** apps/core/scripts/construire.ts — production bundle of the core (dist/main.mjs, dist/exploitation.mjs, thread dist/pixels.mjs with its WebAssembly codecs, chunks they share), native module per target, licenses of the shipped packages. */
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -428,6 +428,7 @@ export async function construire(
       outdir: provisoire,
       outExtension: { ".js": ".mjs" },
       bundle: true,
+      splitting: true, // chunks beside the entries: each process reads only its own features
       platform: "node",
       target: "node24",
       format: "esm",

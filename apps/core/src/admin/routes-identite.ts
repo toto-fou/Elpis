@@ -18,7 +18,8 @@ import type { Base, Executeur } from "@elpis/db";
 import { parametreChemin, parseBody } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { auditer, lireConfigPourEcrire } from "./aides";
+import { auditerRequete as auditer } from "../audit-log/auditer";
+import { readConfigToRewrite } from "../ops/config-file";
 import { ancreIdentite } from "../identity/ancre";
 import { exigerConfirmationAdmin } from "../identity/droits";
 import { adminsLocauxUneFois, compterAdminsLocaux, exigerAdminLocal } from "../identity/etat";
@@ -179,7 +180,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
   async function ecrire<T>(f: (x: Executeur, cfg: Dict) => Promise<T>, ecrireFichier = true): Promise<T> {
     return base.ecriture((x) =>
       sousVerrouConfigJson(async () => {
-        const cfg = lireConfigPourEcrire();
+        const cfg = readConfigToRewrite();
         const r = await f(x, cfg);
         if (ecrireFichier) writeConfigJson(cfg);
         return r;

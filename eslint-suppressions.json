@@ -37,22 +37,12 @@
       "count": 2
     }
   },
-  "apps/core/src/admin/routes-identite.ts": {
-    "elpis/feature-door": {
-      "count": 2
-    }
-  },
   "apps/core/src/admin/routes-images.ts": {
     "elpis/feature-door": {
       "count": 3
     }
   },
   "apps/core/src/admin/routes-integrations.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    }
-  },
-  "apps/core/src/admin/routes-llm.ts": {
     "elpis/feature-door": {
       "count": 1
     }
@@ -120,7 +110,7 @@
   },
   "apps/core/src/core-module.ts": {
     "elpis/layer-order": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/events/routes.ts": {
@@ -196,11 +186,6 @@
       "count": 1
     }
   },
-  "apps/core/src/llm/cle-coffre.ts": {
-    "elpis/feature-door": {
-      "count": 3
-    }
-  },
   "apps/core/src/llm/connecteurs.ts": {
     "elpis/feature-door": {
       "count": 1
@@ -208,10 +193,10 @@
   },
   "apps/core/src/llm/routes.ts": {
     "elpis/feature-door": {
-      "count": 2
+      "count": 1
     },
     "elpis/layer-order": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/loop/branchements.ts": {
@@ -234,9 +219,14 @@
       "count": 1
     }
   },
-  "apps/core/src/modules.ts": {
+  "apps/core/src/modules-admin.ts": {
     "elpis/feature-door": {
-      "count": 5
+      "count": 1
+    }
+  },
+  "apps/core/src/modules-main.ts": {
+    "elpis/feature-door": {
+      "count": 4
     }
   },
   "apps/core/src/notifications/stockage.ts": {
@@ -318,9 +308,6 @@
     }
   },
   "apps/core/src/relay/http-routes.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    },
     "elpis/layer-order": {
       "count": 1
     }
@@ -330,17 +317,7 @@
       "count": 2
     }
   },
-  "apps/core/src/routines/routes.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    }
-  },
   "apps/core/src/routines/scheduler.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    }
-  },
-  "apps/core/src/routines/store.ts": {
     "elpis/feature-door": {
       "count": 1
     }
@@ -432,7 +409,7 @@
   },
   "apps/core/src/tools/mcp/routes.ts": {
     "elpis/feature-door": {
-      "count": 3
+      "count": 1
     },
     "elpis/layer-order": {
       "count": 2
@@ -707,7 +684,7 @@
   },
   "packages/bureau/src/requetes.ts": {
     "elpis/no-silent-failure": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/bureau/src/session.ts": {

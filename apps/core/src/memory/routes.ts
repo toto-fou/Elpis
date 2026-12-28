@@ -83,10 +83,11 @@ function editableStore(folder: string, kind: string): MarkdownStore {
 
 /** Scope asked by `?project_id=`, a project of the account; without it, the account's own. */
 async function scopeOf(base: Base, uid: number, req: FastifyRequest): Promise<string> {
-  const { project_id } = parseParams(req, { query: { project_id: intParam().default(0) } }).query;
-  if (!project_id) return "user";
-  if (!(await getProject(base, uid, project_id))) throw new HttpError(404, "project not found");
-  return projectScope(project_id);
+  const { project_id } = parseParams(req, { query: { project_id: textParam().optional() } }).query;
+  if (project_id === undefined) return "user";
+  const project = await getProject(base, uid, project_id);
+  if (!project) throw new HttpError(404, "project not found");
+  return projectScope(project.key);
 }
 
 /** Folders of the projects' memories of an account. */

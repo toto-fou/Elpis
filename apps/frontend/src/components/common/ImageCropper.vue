@@ -31,6 +31,7 @@ import {
 } from "../../features/common/crop-dom";
 import type { DecodedImage } from "../../features/common/crop-dom";
 import { t } from "../../platform/i18n";
+import { useLayer } from "../../utils/layers";
 
 const props = withDefaults(
   defineProps<{
@@ -70,6 +71,7 @@ let removeKeys: (() => void) | null = null;
 let focusBefore: HTMLElement | null = null;
 
 const isOpen = computed(() => props.file !== null);
+useLayer(() => isOpen.value, cancel);
 const level = computed(() => (state.value ? Math.round(zoomLevel(state.value) * LEVELS) : 0));
 const percent = computed(() =>
   state.value ? Math.round((state.value.scale / fillScale(state.value)) * 100) : 100,

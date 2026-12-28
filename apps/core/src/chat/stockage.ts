@@ -28,7 +28,8 @@ export type StoredChat = {
   title: string;
   updated_at: number;
   archived: boolean;
-  project_id: number | null;
+  /** Random id of the project. */
+  project_id: string | null;
   messages: unknown;
   tools: unknown[] | null;
   plan_mode: boolean;
@@ -117,9 +118,16 @@ export async function getChatPlanMode(x: Executeur, uid: number, chatId: string)
   return r ? parseChatMeta(metaDe(r.meta_json)).plan_mode : false;
 }
 
+/** `project_id`: random id of the project, its number stays inside the server. */
+const SUMMARY_COLUMNS =
+  "id, title, updated_at, archived, (SELECT p.public_id FROM projects p WHERE p.id=chats.project_id) AS project_id";
+
 /** `get_chat` : la conversation et ses réglages par chat, `null` si elle n'est pas à ce compte. */
 export async function getChat(x: Executeur, uid: number, chatId: string): Promise<StoredChat | null> {
-  const r = await x.get("SELECT * FROM chats WHERE id=? AND user_id=?", [chatId, uid]);
+  const r = await x.get(
+    `SELECT ${SUMMARY_COLUMNS}, messages_json, meta_json FROM chats WHERE id=? AND user_id=?`,
+    [chatId, uid],
+  );
   if (!r) return null;
   const row = parseChatRow(r);
   const meta = parseChatMeta(metaDe(row.meta_json));
@@ -142,19 +150,18 @@ export async function getChat(x: Executeur, uid: number, chatId: string): Promis
   };
 }
 
-const SUMMARY_COLUMNS = "id, title, updated_at, archived, project_id";
-
 /** Chats of a list, newest first; the cap on active chats only counts those outside a project. */
 export async function listChats(x: Executeur, uid: number, archived: number): Promise<ChatSummaryRow[]> {
+  // The number, as for the cap that archives: a chat whose project is gone still has it, and stays listed.
   const lignes = await x.all(
-    `SELECT ${SUMMARY_COLUMNS} FROM chats WHERE user_id=? AND archived=? ORDER BY updated_at DESC`,
+    `SELECT ${SUMMARY_COLUMNS}, project_id AS project_key FROM chats WHERE user_id=? AND archived=? ORDER BY updated_at DESC`,
     [uid, archived],
   );
-  const out = lignes.map(parseChatSummaryRow);
-  if (archived !== 0) return out;
   const cap = maxRecentChats();
   let outside = 0;
-  return out.filter((c) => c.project_id !== null || outside++ < cap);
+  return lignes
+    .filter((c) => archived !== 0 || c["project_key"] !== null || outside++ < cap)
+    .map(parseChatSummaryRow);
 }
 
 /** `d` without its `key`, or `d` itself when it has none. */

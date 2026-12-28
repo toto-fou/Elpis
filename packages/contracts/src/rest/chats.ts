@@ -10,7 +10,7 @@ export const schemaResumeChat = z.object({
   title: z.string(),
   updated_at: horodatage,
   archived: z.boolean(),
-  project_id: entier.nullable(),
+  project_id: z.string().nullable(),
 });
 export type ResumeChat = z.infer<typeof schemaResumeChat>;
 export const schemaListeChats = z.object({ items: z.array(schemaResumeChat) });
@@ -37,7 +37,7 @@ export const schemaChat = z.object({
   title: z.string(),
   updated_at: horodatage,
   archived: z.boolean(),
-  project_id: entier.nullable(),
+  project_id: z.string().nullable(),
   messages: z.array(z.unknown()),
   tools: z.array(z.string()).nullable(),
   plan_mode: z.boolean(),
@@ -54,7 +54,7 @@ export type Chat = z.infer<typeof schemaChat>;
 
 export const schemaCorpsNouveauChat = z.object({
   plan_mode: z.boolean().optional(),
-  project_id: entier.nullable().optional(),
+  project_id: z.string().nullable().optional(),
 });
 export const schemaReponseNouveauChat = z.object({
   id: z.string(),

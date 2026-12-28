@@ -86,7 +86,7 @@ async function create(): Promise<void> {
               class="relative flex flex-wrap items-center gap-4 pl-5 pr-4 py-4 border border-slate-200 rounded-xl bg-white hover:border-blue-200 transition-colors"
               :data-project-card="project.id"
               @contextmenu.prevent="
-                p.openContextMenu($event, 'project', { id: String(project.id), title: project.name })
+                p.openContextMenu($event, 'project', { id: project.id, title: project.name })
               "
             >
               <span

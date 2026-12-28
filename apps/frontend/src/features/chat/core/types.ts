@@ -257,7 +257,7 @@ export interface ChatRootRefs {
   isUserScrolling: Ref<boolean>;
   showSidebar?: Ref<boolean>;
   features?: Ref<Record<string, unknown> | null>;
-  chatProject?: Ref<number | null>;
+  chatProject?: Ref<string | null>;
 }
 
 export interface ToastOptions {

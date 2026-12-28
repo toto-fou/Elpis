@@ -41,7 +41,7 @@ notes for the startup log; its security journal events are written once the oute
 committed, and dropped if it is rolled back. A pending migration without an implementation in the
 process (admin, tool host, commands), or that throws `MigrationDifferee`, is deferred: not
 stamped, logged as info, and the ones after it wait. A failure is logged as an error and retried
-at the next start. The registry (`MIGRATIONS_TS`) holds six entries:
+at the next start. The registry (`MIGRATIONS_TS`) holds eight entries:
 
 | Migration | What it does |
 |---|---|
@@ -52,6 +52,7 @@ at the next start. The registry (`MIGRATIONS_TS`) holds six entries:
 | `0031_remove_remote_code` | drops the Remote code tables and the former `opencode` personal tokens; a new database gets it stamped, with nothing to drop |
 | `0032_connexion_entreprise` | enterprise sign-in: nothing to convert (the schema creates its columns and tables); only the former index on `revoked_sessions.revoked_at` is dropped, the purge now uses the one on `expires_at` |
 | `0033_untitled_chats` | empties the default title once stored in French for a chat without a title; the interface shows it in its own language |
+| `0034_project_public_ids` | gives each project the random id its address and the API use |
 
 **What a migration may do to an existing install.** It is forward only: there is no
 down step, and a started install is never rolled back by the code. It is additive: it

@@ -12,7 +12,7 @@ import { t } from "../../platform/i18n";
 const props = defineProps<{ projectId: string }>();
 const emit = defineEmits<{ close: [] }>();
 const p = useDomain(PROJECTS_KEY);
-const project = computed(() => p.projects.find((x) => String(x.id) === props.projectId));
+const project = computed(() => p.projects.find((x) => x.id === props.projectId));
 
 /** The menu closes first and gives the focus back. */
 function run(action: (x: Project) => unknown): void {

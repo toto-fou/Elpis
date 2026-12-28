@@ -25,6 +25,7 @@ import {
   isChatSaveRefusal,
   setTitleIfDefault,
   SUFFIXE_LLM_MAX,
+  unarchiveChat,
 } from "../chat/stockage";
 import {
   buildStateSystemMessage,
@@ -451,6 +452,9 @@ export async function* runTurn(
 
   /** Question written at the very start of a resumable turn (under the optimistic guard), database realigned. */
   const persisterQuestion = async (): Promise<void> => {
+    // Archived chat opened by its address and continued by its user: back in the list.
+    if (plan.existingChat?.archived && plan.origin !== "job_wake")
+      await bestEffortUnlessAborted("[turn] chat unarchived", () => unarchiveChat(db, uid, chatId));
     if (!plan.resumable || plan.chatReadFailed || plan.isContinue) return;
     try {
       const tot = await avecEtatCompression([...plan.msgs]);

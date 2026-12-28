@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/app/root/tab-session.ts — resume after a tab reload (a snapshot of the chat per account) and the return to an OAuth authorization. */
-import { schemaEtatGeneration, schemaMetaOutils } from "@elpis/contracts";
+import { schemaMetaOutils } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { validOAuthNext } from "../../features/auth/sso";
@@ -8,7 +8,6 @@ import { copyImageFields } from "../../features/images/formats";
 import { restoredCaptures } from "../../features/chat/history/history";
 import { toolSegments } from "../../features/chat/tools/segments";
 import type { ChatMessageData } from "../../features/chat/core/types";
-import type { HttpClient } from "../../platform/http/client";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 
@@ -28,15 +27,13 @@ interface TabChat {
   activeToolCats?(): unknown;
   applyChatTools?(cats: unknown[]): unknown;
   scrollToBottom?(force?: boolean): unknown;
-  loadChat?(id: string, opts?: { force?: boolean }): unknown;
-  readonly secretsChat?: { reload(chatId: string): unknown };
+  loadChat?(id: string, opts?: { force?: boolean; resumed?: boolean }): unknown;
 }
 
 interface TabSessionDeps {
   readonly user: Ref<SessionAccount | null>;
   readonly messages: Ref<ChatMessageData[]>;
   readonly currentChatId: Ref<string | null>;
-  readonly http: HttpClient;
   showToast(message: string, type?: string): void;
   chat(): TabChat | null;
 }
@@ -115,8 +112,8 @@ export function createTabSession(dep: TabSessionDeps) {
     }
   }
 
-  /** Resumes a recent snapshot (under an hour old) when the thread is empty; a run still going is reattached. */
-  function restoreSession(): void {
+  /** Shows a recent snapshot (under an hour old) when the thread is empty, then reads the chat again: it may have gone on or been deleted elsewhere. Another chat asked for by the address wins. */
+  function restoreSession(asked: string | null = null): void {
     const key = sessionKey(dep.user.value);
     try {
       const raw = sessionStorage.getItem(key);
@@ -130,7 +127,7 @@ export function createTabSession(dep: TabSessionDeps) {
         savedAt?: number;
       } | null;
       if (!data?.messages?.length) return;
-      if (Date.now() - (data.savedAt ?? 0) > MAX_AGE_MS) {
+      if ((asked !== null && data.chatId !== asked) || Date.now() - (data.savedAt ?? 0) > MAX_AGE_MS) {
         sessionStorage.removeItem(key);
         return;
       }
@@ -200,25 +197,7 @@ export function createTabSession(dep: TabSessionDeps) {
       setTimeout(() => {
         void dep.chat()?.scrollToBottom?.(true);
       }, 200);
-      // Reload during a turn: if the run is still going, the chat is read again from the database to reattach.
-      const id = data.chatId;
-      if (id) void chat?.secretsChat?.reload(id);
-      if (id && chat?.loadChat) {
-        void dep.http
-          .request(
-            "/api/chat/" + encodeURIComponent(id) + "/generation-status",
-            {},
-            { schema: schemaEtatGeneration },
-          )
-          .then((r) => {
-            if (
-              r.type === "ok" &&
-              r.value.generation_running &&
-              String(dep.currentChatId.value) === String(id)
-            )
-              void chat.loadChat?.(id, { force: true });
-          });
-      }
+      if (data.chatId) void chat?.loadChat?.(data.chatId, { force: true, resumed: true });
     } catch (err) {
       log.warn("[app] tab session snapshot unreadable", err);
       try {

@@ -750,6 +750,7 @@ export function setupChat(
     loadChatsList: history.loadChatsList,
     loadAvailableModels: models.loadAvailableModels,
     startNewChat: history.startNewChat,
+    leaveDeletedChats: history.leaveDeletedChats,
     loadChat: history.loadChat,
     activeToolCats: tools.activeToolCats,
     applyChatTools: tools.applyChatTools,

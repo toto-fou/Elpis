@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/aides.ts — aides des routes de comptes : politique de mot de passe, garde cross-site, images, cookie effacé, URL de base. */
-import { enteteEffacement, netlocUrl } from "@elpis/auth";
+import { enteteEffacement, netlocUrl, sessionUserIdSchema } from "@elpis/auth";
 import { HttpError, trimEndChars } from "@elpis/common";
 import { configFileOf } from "@elpis/config";
 import type { CookieAttributes, ConfigFile } from "@elpis/config";
@@ -47,6 +47,14 @@ export function validerMotDePasse(motDePasse: string, config: unknown): void {
     throw new HttpError(400, t("server:password.digit"));
   if (politique.requireSpecial && !SPECIAL.test(motDePasse))
     throw new HttpError(400, t("server:password.special"));
+}
+
+/** The account id of a session (a positive whole number, as the `@elpis/auth` guard reads it): `undefined` when the session holds none, `null` when what it holds is not an account id. */
+export function sessionAccountId(read: (key: string) => unknown): number | null | undefined {
+  const v = read("user_id");
+  if (v === null || v === undefined) return undefined;
+  const parsed = sessionUserIdSchema.safeParse(v);
+  return parsed.success ? parsed.data : null;
 }
 
 /** `_reject_cross_site` du changement de mot de passe : Sec-Fetch-Site, sinon hôte d'Origin = Host (Origin `null` toléré). */

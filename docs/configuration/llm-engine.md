@@ -184,11 +184,7 @@ hand:
 of non-administrator accounts stop working after the
 upgrade; check the types to keep in the console.
 
-Each user also has settings in the database (`users.settings_json`);
-
-`user_db/configs/{user_id}.json` keeps only the sections that are already
-public (`welcome`, `app_info`, `login_page`): `GET /api/config` returns only
-them and `PUT /api/config` writes only them. No setting is read from this file.
+Each user also has settings in the database (`users.settings_json`).
 
 > **GLOBAL feature flags** (`config.json › features`): read by
 > `feature_enabled(name)` (default `true` if missing), **re-read from disk on every

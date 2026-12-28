@@ -59,11 +59,11 @@ import {
   extensionImage,
   netlocServeur,
   rejeterInterSite,
+  sessionAccountId,
   validerMotDePasse,
 } from "./aides";
 import { reportRevocationFailure, revokeAccountAccess } from "./access-revocation";
 import { DebitConnexion } from "./debit-connexion";
-import { sessionAccountId } from "./http-routes";
 import { ConnexionRefusee, etablirConnexion } from "./ouverture";
 import { lireReglagesAuth } from "../identity/reglages";
 import { auditerRefus, auditerRequete } from "../audit-log/auditer";

@@ -1,21 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/config.ts — configuration du compte (`/api/config`, secrets masqués) et configuration publique de l'instance. */
+/** packages/contracts/src/rest/config.ts — public configuration of the instance (`/api/public-config`). */
 import { z } from "zod";
-
-import { dictionnaire, entier } from "./commun";
-
-export const schemaReponseConfigCompte = z.object({
-  mode: z.literal("user"),
-  editable: z.literal(true),
-  logged_in: z.literal(true),
-  session_user_id: entier,
-  db_user_found: z.literal(true),
-  username: z.string(),
-  session_keys: z.array(z.string()),
-  config: dictionnaire,
-});
-export const schemaCorpsConfigCompte = z.object({ config: dictionnaire });
-export const schemaReponseEcritureConfig = z.object({ ok: z.literal(true), path: z.string() });
 
 /** Blocs libres venus de `config.json` (`welcome`, `app_info`, `login_page`) : les clés listées sont celles du défaut. */
 export const schemaAccueilPublic = z.looseObject({

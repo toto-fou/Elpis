@@ -24,7 +24,6 @@ import { module as chatControl } from "./chat/routes-controle";
 import { module as chat } from "./chat/routes";
 import { module as chats } from "./chat/routes-chats";
 import { module as accounts } from "./accounts/routes";
-import { module as config } from "./accounts/http-routes";
 import { module as executions } from "./executions/routes";
 import { module as operations } from "./ops/http-routes";
 import { module as git } from "./git/routes";
@@ -101,7 +100,6 @@ export const CORE_MODULES: readonly CoreModule[] = [
   mcpInProcess, // wire-only, "jobs" stage: after the voice port
   mcpBridgeWiring, // wire-only, "jobs" stage: last but one, after the in-process server it reaches
   accountsWork, // wire-only, "jobs" stage: last, so its stop registration comes after every other feature
-  config,
   internalToolhost,
   internalJobs,
   jobs,

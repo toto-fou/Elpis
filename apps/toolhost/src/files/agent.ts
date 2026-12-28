@@ -86,7 +86,6 @@ import type {
   ChangesBegin,
   ChangesSummary,
   ClearResult,
-  ErrorFrame,
   ExtractResult,
   FsopResult,
   GrepFileHit,
@@ -191,18 +190,6 @@ export function parseFrame<T>(schema: z.ZodType<T>, raw: unknown, message: strin
     new Error(r.error.issues[0]?.path.join(".") ?? ""),
   );
   throw new AgentError("bad_response", message);
-}
-
-/** A line of a stream, read with the schema its marker calls for: `error` first, then `done`, else the item schema. */
-function readLine<D, E>(
-  obj: Dict,
-  endSchema: z.ZodType<D>,
-  itemSchema: z.ZodType<E>,
-  message: string,
-): ErrorFrame | D | E {
-  if (Object.hasOwn(obj, "error")) return parseFrame(errorFrameSchema, obj, message);
-  if (Object.hasOwn(obj, "done")) return parseFrame(endSchema, obj, message);
-  return parseFrame(itemSchema, obj, message);
 }
 
 class Absent extends Error {}
@@ -507,12 +494,15 @@ class ArchiveStream implements ArchiveAgent {
       if (jsonTotal > maxJson) throw new AgentError("bad_response", "too many JSON frames");
       const raw = jsonObject(body);
       if (raw === null) throw new AgentError("bad_response", "invalid JSON frame");
-      const d = readLine(raw, archiveDoneSchema, archiveItemSchema, "invalid JSON frame");
-      if ("error" in d) throw new AgentError(safeSlice(d.error, 0, 64), safeSlice(d.message, 0, 500));
-      if ("done" in d) {
-        this.fin = archiveReport(d);
+      if (Object.hasOwn(raw, "error")) {
+        const { error, message } = parseFrame(errorFrameSchema, raw, "invalid JSON frame");
+        throw new AgentError(safeSlice(error, 0, 64), safeSlice(message, 0, 500));
+      }
+      if (Object.hasOwn(raw, "done")) {
+        this.fin = archiveReport(parseFrame(archiveDoneSchema, raw, "invalid JSON frame"));
         return;
       }
+      const d = parseFrame(archiveItemSchema, raw, "invalid JSON frame");
       if ("entry" in d) {
         entries++;
         if (this.maxEntries && entries > this.maxEntries)
@@ -729,7 +719,8 @@ interface StreamOptions {
   readonly timeoutS?: number;
   readonly noActivity?: boolean;
   readonly idleTimeoutS?: number;
-  readonly params?: Record<string, string | number>;
+  /** Query of the request; an undefined value is not sent. */
+  readonly params?: Record<string, string | number | undefined>;
   readonly json?: unknown;
   readonly body?: PreparedBody;
 }
@@ -777,10 +768,10 @@ function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-function withQuery(route: string, params?: Record<string, string | number>): string {
+function withQuery(route: string, params: StreamOptions["params"]): string {
   if (!params) return route;
   const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) q.set(k, String(v));
+  for (const [k, v] of Object.entries(params)) if (v !== undefined) q.set(k, String(v));
   return `${route}?${q.toString()}`;
 }
 
@@ -883,18 +874,15 @@ export class AgentClient implements AgentBac {
     } = {},
   ): Promise<AgentRead> {
     const maxBytes = o.maxBytes ?? 64 << 20;
-    const params: Record<string, string | number> = {
+    const params = {
       path: utf8Path(p),
       offset: o.offset ?? 0,
       max: maxBytes,
+      length: o.length,
+      expect_size: o.expectSize,
+      expect_mtime_ns: o.expectMtimeNs,
+      expect_ino: o.expectIno,
     };
-    for (const [key, val] of [
-      ["length", o.length],
-      ["expect_size", o.expectSize],
-      ["expect_mtime_ns", o.expectMtimeNs],
-      ["expect_ino", o.expectIno],
-    ] as const)
-      if (val !== undefined) params[key] = val;
     const stream = await this.open("GET", "/v1/read", { params });
     try {
       const data = await readBounded(stream.body(), maxBytes);
@@ -928,34 +916,30 @@ export class AgentClient implements AgentBac {
   ): Promise<AgentListing> {
     const maxEntries = o.maxEntries ?? 20000;
     const entries: ListEntry[] = [];
-    const stream = await this.open("POST", "/v1/list", {
-      passive: o.passive ?? false,
-      json: {
-        path: p,
-        depth: o.depth ?? 1,
-        max_entries: maxEntries,
-        hidden: o.hidden ?? true,
-        prune: [...(o.prune ?? [])],
-        exclude: [...(o.exclude ?? [])],
-        deadline_s: o.deadlineS ?? 30.0,
-        name_contains: o.nameContains ?? "",
-        kinds: [...(o.kinds ?? [])],
-        name_glob: o.nameGlob ?? "",
-      },
+    const json = {
+      path: p,
+      depth: o.depth ?? 1,
+      max_entries: maxEntries,
+      hidden: o.hidden ?? true,
+      prune: [...(o.prune ?? [])],
+      exclude: [...(o.exclude ?? [])],
+      deadline_s: o.deadlineS ?? 30.0,
+      name_contains: o.nameContains ?? "",
+      kinds: [...(o.kinds ?? [])],
+      name_glob: o.nameGlob ?? "",
+    };
+    const reply = {
+      what: "list",
+      done: listDoneSchema,
+      item: listEntrySchema,
+      max: (1 << 20) + maxEntries * 1024,
+    };
+    const end = await this.frames("/v1/list", { passive: o.passive ?? false, json }, reply, (f) => {
+      if (entries.length >= maxEntries) throw new AgentError("bad_response", "more entries than asked");
+      if (!isUnder(f.path, p)) throw new AgentError("bad_response", "path outside the asked list");
+      entries.push(f);
     });
-    try {
-      for await (const obj of ndjsonLines(stream.body(), (1 << 20) + maxEntries * 1024)) {
-        const f = readLine(obj, listDoneSchema, listEntrySchema, "invalid list line");
-        if ("error" in f) throw new AgentError(f.error, f.message);
-        if ("done" in f) return { entries, truncated: f.truncated, errors: f.errors };
-        if (entries.length >= maxEntries) throw new AgentError("bad_response", "more entries than asked");
-        if (!isUnder(f.path, p)) throw new AgentError("bad_response", "path outside the asked list");
-        entries.push(f);
-      }
-    } finally {
-      await stream.close();
-    }
-    throw new AgentError("bad_response", "list interrupted");
+    return { entries, truncated: end.truncated, errors: end.errors };
   }
 
   /** Folders of the editor's tree, one level each: `known` ones (path → mtime_ns) only when changed, `paths` ones when not known, then their subfolders breadth first while `budget` entries remain. */
@@ -963,30 +947,28 @@ export class AgentClient implements AgentBac {
     paths: readonly string[],
     o: { known?: Readonly<Record<string, string>>; hidden?: boolean; budget?: number } = {},
   ): Promise<TreeFolder[]> {
-    const stream = await this.open("POST", "/v1/tree", {
-      json: {
-        paths: paths.map(utf8Path),
-        known: o.known ?? {},
-        hidden: o.hidden ?? false,
-        budget: o.budget ?? 0,
-        max_dir: 20_000,
-        deadline_s: 10,
-      },
-    });
     const folders: TreeFolder[] = [];
-    try {
-      for await (const obj of ndjsonLines(stream.body(), 64 << 20, 16 << 20)) {
-        const f = readLine(obj, treeDoneSchema, treeFolderSchema, "invalid tree line");
-        if ("error" in f) throw new AgentError(f.error, f.message);
-        if ("done" in f) return folders;
-        const p = "dir" in f ? f.dir : f.gone;
-        if (p !== "" && !isUnder(p, "")) throw new AgentError("bad_response", "folder outside /work");
-        folders.push(f);
-      }
-    } finally {
-      await stream.close();
-    }
-    throw new AgentError("bad_response", "tree interrupted");
+    const json = {
+      paths: paths.map(utf8Path),
+      known: o.known ?? {},
+      hidden: o.hidden ?? false,
+      budget: o.budget ?? 0,
+      max_dir: 20_000,
+      deadline_s: 10,
+    };
+    const reply = {
+      what: "tree",
+      done: treeDoneSchema,
+      item: treeFolderSchema,
+      max: 64 << 20,
+      line: 16 << 20,
+    };
+    await this.frames("/v1/tree", { json }, reply, (f) => {
+      const p = "dir" in f ? f.dir : f.gone;
+      if (p !== "" && !isUnder(p, "")) throw new AgentError("bad_response", "folder outside /work");
+      folders.push(f);
+    });
+    return folders;
   }
 
   /** (matched lines, report) in the files `paths`; `filesOnly`: one `{"file"}` per matching file. */
@@ -1012,45 +994,34 @@ export class AgentClient implements AgentBac {
     const context = o.context ?? 0;
     const maxLine = o.maxLine ?? 20000;
     const found: GrepFound[] = [];
-    const stream = await this.open("POST", "/v1/grep", {
-      json: {
-        paths: relPaths,
-        needle,
-        ignore_case: o.ignoreCase ?? true,
-        max_file_bytes: o.maxFileBytes ?? 20 << 20,
-        max_hits: maxHits,
-        files_only: o.filesOnly ?? false,
-        width,
-        deadline_s: o.deadlineS ?? 600.0,
-        regex: o.regex ?? false,
-        context,
-        max_line: maxLine,
-      },
-    });
+    const json = {
+      paths: relPaths,
+      needle,
+      ignore_case: o.ignoreCase ?? true,
+      max_file_bytes: o.maxFileBytes ?? 20 << 20,
+      max_hits: maxHits,
+      files_only: o.filesOnly ?? false,
+      width,
+      deadline_s: o.deadlineS ?? 600.0,
+      regex: o.regex ?? false,
+      context,
+      max_line: maxLine,
+    };
     const line = (context ? Math.max(width, maxLine + 2 * context) : width) * 6 + 1024;
-    try {
-      for await (const obj of ndjsonLines(
-        stream.body(),
-        (1 << 20) + maxHits * line,
-        Math.max(LINE_MAX, line),
-      )) {
-        const f = readLine(
-          obj,
-          grepDoneSchema,
-          o.filesOnly ? grepFilesItemSchema : grepItemSchema,
-          "invalid search line",
-        );
-        if ("error" in f) throw new AgentError(f.error, f.message);
-        if ("done" in f) return [found, f];
-        if ("started" in f) continue;
-        if (found.length >= maxHits) throw new AgentError("bad_response", "more lines than asked");
-        if (!requested.has(f.file)) throw new AgentError("bad_response", "file not asked for");
-        found.push(f);
-      }
-    } finally {
-      await stream.close();
-    }
-    throw new AgentError("bad_response", "search interrupted");
+    const reply = {
+      what: "search",
+      done: grepDoneSchema,
+      item: o.filesOnly ? grepFilesItemSchema : grepItemSchema,
+      max: (1 << 20) + maxHits * line,
+      line: Math.max(LINE_MAX, line),
+    };
+    const summary = await this.frames("/v1/grep", { json }, reply, (f) => {
+      if ("started" in f) return;
+      if (found.length >= maxHits) throw new AgentError("bad_response", "more lines than asked");
+      if (!requested.has(f.file)) throw new AgentError("bad_response", "file not asked for");
+      found.push(f);
+    });
+    return [found, summary];
   }
 
   /** {path: bytes, or `null`: absent, special, too large} of the first files, in one call; the agent stops before `maxTotal`. */
@@ -1063,36 +1034,28 @@ export class AgentClient implements AgentBac {
     const maxFile = o.maxFile ?? 1 << 20;
     const maxTotal = o.maxTotal ?? 32 << 20;
     const result = new Map<string, Buffer | null>();
-    const max = (1 << 20) + relPaths.length * 1024 + Math.floor((maxTotal * 4) / 3);
-    const stream = await this.open("POST", "/v1/readmany", {
-      passive: o.passive ?? false,
-      json: { paths: relPaths, max_file: maxFile, max_total: maxTotal },
+    const json = { paths: relPaths, max_file: maxFile, max_total: maxTotal };
+    const reply = {
+      what: "read",
+      done: readManyDoneSchema,
+      item: readManyItemSchema,
+      max: (1 << 20) + relPaths.length * 1024 + Math.floor((maxTotal * 4) / 3),
+      line: LINE_MAX + Math.floor((maxFile * 4) / 3),
+    };
+    await this.frames("/v1/readmany", { passive: o.passive ?? false, json }, reply, (f) => {
+      if ("started" in f) return;
+      if (!requested.has(f.path) || result.has(f.path))
+        throw new AgentError("bad_response", "file not asked for");
+      const data = "b64" in f ? base64Strict(f.b64) : undefined;
+      if (data === null) throw new AgentError("bad_response", "invalid base64");
+      if (data && data.length > maxFile) throw new AgentError("bad_response", "file larger than asked");
+      result.set(f.path, data ?? null);
     });
-    try {
-      for await (const obj of ndjsonLines(stream.body(), max, LINE_MAX + Math.floor((maxFile * 4) / 3))) {
-        const f = readLine(obj, readManyDoneSchema, readManyItemSchema, "invalid read line");
-        if ("error" in f) throw new AgentError(f.error, f.message);
-        if ("done" in f) return result;
-        if ("started" in f) continue;
-        if (!requested.has(f.path) || result.has(f.path))
-          throw new AgentError("bad_response", "file not asked for");
-        if (!("b64" in f)) {
-          result.set(f.path, null);
-          continue;
-        }
-        const data = base64Strict(f.b64);
-        if (data === null) throw new AgentError("bad_response", "invalid base64");
-        if (data.length > maxFile) throw new AgentError("bad_response", "file larger than asked");
-        result.set(f.path, data);
-      }
-    } finally {
-      await stream.close();
-    }
-    throw new AgentError("bad_response", "read interrupted");
+    return result;
   }
 
   /** Atomic write; preconditions checked by the agent at replacement: `changed` / `exists` (412). */
-  async write(
+  write(
     p: string,
     data: DonneesEnvoi,
     o: {
@@ -1103,21 +1066,14 @@ export class AgentClient implements AgentBac {
       ifMtimeNs?: string;
     } = {},
   ): Promise<WriteResult> {
-    const body = await prepareBody(data);
-    try {
-      const params: Record<string, string | number> = { path: utf8Path(p), max: body.size };
-      if (o.mode !== undefined) params["mode"] = o.mode;
-      if (o.parents) params["parents"] = 1;
-      if (o.ifAbsent) params["if_absent"] = 1;
-      if (o.ifSha256) params["if_sha256"] = o.ifSha256;
-      if (o.ifMtimeNs !== undefined) params["if_mtime_ns"] = o.ifMtimeNs;
-      return await this.json("PUT", "/v1/write", SMALL, writeResultSchema, "invalid write response", {
-        params,
-        body,
-      });
-    } finally {
-      await body.cleanup();
-    }
+    const params = {
+      mode: o.mode,
+      parents: o.parents ? 1 : undefined,
+      if_absent: o.ifAbsent ? 1 : undefined,
+      if_sha256: o.ifSha256 || undefined,
+      if_mtime_ns: o.ifMtimeNs,
+    };
+    return this.upload("/v1/write", p, data, writeResultSchema, "invalid write response", { params });
   }
 
   /** Snapshot before a command: `{"id", "complete", "files"}`; `allKinds`: links and special files too. */
@@ -1144,44 +1100,30 @@ export class AgentClient implements AgentBac {
     const maxBytes = o.maxBytes ?? 32 << 20;
     const maxFile = o.maxFile ?? 5 << 20;
     const seen: ChangedFile[] = [];
-    const max = (1 << 20) + maxFiles * 2048 + Math.floor((maxBytes * 4) / 3);
-    const line = LINE_MAX + 2 * (Math.floor((maxFile * 4) / 3) + 4);
-    const stream = await this.open("POST", "/v1/changes/end", {
-      json: { id: ident, max_files: maxFiles, max_bytes: maxBytes, max_file: maxFile },
+    const json = { id: ident, max_files: maxFiles, max_bytes: maxBytes, max_file: maxFile };
+    const reply = {
+      what: "snapshot",
+      done: changesDoneSchema,
+      item: changedFileSchema,
+      max: (1 << 20) + maxFiles * 2048 + Math.floor((maxBytes * 4) / 3),
+      line: LINE_MAX + 2 * (Math.floor((maxFile * 4) / 3) + 4),
+    };
+    const summary = await this.frames("/v1/changes/end", { json }, reply, (f) => {
+      if (seen.length >= maxFiles) throw new AgentError("bad_response", "more files than asked");
+      if (!isUnder(f.path, "")) throw new AgentError("bad_response", "invalid snapshot path");
+      seen.push(f);
     });
-    try {
-      for await (const obj of ndjsonLines(stream.body(), max, line)) {
-        const f = readLine(obj, changesDoneSchema, changedFileSchema, "invalid snapshot line");
-        if ("error" in f) throw new AgentError(f.error, f.message);
-        if ("done" in f) return [seen, f];
-        if (seen.length >= maxFiles) throw new AgentError("bad_response", "more files than asked");
-        if (!isUnder(f.path, "")) throw new AgentError("bad_response", "invalid snapshot path");
-        seen.push(f);
-      }
-    } finally {
-      await stream.close();
-    }
-    throw new AgentError("bad_response", "snapshot interrupted");
+    return [seen, summary];
   }
 
   /** Appends `data` to the file (`truncate`: creates or empties it first); never replayed once sent. */
-  async append(
+  append(
     p: string,
     data: DonneesEnvoi,
     o: { parents?: boolean; truncate?: boolean } = {},
   ): Promise<AppendResult> {
-    const body = await prepareBody(data);
-    try {
-      const params: Record<string, string | number> = { path: utf8Path(p), max: body.size };
-      if (o.parents) params["parents"] = 1;
-      if (o.truncate) params["truncate"] = 1;
-      return await this.json("PUT", "/v1/append", SMALL, appendResultSchema, "invalid append response", {
-        params,
-        body,
-      });
-    } finally {
-      await body.cleanup();
-    }
+    const params = { parents: o.parents ? 1 : undefined, truncate: o.truncate ? 1 : undefined };
+    return this.upload("/v1/append", p, data, appendResultSchema, "invalid append response", { params });
   }
 
   /** `mkdir`, `remove`, `rename`, `copy`, `chmod`, `du`; removal and copy are awaited up to the bound of an operation. */
@@ -1277,34 +1219,18 @@ export class AgentClient implements AgentBac {
   }
 
   /** Replaces the content of folder `path` with the tar archive (gzip or not): bounds checked by the agent before the content is touched. */
-  async extract(p: string, data: DonneesEnvoi, o: OptionsExtraction): Promise<ExtractResult> {
-    const body = await prepareBody(data, o.onSent);
-    try {
-      const params: Record<string, string | number> = {
-        path: utf8Path(p),
-        max: body.size,
-        max_bytes: o.maxBytes,
-        max_file: o.maxFile,
-        max_members: o.maxMembers,
-      };
-      if (o.keep) params["keep"] = o.keep;
-      if (o.leave) params["leave"] = o.leave;
-      return await this.json(
-        "PUT",
-        "/v1/extract",
-        SMALL,
-        extractResultSchema,
-        "invalid extraction response",
-        {
-          params,
-          body,
-          timeoutS: agentSettings.archiveTimeoutS,
-          idleTimeoutS: agentSettings.archiveTimeoutS,
-        },
-      );
-    } finally {
-      await body.cleanup();
-    }
+  extract(p: string, data: DonneesEnvoi, o: OptionsExtraction): Promise<ExtractResult> {
+    const params = {
+      max_bytes: o.maxBytes,
+      max_file: o.maxFile,
+      max_members: o.maxMembers,
+      keep: o.keep || undefined,
+      leave: o.leave || undefined,
+    };
+    const { archiveTimeoutS } = agentSettings;
+    const options = { params, timeoutS: archiveTimeoutS, idleTimeoutS: archiveTimeoutS };
+    const refusal = "invalid extraction response";
+    return this.upload("/v1/extract", p, data, extractResultSchema, refusal, options, o.onSent);
   }
 
   // ── background jobs (shell_job) ───────────────────────────────────────
@@ -1436,6 +1362,49 @@ export class AgentClient implements AgentBac {
     const d = jsonObject(raw);
     if (d === null) throw new AgentError("bad_response", "JSON object expected");
     return parseFrame(schema, d, message);
+  }
+
+  /** `PUT` of `data` to the path `p` of /work; what was set aside to send it is removed in the end. */
+  private async upload<T>(
+    route: string,
+    p: string,
+    data: DonneesEnvoi,
+    schema: z.ZodType<T>,
+    message: string,
+    o: StreamOptions,
+    onSent?: (n: number) => void,
+  ): Promise<T> {
+    const body = await prepareBody(data, onSent);
+    try {
+      const params = { path: utf8Path(p), max: body.size, ...o.params };
+      return await this.json("PUT", route, SMALL, schema, message, { ...o, params, body });
+    } finally {
+      await body.cleanup();
+    }
+  }
+
+  /** Items of an NDJSON reply given one by one to `each` until the end frame, which is returned; an error frame is thrown, a reply cut short is `<what> interrupted`. */
+  private async frames<D, I>(
+    route: string,
+    options: StreamOptions,
+    reply: { what: string; done: z.ZodType<D>; item: z.ZodType<I>; max: number; line?: number },
+    each: (item: I) => void,
+  ): Promise<D> {
+    const stream = await this.open("POST", route, options);
+    const refusal = `invalid ${reply.what} line`;
+    try {
+      for await (const obj of ndjsonLines(stream.body(), reply.max, reply.line)) {
+        if (Object.hasOwn(obj, "error")) {
+          const { error, message } = parseFrame(errorFrameSchema, obj, refusal);
+          throw new AgentError(error, message);
+        }
+        if (Object.hasOwn(obj, "done")) return parseFrame(reply.done, obj, refusal);
+        each(parseFrame(reply.item, obj, refusal));
+      }
+    } finally {
+      await stream.close();
+    }
+    throw new AgentError("bad_response", `${reply.what} interrupted`);
   }
 
   /** `_flux`: reply (≥ 400: `AgentError`) of an agent started if needed and of the right version; a CONNECTION failure is retried after a startup, nothing else. */

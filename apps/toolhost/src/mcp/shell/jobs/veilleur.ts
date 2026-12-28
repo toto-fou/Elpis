@@ -6,14 +6,12 @@ import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 
 import type { SignedAccount } from "../../../callback";
+import type { AgentClient } from "../../../files";
 import { estErreurAnnulation } from "@elpis/common";
 
 /** Appels de l'agent du bac dont se sert la veille (`AgentClient`). */
 interface AgentVeille {
-  jobsWatch(
-    sinceSeq: number,
-    o?: { waitS?: number; stop?: AbortSignal },
-  ): Promise<{ events: Dict[]; done: Dict }>;
+  jobsWatch(...o: Parameters<AgentClient["jobsWatch"]>): Promise<{ events: Dict[]; done: Dict }>;
 }
 
 /** Relay to the core (`CallbackClient`): acknowledgement, or `null` when the batch is not acknowledged (`statut`: HTTP code received, 0 without a reply). */

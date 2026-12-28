@@ -41,7 +41,7 @@ try {
     await api.req('POST', '/api/login-lite', core.comptes.admin);
     await api.req('PUT', '/api/settings', { chat_workflow: 'timeline' });
     const { id } = await api.req('POST', '/api/saved/chats/new', {});
-    await api.req('PUT', `/api/saved/chats/${id}/save-messages`, { title: 'Fil', messages: messagesFixture(1, 'Fil') });
+    api.storeMessages(id, { title: 'Fil', messages: messagesFixture(1, 'Fil') });
     await api.req('PUT', `/api/saved/chats/${id}/tools`, { tools: [] });
     const ctx = await contexteConnecte(nav, core.urlMain, core.comptes.admin);
     const page = await ctx.newPage();

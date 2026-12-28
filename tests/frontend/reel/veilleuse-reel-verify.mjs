@@ -90,7 +90,7 @@ try {
     await api.req('POST', '/api/login-lite', core.comptes.user);
     await api.req('PUT', '/api/settings', { skin: 'veilleuse', dark_mode: false, dark_mode_auto: false });
     const { id } = await api.req('POST', '/api/saved/chats/new', {});
-    await api.req('PUT', `/api/saved/chats/${id}/save-messages`, {
+    api.storeMessages(id, {
         title: 'Rotation des clés',
         messages: [{ role: 'user', content: 'Comment faire tourner la clé de session ?' }, { role: 'assistant', content: REPONSE }],
     });

@@ -198,7 +198,7 @@ describe("cache des graphiques lu sans suivre les liens", () => {
   it("incrustation dans la conversation : même règle", async () => {
     symlinkSync(join(ailleurs, "a.json"), join(cache, "bob", "eeeeeeeeeeee.json"));
     const messages = [{ role: "assistant", content: "!aaaaaaaaaaaa et !eeeeeeeeeeee" }];
-    await embedChartConfigs(t.base, 1, "c1", messages, null);
+    await embedChartConfigs(t.base, 1, "c1", messages);
     expect(messages[0]).toEqual({
       role: "assistant",
       content: "!aaaaaaaaaaaa et !eeeeeeeeeeee",

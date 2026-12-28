@@ -240,7 +240,7 @@ try {
 
   // ── Carte d'un run persisté avec le bloc du harnais ──
   const { id } = await api.req("POST", "/api/saved/chats/new", {});
-  await api.req("PUT", `/api/saved/chats/${id}/save-messages`, {
+  api.storeMessages(id, {
     title: "Bilan sous-agent",
     messages: [
       { role: "user", content: "Branche la route." },

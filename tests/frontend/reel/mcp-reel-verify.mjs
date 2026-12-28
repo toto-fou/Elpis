@@ -24,7 +24,7 @@ try {
     const chats = [];
     for (const title of ['Documented project', 'Project without tool']) {
         const { id } = await admin.req('POST', '/api/saved/chats/new', {});
-        await admin.req('PUT', `/api/saved/chats/${id}/save-messages`, { title, messages: messagesFixture(1, title) });
+        admin.storeMessages(id, { title, messages: messagesFixture(1, title) });
         chats.push({ id, title });
     }
     const ctx = await contexteConnecte(browser, core.urlMain, core.comptes.admin);

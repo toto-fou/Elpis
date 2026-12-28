@@ -59,7 +59,7 @@ export async function storeChat(api, title, exchanges = []) {
       : [e],
   );
   const { id } = await api.req("POST", "/api/saved/chats/new", {});
-  await api.req("PUT", `/api/saved/chats/${id}/save-messages`, { title, messages });
+  api.storeMessages(id, { title, messages });
   return id;
 }
 

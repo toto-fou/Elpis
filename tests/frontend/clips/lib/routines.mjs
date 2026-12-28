@@ -3,8 +3,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import { DEPOT } from "../../lib/core-reel.mjs";
+import { DEPOT, withDatabase } from "../../lib/core-reel.mjs";
 import { demarrerFauxMcp } from "../../lib/faux-mcp.mjs";
 import { chatPage, storeChat } from "./chat.mjs";
 import { backToStart } from "./recording.mjs";
@@ -13,16 +12,6 @@ const HOST_FAMILIES = ["fs", "shell", "git", "browser", "office"];
 const CORE_FAMILIES = ["chart", "memory", "skill", "todo"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Database of the throwaway instance, for the rows no route writes. */
-export function withDatabase(core, use) {
-  const db = new DatabaseSync(path.join(core.dossier, "racine/user_db/app.db"));
-  try {
-    db.exec("PRAGMA busy_timeout = 5000");
-    return use(db);
-  } finally {
-    db.close();
-  }
-}
 export const ownerOf = (db, routineId) =>
   db.prepare("SELECT owner_user_id FROM editor_routines WHERE id=?").get(routineId).owner_user_id;
 

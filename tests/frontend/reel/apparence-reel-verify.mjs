@@ -46,7 +46,7 @@ try {
     const api = new Client(core.urlMain);
     await api.req('POST', '/api/login-lite', core.comptes.user);
     const { id: riche } = await api.req('POST', '/api/saved/chats/new', {});
-    await api.req('PUT', `/api/saved/chats/${riche}/save-messages`, { title: 'Conversation témoin', messages: [{ role: 'user', content: 'Montre-moi un peu de tout.' }, { role: 'assistant', content: RICHE }] });
+    api.storeMessages(riche, { title: 'Conversation témoin', messages: [{ role: 'user', content: 'Montre-moi un peu de tout.' }, { role: 'assistant', content: RICHE }] });
     const ctx = await contexteConnecte(nav, core.urlMain, core.comptes.user);
     const page = await ctx.newPage();
     const erreurs = [];

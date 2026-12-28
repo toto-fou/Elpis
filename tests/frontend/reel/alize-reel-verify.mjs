@@ -59,7 +59,7 @@ try {
     await api.req('POST', '/api/login-lite', core.comptes.user);
     await api.req('PUT', '/api/settings', { skin: 'alize', dark_mode: false, dark_mode_auto: false });
     const { id } = await api.req('POST', '/api/saved/chats/new', {});
-    await api.req('PUT', `/api/saved/chats/${id}/save-messages`, {
+    api.storeMessages(id, {
         title: 'Rotation des clés',
         messages: [{ role: 'user', content: 'Question ?' }, { role: 'assistant', content: REPONSE }],
     });

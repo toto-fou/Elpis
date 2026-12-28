@@ -154,6 +154,7 @@ const UNUSED_ROUTES: readonly string[] = [
   "GET /api/memory/audit",
   "GET /api/admin/observability/audit-recent",
   "POST /api/tools/extract-text",
+  "PUT /api/saved/chats/{chat_id}/save-messages",
 ];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...SERVER_PREVIEW_ROUTES,

@@ -6,6 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
 import { demarrerFauxLlm } from './faux-llm.mjs';
 import { brancherReleveCsp } from './releve-csp.mjs';
 
@@ -60,6 +61,20 @@ function racineJetable(dossier) {
     return racine;
 }
 
+/** Folder of each running instance, by the URL of its chat. */
+const instanceFolders = new Map();
+
+/** Database of the throwaway instance, for the rows no route writes. */
+export function withDatabase({ dossier }, use) {
+    const db = new DatabaseSync(path.join(dossier, 'racine/user_db/app.db'));
+    try {
+        db.exec('PRAGMA busy_timeout = 5000');
+        return use(db);
+    } finally {
+        db.close();
+    }
+}
+
 // Client HTTP minimal à cookie de session, pour poser les fixtures par l'API publique.
 export class Client {
     constructor(base) { this.base = base; this.cookies = new Map(); }
@@ -78,6 +93,11 @@ export class Client {
         try { json = JSON.parse(texte); } catch { json = null; }
         if (!r.ok) throw new Error(`${methode} ${chemin} → ${r.status} ${texte.slice(0, 200)}`);
         return json;
+    }
+    /** Title and messages of a fixture conversation, as a finished turn leaves them. */
+    storeMessages(id, { title, messages }) {
+        withDatabase({ dossier: instanceFolders.get(this.base) }, (db) =>
+            db.prepare('UPDATE chats SET title=?, messages_json=?, updated_at=? WHERE id=?').run(title, JSON.stringify(messages), Date.now() / 1000, id));
     }
 }
 
@@ -114,7 +134,7 @@ async function poserFixtures(urlMain, urlAdmin) {
     const chats = [];
     for (const [titre, n] of [['Recettes de cuisine', 3], ['Voyage en Italie', 5], ['Notes de lecture', 2]]) {
         const { id } = await alice.req('POST', '/api/saved/chats/new', {});
-        await alice.req('PUT', `/api/saved/chats/${id}/save-messages`, { title: titre, messages: messagesFixture(n, titre) });
+        alice.storeMessages(id, { title: titre, messages: messagesFixture(n, titre) });
         chats.push({ id, titre, echanges: n });
     }
     return { chats };
@@ -190,6 +210,7 @@ export async function demarrerCoreReel({ tokParS = 120, avecAdmin = true, fixtur
             procs.push(admin);
             await attendrePret(urlAdmin, admin, journaux.admin);
         }
+        instanceFolders.set(urlMain, dossier);
         const fx = fixtures && avecAdmin ? await poserFixtures(urlMain, urlAdmin) : { chats: [] };
         if (process.env.ELPIS_CORE_LOG === '1') {
             for (const [m, j] of Object.entries(journaux)) process.stderr.write(j.map((l) => `[${m}] ${l}`).join(''));

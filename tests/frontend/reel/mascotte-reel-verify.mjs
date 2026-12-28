@@ -86,7 +86,7 @@ try {
     const chats = {};
     for (const [titre, n] of [['Mascotte', 1], ['Positions', 6]]) {
         const { id } = await api.req('POST', '/api/saved/chats/new', {});
-        await api.req('PUT', `/api/saved/chats/${id}/save-messages`, { title: titre, messages: messagesFixture(n, titre) });
+        api.storeMessages(id, { title: titre, messages: messagesFixture(n, titre) });
         await api.req('PUT', `/api/saved/chats/${id}/tools`, { tools: titre === 'Mascotte' ? ['ext:server_lent'] : [] });
         chats[titre] = id;
     }

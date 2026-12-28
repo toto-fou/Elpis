@@ -97,7 +97,7 @@ export async function pendantUnTour(core, api, chat, fn, { reponse = 'Tâche de 
 // Nouvelle conversation d'alice, nommée, avec un échange enregistré.
 export async function nouveauChat(api, titre) {
     const { id } = await api.req('POST', '/api/saved/chats/new', {});
-    await api.req('PUT', `/api/saved/chats/${id}/save-messages`, { title: titre, messages: [{ role: 'user', content: `${titre} : question 1` }, { role: 'assistant', content: `Réponse sur ${titre}.` }] });
+    api.storeMessages(id, { title: titre, messages: [{ role: 'user', content: `${titre} : question 1` }, { role: 'assistant', content: `Réponse sur ${titre}.` }] });
     return { id, titre };
 }
 

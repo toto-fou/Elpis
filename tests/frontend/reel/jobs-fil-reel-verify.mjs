@@ -30,7 +30,7 @@ try {
                 { role: 'tool', tool_call_id: appel, content: JSON.stringify({ success: true, job_id: id, pid: 4242, state: 'running', log: `.bg/job-${id}.log`, wake_on: o.wake_on, active_jobs: 1, max_jobs: 3, hint: 'End your turn.' }) },
             ],
         };
-        await api.req('PUT', `/api/saved/chats/${chat.id}/save-messages`, { title, messages });
+        api.storeMessages(chat.id, { title, messages });
         return { id, appel };
     };
     const K = await nouveauChat(api, 'Serveur de développement');

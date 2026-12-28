@@ -43,7 +43,7 @@ try {
     const chats = [];
     for (const titre of ['Configuration', 'Arrêt en route', 'Outil lent']) {
         const { id } = await api.req('POST', '/api/saved/chats/new', {});
-        await api.req('PUT', `/api/saved/chats/${id}/save-messages`, { title: titre, messages: messagesFixture(1, titre) });
+        api.storeMessages(id, { title: titre, messages: messagesFixture(1, titre) });
         await api.req('PUT', `/api/saved/chats/${id}/tools`, { tools: titre === 'Outil lent' ? ['ext:server_lent'] : [] });
         chats.push({ id, titre });
     }

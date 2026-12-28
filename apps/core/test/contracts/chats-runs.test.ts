@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CONTRATS_REST, schemaExportExecution, schemaReponseNouveauChat } from "@elpis/contracts";
+import { upsertChat } from "../../src/chat/stockage";
 import { cle, creerCompte, demarrerCore, verifierReponse } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -35,7 +36,7 @@ async function insererExecution(id: string, parent = ""): Promise<void> {
 }
 
 describe("contrats REST : conversations (core réel)", () => {
-  it("création, lecture, renommage, outils, mode plan, sauvegarde, recherche, archivage, suppression", async () => {
+  it("création, lecture, renommage, outils, mode plan, recherche, archivage, suppression", async () => {
     const a = await nouveauChat();
     const b = await nouveauChat({ plan_mode: true });
     await core.appeler("POST", "/api/saved/chats/new", { cookie, corps: { plan_mode: "oui" } });
@@ -53,18 +54,7 @@ describe("contrats REST : conversations (core réel)", () => {
       { role: "user", content: "Bonjour é" },
       { role: "assistant", content: "Salut", metrics: { tokens: 3 }, run_ids: ["chat-a1"] },
     ];
-    expect(
-      await core.appeler("PUT", `/api/saved/chats/${a}/save-messages`, { cookie, corps: { messages } }),
-    ).toEqual({ ok: true });
-    expect(
-      await core.appeler("PUT", `/api/saved/chats/${a}/save-messages`, {
-        cookie,
-        corps: { messages: [{ role: "user", content: "B" }] },
-      }),
-    ).toEqual({ ok: true, skipped: "stale" });
-    expect(
-      await core.appeler("PUT", `/api/saved/chats/inconnu/save-messages`, { cookie, corps: { messages } }),
-    ).toEqual({ ok: true, skipped: "absent" });
+    await upsertChat(core.base, uid, a, "Plan de test", messages, Date.now() / 1000);
     expect(await core.appeler("GET", `/api/saved/chats/${a}`, { cookie })).toMatchObject({
       title: "Plan de test",
       tools: ["fs", "shell"],

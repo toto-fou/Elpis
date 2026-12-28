@@ -66,7 +66,7 @@ try {
     await api.req('POST', '/api/login-lite', core.comptes.user);
     const { id } = await api.req('POST', '/api/saved/chats/new', {});
     const messages = Array.from({ length: 12 }, (_, i) => [{ role: 'user', content: `Question ${i + 1} sur la rotation des clés ?` }, { role: 'assistant', content: REPONSE }]).flat();
-    await api.req('PUT', `/api/saved/chats/${id}/save-messages`, { title: 'Longue conversation', messages });
+    api.storeMessages(id, { title: 'Longue conversation', messages });
 
     let reference = null;
     for (const [skin, nom] of SKINS) {

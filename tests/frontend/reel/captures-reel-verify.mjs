@@ -17,7 +17,7 @@ try {
     await api.req('POST', '/api/login-lite', core.comptes.user);
     await api.req('PUT', '/api/settings', { chat_workflow: 'timeline' });
     const { id } = await api.req('POST', '/api/saved/chats/new', {});
-    await api.req('PUT', `/api/saved/chats/${id}/save-messages`, {
+    api.storeMessages(id, {
         title: 'Captures',
         messages: [
             { role: 'user', content: 'Captures : vérifie le bandeau de maintenance.' },

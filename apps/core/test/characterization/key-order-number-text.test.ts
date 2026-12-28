@@ -10,7 +10,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { embedChartConfigs } from "../../src/charts/incrustation";
-import { finalizeTurnMeta } from "../../src/chat/stockage";
+import { finalizeTurnMeta, upsertChat } from "../../src/chat/stockage";
 import { logLine } from "../../src/events/shared-log";
 import { restartPaths } from "../../src/events/redemarrage";
 import { callArgumentsText, extractToolCalls, parseGlmToolBlock } from "../../src/loop/analyse-appels";
@@ -172,8 +172,9 @@ describe("stores the core writes", () => {
       },
       { role: "assistant", content: "```chart-ref\n654321\n```" },
     ];
-    const previous = { messages: [{ charts: { abcdef: { a: 1 }, "123456": { b: 2 }, "654321": { c: 3 } } }] };
-    await embedChartConfigs(t.base, 1, "c", messages, previous);
+    const charts = { abcdef: { a: 1 }, "123456": { b: 2 }, "654321": { c: 3 } };
+    await upsertChat(t.base, 1, "c", "T", [{ charts }], 1_700_000_000);
+    await embedChartConfigs(t.base, 1, "c", messages);
     expect(messages.map((m) => shape(m["charts"]))).toEqual([
       {
         keys: ["123456", "fedcba", "abcdef"],

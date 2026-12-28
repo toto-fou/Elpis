@@ -85,7 +85,7 @@ try {
 
     // ── Chat supprimé ailleurs : message clair, liste relue ──
     const { id: fantome } = await api.req('POST', '/api/saved/chats/new', {});
-    await api.req('PUT', `/api/saved/chats/${fantome}/save-messages`, { title: 'Chat fantôme', messages: [{ role: 'user', content: 'x' }, { role: 'assistant', content: 'y' }] });
+    api.storeMessages(fantome, { title: 'Chat fantôme', messages: [{ role: 'user', content: 'x' }, { role: 'assistant', content: 'y' }] });
     await page.reload();
     await attendreMontage(page);
     await ligne('Chat fantôme').waitFor({ timeout: 10000 });

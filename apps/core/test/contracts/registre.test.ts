@@ -56,11 +56,16 @@ describe("registre des contrats REST", () => {
 
 describe("réponses enregistrées (vecteurs du core, rejoués à l'identique par ses tests)", () => {
   it("conversations : chaque réponse d'une route sous contrat respecte le contrat", () => {
-    const v = vecteurs<{ etapes: [string, string, string, unknown][]; reponses: Reponse[] }>("chats");
+    const v = vecteurs<{
+      etapes: ([string, string, string, unknown] | null)[];
+      reponses: (Reponse | null)[];
+    }>("chats");
     let n = 0;
-    v.etapes.forEach(([, methode, chemin], i) => {
+    v.etapes.forEach((etape, i) => {
       const r = v.reponses[i];
-      if (r === undefined || contratDe(methode, chemin) === undefined) return;
+      if (etape === null || !r) return;
+      const [, methode, chemin] = etape;
+      if (contratDe(methode, chemin) === undefined) return;
       verifierReponse(methode, chemin, r.statut, r.corps);
       n++;
     });

@@ -33,12 +33,12 @@ import {
 import { creerFamilleChats } from "../src/chat/routes-chats";
 import { readStoredTodos } from "../src/chat/rows-schema";
 import { creerFamillePrompts } from "../src/prompts/routes";
-import { idGraphiqueSur, nomSur, refsGraphiques } from "../src/charts/incrustation";
+import { embedChartConfigs, idGraphiqueSur, nomSur, refsGraphiques } from "../src/charts/incrustation";
 import { deleteForChats, root as racineImages } from "../src/images/magasin";
 import { appTest } from "./aides";
 
-/** [compte, méthode, chemin, corps, statut sous PostgreSQL si l'étape est propre à SQLite]. */
-type Etape = [string, string, string, unknown, number?];
+/** [account, method, path, body, status on PostgreSQL when the step is SQLite's own]; `STORE`: messages a turn leaves in the conversation; `null`: a step of a route removed since, its turn in the clock kept. */
+type Etape = [string, string, string, unknown, number?] | null;
 
 const V = JSON.parse(readFileSync(new URL("./vecteurs/chats.json", import.meta.url), "utf-8")) as {
   comptes: [string, number][];
@@ -47,7 +47,7 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/chats.json", import.meta.u
   etapes: Etape[];
   ids: Record<string, number>;
   crees: string[];
-  reponses: { statut: number; corps: string; entetes: Record<string, string> }[];
+  reponses: ({ statut: number; corps: string; entetes: Record<string, string> } | null)[];
   refus: Record<string, { statut: number; corps: string; suite: unknown }>;
   prealables: [number, string][];
   operations: [string, unknown[], Record<string, unknown>, string | null][];
@@ -168,8 +168,21 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
         ...(payload ? { payload } : {}),
       });
     };
-    for (const [i, [nom, methode, chemin, corps, statutPg]] of V.etapes.entries()) {
+    // Messages stored as the end of a turn does it; the title stays when the step gives none.
+    const store = async (uid: number, id: string, corps: unknown, updatedAt: number) => {
+      const raw = typeof corps === "string" ? JSON.parse(corps.slice(2, -2)) : corps;
+      const { title, messages } = raw as { title?: string; messages: unknown[] };
+      const kept = title || (await getChat(t.base, uid, id))?.title || "";
+      await upsertChat(t.base, uid, id, kept, await embedChartConfigs(t.base, uid, id, messages), updatedAt);
+    };
+    for (const [i, etape] of V.etapes.entries()) {
+      if (etape === null) continue;
+      const [nom, methode, chemin, corps, statutPg] = etape;
       vi.setSystemTime((T0 + 10 * i) * 1000);
+      if (methode === "STORE") {
+        await store(V.ids[nom] ?? 0, versTs(chemin), corps, T0 + 10 * i);
+        continue;
+      }
       let r = await send(nom, methode, chemin, corps);
       const refus = V.refus[String(i)];
       if (refus !== undefined) {

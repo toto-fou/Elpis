@@ -116,7 +116,7 @@ async function translateFixtures(api, chats, l) {
     const [title, question, answer] = l(FIXTURE_CHATS[i]);
     await api.req("DELETE", `/api/saved/chats/${chat.id}`);
     ({ id: chat.id } = await api.req("POST", "/api/saved/chats/new", {}));
-    await api.req("PUT", `/api/saved/chats/${chat.id}/save-messages`, {
+    api.storeMessages(chat.id, {
       title,
       messages: [
         { role: "user", content: question },

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/clips/scenes/48-notifications.mjs — clip of the "Notifications" section: a routine ends, the bell and its panel, the routine opened from its notification */
 import { parkPointer, quoted } from "../lib/recording.mjs";
-import { ownerOf, routineStage, withDatabase } from "../lib/routines.mjs";
+import { withDatabase } from "../../lib/core-reel.mjs";
+import { ownerOf, routineStage } from "../lib/routines.mjs";
 
 export default (tools) => {
   const { t, l } = tools;

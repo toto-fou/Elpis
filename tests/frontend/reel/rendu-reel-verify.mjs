@@ -24,7 +24,7 @@ try {
     await api.req('POST', '/api/login-lite', core.comptes.user);
     for (const [titre, reponse] of FIXTURES) {
         const { id } = await api.req('POST', '/api/saved/chats/new', {});
-        await api.req('PUT', `/api/saved/chats/${id}/save-messages`, { title: titre, messages: [{ role: 'user', content: `Question de ${titre}` }, { role: 'assistant', content: reponse }] });
+        api.storeMessages(id, { title: titre, messages: [{ role: 'user', content: `Question de ${titre}` }, { role: 'assistant', content: reponse }] });
     }
     const ctx = await contexteConnecte(nav, core.urlMain, core.comptes.user);
     const page = await ctx.newPage();

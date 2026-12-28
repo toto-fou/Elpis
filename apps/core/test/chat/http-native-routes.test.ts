@@ -13,7 +13,6 @@ import {
   schemaCorpsNouveauChat,
   schemaCorpsOutilsChat,
   schemaCorpsRenommage,
-  schemaCorpsSauvegardeMessages,
   schemaErreur422,
 } from "@elpis/contracts";
 import { initDb } from "@elpis/db";
@@ -23,7 +22,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { z } from "zod";
 
-import { getChat, upsertChat } from "../../src/chat/stockage";
+import { upsertChat } from "../../src/chat/stockage";
 import { creerFamilleChats } from "../../src/chat/routes-chats";
 import { creerFamilleChatCompression } from "../../src/chat/routes-compression";
 import { creerFamilleChatControle } from "../../src/chat/routes-controle";
@@ -106,13 +105,6 @@ const ROUTES: Readonly<Record<string, WriteRoute>> = {
     schema: schemaCorpsModePlan,
     keysRead: ["plan_mode"],
     wrong: ['{"plan_mode":1}', "plan_mode", "invalid type (boolean expected)"],
-  },
-  save: {
-    method: "PUT",
-    url: "/api/saved/chats/c/save-messages",
-    schema: schemaCorpsSauvegardeMessages,
-    keysRead: ["messages", "title"],
-    wrong: ['{"messages":[],"title":5}', "title", "invalid type (text expected)"],
   },
   deleteBatch: {
     method: "POST",
@@ -198,7 +190,6 @@ describe("chat write routes on the native HTTP layer", () => {
       rename: 422,
       tools: 422,
       planMode: 422,
-      save: 422,
       deleteBatch: 422,
       archiveBatch: 422,
       cancel: 200,
@@ -206,49 +197,6 @@ describe("chat write routes on the native HTTP layer", () => {
       reasoningEnd: 200,
       compress: 200,
     });
-  });
-
-  it("save-messages stores each message as sent: key order and values untouched, unknown body keys dropped", async () => {
-    await upsertChat(t.base, 1, "c", "Titre", [], 1_700_000_000);
-    const sent = '[{"content":"un long message","role":"user","x":{"b":1,"a":[1.5,null]}},"texte",3]';
-    const r = await send(
-      "PUT",
-      "/api/saved/chats/c/save-messages",
-      `{"messages":${sent},"title":"T","extra":1}`,
-    );
-    expect(r).toEqual({ status: 200, json: { ok: true } });
-    const row = await t.base.get<{ messages_json: string; title: string }>(
-      "SELECT messages_json, title FROM chats WHERE id='c'",
-    );
-    expect(row).toEqual({ messages_json: sent, title: "T" });
-    expect((await getChat(t.base, 1, "c"))?.messages).toEqual(JSON.parse(sent));
-  });
-
-  it("save-messages: a message nested more than 128 levels is out of bounds (422), never a 500", async () => {
-    const nested = (levels: number): string => "[".repeat(levels) + "]".repeat(levels);
-    const save = async (levels: number) => {
-      await upsertChat(t.base, 1, "c", "Titre", [], 1_700_000_000);
-      const message = `{"role":"user","content":"${"x".repeat(80)}","extra":${nested(levels)}}`;
-      return send(
-        "PUT",
-        "/api/saved/chats/c/save-messages",
-        `{"messages":[{"role":"user","content":"a"},${message}]}`,
-      );
-    };
-    const outOfBounds = {
-      status: 422,
-      json: {
-        detail: [{ type: "too_big", loc: ["body", "messages", 1], msg: "out of bounds", input: null }],
-      },
-    };
-    expect(await save(127)).toEqual({ status: 200, json: { ok: true } });
-    expect(await save(128)).toEqual(outOfBounds);
-    // Past 1,000 levels the shared body reader refuses the whole body before the schema reads a field.
-    expect(await save(5_000)).toEqual({
-      status: 422,
-      json: { detail: [{ type: "too_big", loc: ["body"], msg: "out of bounds", input: null }] },
-    });
-    expect((await getChat(t.base, 1, "c"))?.messages).toEqual([]);
   });
 
   it("path and query forms: ASCII digits only, an unsafe integer is out of bounds", async () => {

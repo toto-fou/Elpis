@@ -141,7 +141,7 @@ try {
 
     // ── /compact : résumé produit par le moteur, notice dans le fil (le core refuse les chats de 8 tours ou moins) ──
     const { id: longId } = await api.req('POST', '/api/saved/chats/new', {});
-    await api.req('PUT', `/api/saved/chats/${longId}/save-messages`, { title: 'Long voyage', messages: messagesFixture(14, 'Long voyage') });
+    api.storeMessages(longId, { title: 'Long voyage', messages: messagesFixture(14, 'Long voyage') });
     await page.reload();
     await attendreMontage(page);
     await ouvrir({ titre: 'Long voyage' });

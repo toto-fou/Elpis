@@ -227,7 +227,7 @@ export async function poserDonnees(core, Client) {
   await alice.req("POST", "/api/login-lite", core.comptes.user);
   const nouveau = async (titre, messages) => {
     const { id } = await alice.req("POST", "/api/saved/chats/new", {});
-    await alice.req("PUT", `/api/saved/chats/${id}/save-messages`, { title: titre, messages });
+    alice.storeMessages(id, { title: titre, messages });
     return id;
   };
   const ids = { courtes: [] };

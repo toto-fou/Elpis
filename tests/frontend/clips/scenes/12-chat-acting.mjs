@@ -554,7 +554,7 @@ export default ({ t, l, openStage }) => {
               },
             ],
           };
-          await api.req("PUT", `/api/saved/chats/${id}/save-messages`, { title, messages });
+          api.storeMessages(id, { title, messages });
           await chat.open(stage, id);
           await page.locator("[data-dock-onglet]").waitFor();
         },

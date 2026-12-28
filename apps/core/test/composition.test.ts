@@ -21,8 +21,6 @@ import type { FastifyInstance } from "fastify";
 import { composeCore, configureCoreAudit, processService } from "../src/composition";
 import { brancherNettoyageNavigateursEnfants } from "../src/tools/routes";
 import { remplacerBase } from "../src/base";
-import { getChat, upsertChat } from "../src/chat/stockage";
-import { registerChatTask, unregisterChatTask, viderEtatPourTests } from "../src/turn/etat";
 import { CycleDeVie } from "../src/cycle";
 import { urlMainInterne } from "../src/events";
 import { sharedLogPath } from "../src/events/shared-log";
@@ -201,30 +199,6 @@ describe("composition du core", () => {
     expect([csrf.statusCode, csrf.json()]).toEqual([403, { detail: "Cross-site request refused." }]);
     expect(app.elpis.routes.some((m) => m.chemin === "/api/test/moi" && m.acces === "session")).toBe(true);
     await app.close();
-  });
-
-  it("save-messages : la garde « run en cours » est branchée, la sauvegarde du front n'écrase pas le tour", async () => {
-    const c = await composeCore("main", t.base, journalMuet, dep);
-    const app = await appTest({ ...c, mode: "main" });
-    const cookie = `mcpwebui_session=${signerSession({ user_id: 1, _login_ts: T - 10 }, "secret-de-test", T)}`;
-    await upsertChat(t.base, 1, "c1", "T", [{ role: "user", content: "q" }], 100);
-    const sauver = () =>
-      app.inject({
-        method: "PUT",
-        url: "/api/saved/chats/c1/save-messages",
-        headers: { cookie },
-        payload: { messages: [{ role: "user", content: "question plus longue" }] },
-      });
-    try {
-      registerChatTask(1, new AbortController(), "c1");
-      expect((await sauver()).json()).toEqual({ ok: true, skipped: "generation_running" });
-      expect((await getChat(t.base, 1, "c1"))?.["messages"]).toEqual([{ role: "user", content: "q" }]);
-      unregisterChatTask(1, "c1");
-      expect((await sauver()).json()).toEqual({ ok: true });
-    } finally {
-      viderEtatPourTests();
-      await app.close();
-    }
   });
 
   it("routes de B1-25 montées dans les process de l'inventaire, sous la garde de session", async () => {

@@ -16,7 +16,7 @@ import { decouperCible, desechapper, erreursInattendues } from "@elpis/http";
 
 /** Paths never logged (very chatty, of no value). */
 const HTTP_SKIP_EXACT: ReadonlySet<string> = new Set(["/api/health", "/api/system-events", "/favicon.ico"]);
-const HTTP_SKIP_PREFIXES: readonly string[] = ["/static/", "/avatars/", "/api/webhooks/"];
+const HTTP_SKIP_PREFIXES: readonly string[] = ["/static/", "/avatars/", "/api/webhooks/", "/webview/"];
 
 /** 404s expected on a process that does not serve these prefixes: downgraded to DEBUG, never streamed live. */
 const EXPECTED_404_BY_MODE: readonly (readonly [string, string])[] = [

@@ -938,11 +938,8 @@
     "restored_unsaved": "Vos modifications sont restaurées (non enregistrées)"
   },
   "web_preview": {
-    "restricted": "Réseau isolé",
-    "restricted_title": "La page ne charge rien hors de votre sandbox, comme le demande son profil réseau.",
-    "unreachable": "Votre navigateur n'atteint pas l'adresse de l'aperçu. Ouvrez-la dans un onglet pour accepter son certificat, puis réessayez. Si l'onglet ne s'ouvre pas non plus, demandez à votre administrateur.",
-    "unreachable_http": "Votre navigateur n'atteint pas l'adresse de l'aperçu. Son port est sans doute fermé sur le trajet : demandez à votre administrateur.",
-    "failed": "L'aperçu n'a pas pu s'ouvrir. Réessayez, ou demandez à votre administrateur.",
+    "restricted": "Réseau restreint",
+    "restricted_title": "La page ne charge que ce que votre sandbox peut atteindre, comme le demande son profil réseau.",
     "servers": "Serveurs lancés",
     "width_full": "Largeur : entière",
     "width_tablet": "Largeur : tablette",

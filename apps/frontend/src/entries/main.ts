@@ -16,10 +16,12 @@ import { installChatPage } from "../app/page";
 import App from "../components/root/App.vue";
 import { setWorkletUrl } from "../features/voice/mic";
 import urlWorklet from "../features/voice/worklet?worker&url";
+import { keepKeyboard } from "../platform/framed-keyboard";
 import { installI18n, startI18n } from "../platform/i18n";
 import { setVendorMap } from "../platform/vendor";
 
 installChatPage();
+keepKeyboard();
 setVendorMap(vendorMap);
 setWorkletUrl(urlWorklet);
 await startI18n({ namespaces: APP_NAMESPACES });

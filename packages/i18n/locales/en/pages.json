@@ -39,9 +39,16 @@
     "no_family": "No tool family is allowed."
   },
   "preview": {
-    "reached": {
-      "title": "Address reached",
-      "text": "Close this tab, then press Retry in the editor."
+    "title": "Web preview",
+    "safari": "In Safari, an application that chooses its page from the address may stay empty. Chrome, Edge and Firefox show it.",
+    "outside": {
+      "title": "External page",
+      "text": "The application leads to another site, which the preview does not show.",
+      "back": "Back to the application"
+    },
+    "missing": {
+      "title": "Page not shown",
+      "text": "It is a downloaded file, or the server is slow to answer."
     },
     "expired": {
       "title": "Preview expired",

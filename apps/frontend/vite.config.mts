@@ -59,6 +59,9 @@ export default defineConfig({
         diagnostic: fileURLToPath(new URL("src/entries/diagnostic.ts", import.meta.url)),
         main: fileURLToPath(new URL("src/entries/main.ts", import.meta.url)),
         admin: fileURLToPath(new URL("src/entries/admin.ts", import.meta.url)),
+        webview: fileURLToPath(new URL("src/entries/webview.ts", import.meta.url)),
+        // Written by the core inside the pages of the web preview: alone in its file, without any import.
+        "webview-page": fileURLToPath(new URL("src/entries/webview-page.ts", import.meta.url)),
         // Each page's code apart from its entry: the page announces it with the other files instead of asking for it last.
         chat: fileURLToPath(new URL("src/components/root/App.vue", import.meta.url)),
         console: fileURLToPath(new URL("src/components/root/AppConsole.vue", import.meta.url)),

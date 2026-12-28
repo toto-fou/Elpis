@@ -1063,9 +1063,11 @@ Pour voir une application qui tourne dans votre sandbox, passez la source de **F
 
 - Les serveurs déjà lancés sont listés au-dessus de la page : choisissez-en un pour l'afficher. Si le vôtre n'est pas encore démarré, la page s'affiche dès qu'il répond.
 - Les boutons de droite changent la largeur (entière, tablette, téléphone) et ouvrent la page dans un onglet du navigateur.
-- L'aperçu fonctionne avec tous les profils réseau. Avec un profil restreint, la page ne charge rien hors de votre sandbox et ne s'ouvre pas dans un onglet du navigateur.
-- Un seul serveur s'affiche à la fois par navigateur : une page restée ouverte sur un autre cesse de fonctionner.
-- Vos pages doivent appeler leur serveur par des adresses relatives (`/api/…`) : `http://localhost:8000` écrit dans une page désigne votre ordinateur, pas la sandbox.
+- L'aperçu fonctionne avec tous les profils réseau. Avec un profil restreint, la page ne charge que ce que votre sandbox peut atteindre.
+- La page est à vous seul : son adresse ne montre rien à un autre compte et s'arrête avec votre session.
+- Vos pages atteignent leur serveur telles qu'elles sont écrites (`/api/…` ou `http://localhost:5173/api/…`). Un autre port de la sandbox reste hors de leur portée : faites suivre ces requêtes par votre serveur de développement (son réglage *proxy*).
+- Une page d'un autre site ne s'ouvre pas dans l'aperçu, qui en donne le lien. Les service workers, les shared workers, IndexedDB et les éditeurs de texte qui écrivent dans un cadre vide n'y marchent pas.
+- Dans Safari, une application qui choisit sa page d'après l'adresse (Vue Router, React Router) peut rester sur une page vide : utilisez Chrome, Edge ou Firefox.
 
 [Afficher le rendu d'un fichier Markdown à côté de son texte](../media/help/fr/editor-markdown-preview.webm)
 
@@ -2292,7 +2294,7 @@ Votre sandbox n'a que les accès réseau que son profil autorise. Quand plusieur
 
 #### L'aperçu d'un serveur affiche une erreur de connexion
 
-Le service que vous avez lancé dans la sandbox n'écoute pas sur ce port, ou il répond en HTTPS : l'aperçu attend du HTTP simple. Vérifiez qu'il est bien démarré. Si l'aperçu indique que votre navigateur n'atteint pas son adresse, ouvrez-la dans un onglet pour accepter son certificat, puis cliquez sur **Réessayer**. Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
+Le service que vous avez lancé dans la sandbox n'écoute pas sur ce port, ou il répond en HTTPS : l'aperçu attend du HTTP simple. Vérifiez qu'il est bien démarré. Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
 
 #### L'éditeur reste figé
 

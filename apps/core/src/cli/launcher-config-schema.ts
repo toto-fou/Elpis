@@ -13,9 +13,7 @@ const listenSchema = z.object({
     .object(
       {
         listen: z.unknown().optional(),
-        https: z
-          .object({ enabled: z.unknown().optional(), preview_port: z.unknown().optional() }, object)
-          .nullish(),
+        https: z.object({ enabled: z.unknown().optional() }, object).nullish(),
       },
       object,
     )

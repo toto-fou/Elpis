@@ -109,12 +109,10 @@ export function modeCspConfigure(): ModeCsp {
 }
 
 /** Policy header according to the mode: enforced, report only (Report-Only), or none. */
-export function enteteCsp(mode: ModeCsp, preview = ""): Record<string, string> {
+export function enteteCsp(mode: ModeCsp): Record<string, string> {
   if (mode === "off") return {};
   const nom = mode === "enforce" ? "content-security-policy" : "content-security-policy-report-only";
-  // The editor frames the web preview, whose origin depends on the host name asked for.
-  const framed = preview ? `; frame-src 'self' ${preview}; connect-src 'self' ${preview}` : "";
-  return { [nom]: POLITIQUE_CSP + framed };
+  return { [nom]: POLITIQUE_CSP };
 }
 
 interface PageEnCache {
@@ -219,6 +217,7 @@ function lireTexte(chemin: string): string {
 
 export class Pages {
   private readonly cache = new Map<string, PageEnCache>();
+  private readonly codes = new Map<string, { key: string; text: string }>();
 
   private readonly frontend: string;
   private readonly buildId: string;
@@ -246,6 +245,20 @@ export class Pages {
       process.stderr.write(`[web] no version for ${rel}, using the build id: ${String(e)}\n`);
       return this.buildId;
     }
+  }
+
+  /** Code of a Vite entry that stands alone in one file, read again when the build changes. */
+  code(name: string): string {
+    const manifest = join(this.frontend, MANIFESTE_WEB);
+    const key = cleSources([manifest]);
+    let known = this.codes.get(name);
+    if (known?.key !== key) {
+      const file = lireManifeste(manifest)?.[`src/entries/${name}.ts`]?.file ?? "";
+      if (!FICHIER_CONSTRUIT.test(file)) throw new Error(`[web] entry ${name} missing from the build`);
+      known = { key, text: lireTexte(join(this.frontend, "dist", file)) };
+      this.codes.set(name, known);
+    }
+    return known.text;
   }
 
   /** The page in the language `code`, assembled again when one of its files changes. */

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/agent.ts — client of the agent of ONE sandbox (sandbox/agent_client.py): HTTP over `<P>/.elpis-agent/agent.sock` taken without following a link, started on demand, version checked, replies bounded and untrusted. */
+/** apps/toolhost/src/files/agent.ts — client of the agent of ONE sandbox: HTTP over `<P>/.elpis-agent/agent.sock` taken without following a link, started on demand, version checked, replies bounded and untrusted. */
 import { createHash } from "node:crypto";
 import { closeSync, createReadStream, readFileSync, statSync } from "node:fs";
 import { mkdtemp, open, rm } from "node:fs/promises";
@@ -961,7 +961,7 @@ export class AgentClient implements AgentBac {
   /** Folders of the editor's tree, one level each: `known` ones (path → mtime_ns) only when changed, `paths` ones when not known, then their subfolders breadth first while `budget` entries remain. */
   async tree(
     paths: readonly string[],
-    o: { known?: Readonly<Record<string, string>>; hidden?: boolean; budget?: number; maxDir?: number } = {},
+    o: { known?: Readonly<Record<string, string>>; hidden?: boolean; budget?: number } = {},
   ): Promise<TreeFolder[]> {
     const stream = await this.open("POST", "/v1/tree", {
       json: {
@@ -969,7 +969,7 @@ export class AgentClient implements AgentBac {
         known: o.known ?? {},
         hidden: o.hidden ?? false,
         budget: o.budget ?? 0,
-        max_dir: o.maxDir ?? 20_000,
+        max_dir: 20_000,
         deadline_s: 10,
       },
     });

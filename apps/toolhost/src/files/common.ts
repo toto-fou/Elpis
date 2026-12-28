@@ -75,14 +75,6 @@ export interface FilesCallback extends GitSource {
   ): Promise<boolean>;
 }
 
-/** Without a reachable core: like an empty database (`{}`), nothing saved or imported. */
-export const NO_CALLBACK: FilesCallback = {
-  accountQuota: () => Promise.resolve(null),
-  saveGitCredential: () => Promise.resolve(false),
-  gitCredential: () => Promise.resolve(null),
-  connectorScopes: () => Promise.resolve([]),
-};
-
 export interface FilesContext {
   readonly bac: FilesSandbox;
   readonly rappel: FilesCallback;

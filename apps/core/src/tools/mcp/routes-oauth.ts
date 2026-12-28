@@ -561,7 +561,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
           let meta: unknown;
           try {
             pyJsonLoadsOctets(octets);
-            meta = pyJsonLoads(texteJsonPy(octets), { mode: "valeurs" });
+            meta = pyJsonLoads(texteJsonPy(octets));
           } catch (e) {
             if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
               return json(rep, { error: "invalid_client_metadata", error_description: "Invalid JSON." }, 400);

@@ -25,7 +25,6 @@ export const schemaFichierModifie = z.strictObject({
   removed: entier.optional(),
   from: z.string().optional(),
 });
-export type FichierModifie = z.infer<typeof schemaFichierModifie>;
 
 export const schemaImageRef = z.strictObject({
   id: z.string(),
@@ -36,7 +35,6 @@ export const schemaImageRef = z.strictObject({
   mime: z.string(),
   seed: entier.optional(),
 });
-export type ImageRef = z.infer<typeof schemaImageRef>;
 
 const erreurImage = {
   code: z.enum(["engine", "invalid", "busy", "cancelled", "too_large", "unavailable", "timeout", "refused"]),
@@ -68,7 +66,6 @@ export const schemaFichierTache = z.strictObject({
   added: entier.optional(),
   removed: entier.optional(),
 });
-export type FichierTache = z.infer<typeof schemaFichierTache>;
 
 /** Metadata block of the harness joined to the result of `task` (`<task_meta>`), to the final step and to the stored run. */
 export const schemaBilanTache = z.strictObject({

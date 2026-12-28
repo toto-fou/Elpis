@@ -584,7 +584,7 @@ export function memoryHotSettings(env: Env, file: ConfigFile) {
   };
 }
 
-/** Settings as the config.py import computed them: env, else config.json read by its schema; `lectures` = the config.json paths read (BOOT_READ_PATHS), `file` = the typed view of that file. */
+/** Settings computed at startup: env, else config.json read by its schema; `lectures` = the config.json paths read (BOOT_READ_PATHS), `file` = the typed view of that file. */
 export function computeSettings(env: Env, raw: unknown, root: string, configPath?: string) {
   const parsed = parseConfigFile(raw);
   reportConfigFallbacks(parsed.fallbacks);

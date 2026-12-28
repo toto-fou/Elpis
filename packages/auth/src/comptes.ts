@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/src/comptes.ts — comptes (accounts/users.py, hors suppression complète) et groupes d'un compte (groups.py). */
+/** packages/auth/src/comptes.ts — accounts (all but the complete deletion) and the groups of an account. */
 import { parseStoredJson } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";

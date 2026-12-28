@@ -176,7 +176,7 @@ async function creerSession(
       nom = "Terminal 1";
     }
   }
-  const ligne = await ctx.sessions.inserer(uid, null, nom);
+  const ligne = await ctx.sessions.inserer(uid, nom);
   return jsonReply(reponse, { ok: true, session: ligne, max: MAX_SESSIONS_PER_USER });
 }
 

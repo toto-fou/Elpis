@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp/src/ports.ts — ce que le paquet attend de son hôte : journal, garde SSRF des URL (shared_infra/git/ssrf.py) et marque des configs de confiance. */
+/** packages/mcp/src/ports.ts — what the package expects from its host: log, SSRF guard of the URLs and mark of the trusted configurations. */
 export { brancherJournal, journalDe } from "@elpis/common";
 export type { FabriqueJournal, Journal } from "@elpis/common";
 

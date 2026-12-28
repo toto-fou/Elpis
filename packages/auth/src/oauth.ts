@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/src/oauth.ts — autorisation OAuth 2.1 des clients MCP (mcp/oauth.py) : politique, ressource, clients, codes, jetons, autorisations. */
+/** packages/auth/src/oauth.ts — OAuth 2.1 authorization of the MCP clients: policy, resource, clients, codes, tokens, grants. */
 import { createHash, randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { request } from "node:https";
@@ -382,7 +382,6 @@ export function validerMetadonnees(meta: unknown): MetadonneesClient {
 export async function registerClient(
   dep: DependancesOAuth,
   meta: unknown,
-  kind = "dcr",
   plafond = MAX_CLIENTS,
 ): Promise<Dict> {
   const v = validerMetadonnees(meta);
@@ -392,29 +391,27 @@ export async function registerClient(
   const uri = getOu(meta, "client_uri", null);
   const stocke = { grant_types: v.grant_types, client_uri: prefixePy(strPy(veritePy(uri) ? uri : ""), 300) };
   await dep.base.transaction(async (tx) => {
-    if (kind === "dcr") {
-      await tx.run("DELETE FROM oauth_clients WHERE kind='dcr' AND last_used_at IS NULL AND created_at<?", [
-        t - DCR_PERIME_S,
-      ]);
-      const [[n] = [0]] = await tx.valeurs<[number]>("SELECT COUNT(*) FROM oauth_clients WHERE kind='dcr'");
-      if (Number(n) >= plafond) {
-        const ancien = await tx.get<{ client_id: string }>(
-          "SELECT client_id FROM oauth_clients WHERE kind='dcr' AND last_used_at IS NULL ORDER BY created_at LIMIT 1",
+    await tx.run("DELETE FROM oauth_clients WHERE kind='dcr' AND last_used_at IS NULL AND created_at<?", [
+      t - DCR_PERIME_S,
+    ]);
+    const [[n] = [0]] = await tx.valeurs<[number]>("SELECT COUNT(*) FROM oauth_clients WHERE kind='dcr'");
+    if (Number(n) >= plafond) {
+      const ancien = await tx.get<{ client_id: string }>(
+        "SELECT client_id FROM oauth_clients WHERE kind='dcr' AND last_used_at IS NULL ORDER BY created_at LIMIT 1",
+      );
+      if (!ancien)
+        throw new ErreurOAuth(
+          "invalid_client_metadata",
+          "Too many registered clients; ask the administrator.",
         );
-        if (!ancien)
-          throw new ErreurOAuth(
-            "invalid_client_metadata",
-            "Too many registered clients; ask the administrator.",
-          );
-        await tx.run("DELETE FROM oauth_clients WHERE client_id=?", [ancien.client_id]);
-      }
+      await tx.run("DELETE FROM oauth_clients WHERE client_id=?", [ancien.client_id]);
     }
     await tx.run(
       "INSERT INTO oauth_clients(client_id, kind, name, secret_hash, auth_method, redirect_uris, metadata, created_at) " +
         "VALUES(?,?,?,?,?,?,?,?)",
       [
         clientId,
-        kind,
+        "dcr",
         v.client_name || "Client MCP",
         secret ? empreinte(secret) : "",
         v.auth_method,

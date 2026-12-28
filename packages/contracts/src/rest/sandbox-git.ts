@@ -15,7 +15,6 @@ const gitFileEntrySchema = z.object({
   add: entier.optional(),
   del: entier.optional(),
 });
-export type SandboxGitFile = z.infer<typeof gitFileEntrySchema>;
 /** Operation a repository is stopped in, until it is continued or aborted. */
 const gitOperationSchema = z.enum(["merge", "rebase", "cherry-pick", "revert", "stash"]);
 export type GitOperation = z.infer<typeof gitOperationSchema>;

@@ -86,11 +86,6 @@ export function identityFromDict(raw: unknown): Identity | null {
   return payload === null ? null : creerIdentite(payload);
 }
 
-/** Vue « ligne users » minimale. */
-export function identityAsRow(identite: Identity): { id: number; username: string; is_admin: 0 | 1 } {
-  return { id: identite.user_id, username: identite.username, is_admin: identite.is_admin ? 1 : 0 };
-}
-
 const contexte = new AsyncLocalStorage<Identity | null>();
 const parId = new Map<number, Identity>();
 const parNom = new Map<string, Identity>();

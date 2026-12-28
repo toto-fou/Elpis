@@ -11,4 +11,3 @@ export const horodatage = z.number();
 export const dictionnaire = z.record(z.string(), z.unknown());
 
 export const schemaOk = z.object({ ok: z.literal(true) });
-export type ReponseOk = z.infer<typeof schemaOk>;

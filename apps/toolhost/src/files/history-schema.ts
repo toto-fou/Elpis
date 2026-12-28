@@ -46,7 +46,7 @@ export function parseHistoryIndex(plain: unknown): HistoryIndexView | null {
   return { entries, unreadable };
 }
 
-/** Folder name of a session (`nouvelIdSession`): it becomes a path segment, so nothing else is accepted. */
+/** Folder name of a session (`newSessionId`): it becomes a path segment, so nothing else is accepted. */
 const sessionId = z.string().regex(/^\d{8}-\d{6}-[0-9a-f]{6}$/u);
 
 interface SessionMetaView {

@@ -137,7 +137,6 @@ const CONFIG_READERS = [
   "configView",
   "corsOrigins",
   "featureEnabled",
-  "getDesktopTarget",
   "getDesktopTargets",
   "httpsEnabled",
   "httpsPorts",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/usage.ts — occupation du bac d'un compte (routes/_helpers.py : `_sandbox_size_bytes`, `sandbox_usage_bytes` en cache et à vol unique, `bump`, `invalidate`) et ménage des envois abandonnés (`_sweep_orphan_part_files`). */
+/** packages/sandbox/src/usage.ts — occupation of an account's sandbox (cached, one computation at a time, corrected by `bump` and `invalidate`) and cleaning of the abandoned uploads. */
 import { realpathLenient, warnThrottled, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 

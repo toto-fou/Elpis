@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/src/ip-client.ts — IP réelle du client : X-Forwarded-For cru seulement depuis un mandataire de confiance, lu de droite à gauche (`ipDuClient`) ; port de `_resolve_client_ip` gardé pour les vecteurs. */
+/** packages/auth/src/ip-client.ts — real IP of the client: X-Forwarded-For trusted only from a trusted proxy, read from right to left (`ipDuClient`). */
 import { adresseIpOuNul, dansReseau, parseNetwork, trimWhiteSpace } from "@elpis/common";
 import type { Reseau } from "@elpis/common";
 
-import { entete } from "./csrf";
 import type { Entetes } from "./csrf";
 
 export type { Reseau };
@@ -34,25 +33,6 @@ export function estMandataireDeConfiance(
   if (!hote || !reseaux.length) return false;
   const ip = adresseIpOuNul(hote);
   return ip !== null && reseaux.some((r) => dansReseau(ip, r));
-}
-
-/** `_resolve_client_ip` (first X-Forwarded-For entry, unverified); the app reads `ipDuClient`. */
-export function ipClient(
-  pair: string | null | undefined,
-  entetes: Entetes,
-  reseaux: readonly Reseau[],
-): string {
-  if (pair && estMandataireDeConfiance(pair, reseaux)) {
-    const premier = (entete(entetes, "x-forwarded-for").split(",")[0] ?? "").trim();
-    if (premier) return premier;
-  }
-  return pair || "?";
-}
-
-/** `request.client.host` sous uvicorn : adresse du pair (mandataires de confiance appliqués), IPv4 transposée ramenée. */
-export function adressePair(requete: { readonly ip: string }): string {
-  const ip = requete.ip || "";
-  return ip.startsWith("::ffff:") && ip.includes(".") ? ip.slice(7) : ip;
 }
 
 /** Requête lue par `ipDuClient` : adresse résolue par Fastify (`trustProxy`), socket, en-têtes. */

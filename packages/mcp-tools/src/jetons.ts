@@ -222,8 +222,3 @@ export function creerVerificateur(
     introspection: o.introspection ?? null,
   });
 }
-
-/** `bind_allowed` : sans jeton, seul le bouclage local est une frontière acceptable. */
-export function liaisonPermise(hote: string, avecJetons: boolean): boolean {
-  return avecJetons || ["127.0.0.1", "localhost", "::1"].includes((hote || "").trim().toLowerCase());
-}

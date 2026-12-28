@@ -16,7 +16,7 @@ interface AgentVeille {
   ): Promise<{ events: Dict[]; done: Dict }>;
 }
 
-/** Relais vers le core (`CallbackClient.evenementsJobs`) : acquittement, ou `null` si le lot n'est pas acquitté (`statut` : code HTTP reçu, 0 sans réponse). */
+/** Relay to the core (`CallbackClient`): acknowledgement, or `null` when the batch is not acknowledged (`statut`: HTTP code received, 0 without a reply). */
 interface RelaisJobs {
   relayJobEvents(
     compte: SignedAccount,

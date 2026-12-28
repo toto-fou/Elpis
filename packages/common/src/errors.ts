@@ -113,11 +113,7 @@ export function bestEffort<T>(
 }
 
 /** Fire-and-forget `bestEffort`: starts `fn` now and never rejects; a cancellation is traced at `debug`. */
-export function bestEffortDetached(
-  label: string,
-  fn: () => unknown,
-  expected?: (e: unknown) => boolean,
-): void {
+export function bestEffortDetached(label: string, fn: () => unknown): void {
   const cancelled = (e: unknown): void => {
     try {
       journalDe("best-effort").debug(`${label}: canceled (${describeError(e)})`);
@@ -126,7 +122,7 @@ export function bestEffortDetached(
     }
   };
   try {
-    const out = bestEffort(label, fn, expected);
+    const out = bestEffort(label, fn);
     if (isThenable(out)) Promise.resolve(out).then(undefined, cancelled);
   } catch (e) {
     cancelled(e);

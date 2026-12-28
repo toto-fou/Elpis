@@ -104,12 +104,6 @@ export function validerCleCoffre(texte: string): { octets: Buffer; kid: string }
   return { octets, kid: keyId(octets) };
 }
 
-/** Octets d'une clé valide (`validerCleCoffre`), `null` sinon. */
-export function octetsCleCoffre(texte: string): Buffer | null {
-  const v = validerCleCoffre(texte);
-  return "octets" in v ? v.octets : null;
-}
-
 function cleDe(octets: Buffer, source: SourceCleCoffre, chemin: string | null): CleCoffre {
   return { cle: createSecretKey(octets), kid: keyId(octets), source, chemin };
 }

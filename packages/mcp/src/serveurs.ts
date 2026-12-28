@@ -136,9 +136,9 @@ function storedPairs(pairs: unknown): Paire[] {
 }
 
 /** Fusion « vide = inchangé » par nom : une valeur vide reprend celle déjà stockée sous le même nom. */
-export function mergePairs(oldPairs: unknown, newPairs: unknown, kind: string, strict = false): Paire[] {
+export function mergePairs(oldPairs: unknown, newPairs: unknown, kind: string): Paire[] {
   const stockees = new Map(storedPairs(oldPairs).map((p) => [p.name, p.value]));
-  const out = sanitizePairs(newPairs, kind, strict);
+  const out = sanitizePairs(newPairs, kind);
   for (const p of out) if (!p.value) p.value = stockees.get(p.name) ?? "";
   return out;
 }
@@ -632,14 +632,10 @@ function vuePublique(row: SharedServerRow, admin: boolean, etat: EtatSecrets | n
 }
 
 /** Bibliothèque publiée, vue sans secret ; un compte ordinaire ne voit que les entrées actives. */
-export async function listShared(
-  base: Base,
-  options: { admin?: boolean; includeDisabled?: boolean | null } = {},
-): Promise<Dict[]> {
+export async function listShared(base: Base, options: { admin?: boolean } = {}): Promise<Dict[]> {
   const admin = options.admin ?? false;
-  const inclure = options.includeDisabled ?? admin;
   let sql = "SELECT * FROM mcp_shared_servers";
-  if (!inclure) sql += " WHERE enabled=1";
+  if (!admin) sql += " WHERE enabled=1";
   sql += " ORDER BY name ASC, id ASC";
   const out: Dict[] = [];
   for (const r of await base.all(sql)) {

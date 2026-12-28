@@ -29,8 +29,6 @@ export interface Executeur {
   exec(script: string): Promise<void>;
   /** INSERT qui rend l'id créé (`RETURNING id` ajouté en PostgreSQL, comme `_dialect.insert_id`). */
   insertId(sql: string, params?: Parametres): Promise<number>;
-  /** `executemany` : atomique (transaction ouverte si aucune n'est en cours). */
-  runMany(sql: string, lignes: readonly Parametres[]): Promise<Resultat>;
 }
 
 export interface StatsPool {
@@ -214,15 +212,6 @@ export abstract class BaseCommune implements Base {
     const c = this.actif();
     if (!c) return this.scriptHorsTransaction(script);
     return this.dansContexte(c, () => c.session.executerScript(script));
-  }
-
-  async runMany(sql: string, lignes: readonly Parametres[]): Promise<Resultat> {
-    if (!lignes.length) return { changes: 0, lastInsertRowid: null };
-    return this.transaction(async () => {
-      let changes = 0;
-      for (const l of lignes) changes += (await this.run(sql, l)).changes;
-      return { changes, lastInsertRowid: null };
-    });
   }
 
   transaction<T>(fn: (tx: Executeur) => Promise<T>): Promise<T> {

@@ -364,18 +364,10 @@ export class Manifest {
     return this.entries().filter((e) => e.role === ROLE_TOOLHOST && (e.enabled || !enabledOnly));
   }
 
-  /** `role: app` entries (families tied to the account, served in-process by main, or by the server at their URL if they have one). */
-  apps(enabledOnly = true): ServerEntry[] {
-    return this.entries().filter((e) => e.role === ROLE_APP && (e.enabled || !enabledOnly));
-  }
-
-  /** The host a request resolves to: the key given, else the placement's (never another in its place), else `main`, then the first declared. */
-  chooseHost(key: string | null = ""): HostChoice {
-    const known = (c: string): boolean =>
-      c !== "" && (this.sandbox_hosts.has(c) || this.unreadableHosts.has(c));
+  /** The host a request resolves to: the placement's (never another in its place), else `main`, then the first declared. */
+  chooseHost(): HostChoice {
+    const known = (c: string): boolean => this.sandbox_hosts.has(c) || this.unreadableHosts.has(c);
     const as = (c: string): HostChoice => ({ key: c, unreadable: this.unreadableHosts.has(c) });
-    const k = (key ?? "").trim();
-    if (known(k)) return as(k);
     if (this.placementBlocked) return { key: "", unreadable: true };
     const first = this.hostOrder[0];
     if (first === undefined) return null;
@@ -385,31 +377,31 @@ export class Manifest {
   }
 
   /** Descriptor of the chosen host; empty when there is none to read. */
-  host(key: string | null = ""): HostDescriptor {
-    const choice = this.chooseHost(key);
+  host(): HostDescriptor {
+    const choice = this.chooseHost();
     if (choice === null || choice.unreadable) return {};
     return { ...this.sandbox_hosts.get(choice.key) };
   }
 
   /** Origin of the tool host: host descriptor, else derived from a network toolhost entry. */
-  hostBaseUrl(key: string | null = ""): string {
-    if (this.chooseHost(key)?.unreadable === true) return "";
-    const url = trimEndChars((this.host(key).url ?? "").trim(), "/");
+  hostBaseUrl(): string {
+    if (this.chooseHost()?.unreadable === true) return "";
+    const url = trimEndChars((this.host().url ?? "").trim(), "/");
     if (url) return stripMcpPath(url);
     for (const e of this.toolhosts()) if (e.isNetwork) return stripMcpPath(e.url);
     return "";
   }
 
   /** Base of the MCP service (`…/mcp`), to which a client appends `/<family>`. */
-  mcpBaseUrl(key: string | null = ""): string {
-    const base = this.hostBaseUrl(key);
+  mcpBaseUrl(): string {
+    const base = this.hostBaseUrl();
     return base ? base + "/mcp" : "";
   }
 
   /** Service token of the host: descriptor, else the `Authorization` of a toolhost entry. */
-  hostToken(key: string | null = ""): string {
-    if (this.chooseHost(key)?.unreadable === true) return "";
-    const tok = (this.host(key).token ?? "").trim();
+  hostToken(): string {
+    if (this.chooseHost()?.unreadable === true) return "";
+    const tok = (this.host().token ?? "").trim();
     if (tok) return tok.toLowerCase().startsWith("bearer") ? tok.slice(7).trim() : tok;
     for (const e of this.toolhosts()) if (e.token) return e.token;
     return "";
@@ -457,12 +449,6 @@ export class Manifest {
     const out = new Set<string>();
     for (const e of this.builtins()) for (const fam of e.default_on) out.add(FAMILY_CATEGORY[fam] ?? fam);
     return out;
-  }
-
-  defaultOnExternals(): string[] {
-    return this.externals()
-      .filter((e) => e.default_on_self)
-      .map((e) => e.name);
   }
 
   /** Administration view, tokens masked. */
@@ -635,11 +621,6 @@ function selectedByDefault(value: string[] | string | boolean | undefined): bool
   return value !== undefined && value.length > 0;
 }
 
-/** Raw entry (already substituted) → `ServerEntry`, or `null` when it is refused (the reason is in `warnings`, naming keys and never values). */
-export function normalizeEntry(name: string, raw: unknown, warnings: string[]): ServerEntry | null {
-  return readEntry(name, raw, warnings).entry;
-}
-
 /** The role a refused entry declared, read from the raw object without the schema (`null`: not an object). */
 function declaredRole(raw: unknown): string | null {
   if (!estDict(raw)) return null;
@@ -654,7 +635,7 @@ interface EntryRead {
   refusedRole: string | null;
 }
 
-function readEntry(name: string, raw: unknown, warnings: string[]): EntryRead {
+export function readEntry(name: string, raw: unknown, warnings: string[]): EntryRead {
   if (!estDict(raw)) {
     warnings.push(`${name}: entry ignored (not an object)`);
     return { entry: null, refusedRole: "" };
@@ -825,7 +806,7 @@ function synthesize(warnings: string[]): Dict {
 function applyEnvOverrides(m: Manifest, warnings: string[]): void {
   const servers = m.servers;
   const ths = [...servers.values()].filter((e) => e.role === ROLE_TOOLHOST);
-  const { key, unreadable } = m.chooseHost("") ?? { key: "", unreadable: true };
+  const { key, unreadable } = m.chooseHost() ?? { key: "", unreadable: true };
   // An undeclared placement leaves the variables to `main`, the local host they describe.
   const undeclared = unreadable && key !== "" && !m.unreadableHosts.has(key);
   const target = m.sandbox_hosts.get(undeclared ? "main" : key);
@@ -1127,24 +1108,19 @@ export function toolhostEntry(): ServerEntry | null {
 }
 
 /** Sentinel config of the built-in service, as the chat route, the sub-agents and the pre-warming send it to the pool. */
-export function builtinClientCfg(
-  filterCategories: readonly unknown[] | null = null,
-  name: string | null = null,
-): McpConfig {
+export function builtinClientCfg(filterCategories: readonly unknown[] | null = null): McpConfig {
   const th = toolhostEntry();
   if (th === null) {
     const cfg: McpConfig = {
       type: TYPE_STDIO,
-      name: name || DEFAULT_TOOLHOST_NAME,
+      name: DEFAULT_TOOLHOST_NAME,
       command: BUILTIN_SENTINEL,
       identity: IDENTITY_META,
     };
     if (filterCategories !== null) cfg.filter_categories = [...filterCategories];
     return cfg;
   }
-  const cfg = th.clientCfg(filterCategories);
-  if (name) cfg.name = name;
-  return cfg;
+  return th.clientCfg(filterCategories);
 }
 
 /** Pool configs of every enabled built-in entry, one per entry; bare sentinel if the manifest has none. */

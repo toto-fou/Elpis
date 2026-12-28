@@ -364,9 +364,8 @@ export function entreeChangee(
   change: string,
   avant: HistoryContent,
   apres: HistoryContent,
-  extra: Dict = {},
 ): Dict {
-  return { path: toContainer(rel), change, old_sha256: shaOf(avant), new_sha256: shaOf(apres), ...extra };
+  return { path: toContainer(rel), change, old_sha256: shaOf(avant), new_sha256: shaOf(apres) };
 }
 
 const SEUIL_AGREGAT = 10;

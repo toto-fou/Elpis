@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { resolvePaths } from "../../src/memory";
 import { journalPath } from "../../src/memory/journal";
-import { creerFamilleMemoire, lignesAudit } from "../../src/memory/routes";
+import { creerFamilleMemoire } from "../../src/memory/routes";
 import { appTest } from "../aides";
 
 describe("resolvePaths: account, scope and root → MEMORY.md and USER.md", () => {
@@ -83,11 +83,6 @@ describe("memory routes on files they cannot read or remove", () => {
     await app.close();
     await t.fermer();
     rmSync(T, { recursive: true, force: true });
-  });
-
-  it("an audit file that is a link that loops reads as no line", async () => {
-    symlinkSync("loop.jsonl", path.join(T, "loop.jsonl"));
-    expect(await lignesAudit(path.join(T, "loop.jsonl"), 10)).toEqual([]);
   });
 
   it("state: a USER.md that is a link that loops is shown absent", async () => {

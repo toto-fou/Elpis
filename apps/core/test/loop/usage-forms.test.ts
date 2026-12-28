@@ -739,8 +739,6 @@ describe.each(REPORTS)("report: %s", (_name, usage, timings, expected) => {
         const ok = await resume.plan(runContext(), {
           live: new LiveText(null),
           finish: "length",
-          toolCalls: [],
-          legacyCalls: null,
           iterThinking: "reasoning",
           iterClean: "",
           rawContentExact: "",

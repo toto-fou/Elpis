@@ -172,7 +172,7 @@ describe("fenêtre par slot et slots", () => {
     for (const chat of ["a", "b", "c", "d", "e"]) {
       m.modeles.poserSlotsOccupes(null, 0);
       expect(await resolveSlotIdAsync(chat)).toBe(resolveSlotId(chat, 4, new Set([0, 2])));
-      expect(await resolveSlotIdAsync(chat, { avoidOwn: true })).toBe(
+      expect(await resolveSlotIdAsync(chat, { slotAvoidOwn: true })).toBe(
         resolveSlotId(chat, 4, new Set([0, 2]), { avoidOwn: true }),
       );
     }

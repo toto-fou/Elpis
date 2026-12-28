@@ -79,7 +79,7 @@ describe("corps de requête llama.cpp (enregistrements : octets envoyés)", () =
       vi.mocked(m.modeles.getModelContextSize).mockResolvedValue(c.ctx);
       vi.mocked(m.parametres.getReasoningEffortValues).mockResolvedValue([...c.efforts]);
       vi.mocked(m.constantes.resolveSlotIdAsync).mockImplementation((_chat, o) =>
-        Promise.resolve(o?.avoidOwn ? c.slot_evite : c.slot),
+        Promise.resolve(o?.slotAvoidOwn ? c.slot_evite : c.slot),
       );
       const p = await m.llamacpp.buildLlamaPayload(structuredClone(c.messages), {
         targetModel: c.modele,

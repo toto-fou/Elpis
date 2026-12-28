@@ -43,7 +43,7 @@ function groupe(steps: ToolStep[]): SegmentGroup {
     running: steps.some((s) => s.status === "running"),
     shellRuns,
     shellMeta: shellRuns.length
-      ? { n: 1, running: false, nFail: 0, title: "ls", chip: "code 0", dot: "is-ok", truncated: false }
+      ? { n: 1, running: false, title: "ls", chip: "code 0", dot: "is-ok", truncated: false }
       : null,
   };
 }

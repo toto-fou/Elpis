@@ -142,7 +142,7 @@ describe("pseudo-language, chat messages, tools and images", () => {
       shellRuns: [],
       shellMeta: null,
     };
-    const meta = { n: 1, running: false, nFail: 0, title: "ls", chip: "0 s", dot: "is-ok", truncated: true };
+    const meta = { n: 1, running: false, title: "ls", chip: "0 s", dot: "is-ok", truncated: true };
     const consoleHost = mount(ShellConsole, { grp, meta, cle: "1-0" });
     await nextTick();
     expect(unmarked(consoleHost, ["ls", "0 s"])).toEqual([]);

@@ -25,7 +25,6 @@ function listen(html: string, chat: object | undefined, showNotifPanel = ref(fal
     modules: { chat },
     isMenuOpen: () => false,
     closeMenu: () => undefined,
-    showExportMenu: ref(false),
     showNotifPanel,
   } as unknown as Parameters<typeof createOutsideClick>[0]);
   document.addEventListener("click", listener);

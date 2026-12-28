@@ -301,13 +301,6 @@ t("pickReasoningEffort(null) = « Auto » → clé absente du payload", () => {
   assert.equal(api.samplingOverride.value.reasoning_effort, null);
 });
 
-t("choisir un effort referme le menu", () => {
-  const { api } = monter();
-  api.showReasoningEffortMenu.value = true;
-  api.pickReasoningEffort("low");
-  assert.equal(api.showReasoningEffortMenu.value, false);
-});
-
 // ── 5. Purge du 8192 auto au changement de modèle ────────────
 
 t("PURGE : un 8192 AUTO-injecté disparaît au changement de modèle", () => {

@@ -115,6 +115,9 @@ CREATE INDEX "idx_oauth_tokens_grant" ON "oauth_tokens" ("grant_id")
 index idx_oauth_tokens_user ON oauth_tokens
 CREATE INDEX "idx_oauth_tokens_user" ON "oauth_tokens" ("user_id", "kind")
 
+index idx_projects_public_id ON projects
+CREATE UNIQUE INDEX "idx_projects_public_id" ON "projects" ("public_id")
+
 index idx_prompt_templates_user ON prompt_templates
 CREATE INDEX "idx_prompt_templates_user" ON "prompt_templates" ("user_id")
 
@@ -623,6 +626,7 @@ CREATE TABLE "projects" (
   "folder" TEXT NOT NULL DEFAULT '',
   "created_at" REAL NOT NULL,
   "updated_at" REAL NOT NULL,
+  "public_id" TEXT,
   UNIQUE ("user_id", "name"),
   FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE
 )

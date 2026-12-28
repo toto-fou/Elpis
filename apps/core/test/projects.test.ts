@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { creerFamilleChats } from "../src/chat/routes-chats";
 import { enforceRecentChatsCap, getChat, listChats, upsertChat } from "../src/chat/stockage";
 import { projectRoutes } from "../src/projects/routes";
-import { projectBlock, setChatProject } from "../src/projects/store";
+import { getProject, projectBlock, setChatProject } from "../src/projects/store";
 import { appTest } from "./aides";
 
 let t: BaseDeTest;
@@ -41,7 +41,7 @@ afterEach(async () => {
   await t.fermer();
 });
 
-type Json = Record<string, unknown> & { id: number; updated_at: number; items: Record<string, unknown>[] };
+type Json = Record<string, unknown> & { id: string; updated_at: number; items: Record<string, unknown>[] };
 async function call(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object) {
   const r = await app.inject({ method, url, ...(payload ? { payload } : {}) });
   return { status: r.statusCode, json: r.json<Json>() };
@@ -67,6 +67,26 @@ describe("projects", () => {
     const stale = p.updated_at - 1;
     const r = await call("PATCH", `/api/projects/${p.id}`, { name: "B", updated_at: stale });
     expect([r.status, r.json["detail"]]).toEqual([409, "project_changed"]);
+  });
+
+  it("is known by a random id; its number, or one that looks like it, opens nothing", async () => {
+    const p = await create("A");
+    expect(p.id).toMatch(/^[\da-f]{24}$/u);
+    expect(Object.keys(p).sort()).toEqual(["folder", "id", "instructions", "name", "updated_at"]);
+    const chat = String((await call("POST", "/api/saved/chats/new", { project_id: p.id })).json.id);
+    const shown = (await call("GET", `/api/saved/chats/${chat}`)).json;
+    expect(shown).not.toHaveProperty("project_public_id");
+    const key = (await getProject(t.base, 1, p.id))?.key;
+    for (const id of [key, `${key}.0`, `0${key}`, "", "null"]) {
+      const edit = { name: "B", updated_at: p.updated_at };
+      expect((await call("PATCH", `/api/projects/${id}`, edit)).status).toBeGreaterThanOrEqual(404);
+      expect((await call("PUT", `/api/saved/chats/${chat}/project`, { project_id: String(id) })).status).toBe(
+        404,
+      );
+    }
+    expect((await call("PUT", `/api/saved/chats/${chat}/project`, { project_id: key })).status).toBe(422);
+    expect((await call("GET", "/api/projects")).json.items).toEqual([p]);
+    expect((await call("GET", "/api/saved/chats")).json.items[0]?.["project_id"]).toBe(p.id);
   });
 
   it("keeps projects of other accounts out of reach", async () => {
@@ -122,8 +142,29 @@ describe("projects", () => {
     }
   });
 
+  it("a chat whose project is gone or has no id stays listed, whatever the cap", async () => {
+    vi.stubEnv("APP_MAX_RECENT_CHATS", "2");
+    try {
+      const p = await create("A");
+      for (let i = 0; i < 5; i++) await upsertChat(t.base, 1, `c${i}`, "t", [], i + 1);
+      await setChatProject(t.base, 1, "c0", p.id);
+      await t.base.run("UPDATE chats SET project_id=999 WHERE id='c1'");
+      await t.base.run("UPDATE projects SET public_id=NULL");
+      const listed = (await listChats(t.base, 1, 0)).map((c) => [c.id, c.project_id]);
+      expect(listed).toEqual([
+        ["c4", null],
+        ["c3", null],
+        ["c1", null],
+        ["c0", null],
+      ]);
+      expect((await getChat(t.base, 1, "c0"))?.project_id).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("a chat asked in a project deleted meanwhile says it has none", async () => {
-    const r = await call("POST", "/api/saved/chats/new", { project_id: 999 });
+    const r = await call("POST", "/api/saved/chats/new", { project_id: "0123456789abcdef01234567" });
     expect(r.json["project_id"]).toBeNull();
   });
 
@@ -157,7 +198,7 @@ describe("projects", () => {
   });
 
   it("shows the model the name, and the guidance only when there is some", () => {
-    const p = { id: 1, name: "A", instructions: "", folder: "", updated_at: 0 };
+    const p = { id: "a1", name: "A", instructions: "", folder: "", updated_at: 0 };
     expect(projectBlock(p)).toBe("<project>\nName: A\n</project>");
     expect(projectBlock({ ...p, instructions: "Be brief." })).toContain("Be brief.\n</project>");
     expect(projectBlock({ ...p, folder: "code/web" })).toContain("Folder: code/web");

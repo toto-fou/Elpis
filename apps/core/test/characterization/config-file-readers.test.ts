@@ -172,10 +172,10 @@ describe("public configuration: the Office preview flag and the stored logos", (
     /** `welcome.image_b64` and `app_info.logo_b64` → what the client is pointed to, and what the welcome image route answers. */
     const LOGO_ROWS: [unknown, string, string, number][] = [
       [PNG, "/api/welcome-image?v=", "/api/app-logo?v=", 200],
-      ["static/x.png", "static/x.png", "static/elpis-256.png", 404],
-      [5, "static/elpis-256.png", "static/elpis-256.png", 404],
-      ["", "static/elpis-256.png", "static/elpis-256.png", 404],
-      [null, "static/elpis-256.png", "static/elpis-256.png", 404],
+      ["static/x.png", "/static/x.png", "/static/elpis-256.png", 404],
+      [5, "/static/elpis-256.png", "/static/elpis-256.png", 404],
+      ["", "/static/elpis-256.png", "/static/elpis-256.png", 404],
+      [null, "/static/elpis-256.png", "/static/elpis-256.png", 404],
     ];
     const logos: unknown[] = [];
     for (const [v] of LOGO_ROWS) {

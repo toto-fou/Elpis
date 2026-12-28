@@ -163,6 +163,7 @@ describe("registre des migrations", () => {
       "0031_remove_remote_code",
       "0032_connexion_entreprise",
       "0033_untitled_chats",
+      "0034_project_public_ids",
     ]);
     expect(migrationRegistry(["0027_essai"]).at(-1)).toBe("0027_essai");
     expect(() => migrationRegistry(["0001_avant"])).toThrow(/with a wrong number/u);

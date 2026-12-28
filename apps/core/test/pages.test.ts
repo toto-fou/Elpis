@@ -57,13 +57,13 @@ describe("vecteurs de l'assemblage", () => {
 describe("rendu en cache", () => {
   it("relit la page quand elle change sur le disque, sinon sert le cache ; plus aucun @include assemblé", () => {
     const page = join(frontend, "index.html");
-    writeFileSync(page, '<head><link href="static/css/x.css?v=1"></head><!-- @include includes/a.html -->');
+    writeFileSync(page, '<head><link href="/static/css/x.css?v=1"></head><!-- @include includes/a.html -->');
     const pages = new Pages(frontend, "B1");
     const premier = pages.rendre("index.html", "fr");
     expect(premier).toContain('x.css?v=B1"');
     expect(premier).toContain("<!-- @include includes/a.html -->");
     expect(pages.rendre("index.html", "fr")).toBe(premier);
-    writeFileSync(page, '<head><link href="static/css/y.css?v=9"></head>');
+    writeFileSync(page, '<head><link href="/static/css/y.css?v=9"></head>');
     utimesSync(page, new Date(), new Date(Date.now() + 5_000));
     expect(pages.rendre("index.html", "fr")).toContain('y.css?v=B1"');
   });
@@ -83,7 +83,7 @@ describe("rendu en cache", () => {
     mkdirSync(join(frontend, "css"), { recursive: true });
     const feuille = join(frontend, "css/vive.css");
     writeFileSync(feuille, "a{}");
-    writeFileSync(join(frontend, "vive.html"), '<head><link href="static/css/vive.css?v=1"></head>');
+    writeFileSync(join(frontend, "vive.html"), '<head><link href="/static/css/vive.css?v=1"></head>');
     const pages = new Pages(frontend, "B5");
     const avant = pages.rendre("vive.html", "fr");
     expect(avant).toContain(`vive.css?v=${empreinteFichier(statSync(feuille))}"`);
@@ -116,11 +116,11 @@ describe("entrées Vite (@entree)", () => {
   it("feuilles, préchargements du graphe statique puis le module, sans doublon", () => {
     expect(balisesEntree(manifeste, "main")).toBe(
       [
-        '<link rel="stylesheet" href="static/dist/assets/main-A1.css">',
-        '<link rel="stylesheet" href="static/dist/assets/pont-B2.css">',
-        '<link rel="modulepreload" href="static/dist/assets/pont-B2.js">',
-        '<link rel="modulepreload" href="static/dist/assets/socle-C3.js">',
-        '<script type="module" src="static/dist/assets/main-A1.js"></script>',
+        '<link rel="stylesheet" href="/static/dist/assets/main-A1.css">',
+        '<link rel="stylesheet" href="/static/dist/assets/pont-B2.css">',
+        '<link rel="modulepreload" href="/static/dist/assets/pont-B2.js">',
+        '<link rel="modulepreload" href="/static/dist/assets/socle-C3.js">',
+        '<script type="module" src="/static/dist/assets/main-A1.js"></script>',
       ].join("\n"),
     );
     expect(balisesEntree(manifeste, "admin")).toBeNull();
@@ -131,7 +131,7 @@ describe("entrées Vite (@entree)", () => {
   it("la page suit le manifeste du disque ; build absent ou nom invalide signalés", () => {
     writeFileSync(
       join(frontend, "entree.html"),
-      '<head><!-- @entree main --><link rel="stylesheet" href="static/css/s.css?v=1"></head><!-- @entree ../x -->',
+      '<head><!-- @entree main --><link rel="stylesheet" href="/static/css/s.css?v=1"></head><!-- @entree ../x -->',
     );
     const pages = new Pages(frontend, "B3");
     rmSync(join(frontend, "dist"), { recursive: true, force: true });
@@ -142,8 +142,8 @@ describe("entrées Vite (@entree)", () => {
     expect(sans).not.toContain("<script");
     ecrireManifeste(manifeste, 5_000);
     const avec = pages.rendre("entree.html", "fr");
-    expect(avec).toContain('<script type="module" src="static/dist/assets/main-A1.js"></script>');
-    expect(avec).toContain('href="static/css/s.css?v=B3"');
+    expect(avec).toContain('<script type="module" src="/static/dist/assets/main-A1.js"></script>');
+    expect(avec).toContain('href="/static/css/s.css?v=B3"');
     expect(avec.indexOf("main-A1.js")).toBeLessThan(avec.indexOf("static/css/s.css"));
     ecrireManifeste({ "src/entries/main.ts": { file: "assets/main-Z9.js" } }, 10_000);
     const neuf = pages.rendre("entree.html", "fr");

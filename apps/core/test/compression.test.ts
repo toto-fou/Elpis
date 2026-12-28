@@ -192,6 +192,9 @@ describe("HTTP direct, sans Fetch Metadata (installation par défaut sur le rés
       "http://lan.test:8001/",
       "http://lan.test:8001/admin",
       "http://lan.test:8001/?x=1",
+      "http://lan.test:8001/chat/ab12",
+      "http://lan.test:8001/projects/ab12",
+      "http://lan.test:8001/routines",
     ]) {
       const r = await depuis({ ...LAN, referer });
       expect(r.headers["content-encoding"], referer).toBe("gzip");

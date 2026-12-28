@@ -40,10 +40,23 @@ function mount() {
   const keyboard = scope.run(() => createKeyboard(state));
   const press = (key: string): void =>
     keyboard?.onGlobalKeydown(new KeyboardEvent("keydown", { key, cancelable: true }));
-  return { settings, templateFill, press };
+  return { settings, chat, templateFill, press, keyboard };
 }
 
 describe("windows over Settings", () => {
+  it("Back closes the model menu whole, sub-menu included: no key reaches the menu", () => {
+    const { settings, chat, keyboard } = mount();
+    settings.showSettingsModal.value = false;
+    const menu = ref(true);
+    Object.assign(chat, { showModelManager: menu, voiceEscape: () => false });
+    document.body.innerHTML = `<div data-model-manager><div data-sous-menu-modele><button></button></div></div>`;
+    document.querySelector("button")?.focus();
+    expect(keyboard?.closeTopLayer(true)).toBe(true);
+    expect(menu.value).toBe(true);
+    expect(keyboard?.closeTopLayer(false)).toBe(true);
+    expect(menu.value).toBe(false);
+  });
+
   it("Escape closes the template window, the guide, the share window, the open menu, then Settings", () => {
     const { settings, templateFill, press } = mount();
     const menu = ref(true);

@@ -25,15 +25,15 @@ it("the sidebar lists the newest conversations first, without the older ones of 
     },
   });
   app.mount(document.createElement("div"));
-  const chat = (id: string, updated_at: number, project_id: number | null = null): object => ({
+  const chat = (id: string, updated_at: number, project_id: string | null = null): object => ({
     id,
     title: id,
     updated_at,
     project_id,
   });
-  const recent = Array.from({ length: 100 }, (_, i) => chat(`r${i}`, 1000 - i, i % 2 ? 1 : null));
+  const recent = Array.from({ length: 100 }, (_, i) => chat(`r${i}`, 1000 - i, i % 2 ? "p1" : null));
   // An undone archiving puts its rows back at the end of the list.
-  const chats = [...recent, chat("old", 2), chat("old-project", 3, 1), chat("undone", 2000, 1)];
+  const chats = [...recent, chat("old", 2), chat("old-project", 3, "p1"), chat("undone", 2000, "p1")];
   Object.assign(root, { chats });
   const ids = root.chatHistory.map((c) => c.id);
   expect(ids.slice(0, 2)).toEqual(["undone", "r0"]);

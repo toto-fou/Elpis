@@ -1070,6 +1070,58 @@ describe("historique : suppression et actions groupées", () => {
     expect(await confirmations[2]?.[5]).toBe("");
   });
 
+  it("chats being deleted together cannot be opened again, until the server refuses", async () => {
+    let answer: (r: Response) => void = () => {};
+    const m = monter(null, {
+      fetch: (url) =>
+        url.endsWith("/delete-batch")
+          ? new Promise<Response>((r) => (answer = r))
+          : Promise.resolve(json({ items: [] })),
+    });
+    m.api.toggleChatSelectMode();
+    m.api.toggleChatSelect("c1");
+    const deletion = m.api.bulkDeleteChats();
+    await vi.waitFor(() => expect(m.journal).toContain("POST /api/saved/chats/delete-batch"));
+    await m.api.loadChat("c1");
+    expect(m.journal).not.toContain("GET /api/saved/chats/c1");
+    answer(json({ detail: "x" }, 500));
+    await deletion;
+    await m.api.loadChat("c1");
+    expect(m.journal).toContain("GET /api/saved/chats/c1");
+  });
+
+  it("an archived chat opened by its address, absent from the list, can be deleted", async () => {
+    const m = monter(null, { courant: "old", fetch: () => Promise.resolve(json({})) });
+    await m.api.deleteChat("old");
+    expect(m.refs.currentChatId.value).toBeNull();
+    expect(m.refs.chats.value).toHaveLength(2);
+    await m.toasts[0]?.options?.onExpire?.();
+    expect(m.journal).toContain("DELETE /api/saved/chats/old");
+  });
+
+  it("chats deleted in Settings: the thread shown leaves only when it is one of them", () => {
+    const m = monter(null, { courant: "old" });
+    m.api.leaveDeletedChats();
+    m.api.leaveDeletedChats(["c1"]);
+    expect(m.refs.currentChatId.value).toBe("old");
+    m.api.leaveDeletedChats(["old"]);
+    expect(m.refs.currentChatId.value).toBeNull();
+    m.refs.currentChatId.value = "c1";
+    m.api.leaveDeletedChats();
+    expect(m.refs.currentChatId.value).toBeNull();
+  });
+
+  it("a chat gone meanwhile: the thread is left after a reload of the tab, kept after a turn", async () => {
+    const m = monter(null, {
+      courant: "c1",
+      fetch: (url) => Promise.resolve(url.endsWith("/c1") ? json({ detail: "x" }, 404) : json({ items: [] })),
+    });
+    await m.api.loadChat("c1", { force: true });
+    expect(m.refs.currentChatId.value).toBe("c1");
+    await m.api.loadChat("c1", { force: true, resumed: true });
+    expect(m.refs.currentChatId.value).toBeNull();
+  });
+
   it("confirmation refusée : rien n'est arrêté ni retiré ; sans stopRunForChat la suppression marche encore", async () => {
     const a = monter(null, { courant: "c1", confirmer: false });
     await a.api.deleteChat("c1");

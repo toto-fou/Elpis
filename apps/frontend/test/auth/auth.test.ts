@@ -346,7 +346,7 @@ describe("configuration publique : logo de l'application", () => {
 
   it("adresse à empreinte du core reprise telle quelle, toute autre forme donne le logo d'Elpis", async () => {
     expect(await charger("/api/app-logo?v=0123456789abcdef")).toBe("/api/app-logo?v=0123456789abcdef");
-    expect(await charger("static/elpis-256.png")).toBe("static/elpis-256.png");
+    expect(await charger("/static/elpis-256.png")).toBe("/static/elpis-256.png");
     for (const autre of [
       undefined,
       3,
@@ -354,7 +354,7 @@ describe("configuration publique : logo de l'application", () => {
       "https://ailleurs/logo.png",
       "/api/app-logo?v=x",
     ])
-      expect(await charger(autre), String(autre)).toBe("static/elpis-256.png");
+      expect(await charger(autre), String(autre)).toBe("/static/elpis-256.png");
   });
 });
 

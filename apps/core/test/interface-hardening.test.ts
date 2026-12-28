@@ -97,7 +97,7 @@ describe("static files", () => {
 
 describe("pages", () => {
   it("a safe BUILD_ID is taken literally; CRLF is read as \\n", () => {
-    writeFileSync(join(frontend, "p.html"), '<head></head>\r\n<script src="static/x.js?v=1"></script>\r');
+    writeFileSync(join(frontend, "p.html"), '<head></head>\r\n<script src="/static/x.js?v=1"></script>\r');
     const html = new Pages(frontend, "B-1.2_x").rendre("p.html", "fr");
     expect(html).toContain('x.js?v=B-1.2_x"');
     expect(html).not.toContain("\r");
@@ -107,7 +107,7 @@ describe("pages", () => {
     mkdirSync(join(frontend, "worse"), { recursive: true });
     writeFileSync(
       join(frontend, "worse", "p.html"),
-      '<head></head><script src="static/x.js?v=1"></script><link href="static/vendor/absent.css">',
+      '<head></head><script src="/static/x.js?v=1"></script><link href="/static/vendor/absent.css">',
     );
     for (const bad of ['1"><script>alert(1)</script>', "B$$'", "\\g<0>", "a b", "é"]) {
       const html = new Pages(frontend, bad).rendre("worse/p.html", "fr");

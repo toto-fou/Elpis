@@ -101,6 +101,19 @@ describe("interface routes", () => {
     await app.close();
   });
 
+  it("main: every page of the application has its address, its files asked from the root", async () => {
+    const app = await creerApp({ mode: "main", journal: journalMuet });
+    const home = await app.inject({ method: "GET", url: "/" });
+    for (const url of ["/chat/ab12cd", "/projects", "/projects/5", "/routines", "/studio", "/agents"]) {
+      const r = await app.inject({ method: "GET", url });
+      expect(r.statusCode, url).toBe(200);
+      expect(r.body, url).toBe(home.body);
+      expect(r.headers["content-security-policy"], url).toBe(home.headers["content-security-policy"]);
+    }
+    expect(home.body).not.toMatch(/(?:src|href)="(?:\.\/)?static\//);
+    expect((await app.inject({ method: "GET", url: "/chat/a/b" })).statusCode).toBe(404);
+  });
+
   it("admin: the console on /, /admin and /admin/; no welcome logo", async () => {
     const app = await creerApp({ mode: "admin", journal: journalMuet });
     for (const url of ["/", "/admin", "/admin/"]) {
@@ -164,7 +177,7 @@ describe("interface routes", () => {
       unknown
     >;
     expect(defaults["app_mode"]).toBe("main");
-    expect((defaults["welcome"] as Record<string, unknown>)["image_b64"]).toBe("static/elpis-256.png");
+    expect((defaults["welcome"] as Record<string, unknown>)["image_b64"]).toBe("/static/elpis-256.png");
     expect(defaults["features"]).toMatchObject({ office_preview: true, voice_stt: false, voice_tts: false });
     expect(defaults["features"]).not.toHaveProperty("opencode");
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64");
@@ -200,7 +213,7 @@ describe("interface routes", () => {
       const app = await creerApp({ mode, journal: journalMuet });
       const config = async () =>
         (await app.inject({ method: "GET", url: "/api/public-config" })).json<Record<string, unknown>>();
-      expect((await config())["app_logo_url"]).toBe("static/elpis-256.png");
+      expect((await config())["app_logo_url"]).toBe("/static/elpis-256.png");
       expect((await app.inject({ method: "GET", url: "/api/app-logo" })).statusCode).toBe(404);
       await withConfig(
         { app_info: { logo_b64: `data:image/png;base64,${png.toString("base64")}` } },
@@ -217,7 +230,7 @@ describe("interface routes", () => {
       // A type that is not served (an HTML page in disguise) or an unreadable data URI: Elpis' logo.
       for (const logo of ["data:text/html;base64,PHNjcmlwdD4=", "data:image/png;base64,", "not an image"])
         await withConfig({ app_info: { logo_b64: logo } }, async () => {
-          expect((await config())["app_logo_url"], logo).toBe("static/elpis-256.png");
+          expect((await config())["app_logo_url"], logo).toBe("/static/elpis-256.png");
           expect((await app.inject({ method: "GET", url: "/api/app-logo" })).statusCode, logo).toBe(404);
         });
       await app.close();

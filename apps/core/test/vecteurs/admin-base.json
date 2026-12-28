@@ -3053,7 +3053,8 @@
     "0030_git_account_scope",
     "0031_remove_remote_code",
     "0032_connexion_entreprise",
-    "0033_untitled_chats"
+    "0033_untitled_chats",
+    "0034_project_public_ids"
    ],
    "_fts": [
     "Un café noir"
@@ -3958,7 +3959,8 @@
     "0030_git_account_scope",
     "0031_remove_remote_code",
     "0032_connexion_entreprise",
-    "0033_untitled_chats"
+    "0033_untitled_chats",
+    "0034_project_public_ids"
    ],
    "_fts": [
     "Un café noir"
@@ -4328,8 +4330,8 @@
      "generation": 0,
      "version": "<version>",
      "size_bytes": "<taille>",
-     "migrations": 33,
-     "last_migration": "0033_untitled_chats",
+     "migrations": 34,
+     "last_migration": "0034_project_public_ids",
      "pending_migrations": [],
      "pool": null
     },
@@ -4507,8 +4509,8 @@
      "generation": 0,
      "version": "<version>",
      "size_bytes": "<taille>",
-     "migrations": 33,
-     "last_migration": "0033_untitled_chats",
+     "migrations": 34,
+     "last_migration": "0034_project_public_ids",
      "pending_migrations": [],
      "pool": null
     },
@@ -4722,8 +4724,8 @@
      "generation": 0,
      "version": "<version>",
      "size_bytes": "<taille>",
-     "migrations": 33,
-     "last_migration": "0033_untitled_chats",
+     "migrations": 34,
+     "last_migration": "0034_project_public_ids",
      "pending_migrations": [],
      "pool": null
     },

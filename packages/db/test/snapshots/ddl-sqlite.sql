@@ -129,15 +129,18 @@ CREATE TABLE IF NOT EXISTS "projects" (
   "folder" TEXT NOT NULL DEFAULT '',
   "created_at" REAL NOT NULL,
   "updated_at" REAL NOT NULL,
+  "public_id" TEXT,
   UNIQUE ("user_id", "name"),
   FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE
 )
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_projects_public_id" ON "projects" ("public_id")
 ADD "user_id" INTEGER NOT NULL
 ADD "name" TEXT NOT NULL
 ADD "instructions" TEXT NOT NULL DEFAULT ''
 ADD "folder" TEXT NOT NULL DEFAULT ''
 ADD "created_at" REAL NOT NULL
 ADD "updated_at" REAL NOT NULL
+ADD "public_id" TEXT
 
 -- chats
 CREATE TABLE IF NOT EXISTS "chats" (

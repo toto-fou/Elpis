@@ -211,7 +211,7 @@ describe("memory frozen for the conversation", () => {
   it("a project note shown by its title comes whole with the question it answers, once, then replayed", async () => {
     await reglages(true);
     const project = await createProject(t.base, 1, "Billing");
-    const notes = storeFor("memory", "alice", projectScope(project.id), config.MEMORY_DIR);
+    const notes = storeFor("memory", "alice", projectScope(project.key), config.MEMORY_DIR);
     await notes.add(`Invoice rounding\nDone on each line, never on the total. ${"detail ".repeat(60)}`);
     for (let i = 0; i < 20; i++) await notes.add(`Topic ${i}\n${"filler ".repeat(60)}`);
     await upsertChat(t.base, 1, "recall1", "t", [], 1);

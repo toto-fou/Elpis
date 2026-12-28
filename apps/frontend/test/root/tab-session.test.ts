@@ -4,7 +4,6 @@ import { ref } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createTabSession } from "../../src/app/root/tab-session";
-import { faireClient } from "../aides";
 import type { ChatMessageData } from "../../src/features/chat/core/types";
 import { markdownEngine } from "../../src/features/chat/render/instance";
 
@@ -26,9 +25,8 @@ function monter(messages: ChatMessageData[]) {
     user: ref({ id: 7 }),
     messages: ref<ChatMessageData[]>(messages),
     currentChatId: ref<string | null>("chat-1"),
-    http: faireClient({}).http,
     showToast: () => undefined,
-    chat: () => null,
+    chat: (): unknown => null,
   };
   return { dep, s: createTabSession(dep as never) };
 }
@@ -114,5 +112,16 @@ describe("instantané de l'onglet", () => {
     dep.messages.value = [];
     s.restoreSession();
     expect(dep.messages.value[0]?.tool_meta).toBeUndefined();
+  });
+
+  it("the chat is always read again: it may have gone on in another tab", () => {
+    const { dep, s } = monter([{ role: "user", content: "bonjour" } as ChatMessageData]);
+    const read: unknown[] = [];
+    dep.chat = () => ({ loadChat: (...a: unknown[]) => read.push(a) });
+    s.saveSession();
+    dep.messages.value = [];
+    s.restoreSession("chat-1");
+    expect(dep.messages.value).toHaveLength(1);
+    expect(read).toEqual([["chat-1", { force: true, resumed: true }]]);
   });
 });

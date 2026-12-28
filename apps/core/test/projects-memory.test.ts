@@ -23,7 +23,7 @@ import { reverted, reglerJournalPourTests } from "../src/memory/journal";
 import { sessionIndexMessage, sessionMessageByRef, sessionSearchSnippets } from "../src/memory/sessions";
 import { recallFor } from "../src/memory/recall";
 import { projectRoutes } from "../src/projects/routes";
-import { createProject, projectOfChat, setChatProject } from "../src/projects/store";
+import { createProject, getProject, projectOfChat, setChatProject } from "../src/projects/store";
 import { appTest } from "./aides";
 
 let t: BaseDeTest;
@@ -64,7 +64,7 @@ async function call(method: "GET" | "PUT" | "POST" | "DELETE", url: string, payl
   const r = await app.inject({ method, url, ...(payload ? { payload } : {}) });
   return { status: r.statusCode, json: r.json<Json>() };
 }
-const state = async (id?: number): Promise<Json> =>
+const state = async (id?: string): Promise<Json> =>
   (await call("GET", "/api/memory/state" + (id ? `?project_id=${id}` : ""))).json;
 
 /** Adds an entry as the tool does from a chat of the scope. */
@@ -80,8 +80,8 @@ describe("memory of a project", () => {
   it("keeps the notes of a project apart; the profile stays common", async () => {
     const a = await createProject(t.base, 1, "A");
     const b = await createProject(t.base, 1, "B");
-    await remember(projectScope(a.id), "memory", "A uses tabs");
-    await remember(projectScope(a.id), "user", "Speaks French");
+    await remember(projectScope(a.key), "memory", "A uses tabs");
+    await remember(projectScope(a.key), "user", "Speaks French");
     await remember("user", "memory", "General note");
     expect((await state(a.id)).memory_md.entries).toEqual(["A uses tabs"]);
     expect((await state(b.id)).memory_md.entries).toEqual([]);
@@ -101,6 +101,8 @@ describe("memory of a project", () => {
     expect((await call("GET", `/api/memory/state?project_id=${a.id}`)).status).toBe(404);
     expect((await call("DELETE", `/api/memory/state?project_id=${a.id}`)).status).toBe(404);
     uid = 1;
+    // An empty id is not the memory of the account.
+    expect((await call("DELETE", "/api/memory/state?project_id=")).status).toBe(404);
     expect((await call("DELETE", `/api/memory/state?project_id=${a.id}`)).status).toBe(200);
     expect((await state(a.id)).memory_md.entries).toEqual([]);
     expect((await state()).memory_md.entries).toEqual(["General note"]);
@@ -109,8 +111,8 @@ describe("memory of a project", () => {
   it.each([["Typed"], []])("refuses an edit started before another write: %j", async (...typed) => {
     const a = await createProject(t.base, 1, "A");
     const url = `/api/memory/state/memory?project_id=${a.id}`;
-    await remember(projectScope(a.id), "memory", "First");
-    await remember(projectScope(a.id), "memory", "Second");
+    await remember(projectScope(a.key), "memory", "First");
+    await remember(projectScope(a.key), "memory", "Second");
     const stale = await call("PUT", url, { entries: typed, before: ["First"] });
     expect([stale.status, stale.json["detail"]]).toEqual([409, "memory_changed"]);
     expect((await call("PUT", url, { entries: typed, before: ["First", "Second"] })).status).toBe(200);
@@ -119,14 +121,15 @@ describe("memory of a project", () => {
 
   it("a new project starts with an empty memory, whatever a restored database left", async () => {
     await remember(projectScope(1), "memory", "Left over");
-    expect((await call("POST", "/api/projects", { name: "A" })).json["id"]).toBe(1);
-    expect((await state(1)).memory_md.entries).toEqual([]);
+    const id = String((await call("POST", "/api/projects", { name: "A" })).json["id"]);
+    expect((await getProject(t.base, 1, id))?.key).toBe(1);
+    expect((await state(id)).memory_md.entries).toEqual([]);
   });
 
   it("undoes a write where it was made", async () => {
     const a = await createProject(t.base, 1, "A");
     await remember("user", "memory", "General note");
-    const { op } = await remember(projectScope(a.id), "memory", "Wrong");
+    const { op } = await remember(projectScope(a.key), "memory", "Wrong");
     expect(op).toBeTruthy();
     expect((await call("GET", `/api/memory/ops/${op}`)).status).toBe(200);
     expect((await call("POST", `/api/memory/ops/${op}/undo`)).status).toBe(200);
@@ -136,9 +139,9 @@ describe("memory of a project", () => {
 
   it("goes with the project; the general memory stays", async () => {
     const a = await createProject(t.base, 1, "A");
-    await remember(projectScope(a.id), "memory", "A uses tabs");
+    await remember(projectScope(a.key), "memory", "A uses tabs");
     await remember("user", "memory", "General note");
-    const [file] = resolvePaths("alice", projectScope(a.id), root);
+    const [file] = resolvePaths("alice", projectScope(a.key), root);
     expect(existsSync(file)).toBe(true);
     expect((await call("DELETE", `/api/projects/${a.id}`)).status).toBe(200);
     expect(existsSync(file)).toBe(false);
@@ -167,14 +170,14 @@ describe("memory of a project", () => {
       content: "alpha subagent",
     });
     await setChatProject(t.base, 1, "in", a.id);
-    expect(await projectOfChat(t.base, 1, "in")).toBe(a.id);
+    expect(await projectOfChat(t.base, 1, "in")).toBe(a.key);
     expect(await projectOfChat(t.base, 2, "in")).toBeNull();
     const all = await sessionSearchSnippets(t.base, 1, "alpha");
     expect(all.map((r) => r.session_id).sort()).toEqual(["in", "in#task-1", "out"]);
-    const kept = await sessionSearchSnippets(t.base, 1, "alpha", 5, null, { projectId: a.id });
+    const kept = await sessionSearchSnippets(t.base, 1, "alpha", 5, null, { projectId: a.key });
     expect(kept.map((r) => r.session_id).sort()).toEqual(["in", "in#task-1"]);
     const other = all.find((r) => r.session_id === "out");
-    expect(await sessionMessageByRef(t.base, 1, other?.ref ?? 0, a.id)).toBeNull();
+    expect(await sessionMessageByRef(t.base, 1, other?.ref ?? 0, a.key)).toBeNull();
     expect(await sessionMessageByRef(t.base, 1, other?.ref ?? 0)).not.toBeNull();
   });
 
@@ -250,7 +253,7 @@ describe("memory of a project", () => {
 
   it("undoes one write among later ones", async () => {
     const a = await createProject(t.base, 1, "A");
-    const scope = projectScope(a.id);
+    const scope = projectScope(a.key);
     await remember(scope, "memory", "one");
     const { op } = (await tool(scope, { action: "replace", target: "one", content: "two" })) as {
       op: string;
@@ -270,7 +273,7 @@ describe("memory of a project", () => {
 
   it("finds a replaced note by a search, told as no longer current; not a removed one", async () => {
     const a = await createProject(t.base, 1, "A");
-    const scope = projectScope(a.id);
+    const scope = projectScope(a.key);
     await remember(scope, "memory", "The build uses make");
     await tool(scope, { action: "replace", target: "uses make", content: "The build uses npm" });
     const search = async (query: string) =>
@@ -278,7 +281,7 @@ describe("memory of a project", () => {
         {
           base: t.base,
           idUtilisateur: () => Promise.resolve(1),
-          project: () => Promise.resolve(a.id),
+          project: () => Promise.resolve(a.key),
           notes: () => storeFor("memory", "alice", scope, root),
         },
         { username: "alice", userId: 1 } as never,
@@ -302,7 +305,7 @@ describe("memory of a project", () => {
 
   it("reads and searches under a limit, whatever the shape of the notes", async () => {
     const a = await createProject(t.base, 1, "A");
-    const scope = projectScope(a.id);
+    const scope = projectScope(a.key);
     for (let i = 0; i < 6; i++) await remember(scope, "memory", `Rules / N${i} ${`word${i} `.repeat(1200)}`);
     for (const target of ["", "Rules", "zzzz", `a${" ".repeat(80_000)}b`])
       expect(JSON.stringify(await tool(scope, { action: "read", target })).length).toBeLessThan(20_000);
@@ -311,7 +314,7 @@ describe("memory of a project", () => {
       {
         base: t.base,
         idUtilisateur: () => Promise.resolve(1),
-        project: () => Promise.resolve(a.id),
+        project: () => Promise.resolve(a.key),
         notes: () => store,
       },
       { username: "alice", userId: 1 } as never,
@@ -345,7 +348,7 @@ describe("memory of a project", () => {
     const block = await recallFor(t.base, {
       uid: 1,
       username: "alice",
-      projectId: a.id,
+      projectId: a.key,
       chatId: "now",
       text: "quelle empreinte du certificat ?",
       seen: "",
@@ -356,7 +359,7 @@ describe("memory of a project", () => {
 
   it("shows whole the latest notes of a day, whatever their commits", async () => {
     const a = await createProject(t.base, 1, "A");
-    const scope = projectScope(a.id);
+    const scope = projectScope(a.key);
     for (const [content, commit] of [
       [`Rules / Old\n${"old ".repeat(600)}`, "ffff111"],
       [`Rules / New\n${"new ".repeat(600)}`, "0000111"],
@@ -376,7 +379,7 @@ describe("memory of a project", () => {
 
   it("joins to a question what the project knows, once, and nothing off topic", async () => {
     const a = await createProject(t.base, 1, "A");
-    const scope = projectScope(a.id);
+    const scope = projectScope(a.key);
     await remember(scope, "memory", "Arrondi de la TVA\nIl se fait à la ligne, jamais sur le total.");
     await remember(scope, "memory", "Déploiement\nLe serveur de recette redémarre la nuit.");
     for (const [id, project] of [
@@ -395,7 +398,7 @@ describe("memory of a project", () => {
       });
     }
     const ask = (text: string, seen = "", chatId = "new") =>
-      recallFor(t.base, { uid: 1, username: "alice", projectId: a.id, chatId, text, seen });
+      recallFor(t.base, { uid: 1, username: "alice", projectId: a.key, chatId, text, seen });
     const block = (await ask("comment on arrondit la TVA ?")) ?? "";
     expect(block).toContain("jamais sur le total");
     expect(block).not.toContain("recette");

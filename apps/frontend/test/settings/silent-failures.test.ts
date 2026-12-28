@@ -124,6 +124,19 @@ describe.each([
 });
 
 describe("Archives: bulk delete and clears", () => {
+  it("each deletion leaves the thread it removed", async () => {
+    const { ctx } = contexte(async () => json({ ok: true, deleted: 1, items: [] }));
+    const left: unknown[] = [];
+    const a = createArchives(Vue as unknown as VueApi, {
+      ...ctx,
+      leaveDeletedChats: (ids) => left.push(ids),
+    });
+    await a.deleteArchive("c1");
+    a.archiveSelected.value = ["c2", "c3"];
+    await a.deleteSelectedArchives();
+    await a.clearAllChats();
+    expect(left).toEqual([["c1"], ["c2", "c3"], undefined]);
+  });
   it("a refused bulk delete or clear says so instead of staying silent", async () => {
     const { ctx, toasts } = contexte(ERREUR_500);
     const a = createArchives(Vue as unknown as VueApi, ctx);

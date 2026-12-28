@@ -15,7 +15,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { creerFamilleChat } from "../../src/chat/routes";
-import { getChat, listChats, upsertChat } from "../../src/chat/stockage";
+import { archiveChat, getChat, listChats, upsertChat } from "../../src/chat/stockage";
 import { reglerExecutionPourTests } from "../../src/turn/execution";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";
 import { viderAdmissionPourTests } from "../../src/turn/admission";
@@ -87,5 +87,21 @@ describe("chat id owned by another account", () => {
     expect(await getChat(t.base, 1, "partage")).toBeNull();
     const aliceChats = await listChats(t.base, 1, 0);
     expect(aliceChats.map((c) => [c.id, c.title])).toEqual([[last["chat_id"], "q"]]);
+  });
+});
+
+describe("archived chat continued by its user", () => {
+  it("comes back in the list", async () => {
+    await upsertChat(t.base, 1, "old", "Old", [{ role: "user", content: "a" }], 5);
+    await archiveChat(t.base, 1, "old");
+    const r = await app.inject({
+      method: "POST",
+      url: "/api/chat-saved-stream3",
+      headers: { "content-type": "application/json" },
+      payload:
+        '{"chat_id": "old", "messages": [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}, {"role": "user", "content": "c"}]}',
+    });
+    expect(r.statusCode).toBe(200);
+    expect((await listChats(t.base, 1, 0)).map((c) => c.id)).toEqual(["old"]);
   });
 });

@@ -228,7 +228,7 @@ describe("logo stored as a data-URI whose base64 does not decode: no stored logo
           expect(appLogo.json()).toEqual({ detail: "No application logo stored." });
           expect(publicConfig).toMatchObject({
             welcome: { image_b64: uri },
-            app_logo_url: "static/elpis-256.png",
+            app_logo_url: "/static/elpis-256.png",
           });
         } else {
           expect(publicConfig).toMatchObject({

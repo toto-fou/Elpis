@@ -67,8 +67,8 @@ describe("brand and pages", () => {
     for (const [appLogo, mascot, logos] of [
       [uploaded, null, [uploaded]],
       [uploaded, "kiki", [uploaded]],
-      ["static/elpis-256.png", null, ["static/elpis-256.png"]],
-      ["static/elpis-256.png", "kiki", []],
+      ["/static/elpis-256.png", null, ["/static/elpis-256.png"]],
+      ["/static/elpis-256.png", "kiki", []],
     ] as const) {
       const { all } = open({ appLogo, currentSkin: { mascot } });
       expect(all("aside img").map((i) => i.getAttribute("src"))).toEqual(logos);
@@ -323,13 +323,34 @@ describe("conversations", () => {
   it("its menu: right click, no button on the row", () => {
     const { all } = open();
     const row = all("[data-chat-row]")[1]!;
-    expect(row.querySelectorAll("button")).toHaveLength(1);
+    expect(row.querySelectorAll("a")).toHaveLength(1);
+    expect(row.querySelectorAll("button")).toHaveLength(0);
     row
       .querySelector("[data-chat-open]")!
       .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     expect(callsTo("openContextMenu").map((a) => a.slice(1))).toEqual([
       ["chat", { id: "c2", title: "Revue PR" }],
     ]);
+  });
+
+  it("its link: a plain click opens the chat here, a modifier key leaves it to the browser", () => {
+    const { all } = open();
+    const link = all("[data-chat-open]")[1]!;
+    expect(link.getAttribute("href")).toBe("/chat/c2");
+    const click = (o: MouseEventInit): boolean =>
+      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...o }));
+    const seen: boolean[] = [];
+    const stay = (e: Event): void => {
+      seen.push(e.defaultPrevented);
+      e.preventDefault();
+    };
+    window.addEventListener("click", stay);
+    click({ ctrlKey: true });
+    expect(callsTo("loadChat")).toEqual([]);
+    click({});
+    window.removeEventListener("click", stay);
+    expect(callsTo("loadChat")).toEqual([["c2"]]);
+    expect(seen).toEqual([false, true]);
   });
 
   it("a row stays marked while its menu is open", async () => {
@@ -346,11 +367,11 @@ describe("conversations", () => {
     const { all } = open(
       {
         chatHistory: [
-          { id: "c1", title: "Un", project_id: 7 },
+          { id: "c1", title: "Un", project_id: "p7" },
           { id: "c2", title: "Deux" },
         ],
       },
-      state({ projectName: (id: unknown) => (id === 7 ? "Supervision" : null) }),
+      state({ projectName: (id: unknown) => (id === "p7" ? "Supervision" : null) }),
     );
     expect(all("[data-row-project]").map((i) => [i.title, i.getAttribute("aria-label")])).toEqual([
       ["Supervision", "Supervision"],

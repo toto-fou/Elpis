@@ -57,7 +57,7 @@ describe("voice", () => {
   it("an unreachable engine lists no voice and logs why", async () => {
     const cfg = {
       ...configVoix(configFileOf({})).tts,
-      format: "piper-http",
+      format: "piper-http" as const,
       endpoint_url: "http://127.0.0.1:1",
       timeout_sec: 0.5,
     };

@@ -311,12 +311,12 @@ describe("replies of the speech services", () => {
     await lan.arreter();
   });
 
-  const section = (format: string): SttConfig => ({
+  const section = (format: SttConfig["format"]): SttConfig => ({
     ...configVoix(configFileOf({})).stt,
     format,
     endpoint_url: lan.url,
   });
-  const voix = (format: string, extra: Partial<TtsConfig> = {}): TtsConfig => ({
+  const voix = (format: TtsConfig["format"], extra: Partial<TtsConfig> = {}): TtsConfig => ({
     ...configVoix(configFileOf({})).tts,
     format,
     endpoint_url: lan.url,

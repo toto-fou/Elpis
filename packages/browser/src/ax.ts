@@ -442,13 +442,14 @@ export function detectSitesFromText(text: string | null | undefined): string[] {
 }
 
 /** Lecture de l'URL courante d'une session auprès du service navigateur du compte (hôte d'outils) ; `null` au moindre échec. */
-export type LireUrlSession = (sessionId: string) => Promise<string | null>;
+export type LireUrlSession = (sessionId: string, signal?: AbortSignal) => Promise<string | null>;
 
 /** `detect_session_url` : dernière session Playwright citée par un résultat d'outil, puis son URL courante par `lire` ; `null` au moindre échec. */
 export async function detectSessionUrl(
   messages: readonly unknown[] | null | undefined,
   owner: string,
   lire: LireUrlSession,
+  signal?: AbortSignal,
 ): Promise<string | null> {
   if (!messages || messages.length === 0) return null;
   let sessionId: string | null = null;
@@ -464,8 +465,9 @@ export async function detectSessionUrl(
   }
   if (!sessionId || !owner) return null;
   try {
-    return await lire(sessionId);
+    return await lire(sessionId, signal);
   } catch {
+    if (signal?.aborted) throw signal.reason;
     return null;
   }
 }

@@ -717,7 +717,7 @@
   },
   "packages/common/src/legacy/json-lecture.ts": {
     "elpis/no-silent-failure": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/common/src/legacy/python.ts": {

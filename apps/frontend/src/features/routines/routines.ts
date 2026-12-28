@@ -605,7 +605,8 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   /** Toast of a failed call: network drop, else the server's detail when asked for, else the action's own text. */
   function failed(r: ApiResult<unknown>, fallback: TextKey, withDetail = false): void {
     const detail = withDetail && "error" in r ? r.error.detail : null;
-    showToast(r.type === "network" ? t("common:errors.network") : detail || t(fallback), "error");
+    const key: TextKey = r.type === "network" ? "common:errors.network" : fallback;
+    showToast(detail || t(key), "error");
   }
 
   async function saveRoutine(opts: { paused?: boolean } = {}): Promise<void> {

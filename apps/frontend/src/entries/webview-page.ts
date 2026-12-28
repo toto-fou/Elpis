@@ -10,6 +10,8 @@ declare const ELPIS_VIEW: PreviewedServer;
 
 const { worker } = ELPIS_VIEW;
 if (worker === undefined) {
+  // With the origin of Elpis, the application would act as the account: nothing is shown.
+  if (window.origin !== "null") throw new Error("[preview] the page is not isolated");
   const addresses = addressesOf(ELPIS_VIEW, location, () => document.baseURI);
   adaptWorkers(document.currentScript?.textContent ?? "", ELPIS_VIEW, addresses);
   adaptNetwork(window, addresses);

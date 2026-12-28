@@ -405,7 +405,7 @@ function read(
 ): string {
   // Read without scripts, the content of a `noscript` would be shown, and end the head; a script or a comment may only speak of it.
   const text = html.replace(
-    /(<script\b[\s\S]*?<\/script\s*>|<!--[\s\S]*?-->)|(<noscript\b[^>]*>)[\s\S]*?(?=<\/noscript)/giu,
+    /(<script\b[\s\S]*?<\/script\b[^>]*>|<!--[\s\S]*?--!?>)|(<noscript\b[^>]*>)[\s\S]*?(?=<\/noscript)/giu,
     (_all, other: string | undefined, start: string) => other ?? start,
   );
   const page = new DOMParser().parseFromString(text, "text/html");
@@ -447,6 +447,10 @@ function read(
   return type + root.outerHTML;
 }
 
+/** The page as its server wrote it: the browser keeps a long text in several nodes. */
+const sentPage = (): string =>
+  Array.from(document.querySelector("plaintext")?.childNodes ?? [], (part) => part.nodeValue ?? "").join("");
+
 /** Shows the page that follows the script in the document as text, once its storages are there. */
 export function showPage(
   server: PreviewedServer,
@@ -457,8 +461,7 @@ export function showPage(
   document.addEventListener(
     "DOMContentLoaded",
     () => {
-      const text = document.querySelector("plaintext")?.textContent ?? "";
-      const html = read(text.replace(/^\uFEFF/u, ""), server, addresses, adaptAll);
+      const html = read(sentPage().replace(/^\uFEFF/u, ""), server, addresses, adaptAll);
       // A turn later: Chrome does not run the modules of a page written while the former one ends.
       const shown = (): void => {
         const { show, leave } = keepAddress(addresses);

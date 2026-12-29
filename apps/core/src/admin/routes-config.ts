@@ -3,7 +3,6 @@
 import { readFileSync } from "node:fs";
 
 import {
-  bestEffort,
   ecrireSecret,
   estDict,
   HttpError,
@@ -33,7 +32,8 @@ import {
 import { parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { auditer, lireConfigPourEcrire } from "./aides";
+import { auditerRequete as auditer } from "../audit-log/auditer";
+import { readConfigToRewrite } from "../ops/config-file";
 import {
   applySectionOwnership,
   cheminsGeresChanges,
@@ -64,7 +64,6 @@ import {
 } from "./config-secrets";
 import type { UnmatchedMask } from "./config-secrets";
 import { sectionDict } from "./securite";
-import { closeEndpointClient } from "../context/compresseur";
 import type { Journal } from "../journal";
 import { estErreurOs } from "../ops/erreurs-os";
 import { cheminLisible, diffConfig } from "./config-diff";
@@ -74,8 +73,6 @@ import type { CoreModule } from "../core-module";
 
 interface DependancesAdminConfig {
   readonly journal: Journal;
-  /** `close_endpoint_client` du compresseur (client HTTP recréé avec la nouvelle adresse). */
-  readonly fermerClientCompression?: () => Promise<void>;
 }
 
 const MESSAGE_TROP_PROFOND = "The content is nested too deeply.";
@@ -154,8 +151,6 @@ type IssuePatch =
   | ["ok", number];
 
 export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
-  const fermerClient = dep.fermerClientCompression ?? closeEndpointClient;
-
   function recharger(contexte: string): void {
     try {
       reloadCompressionConfigFromDisk();
@@ -212,10 +207,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       const v = bounded(corps.threshold_tokens, 0, 4_000_000, c.COMPACTION_THRESHOLD_TOKENS);
       c.COMPACTION_THRESHOLD_TOKENS = v <= 0 ? 0 : Math.max(2_048, v);
     }
-    await bestEffort("[admin] LLM client close", fermerClient);
     try {
       await sousVerrouConfigJson(() => {
-        const cfg = lireConfigPourEcrire();
+        const cfg = readConfigToRewrite();
         const llm = sectionDict(cfg, "llm");
         const comp = sectionDict(llm, "compression");
         const champs = champsCompression(c);

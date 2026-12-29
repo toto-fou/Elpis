@@ -9,9 +9,11 @@ import type { CorpsCibleBase } from "@elpis/contracts";
 import { dbInfo } from "@elpis/db";
 import type { Base } from "@elpis/db";
 
+import type { CoreModule } from "../core-module";
 import type { Journal } from "../journal";
 import { cibleActive, jobStatus, pendingPassword, startJob, writeDatabaseConfig } from "../ops/bascule";
 import type { DependancesBascule } from "../ops/bascule";
+import { knownGenerations, redemarrerMainPuisSoi } from "../ops/redemarrage";
 import type { SourceGenerations } from "../ops/redemarrage";
 import { checkTarget, describe, ErreurTransfert, transferer } from "../ops/transfert";
 import type { Cible, CibleServeur } from "../ops/transfert";
@@ -171,3 +173,25 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-database",
+  routes: (ctx) => {
+    const journal = ctx.journal.child({ domaine: "admin" });
+    const { versMain } = ctx.events;
+    const generations = knownGenerations(versMain);
+    const restart = {
+      cycle: ctx.cycle,
+      journal,
+      diffuserPartout: (m: Dict) => ctx.events.diffuserPartout(m),
+      generations,
+      ...(versMain ? { jetonMain: versMain.jeton } : {}),
+    };
+    return creerFamilleAdminBase({
+      base: ctx.base,
+      journal,
+      generations,
+      recharger: () => redemarrerMainPuisSoi(restart, "database"),
+    });
+  },
+};

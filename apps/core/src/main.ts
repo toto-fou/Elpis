@@ -35,7 +35,7 @@ async function main(): Promise<void> {
     corsOrigines: corsOrigins(),
     ...composition,
   });
-  await cycle.demarrer(mode);
+  await cycle.demarrer();
   const { hote: host, port } = adresseEcoute(
     process.env["BIND"],
     mode,

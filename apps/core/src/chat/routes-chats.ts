@@ -38,6 +38,7 @@ import { setChatProject } from "../projects/store";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
+import { JOBS } from "../core-module";
 import type { CoreModule } from "../core-module";
 
 /** `_no_cache` (routes/_helpers.py). */
@@ -181,12 +182,10 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
 export const module: CoreModule = {
   name: "chats",
   routes: (ctx) => {
-    const jobs = ctx.jobs;
+    const jobs = ctx.require(JOBS);
     return creerFamilleChats({
       base: ctx.base,
-      ...(jobs
-        ? { reveilCoupe: (uid: number, chatId: string) => jobs.reveilPoseSurLeChat(uid, chatId) }
-        : {}),
+      reveilCoupe: (uid, chatId) => jobs.reveilPoseSurLeChat(uid, chatId),
     });
   },
 };

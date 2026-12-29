@@ -50,11 +50,7 @@ import { refusMcpEnHttp } from "../../secrets/mcp";
 import { requestAccountId } from "../../accounts/routes";
 import { parseBody, parseInput, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../../core-module";
-import { brancherGardeUrl } from "@elpis/mcp";
-import { blockRemoteUrlReason } from "@elpis/security";
-import { brancherCoffreMcpDuCore } from "../../secrets/mcp";
 import type { CycleDeVie } from "../../cycle";
-import type { ModeApp } from "../../mode";
 import { prewarmMcpTools } from "./clients";
 import { comptesMemoire } from "../../memory";
 import { outilsMemoire } from "../../memory/mcp";
@@ -369,13 +365,8 @@ function creerFamilleMcp(dep: DependancesMcp): Famille {
 }
 
 /** MCP tools warmed up in the background when main starts; `MCP_PREWARM=0` turns it off. */
-function brancherPrechauffageMcp(
-  mode: ModeApp,
-  cycle: CycleDeVie,
-  env: NodeJS.ProcessEnv = process.env,
-): void {
-  if (mode !== "main" || ["0", "false", "no", ""].includes((env["MCP_PREWARM"] ?? "1").trim().toLowerCase()))
-    return;
+function brancherPrechauffageMcp(cycle: CycleDeVie, env: NodeJS.ProcessEnv = process.env): void {
+  if (["0", "false", "no", ""].includes((env["MCP_PREWARM"] ?? "1").trim().toLowerCase())) return;
   cycle.auDemarrage(
     "warm-up of the MCP tools",
     async () => {
@@ -385,19 +376,13 @@ function brancherPrechauffageMcp(
         if (!cycle.signalArret.aborted) throw e;
       }
     },
-    { modes: ["main"], arrierePlan: true },
+    { arrierePlan: true },
   );
 }
 
 export const module: CoreModule = {
   name: "mcp",
-  wire: {
-    auth: () => {
-      brancherGardeUrl((url, schemas) => blockRemoteUrlReason(url, { allowSchemes: schemas }));
-      brancherCoffreMcpDuCore();
-    },
-    scheduler: (ctx) => brancherPrechauffageMcp(ctx.mode, ctx.cycle),
-  },
+  wire: { scheduler: (ctx) => brancherPrechauffageMcp(ctx.cycle) },
   routes: (ctx) => creerFamilleMcp({ base: ctx.base }),
 };
 
@@ -412,10 +397,9 @@ export function brancherFamillesDuCompte(base: Base): void {
   ]);
 }
 
-/** In-process MCP server of the account tools, created once and closed at stop; main only. */
+/** In-process MCP server of the account tools, created once and closed at stop. */
 export const inProcess: CoreModule = {
   name: "mcp-in-process",
-  modes: ["main"],
   wire: {
     jobs: (ctx) => {
       if (serveurEnProcessus() !== null) return;

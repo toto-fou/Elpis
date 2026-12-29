@@ -40,7 +40,7 @@ import { isReservedAuthName } from "./scope";
 import { readSecretForUse, applicableSecrets } from "./usage";
 import type { UsageContext } from "./usage";
 import { requestAccountId } from "../accounts/routes";
-import { signedAccount } from "../relay/http-routes";
+import { signedAccount } from "../relay/identite";
 import type { InternalDeps } from "../relay/http-routes";
 import type { CoreModule } from "../core-module";
 

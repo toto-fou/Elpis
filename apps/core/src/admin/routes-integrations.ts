@@ -5,15 +5,7 @@ import type { Dict } from "@elpis/common";
 import { schemaCorpsEssaiVoix, schemaCorpsModelesVoix, schemaCorpsPromptSysteme } from "@elpis/contracts";
 import { httpsEnabled } from "@elpis/config";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
-import {
-  exportServers,
-  invaliderMcp,
-  load,
-  manifestPath,
-  reload,
-  ROLE_TOOLHOST,
-  schemaPath,
-} from "@elpis/mcp";
+import { exportServers, load, manifestPath, reload, ROLE_TOOLHOST, schemaPath } from "@elpis/mcp";
 import type { FastifyRequest } from "fastify";
 
 import {
@@ -37,6 +29,8 @@ import { assembleSystemMessages, listKnownCategories, preview } from "../prompts
 import { hostFromSpec } from "../relay/hotes";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
+import { CLIENT_VOIX } from "../voice/client";
+import { installerClientVoix } from "../voice/ports";
 import type { CoreModule } from "../core-module";
 
 interface DependancesAdminIntegrations {
@@ -173,9 +167,8 @@ async function exporterManifeste(req: FastifyRequest): Promise<Dict> {
   return { ok: true, transport: q.transport, base_url: base, with_token: Boolean(jeton), ...doc, omis };
 }
 
-/** `POST …/reload` : pool de ce process recyclé (cache du manifeste purgé, échec journalisé) puis relecture forcée de `mcp.json`, gardée en cache. */
+/** `POST …/reload`: `mcp.json` read again, then kept in the cache. */
 async function rechargerManifeste(): Promise<Dict> {
-  await invaliderMcp({ type: "manifeste" });
   const m = reload();
   return {
     ok: true,
@@ -215,5 +208,6 @@ export function creerFamilleAdminIntegrations(dep: DependancesAdminIntegrations)
 
 export const module: CoreModule = {
   name: "admin-integrations",
+  wire: { jobs: () => installerClientVoix(CLIENT_VOIX) },
   routes: (ctx) => creerFamilleAdminIntegrations({ journal: ctx.journal.child({ domaine: "admin" }) }),
 };

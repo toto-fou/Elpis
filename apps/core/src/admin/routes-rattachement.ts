@@ -8,7 +8,7 @@ import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
-import { auditer } from "./aides";
+import { auditerRequete as auditer } from "../audit-log/auditer";
 import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { validerMotDePasse } from "../accounts/aides";
 import { fournisseurParId } from "../identity/fournisseurs";

@@ -219,9 +219,11 @@ files of each `src`.
 
 ### `apps/core/` — the TypeScript core
 
-- `src/main.ts` (process, signals), `composition.ts` (assembly), `modules.ts`
-  (the list of features, in boot and mount order; each feature is a
-  `CoreModule`, `core-module.ts`), `mode.ts` (`APP_MODE`: `main` or `admin`).
+- `src/main.ts` (process, signals), `composition.ts` (assembly),
+  `modules-main.ts` and `modules-admin.ts` (the features of each process, in
+  boot and mount order; each feature is a `CoreModule`, `core-module.ts`),
+  `mode.ts` (`APP_MODE`: `main` or `admin`). A process loads its own list only:
+  the chat loads no console code, the console no part of the conversation engine.
   Each feature folder holds its HTTP routes (`routes.ts`, sometimes
   `http-routes.ts` or `routes-<topic>.ts`); `desktop/` holds the routes of the
   desktop machines and of the desktop agent's installers.

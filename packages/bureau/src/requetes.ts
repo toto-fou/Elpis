@@ -8,7 +8,15 @@ import type { SecureContext } from "node:tls";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
-import { CancelledError, hostname, port, urljoin, urlparse, urlunparse } from "@elpis/common";
+import {
+  CancelledError,
+  decodeReplacing,
+  hostname,
+  port,
+  urljoin,
+  urlparse,
+  urlunparse,
+} from "@elpis/common";
 import {
   BLANC_PY,
   chargerJsonPy,
@@ -169,34 +177,10 @@ export function encodageReponse(typeContenu: string | null): string | null {
   return null;
 }
 
-const UTF8 = new Set(["utf8", "u8", "utf", "cp65001"]);
-const LATIN1 = new Set(["latin1", "iso88591", "iso885911987", "l1", "cp819", "8859", "latin"]);
-const ASCII = new Set(["ascii", "usascii", "646", "us"]);
-
-/** `str(contenu, encodage, errors="replace")` ; encodage inconnu : UTF-8, comme le repli de requests. */
-export function decoderRemplacement(corps: Uint8Array, encodage: string): string {
-  const n = encodage.toLowerCase().replace(/[-_ ]/g, "");
-  if (LATIN1.has(n)) return Buffer.from(corps).toString("latin1");
-  if (ASCII.has(n)) {
-    let s = "";
-    for (const o of corps) s += o < 0x80 ? String.fromCharCode(o) : String.fromCharCode(0xfffd);
-    return s;
-  }
-  if (n === "utf8sig") return new TextDecoder("utf-8").decode(corps);
-  if (!UTF8.has(n)) {
-    try {
-      return new TextDecoder(encodage).decode(corps);
-    } catch {
-      return new TextDecoder("utf-8", { ignoreBOM: true }).decode(corps);
-    }
-  }
-  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(corps);
-}
-
 /** `Response.text` ; sans charset déclaré ni type texte ou JSON, UTF-8 au lieu de la détection de charset_normalizer. */
 export function texteReponse(r: ReponsePost): string {
   if (!r.corps.length) return "";
-  return decoderRemplacement(r.corps, encodageReponse(r.typeContenu) ?? "utf-8");
+  return decodeReplacing(r.corps, encodageReponse(r.typeContenu) ?? "utf-8");
 }
 
 /** `guess_json_utf`. */

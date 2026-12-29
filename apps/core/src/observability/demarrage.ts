@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/demarrage.ts — moteur des métriques dans le cycle de vie : échantillonneur du process, moniteur de fond de l'admin, compteurs applicatifs. */
+/** apps/core/src/observability/demarrage.ts — metrics engine in the lifecycle of the process: process sampler, background monitor of the console, application counters. */
 import type { Base } from "@elpis/db";
 
+import { memoKey } from "../core-module";
+import type { CoreModule } from "../core-module";
 import type { CycleDeVie } from "../cycle";
 import type { Evenements } from "../events";
 import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
-import { processScheduler } from "../routines/scheduler";
+import { processScheduler } from "../routines/ports";
 import { nombreTachesChat } from "../turn/etat";
 import { Echantillonneur, installerCompteurProcessus } from "./echantillonneur";
 import type { ContexteMetriques } from "./providers/base";
@@ -43,13 +45,9 @@ export function brancherMoteurMetriques(o: {
     echantillonneur.arreter();
   };
   if (moniteur !== null)
-    cycle.auDemarrage(
-      "system monitor",
-      () => {
-        if (!cycle.arretEnCours) moniteur.demarrer();
-      },
-      { modes: ["admin"] },
-    );
+    cycle.auDemarrage("system monitor", () => {
+      if (!cycle.arretEnCours) moniteur.demarrer();
+    });
   cycle.auDemarrage("process sampler", () => {
     if (!cycle.arretEnCours) echantillonneur.demarrer();
   });
@@ -57,3 +55,23 @@ export function brancherMoteurMetriques(o: {
   cycle.alArret("metrics engine", arreter);
   return { moniteur, echantillonneur, contexte: contexteMetriques(o.base, moniteur) };
 }
+
+/** The metrics engine of the process, read by the metrics page of the console. */
+export const METRICS_ENGINE = memoKey<MoteurMetriques>("metrics-engine");
+
+export const module: CoreModule = {
+  name: "metrics-engine",
+  wire: {
+    bus: (ctx) =>
+      ctx.provide(
+        METRICS_ENGINE,
+        brancherMoteurMetriques({
+          mode: ctx.mode,
+          base: ctx.base,
+          cycle: ctx.cycle,
+          evenements: ctx.events,
+          journal: ctx.journal.child({ domaine: "metrics" }),
+        }),
+      ),
+  },
+};

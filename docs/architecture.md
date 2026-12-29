@@ -275,8 +275,9 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
 1. **`apps/core/`** — the core, one bundle (`dist/main.mjs`) launched twice:
    `APP_MODE=main` (chat, editor, sandbox, routines, static files) and
    `APP_MODE=admin` (console, `/api/admin/*`). `src/main.ts` (process,
-   signals), `composition.ts` (dependency wiring), `modules.ts` (the list of
-   features in boot and mount order; each feature folder holds its routes in
+   signals), `composition.ts` (dependency wiring), `modules-main.ts` and
+   `modules-admin.ts` (the features of each process, in boot and mount order: a
+   process loads its own list only; each feature folder holds its routes in
    `routes.ts` or `http-routes.ts`). One line per folder of `src/`:
    - chat: `turn/` (admission, preparation, execution, NDJSON pump,
      persistence), `loop/` (agent loop), `chat/` (storage, prompts,

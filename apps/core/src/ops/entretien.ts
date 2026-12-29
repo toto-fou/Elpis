@@ -172,6 +172,6 @@ export function demarrerEntretien(
       journal.info(`[maintenance] maintenance scheduler started (daily hour=${config.MAINTENANCE_HOUR}h).`);
       return boucleEntretien({ base, journal, arret: cycle.signalArret, ...(leader ? { leader } : {}) });
     },
-    { modes: ["main"], arrierePlan: true },
+    { arrierePlan: true },
   );
 }

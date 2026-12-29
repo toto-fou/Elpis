@@ -10,7 +10,6 @@ import { bestEffort, HttpError, sansFormule, safeSlice, trimWhiteSpace } from "@
 import type { Dict } from "@elpis/common";
 import { configFile, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 
-import { lireConfigPourEcrire } from "../admin/aides";
 import { sectionDict } from "../admin/securite";
 import { localDatetime, walCheckpoint } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
@@ -20,6 +19,7 @@ import { journal } from "../journal";
 import { auditerRequete } from "../audit-log/auditer";
 import { exigerLectureConsole } from "../admin/garde-console";
 import { clauseTri, conditionRecherche, decalage } from "../admin/liste-paginee";
+import { readConfigToRewrite } from "../ops/config-file";
 import { echantillonsDuProcess } from "./echantillonneur";
 import { storedCount } from "./figures-schema";
 import type { Echantillons } from "./echantillonneur";
@@ -33,10 +33,7 @@ import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
-import type { CoreContext } from "../core-module";
-import { memoKey } from "../core-module";
-import { brancherMoteurMetriques } from "./demarrage";
-import type { MoteurMetriques } from "./demarrage";
+import { METRICS_ENGINE } from "./demarrage";
 
 const log = journal("metrics");
 
@@ -290,7 +287,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         const action = parseBody(req, schemaCorpsJetonScrape.optional())?.action ?? "generate";
         const jeton = action === "revoke" ? "" : genererJeton();
         await sousVerrouConfigJson(() => {
-          const cfg = lireConfigPourEcrire();
+          const cfg = readConfigToRewrite();
           sectionDict(cfg, "metrics")["scrape_token"] = jeton;
           writeConfigJson(cfg);
         });
@@ -470,32 +467,8 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
   };
 }
 
-const ENGINE = memoKey<MoteurMetriques>("metrics-engine");
-
-/** The metrics engine wired on the bus, read by the metrics and operations routes. */
-export function metricsEngine(ctx: CoreContext): MoteurMetriques {
-  return ctx.require(ENGINE);
-}
-
-export const engine: CoreModule = {
-  name: "metrics-engine",
-  wire: {
-    bus: (ctx) =>
-      ctx.provide(
-        ENGINE,
-        brancherMoteurMetriques({
-          mode: ctx.mode,
-          base: ctx.base,
-          cycle: ctx.cycle,
-          evenements: ctx.events,
-          journal: ctx.journal.child({ domaine: "metrics" }),
-        }),
-      ),
-  },
-};
-
 export const module: CoreModule = {
   name: "metrics",
   routes: (ctx) =>
-    creerFamilleMetriques({ base: ctx.base, auth: ctx.auth, contexte: metricsEngine(ctx).contexte }),
+    creerFamilleMetriques({ base: ctx.base, auth: ctx.auth, contexte: ctx.require(METRICS_ENGINE).contexte }),
 };

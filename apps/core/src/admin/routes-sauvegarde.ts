@@ -24,6 +24,7 @@ import { send } from "@fastify/send";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
+import type { CoreModule } from "../core-module";
 import type { Journal } from "../journal";
 import { auditerRequete } from "../audit-log/auditer";
 import { routesOf } from "../routes";
@@ -353,3 +354,9 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-backup",
+  routes: (ctx) =>
+    creerFamilleSauvegarde({ base: ctx.base, journal: ctx.journal.child({ domaine: "admin" }) }),
+};

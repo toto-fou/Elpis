@@ -1,5 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/ports.ts — ports for the not-yet-ported observability: run scope and usage context of a routine run (B1-32). */
+/** apps/core/src/routines/ports.ts — what the rest of the core sees of the routines: scheduler of the process, run scope and usage context of a run. */
+import type { Scheduler } from "./scheduler";
+
+let current: Scheduler | null = null;
+
+/** Set by the chat process, which alone runs routines. */
+export function installScheduler(s: Scheduler | null): void {
+  current = s;
+}
+
+export function processScheduler(): Scheduler | null {
+  return current;
+}
 
 /** `run_scope("routine", …)` + `set_usage_context(source, user_id, origin_id)` of a routine run. */
 export interface RoutineScope {

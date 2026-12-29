@@ -134,15 +134,9 @@ function installDesktopPorts(base: Base): void {
 
 export const module: CoreModule = {
   name: "desktop",
-  modes: ["main"],
-  routes: (ctx) => createDesktopRoutes({ base: ctx.base }),
-};
-
-/** Desktop agent ports and connection closing, wired in every mode. */
-export const ports: CoreModule = {
-  name: "desktop-ports",
   wire: {
     auth: (ctx) => installDesktopPorts(ctx.base),
     relay: (ctx) => ctx.cycle.alArret("desktop agent connections", () => fermerAgentsBureau()),
   },
+  routes: (ctx) => createDesktopRoutes({ base: ctx.base }),
 };

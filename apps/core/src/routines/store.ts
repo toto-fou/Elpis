@@ -56,6 +56,9 @@ export const MCP_SECRET_KEYS: readonly string[] = [
 ];
 const SECRETS = new Set(MCP_SECRET_KEYS);
 
+/** Seconds without a heartbeat after which the process of a run is lost. */
+export const ORPHAN_STALE_AFTER_S = 300.0;
+
 /** `time.time()`. */
 function now(): number {
   return Date.now() / 1000;
@@ -679,6 +682,21 @@ export async function markRunCancelled(base: Base, runId: number, durationMs = 0
   );
 }
 
+/** A run stopped by its owner, from any process: a waiting run ends `cancelled` (promoted meanwhile, it is treated as running), a running run too when its heartbeat is stale; its status, `null` when only the process running it can stop it. */
+export async function cancelRun(base: Base, uid: number, run: RoutineRun): Promise<string | null> {
+  let current = run;
+  if (current.status === "waiting") {
+    if (await endWaitingRun(base, run.id, { status: "cancelled", reason: "" })) return "cancelled";
+    current = (await getRun(base, run.id, uid)) ?? current;
+  }
+  if (current.status !== "running") return current.status;
+  const hb = current.heartbeat_at;
+  if (hb !== null && now() - hb <= ORPHAN_STALE_AFTER_S) return null;
+  const start = current.started_at || now();
+  const duration = Math.trunc(Math.max(0, (hb ?? start) - start) * 1000);
+  return (await markRunCancelled(base, run.id, duration)) ? "cancelled" : current.status;
+}
+
 /** One given run, owner-scoped. */
 export async function getRun(x: Executeur, runId: number, ownerUserId: number): Promise<RoutineRun | null> {
   const r = await x.get("SELECT * FROM editor_routine_runs WHERE id=? AND owner_user_id=?", [
@@ -697,7 +715,7 @@ export async function heartbeatRun(base: Base, runId: number): Promise<boolean> 
 }
 
 /** `running` runs with a stale heartbeat moved to `orphaned` (duration = last sign of life − start), stale `waiting` runs to `skipped`; number reconciled. */
-export async function reconcileOrphans(base: Base, staleAfterS = 300.0): Promise<number> {
+export async function reconcileOrphans(base: Base, staleAfterS = ORPHAN_STALE_AFTER_S): Promise<number> {
   const t = now();
   const duration = castInt("ROUND((COALESCE(heartbeat_at, started_at) - started_at) * 1000)", base.dialecte);
   const running = await base.run(

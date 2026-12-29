@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/relay/identite.ts — enveloppe d'identité du compte et en-têtes vers l'hôte d'outils (`_identity_for`, `relay_headers`), choix du bac à sable enregistré par main. */
-import { compteSuspendu, corruptSettingsMessage, reglagesEnJson, storedSettingsFromText } from "@elpis/auth";
-import type { StoredSettings } from "@elpis/auth";
+/** apps/core/src/relay/identite.ts — identity envelope of an account: signed towards the tool host with the request headers, checked on its calls back; sandbox chosen by the account. */
+import {
+  compteSuspendu,
+  corruptSettingsMessage,
+  ligneUtilisateur,
+  reglagesEnJson,
+  storedSettingsFromText,
+} from "@elpis/auth";
+import type { DependancesAuth, StoredSettings } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
 import { estDict, HttpError, parseStoredJson } from "@elpis/common";
-import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
+import { premierEntete } from "@elpis/http";
+import { creerIdentite, IDENTITY_HEADER, sign, verify } from "@elpis/security";
 import type { Identity } from "@elpis/security";
+import type { FastifyRequest } from "fastify";
 
 import { base } from "../base";
+import { jetonServiceDuManifeste } from "../identity/service-token";
 import { journal } from "../journal";
 import type { Journal } from "../journal";
 import type { SandboxHost } from "./hotes";
@@ -62,6 +71,19 @@ export async function entetesRelais(
     authorization: `Bearer ${hote.token}`,
     [IDENTITY_HEADER]: sign(username === undefined ? identite : { ...identite, username }, hote.token),
   };
+}
+
+/** Account of the `X-Elpis-Identity` envelope signed with the service token, re-read from the database: never from the body or the request; the verified envelope follows (conversation, sub-agent). */
+export async function signedAccount(
+  dep: { readonly auth: DependancesAuth },
+  req: FastifyRequest,
+): Promise<{ uid: number; username: string; identity: Identity }> {
+  const ident = verify(premierEntete(req, IDENTITY_HEADER), jetonServiceDuManifeste());
+  if (ident === null || ident.user_id <= 0) throw new HttpError(401, "identity envelope missing or invalid");
+  const row = await ligneUtilisateur(dep.auth.base, ident.user_id);
+  if (!row || compteSuspendu(row) || row.username !== ident.username)
+    throw new HttpError(403, "unknown account");
+  return { uid: ident.user_id, username: ident.username, identity: ident };
 }
 
 /** An error for the log: its name and message. */

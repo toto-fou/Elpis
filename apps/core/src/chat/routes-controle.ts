@@ -23,7 +23,7 @@ import { endReasoning } from "../llm/providers/llama-flux";
 import { BUILTIN_KEY, resolveEngineForUser } from "../llm/moteurs";
 import { cancelChild } from "../tools/builtin/task/registre";
 import { getRun } from "../routines/store";
-import { processScheduler } from "../routines/scheduler";
+import { processScheduler } from "../routines/ports";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import {

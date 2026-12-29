@@ -11,7 +11,7 @@ import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import { currentAuditKey, auditWriteState, AUDIT_DAY, verifierJournalAudit } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { lireConfigPourEcrire } from "./aides";
+import { readConfigToRewrite } from "../ops/config-file";
 import { sectionDict } from "./securite";
 import { auditerLecture, auditerRequete } from "../audit-log/auditer";
 import { securityLogState, forgetSecurityLogState } from "../audit-log/state";
@@ -32,6 +32,7 @@ import {
   vueReglages,
 } from "../audit-log/reglages";
 import type { ReglagesJournal, ReglagesJournalLus } from "../audit-log/reglages";
+import type { CoreModule } from "../core-module";
 import type { Journal } from "../journal";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
@@ -359,7 +360,7 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
     const dossier = auditWriteState().dossier;
     const [avant, apres, brut] = await sousVerrouConfigJson(
       (): [ReglagesJournal, ReglagesJournal, unknown] => {
-        const cfg = lireConfigPourEcrire();
+        const cfg = readConfigToRewrite();
         const securite = sectionDict(cfg, "security");
         const section = securite["audit"];
         const lus = reglagesAvecTemoin(section, dossier);
@@ -427,3 +428,8 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-audit",
+  routes: (ctx) => creerFamilleAdminAudit({ journal: ctx.journal.child({ domaine: "admin" }) }),
+};

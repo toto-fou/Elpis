@@ -54,7 +54,7 @@ import { VerrouFichier } from "@elpis/locks";
 
 import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";
-import { lireConfigPourEcrire } from "../admin/aides";
+import { readConfigToRewrite } from "./config-file";
 import { errorText, estErreurOs } from "./erreurs-os";
 import { readLastSend } from "./last-send-schema";
 import { backupIncomplete, createTemporary, isBackupScope, makeBackupZip, SCOPES } from "./backup";
@@ -242,7 +242,7 @@ export async function saveRemoteConfig(incoming: unknown): Promise<Dict> {
   const cfg = normalizeRemoteConfig(incoming);
   const unreadable = unreadableOf.get(cfg) ?? [];
   await sousVerrouConfigJson(() => {
-    const full = lireConfigPourEcrire();
+    const full = readConfigToRewrite();
     const backup: Dict = estDict(full["backup"]) ? full["backup"] : {};
     const previous: Dict = estDict(backup["remote"]) ? backup["remote"] : {};
     const written: Dict = { ...cfg };
@@ -811,6 +811,6 @@ export function startBackups(
       journal.info("[backup] remote backup scheduler started.");
       return backupLoop({ base, journal, stop: cycle.signalArret, ...(leader ? { leader } : {}) });
     },
-    { modes: ["main"], arrierePlan: true },
+    { arrierePlan: true },
   );
 }

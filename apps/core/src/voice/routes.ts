@@ -27,8 +27,6 @@ import { estPrononcable, pourLaVoix } from "./texte";
 import { requestAccountId } from "../accounts/routes";
 import { lireFormulaire, parseBody, parseInput, receivedFile } from "@elpis/http";
 import type { CoreModule } from "../core-module";
-import { CLIENT_VOIX } from "./client";
-import { installerClientVoix } from "./ports";
 
 const log = journal("voice");
 
@@ -363,12 +361,5 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
 
 export const module: CoreModule = {
   name: "voice",
-  modes: ["main"],
   routes: (ctx) => creerFamilleVoix({ base: ctx.base }),
-};
-
-/** Voice client port, installed in every mode. */
-export const ports: CoreModule = {
-  name: "voice-ports",
-  wire: { jobs: () => installerClientVoix(CLIENT_VOIX) },
 };

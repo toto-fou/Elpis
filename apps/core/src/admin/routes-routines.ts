@@ -16,15 +16,18 @@ import type { Journal } from "../journal";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { routinesPolicy } from "../routines/policy";
-import type { Scheduler } from "../routines/scheduler";
-import { getRoutineInternal, listRoutines, setRoutineEnabled } from "../routines/store";
+import {
+  cancelRun,
+  getRoutineInternal,
+  listActiveRuns,
+  listRoutines,
+  setRoutineEnabled,
+} from "../routines/store";
 import { getToolCategoriesDict } from "../tools/categories";
 
 interface AdminRoutinesDeps {
   readonly base: Base;
   readonly journal: Journal;
-  /** Stops the runs of a routine turned off. */
-  readonly scheduler: Scheduler;
 }
 
 const route = routesOf(["admin"], "admin");
@@ -85,13 +88,15 @@ async function listAll(base: Base): Promise<Dict> {
   return { items };
 }
 
-/** A routine turned on or off by an administrator; turned off, its running and waiting runs are stopped. */
+/** A routine turned on or off by an administrator; turned off, its waiting and lost runs end here, the chat process cuts the others. */
 async function setEnabled(dep: AdminRoutinesDeps, req: FastifyRequest, enabled: boolean): Promise<Dict> {
   const rid = parseParams(req, { path: { routine_id: intParam() } }).path.routine_id;
   const routine = await getRoutineInternal(dep.base, rid);
   if (routine === null || !(await setRoutineEnabled(dep.base, rid, routine.owner_user_id, enabled)))
     throw new HttpError(404, "Routine not found");
-  if (!enabled) await dep.scheduler.stopRoutine(routine.owner_user_id, rid);
+  if (!enabled)
+    for (const run of await listActiveRuns(dep.base, rid, routine.owner_user_id))
+      await cancelRun(dep.base, routine.owner_user_id, run);
   auditerRequete(req, enabled ? "admin.routines.enable" : "admin.routines.disable", {
     routine_id: rid,
     owner_user_id: routine.owner_user_id,
@@ -115,9 +120,5 @@ export function createAdminRoutinesFamily(dep: AdminRoutinesDeps): Famille {
 export const module: CoreModule = {
   name: "admin-routines",
   routes: (ctx) =>
-    createAdminRoutinesFamily({
-      base: ctx.base,
-      journal: ctx.journal.child({ domaine: "admin" }),
-      scheduler: ctx.scheduler,
-    }),
+    createAdminRoutinesFamily({ base: ctx.base, journal: ctx.journal.child({ domaine: "admin" }) }),
 };

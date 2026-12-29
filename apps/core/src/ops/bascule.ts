@@ -27,7 +27,7 @@ import type { MaintenanceFlag } from "@elpis/db";
 import type { DatabaseStep } from "@elpis/contracts";
 import type { FastifyInstance } from "fastify";
 
-import { lireConfigPourEcrire } from "../admin/aides";
+import { readConfigToRewrite } from "./config-file";
 import type { Journal } from "../journal";
 import { activeGenerations } from "./redemarrage";
 import type { SourceGenerations } from "./redemarrage";
@@ -208,7 +208,7 @@ function section(cfg: Dict): Dict {
 /** Section `database` de config.json ; rend la génération publiée. Sans bascule, la cible est rangée à part (`pending`). */
 export async function writeDatabaseConfig(cible: Dict, bascule: boolean): Promise<number> {
   return sousVerrouConfigJson(() => {
-    const cfg = lireConfigPourEcrire();
+    const cfg = readConfigToRewrite();
     const db = section(cfg);
     const vide = (v: unknown): boolean => v === undefined || v === null || v === "";
     if (!bascule) {

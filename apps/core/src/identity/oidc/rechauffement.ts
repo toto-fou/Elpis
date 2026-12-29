@@ -3,9 +3,11 @@
 import { dormirMs } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
+import type { CoreModule } from "../../core-module";
 import type { Journal } from "../../journal";
 import { fournisseursActifs } from "../fournisseurs";
 import { lireReglagesAuth } from "../reglages";
+import { oidcConfigurations } from "./configuration";
 import type { FabriqueConfigurations } from "./configuration";
 
 const PERIODE_RECHAUFFEMENT_S = 55 * 60;
@@ -50,3 +52,22 @@ export async function maintenirDecouvertesChaudes(
     }
   }
 }
+
+export const module: CoreModule = {
+  name: "sso-discovery",
+  wire: {
+    scheduler: (ctx) => {
+      const dep = {
+        base: ctx.base,
+        configurations: oidcConfigurations(ctx),
+        cookieSecure: () => ctx.auth.attributsCookie().https_only === true,
+        journal: ctx.journal.child({ domaine: "identite" }),
+      };
+      ctx.cycle.auDemarrage(
+        "SSO provider discovery",
+        () => maintenirDecouvertesChaudes(dep, ctx.cycle.signalArret),
+        { arrierePlan: true },
+      );
+    },
+  },
+};

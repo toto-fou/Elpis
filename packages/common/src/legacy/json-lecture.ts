@@ -470,7 +470,7 @@ function commeLePython(racine: unknown, texte: string): boolean {
   return true;
 }
 
-/** Mode « corps » : `JSON.parse` sauf quand une prépasse ou un parcours montre un résultat différent de `json.loads`. */
+/** `JSON.parse`, except when a pre-check or a walk of the result shows that `json.loads` reads the body differently. */
 function lireCorps(texte: string): unknown {
   if (exigeLeScanner(texte)) return decoderJsonPy(texte);
   let valeur: unknown;

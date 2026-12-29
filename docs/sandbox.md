@@ -36,9 +36,9 @@ Defined by the admin in `executors.network_profiles`:
 | `dns` | Resolvers |
 
 - **Resolution**: **always** go through `resolveNetworkProfileIdFromSettings`
-  (`packages/sandbox/src/container.ts`; in the core, `profilReseauDesReglages`) —
-  the admin can **enforce** a profile (`forced_network_profile_id`), which takes
-  precedence over the user's choice. Fail-closed fallback: `isolated`.
+  (`packages/sandbox/src/profils.ts`) — the admin can **enforce** a profile
+  (`forced_network_profile_id`), which takes precedence over the user's
+  choice. Fail-closed fallback: `isolated`.
 - The `isolated` profile is re-anchored on `mode: none`.
 - `allowlist_ip` filtering is applied by iptables in the container's
   namespace.

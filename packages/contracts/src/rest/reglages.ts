@@ -3,7 +3,7 @@
 import { LANGUAGES } from "@elpis/i18n";
 import { z } from "zod";
 
-import { modeReflexionAgent, schemaLectureSeuleAgents, schemaReflexionAgents } from "./admin-agents";
+import { schemaLectureSeuleAgents, schemaReflexionAgents } from "./admin-agents";
 import { dictionnaire, entier } from "./commun";
 import { nestedDeeperThan } from "./nesting";
 
@@ -120,18 +120,12 @@ const reglagesEcrivables = {
   beta_features: betaChoicesSchema,
 };
 
-/** Keys a user may write through PUT /api/settings: the single allowlist, derived from the schema. */
-export const USER_SETTING_KEYS: ReadonlySet<UserSettingKey> = new Set(
-  Object.keys(reglagesEcrivables) as UserSettingKey[],
-);
-
 /** Deepest nesting a settings document may have (same bound as a saved chat message): every save rewrites the whole stored text. */
 const REGLAGES_MAX_DEPTH = 128;
 
 /** PUT body: the allowlisted keys, all optional (absent: the stored value is kept); other keys are dropped. */
 const reglagesFacultatifs = z.object(reglagesEcrivables).partial();
 export type UserSettings = z.infer<typeof reglagesFacultatifs>;
-export type UserSettingKey = keyof UserSettings;
 export const schemaCorpsReglages = reglagesFacultatifs.superRefine((reglages, ctx) => {
   if (nestedDeeperThan(reglages, REGLAGES_MAX_DEPTH))
     ctx.addIssue({
@@ -206,22 +200,8 @@ export const schemaReglages = reglagesFacultatifs
     image_available: z.boolean(),
   })
   .loose();
-export type Reglages = z.infer<typeof schemaReglages>;
 
 export const schemaReponseAvatar = z.object({ ok: z.literal(true), avatar: z.string() });
-/** Entrée canonique de `custom_agents` : agent personnel, ou surcharge d'un livré (même nom) ; `read_only` : case « Lecture seule » du compte, `thinking` : réflexion de l'agent, absents = défaut de l'administrateur pour le type (`custom` pour un agent personnel) ; `user_browser_session` : l'agent peut utiliser la session web du compte. */
-export const schemaEntreeAgentCompte = z.looseObject({
-  name: z.string(),
-  description: z.string(),
-  prompt: z.string(),
-  tool_categories: z.array(z.string()),
-  mcp_server_ids: z.array(z.string()),
-  max_iters: entier.optional(),
-  enabled: z.literal(false).optional(),
-  read_only: z.boolean().optional(),
-  thinking: modeReflexionAgent.optional(),
-  user_browser_session: z.literal(true).optional(),
-});
 /** `read_only_default` et `read_only_forced` : réglages de l'administrateur pour ce type (case cochée et grisée si imposée). */
 export const schemaModeleAgent = z.object({
   name: z.string(),

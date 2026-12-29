@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/test.ts — test entry: raw `executors` literals read as config.json reads them, and a stateful fake `docker` binary (one container per name, `run` options kept, `find /work … -delete` played on the mount) for the core, the TS host and the Python toolhost. */
+/** packages/sandbox/src/test.ts — test entry: raw `executors` literals read as config.json reads them, and a stateful fake `docker` binary (one container per name, `run` options kept, `find /work … -delete` played on the mount) for the core and the tool host. */
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 

@@ -14,14 +14,7 @@ const SID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const NOM_PAR_DEFAUT_RE = /^Terminal ([0-9]+)\n?$/u;
 const COLONNES = "id, uid, tid, name, created_at, last_connected_at";
 
-interface LigneSession {
-  id: string;
-  uid: number;
-  tid: number | null;
-  name: string;
-  created_at: number;
-  last_connected_at: number;
-}
+type LigneSession = ReturnType<typeof ligne>;
 
 /** `_valid_sid` : 1 à 64 caractères `[A-Za-z0-9_-]`, rien d'autre (pas même un saut de ligne final). */
 export function sidValide(sid: string): boolean {
@@ -54,11 +47,7 @@ function maintenant(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-function filtreTid(tid: number | null): [string, number[]] {
-  return tid === null ? ["tid IS NULL", []] : ["tid = ?", [tid]];
-}
-
-function ligne(r: Record<string, unknown>): LigneSession {
+function ligne(r: Record<string, unknown>) {
   return {
     id: String(r["id"]),
     uid: Number(r["uid"]),
@@ -97,45 +86,42 @@ export class SessionsTerminal {
   }
 
   /** `_insert_session_row` : compte et insertion sous verrou d'écriture ; 429 `limit_reached` au plafond. */
-  async inserer(uid: number, tid: number | null, nom: string): Promise<LigneSession> {
+  async inserer(uid: number, nom: string): Promise<LigneSession> {
     const b = await this.prete();
     const sid = nouveauSid();
     const t = maintenant();
-    const [filtre, args] = filtreTid(tid);
     await b.ecriture(async (x: Executeur) => {
       const lignes = await x.valeurs<[unknown]>(
-        `SELECT COUNT(*) FROM terminal_sessions WHERE uid = ? AND ${filtre}`,
-        [uid, ...args],
+        "SELECT COUNT(*) FROM terminal_sessions WHERE uid = ? AND tid IS NULL",
+        [uid],
       );
       const compte = Number(lignes[0]?.[0] ?? 0);
       if (compte >= MAX_SESSIONS_PER_USER)
         throw new HttpError(429, { error: "limit_reached", max: MAX_SESSIONS_PER_USER, current: compte });
       await x.run(
         "INSERT INTO terminal_sessions (id, uid, tid, name, created_at, last_connected_at) VALUES (?, ?, ?, ?, ?, ?)",
-        [sid, uid, tid, nom, t, t],
+        [sid, uid, null, nom, t, t],
       );
     });
-    return { id: sid, uid, tid, name: nom, created_at: t, last_connected_at: t };
+    return { id: sid, uid, tid: null, name: nom, created_at: t, last_connected_at: t };
   }
 
-  async lister(uid: number, tid: number | null = null): Promise<LigneSession[]> {
+  async lister(uid: number): Promise<LigneSession[]> {
     const b = await this.prete();
-    const [filtre, args] = filtreTid(tid);
     const lignes = await b.all(
-      `SELECT ${COLONNES} FROM terminal_sessions WHERE uid = ? AND ${filtre} ORDER BY created_at ASC`,
-      [uid, ...args],
+      `SELECT ${COLONNES} FROM terminal_sessions WHERE uid = ? AND tid IS NULL ORDER BY created_at ASC`,
+      [uid],
     );
     return lignes.map(ligne);
   }
 
   /** `_get_session_row` : la ligne si elle existe et appartient au compte. */
-  async obtenir(sid: string, uid: number, tid: number | null = null): Promise<LigneSession | null> {
+  async obtenir(sid: string, uid: number): Promise<LigneSession | null> {
     const b = await this.prete();
     if (!sidValide(sid)) return null;
-    const [filtre, args] = filtreTid(tid);
     const r = await b.get(
-      `SELECT ${COLONNES} FROM terminal_sessions WHERE id = ? AND uid = ? AND ${filtre}`,
-      [sid, uid, ...args],
+      `SELECT ${COLONNES} FROM terminal_sessions WHERE id = ? AND uid = ? AND tid IS NULL`,
+      [sid, uid],
     );
     return r ? ligne(r) : null;
   }
@@ -150,29 +136,25 @@ export class SessionsTerminal {
     }
   }
 
-  async renommer(sid: string, uid: number, nom: string, tid: number | null = null): Promise<boolean> {
+  async renommer(sid: string, uid: number, nom: string): Promise<boolean> {
     const b = await this.prete();
     if (!sidValide(sid)) return false;
     const net = nomBorne(nom);
     if (!net) return false;
-    const [filtre, args] = filtreTid(tid);
-    const r = await b.run(`UPDATE terminal_sessions SET name = ? WHERE id = ? AND uid = ? AND ${filtre}`, [
+    const r = await b.run("UPDATE terminal_sessions SET name = ? WHERE id = ? AND uid = ? AND tid IS NULL", [
       net,
       sid,
       uid,
-      ...args,
     ]);
     return r.changes > 0;
   }
 
-  async supprimer(sid: string, uid: number, tid: number | null = null): Promise<boolean> {
+  async supprimer(sid: string, uid: number): Promise<boolean> {
     const b = await this.prete();
     if (!sidValide(sid)) return false;
-    const [filtre, args] = filtreTid(tid);
-    const r = await b.run(`DELETE FROM terminal_sessions WHERE id = ? AND uid = ? AND ${filtre}`, [
+    const r = await b.run("DELETE FROM terminal_sessions WHERE id = ? AND uid = ? AND tid IS NULL", [
       sid,
       uid,
-      ...args,
     ]);
     return r.changes > 0;
   }

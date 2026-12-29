@@ -51,14 +51,13 @@ export interface VerrouEcriture {
 }
 
 /** `flock -x` sur le descripteur hérité par `flock(1)` : le verrou reste sur la description ouverte que garde ce processus. */
-function flockSurDescripteur(fd: number, delaiS: number, signal?: AbortSignal): Promise<boolean> {
+function flockSurDescripteur(fd: number, delaiS: number): Promise<boolean> {
   return new Promise((fin) => {
     const attente = delaiS > 0 ? ["-w", String(delaiS)] : ["-n"];
     let enfant;
     try {
       enfant = spawn("flock", ["-x", ...attente, "3"], {
         stdio: ["ignore", "ignore", "ignore", fd],
-        ...(signal ? { signal } : {}),
       });
     } catch (e) {
       journalDe("sandbox").debug({ err: e }, "[file_lock] flock(1) not started");
@@ -79,7 +78,7 @@ function flockSurDescripteur(fd: number, delaiS: number, signal?: AbortSignal): 
 /** `file_write_lock` : `flock` exclusif sur le sidecar du chemin RÉSOLU `chemin` (dossier et sidecar à l'hôte d'outils seul, jamais au travers d'un lien) ; `obtenu` faux en fail-open (désactivé, indisponible, délai dépassé). */
 export async function prendreVerrouEcriture(
   chemin: string,
-  o: { delaiS?: number; signal?: AbortSignal } = {},
+  o: { delaiS?: number } = {},
 ): Promise<VerrouEcriture> {
   const base = verrouillageVoulu() ? locksBase() : null;
   let fd: number | null = null;
@@ -94,17 +93,13 @@ export async function prendreVerrouEcriture(
         0o600,
       );
       if (!fstatSync(fd).isFile()) throw new Error(`${base}: sidecar that is not a file`);
-      obtenu = await flockSurDescripteur(fd, o.delaiS ?? DELAI_VERROU_S, o.signal);
+      obtenu = await flockSurDescripteur(fd, o.delaiS ?? DELAI_VERROU_S);
     } catch (e) {
       journalDe("sandbox").debug({ err: e }, "[file_lock] write lock unavailable");
       obtenu = false;
     }
   }
   let ouvert = fd;
-  if (o.signal?.aborted) {
-    if (ouvert !== null) closeSync(ouvert);
-    throw o.signal.reason;
-  }
   return {
     obtenu,
     rendre() {
@@ -121,12 +116,8 @@ export async function prendreVerrouEcriture(
 }
 
 /** `with file_write_lock(chemin) as obtenu:` ; le verrou est rendu quoi que fasse `f`. */
-export async function avecVerrouEcriture<T>(
-  chemin: string,
-  f: (obtenu: boolean) => Promise<T>,
-  o: { delaiS?: number; signal?: AbortSignal } = {},
-): Promise<T> {
-  const v = await prendreVerrouEcriture(chemin, o);
+export async function avecVerrouEcriture<T>(chemin: string, f: (obtenu: boolean) => Promise<T>): Promise<T> {
+  const v = await prendreVerrouEcriture(chemin);
   try {
     return await f(v.obtenu);
   } finally {

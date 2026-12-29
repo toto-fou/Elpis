@@ -3,30 +3,17 @@
 import * as identite from "../identite";
 import * as session from "../session";
 import { schemaOk } from "../commun";
-import { c } from "../contrat";
-import type { ContratRoute } from "../contrat";
+import { contracts } from "../contrat";
 
-export const routes: readonly ContratRoute[] = [
-  c("session", "GET", "/api/health", session.schemaReponseSante),
-  c("session", "GET", "/api/me-lite", session.schemaReponseMoi),
-  c("session", "GET", "/api/auth/check", null),
-  c("session", "POST", "/api/login-lite", session.schemaReponseConnexion, session.schemaCorpsConnexion),
-  c("session", "POST", "/api/logout-lite", identite.schemaReponseDeconnexion),
-  c(
-    "session",
-    "POST",
-    "/api/auth/oidc/:id/start",
-    identite.schemaReponseDepartOidc,
-    identite.schemaCorpsDepartOidc,
-  ),
-  c("session", "GET", "/api/auth/oidc/link-proof", identite.schemaReponsePreuveLien),
-  c(
-    "session",
-    "POST",
-    "/api/auth/oidc/link-proof",
-    identite.schemaReponsePreuveLienReussie,
-    identite.schemaCorpsPreuveLien,
-  ),
-  c("session", "POST", "/api/users/change-password", schemaOk, session.schemaCorpsChangementMotDePasse),
-  c("session", "GET", "/api/users/lite", session.schemaReponseComptesLite),
-];
+export const routes = contracts("session", {
+  "GET /api/health": session.schemaReponseSante,
+  "GET /api/me-lite": session.schemaReponseMoi,
+  "GET /api/auth/check": null,
+  "POST /api/login-lite": [session.schemaReponseConnexion, session.schemaCorpsConnexion],
+  "POST /api/logout-lite": identite.schemaReponseDeconnexion,
+  "POST /api/auth/oidc/:id/start": [identite.schemaReponseDepartOidc, identite.schemaCorpsDepartOidc],
+  "GET /api/auth/oidc/link-proof": identite.schemaReponsePreuveLien,
+  "POST /api/auth/oidc/link-proof": [identite.schemaReponsePreuveLienReussie, identite.schemaCorpsPreuveLien],
+  "POST /api/users/change-password": [schemaOk, session.schemaCorpsChangementMotDePasse],
+  "GET /api/users/lite": session.schemaReponseComptesLite,
+});

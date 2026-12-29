@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/profils.ts — profils réseau du bac à sable lus dans config.json et revérifiés à la lecture (`_user_sandbox.py`). */
+/** packages/sandbox/src/profils.ts — network profiles of the sandbox read from config.json and checked again at each read. */
 import { createHash } from "node:crypto";
 
 import {

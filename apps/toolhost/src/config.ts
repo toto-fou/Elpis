@@ -42,33 +42,6 @@ export interface ToolhostConfig {
   warnings: string[];
 }
 
-/** `ToolhostConfig` defaults. */
-export function defaultConfig(): ToolhostConfig {
-  return {
-    host: "127.0.0.1",
-    port: 8765,
-    transport: "streamable-http",
-    transports: ["http", "sse"],
-    token: "",
-    token_file: "",
-    families: [...FAMILY_NAMES],
-    familles_natives: [],
-    sandbox_dir: "",
-    db_path: "",
-    app_url: "",
-    pw_dir: "",
-    desktop_dir: "",
-    identity_max_skew_s: 60,
-    source: "defaults",
-    path: null,
-    warnings: [],
-  };
-}
-
-export function isNetwork(tc: ToolhostConfig): boolean {
-  return ["streamable-http", "http", "sse"].includes(tc.transport);
-}
-
 /** `public_dict`: never the token, only its presence. */
 export function publicDict(tc: ToolhostConfig): Record<string, unknown> {
   return {

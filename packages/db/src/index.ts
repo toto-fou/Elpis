@@ -6,21 +6,13 @@ export { parseMaintenanceFlag } from "./maintenance-flag-schema";
 export type { MaintenanceFlag } from "./maintenance-flag-schema";
 
 export { apresValidation } from "./base";
-export type { Base, Executeur, Ligne, Parametres, Resultat, StatsPool, Valeur } from "./base";
-export type { ReglagesPostgres } from "./postgres";
-export type { ReglagesSqlite } from "./sqlite";
+export type { Base, Executeur, Ligne, Valeur } from "./base";
 export * from "./dialecte";
 export * from "./erreurs";
-export { firstWord, qmarkVersDollar, splitStatements } from "./sql";
 export {
-  addMissingColumns,
   BASELINE_COVERS,
   createAll,
-  createIndexSql,
-  createTableSql,
-  ensureFts,
   ensureTables,
-  ErreurSchema,
   pgFtsDocument,
   hasTable,
   isFresh,
@@ -28,10 +20,9 @@ export {
   q,
   tableColumns,
   tableNames,
-  tableParNom,
   TABLES,
 } from "./schema";
-export type { Col, Fk, Index, RapportFts, RapportSchema, Table, TypeCol } from "./schema";
+export type { Table } from "./schema";
 export * from "./init";
 export * from "./migration";
 export * from "./coffre-llm-images";

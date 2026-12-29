@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/terminal.ts — WebSocket du terminal (`/ws/terminal[/:sid]`) : trames texte JSON, codes de fermeture ; la sortie et la frappe du PTY passent en binaire. */
+/** packages/contracts/src/terminal.ts — terminal WebSocket (`/ws/terminal[/:sid]`): JSON text frames, the output and keys of the PTY in binary; closed with 4001 session expired, 4002 invalid sid, 4003 cross-site, 4004 unknown session, 1011 PTY or host unreachable, 1012 shutdown. */
 import { z } from "zod";
 
 /** Accueil : `fresh_shell` vrai si le shell vient d'être lancé (rien à rejouer). */
@@ -23,7 +23,6 @@ export const schemaTrameTerminalServeur = z.discriminatedUnion("type", [
   schemaTerminalSessionExpiree,
   schemaTerminalQuota,
 ]);
-export type TrameTerminalServeur = z.infer<typeof schemaTrameTerminalServeur>;
 
 /** Contrôles du client en texte (1024 points de code au plus), le verbe dans `op`. */
 export const schemaTerminalRedimensionnement = z.object({
@@ -36,36 +35,3 @@ export const schemaControleTerminal = z.discriminatedUnion("op", [
   schemaTerminalRedimensionnement,
   schemaTerminalPing,
 ]);
-export type ControleTerminal = z.infer<typeof schemaControleTerminal>;
-export const TERMINAL_CONTROLE_MAX = 1024;
-
-/** Codes de fermeture : 4001 session expirée, 4002 sid invalide, 4003 inter-site, 4004 session inconnue, 1011 PTY ou hôte injoignable, 1012 arrêt. */
-export const FERMETURES_TERMINAL = {
-  normale: 1000,
-  erreur: 1011,
-  arret: 1012,
-  sessionExpiree: 4001,
-  sidInvalide: 4002,
-  interSite: 4003,
-  sessionInconnue: 4004,
-} as const;
-export type FermetureTerminal = (typeof FERMETURES_TERMINAL)[keyof typeof FERMETURES_TERMINAL];
-
-export function decoderTrameTerminal(texte: string): TrameTerminalServeur | null {
-  let brut: unknown;
-  try {
-    brut = JSON.parse(texte);
-  } catch (e) {
-    if (e instanceof SyntaxError) return null;
-    throw e;
-  }
-  const r = schemaTrameTerminalServeur.safeParse(brut);
-  return r.success ? r.data : null;
-}
-
-/** Trame de contrôle sérialisée, refusée au-delà de la limite du serveur. */
-export function encoderControleTerminal(controle: ControleTerminal): string {
-  const texte = JSON.stringify(schemaControleTerminal.parse(controle));
-  if ([...texte].length > TERMINAL_CONTROLE_MAX) throw new RangeError("control frame too long");
-  return texte;
-}

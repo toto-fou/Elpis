@@ -30,7 +30,6 @@ export const schemaSkin = z.object({
   /** Personal skin of the account (id `perso:<id>`). */
   perso: z.boolean().optional(),
 });
-export type Skin = z.infer<typeof schemaSkin>;
 
 /** Catalogue texts of the skins shipped with the application, by id; no `label`: a proper noun, the same in every language. */
 export const SHIPPED_SKIN_TEXTS: ReadonlyMap<string, { readonly label?: TextKey; readonly desc: TextKey }> =

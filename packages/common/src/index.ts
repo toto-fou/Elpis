@@ -53,16 +53,23 @@ export { setBounded } from "./bounded-map";
 export { blocsCorrespondants, getCloseMatches, ratio, unifiedDiff } from "./difflib";
 export { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "./tar";
 export {
+  archiveEnd,
   ArchiveZip,
+  centralHeader,
+  dataPosition,
   dateHeureLocale,
-  decoderNom,
+  dosDateTime,
   ecrireZip,
   ErreurZip,
-  finArchive,
+  findDirectory,
+  localHeader,
+  localNameLength,
+  memberContent,
   membresDuRepertoire,
-  NOMS_COMPRESSION,
+  zip64End,
+  zip64Extra,
 } from "./zip";
-export type { DateHeureZip, EntreeZipEcrite, MembreZip } from "./zip";
+export type { DateHeureZip, EntreeZipEcrite, MembreZip, WrittenMember } from "./zip";
 export {
   adresseIpOuNul,
   dansReseau,

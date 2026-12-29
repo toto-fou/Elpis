@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/src/limites.ts — limite de débit par (compte, outil) et limite de concurrence des appels (llm_core/tools/_mcp_compliance_middleware.py). */
+/** packages/mcp-tools/src/limites.ts — rate limit per (account, tool) and limit of concurrent calls. */
 import { envFloat, envInt } from "@elpis/config";
 
 /** Limits read from the environment; unset, blank or unreadable text (warned once) gives the default. */
@@ -28,12 +28,12 @@ export class SeauJetons {
     this.jetons = capacite;
   }
 
-  consommer(n = 1): boolean {
+  consommer(): boolean {
     const maintenant = Date.now() / 1000;
     this.jetons = Math.min(this.capacite, this.jetons + (maintenant - this.dernier) * this.debit);
     this.dernier = maintenant;
-    if (this.jetons >= n) {
-      this.jetons -= n;
+    if (this.jetons >= 1) {
+      this.jetons -= 1;
       return true;
     }
     return false;

@@ -14,7 +14,6 @@ export const schemaNotification = z.object({
   read_at: horodatage.nullable(),
   created_at: horodatage,
 });
-export type Notification = z.infer<typeof schemaNotification>;
 
 export const schemaReponseNotifications = z.object({ items: z.array(schemaNotification), unread: entier });
 export const schemaReponseNonLues = z.object({ count: entier });

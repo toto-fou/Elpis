@@ -1,21 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/index.ts — entry point of the host-side files and Git client of a sandbox (routes of the host, fs and git tool families). */
-export {
-  AgentClient,
-  AgentError,
-  archiveReport,
-  offsetsBetween,
-  checkEntry,
-  LINE_MAX,
-  ndjsonLines,
-  jsonObject,
-  agentSettings,
-  isUnder,
-  overrideExpectedVersion,
-  archiveFrames,
-  expectedVersion,
-} from "./agent";
-export type { AgentListing, AgentRead, GrepFound, ResultatGitAgent } from "./agent";
+export { AgentClient, AgentError, archiveFrames } from "./agent";
+export type { AgentListing, AgentRead, GrepFound } from "./agent";
 export type {
   ExtractResult,
   GrepFileHit,
@@ -55,25 +41,18 @@ export {
 export type { CallbackAccount, EnteredCredentials, GitSource, NetworkOptions, PullMode } from "./git";
 export {
   currentSession,
-  accountDir,
   fileEntry,
   getBlob,
-  KEEP_SESSIONS,
   MAX_FILE,
-  MAX_VERSIONS,
-  normRel,
-  historyRoot,
   recordMove,
   recordWrite,
   recordWrites,
   sessionInfo,
   shaOf,
-  SOURCES,
   startSession,
   TOO_BIG,
   UNKNOWN,
-  USER_CAP,
 } from "./history";
 export type { HistoryContent, HistoryWrite } from "./history";
-export { stopRelays, readPushCommands } from "./git-relay";
+export { stopRelays } from "./git-relay";
 export * from "./verrou-ecriture";

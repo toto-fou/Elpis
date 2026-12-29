@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/skills/src/discovery.ts — skill discovery shared by the core and the tool host (llm_core/skills.py): roots, write lock, loading of folders and `.md` files, cached scan, merge by id, slug. */
+/** packages/skills/src/discovery.ts — skill discovery shared by the core and the tool host: roots, write lock, loading of folders and `.md` files, cached scan, merge by id, slug. */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 

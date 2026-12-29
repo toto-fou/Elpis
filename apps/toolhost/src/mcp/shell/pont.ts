@@ -21,6 +21,7 @@ import {
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { auditCodeExec, masquerArgv, toContainer } from "@elpis/security";
 
+import type { AgentClient } from "../../files";
 import { failureText } from "../agent-errors";
 import { redactedCause } from "../../redacted-cause";
 
@@ -77,26 +78,15 @@ export interface BacShell {
   exec(cmd: readonly string[], options?: ExecOptions): Promise<ExecResult>;
 }
 
-/** Appels de l'agent du conteneur dont se servent les outils (`AgentClient` de files/agent). */
-export interface AgentOutils {
-  stat(paths: Iterable<string>, o?: { hash?: boolean; hashMax?: number }): Promise<Dict[]>;
-  write(p: string, data: DonneesEnvoi, o?: { parents?: boolean }): Promise<Dict>;
-  changesBegin(
-    skip: Iterable<string>,
-    o?: { maxEntries?: number; deadlineS?: number; allKinds?: boolean },
-  ): Promise<Dict>;
-  changesEnd(
-    ident: string,
-    o?: { maxFiles?: number; maxBytes?: number; maxFile?: number },
-  ): Promise<[Dict[], Dict]>;
-}
+/** What the outputs saved in the container need of its agent. */
+type AgentWriter = Pick<AgentClient, "write">;
 
-/** Agent du bac vu par les outils ; `agent_unavailable` si la fabrique posée n'en est pas un. */
-function agentOutils(bac: BacShell): AgentOutils {
-  const a = bac.agent as unknown as Partial<AgentOutils>;
+/** Agent of the sandbox as the tools use it; `agent_unavailable` when the factory set up is not one. */
+function agentWriter(bac: BacShell): AgentWriter {
+  const a = bac.agent as unknown as Partial<AgentClient>;
   if (typeof a.stat !== "function" || typeof a.write !== "function" || typeof a.changesBegin !== "function")
     throw erreurAgent("agent_unavailable", "sandbox agent client without the tool calls");
-  return a as AgentOutils;
+  return a as AgentWriter;
 }
 
 /** Bac d'un appel : `bacDeLOutil` de @elpis/sandbox (profil effectif commun aux familles de l'hôte) ; doublé par les tests. */
@@ -520,7 +510,7 @@ function copieUtile(t: Tampon | null, capture: Buffer): Tampon | null {
 export async function saveOutputs(
   formatted: Dict,
   r: ResultatExec,
-  agent: () => AgentOutils,
+  agent: () => AgentWriter,
   o: { saveStdoutRel: string | null; autoSpillRel: string | null; spillOverChars: number | null },
   copies: { out: Tampon | null; err: Tampon | null },
 ): Promise<boolean> {
@@ -723,7 +713,7 @@ export class PontExec {
     await saveOutputs(
       formatted,
       r,
-      () => agentOutils(sb),
+      () => agentWriter(sb),
       {
         saveStdoutRel: saveRel,
         autoSpillRel: spillRel,

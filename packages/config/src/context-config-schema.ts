@@ -178,10 +178,6 @@ const TEXT_NODES = {
 } as const;
 export type TextPath = keyof typeof TEXT_NODES;
 
-export function isTextPath(path: string): path is TextPath {
-  return Object.hasOwn(TEXT_NODES, path);
-}
-
 export function textNodeAt(file: ContextConfigFile, path: TextPath): TextNode | undefined {
   return TEXT_NODES[path](file);
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/locks/src/verrou.ts — verrou inter-processus elpis.verrou.v1.1 (O_EXCL, péremption, reprise sous R.lock.reprise), commun avec shared_infra/runtime/verrou_fichier.py. */
+/** packages/locks/src/verrou.ts — inter-process lock elpis.verrou.v1.1 (O_EXCL, expiry, takeover under R.lock.reprise). */
 import { randomBytes } from "node:crypto";
 import { constants, readFileSync, readlinkSync } from "node:fs";
 import { hostname } from "node:os";
@@ -271,7 +271,7 @@ export function ligneVerrou(
 }
 
 /** État du fichier, `null` s'il est absent ; une erreur d'E/S autre que « interdit » ou « lien » remonte. */
-function* lireVerrouP(chemin: string): Proc<EtatFichier | null> {
+export function* lireVerrouP(chemin: string): Proc<EtatFichier | null> {
   let fd: number;
   try {
     fd = yield* ouvrir(chemin, DRAPEAUX_LECTURE);
@@ -316,10 +316,6 @@ function* lireVerrouP(chemin: string): Proc<EtatFichier | null> {
   }
 }
 
-export function lireVerrou(chemin: string): Promise<EtatFichier | null> {
-  return executer(lireVerrouP(chemin));
-}
-
 function memeFichier(a: EtatFichier, b: EtatFichier): boolean {
   return a.dev === b.dev && a.ino === b.ino && a.mtimeNs === b.mtimeNs && a.brut.equals(b.brut);
 }
@@ -348,7 +344,7 @@ export function* existeLienP(chemin: string): Proc<boolean> {
 }
 
 /** Création exclusive portant `ligne` (0600, 0660 sous le groupe des données : les autres services le relisent) ; faux si le chemin existe, ou n'est plus notre fichier une fois écrit. */
-function* creerVerrouP(chemin: string, ligne: Uint8Array, annexe = false): Proc<boolean> {
+export function* creerVerrouP(chemin: string, ligne: Uint8Array, annexe = false): Proc<boolean> {
   let fd: number;
   const mode = modePartage(0o600);
   try {
@@ -394,10 +390,6 @@ function* creerVerrouP(chemin: string, ligne: Uint8Array, annexe = false): Proc<
     throw e;
   }
   return lie && st.dev === ident[0] && st.ino === ident[1];
-}
-
-export function creerVerrou(chemin: string, ligne: Uint8Array, annexe = false): Promise<boolean> {
-  return executer(creerVerrouP(chemin, ligne, annexe));
 }
 
 /** Supprime `chemin` s'il est encore l'inode `ident` ; sous `R.lock.reprise`, sauf pour la reprise même. */

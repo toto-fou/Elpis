@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/montages.ts — mounts of the agent and the Git relay in the container (agent_client.py), shared by the host and the Python services. */
+/** packages/sandbox/src/montages.ts — mounts of the agent and the Git relay in the container. */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";

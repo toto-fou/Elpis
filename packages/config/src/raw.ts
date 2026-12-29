@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/raw.ts — raw config.json (location, tolerant read) and the paths of config.py. */
+/** packages/config/src/raw.ts — raw config.json (location, tolerant read) and the paths of the application. */
 import { readFileSync, statSync, writeSync } from "node:fs";
 
 import {

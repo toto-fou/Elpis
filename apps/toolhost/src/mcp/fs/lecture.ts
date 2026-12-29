@@ -191,24 +191,17 @@ class Flux {
   }
 }
 
-/** File bornée (`deque(maxlen)`) sans décalage quadratique. */
-class FileBornee<T> {
+/** Queue without a quadratic shift. */
+class Queue<T> {
   private items: T[] = [];
   private debut = 0;
-  private readonly max: number;
-
-  constructor(max: number) {
-    this.max = max;
-  }
 
   get taille(): number {
     return this.items.length - this.debut;
   }
 
   ajouter(x: T): void {
-    if (this.max <= 0) return;
     this.items.push(x);
-    if (this.taille > this.max) this.retirerTete();
   }
 
   tete(): T | undefined {
@@ -339,7 +332,7 @@ async function lireGrosTexte(
     verifierRegexSure(a.grep);
     const motif = compilePattern(a.grep, { ignoreCase: a.ignore_case });
     const ctxN = Math.max(0, a.grep_context);
-    const avant = new FileBornee<[number, number, string | null]>(Number.MAX_SAFE_INTEGER);
+    const avant = new Queue<[number, number, string | null]>();
     let garde = 0;
     const sortie: string[] = [];
     let utilise = 0;
@@ -413,7 +406,7 @@ async function lireGrosTexte(
   }
   if (a.tail > 0) {
     const k = Math.min(a.tail, 100_000);
-    const queue = new FileBornee<[number, string, number]>(Number.MAX_SAFE_INTEGER);
+    const queue = new Queue<[number, string, number]>();
     let somme = 0;
     let vues = 0;
     const retirer = (): void => {
@@ -474,7 +467,7 @@ async function lireGrosTexte(
     if (utilise > moitie && garde.length) break;
     garde.push(r);
   }
-  const queue = new FileBornee<Rang>(Number.MAX_SAFE_INTEGER);
+  const queue = new Queue<Rang>();
   let utiliseQueue = 0;
   const derniereGardee = garde.length ? (garde[garde.length - 1] as Rang)[0] : 0;
   for await (const r of lignes()) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/contrat.ts — shape of a route under contract and the `c`, `t`, `flux` factories shared by the per-domain route lists. */
+/** packages/contracts/src/rest/contrat.ts — shape of a route under contract, `contracts` for the per-domain route tables, and the lookup of a request in a registry. */
 import type { z } from "zod";
 
 export type Methode = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -21,33 +21,30 @@ export interface ContratToolhost extends ContratRoute {
   readonly flux?: z.ZodType;
 }
 
-export function c(
+type Reply = ContratRoute["reponse"];
+type Row = Reply | [reply: Reply, body: z.ZodType] | Omit<ContratToolhost, "methode" | "chemin" | "domaine">;
+
+/** Routes of a domain by `METHOD /path`: the reply, `[reply, body]`, or named fields when there is a status or a stream. */
+export function contracts(
   domaine: string,
-  methode: Methode,
-  chemin: string,
-  reponse: z.ZodType | null,
-  corps?: z.ZodType,
-): ContratRoute {
-  return corps === undefined
-    ? { methode, chemin, domaine, reponse }
-    : { methode, chemin, domaine, reponse, corps };
+  rows: Readonly<Record<`${Methode} /${string}`, Row>>,
+): readonly ContratToolhost[] {
+  return Object.entries(rows).map(([route, row]) => {
+    const [methode, chemin] = route.split(" ") as [Methode, string];
+    if (Array.isArray(row)) return { methode, chemin, domaine, reponse: row[0], corps: row[1] };
+    return { methode, chemin, domaine, ...(row !== null && "reponse" in row ? row : { reponse: row }) };
+  });
 }
 
-export function t(
-  domaine: string,
-  methode: Methode,
-  chemin: string,
-  reponse: z.ZodType | null,
-  corps?: z.ZodType,
-): ContratToolhost {
-  return c(domaine, methode, chemin, reponse, corps);
-}
-
-export function flux(
-  domaine: string,
-  chemin: string,
-  evenements: z.ZodType,
-  corps?: z.ZodType,
-): ContratToolhost {
-  return { ...c(domaine, "POST", chemin, null, corps), flux: evenements };
+/** Lookup of the contract of a concrete request (query string ignored); a fixed path wins over a parameterised one. */
+export function contractLookup<T extends ContratRoute>(registry: readonly T[]) {
+  const patterns = registry.map((r) => {
+    const path = r.chemin.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&").replace(/:[^/]+/gu, "[^/]+");
+    return { r, re: new RegExp(`^${path}$`, "u"), fixed: !r.chemin.includes(":") };
+  });
+  return (method: string, url: string): T | undefined => {
+    const path = url.split("?")[0] ?? url;
+    const found = patterns.filter((p) => p.r.methode === method && p.re.test(path));
+    return (found.find((p) => p.fixed) ?? found[0])?.r;
+  };
 }

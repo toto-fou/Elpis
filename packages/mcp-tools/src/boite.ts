@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/src/boite.ts — boîte à outils commune des familles (llm_core/tools/_toolkit.py) : enveloppes, coupes, tolérance d'entrée, identité, battement. */
+/** packages/mcp-tools/src/boite.ts — toolbox shared by the families: envelopes, cuts, tolerant input, identity, heartbeat. */
 import {
   fixedText,
   caseFold,
@@ -108,9 +108,8 @@ export function unquote(s: unknown): string {
   return t;
 }
 
-export function asStr(v: unknown, defaut = ""): string {
-  return v === null || v === undefined ? defaut : unquote(v);
-}
+/** `unquote`, by the name the skill and question tools give it. */
+export const asStr = unquote;
 
 /** Liste réelle telle quelle, liste JSON en texte décodée, scalaire enveloppé. */
 export function asList(v: unknown): unknown[] {

@@ -2,13 +2,11 @@
 /** packages/security/src/confinement.ts — paths of a sandbox: container form and relative paths on the text alone; walk and writes under a root without ever following a link, by descriptors and /proc/self/fd. */
 import { randomBytes } from "node:crypto";
 import {
-  chmodSync,
   closeSync,
   constants,
   fchmodSync,
   fstatSync,
   fsyncSync,
-  futimesSync,
   lstatSync,
   mkdirSync,
   opendirSync,
@@ -91,11 +89,11 @@ function code(e: unknown): string {
   return String((e as { code?: unknown }).code ?? "");
 }
 
-/** Folder `base/rel` opened part by part without following a link (`O_PATH`); `creer` makes the missing ones (in `modeDossier`, chmod again only when the umask reduced it: a setgid inherited from the parent stays); `lisible` opens the last one for reading (listing). */
+/** Folder `base/rel` opened part by part without following a link (`O_PATH`); `creer` makes the missing ones; `lisible` opens the last one for reading (listing). */
 export function openFolderUnder(
   base: string,
   rel = "",
-  options: { creer?: boolean; modeDossier?: number; lisible?: boolean } = {},
+  options: { creer?: boolean; lisible?: boolean } = {},
 ): number {
   const parts = relParts(rel);
   const traverseFlags = O_PATH | O_DIRECTORY | O_CLOEXEC;
@@ -109,22 +107,12 @@ export function openFolderUnder(
         next = openSync(viaFd(fd, name), flags);
       } catch (e) {
         if (code(e) !== "ENOENT" || !options.creer) throw e;
-        const mode = options.modeDossier;
-        let created = false;
         try {
-          mkdirSync(viaFd(fd, name), mode ?? 0o777);
-          created = true;
+          mkdirSync(viaFd(fd, name));
         } catch (x) {
           if (code(x) !== "EEXIST") throw x;
         }
         next = openSync(viaFd(fd, name), flags);
-        const target = viaFd(next);
-        if (created && mode !== undefined && (fstatSync(next).mode & 0o777) !== (mode & 0o777))
-          bestEffort(
-            "confinement: chmod of a created directory",
-            () => chmodSync(target, mode),
-            errnoIn("EPERM"),
-          );
       }
       closeSync(fd);
       fd = next;
@@ -157,13 +145,12 @@ export function reopen(pfd: number, flags: number = O_RDONLY): number {
   return openSync(viaFd(pfd), flags | O_CLOEXEC);
 }
 
-/** Read descriptor of a regular file (or of a folder when `dossierPermis`); link, FIFO, socket or device refused without being opened. */
-export function openLeaf(dirFd: number, name: string, options: { dossierPermis?: boolean } = {}): number {
+/** Read descriptor of a regular file; folder, link, FIFO, socket or device refused without being opened. */
+export function openLeaf(dirFd: number, name: string): number {
   const p = grabEntry(dirFd, name);
   try {
     const st = fstatSync(p);
     if (st.isFile()) return reopen(p);
-    if (st.isDirectory() && options.dossierPermis) return reopen(p, O_RDONLY | O_DIRECTORY);
     if (st.isDirectory())
       throw Object.assign(new Error(`is a directory: ${JSON.stringify(name)}`), {
         code: "EISDIR",
@@ -324,28 +311,17 @@ export function shortLeaf(name: string, max = 120): string {
   return out;
 }
 
-export interface WriteUnderOptions {
-  modeFichier?: number;
-  modeDefaut?: number;
-  modeDossier?: number;
-  creerParents?: boolean;
-  mtimeNs?: bigint;
-}
-
 /** Exclusive temporary file in the final folder then rename, folders on the way included, no link followed; returns the bytes written. */
 export function writeUnder(
   base: string,
   rel: string,
   data: Uint8Array,
-  options: WriteUnderOptions = {},
+  options: { modeFichier?: number } = {},
 ): number {
   const parts = relParts(rel);
   if (!parts.length) throw new SandboxPathError("a file path is required, not the root");
   const leaf = parts.at(-1) as string;
-  const dfd = openFolderUnder(base, parts.slice(0, -1).join("/"), {
-    creer: options.creerParents ?? true,
-    ...(options.modeDossier === undefined ? {} : { modeDossier: options.modeDossier }),
-  });
+  const dfd = openFolderUnder(base, parts.slice(0, -1).join("/"), { creer: true });
   try {
     let mode = options.modeFichier;
     if (mode === undefined) {
@@ -361,7 +337,7 @@ export function writeUnder(
         if (code(e) !== "ENOENT") throw e;
       }
     }
-    mode ??= options.modeDefaut ?? 0o644;
+    mode ??= 0o644;
     const tmp = `.${shortLeaf(leaf)}.${randomBytes(6).toString("hex")}.tmp`;
     const fd = openSync(viaFd(dfd, tmp), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600);
     try {
@@ -369,10 +345,6 @@ export function writeUnder(
         let written = 0;
         while (written < data.length) written += writeSync(fd, data, written, data.length - written);
         fchmodSync(fd, mode & 0o777);
-        if (options.mtimeNs !== undefined) {
-          const s = Number(options.mtimeNs) / 1e9;
-          futimesSync(fd, s, s);
-        }
         bestEffort(
           "confinement: fsync of a written file",
           () => fsyncSync(fd),

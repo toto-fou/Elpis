@@ -5,11 +5,11 @@ import { dirname, join } from "node:path";
 
 import { bestEffort, bitsInterdits, groupeDonnees, modePartage } from "@elpis/common";
 
-import type { Base, Executeur, StatsPool } from "./base";
+import type { Base, Executeur } from "./base";
 import { ErreurBase } from "./erreurs";
 import { MigrationDifferee, MIGRATIONS_TS } from "./migration";
 import type { ContexteMigration, Migration, NotesMigration, PortsMigration } from "./migration";
-import { BASELINE_COVERS, createAll, hasTable, isFresh, MIGRATIONS_PYTHON, schemaIncomplet } from "./schema";
+import { BASELINE_COVERS, createAll, hasTable, isFresh, MIGRATIONS_PYTHON } from "./schema";
 
 export class OutdatedDbError extends ErreurBase {
   override name = "ErreurBaseNonAJour";
@@ -95,11 +95,9 @@ export interface InitDbOptions {
   readonly migrations?: readonly Migration[];
   /** Migration ports (vault, Fernet without key creation); absent: `null`. */
   readonly ports?: Partial<PortsMigration>;
-  /** Called just before real work (schema to lay or complete, migration this process applies). */
-  readonly annoncerTravail?: () => void;
 }
 
-/** `init_db` under the write lock: new database created at once and stamped (whole registry); existing database required up to date by the earlier migrations, else nothing is modified; `annoncerTravail` just before real work; pending TS migrations run in registry order with `secure_delete`, up to the first deferred one (implementation absent from this process, `MigrationDifferee`) or failing one; their security log goes out after commit (`apresValidation`). */
+/** `init_db` under the write lock: new database created at once and stamped (whole registry); existing database required up to date by the earlier migrations, else nothing is modified; pending TS migrations run in registry order with `secure_delete`, up to the first deferred one (implementation absent from this process, `MigrationDifferee`) or failing one; their security log goes out after commit (`apresValidation`). */
 export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitReport> {
   const ctx: ContexteMigration = { coffre: o.ports?.coffre ?? null, fernet: o.ports?.fernet ?? null };
   const implementations = new Map((o.migrations ?? []).map((m) => [m.name, m]));
@@ -125,13 +123,6 @@ export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitRep
         );
       }
     }
-    const alreadyDone = await appliedMigrations(x);
-    if (
-      isNew ||
-      MIGRATIONS_TS.some((n) => !alreadyDone.has(n) && implementations.has(n)) ||
-      (await schemaIncomplet(x))
-    )
-      o.annoncerTravail?.();
     const schema = await createAll(base);
     const previous = await appliedMigrations(x);
     const covered = [...BASELINE_COVERS, ...MIGRATIONS_TS];
@@ -188,18 +179,6 @@ export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitRep
   });
 }
 
-export interface DbInfo {
-  backend: string;
-  location: string;
-  generation: number;
-  version: string;
-  size_bytes: number | null;
-  migrations: number;
-  last_migration: string | null;
-  pending_migrations: string[];
-  pool: StatsPool | null;
-}
-
 export interface DbInfoOptions {
   location: string;
   /** Required with SQLite: the size is that of the file and its WAL journal. */
@@ -207,7 +186,7 @@ export interface DbInfoOptions {
   generation?: number;
 }
 
-/** Readable location without password (`describe` of transfer.py). */
+/** Readable location without password. */
 export function describeLocation(r: {
   backend: string;
   path?: string;
@@ -222,7 +201,7 @@ export function describeLocation(r: {
 }
 
 /** `db_info` : moteur, version, emplacement, taille, migrations, pool. */
-export async function dbInfo(base: Base, options: DbInfoOptions): Promise<DbInfo> {
+export async function dbInfo(base: Base, options: DbInfoOptions) {
   const sqlitePath = options.cheminSqlite;
   if (base.dialecte === "sqlite" && !sqlitePath)
     throw new Error("infoBase: cheminSqlite required with SQLite");

@@ -2,10 +2,11 @@
 /** packages/browser/src/ax.ts — mémoire AX des sites vue par les routes : URL normalisées, arbre DOM, rendu ASCII, statistiques (identifiants fournis par l'appelant, depuis le coffre) et purges, anciens identifiants `ax_credentials` compris (port de shared_infra/memory/ax/). */
 import { journalDe, readEach, safeSlice, urlsplit, warnThrottled } from "@elpis/common";
 import { configFile, envInt } from "@elpis/config";
-import { castFloat, greatest, nullsFirst } from "@elpis/db";
+import { castFloat, greatest } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { Verrou } from "@elpis/mcp";
 import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/security";
+import type { z } from "zod";
 
 import { axNodeRowSchema, axNodeCountSchema, axSelectorRowSchema, axSumSchema } from "./ax-rows-schema";
 import { parseChatMessageText } from "./tool-call-schema";
@@ -134,17 +135,9 @@ export interface SiteCredential {
 /** Identifiant connu d'un site AX (secret du coffre du compte qui consulte), `undefined` sinon. */
 export type SiteCredentials = (site: string) => SiteCredential | undefined;
 
-/** Identifiants rattachés à un site AX retirés (d'un compte, ou de tous) ; nombre de lignes retirées. */
-async function retirerIdentifiantsDuSite(
-  x: Executeur,
-  site: string,
-  proprietaire: string | null,
-): Promise<number> {
-  const lignes = await (proprietaire === null
-    ? x.all<{ owner: string; site: string }>("SELECT owner, site FROM ax_credentials")
-    : x.all<{ owner: string; site: string }>("SELECT owner, site FROM ax_credentials WHERE owner = ?", [
-        proprietaire,
-      ]));
+/** Credentials attached to an AX site removed, for every account; number of rows removed. */
+async function retirerIdentifiantsDuSite(x: Executeur, site: string): Promise<number> {
+  const lignes = await x.all<{ owner: string; site: string }>("SELECT owner, site FROM ax_credentials");
   let retirees = 0;
   for (const r of lignes)
     if (siteDeCle(r.site) === site)
@@ -155,12 +148,7 @@ async function retirerIdentifiantsDuSite(
 
 // ── Lecture ──────────────────────────────────────────────────────────────
 
-export interface Selector {
-  strategy: string;
-  value: string;
-  success_count: number;
-  failure_count: number;
-}
+export type Selector = z.infer<typeof axSelectorRowSchema>;
 
 export interface DomNode {
   id: number;
@@ -204,7 +192,7 @@ export async function loadDomTree(
     const filtre = options.includeStale ? "" : " AND stale = 0";
     const colonnes =
       "SELECT id, path, parent_id, node_type, region_tag, role, name, node_key, verified_count, last_ok, stale FROM ax_nodes";
-    const ordre = nullsFirst("parent_id", x.dialecte);
+    const ordre = "parent_id ASC NULLS FIRST";
     const lignes =
       options.path !== undefined && options.path !== null
         ? await x.all(`${colonnes} WHERE site = ? AND path = ?${filtre} ORDER BY ${ordre}, role, name`, [
@@ -717,7 +705,7 @@ export async function deleteSite(
       ]);
       const tr = (await x.run("DELETE FROM ax_transitions WHERE site = ?", [site])).changes;
       const nd = (await x.run("DELETE FROM ax_nodes WHERE site = ?", [site])).changes;
-      const cr = includeCredentials ? await retirerIdentifiantsDuSite(x, site, null) : 0;
+      const cr = includeCredentials ? await retirerIdentifiantsDuSite(x, site) : 0;
       return { nodes: nd, selectors: Number(sel?.["n"] ?? 0), transitions: tr, credentials: cr };
     });
     log().info(
@@ -774,17 +762,13 @@ export async function markSiteStale(
   }
 }
 
-/** `delete_credentials` : URL normalisée ou site tel quel, avec toutes les origines de ce site ; `proprietaire` absent = tous les comptes (administration). */
-export async function deleteCredentials(
-  x: Executeur,
-  urlOuSite: string,
-  proprietaire: string | null = null,
-): Promise<boolean> {
+/** Credentials of a site (URL normalized, or the site as is) with every origin of it, for every account (administration). */
+export async function deleteCredentials(x: Executeur, urlOuSite: string): Promise<boolean> {
   if (!urlOuSite) return false;
   const site = urlOuSite.startsWith("http") ? normalizeUrl(urlOuSite)[0] : urlOuSite;
   if (!site) return false;
   try {
-    return (await axLock.avec(() => retirerIdentifiantsDuSite(x, site, proprietaire))) > 0;
+    return (await axLock.avec(() => retirerIdentifiantsDuSite(x, site))) > 0;
   } catch (e) {
     warnNameOnly("[browser] site credentials not removed", e);
     return false;

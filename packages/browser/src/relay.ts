@@ -53,8 +53,8 @@ export interface RelayBinding {
   readonly placeholder: string | null;
   /** http-auth: key of the service session that asked for the binding; Authorization is only added to the requests that carry it (header `BINDING_HEADER`), never to the other processes of the sandbox. */
   readonly key?: string | null;
-  /** Lifetime of the binding without extension (default `bindingMs`). */
-  readonly durationMs?: number;
+  /** Lifetime of the binding without extension. */
+  readonly durationMs: number;
   resoudre(): Promise<RelayCredentials | null>;
 }
 
@@ -93,8 +93,6 @@ export const browserRelaySettings = {
   connectMs: 10_000,
   /** Time before the next address is tried while a connection drags on (ms, RFC 8305). */
   nextAttemptMs: 250,
-  /** Default lifetime of a binding without extension (ms). */
-  bindingMs: 15 * 60_000,
   /** Substitutions per armed window: one submit (a second one could store the value to read it back otherwise). */
   maxSubstitutions: 1,
 };
@@ -650,7 +648,7 @@ export class BrowserRelay {
   bind(l: RelayBinding): void {
     this.bindings.set(l.id, {
       l,
-      until: Date.now() + (l.durationMs ?? browserRelaySettings.bindingMs),
+      until: Date.now() + l.durationMs,
       windowUntil: 0,
       valeur: null,
       forms: [],

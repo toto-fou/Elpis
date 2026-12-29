@@ -94,7 +94,7 @@ function isFolder(file: string): boolean {
   }
 }
 
-/** `ensure_work_subdir`: returns `P/work`; migrates once, under `P/.work-migrating.lock` (elpis.verrou.v1.1, shared with the Python services), the marker written last. */
+/** `ensure_work_subdir`: returns `P/work`; migrates once, under `P/.work-migrating.lock` (elpis.verrou.v1.1), the marker written last. */
 export async function ensureWorkSubdir(perUserDir: string): Promise<string> {
   const work = path.posix.join(perUserDir, WORK_SUBDIR);
   const marker = path.posix.join(perUserDir, WORK_MARKER);

@@ -6,7 +6,6 @@ import { entier, horodatage } from "./commun";
 
 export const ETATS_JOB = ["starting", "running", "exited", "killed", "lost", "failed"] as const;
 export const schemaEtatJob = z.enum(ETATS_JOB);
-export type EtatJob = z.infer<typeof schemaEtatJob>;
 /** `killed` ne réveille jamais ; `max_runtime` : tué par le core au plafond de durée. */
 export const DECLENCHEURS_JOB = [
   "exit",
@@ -130,7 +129,6 @@ export const schemaEvenementReveil = z.object({
   signal: z.string().nullable(),
   duration_s: z.number().nullable(),
 });
-export type EvenementReveil = z.infer<typeof schemaEvenementReveil>;
 
 /** Réveil vu par l'interface (`run_started.wake`, champ `wake` du message `origin: "job_wake"`, `chat_wake`). */
 export const schemaResumeReveil = z.object({

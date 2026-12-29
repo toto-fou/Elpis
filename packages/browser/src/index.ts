@@ -5,33 +5,19 @@ export * from "./url";
 export { sandboxBrowserPaths, browserTokensDir, sandboxToken, serviceRequest, browserService } from "./mode";
 export type { BrowserService } from "./mode";
 export * from "./authority";
-export {
-  authChallenges,
-  valueForms,
-  Purger,
-  browserRelaySettings,
-  BrowserRelay,
-  replaceBytes,
-  digestResponse,
-  valueForBody,
-} from "./relay";
-export type { RelayCredentials, RelayJudge, RelayBinding, RelayVerdict } from "./relay";
+export { authChallenges, BrowserRelay, digestResponse } from "./relay";
+export type { RelayCredentials, RelayJudge, RelayBinding } from "./relay";
 export * from "./url-session";
 export {
-  AX_INJECT_MIN_SIGNAL,
   inertPath,
   inertTarget,
-  deleteCredentials,
   deleteOwnerCredentials,
-  deleteSite,
-  deleteSitesBulk,
   detectSessionUrl,
   detectSitesFromText,
   getSiteStats,
   getTreeJson,
   listSitesWithStats,
   loadDomTree,
-  markSiteStale,
   inertName,
   normalizeUrl,
   exactOrigin,
@@ -43,33 +29,16 @@ export {
   inertSelector,
   siteSignal,
   axLock,
-  wipeAll,
-} from "./ax";
-export type {
-  LireUrlSession,
-  SiteCredential,
-  SiteCredentials,
-  DomNode,
-  PageDom,
-  Selector,
-  Removals,
 } from "./ax";
 export * from "./ax-actions";
 export {
-  withOwner,
   axExtractNodesFromInspect,
-  resultBudget,
   buildLocatorPayload,
   clampItems,
   classifyError,
   BrowserClient,
-  clipResult,
-  browserCode,
-  DSL_KEYS,
   dslToByKw,
   dslToSelector,
-  escapeDsl,
-  encoderParams,
   errPw,
   first,
   mergeTarget,
@@ -77,11 +46,9 @@ export {
   parseTargetDsl,
   tabReminder,
   foreignSessionRefusal,
-  withoutAnsi,
   screenshotResult,
   waitPayload,
 } from "./client";
-export type { Failure, TargetLocator, BrowserClientOptions, RequestOptions } from "./client";
 export {
   parsePageState,
   parseServiceError,

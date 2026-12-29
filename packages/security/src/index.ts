@@ -12,12 +12,10 @@ export {
   Fernet,
   InvalidToken,
 } from "./chiffrement";
-export type { SourceCle } from "./chiffrement";
 export * from "./coffre";
 export * from "./identite";
 export * from "./mots-de-passe";
 export { brancherComptes, brancherJournal } from "./ports";
-export type { ComptesEnBase, FabriqueJournal, Journal } from "./ports";
 export { Base64DecodeError, urlsafeB64Decode } from "./base64";
 export {
   stopAudit,
@@ -39,7 +37,7 @@ export {
   forgetAuditConfiguration,
   boundedText,
 } from "./audit";
-export type { AuditEvent, AuditOutcome, AuditSettings } from "./audit";
+export type { AuditOutcome } from "./audit";
 export { auditLecture, auditRafale, viderRafalesAudit } from "./audit-agregat";
 export { verifierJournalAudit } from "./audit-verification";
 export type { ResultatVerificationAudit } from "./audit-verification";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/agent.ts — contrat entre le bac (cycle de vie) et le client de l'agent du conteneur (apps/toolhost/src/files/agent.ts, agent_client.py) : état, démarrage, archive, extraction, erreurs. */
+/** packages/sandbox/src/agent.ts — contract between the sandbox (life cycle) and the client of the container's agent (apps/toolhost/src/files/agent.ts): state, start, archive, extraction, errors. */
 import type { Dict } from "@elpis/common";
 
 import type { ProfilReseau } from "./profils";
@@ -134,7 +134,7 @@ export function erreurAgent(code: string, message = "", status = 0, data: Dict =
   return e as ErreurAgent;
 }
 
-/** Pannes de l'agent ou du conteneur, pas un refus portant sur le chemin (exec_bridge.PANNES_AGENT). */
+/** Failures of the agent or the container, not a refusal about the path. */
 export const PANNES_AGENT: readonly string[] = [
   "agent_unavailable",
   "container_down",

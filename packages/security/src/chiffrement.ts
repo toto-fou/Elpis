@@ -26,7 +26,6 @@ export class EncryptionUnavailable extends Error {
   }
 }
 
-const MAX_CLOCK_SKEW = 60n;
 const MESSAGE_CLE = "Fernet key must be 32 url-safe base64-encoded bytes.";
 
 interface ClesFernet {
@@ -59,10 +58,6 @@ function entier(v: number | bigint, nom: string): bigint {
   return BigInt(v);
 }
 
-function secondes(): bigint {
-  return BigInt(Math.floor(Date.now() / 1000));
-}
-
 function chiffrerParties(
   cles: ClesFernet,
   donnees: Uint8Array,
@@ -81,7 +76,7 @@ function chiffrerParties(
   return urlsafeB64Encode(Buffer.concat([parties, mac]));
 }
 
-function donneesNonVerifiees(token: string | Uint8Array): [bigint, Buffer] {
+function donneesNonVerifiees(token: string | Uint8Array): Buffer {
   let data: Buffer;
   try {
     data = urlsafeB64Decode(token);
@@ -90,7 +85,7 @@ function donneesNonVerifiees(token: string | Uint8Array): [bigint, Buffer] {
     throw e;
   }
   if (data.length < 9 || data[0] !== 0x80) throw new InvalidToken();
-  return [data.readBigUInt64BE(1), data];
+  return data;
 }
 
 function verifierSignature(cles: ClesFernet, data: Buffer): void {
@@ -111,17 +106,7 @@ function retirerRembourrage(clair: Buffer): Buffer {
   return clair.subarray(0, clair.length - n);
 }
 
-function dechiffrerDonnees(
-  cles: ClesFernet,
-  data: Buffer,
-  horodatage: bigint,
-  temps: readonly [bigint, bigint] | null,
-): Buffer {
-  if (temps !== null) {
-    const [ttl, maintenant] = temps;
-    if (horodatage + ttl < maintenant) throw new InvalidToken();
-    if (maintenant + MAX_CLOCK_SKEW < horodatage) throw new InvalidToken();
-  }
+function dechiffrerDonnees(cles: ClesFernet, data: Buffer): Buffer {
   verifierSignature(cles, data);
   const chiffre = data.subarray(25, Math.max(25, data.length - 32));
   if (chiffre.length % 16 !== 0) throw new InvalidToken();
@@ -134,7 +119,7 @@ function dechiffrerDonnees(
 export function estJetonFernet(valeur: string): boolean {
   if (!/^[A-Za-z0-9_-]+={0,2}$/.test(valeur)) return false;
   try {
-    const [, data] = donneesNonVerifiees(valeur);
+    const data = donneesNonVerifiees(valeur);
     return data.length >= 73 && (data.length - 57) % 16 === 0;
   } catch (e) {
     if (e instanceof InvalidToken) return false;
@@ -162,19 +147,9 @@ export class Fernet {
     return chiffrerParties(this.#cles, data, currentTime, randomBytes(16));
   }
 
-  /** Sans `ttl`, l'heure du jeton n'est pas contrôlée (comme `cryptography`). */
-  decrypt(token: string | Uint8Array, ttl: number | bigint | null = null): Buffer {
-    const [horodatage, data] = donneesNonVerifiees(token);
-    const temps = ttl === null ? null : ([entier(ttl, "ttl"), secondes()] as const);
-    return dechiffrerDonnees(this.#cles, data, horodatage, temps);
-  }
-
-  decryptAtTime(token: string | Uint8Array, ttl: number | bigint, currentTime: number | bigint): Buffer {
-    const [horodatage, data] = donneesNonVerifiees(token);
-    return dechiffrerDonnees(this.#cles, data, horodatage, [
-      entier(ttl, "ttl"),
-      entier(currentTime, "current_time"),
-    ]);
+  /** The time of the token is not checked. */
+  decrypt(token: string | Uint8Array): Buffer {
+    return dechiffrerDonnees(this.#cles, donneesNonVerifiees(token));
   }
 }
 

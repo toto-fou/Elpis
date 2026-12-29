@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/container.ts — persistent Docker container of an account (executors/_user_sandbox.py): run options, creation, reconciliations, stop, purge, agent and exec. */
+/** packages/sandbox/src/container.ts — persistent Docker container of an account: run options, creation, reconciliations, stop, purge, agent and exec. */
 import { randomUUID } from "node:crypto";
 import {
   chmodSync,
@@ -202,7 +202,6 @@ export interface ExecResult {
   duration_s: number;
   timed_out: boolean;
   executor_tag: string;
-  container_id: string | null;
 }
 
 export interface ExecOptions {
@@ -1076,7 +1075,6 @@ export class UserSandbox implements BacPourAgent {
     throw new ExecError("The sandbox network is unavailable. Ask your administrator.");
   }
 
-  /** `_create`: idempotent against a concurrent creation; container logs returned when the entrypoint crashes. */
   /** Resolved addresses reduced to those the sandbox may pin (`adressesEpinglables`); the others are reported in the log. */
   private async pinnable(
     profile: ProfilReseau,
@@ -1128,6 +1126,7 @@ export class UserSandbox implements BacPourAgent {
     this.requireMounts();
   }
 
+  /** Idempotent against a concurrent creation; container logs returned when the entrypoint crashes. */
   private async create(signal?: AbortSignal): Promise<void> {
     const pre = await this.status(signal);
     if (pre.running) return;
@@ -1501,7 +1500,6 @@ export class UserSandbox implements BacPourAgent {
       duration_s: (performance.now() - t0) / 1000,
       timed_out: timedOut,
       executor_tag: `docker.user.${this.username}`,
-      container_id: st.container_id,
     };
   }
 

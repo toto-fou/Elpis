@@ -159,7 +159,6 @@ export function creerServiceNatif(o: OptionsNatives): ServiceNatif | null {
     verificateur,
     http: HTTP_MOUNT_PATH,
     sse: o.tc.transports.includes("sse") ? SSE_MOUNT_PATH : null,
-    porteSurTout: false,
   });
   return new ServiceNatif(familles, serveur, service, o.tc);
 }

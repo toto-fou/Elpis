@@ -36,7 +36,6 @@ export const schemaDonneesWidget = z.looseObject({
   rows: z.array(dictionnaire).optional(),
   meta: z.looseObject({ timezone: z.string().optional(), granularity: z.string().optional() }).optional(),
 });
-export type DonneesWidget = z.infer<typeof schemaDonneesWidget>;
 
 /** Tableau complet (mise en page et données), avec `ids` les seules données demandées, avec `layout=1` la seule mise en page. */
 export const schemaReponseStatsDynamique = z.union([

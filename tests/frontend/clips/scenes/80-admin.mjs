@@ -159,10 +159,10 @@ export default (tools) => {
           await name.click();
           await name.pressSequentially(GROUP, { delay: 40 });
           const servers = page.locator(
-            `[role="group"][aria-label=${quoted(t("admin:groups.editor.servers"))}]`,
+            `[role="group"][aria-label=${quoted(t("admin:accounts.servers_label"))}]`,
           );
           await servers
-            .locator("button", { hasText: t("admin:groups.editor.servers_rule.list") })
+            .locator("button", { hasText: t("admin:accounts.servers_option.list") })
             .first()
             .click();
           await pause(300);

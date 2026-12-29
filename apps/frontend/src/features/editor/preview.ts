@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/preview.ts — editor web preview: a file (signed URL token) or a server of the sandbox (page `/webview` of Elpis), free URL input, live refresh while typing. */
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { computed, ref } from "vue";
 import { schemaReponseJetonApercu, webServersReplySchema } from "@elpis/contracts";
 
@@ -108,7 +108,7 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
       const gen = generation();
       // Token requested silently: a failure is logged by the client; the preview stays empty.
       inFlight = deps.http
-        .request("/api/sandbox/preview-token", {}, { schema: schemaReponseJetonApercu })
+        .get("/api/sandbox/preview-token", schemaReponseJetonApercu)
         .then((r) => {
           if (r.type !== "ok" || !r.value.token || gen !== generation()) return;
           previewToken.value = r.value.token;
@@ -123,7 +123,7 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
   }
 
   async function refreshServers(): Promise<void> {
-    const r = await deps.http.request("/api/sandbox/web-servers", {}, { schema: webServersReplySchema });
+    const r = await deps.http.get("/api/sandbox/web-servers", webServersReplySchema);
     if (r.type === "ok") previewServers.value = r.value.servers;
   }
 
@@ -256,13 +256,11 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
     else _cancelPreviewLive();
   }
   function openPreviewInNewTab(): void {
-    try {
+    safely("[editor] window open failed:", () => {
       // A server's tab starts with a copy of what its page keeps, then forgets the one it comes from.
       if (previewSource.value === "server") window.open(shown?.location.href ?? serverSrc.value);
       else window.open(previewSrc.value, "_blank", "noopener");
-    } catch (err) {
-      log.debug("[editor] window open failed:", err);
-    }
+    });
   }
 
   return {

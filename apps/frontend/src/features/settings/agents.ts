@@ -260,11 +260,7 @@ export function createAgents(
   /** Bundled templates (persona, categories, budget); falls back to the built-in list if the API does not answer. */
   async function loadAgentTemplates(force?: boolean): Promise<void> {
     if (templatesLoaded && !force) return;
-    const r = await ctx.http.request(
-      "/api/settings/agent-templates",
-      {},
-      { schema: schemaReponseModelesAgents },
-    );
+    const r = await ctx.http.get("/api/settings/agent-templates", schemaReponseModelesAgents);
     if (r.type === "ok" && r.value.templates.length) {
       const d = r.value;
       agentTemplates.value = d.templates;

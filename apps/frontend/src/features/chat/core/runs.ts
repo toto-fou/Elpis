@@ -4,7 +4,7 @@ import { recordedRun } from "@elpis/common/thread-runs";
 import { schemaResumeReveil } from "@elpis/contracts";
 import type { ResumeReveil } from "@elpis/contracts";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 import { nextTick, watch } from "vue";
 import { z } from "zod";
 
@@ -54,7 +54,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
   async function refreshActiveRuns(): Promise<void> {
     if (!r.user.value) return;
     let ids: string[] | null = null;
-    const rep = await ctx.http.request("/api/chats/active-runs", {}, { schema: schemaBody });
+    const rep = await ctx.http.get("/api/chats/active-runs", schemaBody);
     if (rep.type === "ok") {
       const d = rep.value;
       const raw = d && typeof d === "object" ? (d as { chat_ids?: unknown }).chat_ids : null;
@@ -72,19 +72,11 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     const keep = shown && r.isStreaming.value && e.activeRunIds.value.includes(shown) ? [shown] : [];
     e.activeRunIds.value = Array.from(new Set(live.concat(keep)));
     if (finished.length) {
-      try {
-        void l.loadChatsList();
-      } catch (err) {
-        log.debug("[chat] chat list refresh failed", err);
-      }
+      safely("[chat] chat list refresh failed", () => void l.loadChatsList());
       for (const id of finished) {
         if (id === shown) continue;
         const title = e.chats.value.find((x) => String(x.id) === id)?.title ?? "";
-        try {
-          ctx.notifyChatDone?.(id, title);
-        } catch (err) {
-          log.debug("[chat] chat done notification failed", err);
-        }
+        safely("[chat] chat done notification failed", () => ctx.notifyChatDone?.(id, title));
       }
     }
     schedulePolling();
@@ -176,10 +168,9 @@ export function createRuns(c: ChatCore, session: SessionManager) {
       }
       let inProgress: boolean | null = null;
       let vanished = false;
-      const rep = await ctx.http.request(
+      const rep = await ctx.http.get(
         "/api/chat/" + encodeURIComponent(id) + "/generation-status",
-        {},
-        { schema: schemaBody },
+        schemaBody,
       );
       if (rep.type === "ok") {
         const d = rep.value;
@@ -208,11 +199,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
           ctx.showToast(t("chat:core.runs.done_updated"), "success", { duration: 5000 });
         } else {
           ctx.showToast(t("chat:core.runs.done_background"), "info", { duration: 5000 });
-          try {
-            void ctx.loadChatsList?.();
-          } catch (err) {
-            log.debug("[chat] chat list refresh failed", err);
-          }
+          safely("[chat] chat list refresh failed", () => void ctx.loadChatsList?.());
         }
         return;
       }
@@ -269,11 +256,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     const id = String(chatId || "");
     if (!id) return;
     let st: GenerationStatus | null = null;
-    const rep = await ctx.http.request(
-      "/api/chat/" + encodeURIComponent(id) + "/generation-status",
-      {},
-      { schema: schemaBody },
-    );
+    const rep = await ctx.http.get("/api/chat/" + encodeURIComponent(id) + "/generation-status", schemaBody);
     if (rep.type === "ok") {
       const d = rep.value;
       st = d && typeof d === "object" ? (d as GenerationStatus) : null;
@@ -480,7 +463,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     }
     const tracker = String(e.followedRunChatId.value || "") === id;
     if (tracker || e.activeRunIds.value.includes(id)) {
-      void ctx.http.request("/api/chat/cancel", { method: "POST" }, { json: { chat_id: id } }).then((rep) => {
+      void ctx.http.post("/api/chat/cancel", { chat_id: id }).then((rep) => {
         if (rep.type !== "ok") log.warn("[chat] cancel before delete failed", rep.type);
       });
       if (tracker) stopFollowRun();

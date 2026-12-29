@@ -112,7 +112,7 @@ export function createLogging(b: BaseAdmin) {
     await trackLoading(
       LOADER_NAME,
       async () => {
-        const r = await http.request("/api/admin/audit/status", {}, { schema: schemaEtatJournal });
+        const r = await http.get("/api/admin/audit/status", schemaEtatJournal);
         if (me !== sequence) return true;
         if (r.type !== "ok") return false;
         const state = r.value;
@@ -131,7 +131,7 @@ export function createLogging(b: BaseAdmin) {
 
   /** Reads the state alone again (after a freeze or a lift) without touching the form; the retention of the PUT response wins over an older state read. */
   async function refreshState(afterPut?: ReglagesJournal): Promise<void> {
-    const r = await http.request("/api/admin/audit/status", {}, { schema: schemaEtatJournal });
+    const r = await http.get("/api/admin/audit/status", schemaEtatJournal);
     if (r.type === "ok") {
       auditState.value = r.value;
       if (afterPut) applyRetention(afterPut);
@@ -141,11 +141,7 @@ export function createLogging(b: BaseAdmin) {
   async function writeSettings(
     body: Record<string, unknown>,
   ): Promise<{ r?: ReglagesJournal; erreur?: string }> {
-    const r = await http.request(
-      "/api/admin/audit/settings",
-      { method: "PUT" },
-      { json: body, schema: schemaReglagesJournal },
-    );
+    const r = await http.put("/api/admin/audit/settings", body, schemaReglagesJournal);
     if (r.type === "ok") return { r: r.value };
     return { erreur: failureText(r, t("admin:logging.save_refused")) ?? "" };
   }
@@ -260,11 +256,7 @@ export function createLogging(b: BaseAdmin) {
     if (auditTestInProgress.value || auditTestPending.value) return;
     await whileBusy(auditTestInProgress, async () => {
       auditTestError.value = "";
-      const r = await http.request(
-        "/api/admin/audit/test",
-        { method: "POST" },
-        { schema: schemaTestJournal },
-      );
+      const r = await http.post("/api/admin/audit/test", undefined, schemaTestJournal);
       if (r.type === "ok") auditTest.value = { nonce: r.value.nonce, ts: r.value.ts };
       else auditTestError.value = failureText(r, t("admin:logging.test_refused")) ?? "";
       if (r.type === "ok" || (r.type === "rejected" && r.status === 429)) {

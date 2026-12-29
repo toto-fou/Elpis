@@ -17,7 +17,7 @@ import type { HttpClient } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 
 /** Access to the current address and to navigation, replaceable in tests. */
 export interface SsoEnv {
@@ -142,8 +142,8 @@ export function setupSso(http: HttpClient, hooks: SsoHooks, env: SsoEnv) {
     if (next !== "") body.oauth_next = next;
     const r: ApiResult<{ url: string }> = await http.request(
       `/api/auth/oidc/${encodeURIComponent(id)}/start`,
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
-      { schema: schemaReponseDepartOidc, ignore401: true },
+      { method: "POST" },
+      { json: body, schema: schemaReponseDepartOidc, ignore401: true },
     );
     if (r.type === "ok") {
       const url = httpsUrl(r.value.url);
@@ -208,11 +208,7 @@ export function setupSso(http: HttpClient, hooks: SsoHooks, env: SsoEnv) {
     if (!RETURN_PARAMS.some((c) => p.has(c))) return;
     for (const c of RETURN_PARAMS) p.delete(c);
     const rest = p.toString();
-    try {
-      env.replaceUrl(env.path() + (rest === "" ? "" : "?" + rest));
-    } catch (err) {
-      log.debug("[auth] history unavailable", err);
-    }
+    safely("[auth] history unavailable", () => env.replaceUrl(env.path() + (rest === "" ? "" : "?" + rest)));
   }
 
   async function readReturn(): Promise<void> {
@@ -263,12 +259,8 @@ export function setupSso(http: HttpClient, hooks: SsoHooks, env: SsoEnv) {
     try {
       r = await http.request(
         "/api/auth/oidc/link-proof",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ password: proofPassword.value }),
-        },
-        { schema: schemaReponsePreuveLienReussie, ignore401: true },
+        { method: "POST" },
+        { json: { password: proofPassword.value }, schema: schemaReponsePreuveLienReussie, ignore401: true },
       );
     } finally {
       proofPassword.value = "";

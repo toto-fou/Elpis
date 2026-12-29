@@ -18,7 +18,7 @@ export function createServer(b: BaseAdmin) {
     );
     if (!confirmed) return;
     // The server drops the connection while restarting: the request outcome is not read.
-    await http.request("/api/admin/restart", { method: "POST" });
+    await http.post("/api/admin/restart");
     // The modal shows at once, without waiting for the event stream.
     ctx.systemAlert.value = t("admin:general.server.restart.alert");
     const tryReload = async (attempt: number): Promise<void> => {

@@ -120,17 +120,13 @@ export function createData(b: BaseAdmin) {
   }
   /** POST to a database route: its answer, a failure with its text, or `null` when the session guard has said it all. */
   async function posterBase(path: string, body?: TreeNode): Promise<TreeNode | null> {
-    const r = await http.request(
-      "/api/admin/database" + path,
-      { method: "POST" },
-      { json: body ?? {}, schema: objectSchema },
-    );
+    const r = await http.post("/api/admin/database" + path, body ?? {}, objectSchema);
     if (r.type === "ok") return r.value;
     const error = failureText(r);
     return error === null ? null : { ok: false, error };
   }
   async function loadDatabase(): Promise<void> {
-    const r = await http.request("/api/admin/database", {}, { schema: schemaReponseBase });
+    const r = await http.get("/api/admin/database", schemaReponseBase);
     if (r.type !== "ok") return;
     const read = { data: r.value };
     dbState.value = read.data;
@@ -177,7 +173,7 @@ export function createData(b: BaseAdmin) {
     jobTimer = setTimeout(() => {
       void (async () => {
         if (!sessionAlive()) return;
-        const r = await http.request("/api/admin/database/job", {}, { schema: objectSchema });
+        const r = await http.get("/api/admin/database/job", objectSchema);
         if (r.type === "ok") dbJob.value = r.value as BaseTaskState;
         if (sessionAlive() && dbJob.value["state"] === "running") pollTask(sessionAlive);
       })();
@@ -232,32 +228,29 @@ export function createData(b: BaseAdmin) {
     const stt = cfg?.stt;
     const tts = cfg?.tts;
     voiceTest.value = { state: "busy", parts: [], voices: voiceTest.value.voices, allOk: false, error: null };
-    const r = await http.request(
+    const r = await http.post(
       "/api/admin/voice/test",
-      { method: "POST" },
       {
-        json: {
-          enabled: !!cfg?.enabled,
-          stt: {
-            endpoint_url: stt?.endpoint_url || "",
-            format: stt?.format || "whisper.cpp",
-            model: stt?.model || "",
-            language: stt?.language || "",
-            prompt: stt?.prompt || "",
-            token: stt?.token || "",
-            verify: stt?.verify !== false,
-          },
-          tts: {
-            endpoint_url: tts?.endpoint_url || "",
-            format: tts?.format || "elpis-tts",
-            model: tts?.model || "",
-            voice: tts?.voice || "",
-            token: tts?.token || "",
-            verify: tts?.verify !== false,
-          },
+        enabled: !!cfg?.enabled,
+        stt: {
+          endpoint_url: stt?.endpoint_url || "",
+          format: stt?.format || "whisper.cpp",
+          model: stt?.model || "",
+          language: stt?.language || "",
+          prompt: stt?.prompt || "",
+          token: stt?.token || "",
+          verify: stt?.verify !== false,
         },
-        schema: objectSchema,
+        tts: {
+          endpoint_url: tts?.endpoint_url || "",
+          format: tts?.format || "elpis-tts",
+          model: tts?.model || "",
+          voice: tts?.voice || "",
+          token: tts?.token || "",
+          verify: tts?.verify !== false,
+        },
       },
+      objectSchema,
     );
     if (r.type !== "ok") {
       const error = failureText(r);
@@ -329,19 +322,16 @@ export function createData(b: BaseAdmin) {
       return;
     }
     voiceModels.value[section] = { ...voiceModelsEmpty(), state: "busy" };
-    const r = await http.request(
+    const r = await http.post(
       "/api/admin/voice/models",
-      { method: "POST" },
       {
-        json: {
-          section,
-          endpoint_url: sect.endpoint_url || "",
-          format: sect.format || "",
-          token: sect.token || "",
-          verify: sect.verify !== false,
-        },
-        schema: objectSchema,
+        section,
+        endpoint_url: sect.endpoint_url || "",
+        format: sect.format || "",
+        token: sect.token || "",
+        verify: sect.verify !== false,
       },
+      objectSchema,
     );
     const res: TreeNode | null = r.type === "ok" ? r.value : null;
     if (seq !== voiceSequence[section]) return;
@@ -423,7 +413,7 @@ export function createData(b: BaseAdmin) {
     return body;
   }
   async function loadImageAdmin(): Promise<void> {
-    const r = await http.request("/api/admin/image/key", {}, { schema: objectSchema });
+    const r = await http.get("/api/admin/image/key", objectSchema);
     if (r.type === "ok")
       imageKey.value = { ...imageKey.value, has: !!r.value["has_key"], stale: !!r.value["stale"] };
     else reportReadFailure(ctx, r, t("admin:data.image.key_unavailable"));
@@ -447,11 +437,7 @@ export function createData(b: BaseAdmin) {
   }
   async function testImageEngine(): Promise<void> {
     imageTest.value = { state: "busy", res: null, error: null, adjusted: false };
-    const r = await http.request(
-      "/api/admin/image/test",
-      { method: "POST" },
-      { json: imageBody(), schema: objectSchema },
-    );
+    const r = await http.post("/api/admin/image/test", imageBody(), objectSchema);
     if (r.type !== "ok") {
       const error = failureText(r);
       imageTest.value = { state: error === null ? "idle" : "err", res: null, error, adjusted: false };
@@ -489,10 +475,10 @@ export function createData(b: BaseAdmin) {
     const c = e.configForm.value?.video;
     if (!c) return;
     videoTest.value = { busy: true, ok: false, line: "" };
-    const r = await http.request(
+    const r = await http.post(
       "/api/admin/video/test",
-      { method: "POST" },
-      { json: { url: c.url, verify: c.verify, ca_pem: c.ca_pem }, schema: objectSchema },
+      { url: c.url, verify: c.verify, ca_pem: c.ca_pem },
+      objectSchema,
     );
     const ok = r.type === "ok" && r.value["ok"] === true;
     const error = r.type === "ok" ? asString(r.value["error"]) : failureText(r);
@@ -509,11 +495,7 @@ export function createData(b: BaseAdmin) {
       return;
     }
     imageModels.value = { state: "busy", models: imageModels.value.models, error: "" };
-    const r = await http.request(
-      "/api/admin/image/models",
-      { method: "POST" },
-      { json: imageBody(), schema: objectSchema },
-    );
+    const r = await http.post("/api/admin/image/models", imageBody(), objectSchema);
     if (seq !== sequenceImages) return;
     if (r.type !== "ok") {
       const error = failureText(r, t("admin:data.image.list_unavailable"));
@@ -552,10 +534,10 @@ export function createData(b: BaseAdmin) {
     const key = clear ? "" : String(imageKey.value.draft || "").trim();
     if (!clear && !key) return;
     imageKey.value = { ...imageKey.value, state: "busy", error: "" };
-    const r = await http.request(
+    const r = await http.put(
       "/api/admin/image/key",
-      { method: "PUT" },
-      { json: { api_key: key, url: String(formImage().url || "").trim() }, schema: objectSchema },
+      { api_key: key, url: String(formImage().url || "").trim() },
+      objectSchema,
     );
     if (r.type !== "ok") {
       const error = failureText(r, t("admin:data.image.save_failed"));

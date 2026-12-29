@@ -21,13 +21,13 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
   const archiveSelected: Ref<string[]> = ref([]);
 
   async function loadArchives(): Promise<void> {
-    const r = await http.request("/api/saved/chats?archived=1", {}, { schema: schemaListeChats });
+    const r = await http.get("/api/saved/chats?archived=1", schemaListeChats);
     if (r.type === "ok") archivesList.value = r.value.items;
     else reportFailure(showToast, r, t("settings:archives.errors.list_unavailable"));
   }
 
   async function restoreArchive(id: string): Promise<void> {
-    const r = await http.request(`/api/saved/chats/${id}/unarchive`, { method: "POST" });
+    const r = await http.post(`/api/saved/chats/${id}/unarchive`);
     if (r.type === "ok") {
       void loadArchives();
       void ctx.loadChatsList?.();
@@ -42,7 +42,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
       t("common:actions.delete"),
     );
     if (!confirmed) return;
-    const r = await http.request(`/api/saved/chats/${id}`, { method: "DELETE" });
+    const r = await http.delete(`/api/saved/chats/${id}`);
     if (r.type === "ok") {
       ctx.leaveDeletedChats?.([id]);
       void loadArchives();
@@ -57,7 +57,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
     if (!ids.length) return;
     let ok = 0;
     for (const id of ids) {
-      const r = await http.request(`/api/saved/chats/${id}/unarchive`, { method: "POST" });
+      const r = await http.post(`/api/saved/chats/${id}/unarchive`);
       if (r.type === "ok") ok++;
     }
     showToast(
@@ -79,10 +79,10 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
       true,
     );
     if (!confirmed) return;
-    const r = await http.request(
+    const r = await http.post(
       "/api/saved/chats/delete-batch",
-      { method: "POST" },
-      { json: { ids: archiveSelected.value }, schema: schemaReponseSuppressions },
+      { ids: archiveSelected.value },
+      schemaReponseSuppressions,
     );
     if (r.type === "ok") {
       showToast(t("settings:archives.delete_selected.done", { count: r.value.deleted }));
@@ -101,7 +101,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
       t("settings:archives.delete_all"),
     );
     if (!confirmed) return;
-    const r = await http.request("/api/sandbox/clear", { method: "POST" }, { schema: schemaDeleted });
+    const r = await http.post("/api/sandbox/clear", undefined, schemaDeleted);
     if (r.type === "ok") {
       showToast(t("settings:archives.clear_sandbox.done", { count: r.value.deleted ?? 0 }));
       void ctx.loadSandboxFiles?.();
@@ -117,7 +117,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
       t("settings:archives.delete_all"),
     );
     if (!confirmed) return;
-    const r = await http.request("/api/saved/chats/clear-all", { method: "POST" }, { schema: schemaDeleted });
+    const r = await http.post("/api/saved/chats/clear-all", undefined, schemaDeleted);
     if (r.type === "ok") {
       showToast(t("settings:archives.clear_chats.done", { count: r.value.deleted ?? 0 }));
       ctx.leaveDeletedChats?.();

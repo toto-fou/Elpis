@@ -312,10 +312,10 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     try {
       await runTransition(steps, async (advance) => {
         advance(0);
-        const r = await http.request(
+        const r = await http.post(
           "/api/sandbox/me",
-          { method: "POST" },
-          { json: { mode: "docker", network_profile_id: profileId }, schema: z.unknown() },
+          { mode: "docker", network_profile_id: profileId },
+          z.unknown(),
         );
         if (r.type !== "ok") throw new Error("POST /api/sandbox/me: " + r.type);
         applyBootstrap(readChoice(r.value));
@@ -382,7 +382,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
   }
 
   async function loadSandboxState(opts: { silent?: boolean } = {}): Promise<void> {
-    const r = await http.request("/api/sandbox/me", {}, { schema: schemaReponseBacMoi });
+    const r = await http.get("/api/sandbox/me", schemaReponseBacMoi);
     if (r.type !== "ok") {
       if (!opts.silent) stateUnreadable.value = true;
       return;
@@ -396,7 +396,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
 
   /** GET answer validated by its contract schema; `null`, logged, when it is missing or off contract. */
   async function readChecked<T>(url: string, schema: z.ZodType<T>): Promise<T | null> {
-    const r = await http.request(url, {}, { schema });
+    const r = await http.get(url, schema);
     return r.type === "ok" ? r.value : null;
   }
 
@@ -423,9 +423,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
       t("common:actions.delete"),
     );
     if (!ok) return;
-    const r = await http.request("/api/sandbox/snapshots/" + encodeURIComponent(snap.id), {
-      method: "DELETE",
-    });
+    const r = await http.delete("/api/sandbox/snapshots/" + encodeURIComponent(snap.id));
     if (r.type === "ok") showToast(t("settings:sandbox.snapshot_delete.done"), "success");
     else reportFailure(showToast, r, failureText());
     await loadSpaceAndSnapshots();
@@ -445,11 +443,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     try {
       await runTransition(steps, async (advance) => {
         advance(0);
-        const r = await http.request(
-          "/api/sandbox/me",
-          { method: "POST" },
-          { json: { mode }, schema: z.unknown() },
-        );
+        const r = await http.post("/api/sandbox/me", { mode }, z.unknown());
         if (r.type !== "ok") throw new Error("POST /api/sandbox/me: " + r.type);
         const choice = readChoice(r.value);
         applyBootstrap(choice);
@@ -497,7 +491,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     try {
       await runTransition(steps, async (advance) => {
         advance(0);
-        const r = await http.request("/api/sandbox/me/restart", { method: "POST" });
+        const r = await http.post("/api/sandbox/me/restart");
         if (r.type !== "ok") throw new Error("POST /api/sandbox/me/restart: " + r.type);
         advance(steps.length - 2);
         await loadSandboxState();

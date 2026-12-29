@@ -619,7 +619,7 @@ export function createIdentity(b: BaseAdmin) {
     await trackLoading(
       LOADER_NAME,
       async () => {
-        const r = await http.request(BASE, {}, { schema: schemaReglagesAuth });
+        const r = await http.get(BASE, schemaReglagesAuth);
         if (me !== sequence) return true;
         if (r.type !== "ok") return false;
         apply(r.value);
@@ -986,11 +986,7 @@ export function createIdentity(b: BaseAdmin) {
     authCheck.value = null;
     authCheckError.value = "";
     authCheckRunning.value = true;
-    const r = await http.request(
-      `${BASE}/providers/test`,
-      { method: "POST" },
-      { json: body, schema: schemaReponseEssaiFournisseur },
-    );
+    const r = await http.post(`${BASE}/providers/test`, body, schemaReponseEssaiFournisseur);
     if (me !== trialSequence) return;
     authCheckRunning.value = false;
     authCheck.value = r.type === "ok" ? r.value : null;
@@ -1005,10 +1001,9 @@ export function createIdentity(b: BaseAdmin) {
     authTrialPending.value = true;
     const turn = async (): Promise<void> => {
       trialTimer = null;
-      const r = await http.request(
+      const r = await http.get(
         `${BASE}/providers/${encodeURIComponent(id)}/trial`,
-        {},
-        { schema: schemaReponseDernierEssai },
+        schemaReponseDernierEssai,
       );
       const result = r.type === "ok" ? (r.value.result ?? null) : null;
       if (token !== trialSeq) return;
@@ -1039,10 +1034,10 @@ export function createIdentity(b: BaseAdmin) {
     const token = trialSeq;
     authTrialRunning.value = true;
     try {
-      const reply = await http.request(
+      const reply = await http.post(
         `${BASE}/providers/${encodeURIComponent(id)}/trial`,
-        { method: "POST" },
-        { json: {}, schema: schemaReponseLancementEssai },
+        {},
+        schemaReponseLancementEssai,
       );
       if (token !== trialSeq) return;
       if (reply.type !== "ok") {

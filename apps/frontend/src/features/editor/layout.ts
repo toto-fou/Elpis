@@ -3,7 +3,7 @@
 import { nextTick, watch } from "vue";
 import type { Ref } from "vue";
 
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import type { EditorState, Model } from "./state";
 
 interface LayoutCallbacks {
@@ -49,15 +49,13 @@ export function setupEditorLayout(e: EditorState, showSidebar: () => Ref<boolean
         const path = e.activeTabPath.value;
         if (!ed || !path || !r.modelOk(path)) return;
         const m = r.model(path);
-        try {
+        safely("[editor] layout restore skipped:", () => {
           if (m && ed.getModel() !== m) {
             ed.setModel(m);
             r.restoreViewState(path);
             robustLayout();
           }
-        } catch (err) {
-          log.debug("[editor] layout restore skipped:", err);
-        }
+        });
       }, 330),
     );
   });

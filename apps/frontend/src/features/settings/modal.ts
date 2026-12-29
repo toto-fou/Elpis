@@ -10,7 +10,7 @@ import type { SettingsDocument } from "./document";
 import type { Persistence } from "./persistence";
 import { LEGACY_TABS, railEntry } from "./rail";
 import type { SettingsContext, SettingsRefs, VueApi } from "./types";
-import { log } from "../../platform/log";
+import { safelyOrWarn, log } from "../../platform/log";
 
 const EMPTY_PASSWORD = { old_password: "", new_password: "", confirm_password: "" };
 
@@ -130,11 +130,7 @@ export function createModal(
     passwordForm.value = { ...EMPTY_PASSWORD };
     dep.resets.forEach((f) => f());
     dep.cancelMemoryEdit();
-    try {
-      dep.cnxReset();
-    } catch (err) {
-      log.warn("[settings] connections reset failed", err);
-    }
+    safelyOrWarn("[settings] connections reset failed", () => dep.cnxReset());
     void persistence.flushPending().then(() => (skipConfirm ? null : dep.loadSettingsData()));
   }
 
@@ -148,11 +144,10 @@ export function createModal(
     }
     persistence.passwordSaving.value = true;
     try {
-      const r = await http.request(
-        "/api/users/change-password",
-        { method: "POST" },
-        { json: { old_password: f.old_password, new_password: f.new_password } },
-      );
+      const r = await http.post("/api/users/change-password", {
+        old_password: f.old_password,
+        new_password: f.new_password,
+      });
       if (r.type === "ok") {
         showToast(t("settings:modal.password_updated"));
         passwordForm.value = { ...EMPTY_PASSWORD };
@@ -202,7 +197,7 @@ export function createModal(
   async function removeAvatar(): Promise<void> {
     const ok = await openConfirm(t("settings:modal.avatar_delete"), "", true);
     if (!ok) return;
-    const r = await http.request("/api/settings/avatar", { method: "DELETE" });
+    const r = await http.delete("/api/settings/avatar");
     if (r.type === "ok") {
       if (user.value) user.value.avatar = "";
       return;

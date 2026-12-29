@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/app/page.ts — page flags set by the entry before mounting: console only, address of the other process (split mode). */
 
-import { log } from "../platform/log";
+import { safely, log } from "../platform/log";
 
 declare global {
   interface Window {
@@ -13,12 +13,10 @@ declare global {
 
 /** Chat page: the admin console is deduced from the paired port (8001 → 8002), otherwise left to `/api/public-config`. */
 export function installChatPage(): void {
-  try {
+  safely("[app] page URL unreadable, no admin address assumed", () => {
     const u = new URL(window.location.href);
     if (u.port === "8001") window.__ADMIN_APP_URL__ = `${u.protocol}//${u.hostname}:8002/admin`;
-  } catch (err) {
-    log.debug("[app] page URL unreadable, no admin address assumed", err);
-  }
+  });
 }
 
 /** Console only: the "Leave" button goes back to the chat (8002 → 8001, standard port → origin, otherwise the host without port). */

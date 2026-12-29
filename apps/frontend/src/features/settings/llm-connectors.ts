@@ -51,9 +51,7 @@ export function setupLlmConnectors(ctx: PageDialogs | null | undefined, http: Ht
   };
 
   async function loadLlmConnectors(): Promise<void> {
-    const d = valueOrNull(
-      await http.request("/api/llm/connectors", {}, { schema: schemaReponseConnecteursLlm }),
-    );
+    const d = valueOrNull(await http.get("/api/llm/connectors", schemaReponseConnecteursLlm));
     if (!d) return;
     llmConnectors.value = d.connectors;
     llmConnShared.value = d.shared;
@@ -99,14 +97,9 @@ export function setupLlmConnectors(ctx: PageDialogs | null | undefined, http: Ht
       };
       if (!editing) body.provider_type = f.provider_type;
       if ((f.api_key || "").trim()) body.api_key = f.api_key.trim();
-      const init: RequestInit = {
-        method: editing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      };
       const r = editing
-        ? await http.request(`/api/llm/connectors/${f.id}`, init, { schema: schemaOk })
-        : await http.request("/api/llm/connectors", init, { schema: schemaReponseConnecteurCree });
+        ? await http.put(`/api/llm/connectors/${f.id}`, body, schemaOk)
+        : await http.post("/api/llm/connectors", body, schemaReponseConnecteurCree);
       if (r.type === "ok") {
         llmConnForm.value = null;
         await loadLlmConnectors();
@@ -126,7 +119,7 @@ export function setupLlmConnectors(ctx: PageDialogs | null | undefined, http: Ht
       true,
     );
     if (!ok) return;
-    const r = await http.request(`/api/llm/connectors/${c.id}`, { method: "DELETE" });
+    const r = await http.delete(`/api/llm/connectors/${c.id}`);
     if (r.type === "ok") {
       await loadLlmConnectors();
       toast(t("settings:models.deleted"), "success");
@@ -135,11 +128,7 @@ export function setupLlmConnectors(ctx: PageDialogs | null | undefined, http: Ht
 
   async function testLlmConnector(c: Connector): Promise<void> {
     setTest(c.id, { testing: true });
-    const r = await http.request(
-      `/api/llm/connectors/${c.id}/test`,
-      { method: "POST" },
-      { schema: schemaReponseTestConnecteurLlm },
-    );
+    const r = await http.post(`/api/llm/connectors/${c.id}/test`, undefined, schemaReponseTestConnecteurLlm);
     if (r.type === "ok") setTest(c.id, r.value);
     else if (r.type === "invalid") setTest(c.id, { ok: false, error: "parse" });
     else setTest(c.id, { ok: false, error: detail(r) ?? "network" });

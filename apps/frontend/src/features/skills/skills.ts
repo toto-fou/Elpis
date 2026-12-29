@@ -21,7 +21,7 @@ import {
 } from "./tree";
 import type { Scope, SkillInventory, SkillNode } from "./tree";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 
 interface SkillForm {
   scope: Scope;
@@ -104,11 +104,9 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
   const isAdmin = computed(() => !!(user.value && user.value.role === "admin"));
 
   function notifyChanged(): void {
-    try {
-      window.dispatchEvent(new CustomEvent("skills:changed"));
-    } catch (err) {
-      log.debug("[skills] change event not dispatched", err);
-    }
+    safely("[skills] change event not dispatched", () =>
+      window.dispatchEvent(new CustomEvent("skills:changed")),
+    );
   }
 
   const editableScopes = computed<Scope[]>(() => (isAdmin.value ? ["user", "learned", "global"] : ["user"]));
@@ -144,11 +142,7 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
     if (!showSkillImportMenu.value) return;
     showSkillImportMenu.value = false;
     nextTick(() => {
-      try {
-        importMenuBtn.value?.focus();
-      } catch (err) {
-        log.debug("[skills] import menu focus not restored", err);
-      }
+      safely("[skills] import menu focus not restored", () => importMenuBtn.value?.focus());
     });
   }
 
@@ -382,11 +376,9 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
   }
 
   function clearInput(inputEl: EventTarget | null): void {
-    try {
+    safely("[skills] file input not reset", () => {
       if (inputEl) (inputEl as HTMLInputElement).value = "";
-    } catch (err) {
-      log.debug("[skills] file input not reset", err);
-    }
+    });
   }
 
   async function postZip(file: File, overwrite: boolean): Promise<void> {

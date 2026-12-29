@@ -4,7 +4,7 @@ import { nextTick, ref } from "vue";
 import type { Ref } from "vue";
 
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safelyOrWarn, log } from "../../platform/log";
 import { focusKeeper, trapTab } from "../../utils/focus";
 
 export interface ToastOptions {
@@ -160,13 +160,7 @@ export function createToasts() {
     deadlines.delete(id);
     remaining.delete(id);
     toasts.value = toasts.value.filter((x) => x.id !== id);
-    if (withExpiry && toast?.onExpire) {
-      try {
-        toast.onExpire();
-      } catch (err) {
-        log.warn("[app] toast expiry callback failed", err);
-      }
-    }
+    if (withExpiry) safelyOrWarn("[app] toast expiry callback failed", () => toast?.onExpire?.());
   }
 
   return { toasts, showToast, removeToast, pauseToast, resumeToast };

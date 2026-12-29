@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/terminal/connection.ts — WebSocket of one terminal session: heartbeat, reconnect, session end (4001) tied to the session generation. */
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import type { SessionManager, SessionOwner } from "../auth/session";
 
 export type TerminalStatus = "connecting" | "reconnecting" | "open" | "closed";
@@ -87,11 +87,7 @@ export class TerminalConnection {
     const ws = this.ws;
     this.ws = null;
     if (ws) {
-      try {
-        ws.close(code, reason);
-      } catch (err) {
-        log.debug("[terminal] socket already closed:", err);
-      }
+      safely("[terminal] socket already closed:", () => ws.close(code, reason));
     }
   }
 
@@ -159,11 +155,7 @@ export class TerminalConnection {
 
       ws.onopen = () => {
         if (this.ws !== ws) {
-          try {
-            ws.close();
-          } catch (err) {
-            log.debug("[terminal] stale socket already closed:", err);
-          }
+          safely("[terminal] stale socket already closed:", () => ws.close());
           return;
         }
         openedOnce = true;
@@ -174,11 +166,7 @@ export class TerminalConnection {
         this.resize(rows, cols);
         this.heartbeat = owner.interval(() => {
           if (this.ws !== ws || ws.readyState !== 1) return;
-          try {
-            ws.send(JSON.stringify({ op: "ping" }));
-          } catch (err) {
-            log.debug("[terminal] heartbeat send failed:", err);
-          }
+          safely("[terminal] heartbeat send failed:", () => ws.send(JSON.stringify({ op: "ping" })));
         }, this.opts.heartbeatMs);
         settle(true);
       };
@@ -214,11 +202,7 @@ export class TerminalConnection {
           this.callbacks.write(quotaMessage(Number(message.percent), message.closed === true));
         } else if (message.type === "exit") {
           this.callbacks.write(endMessage());
-          try {
-            ws.close();
-          } catch (err) {
-            log.debug("[terminal] socket already closed:", err);
-          }
+          safely("[terminal] socket already closed:", () => ws.close());
         }
       };
 

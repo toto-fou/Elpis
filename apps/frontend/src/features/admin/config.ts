@@ -299,11 +299,7 @@ export function createConfig(b: BaseAdmin) {
   /** Replaces the form only if the file changed (or it must restart from disk) and nothing was typed meanwhile. */
   async function readConfig(): Promise<void> {
     try {
-      const r = await http.request(
-        "/api/admin/config-file?type=main",
-        {},
-        { schema: schemaReponseFichierConfig },
-      );
+      const r = await http.get("/api/admin/config-file?type=main", schemaReponseFichierConfig);
       if (r.type !== "ok") {
         loadFailed(
           "loadAdminConfig",
@@ -371,10 +367,9 @@ export function createConfig(b: BaseAdmin) {
     e.isSavingAdminConfig.value = true;
     let r;
     try {
-      r = await http.request(
+      r = await http.patch(
         "/api/admin/config",
-        { method: "PATCH" },
-        { json: force === true ? { changes: changes, force: true } : { changes: changes } },
+        force === true ? { changes: changes, force: true } : { changes: changes },
       );
     } finally {
       e.isSavingAdminConfig.value = false;
@@ -540,7 +535,7 @@ export function createConfig(b: BaseAdmin) {
   // ── Home screen mascots ───────────────────────────────────────
   const ADMIN_MASCOTS: Ref<AdminMascot[]> = ref([...SHIPPED_MASCOTS]);
   void (async () => {
-    const r = await http.request(BASE_MASCOT + "mascottes.json", {}, { schema: objectSchema });
+    const r = await http.get(BASE_MASCOT + "mascottes.json", objectSchema);
     const l = r.type === "ok" ? asObjectArray(r.value["mascottes"]).filter((m) => m["id"]) : [];
     if (l.length)
       ADMIN_MASCOTS.value = l.map((m) => ({

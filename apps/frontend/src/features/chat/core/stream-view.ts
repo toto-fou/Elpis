@@ -2,11 +2,12 @@
 /** apps/frontend/src/features/chat/core/stream-view.ts — generation stream view (ported from `handleStreamEvent` in `app-chat.js`): each event applied to the streaming assistant message (text, reasoning, tools, sub-agents, compaction, images, end of turn). */
 import { schemaMetaOutils } from "@elpis/contracts";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 import { asString, isObject } from "../../../utils/json-read";
 import { nextTick } from "vue";
 
 import { decodeText } from "../../editor/reading";
+import { revokeBlob } from "../message/web-captures";
 import { readTaskSummary } from "../tools/task-summary";
 import { resultIsError, shellFieldsFromResult } from "../tools/segments";
 import { endTurn } from "./turn-end";
@@ -250,7 +251,7 @@ export function createStreamView(c: ChatCore) {
     const cs = e.compressionStatus.value;
     const target = cs && typeof cs.msg_idx === "number" ? cs.msg_idx : turn.idx;
     if (target >= 0) {
-      try {
+      safely("[chat] tool step update skipped", () => {
         const cur = l.getStreamMsgs()[target];
         if (cur && Array.isArray(cur.toolSteps)) {
           const suite = cur.toolSteps.slice();
@@ -271,9 +272,7 @@ export function createStreamView(c: ChatCore) {
             }
           }
         }
-      } catch (err) {
-        log.debug("[chat] tool step update skipped", err);
-      }
+      });
     }
     l.stopCompressionTick();
     e.compressionProgress.value = 0;
@@ -461,11 +460,7 @@ export function createStreamView(c: ChatCore) {
     if (Array.isArray(runIds)) for (const id of runIds) f.knownRuns.set(String(id), true);
     l.markRunDone(d.chat_id || f.streamingForChatId || r.currentChatId.value);
     if (d.chat_id) r.currentChatId.value = d.chat_id;
-    try {
-      todoEnd(!!d["cancelled"]);
-    } catch (err) {
-      log.debug("[chat] todo finish skipped", err);
-    }
+    safely("[chat] todo finish skipped", () => todoEnd(!!d["cancelled"]));
     const title = d["title"];
     if (typeof title === "string" && title) {
       const renamed = title !== e.currentChatTitle.value;
@@ -760,22 +755,12 @@ export function createStreamView(c: ChatCore) {
           blob = null;
           return;
         }
-        if (target.blobUrl)
-          try {
-            URL.revokeObjectURL(target.blobUrl);
-          } catch (err) {
-            log.debug("[chat] blob URL already revoked", err);
-          }
+        revokeBlob(target.blobUrl);
         const shots = c2.webScreenshots.slice();
         shots[ti] = { ...target, blobUrl: blob, pending: false };
         m[idx] = Object.assign({}, c2, { webScreenshots: shots });
       } catch {
-        if (blob)
-          try {
-            URL.revokeObjectURL(blob);
-          } catch (err) {
-            log.debug("[chat] blob URL already revoked", err);
-          }
+        revokeBlob(blob);
       }
     })();
   }
@@ -1009,13 +994,11 @@ export function createStreamView(c: ChatCore) {
   function deferredCancellation(run: TaskRun, cid: string): void {
     if (!run.cancelRequested || run.cancelSent) return;
     run.cancelSent = true;
-    void ctx.http
-      .request("/api/chat/task-cancel", { method: "POST" }, { json: { child_id: cid } })
-      .then((rep) => {
-        if (rep.type === "network" || rep.type === "server") {
-          ctx.showToast(t("chat:core.flow.task_stop_failed"), "error");
-        }
-      });
+    void ctx.http.post("/api/chat/task-cancel", { child_id: cid }).then((rep) => {
+      if (rep.type === "network" || rep.type === "server") {
+        ctx.showToast(t("chat:core.flow.task_stop_failed"), "error");
+      }
+    });
   }
 
   // Consumption reported by the engine ("tick" step on each request, final step); `tokens` stays the context.

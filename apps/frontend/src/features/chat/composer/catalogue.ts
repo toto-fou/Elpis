@@ -36,7 +36,7 @@ export function createCatalogue({ http, showToast, loadTemplates }: CatalogueCon
 
   /** Objects of the `key` list of a route; `null` if it cannot be read. */
   async function readList(url: string, key: string): Promise<JsonObject[] | null> {
-    const res = await http.request(url, {}, { schema: z.unknown() });
+    const res = await http.get(url, z.unknown());
     return res.type === "ok" && isObject(res.value) ? asObjectArray(res.value[key]) : null;
   }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/status-bar.ts — editor status bar (cursor, selection, language, real indentation, encoding, line endings) and the problem list (Monaco markers) of the active file. */
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
 import type * as M from "monaco-editor";
@@ -85,7 +85,7 @@ export function setupEditorStatusBar(refs: StatusBarRefs, r: StatusBarCallbacks)
     const ed = followedEditor();
     const model = ed?.getModel();
     if (!ed || !model) return;
-    try {
+    safely("[editor] status extras skipped:", () => {
       statusEol.value = model.getEOL() === "\r\n" ? "CRLF" : "LF";
       const o = model.getOptions();
       statusModelIndent.value = {
@@ -95,36 +95,30 @@ export function setupEditorStatusBar(refs: StatusBarRefs, r: StatusBarCallbacks)
       let n = 0;
       for (const sel of ed.getSelections() ?? []) n += model.getValueLengthInRange(sel);
       selectedCount.value = n;
-    } catch (err) {
-      log.debug("[editor] status extras skipped:", err);
-    }
+    });
   }
 
   function _updateStatusFromEditor(): void {
     const ed = followedEditor();
     if (!ed) return;
-    try {
+    safely("[editor] status cursor skipped:", () => {
       const pos = ed.getPosition();
       if (pos) statusCursor.value = { line: pos.lineNumber, col: pos.column };
       const model = ed.getModel();
       if (model) statusLineCount.value = model.getLineCount();
-    } catch (err) {
-      log.debug("[editor] status cursor skipped:", err);
-    }
+    });
     _updateStatusExtras();
   }
 
   function _detectIndentation(model: M.editor.ITextModel | null | undefined): void {
     if (!model) return;
-    try {
+    safely("[editor] indentation detection skipped:", () => {
       const s = settings.value || {};
       model.detectIndentation(
         s.editor_insert_spaces !== false,
         Math.max(1, Math.min(8, Number(s.editor_tab_size) || 4)),
       );
-    } catch (err) {
-      log.debug("[editor] indentation detection skipped:", err);
-    }
+    });
   }
 
   /** Explicit line-ending conversion: undoable, the tab becomes modified. */
@@ -133,7 +127,7 @@ export function setupEditorStatusBar(refs: StatusBarRefs, r: StatusBarCallbacks)
     const path = activeTabPath.value;
     const monaco = window.monaco;
     if (!model || !path || !monaco || r.readOnly(path)) return;
-    try {
+    safely("[editor] line ending change skipped:", () => {
       const toCrlf = model.getEOL() !== "\r\n";
       model.pushEOL(toCrlf ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF);
       r.refreshDirty();
@@ -141,9 +135,7 @@ export function setupEditorStatusBar(refs: StatusBarRefs, r: StatusBarCallbacks)
       _updateStatusExtras();
       const eol = toCrlf ? "CRLF" : "LF";
       r.toast(t("editor:status.eol_changed", { eol }));
-    } catch (err) {
-      log.debug("[editor] line ending change skipped:", err);
-    }
+    });
   }
 
   function _refreshProblems(): void {
@@ -172,13 +164,11 @@ export function setupEditorStatusBar(refs: StatusBarRefs, r: StatusBarCallbacks)
     const ed = monacoRef.instance;
     if (!ed || !problem) return;
     const pos = { lineNumber: problem.line, column: problem.col || 1 };
-    try {
+    safely("[editor] cursor jump skipped:", () => {
       ed.setPosition(pos);
       ed.revealPositionInCenter(pos);
       ed.focus();
-    } catch (err) {
-      log.debug("[editor] cursor jump skipped:", err);
-    }
+    });
   }
 
   const statusLanguage = computed(() => {

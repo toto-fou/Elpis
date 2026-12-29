@@ -21,3 +21,18 @@ export const log = {
   },
   error: (...args: unknown[]): void => console.error(...args),
 };
+
+const safelyAt =
+  (level: "debug" | "warn") =>
+  (message: string, step: () => void): void => {
+    try {
+      step();
+    } catch (err) {
+      log[level](message, err);
+    }
+  };
+
+/** Runs a step whose failure is only logged: what follows runs anyway. */
+export const safely = safelyAt("debug");
+/** The same, for a failure worth a warning. */
+export const safelyOrWarn = safelyAt("warn");

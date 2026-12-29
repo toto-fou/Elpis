@@ -25,7 +25,7 @@ export function createAgentsAdmin(b: BaseAdmin) {
   const agentsSaving = ref(false);
 
   async function loadAgentsConfig(): Promise<void> {
-    const r = await http.request("/api/admin/agents", {}, { schema: schemaReponseReglagesAgents });
+    const r = await http.get("/api/admin/agents", schemaReponseReglagesAgents);
     if (r.type !== "ok") return;
     const d = r.value;
     e.agentsConfig.value = d.config;
@@ -41,11 +41,7 @@ export function createAgentsAdmin(b: BaseAdmin) {
     if (agentsSaving.value) return false;
     return whileBusy(agentsSaving, async () => {
       const body: CorpsReglagesAgents = { agents: e.agentsConfig.value };
-      const r = await http.request(
-        "/api/admin/agents",
-        { method: "POST" },
-        { json: body, schema: schemaReponseReglagesAgentsEcrits },
-      );
+      const r = await http.post("/api/admin/agents", body, schemaReponseReglagesAgentsEcrits);
       if (r.type === "ok") {
         e.agentsConfig.value = r.value.config;
         return true;

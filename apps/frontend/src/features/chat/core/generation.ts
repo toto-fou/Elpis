@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { writeLocal } from "../../../platform/browser-storage";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 
 import { isObject } from "../../../utils/json-read.ts";
 import { fmtElapsed, fmtTokenCount } from "../../../utils/pure-utils.ts";
@@ -165,10 +165,10 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
   async function ensureServerChat(source: string, run?: ReadRun): Promise<string | false> {
     if (r.currentChatId.value) return r.currentChatId.value;
     const wanted = r.chatProject?.value ?? null;
-    const res = await ctx.http.request(
+    const res = await ctx.http.post(
       "/api/saved/chats/new",
-      { method: "POST" },
-      { json: { plan_mode: !!e.planMode.value, project_id: wanted }, schema: schemaReponseNouveauChat },
+      { plan_mode: !!e.planMode.value, project_id: wanted },
+      schemaReponseNouveauChat,
     );
     if (res.type !== "ok" || !res.value.id) return false;
     const id = res.value.id;
@@ -687,7 +687,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     const cs = e.compressionStatus.value;
     const ci = cs && typeof cs.msg_idx === "number" ? cs.msg_idx : -1;
     if (ci >= 0)
-      try {
+      safely("[chat] compression step cleanup failed", () => {
         const cur = l.getStreamMsgs()[ci];
         if (cur && Array.isArray(cur.toolSteps)) {
           const steps = cur.toolSteps.slice();
@@ -700,9 +700,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
             }
           }
         }
-      } catch (err) {
-        log.debug("[chat] compression step cleanup failed", err);
-      }
+      });
     e.compressionProgress.value = 0;
     e.compressionStatus.value = null;
   }
@@ -750,11 +748,9 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       if (!sessionActive()) return;
       ctx.showToast(t("chat:core.generation.stop_failed"), "error");
     };
-    void ctx.http
-      .request("/api/chat/cancel", { method: "POST" }, { json: cid ? { chat_id: cid } : {} })
-      .then((rep) => {
-        if (rep.type === "network" || rep.type === "server") warn();
-      });
+    void ctx.http.post("/api/chat/cancel", cid ? { chat_id: cid } : {}).then((rep) => {
+      if (rep.type === "network" || rep.type === "server") warn();
+    });
   }
 
   function cancelSide(chatId: string): void {
@@ -824,11 +820,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     if (!partial || !r.isStreaming.value) return;
     const cid0 = r.currentChatId.value || "";
     if (cid0) {
-      const rep = await ctx.http.request(
-        "/api/chat/reasoning-end",
-        { method: "POST" },
-        { json: { chat_id: cid0 }, schema: z.unknown() },
-      );
+      const rep = await ctx.http.post("/api/chat/reasoning-end", { chat_id: cid0 }, z.unknown());
       if (rep.type === "ok" && isObject(rep.value) && rep.value["ok"]) {
         l.patch(assistantIdx, { thinkingOpen: false });
         return;

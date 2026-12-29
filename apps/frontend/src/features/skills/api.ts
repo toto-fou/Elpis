@@ -43,8 +43,6 @@ function toWrite<T>(r: ApiResult<T>): SkillWriteResult<T> {
   return { ok: false, status: "status" in r ? r.status : 0, detail: null, raw: null };
 }
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
-
 export interface SkillsApi {
   byScope(scope: Scope): Promise<ResumeSkill[]>;
   fullBody(id: string, scope: string): Promise<string | null>;
@@ -68,58 +66,43 @@ export function createSkillsApi(http: HttpClient): SkillsApi {
   const enc = encodeURIComponent;
   return {
     async byScope(scope) {
-      const r = await http.request(`/api/skills?scope=${scope}`, {}, { schema: schemaReponseListeSkills });
+      const r = await http.get(`/api/skills?scope=${scope}`, schemaReponseListeSkills);
       if (r.type === "ok") return r.value.skills;
       if (r.type === "stale" || r.type === "aborted" || r.type === "expired") return [];
       throw new Error(`[skills] ${scope} inventory unavailable (${r.type})`);
     },
     async fullBody(id, scope) {
-      const r = await http.request(
+      const r = await http.get(
         `/api/skills/file?id=${enc(id)}&path=SKILL.md&scope=${enc(scope)}`,
-        {},
-        { schema: schemaReponseFichierSkill },
+        schemaReponseFichierSkill,
       );
       return r.type === "ok" ? r.value.content : null;
     },
     async bodyForEdit(name, scope, id) {
-      const r = await http.request(
-        `/api/skills/${enc(name)}?scope=${enc(scope)}&id=${enc(id)}`,
-        {},
-        { schema: schemaSkill },
-      );
+      const r = await http.get(`/api/skills/${enc(name)}?scope=${enc(scope)}&id=${enc(id)}`, schemaSkill);
       return r.type === "ok" ? r.value.body : null;
     },
     async file(id, path, scope) {
-      const r = await http.request(
+      const r = await http.get(
         `/api/skills/file?id=${enc(id)}&path=${enc(path)}&scope=${enc(scope)}`,
-        {},
-        { schema: schemaReponseFichierSkill },
+        schemaReponseFichierSkill,
       );
       return r.type === "ok" ? r.value.content : null;
     },
     async write(body, edit) {
       const url = edit ? `/api/skills/${enc(edit.leaf)}?id=${enc(edit.original)}` : "/api/skills";
-      const r = await http.request(
-        url,
-        { method: edit ? "PUT" : "POST", headers: JSON_HEADERS, body: JSON.stringify(body) },
-        { schema: schemaReponseEcritureSkill },
-      );
+      const r = await http[edit ? "put" : "post"](url, body, schemaReponseEcritureSkill);
       return toWrite(r);
     },
     async remove(leaf, scope, id) {
-      const r = await http.request(
+      const r = await http.delete(
         `/api/skills/${enc(leaf)}?scope=${enc(scope)}&id=${enc(id)}`,
-        { method: "DELETE" },
-        { schema: schemaReponseSuppressionSkill },
+        schemaReponseSuppressionSkill,
       );
       return toWrite(r);
     },
     async promote(name) {
-      const r = await http.request(
-        "/api/skills/promote",
-        { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ name }) },
-        { schema: schemaReponsePromotionSkill },
-      );
+      const r = await http.post("/api/skills/promote", { name }, schemaReponsePromotionSkill);
       return toWrite(r);
     },
     async importZip(file, overwrite) {
@@ -146,11 +129,7 @@ export function createSkillsApi(http: HttpClient): SkillsApi {
       return toWrite(r);
     },
     async replaceMd(slug, body) {
-      const r = await http.request(
-        `/api/skills/${enc(slug)}`,
-        { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify(body) },
-        { schema: schemaReponseEcritureSkill },
-      );
+      const r = await http.put(`/api/skills/${enc(slug)}`, body, schemaReponseEcritureSkill);
       return toWrite(r);
     },
   };

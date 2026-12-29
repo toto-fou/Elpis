@@ -17,7 +17,7 @@ export function setupAdminPrometheus(ctx: PageDialogs | null | undefined, http: 
 
   async function loadScrapeToken(): Promise<void> {
     scrapeToken.value.loading = true;
-    const r = await http.request("/api/admin/metrics/scrape-token", {}, { schema: schemaReponseJetonScrape });
+    const r = await http.get("/api/admin/metrics/scrape-token", schemaReponseJetonScrape);
     if (r.type === "ok") set(r.value);
     else scrapeToken.value.loading = false;
   }
@@ -32,11 +32,7 @@ export function setupAdminPrometheus(ctx: PageDialogs | null | undefined, http: 
       );
       if (!ok) return;
     }
-    const r = await http.request(
-      "/api/admin/metrics/scrape-token",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) },
-      { schema: schemaReponseJetonScrape },
-    );
+    const r = await http.post("/api/admin/metrics/scrape-token", { action }, schemaReponseJetonScrape);
     if (r.type !== "ok") {
       toast(t("admin:metrics.token.refused"), "error");
       return;

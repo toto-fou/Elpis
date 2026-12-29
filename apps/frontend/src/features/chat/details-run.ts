@@ -180,11 +180,7 @@ export function setupRunDetails(_vue: unknown, ctx: { readonly http: HttpClient 
     const list = Array.isArray(ids) && ids.length ? [...ids] : [runId];
     const admin = opts && typeof opts.admin === "boolean" ? opts.admin : !!runDetails.value?.admin;
     runDetails.value = { runId, ids: list, admin, loading: true, error: "", data: null, open: {} };
-    const r = await http.request(
-      basePath(admin) + encodeURIComponent(runId) + "/timeline",
-      {},
-      { schema: z.unknown() },
-    );
+    const r = await http.get(basePath(admin) + encodeURIComponent(runId) + "/timeline", z.unknown());
     const d = current(runId);
     if (!d) return;
     if (r.type !== "ok") {

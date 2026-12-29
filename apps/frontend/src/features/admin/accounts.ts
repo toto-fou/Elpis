@@ -235,11 +235,7 @@ export function createAccounts(b: BaseAdmin) {
     const targets = chosenAccounts.value.filter((u) => !u.group_ids.includes(groupId));
     let failures = 0;
     for (const u of targets) {
-      const r = await http.request(
-        `/api/admin/users/${u.id}/groups`,
-        { method: "PUT" },
-        { json: { group_ids: [...u.group_ids, groupId] } },
-      );
+      const r = await http.put(`/api/admin/users/${u.id}/groups`, { group_ids: [...u.group_ids, groupId] });
       if (r.type !== "ok") failures += 1;
     }
     await loadUsers();
@@ -274,9 +270,7 @@ export function createAccounts(b: BaseAdmin) {
     );
     let failures = 0;
     for (const u of targets) {
-      const r = await http.request(`/api/admin/users/${u.id}` + (withSandbox ? "?delete_sandbox=true" : ""), {
-        method: "DELETE",
-      });
+      const r = await http.delete(`/api/admin/users/${u.id}` + (withSandbox ? "?delete_sandbox=true" : ""));
       if (r.type !== "ok") failures += 1;
     }
     clearAccountSelection();
@@ -297,7 +291,7 @@ export function createAccounts(b: BaseAdmin) {
 
   async function loadAdmLlmAccessOptions(force?: boolean): Promise<void> {
     if (optionsLoaded && !force) return;
-    const r = await http.request("/api/admin/llm/engine-options", {}, { schema: objectSchema });
+    const r = await http.get("/api/admin/llm/engine-options", objectSchema);
     if (r.type === "ok") {
       admLlmAccessOptions.value = asObjectArray(r.value["engines"]) as ChoosableEngine[];
       optionsLoaded = true;
@@ -416,11 +410,7 @@ export function createAccounts(b: BaseAdmin) {
     const ok = await trackLoading(
       "loadUsers",
       async () => {
-        const r = await http.request(
-          "/api/admin/users-with-groups",
-          {},
-          { schema: schemaReponseComptesConsole },
-        );
+        const r = await http.get("/api/admin/users-with-groups", schemaReponseComptesConsole);
         if (r.type !== "ok") return false;
         const d = r.value;
         usersList.value = d.users;
@@ -514,7 +504,7 @@ export function createAccounts(b: BaseAdmin) {
     await trackLoading(
       "loadGroups",
       async () => {
-        const r = await http.request("/api/admin/groups", {}, { schema: schemaReponseGroupesConsole });
+        const r = await http.get("/api/admin/groups", schemaReponseGroupesConsole);
         if (r.type !== "ok") return false;
         groupsList.value = r.value.groups;
         return true;
@@ -692,7 +682,7 @@ export function createAccounts(b: BaseAdmin) {
   }
   /** Token access of the account (personal tokens, OAuth applications): everything is cut in one gesture. */
   async function loadUserAccess(id: number): Promise<void> {
-    const r = await http.request(`/api/admin/users/${id}/access`, {}, { schema: schemaReponseAccesCompte });
+    const r = await http.get(`/api/admin/users/${id}/access`, schemaReponseAccesCompte);
     if (r.type === "ok") {
       if (userEdit.value && userEdit.value.id === id) userEdit.value = { ...userEdit.value, access: r.value };
     } else reportReadFailure(ctx, r, t("admin:accounts.token_access_unavailable"));

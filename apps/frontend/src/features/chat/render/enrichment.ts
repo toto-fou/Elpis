@@ -13,7 +13,7 @@ import { actOnWrapper, createCopyButton } from "./code-blocks.ts";
 import { openDiagramZoom } from "./diagram-zoom.ts";
 import { looksLikeSvg, sanitizeSvg } from "./svg.ts";
 import type { PurifySvg } from "./svg.ts";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 
 interface Mermaid {
   initialize(config: Readonly<Record<string, unknown>>): void;
@@ -623,11 +623,9 @@ export function markdownClick(event: Event, actions: MarkdownClickActions): void
 /** Target of an internal `#id` anchor: the element with id `id`, else the first heading of `container` whose text gives `id`. */
 function anchorTarget(href: string, container: ParentNode): Element | null {
   let id = href.substring(1);
-  try {
+  safely("[chat] anchor not decodable", () => {
     id = decodeURIComponent(id);
-  } catch (err) {
-    log.debug("[chat] anchor not decodable", err);
-  }
+  });
   const el = document.getElementById(id);
   if (el) return el;
   for (const h of container.querySelectorAll("h1,h2,h3,h4,h5,h6")) {

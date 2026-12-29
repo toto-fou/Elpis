@@ -7,7 +7,7 @@ import { compactionSkipLabel } from "./formats.ts";
 import type { ChatCore } from "./links.ts";
 import { failureMessage } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 import { isObject } from "../../../utils/json-read";
 
 const schemaBody = z.unknown();
@@ -30,11 +30,7 @@ export function createManualCompaction(c: ChatCore) {
       e.compressionCapped.value = null;
       return;
     }
-    const res = await ctx.http.request(
-      "/api/chat/" + encodeURIComponent(id) + "/compression-state",
-      {},
-      { schema: schemaBody },
-    );
+    const res = await ctx.http.get("/api/chat/" + encodeURIComponent(id) + "/compression-state", schemaBody);
     if (String(r.currentChatId.value) !== String(id)) return;
     if (res.type === "ok") {
       const d = res.value;
@@ -91,23 +87,18 @@ export function createManualCompaction(c: ChatCore) {
         };
     };
     try {
-      const res = await ctx.http.request(
+      const res = await ctx.http.post(
         "/api/chat/" + encodeURIComponent(id) + "/compress",
-        { method: "POST" },
-        {
-          json: { model: e.selectedModel.value || null, connector_id: e.selectedConnector.value || null },
-          schema: schemaBody,
-        },
+        { model: e.selectedModel.value || null, connector_id: e.selectedConnector.value || null },
+        schemaBody,
       );
       const raw: unknown = res.type === "ok" ? res.value : "error" in res ? res.error.raw : null;
       const d = isObject(raw) ? raw : null;
       if (res.type === "ok" && d && d["compressed"]) {
         const st = isObject(d["stats"]) ? d["stats"] : {};
-        try {
-          l.recordCompressionDuration(String(st["path"] || "self"), Date.now() - t0);
-        } catch (err) {
-          log.debug("[chat] compression duration not recorded", err);
-        }
+        safely("[chat] compression duration not recorded", () =>
+          l.recordCompressionDuration(String(st["path"] || "self"), Date.now() - t0),
+        );
         if (r.currentChatId.value === id) {
           // The last measure describes the pre-compaction history: the gauge restarts hidden.
           f.lastCtxUsed = 0;
@@ -153,12 +144,7 @@ export function createManualCompaction(c: ChatCore) {
 
   // Conversation change: voice follows the displayed thread (not at the birth of the new chat id).
   watch(r.currentChatId, (_next, previous) => {
-    if (previous)
-      try {
-        l.voice().cancelVoice();
-      } catch (err) {
-        log.debug("[chat] voice cancel on chat switch", err);
-      }
+    if (previous) safely("[chat] voice cancel on chat switch", () => l.voice().cancelVoice());
     e.compressionCapped.value = null;
     e.compressionState.value = null;
     f.lastCtxUsed = 0;

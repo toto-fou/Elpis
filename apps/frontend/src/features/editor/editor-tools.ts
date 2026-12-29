@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/editor-tools.ts — code context menu (edit, AI, chat), editor ↔ chat bridges (selection, attachments, path links), running in the terminal and its clickable output links, "Locate" in the tree. */
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { computed, nextTick, watch } from "vue";
 import type { Ref } from "vue";
 import type { ILink, Terminal } from "@xterm/xterm";
@@ -254,11 +254,7 @@ export function setupEditorTools(
       if (st && (st.transport === "sse" || (st.transport === "ws" && st.conn?.isOpen))) {
         term._sendInputFor(st, cmd + "\r");
         _scheduleTreeRefreshAfterCommand();
-        try {
-          st.term.focus();
-        } catch (err) {
-          log.debug("[editor] terminal focus skipped:", err);
-        }
+        safely("[editor] terminal focus skipped:", () => st.term.focus());
         return true;
       }
       await new Promise((r) => setTimeout(r, 150));
@@ -329,7 +325,7 @@ export function setupEditorTools(
   /** Clickable terminal output links (`src/a.py:12`, Python tracebacks) to the files of the tree. */
   function _registerTermLinks(terminal: Terminal): void {
     if (typeof terminal.registerLinkProvider !== "function") return;
-    try {
+    safely("[editor] terminal links not registered:", () => {
       terminal.registerLinkProvider({
         provideLinks(y, render) {
           let text: string;
@@ -367,9 +363,7 @@ export function setupEditorTools(
           render(links.length ? links : undefined);
         },
       });
-    } catch (err) {
-      log.debug("[editor] terminal links not registered:", err);
-    }
+    });
   }
 
   return {

@@ -24,7 +24,7 @@ import type { HttpClient } from "../../../platform/http/client";
 import { failureMessage, reportFailure } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, safelyOrWarn, log } from "../../../platform/log";
 import { captureSession } from "../../auth/session-guard";
 import { toggleItem } from "../../../utils/pure-utils";
 
@@ -150,11 +150,7 @@ export const isNarrow = (): boolean => (globals().innerWidth ?? 1024) < 1024;
 
 function callSafe(f: Callback | null | undefined): void {
   if (typeof f !== "function") return;
-  try {
-    (f as () => unknown)();
-  } catch (err) {
-    log.debug("[chat] sub-module reset failed", err);
-  }
+  safely("[chat] sub-module reset failed", () => (f as () => unknown)());
 }
 
 function isRecord(x: unknown): x is HistoryMessage {
@@ -399,7 +395,7 @@ export function createChatHistory(
   }
 
   async function loadChatsList(): Promise<void> {
-    const r = await http.request("/api/saved/chats?archived=0", {}, { schema: schemaBody });
+    const r = await http.get("/api/saved/chats?archived=0", schemaBody);
     if (r.type !== "ok") {
       if (r.type !== "stale" && r.type !== "aborted") reportListUnreadable(r);
       return;
@@ -458,31 +454,23 @@ export function createChatHistory(
     deps.applyChatPlanMode?.(false);
     deps.applyChatSecrets?.(null, "");
     isUserScrolling.value = false;
-    try {
-      ctx.clearSavedSession?.();
-    } catch (err) {
-      log.debug("[chat] saved session not cleared", err);
-    }
+    safely("[chat] saved session not cleared", () => ctx.clearSavedSession?.());
     if (isNarrow()) showSidebar.value = false;
     void nextTick(() => inputRef.value?.focus());
   }
 
   function probeRun(id: string, seq: number, opts: { noAttach?: boolean } | undefined): void {
-    void http
-      .request("/api/chat/" + encodeURIComponent(id) + "/generation-status", {}, { schema: schemaBody })
-      .then((r) => {
-        const d = r.type === "ok" ? r.value : null;
-        if (seq !== sequence || !isRecord(d)) return;
-        const status = d as RunStatus;
-        if (!status.generation_running || currentChatId.value !== id || isStreaming.value) return;
-        try {
-          if (status.resumable && status.run_id && !opts?.noAttach && typeof deps.attachRun === "function")
-            deps.attachRun(id, status);
-          else if (deps.followRun) deps.followRun(id, { silent: true });
-        } catch (err) {
-          log.warn("[chat] run follow failed", err);
-        }
+    void http.get("/api/chat/" + encodeURIComponent(id) + "/generation-status", schemaBody).then((r) => {
+      const d = r.type === "ok" ? r.value : null;
+      if (seq !== sequence || !isRecord(d)) return;
+      const status = d as RunStatus;
+      if (!status.generation_running || currentChatId.value !== id || isStreaming.value) return;
+      safelyOrWarn("[chat] run follow failed", () => {
+        if (status.resumable && status.run_id && !opts?.noAttach && typeof deps.attachRun === "function")
+          deps.attachRun(id, status);
+        else if (deps.followRun) deps.followRun(id, { silent: true });
       });
+    });
   }
 
   /** Sets a loaded chat (server reply or guarded read); `replace` clears the render first. */
@@ -604,9 +592,7 @@ export function createChatHistory(
     sessionAlive: () => boolean,
   ): Promise<void> {
     if (!sessionAlive()) return;
-    const replies = await Promise.all(
-      ids.map((i) => http.request("/api/saved/chats/" + i + "/unarchive", { method: "POST" })),
-    );
+    const replies = await Promise.all(ids.map((i) => http.post("/api/saved/chats/" + i + "/unarchive")));
     if (!sessionAlive()) return;
     if (replies.every((r) => r.type === "ok")) {
       restore();
@@ -632,7 +618,7 @@ export function createChatHistory(
         chats.value.splice(Math.min(idx, chats.value.length), 0, removed);
     };
     const wasCurrent = String(currentChatId.value) === idStr;
-    const sent = http.request("/api/saved/chats/" + id + "/archive", { method: "POST" });
+    const sent = http.post("/api/saved/chats/" + id + "/archive");
     // A new array: a search under way asks again instead of bringing the chat back.
     if (removed) chats.value = chats.value.filter((c) => c !== removed);
     if (wasCurrent) void startNewChat();
@@ -667,7 +653,7 @@ export function createChatHistory(
     forgetChat(String(id));
     if (chat) chat.title = title;
     if (isCurrent) currentChatTitle.value = title;
-    const r = await http.request("/api/saved/chats/" + id, { method: "PATCH" }, { json: { title } });
+    const r = await http.patch("/api/saved/chats/" + id, { title });
     if (r.type === "ok") return true;
     if (chat && prevTitle !== undefined && chat.title === title) chat.title = prevTitle;
     if (isCurrent && currentChatTitle.value === title) currentChatTitle.value = prevCurrentTitle;
@@ -722,13 +708,7 @@ export function createChatHistory(
     )
       return;
     const idStr = String(id);
-    if (typeof deps.stopRunForChat === "function") {
-      try {
-        deps.stopRunForChat(idStr);
-      } catch (err) {
-        log.debug("[chat] run stop failed", err);
-      }
-    }
+    safely("[chat] run stop failed", () => deps.stopRunForChat?.(idStr));
     const idx = chats.value.findIndex((c) => String(c.id) === idStr);
     // Not in the list: an archived chat opened by its address.
     const removed = idx < 0 ? null : (chats.value[idx] as SavedChat);
@@ -756,7 +736,7 @@ export function createChatHistory(
         pendingDeletes.delete(idStr);
         return;
       }
-      const r = await http.request("/api/saved/chats/" + id, { method: "DELETE" });
+      const r = await http.delete("/api/saved/chats/" + id);
       if (r.type !== "ok" && sessionAlive()) {
         restoreRow();
         reportFailure(showToast, r, t("chat:history.delete_failed"), {
@@ -820,7 +800,7 @@ export function createChatHistory(
     chats.value = chats.value.filter((c) => !set.has(String(c.id)));
     if (key === "deleted") for (const id of set) pendingDeletes.add(id);
     if (set.has(String(currentChatId.value))) void startNewChat();
-    const r = await http.request(route, { method: "POST" }, { json: { ids }, schema: schemaBody });
+    const r = await http.post(route, { ids }, schemaBody);
     for (const id of set) pendingDeletes.delete(id);
     if (r.type === "ok") {
       const n = objectOrEmpty(r.value)[key];

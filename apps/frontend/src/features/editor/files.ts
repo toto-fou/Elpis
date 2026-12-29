@@ -3,7 +3,7 @@
 import { writeLocal } from "../../platform/browser-storage";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, safelyOrWarn, log } from "../../platform/log";
 import { computed, ref, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -142,12 +142,10 @@ function shouldSignal(r: ApiResult<unknown>): boolean {
 }
 
 function swallowErrors(fn: () => unknown): void {
-  try {
+  safelyOrWarn("[editor] editor callback threw:", () => {
     const r = fn();
     if (r instanceof Promise) r.catch((err: unknown) => log.warn("[editor] editor callback rejected:", err));
-  } catch (err) {
-    log.warn("[editor] editor callback threw:", err);
-  }
+  });
 }
 
 /** Sandbox explorer: tree, quota, files and folders (create, rename, delete, download, move). */
@@ -252,10 +250,11 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
     const known = Object.fromEntries([...folders].map(([p, f]) => [p, f.mtime]));
     let loaded = 0;
     for (const f of folders.values()) loaded += f.items.length;
-    const r = await http.request(sbUrl("tree"), POST, {
-      json: { paths, known, hidden: cache(), budget: Math.max(0, TREE_BUDGET - loaded) },
-      schema: foldersSchema,
-    });
+    const r = await http.post(
+      sbUrl("tree"),
+      { paths, known, hidden: cache(), budget: Math.max(0, TREE_BUDGET - loaded) },
+      foldersSchema,
+    );
     if (r.type !== "ok") return r;
     for (const g of r.value.gone) {
       for (const p of folders.keys()) if (p === g || p.startsWith(g + "/")) folders.delete(p);
@@ -327,7 +326,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
 
   let quotaTimer: ReturnType<typeof setTimeout> | null = null;
   async function loadSandboxQuota(): Promise<void> {
-    const r = await http.request(sbUrl("quota"), {}, { schema: quotaSchema });
+    const r = await http.get(sbUrl("quota"), quotaSchema);
     // Quota refreshed silently: the client logs a refusal or an unreadable reply.
     if (r.type === "ok") sandboxQuota.value = r.value;
     else if (r.type === "network")
@@ -385,7 +384,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
   async function createFolder(parentPath?: unknown): Promise<void> {
     const fullPath = await askName(parentPath, "folder");
     if (!fullPath) return;
-    const r = await http.request(sbUrl("mkdir"), POST, { json: { path: fullPath } });
+    const r = await http.post(sbUrl("mkdir"), { path: fullPath });
     if (r.type === "ok") {
       showToast(t("editor:files.folder_created"));
       void loadSandboxFiles();
@@ -396,9 +395,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
     const fullPath = await askName(parentPath, "file");
     if (!fullPath) return;
     // `if_absent`: a name already taken is never emptied.
-    const r = await http.request(sbUrl("save"), POST, {
-      json: { path: fullPath, content: "", if_absent: true },
-    });
+    const r = await http.post(sbUrl("save"), { path: fullPath, content: "", if_absent: true });
     if (r.type === "conflict") {
       const choice = ctx.openChoice
         ? await ctx.openChoice(t("editor:files.already_exists"), fullPath, [
@@ -459,7 +456,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
     const fileName = oldPath.split("/").pop() ?? oldPath;
     const newPath = newParentPath ? newParentPath + "/" + fileName : fileName;
     if (oldPath === newPath) return;
-    const r = await http.request(sbUrl("rename"), POST, { json: { old_path: oldPath, new_path: newPath } });
+    const r = await http.post(sbUrl("rename"), { old_path: oldPath, new_path: newPath });
     try {
       if (r.type === "ok") {
         showToast(t("editor:files.moved_to", { path: newParentPath || "/" }));
@@ -486,7 +483,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
     const newPath = parent ? parent + "/" + newName : newName;
     // Viewers (image, hex, Office, binary): close then reopen, their states do not migrate.
     const special = isSpecialPath(newPath) || isSpecialPath(oldPath);
-    const r = await http.request(sbUrl("rename"), POST, { json: { old_path: oldPath, new_path: newPath } });
+    const r = await http.post(sbUrl("rename"), { old_path: oldPath, new_path: newPath });
     if (r.type !== "ok") {
       reportFailure(showToast, r, withAdvice(t("editor:files.rename_failed")), { detail: true });
       return;
@@ -546,9 +543,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
     const worker = async (): Promise<void> => {
       while (next < roots.length) {
         const target = roots[next++] ?? "";
-        const r = await http.request(sbUrl("delete?path=") + encodeURIComponent(target), {
-          method: "DELETE",
-        });
+        const r = await http.delete(sbUrl("delete?path=") + encodeURIComponent(target));
         if (r.type === "ok") continue;
         failures++;
         if (r.type === "expired" || r.type === "stale") sessionEnded = true;
@@ -594,7 +589,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
       dst = copyName(path, n);
     }
     const isFolder = findNode(path)?.type === "folder";
-    const r = await http.request(sbUrl("copy"), POST, { json: { src: path, dst } });
+    const r = await http.post(sbUrl("copy"), { src: path, dst });
     if (r.type !== "ok") {
       reportFailure(showToast, r, withAdvice(t("editor:files.copy_failed")), { detail: true });
       return;
@@ -643,16 +638,17 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
     replacePreview.value = null;
     try {
       if (mode === "content") {
-        const r = await http.request(sbUrl("grep"), POST, {
-          json: {
+        const r = await http.post(
+          sbUrl("grep"),
+          {
             query: val,
             regex: searchRegex.value,
             case_sensitive: searchCase.value,
             glob: (searchGlob.value || "").trim(),
             include_hidden: cache(),
           },
-          schema: grepSchema,
-        });
+          grepSchema,
+        );
         if (seq !== searchSeq) return;
         if (r.type === "ok") {
           const d = r.value;
@@ -671,10 +667,9 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
         }
         return;
       }
-      const r = await http.request(
+      const r = await http.get(
         sbUrl("search?q=") + encodeURIComponent(val.trim()) + "&mode=" + mode,
-        {},
-        { schema: nameSearchSchema },
+        nameSearchSchema,
       );
       if (seq !== searchSeq) return;
       if (r.type === "ok") sandboxSearchResults.value = r.value.items ?? [];
@@ -730,10 +725,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
     if (!sandboxSearch.value || replaceBusy.value) return;
     replaceBusy.value = true;
     try {
-      const r = await http.request(sbUrl("replace"), POST, {
-        json: replaceBody({ dry_run: true }),
-        schema: replaceSchema,
-      });
+      const r = await http.post(sbUrl("replace"), replaceBody({ dry_run: true }), replaceSchema);
       if (r.type !== "ok") {
         reportFailure(showToast, r, withAdvice(t("editor:files.preview_failed")), { detail: true });
         return;
@@ -783,10 +775,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
     if (!paths.length) return;
     replaceBusy.value = true;
     try {
-      const r = await http.request(sbUrl("replace"), POST, {
-        json: replaceBody({ paths }),
-        schema: replaceSchema,
-      });
+      const r = await http.post(sbUrl("replace"), replaceBody({ paths }), replaceSchema);
       if (r.type !== "ok") {
         // An outage after sending may have rewritten files: never "nothing changed".
         if (r.type === "network" || r.type === "server" || r.type === "invalid")
@@ -865,14 +854,12 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
       setTimeout(() => {
         const ed = monacoRef.instance;
         if (!ed) return;
-        try {
+        safely("[editor] cursor reveal skipped:", () => {
           const pos = { lineNumber: line, column: col || 1 };
           ed.revealPositionInCenter(pos);
           ed.setPosition(pos);
           ed.focus();
-        } catch (err) {
-          log.debug("[editor] cursor reveal skipped:", err);
-        }
+        });
       }, 150);
     });
   }
@@ -923,7 +910,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
 
   async function loadSnapshots(): Promise<void> {
     const alive = captureSession(ctx.session);
-    const r = await http.request("/api/sandbox/snapshots", {}, { schema: snapshotsSchema });
+    const r = await http.get("/api/sandbox/snapshots", snapshotsSchema);
     if (r.type !== "ok") {
       signalSnapshotsFailure(r, alive);
       return;
@@ -944,7 +931,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
   async function dismissRestoreIncomplete(): Promise<void> {
     const previous = restoreIncomplete.value;
     restoreIncomplete.value = null;
-    const r = await http.request("/api/sandbox/snapshots/restore-marker", { method: "DELETE" });
+    const r = await http.delete("/api/sandbox/snapshots/restore-marker");
     if (r.type === "ok") return;
     restoreIncomplete.value = previous;
     reportFailure(showToast, r, withAdvice(t("editor:files.clear_alert_failed")));
@@ -1058,9 +1045,7 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
       true,
     );
     if (!confirmed) return;
-    const r = await http.request("/api/sandbox/snapshots/" + encodeURIComponent(snapId), {
-      method: "DELETE",
-    });
+    const r = await http.delete("/api/sandbox/snapshots/" + encodeURIComponent(snapId));
     if (r.type === "ok") {
       showToast(t("editor:files.snapshot_deleted"));
       await loadSnapshots();

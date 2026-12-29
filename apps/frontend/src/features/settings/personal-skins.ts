@@ -93,11 +93,7 @@ function sentBody(body: CorpsPerso): Record<string, unknown> {
 
 /** Queries `/api/skins/perso/verifier`: the report is always returned with 200, a network failure is a message. */
 export async function verifySkin(body: CorpsPerso): Promise<VerificationResult> {
-  const r = await http().request(
-    "/api/skins/perso/verifier",
-    { method: "POST" },
-    { json: sentBody(body), schema: schemaRapportPerso },
-  );
+  const r = await http().post("/api/skins/perso/verifier", sentBody(body), schemaRapportPerso);
   if (r.type === "ok") return { ok: true, report: r.value };
   if (noResponse(r)) return { ok: false, message: t("settings:skins.errors.verify_network") };
   if (r.type === "forbidden") return { ok: false, message: t("settings:skins.errors.disabled") };
@@ -115,13 +111,10 @@ export async function importSkin(
   body: CorpsPerso,
   options: { overwrite?: boolean; apply?: boolean } = {},
 ): Promise<ImportResult> {
-  const r = await http().request(
+  const r = await http().post(
     "/api/skins/perso",
-    { method: "POST" },
-    {
-      json: { ...sentBody(body), ...(options.overwrite ? { overwrite: true } : {}) },
-      schema: schemaReponseEnregistrementPerso,
-    },
+    { ...sentBody(body), ...(options.overwrite ? { overwrite: true } : {}) },
+    schemaReponseEnregistrementPerso,
   );
   if (noResponse(r)) return { type: "echec", message: t("settings:skins.errors.import_network") };
   if (r.type === "ok") {
@@ -168,7 +161,7 @@ export function importMessage(r: ImportResult): string {
 
 /** The account's skins and cap; `null` when the feature is cut (403, 404) or without response (already announced by the client); a failed response throws. */
 export async function listPersonalSkins(): Promise<{ count: number; max: number } | null> {
-  const r = await http().request("/api/skins/perso", {}, { schema: schemaReponseListePerso });
+  const r = await http().get("/api/skins/perso", schemaReponseListePerso);
   if (r.type === "ok") return { count: r.value.skins.length, max: r.value.max };
   // Session ended, stale response or feature cut (403, 404): no list, no message; the rest is a failure to report.
   if (
@@ -184,7 +177,7 @@ export async function listPersonalSkins(): Promise<{ count: number; max: number 
 
 /** Deletes a skin of the account (id without prefix); warns the root. */
 export async function deletePersonalSkin(id: string): Promise<boolean> {
-  const r = await http().request("/api/skins/perso/" + encodeURIComponent(id), { method: "DELETE" });
+  const r = await http().delete("/api/skins/perso/" + encodeURIComponent(id));
   if (r.type !== "ok") return false;
   window.dispatchEvent(new CustomEvent(PERSONAL_SKINS_EVENT, { detail: {} }));
   return true;
@@ -298,10 +291,9 @@ export function forgetPreviewArtifact(): void {
 /** Mockup `assets/apercu.html` of the shipped `appearance` skill (read once); `null` if not found. */
 export async function readPreviewArtifact(): Promise<string | null> {
   if (previewArtifact !== null) return previewArtifact;
-  const r = await http().request(
+  const r = await http().get(
     "/api/skills/file?id=appearance&path=assets/apercu.html&scope=global",
-    {},
-    { schema: mockupSchema },
+    mockupSchema,
   );
   if (r.type !== "ok") return null;
   const content = r.value.content;

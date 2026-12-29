@@ -65,36 +65,28 @@ export function createImagesApi(http: HttpClient): ApiImages {
   return {
     async status(known = false) {
       const url = known ? "/api/image/status?known=true" : "/api/image/status";
-      const r = await http.request(url, {}, { schema: imageStatusResponseSchema });
+      const r = await http.get(url, imageStatusResponseSchema);
       return r.type === "ok" ? r.value : null;
     },
     gallery({ limit, before, chat }) {
       const qs = new URLSearchParams({ limit: String(limit) });
       if (before !== null && before !== undefined) qs.set("before", String(before));
       if (chat) qs.set("chat_id", chat);
-      return http.request(`/api/images?${qs.toString()}`, {}, { schema: galleryResponseSchema });
+      return http.get(`/api/images?${qs.toString()}`, galleryResponseSchema);
     },
     versions(id) {
-      return http.request(
-        `/api/images/${encodeURIComponent(id)}/versions`,
-        {},
-        { schema: imageVersionsResponseSchema },
-      );
+      return http.get(`/api/images/${encodeURIComponent(id)}/versions`, imageVersionsResponseSchema);
     },
     upload(body) {
-      return http.request("/api/images", { method: "POST" }, { schema: storedImageSchema, json: body });
+      return http.post("/api/images", body, storedImageSchema);
     },
     async delete(id) {
-      const r = await http.request(`/api/images/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const r = await http.delete(`/api/images/${encodeURIComponent(id)}`);
       if (r.type === "ok") return "ok";
       return r.type === "rejected" && r.status === 404 ? "absente" : "echec";
     },
     async savePreferences(prefs) {
-      const r = await http.request("/api/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image_prefs: prefs }),
-      });
+      const r = await http.put("/api/settings", { image_prefs: prefs });
       if (r.type !== "ok" && r.type !== "stale" && r.type !== "aborted" && r.type !== "expired")
         throw new Error(`[images] preferences not saved (${r.type})`);
     },

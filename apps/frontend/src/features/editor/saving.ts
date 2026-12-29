@@ -372,10 +372,11 @@ export function setupEditorSave(
   ): Promise<Array<{ range: ReturnType<Model["getFullModelRange"]>; text: string }>> {
     if (!m || m.isDisposed()) return [];
     const path = Object.keys(models).find((k) => models[k] === m) || "file.py";
-    const r = await http.request(sandboxUrl("format"), POST, {
-      json: { content: m.getValue(), filename: path.split("/").pop() },
-      schema: formatSchema,
-    });
+    const r = await http.post(
+      sandboxUrl("format"),
+      { content: m.getValue(), filename: path.split("/").pop() },
+      formatSchema,
+    );
     if (r.type !== "ok") {
       // Unreadable reply: already logged by the client, the document stays as it is.
       if (r.type !== "invalid")
@@ -393,10 +394,11 @@ export function setupEditorSave(
       if (monaco && m) monaco.editor.setModelMarkers(m, "ruff", []);
       return;
     }
-    const r = await http.request(sandboxUrl("lint"), POST, {
-      json: { content: code, filename: path.split("/").pop() },
-      schema: lintSchema,
-    });
+    const r = await http.post(
+      sandboxUrl("lint"),
+      { content: code, filename: path.split("/").pop() },
+      lintSchema,
+    );
     // No message nor marker removed on a failure: the next check will resume (unreadable reply: logged by the client).
     if (r.type !== "ok") return;
     const m = models[path];
@@ -444,7 +446,7 @@ export function setupEditorSave(
   async function loadHistorySession(): Promise<void> {
     historyLoading.value = true;
     try {
-      const r = await http.request("/api/sandbox/history", {}, { schema: historySessionSchema });
+      const r = await http.get("/api/sandbox/history", historySessionSchema);
       if (r.type === "ok") historySession.value = r.value;
       else signalHistoryFailure(r);
       for (const p of Object.keys(historyEntries.value)) void readEntry(p);
@@ -459,10 +461,9 @@ export function setupEditorSave(
     void loadHistorySession();
   }
   async function readEntry(path: string): Promise<HistoryEntry | null> {
-    const r = await http.request(
+    const r = await http.get(
       "/api/sandbox/history/file?path=" + encodeURIComponent(path),
-      {},
-      { schema: historyEntrySchema },
+      historyEntrySchema,
     );
     if (r.type !== "ok") {
       log.warnThrottled("editor:history entry empty", "[editor] history entry unavailable:", r.type);
@@ -525,8 +526,11 @@ export function setupEditorSave(
     if (text === null) return;
     if (knownEntry(path)?.current?.exists === false && !isOpen(path)) {
       // File deleted since: recreated as is, never over a file that reappeared (`if_absent`).
-      const r = await http.request(sandboxUrl("save"), POST, {
-        json: { path: path, content: text, if_absent: true, source: "restore" },
+      const r = await http.post(sandboxUrl("save"), {
+        path: path,
+        content: text,
+        if_absent: true,
+        source: "restore",
       });
       if (r.type === "ok") {
         showToast(t("editor:history.recreated", { name: path.split("/").pop() ?? path }));

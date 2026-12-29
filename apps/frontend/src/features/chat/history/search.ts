@@ -102,11 +102,7 @@ export function createChatSearch(
 
   async function search(q: string, seq: number): Promise<void> {
     const sessionActive = captureSession(http.session);
-    const r = await http.request(
-      "/api/saved/chats/search?q=" + encodeURIComponent(q),
-      {},
-      { schema: z.unknown() },
-    );
+    const r = await http.get("/api/saved/chats/search?q=" + encodeURIComponent(q), z.unknown());
     if (seq === sequence) {
       if (r.type === "ok") {
         failureReported = false;

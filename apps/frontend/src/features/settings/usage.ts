@@ -102,7 +102,7 @@ export function setupUsage(http: HttpClient) {
     usageLoading.value = true;
     usageError.value = "";
     try {
-      const r = await http.request(`/api/usage/me?days=${usageDays.value}`, {}, { schema: myUsageSchema });
+      const r = await http.get(`/api/usage/me?days=${usageDays.value}`, myUsageSchema);
       if (r.type === "ok") usageData.value = r.value;
       else usageError.value = loadErrorMessage(r);
     } finally {

@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/editor/split-view.ts — split view (two editors, web preview or Markdown/SVG render on the right, divider), live Markdown/SVG preview and image viewer (zoom). */
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 import { computed, nextTick, ref, watch } from "vue";
 
 import { purifySvg } from "../chat/render/enrichment";
@@ -40,12 +40,10 @@ export function setupEditorSplit(e: EditorState, s: EditorServices, l: EditorLin
   const modelOk = (p: string | null | undefined): boolean => !!p && s.registry.ok(p);
   // Showing a model creates the right pane if needed; removing it does not create it.
   const setRightModel = (p: string | null): void => {
-    try {
+    safely("[editor] split model not set:", () => {
       const m = p ? models[p] : undefined;
       (m ? l.rightEditor() : monacoRef.instance2)?.setModel(m ?? null);
-    } catch (err) {
-      log.debug("[editor] split model not set:", err);
-    }
+    });
   };
 
   /** File of the right pane (a viewer stays on the left). */
@@ -64,11 +62,7 @@ export function setupEditorSplit(e: EditorState, s: EditorServices, l: EditorLin
     activePane.value = "right";
     void nextTick(() => {
       l.robustLayout();
-      try {
-        monacoRef.instance2?.focus();
-      } catch (err) {
-        log.debug("[editor] split focus skipped:", err);
-      }
+      safely("[editor] split focus skipped:", () => monacoRef.instance2?.focus());
     });
   }
 

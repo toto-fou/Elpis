@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/editor/EditorTabs.vue — editor tab bar: tabs (keyboard, drag-and-drop, menu), "+X" badge for tabs out of view and its list; owns the bar's size observer. -->
 <script setup lang="ts">
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 
 import { moveTab, labelParts } from "../../features/editor/tabs";
@@ -96,14 +96,12 @@ function menuFromKey(e: KeyboardEvent, path: string): void {
 
 function startDrag(e: DragEvent, path: string): void {
   source = path;
-  try {
+  safely("[editor] tab drag data unavailable:", () => {
     if (e.dataTransfer) {
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("application/x-elpis-tab", path);
     }
-  } catch (err) {
-    log.debug("[editor] tab drag data unavailable:", err);
-  }
+  });
 }
 function hoverDrag(e: DragEvent, path: string): void {
   if (!source) return;

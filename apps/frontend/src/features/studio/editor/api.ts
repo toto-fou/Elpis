@@ -42,7 +42,7 @@ export function saveVersion(
 }
 
 export function keepVariant(http: HttpClient, variant: StoredImage): Promise<ApiResult<StoredImage>> {
-  return http.request(`${imagePath(variant.id)}/keep`, { method: "POST" }, { schema: storedImageSchema });
+  return http.post(`${imagePath(variant.id)}/keep`, undefined, storedImageSchema);
 }
 
 /** Deletes variants the user did not keep; a failure is logged, the server purges pending variants on its own. */

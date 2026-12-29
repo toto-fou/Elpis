@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/quick-open.ts — "Open a file" palette (Ctrl+P): fuzzy search in the loaded tree, recent files first without input, keyboard navigation. */
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -73,11 +73,7 @@ export function createRecentFiles(user: Ref<{ id?: string | number } | null>) {
     if (!path || recentFiles.value[0] === path) return;
     const list = [path].concat(recentFiles.value.filter((p) => p !== path)).slice(0, 30);
     recentFiles.value = list;
-    try {
-      localStorage.setItem(key(), JSON.stringify(list));
-    } catch (err) {
-      log.debug("[editor] recent files not persisted:", err);
-    }
+    safely("[editor] recent files not persisted:", () => localStorage.setItem(key(), JSON.stringify(list)));
   }
   return { recentFiles, _rememberRecent };
 }

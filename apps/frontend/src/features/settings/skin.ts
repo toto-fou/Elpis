@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/settings/skin.ts — skin applied to the page: stylesheets of the active skin only (loaded before the switch), body classes, and the last known state kept in the browser for the pre-render script of the next page (packages/contracts/src/habillage-script.ts). */
 import { PREFIXE_PERSO } from "@elpis/contracts";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 
 /** Local storage key; its shape (`StoredSkin`) is the one the pre-render script reads. */
 export const SKIN_STORAGE_KEY = "elpis-habillage";
@@ -162,12 +162,10 @@ function switchTo(h: AppliedSkin, placed: readonly HTMLLinkElement[]): void {
   }
   const served = placed.find((l) => l.getAttribute("href")?.startsWith("/api/"));
   if (served) served.id = ID_SERVED;
-  try {
+  safely("[settings] theme not stored", () => {
     const m: StoredSkin = { id: h.id, p: h.palette, m: h.mode, b: h.base, f: [...h.stylesheets] };
     localStorage.setItem(SKIN_STORAGE_KEY, JSON.stringify(m));
-  } catch (err) {
-    log.debug("[settings] theme not stored", err);
-  }
+  });
 }
 
 /** Applies the skin and keeps it for the next load; a missing stylesheet is loaded before the switch, the last request wins. */

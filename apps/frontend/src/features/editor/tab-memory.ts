@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/tab-memory.ts — tabs remembered per account (paths, active, pinned, positions): grouped write, restore at first opening, deferred reopening after a transient failure, stack of closed tabs (Ctrl+Shift+T). */
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { nextTick, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -114,11 +114,7 @@ export function setupEditorTabMemory(refs: MemoryRefs, r: MemoryCallbacks) {
   /** Grouped write (150 ms): data and key captured at scheduling (the key followed the current account at firing time). */
   function _schedulePersistTabs(): void {
     if (!_tabsPersistEnabled()) {
-      try {
-        localStorage.removeItem(_tabsStorageKey());
-      } catch (err) {
-        log.debug("[editor] tabs key not removed:", err);
-      }
+      safely("[editor] tabs key not removed:", () => localStorage.removeItem(_tabsStorageKey()));
       return;
     }
     const data = _buildTabsData();
@@ -202,11 +198,7 @@ export function setupEditorTabMemory(refs: MemoryRefs, r: MemoryCallbacks) {
   async function restoreTabsFromStorage(): Promise<void> {
     if (!user.value || !user.value.id) return;
     if (!_tabsPersistEnabled()) {
-      try {
-        localStorage.removeItem(_tabsStorageKey());
-      } catch (err) {
-        log.debug("[editor] tabs key not removed:", err);
-      }
+      safely("[editor] tabs key not removed:", () => localStorage.removeItem(_tabsStorageKey()));
       return;
     }
     const saved = savedTabs();

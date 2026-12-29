@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/stream/compression.ts — estimated progress of a context compression: durations past per path (median) and progress of the message's "compression" step (ported from `chat/_compression_ui.js`). */
 import type { Ref } from "vue";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 
 // Storage key and default-duration keys are data: kept as is.
 const KEY_HISTORY = "elpis_compression_history_v1";
@@ -59,13 +59,11 @@ export function setupChatCompressionUI(
 
   function _recordCompressionDuration(path: string, ms: number): void {
     if (!path || !ms || ms < 100 || ms > 600000) return;
-    try {
+    safely("[chat] compression history not stored", () => {
       const history = readHistory();
       history[path] = (history[path] || []).concat([Math.round(ms)]).slice(-HISTORY_MAX);
       localStorage.setItem(KEY_HISTORY, JSON.stringify(history));
-    } catch (err) {
-      log.debug("[chat] compression history not stored", err);
-    }
+    });
   }
 
   function _estimateCompressionMs(path: string): number {
@@ -111,13 +109,8 @@ export function setupChatCompressionUI(
       }
       const value = progressOf(Date.now() - (status.started_at || Date.now()), status.est_ms || 10000);
       compressionProgress.value = value;
-      if (typeof carrier === "number" && carrier >= 0) {
-        try {
-          advanceStep(carrier, value);
-        } catch (err) {
-          log.debug("[chat] compression step advance skipped", err);
-        }
-      }
+      const at = carrier ?? -1;
+      if (at >= 0) safely("[chat] compression step advance skipped", () => advanceStep(at, value));
     }, 250);
   }
 

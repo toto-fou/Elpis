@@ -11,7 +11,7 @@ import { fmtTokenCount } from "../../../utils/pure-utils.ts";
 import type { ChatCore } from "./links.ts";
 import type { StreamData } from "./types.ts";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 
 interface WriteState {
   key: string;
@@ -52,12 +52,12 @@ export function createToolDeltas(c: ChatCore) {
   let deltaLabel = "";
 
   function finalizeWithoutSuccess(st: WriteState): void {
-    if (st.opened && !st.failed && st.path)
-      try {
-        void ctx.streamFinalize?.(st.path, { success: false });
-      } catch (err) {
-        log.debug("[chat] editor stream finalize unavailable", err);
-      }
+    const { path } = st;
+    if (st.opened && !st.failed && path)
+      safely(
+        "[chat] editor stream finalize unavailable",
+        () => void ctx.streamFinalize?.(path, { success: false }),
+      );
   }
 
   // Closes the streams of a conversation (`local` and provisional ids: without a conversation, closed with any caller).

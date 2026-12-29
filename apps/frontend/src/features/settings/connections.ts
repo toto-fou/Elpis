@@ -137,21 +137,14 @@ export function setupConnections(ctx: PageDialogs | null | undefined, http: Http
   const cnxReset = (): void => {
     cnxState.value = emptyState();
   };
-  const json = (body: unknown): RequestInit => ({
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
 
   async function loadGrants(): Promise<void> {
-    const d = valueOrNull(
-      await http.request("/api/oauth/grants", {}, { schema: schemaReponseAutorisationsOauth }),
-    );
+    const d = valueOrNull(await http.get("/api/oauth/grants", schemaReponseAutorisationsOauth));
     if (d) set({ grants: d.items, oauthEnabled: d.enabled });
   }
 
   async function loadConnections(): Promise<void> {
-    const d = valueOrNull(await http.request("/api/tokens", {}, { schema: schemaReponseJetons }));
+    const d = valueOrNull(await http.get("/api/tokens", schemaReponseJetons));
     if (d) {
       set({
         tokens: d.tokens,
@@ -176,7 +169,7 @@ export function setupConnections(ctx: PageDialogs | null | undefined, http: Http
       ))
     )
       return;
-    const r = await http.request("/api/oauth/grants/" + encodeURIComponent(g.grant_id), { method: "DELETE" });
+    const r = await http.delete("/api/oauth/grants/" + encodeURIComponent(g.grant_id));
     if (r.type === "ok") await loadGrants();
     else toast(t("settings:tokens.grant.remove_failed"), "error");
   }
@@ -197,10 +190,10 @@ export function setupConnections(ctx: PageDialogs | null | undefined, http: Http
     const families = Object.keys(f.families).filter((k) => f.families[k]);
     set({ busy: true, error: "" });
     try {
-      const r = await http.request(
+      const r = await http.post(
         "/api/tokens",
-        json({ kind: f.kind, name: f.name, families, days: f.days }),
-        { schema: schemaReponseJetonCree },
+        { kind: f.kind, name: f.name, families, days: f.days },
+        schemaReponseJetonCree,
       );
       if (r.type !== "ok") {
         set({ error: detail(r, t("settings:tokens.create_failed")) });
@@ -228,10 +221,10 @@ export function setupConnections(ctx: PageDialogs | null | undefined, http: Http
       return;
     set({ busy: true });
     try {
-      const r = await http.request(
+      const r = await http.post(
         "/api/tokens/" + encodeURIComponent(String(item.id)) + "/regenerate",
-        { method: "POST" },
-        { schema: schemaReponseJetonCree },
+        undefined,
+        schemaReponseJetonCree,
       );
       if (r.type !== "ok") {
         toast(detail(r, t("settings:tokens.regenerate_failed")), "error");
@@ -252,7 +245,7 @@ export function setupConnections(ctx: PageDialogs | null | undefined, http: Http
       !(await ctx.openConfirm(t("settings:tokens.revoke_title"), msg, true, t("settings:tokens.revoke")))
     )
       return;
-    const r = await http.request("/api/tokens/" + encodeURIComponent(String(item.id)), { method: "DELETE" });
+    const r = await http.delete("/api/tokens/" + encodeURIComponent(String(item.id)));
     if (r.type !== "ok") {
       toast(t("settings:tokens.revoke_failed"), "error");
       return;

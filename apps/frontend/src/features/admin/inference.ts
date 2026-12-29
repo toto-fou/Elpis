@@ -57,7 +57,7 @@ export function createInference(b: BaseAdmin) {
   const engineReport: Ref<RapportMoteur | null> = ref(null);
   const engineReportTest = ref(false);
   async function loadEngineReport(): Promise<void> {
-    const r = await http.request("/api/admin/llm/engine", {}, { schema: schemaReponseRapportMoteur });
+    const r = await http.get("/api/admin/llm/engine", schemaReponseRapportMoteur);
     if (r.type === "ok") engineReport.value = r.value.rapport;
   }
   /** "Test": full probe (addresses, version, model, context, metrics, missing options). */
@@ -75,7 +75,7 @@ export function createInference(b: BaseAdmin) {
   // ── Conversation compression ──────────────────────────────────
   const compressionSaving = ref(false);
   async function loadCompressionCfg(): Promise<void> {
-    const r = await http.request("/api/admin/compression-config", {}, { schema: schemaCompressionConfig });
+    const r = await http.get("/api/admin/compression-config", schemaCompressionConfig);
     if (r.type !== "ok") return;
     compressionCfg.value = r.value;
     links.markAdminStoreClean("compression");
@@ -83,10 +83,10 @@ export function createInference(b: BaseAdmin) {
   async function saveCompressionCfg(): Promise<boolean> {
     if (!compressionCfg.value || compressionSaving.value) return false;
     return whileBusy(compressionSaving, async () => {
-      const r = await http.request(
+      const r = await http.post(
         "/api/admin/compression-config",
-        { method: "POST" },
-        { json: compressionCfg.value, schema: schemaCompressionConfig },
+        compressionCfg.value,
+        schemaCompressionConfig,
       );
       if (r.type !== "ok") return false;
       compressionCfg.value = r.value;
@@ -110,8 +110,8 @@ export function createInference(b: BaseAdmin) {
       reported = reportReadFailure(ctx, r, t("admin:connections.connectors_unavailable"));
     };
     const [c, a] = await Promise.all([
-      http.request("/api/admin/llm/connectors", {}, { schema: schemaReponseConnecteursPartages }),
-      http.request("/api/admin/llm/allowed-providers", {}, { schema: schemaReponseFournisseursAutorises }),
+      http.get("/api/admin/llm/connectors", schemaReponseConnecteursPartages),
+      http.get("/api/admin/llm/allowed-providers", schemaReponseFournisseursAutorises),
     ]);
     if (c.type === "ok") {
       admLlmConnectors.value = c.value.connectors;
@@ -243,10 +243,10 @@ export function createInference(b: BaseAdmin) {
   }
   async function testAdmLlmConnector(c: ConnecteurLlm): Promise<void> {
     admLlmTest.value = { ...admLlmTest.value, [c.id]: { testing: true } };
-    const r = await http.request(
+    const r = await http.post(
       "/api/admin/llm/connectors/" + c.id + "/test?sonde=1",
-      { method: "POST" },
-      { schema: schemaReponseTestConnecteurLlm },
+      undefined,
+      schemaReponseTestConnecteurLlm,
     );
     if (r.type === "ok") {
       admLlmTest.value = { ...admLlmTest.value, [c.id]: { ...r.value } };
@@ -262,10 +262,10 @@ export function createInference(b: BaseAdmin) {
     admLlmAllowed.value = current;
   }
   async function saveAdmAllowed(): Promise<boolean> {
-    const r = await http.request(
+    const r = await http.put(
       "/api/admin/llm/allowed-providers",
-      { method: "PUT" },
-      { json: { allowed: admLlmAllowed.value }, schema: schemaReponseFournisseursEcrits },
+      { allowed: admLlmAllowed.value },
+      schemaReponseFournisseursEcrits,
     );
     if (r.type !== "ok") return false;
     admLlmAllowed.value = r.value.allowed;

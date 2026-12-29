@@ -130,7 +130,7 @@ export function createPrompts(b: BaseAdmin) {
   /** List of the prompts folder; the first one opens when none is selected. */
   async function loadSystemPrompts(): Promise<void> {
     await whileBusy(promptsLoading, async () => {
-      const r = await http.request("/api/admin/system-prompts", {}, { schema: schemaReponsePromptsSysteme });
+      const r = await http.get("/api/admin/system-prompts", schemaReponsePromptsSysteme);
       if (r.type !== "ok") {
         reportReadFailure(ctx, r, t("admin:prompts.load_failed"));
         return;
@@ -157,7 +157,7 @@ export function createPrompts(b: BaseAdmin) {
         category === "_TEMPLATE"
           ? "/api/admin/system-prompts/_template"
           : `/api/admin/system-prompts/${encodeURIComponent(category)}`;
-      const r = await http.request(url, {}, { schema: schemaReponsePromptSysteme });
+      const r = await http.get(url, schemaReponsePromptSysteme);
       if (r.type !== "ok") {
         reportReadFailure(ctx, r, t("admin:prompts.read_failed", { category }));
         return;

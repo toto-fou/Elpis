@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/admin/domain.ts — console domain injected into its SFC components: surfaces of `setupAdmin`, of the skins, of the runs and of the account (appearance, language, help), and the keys of the page root that their templates read. */
-import { inject, provide } from "vue";
+import { provide } from "vue";
 import type { InjectionKey, ShallowUnwrapRef } from "vue";
 
+import { useDomain } from "../../utils/domain";
 import type { createAppearance } from "../settings/appearance";
 import type { createHelp } from "../settings/help";
 import type { createLanguageSettings } from "../settings/language";
@@ -38,12 +39,7 @@ export type AdminDomain = Surface<SurfaceAdmin> &
 
 export const ADMIN_KEY: InjectionKey<AdminDomain> = Symbol("elpis:admin");
 
-/** Reads the domain provided by an ancestor; its absence is a mounting error. */
-export function useAdminDomain(): AdminDomain {
-  const value = inject(ADMIN_KEY, null);
-  if (value === null) throw new Error("admin console domain not provided");
-  return value;
-}
+export const useAdminDomain = (): AdminDomain => useDomain(ADMIN_KEY);
 
 /** To call in the root's `setup`; the type of `root` proves every member the templates read is there. They mount only once `user` is set. */
 export function provideAdminDomain(

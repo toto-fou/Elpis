@@ -4,7 +4,6 @@
 import { computed } from "vue";
 
 import { MENU_KEY } from "../../app/root/context-menu";
-import { rootDomain } from "../../app/root/domain";
 import { runChatAction } from "../../features/chat/page/chat-menu";
 import type { ChatAction } from "../../features/chat/page/chat-menu";
 import { HEADER_DOMAIN_KEY, useDomain } from "../../features/chat/page/domains";
@@ -21,7 +20,7 @@ interface FileEntry {
   text: TextKey;
 }
 
-const c = rootDomain(MENU_KEY);
+const c = useDomain(MENU_KEY);
 const chatDomain = useDomain(HEADER_DOMAIN_KEY);
 
 const ATTACH: FileEntry = {

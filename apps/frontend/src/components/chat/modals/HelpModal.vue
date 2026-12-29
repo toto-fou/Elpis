@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 
-import { useModalsDomain } from "../../../features/chat/modals/domain";
+import { COMMON_MODALS_KEY } from "../../../features/chat/modals/domain";
 import {
   afterPaint,
   readGuide,
@@ -16,8 +16,9 @@ import {
   findSection,
 } from "../../../features/settings/help-render";
 import type { HelpSection, MountedSection } from "../../../features/settings/help-render";
+import { useDomain } from "../../../utils/domain";
 
-const m = useModalsDomain();
+const m = useDomain(COMMON_MODALS_KEY);
 const scroller = ref<HTMLElement | null>(null);
 const body = ref<HTMLElement | null>(null);
 const summary = ref<HTMLElement | null>(null);

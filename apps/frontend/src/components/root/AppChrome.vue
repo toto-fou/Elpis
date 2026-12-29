@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/root/AppChrome.vue — layer shared by every view (sign-in, console, chat): restart banner, announcer, toasts, confirm/prompt/choice dialog, scroll mark of the discreet scrollbars. -->
 <script setup lang="ts">
-import { CHROME_KEY, rootDomain } from "../../app/root/domain";
+import { CHROME_KEY } from "../../app/root/domain";
 import { trackScrolling } from "../../features/chat/page/scrollbars";
 import A11yAnnouncer from "../A11yAnnouncer.vue";
 import { t } from "../../platform/i18n";
+import { useDomain } from "../../utils/domain";
 
-const c = rootDomain(CHROME_KEY);
+const c = useDomain(CHROME_KEY);
 trackScrolling();
 
 // End of hover or focus on a toast, seen on the next frame: moving between its buttons keeps it paused.

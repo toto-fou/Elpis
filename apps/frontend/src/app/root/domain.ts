@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/app/root/domain.ts — injected domains of the root itself: common layer (toasts, modal) and sign-in cards. */
 import type { MethodeConnexionSso } from "@elpis/contracts";
-import { inject, provide } from "vue";
 import type { InjectionKey } from "vue";
 
 import type { ReturnError } from "../../features/auth/sso";
@@ -54,15 +53,3 @@ export interface LoginDomain {
 
 export const CHROME_KEY: InjectionKey<ChromeDomain> = Symbol("elpis:root:chrome");
 export const LOGIN_KEY: InjectionKey<LoginDomain> = Symbol("elpis:root:login");
-
-/** Provides the root's two domains from its object; call it in the root's `setup`. */
-export function provideRootDomains(root: object): void {
-  provide(CHROME_KEY, root as ChromeDomain);
-  provide(LOGIN_KEY, root as LoginDomain);
-}
-
-export function rootDomain<T>(key: InjectionKey<T>): T {
-  const value = inject(key, null);
-  if (value === null) throw new Error(`root domain not provided: ${String(key.description)}`);
-  return value;
-}

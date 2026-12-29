@@ -2,9 +2,10 @@
 <!-- apps/frontend/src/components/root/AppConsole.vue — root of the separate admin console (admin.html): no editor, no chat pages; the console, the transfer, the run details and the help. -->
 <script setup lang="ts">
 import { provideAdminDomain } from "../../features/admin/domain";
-import { provideModalsDomain } from "../../features/chat/modals/domain";
+import { COMMON_MODALS_KEY } from "../../features/chat/modals/domain";
 import { createConsoleRoot } from "../../app/root/console-root";
-import { provideRootDomains } from "../../app/root/domain";
+import { CHROME_KEY, LOGIN_KEY } from "../../app/root/domain";
+import { provideDomains } from "../../utils/domain";
 import ConsoleShell from "../admin/ConsoleShell.vue";
 import TransferModal from "../admin/TransferModal.vue";
 import HelpModal from "../chat/modals/HelpModal.vue";
@@ -14,9 +15,8 @@ import AppChrome from "./AppChrome.vue";
 
 const r = createConsoleRoot();
 
-provideRootDomains(r);
+provideDomains(r, CHROME_KEY, LOGIN_KEY, COMMON_MODALS_KEY);
 provideAdminDomain(r);
-provideModalsDomain(r, true);
 </script>
 
 <template>

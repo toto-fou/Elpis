@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/index.ts — sessions, CSRF, gardes d'accès, révocations et jetons personnels du core. */
 export * from "./cookie";
-export { estInterSite, METHODES_MUTANTES, netlocUrl } from "./csrf";
+export { estInterSite, netlocUrl } from "./csrf";
 export {
-  CHEMINS_SI_MOT_DE_PASSE_A_CHANGER,
   creerGardes,
   exigerRole,
   dependancesSession,

@@ -13,7 +13,7 @@ export {
 } from "./json-parse";
 export { DecimalJson } from "./json";
 export { ErreurValidation, HttpError } from "./erreurs-http";
-export type { Emplacement, ErreurPydantic } from "./erreurs-http";
+export type { Emplacement } from "./erreurs-http";
 export { hostname, percentDecode, port, urljoin, urlparse, urlsplit, urlunparse, urlunsplit } from "./url";
 export type { SplitUrl } from "./url";
 export { estDict } from "./dict";

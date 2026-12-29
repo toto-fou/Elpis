@@ -13,7 +13,7 @@ import { setupChatSystemSSE } from "../../auth/system-sse";
 import type { CtxSse } from "../../auth/system-sse";
 import { createComposer } from "../composer/composer";
 import type { SlashContext } from "../composer/slash-commands";
-import { createChatDrop } from "../composer/drop";
+import { createChatDrop, isToStore } from "../composer/drop";
 import { setupRunDetails } from "../details-run";
 import { setupChatHelpersMisc } from "../stream/helpers";
 import { setupChatCompressionUI } from "../stream/compression";
@@ -138,6 +138,8 @@ export function setupChat(
     {
       http: ctx.http,
       showToast: ctx.showToast,
+      letOpen: tools.letOpen,
+      openRefusal: tools.openRefusal,
       sendMessage: () => l.sendMessage(),
       get autoResize() {
         return ctx.autoResize;
@@ -329,11 +331,23 @@ export function setupChat(
       http: ctx.http,
       showToast: ctx.showToast,
       openConfirm: (t, x, d, o) => ctx.openConfirm(t, x ?? "", d, o),
-      ...(typeof ctx.openInEditor === "function"
-        ? { openInEditor: ctx.openInEditor as (path: string) => unknown }
-        : {}),
+      ...(ctx.openInEditor ? { openInEditor: ctx.openInEditor } : {}),
       loadChat: (id, o) => history.loadChat(id, o),
       reattachOrFollow: (id, wake) => runs.reattachOrFollow(id, wake),
+    },
+  );
+  const drop = createChatDrop(
+    Vue,
+    { attachedFiles: e.attachedFiles },
+    {
+      http: ctx.http,
+      showToast: ctx.showToast,
+      letOpen: tools.letOpen,
+      openRefusal: tools.openRefusal,
+      openInEditor: (path) => ctx.openInEditor?.(path),
+      get fileInput() {
+        return ctx.fileInput;
+      },
     },
   );
   const send = createSend(c, {
@@ -342,8 +356,9 @@ export function setupChat(
     pinnedSkills: composer.pinnedSkills,
     ensureServerChat: generation.ensureServerChat,
     startNewChat: () => history.startNewChat(),
+    storeFiles: drop.storeFiles,
+    stopStoring: drop.stopStoring,
   });
-  const repo = createChatDrop(Vue, { attachedFiles: e.attachedFiles }, ctx);
   const sse = setupChatSystemSSE(
     { user, isLoadingModel: e.isLoadingModel as unknown as Vue.Ref<boolean>, isStreaming },
     ctx as unknown as CtxSse,
@@ -502,8 +517,12 @@ export function setupChat(
 
   /** The tab was reloaded: the messages the server had not accepted wait for their chat to be read again. */
   function restoreUnsent(left: readonly UnsentMessage[]): void {
-    for (const { text, files, skills, run } of left)
-      f.unsent.push({ text, files, skills, run: { id: run.id, chatId: run.chatId } });
+    for (const { text, files, skills, run } of left) {
+      for (const { name } of files.filter(isToStore))
+        ctx.showToast(t("chat:composer.drop.store_failed", { name }), "error");
+      const kept = files.filter((x) => !isToStore(x)).map(({ file: _, ...x }) => x);
+      f.unsent.push({ text, files: kept, skills, run: { id: run.id, chatId: run.chatId } });
+    }
   }
 
   /** Opens a chat found by a search, at the first place that has these words. */
@@ -546,7 +565,7 @@ export function setupChat(
     ...streamView,
     ...segments,
     ...render,
-    ...repo,
+    ...drop,
     ...sse,
     ...captures,
     ...voice,

@@ -255,11 +255,13 @@ You can also **drag files** from your computer and drop them on the chat.
 
 | Type | Limit | What the assistant receives |
 |---|---|---|
-| Text, code | 5 MB | The content, inserted in the message |
+| Text, code | 100 KB | The content, inserted in the message |
 | Image | 15 MB | The image, if the model can read images |
-| Network capture (`.pcap`, `.pcapng`, `.cap`) | — | Refused |
+| PDF, Word, Excel, PowerPoint, longer text, archive… | The room of your sandbox | The place of the file, which it opens with its tools |
 
-Ten files at most per message. A file that is too large is refused with a message, without blocking the others. Files are read as text: for a PDF or an office document, go through [The sandbox and the code editor](#the-sandbox-and-the-code-editor) instead.
+Ten files at most per message. A file that cannot be attached is refused with a message, without blocking the others. The old Office formats (`.doc`, `.xls`, `.ppt`) are not supported: put them directly in your sandbox.
+
+When you send, the files of the last row are copied to your sandbox, in the `attachments` folder, and stay there as long as the chat exists. Once the message is sent, a click on their thumbnail opens them in the editor. If the tools that open them are off in the MCP panel, the application turns them on in this chat only and tells you.
 
 ### Mentioning a sandbox file with @
 
@@ -268,7 +270,7 @@ Ten files at most per message. A file that is too large is refused with a messag
 1. Type `@` in the composer: the **Insert a file** list shows the files of your sandbox.
 2. Keep typing to filter: `@plan`, `@src/`. The search covers the whole path, ignoring case.
 3. Choose with `↑` and `↓`, confirm with `Enter`, or click the file. `Esc` closes the list.
-4. The file appears as a thumbnail, like an attachment. Its content goes with the message.
+4. The file appears as a thumbnail, like an attachment. A short text goes with the message; for a document or a long file, the assistant receives its place and opens it.
 
 The files you mentioned recently come first, under **Recent**. You can mention several files in the same message; they count toward the limit of ten.
 
@@ -705,6 +707,8 @@ The search in the sidebar also finds the archives. **Restore**, in the menu of t
 2. Confirm the question "Delete the chat?" with **Delete**.
 3. The message "Chat deleted" offers **Undo** for 5 seconds. After that, the deletion is permanent.
 
+The documents attached to the chat are erased from your sandbox with it, even if the assistant changed them. To keep one, first move it to another folder, from the editor. An archived chat keeps its own.
+
 If background tasks are running for this chat, the confirmation warns you that they will be stopped.
 
 ### Acting on several chats
@@ -894,7 +898,7 @@ Turning on a category gives the assistant all of its tools.
 | **Browser** | Drive a browser: open a page, click, fill in a form, check a result |
 | **Screen control** | Observe and drive a machine connected to the application |
 | **Charts** | Produce charts and tables from data |
-| **Office documents** | Create, read and edit Word documents, PowerPoint decks and Excel workbooks, export them to PDF |
+| **Office documents** | Create, read and edit Word documents, PowerPoint decks and Excel workbooks, export them to PDF, read PDF files |
 
 The list depends on the installation. If a category is missing, or if the panel says "No tool category is active right now.", ask your administrator.
 

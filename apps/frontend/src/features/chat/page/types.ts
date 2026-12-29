@@ -171,6 +171,7 @@ export interface ComposerDomain {
   deleteSharedPrompt(id: string | number, e: MouseEvent, title: string): unknown;
   readonly inputMessage: string;
   readonly attachedFiles: readonly Attachment[];
+  readonly isStoring: boolean;
   readonly noEngineAllowed: boolean;
   sendMessage(): unknown;
   readonly currentChatId: string | null;
@@ -433,6 +434,7 @@ export type PageDomain = Pick<
   | "onMentionScroll"
   | "planMode"
   | "removeAttachedFile"
+  | "openAttachedFile"
   | "selectMention"
   | "setPlanMode"
   | "showMentionDropdown"

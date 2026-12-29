@@ -50,6 +50,12 @@ function worthKeeping(m: ChatMessageData): boolean {
   );
 }
 
+/** A message whose photos the browser has no room for: each comes back as a file that did not leave, which is said. */
+const withoutPhotos = (d: UnsentMessage): UnsentMessage => ({
+  ...d,
+  files: d.files.map((x) => (x.isImage ? { name: x.name, file: new File([], x.name) } : x)),
+});
+
 export function createTabSession(dep: TabSessionDeps) {
   function saveSession(): void {
     if (!dep.user.value) return;
@@ -103,6 +109,7 @@ export function createTabSession(dep: TabSessionDeps) {
       for (const kept of [
         { messages, unsent },
         { messages: [], unsent },
+        { messages: [], unsent: unsent.map(withoutPhotos) },
       ])
         try {
           sessionStorage.setItem(key, JSON.stringify({ ...snapshot, ...kept }));

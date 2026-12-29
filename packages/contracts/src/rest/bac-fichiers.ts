@@ -299,6 +299,11 @@ export const schemaReponseHistoriqueFichier = z.object({
   }),
 });
 
+/** Folder of the sandbox that holds the files attached to a chat. */
+export const attachmentsFolder = (chatId: string): string => `attachments/${chatId}`;
+/** Chats deleted by the core, whose attached files the host erases. */
+export const eraseAttachmentsBodySchema = z.object({ chat_ids: z.array(z.string()) });
+
 /** Folders and files to download as one zip, kept whole: the agent walks the folders. */
 export const downloadJobBodySchema = z.object({ paths: z.array(z.string()).min(1).max(10_000) });
 /** A download ready to be fetched by the browser (`GET /api/sandbox/download/job/:id`): its archive name and what the walk found. */

@@ -550,9 +550,14 @@
     "drop": {
       "too_large": "{{name}} ({{size}} MB) exceeds the limit ({{limit}} MB)",
       "max_reached": "Maximum of {{max}} files reached",
-      "capture_unsupported": "{{name}}: network captures are not supported",
       "ignored_one": "{{count}} file ignored (max {{max}})",
-      "ignored_other": "{{count}} files ignored (max {{max}})"
+      "ignored_other": "{{count}} files ignored (max {{max}})",
+      "tools_on": "\"{{tools}}\" turned on in this chat to open this file",
+      "old_format": "{{name}}: old Office format, not supported. Put it directly in your sandbox.",
+      "no_tool": "{{name}}: the assistant has no tool to open it. Ask your administrator.",
+      "mcp_off": "{{name}}: turn on \"MCP\" in your settings so that the assistant can open it.",
+      "no_room": "{{name}}: not enough room left in your sandbox",
+      "store_failed": "{{name}} could not be sent. Try again, or ask your administrator if the problem persists."
     }
   },
   "list": {
@@ -759,7 +764,7 @@
     "jobs_warning_one": "{{count}} background task will be stopped.",
     "jobs_warning_other": "{{count}} background tasks will be stopped.",
     "delete_title": "Delete the chat?",
-    "delete_text": "You can undo it for a few seconds.",
+    "delete_text": "Its attached files will be erased. You can undo it for a few seconds.",
     "deleted": "Chat deleted",
     "delete_undone": "Deletion undone",
     "delete_failed": "Could not delete",
@@ -769,7 +774,7 @@
     "bulk_archive_failed": "Archive failed",
     "bulk_delete_title_one": "Delete {{count}} chat?",
     "bulk_delete_title_other": "Delete {{count}} chats?",
-    "bulk_delete_text": "This action cannot be undone.",
+    "bulk_delete_text": "Their attached files will be erased. This action cannot be undone.",
     "bulk_deleted_one": "{{count}} chat deleted",
     "bulk_deleted_other": "{{count}} chats deleted"
   },

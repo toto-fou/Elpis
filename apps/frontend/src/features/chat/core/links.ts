@@ -3,7 +3,7 @@
 import type { ResumeReveil } from "@elpis/contracts";
 
 import type { MarkdownEngine } from "../render/markdown.ts";
-import type { ChatState, Draft, StreamState, QuestionAsk } from "./state.ts";
+import type { AttachedFile, ChatState, Draft, StreamState, QuestionAsk } from "./state.ts";
 import type { StreamParts } from "./stream-render.ts";
 import type { ChatContext, StreamData, ChatMessageData, Dict, ChatRootRefs } from "./types.ts";
 
@@ -68,6 +68,8 @@ export interface ChatLinks {
   handleStreamEvent(data: StreamData): Promise<void>;
   generateResponse(draft?: Draft): Promise<void>;
   giveBack(chatId: string): void;
+  /** Turns on the tools that open these files. */
+  letOpenAll(files: readonly AttachedFile[]): void;
   /** A sent message is being edited in the thread. */
   isEditing(): boolean;
   sendMessage(): Promise<void>;

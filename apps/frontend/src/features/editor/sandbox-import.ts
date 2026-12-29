@@ -14,6 +14,7 @@ import type { XhrControl, XhrResponse } from "../../platform/http/xhr";
 import { wasDropHandled } from "../../utils/drop";
 import { draggedPaths, droppedEntries } from "./tree";
 import { attachImporter } from "./importer";
+import { sendFile } from "./send-file";
 
 export interface ImportProgress {
   active: boolean;
@@ -36,7 +37,6 @@ interface ImportItem {
 }
 
 interface ImportControl extends XhrControl {
-  id: string;
   cancelled: boolean;
   xhr: XMLHttpRequest | null;
   fetchAbort: AbortController | null;
@@ -61,7 +61,6 @@ interface ImportDeps {
 /** Reply of the pre-check, optional fields: an absent field must not block the import. */
 const precheckSchema = schemaReponsePreControleEnvoi.partial();
 
-const CHUNK = 8 * 1024 * 1024;
 const BATCH_BYTES = 12 * 1024 * 1024;
 const BATCH_FILES = 40;
 const SMALL_MAX = 8 * 1024 * 1024;
@@ -136,55 +135,12 @@ export function createSandboxImport(dep: ImportDeps) {
     safely("[editor] pre-check abort skipped:", () => ctl.fetchAbort?.abort());
   }
 
-  // Removes the `.part` of an interrupted file, a second time 2.5 s later (chunk processed after the abandon).
-  function removeChunks(rel: string, id: string): void {
-    const url =
-      "/api/sandbox/upload-chunk?path=" + encodeURIComponent(rel) + "&upload_id=" + encodeURIComponent(id);
-    // Cleanup without follow-up: a failure is logged by the client, the server ends up purging the chunks.
-    const go = (): void => void dep.http.delete(url);
-    go();
-    setTimeout(go, 2500);
-  }
-
   const send = (
     url: string,
     body: XMLHttpRequestBodyInit,
     progression: (loaded: number) => void,
     ctl: ImportControl,
   ): Promise<XhrResponse> => sendXhr(dep.http.session, url, body, progression, ctl);
-
-  async function sendInChunks(
-    url: string,
-    blob: File,
-    rel: string,
-    progression: (done: number) => void,
-    ctl: ImportControl,
-  ): Promise<XhrResponse> {
-    const size = blob.size || 0;
-    const total = Math.max(1, Math.ceil(size / CHUNK));
-    for (let idx = 0; idx < total; idx++) {
-      const start = idx * CHUNK;
-      const end = Math.min(start + CHUNK, size);
-      const target =
-        url +
-        "?path=" +
-        encodeURIComponent(rel) +
-        "&index=" +
-        String(idx) +
-        "&total=" +
-        String(total) +
-        "&size=" +
-        String(size) +
-        "&upload_id=" +
-        encodeURIComponent(ctl.id);
-      const r = await send(target, blob.slice(start, end), (loaded) => progression(start + loaded), ctl);
-      if (!r.ok) {
-        if (r.status !== 401) removeChunks(rel, ctl.id);
-        return r;
-      }
-    }
-    return { ok: true, status: 200, data: { done: true } };
-  }
 
   /** Space pre-check: the whole import or nothing; route absent or unreachable = accepted (the server stays the authority). */
   async function precheck(
@@ -257,12 +213,7 @@ export function createSandboxImport(dep: ImportDeps) {
     prepare: (ctl: ImportControl) => ImportList | Promise<ImportList>,
     folder: string,
   ): Promise<void> {
-    const ctl: ImportControl = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-      cancelled: false,
-      xhr: null,
-      fetchAbort: null,
-    };
+    const ctl: ImportControl = { cancelled: false, xhr: null, fetchAbort: null };
     current = ctl;
     ++hideSeq;
     uploadProgress.value = {
@@ -399,13 +350,7 @@ export function createSandboxImport(dep: ImportDeps) {
       const bytes = g.file.size || 0;
       update({ current_file: g.rel });
       const before = bytesBefore;
-      const r = await sendInChunks(
-        "/api/sandbox/upload-chunk",
-        g.file,
-        g.rel,
-        (done) => percent(before + done),
-        ctl,
-      );
+      const r = await sendFile(dep.http, g.file, g.rel, (done) => percent(before + done), ctl);
       if (r.aborted) break;
       bytesBefore += bytes;
       if (r.status === 401) {

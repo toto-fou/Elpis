@@ -46,7 +46,11 @@ const last = computed(
     </button>
     <button
       v-else
-      :disabled="comp.noEngineAllowed || (!comp.inputMessage.trim() && comp.attachedFiles.length === 0)"
+      :disabled="
+        comp.noEngineAllowed ||
+        comp.isStoring ||
+        (!comp.inputMessage.trim() && comp.attachedFiles.length === 0)
+      "
       :title="comp.noEngineAllowed ? t('chat:page.send.no_server') : t('chat:page.send.send_message')"
       :aria-label="t('chat:page.send.send_message')"
       class="h-8 w-8 flex items-center justify-center rounded-lg transition-colors bg-blue-600 text-white hover:bg-blue-700 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
@@ -54,7 +58,10 @@ const last = computed(
       @keydown.enter="$event.repeat && $event.preventDefault()"
       @click="$event.detail > 1 || comp.sendMessage()"
     >
-      <i class="ph ph-paper-plane-right text-sm"></i>
+      <i
+        class="ph text-sm"
+        :class="comp.isStoring ? 'ph-spinner-gap animate-spin' : 'ph-paper-plane-right'"
+      ></i>
     </button>
   </div>
 </template>

@@ -1230,7 +1230,7 @@ export class ServiceJobs {
 
   // ── Suppression, plafond, rétention ───────────────────────────────────────
 
-  /** Conversations supprimées : jobs arrêtés et purgés sur l'hôte, lignes effacées, réveils oubliés (JB-20) ; la fin des jobs arrêtés publiée avec les compteurs du compte. */
+  /** Deleted chats: attached files erased and jobs stopped then purged by the host, rows erased, wakes forgotten (JB-20); the end of the stopped jobs is published with the counters of the account. */
   async apresSuppression(uid: number, chatIds: readonly string[]): Promise<void> {
     const detaches = await detacherJobsDesChats(this.base, uid, chatIds);
     const t = this.maintenant();
@@ -1257,6 +1257,7 @@ export class ServiceJobs {
       if (i >= 0) f.attente.splice(i, 1);
     }
     if (ids.length) this.fond(this.purgerDetaches(uid, ids));
+    this.fond(this.hote.eraseAttachments(uid, chatIds));
   }
 
   /** Jobs d'une conversation supprimée : arrêt et purge sur l'hôte, lignes effacées ensuite ; sinon le balayage réessaie (JB-20). */

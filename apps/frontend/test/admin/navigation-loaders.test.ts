@@ -92,6 +92,7 @@ function mount(account: Account | null, vueOuverte = true, route?: (url: string)
       for (const f of liberations.splice(0)) f();
       history.pushState = push;
       history.replaceState = replaces;
+      location.hash = "";
     },
   };
 }
@@ -99,11 +100,8 @@ function mount(account: Account | null, vueOuverte = true, route?: (url: string)
 const count = (urls: string[], prefix: string): number => urls.filter((u) => u.startsWith(prefix)).length;
 
 describe("arrivée avant l'authentification (checkAuth : compte puis console ouverte dans le même tour)", () => {
-  const fenetre = window as unknown as { __ADMIN_ONLY_MODE__?: boolean };
-
   for (const anchor of ["#logs/security", "#audit"]) {
     it(`admin sur ${anchor} : ancre gardée, aucune entrée d'historique, une seule recherche`, async () => {
-      fenetre.__ADMIN_ONLY_MODE__ = true;
       location.hash = anchor;
       const m = mount(null, false);
       try {
@@ -119,14 +117,11 @@ describe("arrivée avant l'authentification (checkAuth : compte puis console ouv
         expect(count(m.urls, "/api/admin/audit/status")).toBe(1);
         expect(m.flux.filter((f) => f.startsWith("open:"))).toEqual([]);
       } finally {
-        fenetre.__ADMIN_ONLY_MODE__ = false;
         m.arreter();
-        location.hash = "";
       }
     });
 
     it(`modérateur sur ${anchor} : Technique, avertissement, aucune requête d'audit, flux ouvert`, async () => {
-      fenetre.__ADMIN_ONLY_MODE__ = true;
       location.hash = anchor;
       const m = mount(null, false);
       try {
@@ -141,15 +136,12 @@ describe("arrivée avant l'authentification (checkAuth : compte puis console ouv
         expect(count(m.urls, "/api/admin/audit")).toBe(0);
         expect(m.flux.filter((f) => f.startsWith("open:"))).toHaveLength(1);
       } finally {
-        fenetre.__ADMIN_ONLY_MODE__ = false;
         m.arreter();
-        location.hash = "";
       }
     });
   }
 
   it("session expirée puis même admin reconnecté : l'onglet demandé est gardé, sans entrée d'historique", async () => {
-    fenetre.__ADMIN_ONLY_MODE__ = true;
     location.hash = "#logs/security";
     const m = mount(ROOT, true);
     try {
@@ -162,9 +154,7 @@ describe("arrivée avant l'authentification (checkAuth : compte puis console ouv
       expect(location.hash).toBe("#logs/security");
       expect(m.histo.filter((h) => h.startsWith("push"))).toEqual([]);
     } finally {
-      fenetre.__ADMIN_ONLY_MODE__ = false;
       m.arreter();
-      location.hash = "";
     }
   });
 });

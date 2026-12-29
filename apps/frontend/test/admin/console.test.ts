@@ -908,6 +908,7 @@ describe("setupAdmin", () => {
         expect(A.adminCurrentTab.value).toBe("technical");
         expect(A.openableTabs("logs").map((o) => o.id)).toEqual(["technical"]);
         expect(urls.filter((u) => u.startsWith("/api/admin/audit"))).toEqual([]);
+        location.hash = anchor;
         const { A: B } = mount(() => json({}));
         expect([B.adminTab.value, B.adminCurrentTab.value]).toEqual(["logs", "security"]);
       } finally {
@@ -939,8 +940,6 @@ describe("setupAdmin", () => {
   });
 
   it("changer d'onglet écrit l'ancre dans l'historique ; Précédent / Suivant suit page et onglet", async () => {
-    const fenetre = window as unknown as { __ADMIN_ONLY_MODE__?: boolean };
-    fenetre.__ADMIN_ONLY_MODE__ = true;
     location.hash = "#logs/technical";
     try {
       const { A } = mount(() => json({}));
@@ -959,14 +958,11 @@ describe("setupAdmin", () => {
       await new Promise((r) => setTimeout(r, 0));
       expect(A.adminCurrentTab.value).toBe("security");
     } finally {
-      fenetre.__ADMIN_ONLY_MODE__ = false;
       location.hash = "";
     }
   });
 
   it("popstate : un modérateur qui revient sur #audit atterrit sur Technique avec l'avertissement", async () => {
-    const fenetre = window as unknown as { __ADMIN_ONLY_MODE__?: boolean };
-    fenetre.__ADMIN_ONLY_MODE__ = true;
     try {
       const { A, toasts } = mount(() => json({}), {}, { username: "mo", role: "moderator", is_admin: 2 });
       await A.goAdminPage("accounts");
@@ -978,14 +974,11 @@ describe("setupAdmin", () => {
       expect(toasts.length).toBe(1);
       expect(location.hash).toBe("#logs/technical");
     } finally {
-      fenetre.__ADMIN_ONLY_MODE__ = false;
       location.hash = "";
     }
   });
 
   it("Précédent vers une ancre nue revient au premier onglet, sans nouvelle entrée d'historique", async () => {
-    const fenetre = window as unknown as { __ADMIN_ONLY_MODE__?: boolean };
-    fenetre.__ADMIN_ONLY_MODE__ = true;
     location.hash = "#logs";
     try {
       const { A } = mount(() => json({}));
@@ -1000,7 +993,6 @@ describe("setupAdmin", () => {
       expect(A.adminCurrentTab.value).toBe("technical");
       expect(location.hash).toBe("#logs/technical");
     } finally {
-      fenetre.__ADMIN_ONLY_MODE__ = false;
       location.hash = "";
     }
   });

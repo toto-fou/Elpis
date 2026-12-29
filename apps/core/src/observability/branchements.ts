@@ -43,7 +43,7 @@ export function dansPortee<T>(p: PorteeExecution, fn: () => Promise<T>): Promise
   return porteeRun ? porteeRun(p, usage) : usage();
 }
 
-/** `_execute_routine_run_mesure` : `run_scope("routine"…)`, `set_usage_context(source, user_id, origin_id=clé du run)` dans le run, puis moteur visé et statut final relus. */
+/** A routine run inside its run and usage scopes; the engine it reached and its final status are read back before the run scope ends. */
 function dansPorteeRoutine(
   p: RoutineScope,
   fn: () => Promise<void>,

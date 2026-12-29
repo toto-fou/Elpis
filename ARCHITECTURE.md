@@ -57,8 +57,9 @@ A chat turn, from the request to the last event:
 1. **Entry.** The interface sends `POST /api/chat-saved-stream3`
    (`apps/core/src/chat/routes.ts`). Admission (`apps/core/src/turn/ouverture.ts`,
    `admission.ts`) authenticates, then refuses if a compaction or a
-   generation is already running on this conversation (409) or if the account has too
-   many runs in progress (429). Preparation (`turn/preparation.ts`) then decides
+   generation is already running on this conversation (409). The account's cap on
+   simultaneous engine requests (`llm.max_requests_per_user`) refuses nothing:
+   extra requests wait their turn. Preparation (`turn/preparation.ts`) then decides
    the whole turn: target, tools, history, compaction, title.
 2. **Target.** `apps/core/src/llm/cible.ts` resolves the engine: the built-in
    `llama-server` by default, or a connector (enabled, readable key, allowed
@@ -255,7 +256,7 @@ files of each `src`.
   - `http`: Fastify base shared by the core and the tool host;
   - `security`: encryption, passwords, identity header, audit journal;
   - `auth`: sessions, CSRF, access guards, personal and OAuth tokens;
-  - `locks`: file locks shared with the Python services;
+  - `locks`: file locks shared between processes;
   - `sandbox`: Docker CLI, names and labels, network profiles, lifecycle lock;
   - `browser`: shared browser (sessions, destination guard, site memory, client of the browser service);
   - `mcp`: MCP client side (pool, `mcp.json` manifest, delegation);
@@ -265,7 +266,7 @@ files of each `src`.
   - `office`: Word, PowerPoint and Excel files created, read and edited as Open XML, run in threads of the tool host;
   - `bureau`: screen-control agents of the LAN machines (frozen zone).
 - `apps/toolhost/`: tool host (`src/mcp/` the families: files, shell, git,
-  browser, desktop, office, skills and charts;
+  browser, desktop, office and skill scripts;
   `src/sandbox/`, `src/terminal/`, `src/files/` the client of the container agent).
 
 ### `apps/frontend/` — the interface
@@ -382,8 +383,8 @@ secret relay in the tool host (`packages/browser/src/relay.ts`).
 
 - **Process separation.** The admin routes are **mounted**
   only in `APP_MODE=admin`: absent from the main process, this
-  is not a runtime check. The admin process runs under the same
-  unprivileged account, never as root.
+  is not a runtime check. The admin process runs under an unprivileged
+  account (`elpis-admin` under systemd), never as root.
 - **Byte-stable system head.** A single `role: system` message, in a fixed
   order (`apps/core/src/context/assemblage.ts`), for the engine's prefix cache;
   the set of tools does not vary from one message to the next; compaction

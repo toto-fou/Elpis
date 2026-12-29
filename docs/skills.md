@@ -64,7 +64,7 @@ business skills are those of the accounts or the admin. ⚠ Do not bundle an orp
 `__pycache__` before packaging.
 
 **Creation assistants.** On the frontend, `features/chat/core/assistants.ts` describes each assistant (scoping
-fields, tool categories, pinned skill, opener); a single `FormulaireAssistant` and a single `lancerAssistant`
+fields, tool categories, pinned skill, opener); a single `AssistantForm.vue` and a single `launchAssistantForm`
 serve them. In the core, `routine_save` and `ask_user` are **built-in tools of the turn** (like `generate_image`,
 `task`), with no MCP family: `tools/builtin/routine.ts` creates a routine **always paused** through the
 shared validation `routines/validation.ts` (the form's), with only the known local categories and
@@ -93,11 +93,11 @@ sheet.
 
 **Skin assistant.** The `apparence` entry of `ASSISTANTS` pins the shipped skill `appearance` (no tool category:
 skills are native and `ask_user` is a generic built-in); the model answers with a
-` ```elpis-skin ` block of tokens. `chat/render/carte-skin.ts` turns it into a card (final answer
+` ```elpis-skin ` block of tokens. `chat/render/skin-card.ts` turns it into a card (final answer
 only) that calls `/api/skins/perso/verifier` once per content; Import and Import and apply are
 clicks (`settings/personal-skins.ts`, the only client of these routes, also used by Settings › My skins).
 The `SkinPreview.vue` modal reads the skill's `assets/apercu.html` through
 `/api/skills/file`, injects the server-validated stylesheet into it and shows it in two `/apercu-code` iframes via
-`ouvrirApercu()` (the handshake shared with the HTML block preview): no return bridge, the contrast
+`openPreview()` (the handshake shared with the HTML block preview): no return bridge, the contrast
 table is rendered by the application. The `elpis:skins-perso` events (list reloaded, skin to apply) and
 `elpis:skin-correction` (message to the chat) link the card's DOM to the root.

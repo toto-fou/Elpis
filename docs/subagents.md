@@ -80,7 +80,7 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
   the administrator forbids it (Admin console › Subagents › Browser, `agents.user_browser_session_allowed`);
   read at launch, kept on resume, prohibition reread at each launch. Isolation is
   enforced by the tool host: it talks to the browser service of the account's sandbox under a **derived owner**
-  (`pwOwnerEnfant`, prefix `s_`, `proprietaireDe` in `apps/toolhost/src/mcp/browser/call.ts`);
+  (`pwOwnerEnfant`, prefix `s_`, `ownerOf` in `apps/toolhost/src/mcp/browser/call.ts`);
   `pwOwner` reserves this namespace (`[sur]_` + 32 hex is itself hashed into `r_…`). Quotas, per sandbox service:
   `MAX_SESSIONS_PER_OWNER` (3) per owner, `MAX_SESSIONS_PER_GROUP` (4) for the
   account and its children, one place of which stays with the account (`childSlots`); at the cap, the requester's
@@ -167,7 +167,7 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
 - **Cancellation**: `POST /api/chat/task-cancel` cancels ONE child without touching the turn. Cancellation,
   the deadline and Stop go through the `AbortSignal` of the tool call: the tool host receives
   `notifications/cancelled`, foreground `execute_shell` and `skill_run_script` kill the command
-  in the container (`SCRIPT_TUER_EXEC`, TERM, 5 s, KILL) and return `cancelled`. Never killed by this
+  in the container (`KILL_EXEC_SCRIPT`, TERM, 5 s, KILL) and return `cancelled`. Never killed by this
   path: `execute_shell(background=true)`, `shell_job`, `on_timeout="detach_and_wake"`.
 - **Usage and clock**: after each request the loop publishes the cumulative usage reported by the
   engine (`OptionsRun.surUsage`: input, output, cache, thinking only if the engine counts it);
@@ -247,8 +247,8 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
 See [the diagram](#subagents-task-tool) for the flow. Design points:
 
 - **A subagent is a chat whose MCP panel toggles are
-  pre-checked.** It receives **whole categories** (`allowed_tool_names=None`
-  everywhere). Per-tool allowlists were removed: the previous casting
+  pre-checked.** It receives **whole categories** (`allowedToolNames` is `null`
+  for every agent). Per-tool allowlists were removed: the previous casting
   gave 6 to 9 hand-named tools, and that was **the** cause of children that
   got nowhere — the next gesture was always missing (an `explore` that
   cannot read the history of a renamed file, an `implement` that cannot
@@ -269,15 +269,16 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
   is saved by the harness, not by the agent. A value written by the console or the
   account's checkbox (`read_only` of a `custom_agents` entry, set only if it
   differs from the default) overrides the default; the enforced one overrides everything.
-- `_DENY_BASE = {task, todowrite, ask_user}` is the only hard barrier.
+- The hard barriers are the base denials and `OUTILS_JAMAIS_SOUS_AGENT`, listed under
+  **Types and tools** above.
 - **Accepted corollary**: no built-in child inherits the parent's builtins →
   no external MCP in a built-in subagent. **Custom** agents have
   `mcp_server_ids` for that. Limit: only `git_submit` (a local tool) is removed from
   every subagent; a third-party MCP server attached to a custom agent that publishes (GitHub
   `create_pull_request`, `push_files`) is stopped by nothing more than the
   agent's scope (see `docs/configuration/subagents.md`).
-- **Custom agents**: validated by `validate_custom_agents` (single source,
-  imported by `PUT /api/settings`). Max 30; name `^[a-z0-9][a-z0-9_-]{0,30}[a-z0-9]$`
+- **Custom agents**: validated by `validateCustomAgents` (single source,
+  used by `PUT /api/settings`). Max 30; name `^[a-z0-9][a-z0-9_-]{0,30}[a-z0-9]$`
   excluding reserved names; description ≤ 200 chars; prompt ≤ 16,000 chars; ≤ 12
   categories; ≤ 8 MCP servers. An invalid agent **no longer** causes the whole
   settings blob to be rejected. A custom agent with no category receives the
@@ -301,12 +302,12 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
   contains only `task`. ⚠ An override stores **only the differences** —
   empty prompt = shipped persona (which follows its updates), empty categories =
   the template's — and an override with no difference is not written at all
-  (`validate_custom_agents` removes it; so does the frontend, `_overrideIsEmpty`).
+  (`validateCustomAgents` removes it; so does the frontend, `isEmptyOverride`).
 - `enabled: false` removes the agent (built-in or personal) from the enum and roster of the
   `task` tool: the model can no longer request it.
-- Effective roster: `_agents_roster(custom_agents)` = `_AGENTS` overridden IN
+- Effective roster: `agentsRoster(custom_agents)` = `AGENTS` overridden IN
   PLACE (the order does not move, definition byte-stable per account; with no entry,
-  strictly `_AGENTS` → zero-arg byte-identical) then the custom ones.
+  strictly `AGENTS` → zero-arg byte-identical) then the custom ones.
 - `GET /api/settings/agent-templates` serves the templates as shipped
   (full persona): that is what the form pre-fills.
 - Agents page (More submenu, `currentView` "agents"): card grid over **one**
@@ -314,4 +315,4 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
   (name locked for a template), Duplicate (`verify-2` variant),
   Reset (modified template only), Delete (custom only).
   The catalog loads when the page opens (`loadAgentTemplates`,
-  falling back to `ELPIS_BUILTIN_AGENTS` if the API does not answer).
+  falling back to `BUILTIN_AGENTS` if the API does not answer).

@@ -78,8 +78,8 @@ flowchart TB
   compaction threshold, and images are cleared beyond 16 instead of 5.
 - **Storage stays complete**: the marker only affects what is sent. The
   `session_search` tool retrieves the content.
-- `COMPACTIONS_PER_RUN_MAX` (default 2) — the history allowed only one,
-  fine for a short turn, absurd for 200 iterations.
+- `COMPACTIONS_PER_RUN_MAX` (default 8) — one would be fine for a short turn,
+  absurd for 200 iterations.
 - The summary is produced by the current model, a dedicated model
   (`external_model`), or a **dedicated endpoint** (`endpoint_url`) — the best
   setup: the main server keeps its slots free for
@@ -187,7 +187,7 @@ lost in the reasoning is relaunched, a bounded number of times
   | `retry_counted` | response without `choices` (bounded series) | `hardIter + 1`, then relaunch |
   | `stop_empty` | series of empty responses | exits through `finishOnLimit` with this cause |
   | `echeance` | stream cut at the run deadline (subagent, `LLAMA_TOOL_LOOP_MAX_S`) | text and thinking received are kept without a tool call, `hardIter + 1`, exit through `finishOnLimit` (`wallclock`) |
-  | `fatal` | failure after recoveries (`error`, `err_kind`) | `finishOnError` |
+  | `fatal` | failure after recoveries (`error`, `errKind`) | `finishOnError` |
 
 - **`runToolBatch` → `BatchOutcome`.** The core shared by both channels:
   cancellation, `tool_call` events, batch execution (`executeToolBatch`,

@@ -43,13 +43,8 @@ account agent.
 |---|---|---|---|---|
 | Switch | the template's `enable_thinking`, if the model's template declares thinking (`/props`) | `enable_thinking` always accepted (no effect on a model that does not reason) | same as vLLM | none: the child does not think |
 | Budget | Elpis asks the engine to close the reasoning at this threshold | not applied (Elpis cannot close it) | not applied | — |
-| Reasoning kept | no (thinking from tool turns is not sent back to the engine) | no | the chat's (off by default), effective if a `--reasoning-parser` is active | — |
 
-"Reasoning kept" is never imposed on a subagent: it keeps the sampling
-of the chat that launches it, where the option is off by default.
-Turned on in the chat (SGLang), the thinking of each of the child's tool calls
-goes back to the engine: its prefix grows from one turn to the next and RadixAttention
-reuses it, but its window fills up that much faster. This thinking
+A child sends its reasoning back to the engine like the chat. This reasoning
 is not recorded in the chat history, but the child's resume
 record keeps it (`reasoning_content` of its assistant messages):
 a resume by `task_id` sends the engine the same prefix. The description of the

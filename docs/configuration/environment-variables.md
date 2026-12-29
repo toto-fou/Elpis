@@ -261,9 +261,8 @@ simultaneous calls per account and per worker (429). Code:
 `apps/core/src/tools/openapi.ts`, `apps/core/src/tools/routes-openapi.ts`.
 
 **MCP compliance.** The tool service follows the MCP
-specification (revisions 2024-11-05 to 2025-11-25, streamable HTTP transport), verified by
-a test bench that has the reference clients (official SDK and FastMCP) talk to the
-relay: `initialize` for each version (Elpis version in `serverInfo`,
+specification (revisions 2024-11-05 to 2025-11-25, streamable HTTP transport):
+`initialize` for each version (Elpis version in `serverInfo`,
 `tools.listChanged: false` — no list notification is emitted),
 paginated `tools/list` (`nextCursor`, `LOCAL_MCP_LIST_PAGE_SIZE`, 100 by default,
 enough to hold a family endpoint on one page), named, titled,
@@ -313,14 +312,15 @@ settings and registered clients (deletion); Settings › Access tokens:
 apps authorized by the account (removal).
 
 **Execution policy and live events.** Each tool
-carries ``meta.policy`` (``timeout_s``, ``serial``, ``replay_safe``, ``prune``,
-``deny_for``) via ``_toolkit.tool_kw_*(…, **policy)`` / ``with_policy``; the
-harness reads it at connection (``_mcp_categories.tool_policy``) and uses
+carries `_meta.policy` (`timeout_s`, `serial`, `replay_safe`, `prune`,
+`deny_for`), declared with its definition (`publishedTool`,
+`packages/mcp-tools/src/published-tool.ts`); the core reads it at connection
+(`extractPolicy`, `apps/core/src/tools/categories.ts`) and uses
 the old by-name lists only as a fallback (external server, empty registry). The
-live terminal travels as **structured** MCP notifications
-(``ctx.log(…, logger_name="elpis.shell", extra={"kind": "shell_output", …})``,
-correlated by ``log_token``/``call_id`` in ``extra``); the JSON sentinel
-``__shell_output__`` is only a fallback now. A **heartbeat**
+live terminal travels as **structured** MCP notifications (`liveNotify`,
+`packages/mcp-tools/src/boite.ts`: logger `elpis.shell`,
+`extra.kind: shell_output`, correlated by `log_token`/`call_id` in `extra`); the JSON
+sentinel `__shell_output__` is only a fallback now. A **heartbeat**
 (``extra.kind: heartbeat``, every ``ELPIS_TOOL_HEARTBEAT_S`` s, default 15,
 0 = off) keeps the HTTP stream of a long ``tools/call`` alive (shell, skill
 scripts, ``pw_wait``, ``desktop_wait``); the client consumes it without an event.
@@ -459,7 +459,7 @@ are removed from the host's database. A host that is unreachable or fails refuse
 |---|---|---|
 | `MCP_TOOLS_CACHE_TTL_SEC` | `360` | TTL of the `list_tools` cache |
 | `LOCAL_MCP_URL` | derived (`http://127.0.0.1:8765/mcp`) | Tool host address (`…/mcp` = streamable HTTP, `…/sse` = SSE); the app never launches it as a subprocess |
-| `LOCAL_MCP_HOST` / `LOCAL_MCP_PORT` / `LOCAL_MCP_TRANSPORT` | `127.0.0.1` / `8765` / `sse` | Used **by** the server in service mode (`./elpis start`: `streamable-http`) |
+| `LOCAL_MCP_HOST` / `LOCAL_MCP_PORT` / `LOCAL_MCP_TRANSPORT` | `127.0.0.1` / `8765` / `streamable-http` | Used **by** the server in service mode |
 
 | `LOCAL_MCP_TOKEN` | — | App **service** token (Bearer, **verified** on the server side over SSE/HTTP); `./elpis configure` generates it in `user_db/.local_mcp_token` |
 | `LOCAL_MCP_CLIENT_TOKENS` | — | Tokens of **external clients** configured by hand, each tied to an account: `tok1:alice,tok2:bob` (all families) |
@@ -467,13 +467,12 @@ are removed from the host's database. A host that is unreachable or fails refuse
 | `MCP_TOOL_MAX_CONCURRENT` | `48` | Simultaneous tool calls on the service, all accounts combined (`0` = no cap) |
 | `MCP_TOOL_MAX_CONCURRENT_PER_USER` | `12` | Simultaneous calls of a single account (`0` = no cap); a call with no identity counts only in the total |
 | `MCP_TOOL_QUEUE_WAIT_S` | `30` | Maximum wait for a slot; beyond it (or with a full queue: twice the total cap, and no more waiting calls per account than its cap) the tool answers with an error the model can read. Short on purpose: a call abandoned by the app (Stop) but still queued would run in its place |
-| `MCP_TOOL_THREADS` | `64` | Service threads for synchronous tools and its HTTP routes (anyio default: 40); keep 8 more threads than `MCP_TOOL_MAX_CONCURRENT` |
 | `LOCAL_MCP_LIST_PAGE_SIZE` | `100` | Tools per `tools/list` page (pagination by `cursor`) |
 | `LOCAL_MCP_ALLOWED_ORIGINS` | *(empty)* | Browser origins allowed in addition to `mcp.allowed_origins` and `app.cors_origins` (comma-separated, `scheme://host:*` accepted) |
 | `TOOL_TEXT_BUDGET` | `6000` | Tool output budget (characters of a text) |
 
 > **MCP auth.** As soon as a token is configured, the shared service
-> requires `Authorization: Bearer …` (FastMCP `StaticTokenVerifier`). The service
+> requires `Authorization: Bearer …` (checked by `packages/mcp-tools/src/jetons.ts`). The service
 > token lets the `meta` (username/chat_id) be authoritative; a client token
 > imposes the identity of the account tied to it. **With no token at all, the server
 > refuses to bind off loopback.** External clients use the URL `…/mcp` with

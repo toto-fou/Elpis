@@ -73,10 +73,9 @@ Gotchas:
   with no step screenshot on top; the core turns it into the event's `screenshot_url` only for the call's own
   session (`extractPwScreenshotUrl`).
 - **Any hook that reads the RAW arguments of a `pw_*` must go through
-  `pw_verb()`**, never through a hard-coded key: `_track_pw_session_ownership`
-  (session ownership, multi-user) and the loop's vision capture injection
-  (`run_tool_batch`, native channel) read `action`/`op` hard-coded — with
-  the synonyms, that made them blind to half of the calls.
+  `pwVerbOf()`** (`packages/browser/src/session.ts`), never through a hard-coded
+  key: `action` and `op` have synonyms, and a hook that reads one key misses
+  calls.
 - `pw_page(action="extract")` only extracts **tables** (`target=` to
   pick which one). For running text, use `action="text"`.
 
@@ -131,7 +130,7 @@ ignored (one info line from the tool host at start).
   the same way. Saved states (`save_state`) stay out of the sandbox: the tool host keeps them in the
   account's folder, beside `/work` (`.elpis-browser/`, private files, 30 days), and sends one back
   when a session loads it.
-- **Routing.** `serviceNavigateur(username)` (`packages/browser/src/mode.ts`) is the only
+- **Routing.** `browserService(username)` (`packages/browser/src/mode.ts`) is the only
   resolver: the account's socket and sandbox token. The `pw_*` tools, the screenshot route (chat
   images and vision models) and the AX session URL of the core use it; the socket is opened
   without following links (`O_PATH|O_NOFOLLOW`, checked to be a socket). At startup, main sends
@@ -170,9 +169,9 @@ for the body (form, JSON, raw); a placeholder in a URL, outside the window or to
 origin is left as it is and logged. Responses from covered origins are decoded (one `gzip`,
 `deflate` or `br` coding; any other or stacked coding is answered 502) and the value in any of its
 encoded forms (raw, URL and form with upper- or lower-case `%xx` or every byte encoded, named,
-decimal and hexadecimal HTML entities, JSON with `\/` and `\uXXXX`, base64, hex; the same list
-as the service's `formesSecret`), plus `user:secret` and its base64 for Basic, is replaced by
-the placeholder, in bodies and headers. `Range` is dropped towards a covered origin, `TRACE` and
+decimal and hexadecimal HTML entities, JSON with `\/` and `\uXXXX`, base64, hex; the relay and
+the service read the same list, `secretForms` of `@elpis/security`), plus `user:secret` and its
+base64 for Basic, is replaced by the placeholder, in bodies and headers. `Range` is dropped towards a covered origin, `TRACE` and
 `TRACK` are never relayed and a `CONNECT` inside an intercepted stream gets 405. `http-auth`
 secrets never reach the service: the relay answers the 401 challenges itself (Basic, Digest
 MD5/SHA-256 with `qop=auth`), but only for requests that carry the **binding key** of the session
@@ -253,7 +252,7 @@ text in the chat history. HTTP authentication only comes from an `http-auth` sec
   An `http-auth` secret never reaches the service: `/start` only gets its `relay_binding` (see
   "Secret relay"), and HAR and trace are refused for such a session (`recording_with_credentials`),
   since they would keep the binding key. No route returns request headers
-  (the network log keeps method, URL and body only), and a mock matches on URL and method and keeps
+  (the network log keeps method, URL and body only), and a mock matches on the URL alone and keeps
   nothing from the request, so the `Authorization` header cannot be read back through one.
 - **`/login_precheck`** (no values) and **`/login`** (values): targets are optional. Without them,
   fields are detected on all frames: `autocomplete=current-password`, otherwise the single visible

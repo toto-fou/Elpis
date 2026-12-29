@@ -144,7 +144,7 @@ describe("boucle", () => {
     const fin = boucleEntretien({
       base: t.base,
       journal: journalMuet,
-      arret: controle.signal,
+      stop: controle.signal,
       tickMs: 5,
       maintenant: () => date,
     });
@@ -163,7 +163,7 @@ describe("boucle", () => {
     const fin2 = boucleEntretien({
       base: t.base,
       journal: journalMuet,
-      arret: c2.signal,
+      stop: c2.signal,
       tickMs: 5,
       leader: () => false,
     });

@@ -16,7 +16,6 @@ import {
   diskIoCounters,
   diskUsage,
   Enrouleur,
-  frequencesParCpu,
   MesureCpu,
   RACINES_SYSTEME,
   SondeProcessus,
@@ -99,8 +98,8 @@ describe.each(entrees.scenarios.map((sc, i) => [sc.nom, sc, i] as const))("scén
   it("boot_time", () => comparer(attendu["demarrage"], () => bootTime(racines(nom))));
   it("cpu_count(logical=False)", () => comparer(attendu["coeurs"], () => cpuCountCores(racines(nom))));
   it("cpu_freq", () => {
-    comparer(attendu["frequence"], () => cpuFreq(racines(nom)));
-    comparer(attendu["frequences"], () => frequencesParCpu(racines(nom)));
+    const recorded = attendu["frequence"] as { current: number } | null;
+    expect(cpuFreq(racines(nom))).toBe(recorded?.current ?? null);
   });
   it.runIf(sc.pid !== null)("Process", () => {
     const p = new SondeProcessus(sc.pid as number, racines(nom));

@@ -161,7 +161,7 @@ describe("totals, groups and the scrape text for rows the real writers produce",
       response_tokens: 200,
       input_new_tokens: 730,
     });
-    const rows = await usageGroup(t.base, "user_id", NOW - 3600);
+    const rows = await usageGroup(t.base, "user_id", NOW - 3600, { limit: 10 });
     expect(rows.map((r) => [r["key"], r["value"], r["turns"], r["failures"]])).toEqual([
       [1, 1640, 2, 0],
       [2, 175, 2, 1],

@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleMetriques, csvRow } from "../../src/observability/routes";
 import type { ContexteMetriques } from "../../src/observability/providers/base";
-import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
+import type { MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
 import { appTest } from "../aides";
 
 type Kw = Record<string, unknown>;
@@ -41,7 +41,7 @@ const { entrees: E, sorties: S } = JSON.parse(
       disque: UsageDisque;
       logiques: number;
       coeurs: number;
-      frequence: FrequenceCpu;
+      frequence: { current: number };
       creation: number;
       base: number;
       cpu: number;
@@ -117,7 +117,7 @@ function contexte(t: BaseDeTest): ContexteMetriques {
       diskUsage: () => s.disque,
       cpuCountLogical: () => s.logiques,
       cpuCountCores: () => s.coeurs,
-      cpuFreq: () => s.frequence,
+      cpuFreq: () => s.frequence.current,
       createTime: () => s.creation,
       tailleBase: () => s.base,
       tailleDossier: async () => 0,

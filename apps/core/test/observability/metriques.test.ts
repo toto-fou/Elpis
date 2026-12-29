@@ -18,7 +18,7 @@ import type { ContexteMetriques } from "../../src/observability/providers/base";
 import { purgeOldMetrics, viderCacheNomsMetriques } from "../../src/observability/metriques-evenements";
 import type { PointSysteme } from "../../src/observability/moniteur";
 import { creerRegistre } from "../../src/observability/registre";
-import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
+import type { MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
 
 const TEXTE = readFileSync(new URL("../vecteurs/observabilite-metriques.json", import.meta.url), "utf8");
 const { entrees: E, sorties: S } = JSON.parse(TEXTE) as {
@@ -37,7 +37,7 @@ const { entrees: E, sorties: S } = JSON.parse(TEXTE) as {
       disque: UsageDisque;
       logiques: number;
       coeurs: number;
-      frequence: FrequenceCpu;
+      frequence: { current: number };
       creation: number;
       base: number;
     };
@@ -138,7 +138,7 @@ function contexte(t: BaseDeTest): ContexteMetriques {
       diskUsage: () => s.disque,
       cpuCountLogical: () => s.logiques,
       cpuCountCores: () => s.coeurs,
-      cpuFreq: () => s.frequence,
+      cpuFreq: () => s.frequence.current,
       createTime: () => s.creation,
       tailleBase: () => s.base,
       tailleDossier: (c) =>

@@ -9,7 +9,7 @@ import type { ServeurPartage } from "@elpis/contracts";
 import type { Ref } from "vue";
 import { z } from "zod";
 
-import { asObjectArray, asObject } from "../../utils/json-read";
+import { asObject } from "../../utils/json-read";
 import { failureMessage, legacyErrorMessage } from "../../platform/http/result";
 import { normalizeMcpServers } from "./document";
 import type { Persistence } from "./persistence";

@@ -30,16 +30,15 @@ export function createNavigation(b: BaseAdmin) {
   const { vue, ctx, e, nav, links } = b;
   const { computed, ref, watch } = vue;
   const { adminTab, adminTabs: adminTabs } = e;
-  const adminOnly = (): boolean => typeof window !== "undefined" && !!window.__ADMIN_ONLY_MODE__;
 
   const refusee = (id: string, tab = ""): boolean => nav.roleOf(id, tab) === "admin" && !b.isAdmin();
   /** Admin-only tab requested by a non-admin on a page they can open: they land on the first allowed tab. */
   const tabRefused = (id: string, tab = ""): boolean => !!tab && !refusee(id) && refusee(id, tab);
   const warnSecurity = (): void => ctx.showToast(t("admin:nav.security_log_admin_only"));
   const anchorOf = (page: string, tab: string): string => "#" + page + (tab ? "/" + tab : "");
-  /** Replaces the address without a new history entry (dedicated console only). */
+  /** Replaces the address without a new history entry. */
   const rewriteAnchor = (page: string, tab: string): void => {
-    if (!adminOnly() || !nav.pages[page]?.tabs.length) return;
+    if (!nav.pages[page]?.tabs.length) return;
     try {
       if (location.hash !== anchorOf(page, tab)) history.replaceState(null, "", anchorOf(page, tab));
     } catch (err) {
@@ -161,8 +160,7 @@ export function createNavigation(b: BaseAdmin) {
       if (page) lastPagePerEntry[page.entry] = tab;
       e.adminMeOpen.value = false;
       e.adminChangesOpen.value = false;
-      // The address is written only in the dedicated console: the embedded view shares its URL with the chat.
-      if (adminOnly() && page && b.refs.user.value) {
+      if (page && b.refs.user.value) {
         try {
           const current = nav.resolveLink(location.hash.slice(1));
           const sameLink = current?.page === tab && (!tabId || current.tab === tabId);
@@ -180,7 +178,6 @@ export function createNavigation(b: BaseAdmin) {
 
   /** Browser Back / Forward: the console follows the anchor (page and tab), unless the page is modified (asks before). */
   async function onPopState(): Promise<void> {
-    if (!adminOnly()) return;
     const dest = nav.resolveLink(location.hash.slice(1));
     if (!dest || refusee(dest.page)) return;
     let tabId = dest.tab;

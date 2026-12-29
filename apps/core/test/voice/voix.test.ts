@@ -15,8 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   controleDebit,
   creerFamilleVoix,
-  Jauge,
-  jaugeVoix,
+  enginePlaces,
   REGLAGES_VOIX,
   reinitialiserVoix,
   cleCache,
@@ -306,25 +305,24 @@ describe("voice: routes replayed from the recording (fake LAN services)", () => 
 describe("voix : créneaux, débit et gardes", () => {
   beforeEach(() => reinitialiserVoix());
 
-  it("changer le plafond ne perd pas les détenteurs (dette remboursée par les retours)", async () => {
-    const j = new Jauge(2);
-    await j.prendre(2, 0.1);
-    await j.prendre(2, 0.1);
-    await expect(j.prendre(1, 0.02)).rejects.toThrow();
-    j.rendre();
-    await expect(j.prendre(1, 0.02)).rejects.toThrow();
-    j.rendre();
-    await j.prendre(1, 0.1);
-    await expect(j.prendre(1, 0.02)).rejects.toThrow();
-    await j.prendre(2, 0.1);
+  it("changer le plafond ne perd pas les détenteurs", async () => {
+    const take = (cap: number, ms: number) => enginePlaces("tts", cap).take({ ms });
+    const held = [await take(2, 100), await take(2, 100)];
+    await expect(take(1, 20)).rejects.toThrow();
+    held[0]?.();
+    await expect(take(1, 20)).rejects.toThrow();
+    held[1]?.();
+    await take(1, 100);
+    await expect(take(1, 20)).rejects.toThrow();
+    await take(2, 100);
   });
 
   it("baisse avec des créneaux libres : retirés tout de suite ; un retour réveille le premier en attente", async () => {
-    const j = new Jauge(3);
-    await j.prendre(1, 0.1);
-    await expect(j.prendre(1, 0.02)).rejects.toThrow();
-    const attente = j.prendre(1, 1);
-    j.rendre();
+    enginePlaces("tts", 3);
+    const leave = await enginePlaces("tts", 1).take({ ms: 100 });
+    await expect(enginePlaces("tts", 1).take({ ms: 20 })).rejects.toThrow();
+    const attente = enginePlaces("tts", 1).take({ ms: 1000 });
+    leave();
     await attente;
   });
 
@@ -380,8 +378,8 @@ describe("voix : créneaux, débit et gardes", () => {
     const attenteAvant = REGLAGES_VOIX.attenteCreneauMaxSec;
     REGLAGES_VOIX.attenteCreneauMaxSec = 0.05;
     try {
-      await jaugeVoix("tts", 2).prendre(2, 0.1);
-      await jaugeVoix("tts", 2).prendre(2, 0.1);
+      await enginePlaces("tts", 2).take();
+      await enginePlaces("tts", 2).take();
       const r = await app.inject({ method: "POST", url: "/api/voice/speak", payload: { text: "Bonjour." } });
       expect([r.statusCode, r.json()]).toEqual([
         503,

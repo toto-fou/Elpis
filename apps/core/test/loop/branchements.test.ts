@@ -18,11 +18,7 @@ import { brancherBoucle, todosDuProcess, visionDuProcess } from "../../src/loop/
 import { installerTodos, installerVisionBureau, portTodos, portVisionBureau } from "../../src/loop/ports";
 import { getChatTodos, setChatTodos, upsertChat } from "../../src/chat/stockage";
 import { installerPromptsCapacites, portPromptsCapacites } from "../../src/context/ports";
-import {
-  appelEnrichissement,
-  installerAppelEnrichissement,
-  installerFileImages,
-} from "../../src/images/ports";
+import { appelEnrichissement, installerAppelEnrichissement, forgetImageQueues } from "../../src/images/ports";
 import { takeSlot } from "../../src/images/service";
 import { brancherLlm } from "../../src/llm/branchement";
 import { closeLlmClient } from "../../src/llm/client-http";
@@ -51,7 +47,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  installerFileImages(null);
+  forgetImageQueues();
   installerAppelEnrichissement(null);
   installerPromptsCapacites(null);
   installerVisionBureau(null);
@@ -84,9 +80,9 @@ describe("brancherBoucle", () => {
     });
     await new Promise((ok) => setTimeout(ok, 20));
     expect(attentes).toBe(1);
-    a.release();
-    (await c).release();
-    b.release();
+    a();
+    (await c)();
+    b();
   });
 
   it("capture d'un outil `pw_*` : URL, pas et session ; rien pour un autre outil", () => {

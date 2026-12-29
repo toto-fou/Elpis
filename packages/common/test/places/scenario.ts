@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/scheduler/scenario.ts — rejeu d'un scénario au format des goldens `ordonnanceur_*.json`. */
-import { LLMQueueAborted } from "../../src/llm/scheduler/file";
-import type { LLMQueue, Slot } from "../../src/llm/scheduler/file";
+/** packages/common/test/places/scenario.ts — rejeu d'un scénario au format des goldens `ordonnanceur_*.json`. */
+import type { Places } from "../../src";
 import { fileDeTest } from "./aides";
 
 /** A step holds the slot for its duration, an engine call (`generer`) as a tool (`outil`). */
@@ -80,11 +79,13 @@ function photographier(journal: Evenement[], demandes: Demande[], t: number): In
   return photo;
 }
 
-/** Replay of a scenario: each request takes a slot with `acquire`, runs its steps and gives the slot back. */
+/** Replay of a scenario: each request takes a place, runs its steps and gives the place back. */
 export async function rejouer(
   entrees: Entrees,
   observer?: Observateur,
-): Promise<Sorties & { finies: Set<string>; file: LLMQueue; politiques: Record<string, PolicyLimits> }> {
+): Promise<
+  Sorties & { finies: Set<string>; file: Map<string, Places>; politiques: Record<string, PolicyLimits> }
+> {
   verifier(entrees);
   const politiques = structuredClone(entrees.serveurs);
   const { h, q } = fileDeTest(
@@ -107,16 +108,16 @@ export async function rejouer(
   /** A Stop seen once the slot is granted ends the request too: the slot goes back without a step. */
   const lancer = async (d: Demande): Promise<void> => {
     const signal = controleurs.get(d.id)?.signal;
-    let slot: Slot;
+    let leave: (() => void) | undefined;
     try {
-      slot = await q.acquire({ server: d.serveur, signal });
+      leave = await q.get(d.serveur)?.take({ signal });
     } catch (e) {
-      if (!(e instanceof LLMQueueAborted)) throw e;
+      if (e !== signal?.reason) throw e;
       noter(d, "abandon");
       return;
     }
     if (signal?.aborted) {
-      slot.release();
+      leave?.();
       noter(d, "abandon");
       return;
     }
@@ -126,7 +127,7 @@ export async function rejouer(
       for (const e of d.etapes) await h.attendre(e.outil ?? e.generer ?? 0);
     } finally {
       tenus[d.serveur] = (tenus[d.serveur] ?? 0) - 1;
-      slot.release();
+      leave?.();
     }
     noter(d, "fin");
   };
@@ -138,7 +139,7 @@ export async function rejouer(
       if (a.annuler) controleurs.get(a.annuler)?.abort();
       for (const [s, p] of Object.entries(a.politique ?? {})) {
         politiques[s] = p;
-        q.setCapacity(s, p.max_concurrency);
+        q.get(s)?.resize(p.max_concurrency);
       }
     });
   }

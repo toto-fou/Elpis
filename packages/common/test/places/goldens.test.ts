@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/scheduler/goldens.test.ts — rejoue les goldens `ordonnanceur_*.json` (v9 §7 bis) sur `LLMQueue`. */
+/** packages/common/test/places/goldens.test.ts — the recorded scenarios `ordonnanceur_*.json` replayed on `Places`. */
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -11,7 +11,7 @@ const fichiers = readdirSync(DOSSIER)
   .filter((f) => /^ordonnanceur_.+\.json$/.test(f))
   .sort();
 
-describe("goldens de l'ordonnanceur (v9 §7 bis), rejoués sur LLMQueue", () => {
+describe("recorded scenarios of a slot queue", () => {
   it("the four scenarios of a slot queue are present", () => expect(fichiers).toHaveLength(4));
 
   for (const fichier of fichiers) {

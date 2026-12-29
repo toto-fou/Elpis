@@ -42,9 +42,9 @@ Tous les goldens de ce dossier ont ce format :
 ## Harnais `ordonnanceur`
 
 Four files (`ordonnanceur_*.json`, v9 §7 bis): the slots of the image engines
-given by `LLMQueue` (capacity, cancellation, capacity changed on the fly). A
+given by `Places` (capacity, cancellation, capacity changed on the fly). A
 file may carry several independent servers, each one being a scenario. Replay:
-`apps/core/test/scheduler/`.
+`packages/common/test/places/`.
 
 Times are logical seconds from 0; the replay runs the real queue under a
 logical clock that jumps to the next timer, without a real wait.

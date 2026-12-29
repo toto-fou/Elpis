@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/scheduler/aides.ts — horloge logique : rejoue l'ordonnanceur sans attente réelle. */
-import { LLMQueue } from "../../src/llm/scheduler/file";
+/** packages/common/test/places/aides.ts — logical clock: replays requests for places without a real wait. */
+import { Places } from "../../src";
 
 type Evenement = { t: number; seq: number; rappel: () => void };
 
@@ -48,9 +48,10 @@ export function suivre<T>(p: Promise<T>): {
   return suivi;
 }
 
-/** Test queue: its servers with their slots (one unless given), and a logical clock for what holds them. */
-export function fileDeTest(slots: Record<string, number> = {}): { h: HorlogeLogique; q: LLMQueue } {
-  const q = new LLMQueue();
-  for (const [server, n] of Object.entries(slots)) q.setCapacity(server, n);
-  return { h: new HorlogeLogique(), q };
+/** The places of each server, and a logical clock for what holds them. */
+export function fileDeTest(sizes: Record<string, number>): { h: HorlogeLogique; q: Map<string, Places> } {
+  return {
+    h: new HorlogeLogique(),
+    q: new Map(Object.entries(sizes).map(([server, n]) => [server, new Places(n)])),
+  };
 }

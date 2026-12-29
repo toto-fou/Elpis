@@ -17,7 +17,7 @@ import { getImageConfig } from "../../src/images/config";
 import type { ImageError } from "../../src/images/base";
 import { editSystemPrompt, enhancePrompt, systemPrompt } from "../../src/images/enhance";
 import { recentTimings, root, saveImages } from "../../src/images/magasin";
-import { installerFileImages } from "../../src/images/ports";
+import { forgetImageQueues } from "../../src/images/ports";
 import type { MessageLlm } from "../../src/images/ports";
 import {
   capabilities,
@@ -77,7 +77,7 @@ describe("capacités du moteur", () => {
 });
 
 describe("créneaux : un serveur d'images de plus dans la file commune", () => {
-  afterEach(() => installerFileImages(null));
+  afterEach(() => forgetImageQueues());
 
   it("tous pris : `onWait` une fois, puis le créneau passe au suivant ; adresses indépendantes", async () => {
     const attentes: string[] = [];
@@ -87,11 +87,11 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
     await attendre(20);
     expect(attentes).toEqual(["b"]);
     const autre = await takeSlot("http://autre", 1, undefined, () => attentes.push("c"));
-    a.release();
+    a();
     const b = await second;
-    b.release();
-    autre.release();
-    (await takeSlot("http://gpu", 1, undefined, () => attentes.push("d"))).release();
+    b();
+    autre();
+    (await takeSlot("http://gpu", 1, undefined, () => attentes.push("d")))();
     expect(attentes).toEqual(["b"]);
   });
 
@@ -115,9 +115,9 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
       "cancelled",
       "Generation canceled.",
     ]);
-    tenu.release();
-    (await premier).release();
-    (await second).release();
+    tenu();
+    (await premier)();
+    (await second)();
     expect(ordre).toEqual(["first", "second"]);
   });
 
@@ -128,7 +128,7 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
     }).catch((x: unknown) => x);
     expect((coupee as Error).message).toBe("emit KO");
     const serviePendant = await takeSlot("http://emit", 1, undefined, async () => {
-      tenu.release();
+      tenu();
       await attendre(10);
       throw new Error("emit KO");
     }).catch((x: unknown) => x);
@@ -139,8 +139,8 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
       attendre(1000).then(() => null),
     ]);
     expect(suivant).not.toBeNull();
-    suivant?.release();
-    (await takeSlot("http://emit", 1, undefined, () => attentes.push("attente"))).release();
+    suivant?.();
+    (await takeSlot("http://emit", 1, undefined, () => attentes.push("attente")))();
     expect(attentes).toEqual([]);
   });
 
@@ -151,7 +151,7 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
       "busy",
       "Image engine busy for too long.",
     ]);
-    tenu.release();
+    tenu();
   });
 
   it("Stop d'une génération OpenAI : le créneau reste tenu jusqu'à la fin estimée du calcul distant", async () => {
@@ -178,7 +178,7 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
       const suivant = await takeSlot(m.url, 1, undefined, () => attentes.push("attente"));
       expect(attentes).toEqual(["attente"]);
       expect(performance.now() - t0).toBeGreaterThan(150);
-      suivant.release();
+      suivant();
       expect(etats).toEqual(["generating"]);
     } finally {
       await m.arreter();
@@ -197,7 +197,7 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
       sansSuivi,
     );
     expect(out.map((r) => r.seed)).toEqual([4]);
-    held.release();
+    held();
   });
 });
 

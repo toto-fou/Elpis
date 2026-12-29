@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/scheduler/proprietes.test.ts — scénarios aléatoires à graine fixée : invariants de `LLMQueue`. */
+/** packages/common/test/places/proprietes.test.ts — random scenarios from a fixed seed: invariants of `Places`. */
 import { describe, expect, it } from "vitest";
 
 import { rejouer } from "./scenario";
@@ -52,7 +52,7 @@ function scenario(graine: number): Entrees {
   return { harnais: "ordonnanceur", serveurs, demandes, actions };
 }
 
-describe("propriétés de LLMQueue sur 400 scénarios aléatoires", () => {
+describe("400 random scenarios", () => {
   it("never more requests than slots, every request ends, every slot is free at the end", async () => {
     for (let graine = 1; graine <= 400; graine += 1) {
       const entrees = scenario(graine);
@@ -66,9 +66,9 @@ describe("propriétés de LLMQueue sur 400 scénarios aléatoires", () => {
       expect(res.finies.size, contexte).toBe(entrees.demandes.length);
       for (const [s, p] of Object.entries(res.politiques))
         expect(
-          await Promise.all(Array.from({ length: p.max_concurrency }, () => res.file.acquire({ server: s }))),
-          contexte,
-        ).toHaveLength(p.max_concurrency);
+          [res.file.get(s)?.idle, res.file.get(s)?.inUse],
+          `${s} ${p.max_concurrency} ${contexte}`,
+        ).toEqual([true, 0]);
     }
   });
 });

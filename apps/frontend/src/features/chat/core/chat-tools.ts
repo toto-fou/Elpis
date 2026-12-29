@@ -11,11 +11,19 @@ import { log } from "../../../platform/log";
 import { isObject } from "../../../utils/json-read";
 import { categoryLabel } from "../../../utils/tool-categories";
 
-import type { McpCategory, ManifestServer } from "./state.ts";
+import type { AttachedFile, McpCategory, ManifestServer } from "./state.ts";
 import type { ChatCore } from "./links.ts";
 import { captureSession } from "../../auth/session-guard";
 import type { SessionManager } from "../../auth/session";
 import type { Dict } from "./types.ts";
+
+/** Documents of the Office tools, and the tool that reads each. */
+const DOCUMENTS: readonly [RegExp, string][] = [
+  [/\.pdf$/i, "pdf_read"],
+  [/\.do[ct][xm]$/i, "docx_read"],
+  [/\.(?:ppt|pot|pps)[xm]$/i, "pptx_read"],
+  [/\.xl[st][xm]$/i, "xlsx_read"],
+];
 
 const schemaBody = z.unknown();
 
@@ -134,6 +142,35 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     }
     e.excludedTools.value = excluded;
     e.localTools.value = { ...e.localTools.value, [cat.name]: names.length > 0 };
+  }
+
+  /** Turns on the tools that open a file, in this chat only, and says so; false when this account has none. */
+  function letOpen(file: string): boolean {
+    const cats = e.mcpUserCategories.value;
+    if (!cats.length) return true;
+    const document = DOCUMENTS.find(([names]) => names.test(file))?.[1];
+    const cat = cats.find(({ name }) => name === (document ? "office" : "fs"));
+    if (!cat || r.settings.value.enable_mcp === false) return false;
+    const reader = document ?? "read_file";
+    if (e.localTools.value[cat.name] && !e.excludedTools.value[reader]) return true;
+    const all = (cat.tools || []).map(({ name }) => name);
+    const isOn = (name: string): boolean => name === reader || !e.excludedTools.value[name];
+    setActiveTools(cat, e.localTools.value[cat.name] ? all.filter(isOn) : all);
+    ctx.showToast(t("chat:composer.drop.tools_on", { tools: categoryLabel(cat) }), "info");
+    return true;
+  }
+
+  /** Same for files of the composer, whose tools were not known yet or were set again since; one that nothing opens is said. */
+  function letOpenAll(files: readonly AttachedFile[]): void {
+    for (const { name, content } of files)
+      if (content === undefined && !letOpen(name)) ctx.showToast(openRefusal(name), "warning");
+  }
+
+  /** Why a file cannot be opened: the user turned MCP off, or the account has no tool for it. */
+  function openRefusal(name: string): string {
+    return r.settings.value.enable_mcp === false
+      ? t("chat:composer.drop.mcp_off", { name })
+      : t("chat:composer.drop.no_tool", { name });
   }
 
   function toggleToolCatOpen(name: string): void {
@@ -311,7 +348,11 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
   watch(
     r.user,
     (u) => {
-      if (u) void loadMcpUserCategories().then(checkWelcomeDefaults);
+      if (u)
+        void loadMcpUserCategories().then(() => {
+          checkWelcomeDefaults();
+          letOpenAll(e.attachedFiles.value);
+        });
       else {
         e.localTools.value = {};
         e.mcpUserCategories.value = [];
@@ -331,6 +372,9 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     toolChoices,
     activeTools,
     setActiveTools,
+    letOpen,
+    letOpenAll,
+    openRefusal,
     toggleToolCatOpen,
     openToolInfo,
     closeToolInfo,

@@ -714,6 +714,50 @@
       }
     },
     {
+      "name": "pdf_read",
+      "title": "Pdf Read",
+      "description": "Read a PDF of the sandbox: its text, by whole pages numbered from 1. A long one is given in parts: next_page says where to go on.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "description": "First page to read"
+          },
+          "find": {
+            "type": "string",
+            "description": "Only the pages with these words"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "category": {
+          "name": "office",
+          "label": "Office documents",
+          "icon": "ph-file-doc",
+          "color": "sky"
+        },
+        "fastmcp": {
+          "tags": [
+            "office"
+          ]
+        }
+      }
+    },
+    {
       "name": "office_export",
       "title": "Office Export",
       "description": "Convert an office file of the sandbox (.docx, .pptx, .xlsx) to PDF, beside it or at save_as.",

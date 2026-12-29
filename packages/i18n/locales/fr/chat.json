@@ -567,10 +567,15 @@
     "drop": {
       "too_large": "{{name}} ({{size}} Mo) dépasse la limite ({{limit}} Mo)",
       "max_reached": "Maximum {{max}} fichiers atteint",
-      "capture_unsupported": "{{name}} : captures réseau non prises en charge",
       "ignored_one": "{{count}} fichier(s) ignoré(s) (max {{max}})",
       "ignored_other": "{{count}} fichier(s) ignoré(s) (max {{max}})",
-      "ignored_many": "{{count}} fichier(s) ignoré(s) (max {{max}})"
+      "ignored_many": "{{count}} fichier(s) ignoré(s) (max {{max}})",
+      "tools_on": "« {{tools}} » activé dans cette conversation pour ouvrir ce fichier",
+      "old_format": "{{name}} : ancien format Office non pris en charge. Déposez-le directement dans votre sandbox.",
+      "no_tool": "{{name}} : l'assistant n'a pas d'outil pour l'ouvrir. Demandez à votre administrateur.",
+      "mcp_off": "{{name}} : activez « MCP » dans vos paramètres pour que l'assistant puisse l'ouvrir.",
+      "no_room": "{{name}} : plus assez de place dans votre sandbox",
+      "store_failed": "{{name}} n'a pas pu être envoyé. Réessayez, ou demandez à votre administrateur si le problème persiste."
     }
   },
   "list": {
@@ -780,7 +785,7 @@
     "jobs_warning_other": "{{count}} tâches de fond seront arrêtées.",
     "jobs_warning_many": "{{count}} tâches de fond seront arrêtées.",
     "delete_title": "Supprimer la conversation ?",
-    "delete_text": "Vous pourrez l’annuler quelques secondes.",
+    "delete_text": "Ses fichiers joints seront effacés. Vous pourrez l’annuler quelques secondes.",
     "deleted": "Conversation supprimée",
     "delete_undone": "Suppression annulée",
     "delete_failed": "Échec de la suppression",
@@ -792,7 +797,7 @@
     "bulk_delete_title_one": "Supprimer {{count}} conversation(s) ?",
     "bulk_delete_title_other": "Supprimer {{count}} conversation(s) ?",
     "bulk_delete_title_many": "Supprimer {{count}} conversation(s) ?",
-    "bulk_delete_text": "Cette action est irréversible.",
+    "bulk_delete_text": "Leurs fichiers joints seront effacés. Cette action est irréversible.",
     "bulk_deleted_one": "{{count}} conversation(s) supprimée(s)",
     "bulk_deleted_other": "{{count}} conversation(s) supprimée(s)",
     "bulk_deleted_many": "{{count}} conversation(s) supprimée(s)"

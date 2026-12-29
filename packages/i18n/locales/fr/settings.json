@@ -577,7 +577,7 @@
       "title_one": "Supprimer {{count}} archive ?",
       "title_many": "Supprimer {{count}} archives ?",
       "title_other": "Supprimer {{count}} archives ?",
-      "message": "Cette action est irréversible.",
+      "message": "Leurs fichiers joints seront effacés. Cette action est irréversible.",
       "done_one": "{{count}} archive supprimée",
       "done_many": "{{count}} archives supprimées",
       "done_other": "{{count}} archives supprimées"
@@ -593,7 +593,7 @@
     "delete_all": "Tout supprimer",
     "clear_chats": {
       "title": "Supprimer toutes les conversations ?",
-      "message": "Toutes vos conversations actives seront définitivement supprimées. Les archives ne sont pas affectées.",
+      "message": "Toutes vos conversations actives et leurs fichiers joints seront définitivement supprimés. Les archives ne sont pas affectées.",
       "done_one": "{{count}} conversation supprimée",
       "done_many": "{{count}} conversations supprimées",
       "done_other": "{{count}} conversations supprimées"

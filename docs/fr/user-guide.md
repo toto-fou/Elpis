@@ -255,11 +255,13 @@ Vous pouvez aussi **glisser des fichiers** depuis votre poste et les déposer su
 
 | Type | Limite | Ce que l'assistant reçoit |
 |---|---|---|
-| Texte, code | 5 Mo | Le contenu, inséré dans le message |
+| Texte, code | 100 Ko | Le contenu, inséré dans le message |
 | Image | 15 Mo | L'image, si le modèle sait lire les images |
-| Capture réseau (`.pcap`, `.pcapng`, `.cap`) | — | Refusée |
+| PDF, Word, Excel, PowerPoint, texte plus long, archive… | La place de votre sandbox | L'emplacement du fichier, qu'il ouvre avec ses outils |
 
-Dix fichiers au plus par message. Un fichier trop volumineux est refusé avec un message, sans bloquer les autres. Les fichiers sont lus comme du texte : pour un PDF ou un document bureautique, passez plutôt par [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
+Dix fichiers au plus par message. Un fichier refusé l'est avec un message, sans bloquer les autres. Les anciens formats Office (`.doc`, `.xls`, `.ppt`) ne sont pas pris en charge : déposez-les directement dans votre sandbox.
+
+À l'envoi, les fichiers de la dernière ligne sont copiés dans votre sandbox, dossier `attachments`, et y restent tant que la conversation existe. Une fois le message envoyé, un clic sur leur vignette les ouvre dans l'éditeur. Si les outils qui les ouvrent sont éteints dans le panneau MCP, l'application les allume dans cette conversation seulement et vous le dit.
 
 ### Mentionner un fichier de la sandbox avec @
 
@@ -268,7 +270,7 @@ Dix fichiers au plus par message. Un fichier trop volumineux est refusé avec un
 1. Tapez `@` dans la barre de saisie : la liste **Insérer un fichier** montre les fichiers de votre sandbox.
 2. Continuez à taper pour filtrer : `@plan`, `@src/`. La recherche porte sur le chemin entier, sans tenir compte des majuscules.
 3. Choisissez avec `↑` et `↓`, validez avec `Entrée`, ou cliquez sur le fichier. `Échap` ferme la liste.
-4. Le fichier apparaît en vignette, comme une pièce jointe. Son contenu part avec le message.
+4. Le fichier apparaît en vignette, comme une pièce jointe. Un texte court part avec le message ; pour un document ou un long fichier, l'assistant reçoit son emplacement et l'ouvre.
 
 Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents**. Vous pouvez mentionner plusieurs fichiers dans le même message ; ils comptent dans la limite de dix.
 
@@ -705,6 +707,8 @@ La recherche de la barre latérale trouve aussi les archives. **Restaurer**, dan
 2. Confirmez la question « Supprimer la conversation ? » par **Supprimer**.
 3. Le message « Conversation supprimée » propose **Annuler** pendant 5 secondes. Passé ce délai, la suppression est définitive.
 
+Les documents joints à la conversation sont effacés de votre sandbox avec elle, même si l'assistant les a modifiés. Pour en garder un, déplacez-le d'abord dans un autre dossier, depuis l'éditeur. Une conversation archivée garde les siens.
+
 Si des tâches de fond tournent pour cette conversation, la confirmation vous prévient qu'elles seront arrêtées.
 
 ### Agir sur plusieurs conversations
@@ -894,7 +898,7 @@ Activer une catégorie donne à l'assistant tous ses outils.
 | **Navigateur** | Piloter un navigateur : ouvrir une page, cliquer, remplir un formulaire, vérifier un résultat |
 | **Contrôle d'écran** | Observer et piloter une machine reliée à l'application |
 | **Graphiques** | Produire des graphiques et des tableaux à partir de données |
-| **Documents Office** | Créer, lire et modifier des documents Word, des présentations PowerPoint et des classeurs Excel, les exporter en PDF |
+| **Documents Office** | Créer, lire et modifier des documents Word, des présentations PowerPoint et des classeurs Excel, les exporter en PDF, lire des fichiers PDF |
 
 La liste dépend de l'installation. Si une catégorie manque, ou si le panneau indique « Aucune catégorie d'outils active pour le moment », demandez à votre administrateur.
 

@@ -66,6 +66,7 @@ function noterCoupes(r: Dict): Dict {
 /** Au-delà, un fichier texte n'est jamais chargé en entier : lu en flux. */
 const STREAM_READ_OVER = 16 * 1024 * 1024;
 const BLOC_FLUX = 4 << 20;
+const DOCUMENT = /\.(?:pdf|do[ct][xm]|(?:ppt|pot|pps)[xm]|xl[st][xm])$/iu;
 const LF = 10;
 const CR = 13;
 
@@ -592,6 +593,9 @@ async function lireUn(
         const h = await esp.stat(rel, { hash: true, hashMax: HASH_MAX });
         info["sha256"] = "sha256" in h ? (h.sha256 ?? "") : "";
       }
+      // No tool named here: it may be switched off in this chat.
+      if (!a.offset && !a.length && DOCUMENT.test(rel))
+        return errFs("office_document", "This document is not text: read it with a tool made for it.", info);
       if (a.offset || a.length) {
         const n = Math.min(a.length || MAX_FILE_BIN, MAX_FILE_BIN);
         const debut = Math.max(0, a.offset);

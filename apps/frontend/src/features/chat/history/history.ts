@@ -458,11 +458,12 @@ export function createChatHistory(
     messages.value = [];
     currentChatId.value = null;
     currentChatTitle.value = "";
-    deps.threadRead?.("", []);
     deps.setTodoList?.([]);
     deps.applyChatTools?.(typeof deps.defaultToolKeys === "function" ? deps.defaultToolKeys() : []);
     deps.applyChatPlanMode?.(false);
     deps.applyChatSecrets?.(null, "");
+    // Last: a message given back turns on the tools that open its files.
+    deps.threadRead?.("", []);
     isUserScrolling.value = false;
     safely("[chat] saved session not cleared", () => ctx.clearSavedSession?.());
     if (isNarrow()) showSidebar.value = false;

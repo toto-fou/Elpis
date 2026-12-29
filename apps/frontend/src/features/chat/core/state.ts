@@ -96,6 +96,17 @@ interface TaskModal {
   snap: unknown;
 }
 
+export interface AttachedFile {
+  name: string;
+  content?: string;
+  isImage?: boolean;
+  mimeType?: string;
+  /** File the assistant opens in the sandbox: the one of the computer until it is sent, then its path there. */
+  file?: File;
+  path?: string;
+  size?: number;
+}
+
 /** Chat core refs, exposed as they are to the root. */
 export function createChatState() {
   const composeColRef = ref<HTMLElement | null>(null);
@@ -146,7 +157,7 @@ export function createChatState() {
     conversationTooLong: computed(() => ctxRealPct.value >= 90),
     ctxUsage: ref<Occupancy | null>(null),
     showChatMenu: ref(false),
-    attachedFiles: ref<{ name: string; content?: string; isImage?: boolean; mimeType?: string }[]>([]),
+    attachedFiles: ref<AttachedFile[]>([]),
     localTools: ref<Record<string, boolean>>({}),
     mcpUserCategories: ref<McpCategory[]>([]),
     showMcpPanel: ref(false),
@@ -205,7 +216,7 @@ interface DirectCounter {
 /** What the composer held when a message left it. */
 export interface Draft {
   text: string;
-  files: ChatState["attachedFiles"]["value"];
+  files: readonly AttachedFile[];
   skills: readonly Skill[];
 }
 

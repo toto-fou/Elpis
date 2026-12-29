@@ -5,6 +5,7 @@ import DOMPurify from "dompurify";
 import { t } from "../../../platform/i18n.ts";
 import { ensureVendor } from "../../../platform/vendor.ts";
 import { reducedMotion } from "../../../utils/dom.ts";
+import { stripWorkPrefix } from "../../../utils/pure-utils.ts";
 import { skinCard } from "./skin-card.ts";
 import { scheduleHighlighting } from "./highlighting.ts";
 import { darkSurface, ElpisCharts } from "./charts.ts";
@@ -608,9 +609,10 @@ export function markdownClick(event: Event, actions: MarkdownClickActions): void
   const link = target.closest("a");
   if (!link) return;
   const href = link.getAttribute("href");
-  const path = href && (href === "/work" || href.startsWith("/work/")) ? actions.parsePath?.(href) : null;
-  if (path && actions.openInEditor) {
+  if (href && (href === "/work" || href.startsWith("/work/")) && actions.openInEditor) {
     event.preventDefault();
+    const written = decoded(href);
+    const path = actions.parsePath?.(written) ?? { path: stripWorkPrefix(written) };
     if (path.path) actions.openInEditor(path.path, path.line, path.col);
     return;
   }
@@ -620,12 +622,18 @@ export function markdownClick(event: Event, actions: MarkdownClickActions): void
   if (el) el.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
 }
 
+/** `link` without its URL encoding, as is when it cannot be decoded. */
+function decoded(link: string): string {
+  let text = link;
+  safely("[chat] link not decodable", () => {
+    text = decodeURIComponent(link);
+  });
+  return text;
+}
+
 /** Target of an internal `#id` anchor: the element with id `id`, else the first heading of `container` whose text gives `id`. */
 function anchorTarget(href: string, container: ParentNode): Element | null {
-  let id = href.substring(1);
-  safely("[chat] anchor not decodable", () => {
-    id = decodeURIComponent(id);
-  });
+  const id = decoded(href.substring(1));
   const el = document.getElementById(id);
   if (el) return el;
   for (const h of container.querySelectorAll("h1,h2,h3,h4,h5,h6")) {

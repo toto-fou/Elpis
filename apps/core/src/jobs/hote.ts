@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/jobs/hote.ts — appels à l'hôte d'outils du compte (placement `sandboxHostFor`, jeton de service et enveloppe signée, chemin de `callHost`) : arrêt des jobs, veille confiée. */
+/** apps/core/src/jobs/hote.ts — calls to the tool host of the account (placement `sandboxHostFor`, service token and signed envelope, path of `callHost`): stop of jobs, watch handed over, files attached to deleted chats. */
 import { getUsernameById } from "@elpis/auth";
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -12,11 +12,13 @@ const DELAI_ARRET_S = 30;
 
 export type ParArret = "user" | "core";
 
-/** Arrêt de jobs d'un compte et veille de ses jobs actifs ; lève si l'hôte est absent ou refuse. */
+/** What is asked of the host; throws when it is absent or refuses. */
 export interface PortHoteJobs {
   tuer(uid: number, jobIds: readonly string[], par: ParArret, purge: boolean): Promise<Dict[]>;
-  /** `POST /api/internal/jobs/watch` : l'hôte (re)démarre la veille du compte (idempotent) ; rend `watching`. */
+  /** `POST /api/internal/jobs/watch`: the host (re)starts the watch of the account (idempotent); gives `watching`. */
   veiller(uid: number, jobIds: readonly string[], sinceSeq: number): Promise<boolean>;
+  /** Erases the files attached to deleted chats; without a host, there are none. */
+  eraseAttachments(uid: number, chatIds: readonly string[]): Promise<void>;
 }
 
 export class HoteIndisponible extends Error {
@@ -26,7 +28,7 @@ export class HoteIndisponible extends Error {
   }
 }
 
-/** Hôte du placement du compte (local compris), lu sans l'affecter. */
+/** Host the account is placed on (this machine's included), read without placing it. */
 export function hoteJobsParDefaut(base: Base): PortHoteJobs {
   const appeler = async (
     uid: number,
@@ -53,6 +55,10 @@ export function hoteJobsParDefaut(base: Base): PortHoteJobs {
     async veiller(uid, jobIds, sinceSeq) {
       const r = await appeler(uid, "/api/internal/jobs/watch", { job_ids: [...jobIds], since_seq: sinceSeq });
       return estDict(r) && r["watching"] === true;
+    },
+    async eraseAttachments(uid, chatIds) {
+      if ((await sandboxHostFor(uid, false)) === null) return;
+      await appeler(uid, "/api/internal/sandbox/erase-attachments", { chat_ids: [...chatIds] }, true);
     },
   };
 }

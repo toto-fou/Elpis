@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/persistence.ts — single projection of messages to their persisted shape (send-stream payload, session snapshot) and `--- FILE: … ---` blocks of a user message (ported from `app-chat.js`). */
 import { copyImageFields } from "../../images/formats.ts";
+import { readPlace } from "../composer/attached.ts";
+import type { AttachedFile } from "../message/types.ts";
 import type { ChatMessageData, Dict } from "./types.ts";
 
 const nonEmpty = (v: unknown): boolean => Array.isArray(v) && v.length > 0;
@@ -65,7 +67,7 @@ export function projectForPersistence(m: ChatMessageData): Dict {
 }
 
 interface FileBlocks {
-  files: { name: string; lines: number }[] | undefined;
+  files: AttachedFile[] | undefined;
   displayContent: string | undefined;
 }
 
@@ -74,10 +76,11 @@ export function parseFileBlocks(content: unknown): FileBlocks {
   if (typeof content !== "string" || !content.includes("FILE:"))
     return { files: undefined, displayContent: undefined };
   const re = /---\s*FILE:\s*(.+?)\s*---\r?\n([\s\S]*?)\r?\n?---\s*END FILE\s*---/g;
-  const files: { name: string; lines: number }[] = [];
+  const files: NonNullable<FileBlocks["files"]> = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(content)) !== null) {
-    files.push({ name: (m[1] ?? "").trim(), lines: (m[2] || "").split("\n").length });
+    const body = m[2] || "";
+    files.push({ name: (m[1] ?? "").trim(), ...(readPlace(body) ?? { lines: body.split("\n").length }) });
   }
   if (files.length === 0) return { files: undefined, displayContent: undefined };
   const displayContent = content

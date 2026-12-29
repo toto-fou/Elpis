@@ -8,7 +8,9 @@ interface FileMetaLang extends FileMeta {
 
 const TABLE: Readonly<Record<string, FileMetaLang>> = {
   js: { icon: "ph-file-js", color: "text-yellow-400", lang: "javascript" },
+  mjs: { icon: "ph-file-js", color: "text-yellow-400", lang: "javascript" },
   ts: { icon: "ph-file-ts", color: "text-blue-400", lang: "typescript" },
+  tsx: { icon: "ph-file-ts", color: "text-blue-400", lang: "typescript" },
   html: { icon: "ph-browsers", color: "text-orange-500", lang: "html" },
   css: { icon: "ph-paint-brush", color: "text-sky-400", lang: "css" },
   json: { icon: "ph-brackets-curly", color: "text-lime-500", lang: "json" },

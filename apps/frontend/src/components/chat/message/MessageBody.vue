@@ -8,6 +8,7 @@ import type { ResumeJob } from "@elpis/contracts";
 import { turnTexts } from "../../../features/chat/message/timeline";
 import { uncitedCharts } from "../../../features/chat/message/turn-charts";
 import { THREAD_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
+import { formatBytes } from "../../../features/editor/sandbox-import";
 import { useChatPreferences } from "../../../features/settings/chat-display";
 import { t } from "../../../platform/i18n";
 
@@ -17,6 +18,7 @@ import TurnTimeline from "./TurnTimeline.vue";
 import ThinkingBlock from "./ThinkingBlock.vue";
 import AssistantWork from "./AssistantWork.vue";
 import LiveLabel from "../../common/LiveLabel.vue";
+import FileChip from "./FileChip.vue";
 import MarkdownContent from "../MarkdownContent.vue";
 import LaunchLine from "../tools/LaunchLine.vue";
 import WebCaptures from "./WebCaptures.vue";
@@ -75,9 +77,15 @@ const copyText = computed(() =>
     : turnTexts(props.entry.msg),
 );
 
-function fileKey(f: string | AttachedFile, i: number): string {
-  return ((typeof f === "string" ? "" : f.name) || "file") + ":" + i;
+/** Lines of a text, else the size of the file. */
+function extent({ lines, size }: AttachedFile): string {
+  if (lines && lines <= 10000) return t("chat:message.body.lines_short", { n: lines });
+  return size === undefined ? "" : formatBytes(size);
 }
+
+/** Link of a file of the sandbox: it opens in the editor. */
+const placeOfFile = (f: AttachedFile): string | undefined =>
+  f.path ? "/work/" + encodeURI(f.path) : undefined;
 
 function hideButton(e: Event): void {
   const b = (e.target as Element).closest("button");
@@ -135,31 +143,15 @@ function hideButton(e: Event): void {
     </div>
     <div v-if="entry.msg.files && entry.msg.files.length > 0" class="mb-2.5">
       <div class="flex flex-wrap gap-2">
-        <template v-for="(f, fi) in entry.msg.files.slice(0, 6)" :key="fileKey(f, fi)">
-          <div
+        <template v-for="(f, fi) in entry.msg.files.slice(0, 6)" :key="f.name + fi">
+          <component
+            :is="placeOfFile(f) ? 'a' : 'div'"
+            :href="placeOfFile(f)"
             class="file-chip w-20 h-24 bg-white border border-slate-200 shadow-sm overflow-hidden hover:border-slate-300 transition-colors flex flex-col"
+            @click="thread.handleMarkdownClick"
           >
-            <div class="flex-1 flex items-center justify-center pt-3">
-              <i class="ph ph-file-text text-slate-400 text-2xl"></i>
-            </div>
-            <div class="px-2 pt-1.5">
-              <span
-                class="block text-[10px] font-medium text-slate-800 leading-tight truncate text-center"
-                :title="typeof f === 'string' ? f : f.name"
-                >{{ (typeof f === "string" ? f : f.name).replace(/\.[^.]+$/, "") }}</span
-              >
-            </div>
-            <div class="flex items-center justify-between px-2 pb-1.5 pt-1">
-              <span class="text-[10px] font-medium uppercase text-slate-500">{{
-                (typeof f === "string" ? f : f.name).split(".").pop()
-              }}</span>
-              <span
-                v-if="typeof f === 'object' && f.lines && f.lines <= 10000"
-                class="text-[9px] text-slate-400 font-mono"
-                >{{ t("chat:message.body.lines_short", { n: f.lines }) }}</span
-              >
-            </div>
-          </div>
+            <FileChip :name="f.name" :extent="extent(f)" />
+          </component>
         </template>
         <div
           v-if="entry.msg.files.length > 6"

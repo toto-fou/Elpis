@@ -4,6 +4,7 @@ import type * as Vue from "vue";
 import type { Ref } from "vue";
 import { z } from "zod";
 
+import { readAttached, TEXT_MAX } from "./attached.ts";
 import { createCatalogue } from "./catalogue.ts";
 import { createSlashMenu } from "./slash.ts";
 import type { SlashDeps } from "./slash.ts";
@@ -15,24 +16,26 @@ import { safely, log } from "../../../platform/log";
 import { captureSession, onGenerationChange } from "../../auth/session-guard";
 import { failureMessage, reportFailure } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
+import type { AttachedFile } from "../core/state";
 
-export interface Attachment {
-  name: string;
-  content?: string;
+export interface Attachment extends AttachedFile {
   isMention?: boolean;
-  isImage?: boolean;
+  /** Percentage written in the sandbox, while it is. */
+  progress?: number;
   _uid?: string | number;
 }
 
 export interface MentionFile {
   path: string;
   name: string;
+  size?: number | undefined;
 }
 
 interface TreeNode {
   type?: string;
   path?: string;
   name?: string;
+  size?: number;
   children?: readonly TreeNode[];
   items?: readonly TreeNode[];
   files?: readonly TreeNode[];
@@ -47,6 +50,10 @@ interface ComposerRefs {
 
 interface ComposerCtx extends SlashDeps, CtxTemplates {
   sendMessage(): unknown;
+  /** Turns on the tools that open a file, in this chat only; false when the account has none. */
+  letOpen(name: string): boolean;
+  /** Why no tool opens this file. */
+  openRefusal(name: string): string;
 }
 
 // Local storage key of the recent mentions (value kept as is).
@@ -59,7 +66,11 @@ function flatten(items: readonly TreeNode[] | undefined, acc: MentionFile[] = []
   for (const item of items || []) {
     if (!item) continue;
     if (item.type === "file")
-      acc.push({ path: item.path ?? "", name: item.name || (item.path || "").split("/").pop() || "" });
+      acc.push({
+        path: item.path ?? "",
+        name: item.name || (item.path || "").split("/").pop() || "",
+        size: item.size,
+      });
     const children = item.children || item.items || item.files;
     if (Array.isArray(children) && children.length) flatten(children, acc);
   }
@@ -84,21 +95,6 @@ function addRecent(path: string): void {
     list.unshift(path);
     localStorage.setItem(KEY_RECENTS, JSON.stringify(list.slice(0, RECENTS_MAX)));
   });
-}
-
-/** Phosphor icon and tint by extension (same classes as the attached chips). */
-export function mentionIconClass(path: string | null | undefined): { icon: string; color: string } {
-  const n = (path || "").toLowerCase();
-  if (n.endsWith(".js") || n.endsWith(".mjs")) return { icon: "ph-file-js", color: "text-yellow-400" };
-  if (n.endsWith(".ts") || n.endsWith(".tsx")) return { icon: "ph-file-ts", color: "text-blue-400" };
-  if (n.endsWith(".html")) return { icon: "ph-browsers", color: "text-orange-500" };
-  if (n.endsWith(".css")) return { icon: "ph-paint-brush", color: "text-sky-400" };
-  if (n.endsWith(".json")) return { icon: "ph-brackets-curly", color: "text-lime-500" };
-  if (n.endsWith(".py")) return { icon: "ph-file-py", color: "text-blue-500" };
-  if (n.endsWith(".sh")) return { icon: "ph-terminal-window", color: "text-green-500" };
-  if (n.endsWith(".md")) return { icon: "ph-info", color: "text-slate-400" };
-  if (n.endsWith(".txt")) return { icon: "ph-file-text", color: "text-gray-500" };
-  return { icon: "ph-file", color: "text-blue-400" };
 }
 
 export function mentionFilenameOf(path: string | null | undefined): string {
@@ -297,17 +293,23 @@ export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: Compos
       return;
     }
     const owner = attachedFiles.value;
-    const res = await http.text("/api/sandbox/download?path=" + encodeURIComponent(file.path));
-    if (attachedFiles.value !== owner) return;
-    if (res.type === "ok") {
-      const content = res.value;
-      if (attachedFiles.value.some((f) => f.name === file.path)) return;
-      if (attachedFiles.value.length >= MAX_FILES) {
-        showToast(t("chat:composer.files.attached_max", { max: MAX_FILES }), "error");
-        return;
-      }
-      attachedFiles.value.push({ name: file.path, content, isMention: true });
-    } else reportFailure(showToast, res, t("chat:composer.files.read_failed", { name: file.name }));
+    const { path, name } = file;
+    let size = file.size ?? 0;
+    let read: { content?: string } | null = {};
+    // A long file the assistant can open is not read by the page.
+    if (size <= TEXT_MAX || !ctx.letOpen(path)) {
+      const res = await http.bytes("/api/sandbox/download?path=" + encodeURIComponent(path));
+      if (attachedFiles.value !== owner) return;
+      if (res.type !== "ok")
+        return reportFailure(showToast, res, t("chat:composer.files.read_failed", { name }));
+      ({ size } = res.value);
+      read = await readAttached(path, res.value, ctx.letOpen);
+    }
+    if (attachedFiles.value !== owner || owner.some((f) => f.name === path)) return;
+    if (!read) showToast(ctx.openRefusal(name), "warning");
+    else if (owner.length >= MAX_FILES)
+      showToast(t("chat:composer.files.attached_max", { max: MAX_FILES }), "error");
+    else owner.push({ name: path, isMention: true, ...(read.content === undefined ? { path, size } : read) });
   }
 
   const templates = createTemplates(vue, { inputRef, inputMessage }, ctx);
@@ -382,9 +384,6 @@ export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: Compos
     selectMention,
     handleInputKeydown,
     handleInputInput,
-    mentionIconClass,
-    mentionFilenameOf,
-    mentionDirOf,
     ...slash,
     ...catalogue,
     ...templates,

@@ -9,7 +9,6 @@ import type { Famille } from "../routes";
 import {
   activeGenerations,
   CHEMIN_GENERATIONS,
-  DELAI_RECHARGEMENT_MS,
   gracefulDrainSeconds,
   knownGenerations,
   planifierRechargement,
@@ -33,7 +32,7 @@ export function internalRestartFamily(dep: InternalRestartDeps): Famille {
         processus: ["main", "admin"],
         acces: "interne",
         traiter: async () => {
-          planifierRechargement(dep.cycle, dep.journal, DELAI_RECHARGEMENT_MS, generations);
+          planifierRechargement(dep.cycle, dep.journal);
           let active: number | null = null;
           try {
             active = (await generations()) ?? 0;

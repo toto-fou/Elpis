@@ -1413,6 +1413,7 @@
       "too_many_requests": "Trop de requêtes pour le moment : réessayez dans un instant.",
       "server_unavailable": "Serveur indisponible.",
       "pick_other_server": "Choisissez un autre serveur dans le sélecteur de modèle.",
+      "restarting": "Redémarrage du serveur : votre message partira juste après.",
       "compaction_running": "Compaction du contexte en cours — réessayez dans un instant.",
       "chat_updated": "Conversation mise à jour : elle avait continué sans cet onglet. Rien n'a été relancé.",
       "message_back": "Conversation mise à jour. Votre message n'est pas parti : il est dans la zone de saisie.",

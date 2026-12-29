@@ -27,6 +27,9 @@ import { PRE_RENDER_CLEAR, STREAM_RENDER_CLEAR } from "./stream-render.ts";
 import type { StreamData, ChatMessageData, Dict } from "./types.ts";
 
 const RETRIES_MAX = 2;
+/** A restart lets the replies in progress go on for a while (`apps/core/src/ops/drain.ts`), then starts again. */
+const RESTART_WAIT_MS = 240_000;
+const RESTART_PAUSE_MS = 3000;
 const TITLE_REREAD_MS = 5000;
 const RESUME_CLEAR: Readonly<Dict> = Object.freeze({
   isTruncated: false,
@@ -274,17 +277,24 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     return true;
   }
 
-  // 409: server unavailable (pair abandoned), chat gone on without this page (read again), other operation.
-  async function refusal409(rep: Response, run: ReadRun): Promise<void> {
-    let reason = "";
-    let detail: unknown = null;
+  /** Reason of a refused turn, with the detail that carries it. */
+  async function refusalReason(rep: Response): Promise<{ reason: string; detail: unknown }> {
     try {
       const body: unknown = await rep.json();
-      detail = isObject(body) ? body["detail"] : null;
-      reason = typeof detail === "string" ? detail : String((isObject(detail) && detail["code"]) || "");
+      const detail = isObject(body) ? body["detail"] : null;
+      return {
+        reason: typeof detail === "string" ? detail : String((isObject(detail) && detail["code"]) || ""),
+        detail,
+      };
     } catch (err) {
       log.debug("[chat] error body unreadable", err);
+      return { reason: "", detail: null };
     }
+  }
+
+  // 409: server unavailable (pair abandoned), chat gone on without this page (read again), other operation.
+  async function refusal409(rep: Response, run: ReadRun): Promise<void> {
+    const { reason, detail } = await refusalReason(rep);
     if (reason === "engine_unavailable") {
       const em = String(
         (isObject(detail) && detail["message"]) || t("chat:core.generation.server_unavailable"),
@@ -541,6 +551,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
   ): Promise<void> {
     let attempts = 0;
     let pause = 0;
+    // The server said it restarts: the message waits for it until then.
+    let restartUntil = 0;
     const over = (): boolean => !!run.stopped || (!run.detached && f.currentRun !== run);
     for (;;) {
       if (pause) {
@@ -581,6 +593,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         if (rep.ok) l.markRunActive(run.chatId);
         if (rep.status === 401) throw new Erreur401("401");
         if (await domainRefusal(rep, run)) return;
+        if (!restartUntil && rep.status === 503 && (await refusalReason(rep)).reason === "server_restarting")
+          restartUntil = Date.now() + RESTART_WAIT_MS;
         if (!rep.ok) throw new Error("HTTP " + rep.status);
         await readStream(rep, run, mine);
         return;
@@ -592,14 +606,17 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
           return;
         }
         const mainServer = !run.detached && f.toolsExecutedThisTurn;
-        if (mainServer || attempts >= RETRIES_MAX) {
+        const restarting = Date.now() < restartUntil;
+        if (mainServer || !(restarting || attempts < RETRIES_MAX)) {
           if (!run.detached) networkFailure(err, mainServer);
           return;
         }
-        pause = ++attempts * 1500;
+        pause = restarting ? RESTART_PAUSE_MS : ++attempts * 1500;
         if (run.detached) continue;
         e.reconnecting.value = true;
-        e.statusText.value = t("chat:core.generation.reconnecting", { attempt: attempts, max: RETRIES_MAX });
+        e.statusText.value = restarting
+          ? t("chat:core.generation.restarting")
+          : t("chat:core.generation.reconnecting", { attempt: attempts, max: RETRIES_MAX });
       } finally {
         l.stopStreamFlush();
       }

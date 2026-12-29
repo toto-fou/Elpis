@@ -1363,6 +1363,7 @@
       "too_many_requests": "Too many requests right now: try again in a moment.",
       "server_unavailable": "Server unavailable.",
       "pick_other_server": "Choose another server in the model selector.",
+      "restarting": "The server is restarting: your message will be sent right after.",
       "compaction_running": "Context compaction in progress: try again in a moment.",
       "chat_updated": "Chat updated: it had gone on without this tab. Nothing was restarted.",
       "message_back": "Chat updated. Your message was not sent: it is back in the input area.",

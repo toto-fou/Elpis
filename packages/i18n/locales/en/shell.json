@@ -42,6 +42,8 @@
   },
   "chrome": {
     "restarting": "Restarting",
+    "restart_in": "Restarting in {{time}}",
+    "restart_notice": "Conversations in progress will be interrupted. What is already written is kept.",
     "reconnecting": "Reconnecting automatically...",
     "type_to_confirm": "Type {word} to confirm",
     "menu": {

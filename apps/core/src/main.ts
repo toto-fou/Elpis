@@ -12,6 +12,7 @@ import { sharedLogPath } from "./events";
 import { journal } from "./journal";
 import { resoudreModeApp } from "./mode";
 import { configureProcessLog, processWriter } from "./observability/access-log";
+import { drainReplies } from "./ops/drain";
 import { configurerSecuriteDuCore } from "./securite";
 
 const FORCED_EXIT_GRACE_MS = 5_000;
@@ -57,8 +58,6 @@ async function main(): Promise<void> {
     stopRequested = true;
     restart = signal === "SIGHUP";
     log.info(`${signal} received: graceful shutdown (up to ${DELAI_ARRET_MS / 1000} s)`);
-    cycle.annoncerArret();
-    const sweep = setInterval(() => app.server.closeIdleConnections(), 1_000);
     const force = setTimeout(() => {
       log.warn("shutdown timeout exceeded: connections closed by force");
       app.server.closeAllConnections();
@@ -67,11 +66,14 @@ async function main(): Promise<void> {
         process.exit(codeDeSortie(restart, false));
       }, FORCED_EXIT_GRACE_MS).unref();
     }, DELAI_ARRET_MS);
-    void app
-      .close()
+    void drainReplies(log, (event) => composition.events.systemEvents.announce(event))
+      .then(() => {
+        cycle.annoncerArret();
+        setInterval(() => app.server.closeIdleConnections(), 1_000).unref();
+        return app.close();
+      })
       .then(() => cycle.executerArrets())
       .then(() => {
-        clearInterval(sweep);
         clearTimeout(force);
         log.info("shutdown complete");
         process.exit(codeDeSortie(restart, true));
@@ -84,7 +86,8 @@ async function main(): Promise<void> {
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
   process.on("SIGHUP", stop);
-  cycle.brancherRedemarrage(() => process.kill(process.pid, "SIGHUP"));
+  // Asked from the console during a stop: already on its way, a second signal would cut the replies being waited for.
+  cycle.brancherRedemarrage(() => void (stopRequested || process.kill(process.pid, "SIGHUP")));
 }
 
 main().catch((e: unknown) => {

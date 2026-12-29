@@ -2,14 +2,19 @@
 /** apps/frontend/src/features/auth/system-sse.ts — `/api/system-events` SSE stream (`setupChatSystemSSE`): decoded by the C1 schemas, held by a single tab of the account (`leader.ts`), resources tied to the session. */
 import { decoderEvenementSysteme } from "@elpis/contracts";
 import type { EtatModeles, EvenementSysteme, NotificationDirecte, RestartReason } from "@elpis/contracts";
+import { ref } from "vue";
 import type { Ref } from "vue";
 
+import { serverNowSeconds } from "../../platform/clock";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { createLeader, channelName } from "./leader";
 import type { TabChannel, Leader } from "./leader";
 import type { SessionManager, SessionOwner } from "./session";
+
+/** When the server interrupts the replies in progress to restart (epoch seconds, server clock), then past until it is back; 0: no such restart. */
+export const restartAt = ref(0);
 
 /** What the banner says when the server announces its restart. */
 const RESTART_TEXTS: Readonly<Record<RestartReason, TextKey>> = {
@@ -190,6 +195,7 @@ export function setupChatSystemSSE(refs: SseRefs, ctx: CtxSse, callbacks: SseCal
       },
       resync() {
         log.info("[sse] stream of another tab taken over: resynchronizing");
+        restartAt.value = 0;
         if (user.value) callbacks.onReconnect?.();
       },
       checkSession: recheckSession,
@@ -203,7 +209,13 @@ export function setupChatSystemSSE(refs: SseRefs, ctx: CtxSse, callbacks: SseCal
     m?.leave(ended);
   }
 
+  /** The stream drops: an announced restart is happening. */
+  function dropped(): void {
+    if (restartAt.value) restartAt.value = serverNowSeconds() - 1;
+  }
+
   function closeStream(): void {
+    restartAt.value = 0;
     if (source) source.close();
     source = null;
     if (cancelReconnect) cancelReconnect();
@@ -257,6 +269,7 @@ export function setupChatSystemSSE(refs: SseRefs, ctx: CtxSse, callbacks: SseCal
     source = s;
     s.onopen = () => {
       if (!p.active || source !== s) return;
+      restartAt.value = 0;
       if (attempt > 0 || wasOpen || catchingUp) {
         log.info(`[sse] reconnected after ${attempt} attempt(s)`);
         if (user.value) callbacks.onReconnect?.();
@@ -271,6 +284,7 @@ export function setupChatSystemSSE(refs: SseRefs, ctx: CtxSse, callbacks: SseCal
       if (s.readyState === 2) {
         s.close();
         source = null;
+        dropped();
         scheduleReconnect();
       }
     };
@@ -306,6 +320,7 @@ export function setupChatSystemSSE(refs: SseRefs, ctx: CtxSse, callbacks: SseCal
         if (source) source.close();
         source = null;
         if (cancelReconnect) cancelReconnect();
+        dropped();
         attempt = 1;
         cancelReconnect = p.timer(() => {
           cancelReconnect = null;
@@ -321,6 +336,9 @@ export function setupChatSystemSSE(refs: SseRefs, ctx: CtxSse, callbacks: SseCal
           ctx.handleSessionExpired?.();
         }
         probeRestart();
+        return;
+      case "restart_notice":
+        restartAt.value = ev.at;
         return;
       case "log":
       case "log_unavailable":
@@ -348,7 +366,7 @@ export function setupChatSystemSSE(refs: SseRefs, ctx: CtxSse, callbacks: SseCal
     }
   }
 
-  /** A single chain of `/api/health` probes per restart; never a reload during a streaming. */
+  /** A single chain of `/api/health` probes per restart; never a reload during a streaming, nor before a restart announced ahead. */
   function probeRestart(): void {
     if (probingRestart) return;
     probingRestart = true;
@@ -356,7 +374,7 @@ export function setupChatSystemSSE(refs: SseRefs, ctx: CtxSse, callbacks: SseCal
       try {
         const r = await probe("/api/health", { cache: "no-store" });
         if (r.ok) {
-          if (isStreaming.value) {
+          if (isStreaming.value || restartAt.value) {
             setTimeout(() => void tryProbe(n), 3000);
             return;
           }

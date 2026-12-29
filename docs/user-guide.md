@@ -2247,7 +2247,9 @@ Your session has reached its maximum duration, or the administrator closed it. S
 
 #### "The server is restarting…"
 
-A banner announces it during a restart. The page reconnects by itself; wait for it to disappear before sending a message.
+A window announces it during a restart. The page reconnects by itself; wait for it to disappear before sending a message.
+
+If answers are being written, the server lets them finish for two minutes at most: the window "Restarting in…" shows the time left. An answer still in progress at the end is interrupted; what is already written is kept.
 
 ### During an answer
 

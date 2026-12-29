@@ -43,6 +43,8 @@
   },
   "chrome": {
     "restarting": "Redémarrage en cours",
+    "restart_in": "Redémarrage dans {{time}}",
+    "restart_notice": "Les conversations en cours seront interrompues. Ce qui est déjà écrit est conservé.",
     "reconnecting": "Reconnexion automatique...",
     "type_to_confirm": "Saisissez {word} pour confirmer",
     "menu": {

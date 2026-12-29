@@ -127,15 +127,23 @@ export function getActiveChatTask(uid: number, chatId: string | null = null): Ab
   return null;
 }
 
-/** Coupe tous les tours en cours du compte (suspension) ; nombre de tours coupés. */
-export function arreterToursDuCompte(uid: number): number {
+/** Stops every turn in progress of the account (suspension, end of the process), as its owner would; number of turns stopped. */
+export function arreterToursDuCompte(uid: number, reason = "account suspended"): number {
   markChatCancelled(uid);
   let n = 0;
   for (const e of taches.values()) {
     if (e.uid !== uid || e.valeur.signal.aborted) continue;
-    e.valeur.abort(new CancelledError("account suspended"));
+    e.valeur.abort(new CancelledError(reason));
     n += 1;
   }
+  return n;
+}
+
+/** Stops every turn in progress of this process, about to exit; number of turns stopped. */
+export function stopAllTurns(): number {
+  let n = 0;
+  for (const uid of new Set([...taches.values()].map((e) => e.uid)))
+    n += arreterToursDuCompte(uid, "process stopping");
   return n;
 }
 

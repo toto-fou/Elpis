@@ -59,10 +59,9 @@ account is another path: `apps/core/src/settings/document.ts` and `packages/cont
    to 200 changes. A section written by its own endpoint (`security.https`, `security.listen`,
    `security.audit`, `agents`, `auth`, `database`...) is listed in `OWNED_PATHS`
    (`apps/core/src/admin/config.ts`): add the key to that endpoint, not to the PATCH.
-4. **Frontend defaults.** If the admin form shows it, add its type in
-   `apps/frontend/src/features/admin/types.ts`, its default in `apps/frontend/src/features/admin/config.ts`
-   (`completer(section(c, "<section>"), { <key>: <default> })`), and the control in the
-   admin page that owns it.
+4. **Frontend defaults.** If the admin form shows it, add its default to `FORM_DEFAULTS` in
+   `apps/frontend/src/features/admin/config.ts` (the form takes its type from it), and the control in
+   the admin page that owns it.
 5. **Public configuration.** Only if the browser needs the value before sign-in: add it to
    `configPublique` (`apps/core/src/web/routes.ts`, `/api/public-config`). Anything else stays
    server side.

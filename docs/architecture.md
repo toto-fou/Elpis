@@ -618,7 +618,7 @@ To try the interface by hand, **also** test with
 | Code | Meaning |
 |---|---|
 | 200 / 201 / 204 | OK / created / no content |
-| 400 | Unreadable JSON body (`Corps JSON invalide.`) or invalid request |
+| 400 | Unreadable JSON body (`Invalid JSON body.`) or invalid request |
 | 422 | Field of the wrong type or missing: `{"detail": [{type, loc, msg, input}]}` |
 | 401 | Not authenticated |
 | 403 | Forbidden (admin required, path traversal, cross-site) |

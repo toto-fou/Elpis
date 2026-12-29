@@ -17,11 +17,11 @@ CSRF, sessions and security headers: [Cross-cutting security](architecture.md#cr
 ## Errors
 
 - A body that cannot be read as JSON (invalid JSON, `NaN`, `Infinity`, not
-  UTF-8) answers `400` with `{"detail": "Corps JSON invalide."}`, on every
+  UTF-8) answers `400` with `{"detail": "Invalid JSON body."}`, on every
   route: no route reads it as an empty body any more.
 - A field of the wrong type or missing, or a body that is not an object,
   answers `422` with `{"detail": [{"type", "loc", "msg", "input"}]}`; the
-  message is in French, `loc` names the field, the value sent is never echoed
+  message is in English, `loc` names the field, the value sent is never echoed
   (`input` is `null`). Nothing is converted silently (`"oui"`, `1` for true,
   `" LAN "`).
 - Numbers in a path or query parameter are plain ASCII digits (`+5`, `5.0`,

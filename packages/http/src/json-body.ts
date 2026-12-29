@@ -75,7 +75,7 @@ const depthOnly = z.unknown().superRefine((value, ctx) => {
   }
 });
 
-/** The body as JSON whatever its Content-Type: absent when it has no bytes, else its value; anything unreadable is a 400 `Corps JSON invalide.`, nesting beyond the bound a 422. */
+/** The body as JSON whatever its Content-Type: absent when it has no bytes, else its value; anything unreadable is a 400 `Invalid JSON body.`, nesting beyond the bound a 422. */
 export function readJsonBody(req: Pick<FastifyRequest, "corpsBrut">): JsonBody {
   const bytes = req.corpsBrut;
   if (bytes.length === 0) return { present: false };

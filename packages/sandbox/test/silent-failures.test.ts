@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { brancherJournal, journalStderr } from "@elpis/common";
 import { overrideConfig } from "@elpis/config";
-import { avecIdentite, brancherComptes, creerIdentite } from "@elpis/security";
+import { avecIdentite, creerIdentite } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { warnUnlessAbsent } from "../src/absence";
@@ -158,25 +158,19 @@ describe.skipIf(process.getuid?.() === 0)("mount source verification", () => {
 
 describe("effective network profile", () => {
   const echec = { enabled: true, identityForUsername: () => Promise.reject(new Error("core unreachable")) };
-  afterEach(() => brancherComptes(null));
 
   it("a failed identity lookup never widens the network: isolated, and logged", async () => {
-    brancherComptes({
-      getUsernameById: async () => null,
-      getUserIdByUsername: async () => null,
-      getNetworkProfileId: async () => "open",
-    });
     expect(await profilReseauEffectif(4242, "alice", echec)).toBe("isolated");
     expect(warnings).toHaveLength(1);
   });
 
   it("when the envelope says no imposition, the user's own profile is kept", async () => {
-    brancherComptes({
-      getUsernameById: async () => null,
-      getUserIdByUsername: async () => null,
-      getNetworkProfileId: async () => "open",
+    const identite = creerIdentite({
+      user_id: 4243,
+      username: "bob",
+      network_profile_id: "open",
+      forced_network_profile_id: "",
     });
-    const identite = creerIdentite({ user_id: 4243, username: "bob", forced_network_profile_id: "" });
     const profil = await avecIdentite(identite, () => profilReseauEffectif(4243, "bob", echec));
     expect(profil).toBe("open");
   });

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/test/characterization-leftovers.test.ts — how the package reads a delegated client, a call's `_meta` username, a shared server's public id, the handshake variable and a non-Error failure; one table per source, form to outcome. */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { errorMessage } from "@elpis/common";
 
-import { delegationToken, messageErreur, sharedId, verifyDelegation } from "../src";
+import { delegationToken, sharedId, verifyDelegation } from "../src";
 import { metaText } from "../src/pool";
 
 afterEach(() => {
@@ -100,11 +101,11 @@ describe("MCP_HANDSHAKE_TIMEOUT_S", () => {
   });
 });
 
-describe("messageErreur", () => {
+describe("errorMessage", () => {
   it("an Error gives its message", () => {
-    expect(messageErreur(new Error("boom"))).toBe("boom");
+    expect(errorMessage(new Error("boom"))).toBe("boom");
   });
   it("a text gives itself", () => {
-    expect(messageErreur("boom")).toBe("boom");
+    expect(errorMessage("boom")).toBe("boom");
   });
 });

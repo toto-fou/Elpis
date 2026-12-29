@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import type * as NodeCrypto from "node:crypto";
 
-import { resetWarnThrottle } from "@elpis/common";
+import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auditEvent, configureAudit, forgetAuditConfiguration } from "../src/audit";
@@ -32,7 +32,6 @@ import {
 } from "../src/chiffrement";
 import { creerIdentite, sign, signClaims, verify, verifyClaims } from "../src/identite";
 import { compareDigest, hashPassword, hexBytes, tokenDigest, verifyPassword } from "../src/mots-de-passe";
-import { brancherJournal } from "../src/ports";
 import { capturerJournal } from "./aides";
 
 vi.mock("node:crypto", async (importOriginal) => {

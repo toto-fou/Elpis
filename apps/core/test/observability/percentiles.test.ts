@@ -5,9 +5,10 @@ import "../moteur-environnement";
 import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
+import { nowSeconds } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { maintenant, percentileMetric, percentilesMetric } from "../../src/observability/providers/base";
+import { percentileMetric, percentilesMetric } from "../../src/observability/providers/base";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const PS = [0, 1, 50, 75, 95, 99, 100];
@@ -27,7 +28,7 @@ describe.each(MOTEURS)("percentiles (%s)", (moteur) => {
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
     await initDb(t.base);
-    const t0 = maintenant();
+    const t0 = nowSeconds();
     let graine = 7;
     const hasard = (): number => ((graine = (graine * 1103515245 + 12345) % 2 ** 31) / 2 ** 31) * 40 - 5;
     const lignes: [string, number, number][] = [];

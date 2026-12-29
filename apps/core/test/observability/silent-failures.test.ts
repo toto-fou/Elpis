@@ -4,13 +4,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { brancherJournal } from "@elpis/common";
+import { brancherJournal, isAbsent } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { uidPourNomMetrique, viderCacheNomsMetriques } from "../../src/observability/metriques-evenements";
 import { textePrometheus } from "../../src/observability/prometheus";
-import { isFsAbsent } from "../../src/observability/expected-errors";
 import { dbSizeBytes } from "../../src/observability/providers/base";
 import { fmtTokens } from "../../src/observability/providers/usage";
 
@@ -98,10 +97,10 @@ describe("observability tolerated failures", () => {
   it("a permission error is not an absence", () => {
     const err = (code: string): Error => Object.assign(new Error(code), { code });
     expect([
-      isFsAbsent(err("ENOENT")),
-      isFsAbsent(err("ENOTDIR")),
-      isFsAbsent(err("EACCES")),
-      isFsAbsent(err("EPERM")),
+      isAbsent(err("ENOENT")),
+      isAbsent(err("ENOTDIR")),
+      isAbsent(err("EACCES")),
+      isAbsent(err("EPERM")),
     ]).toEqual([true, true, false, false]);
   });
 });

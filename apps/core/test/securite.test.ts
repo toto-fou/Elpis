@@ -6,8 +6,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { overrideConfig } from "@elpis/config";
-import { brancherJournal as brancherJournalMcp } from "@elpis/mcp";
-import { brancherJournal, cleFernetPresente, decryptStrict, deriveFernetKey, Fernet } from "@elpis/security";
+import { cleFernetPresente, decryptStrict, deriveFernetKey, Fernet } from "@elpis/security";
 
 import { configurerSecuriteDuCore } from "../src/securite";
 
@@ -43,11 +42,5 @@ describe("legacy encryption of the core", () => {
     } finally {
       restaurer();
     }
-  });
-});
-
-describe("journal des paquets", () => {
-  it("un seul branchement : celui de @elpis/security sert aussi @elpis/mcp", () => {
-    expect(brancherJournalMcp).toBe(brancherJournal);
   });
 });

@@ -11,11 +11,11 @@ import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
+import { resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { readAccountSettings } from "../../src/settings/document";
 import { invalidateCache } from "../../src/llm/acces-moteurs";
-import { profilReseauDesReglages } from "../../src/relay/identite";
 import { prepareTurn } from "../../src/turn/preparation";
 import type { DependancesTour } from "../../src/turn/preparation";
 import { journalMuet } from "../aides";
@@ -74,7 +74,7 @@ describe("a stored null on a protection key", () => {
   it("forced_network_profile_id: null and non-text values impose the isolated profile, a cleared imposition (absent key) imposes none", async () => {
     const profile = async (text: string): Promise<string> => {
       await store(text);
-      return profilReseauDesReglages(await readUserSettings(t.base, uid));
+      return resolveNetworkProfileIdFromSettings(await readUserSettings(t.base, uid));
     };
     expect(await profile('{"network_profile_id": "web"}')).toBe("web");
     expect(await profile('{"forced_network_profile_id": null, "network_profile_id": "web"}')).toBe(

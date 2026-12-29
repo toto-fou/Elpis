@@ -13,7 +13,8 @@ import {
   reloadConfig,
   UNREADABLE,
 } from "@elpis/config";
-import { brancherJournal, cleFernetPresente } from "@elpis/security";
+import { brancherJournal } from "@elpis/common";
+import { cleFernetPresente } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

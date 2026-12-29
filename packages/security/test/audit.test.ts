@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { brancherJournal } from "@elpis/common";
 import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -34,7 +35,6 @@ import {
   auditWriteState,
   forgetAuditConfiguration,
 } from "../src/audit";
-import { brancherJournal } from "../src/ports";
 import { capturerJournal } from "./aides";
 
 type Dict = Record<string, unknown>;

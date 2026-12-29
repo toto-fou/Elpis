@@ -28,8 +28,6 @@ import {
   verifyClaims,
 } from "../src/identite";
 import type { ChampsIdentite, Identity } from "../src/identite";
-import { brancherComptes } from "../src/ports";
-import type { ComptesEnBase } from "../src/ports";
 import { attendu, essai, vecteurs } from "./aides";
 
 const NOW = vecteurs.maintenant;
@@ -43,7 +41,6 @@ const charge = (e: string): string => Buffer.from(e.split(".")[0] ?? "", "base64
 
 afterEach(() => {
   forgetAll();
-  brancherComptes(null);
 });
 
 describe("recorded x-elpis-identity envelopes (read as they are, signed again with their type)", () => {
@@ -299,45 +296,29 @@ describe("contexte asynchrone (ContextVar → AsyncLocalStorage)", () => {
   });
 });
 
-describe("identité d'abord, base ensuite (port ComptesEnBase)", () => {
-  const base: ComptesEnBase = {
-    getUsernameById: async (id) => (id === 9 ? "en-base" : null),
-    getUserIdByUsername: async (nom) => (nom === "en-base" ? 9 : null),
-    getNetworkProfileId: async (id) => (id === 9 ? "bridge" : "isolated"),
-  };
-
-  it("usernameFor : identité, puis base, puis user_<id>", async () => {
+describe("account known by its identity only, without a database", () => {
+  it("usernameFor: identity, else user_<id>", async () => {
     expect(await usernameFor(9)).toBe("user_9");
-    brancherComptes(base);
-    expect(await usernameFor(9)).toBe("en-base");
-    expect(await usernameFor(4)).toBe("user_4");
     remember(creerIdentite({ user_id: 9, username: "distante" }));
     expect(await usernameFor(9)).toBe("distante");
-    brancherComptes({ ...base, getUsernameById: () => Promise.reject(new Error("base")) });
     expect(await usernameFor(4)).toBe("user_4");
   });
 
-  it("userIdFor : id non nul de l'identité, sinon base, sinon 0", async () => {
-    expect(await userIdFor("en-base")).toBe(0);
-    brancherComptes(base);
-    expect(await userIdFor("en-base")).toBe(9);
-    remember(creerIdentite({ user_id: 0, username: "en-base" }));
-    expect(await userIdFor("en-base")).toBe(9);
-    await avecIdentite(creerIdentite({ user_id: 77, username: "en-base" }), async () => {
-      expect(await userIdFor("en-base")).toBe(77);
+  it("userIdFor: non-zero id of the identity, else 0", async () => {
+    expect(await userIdFor("remote")).toBe(0);
+    remember(creerIdentite({ user_id: 0, username: "remote" }));
+    expect(await userIdFor("remote")).toBe(0);
+    await avecIdentite(creerIdentite({ user_id: 77, username: "remote" }), async () => {
+      expect(await userIdFor("remote")).toBe(77);
     });
-    brancherComptes({ ...base, getUserIdByUsername: () => Promise.reject(new Error("base")) });
-    expect(await userIdFor("x")).toBe(0);
   });
 
-  it("userNetworkProfileId : profil de l'identité, sinon base, « isolated » en cas d'échec", async () => {
+  it("userNetworkProfileId: profile of the identity, else isolated", async () => {
     expect(await userNetworkProfileId(9)).toBe("isolated");
-    brancherComptes(base);
-    expect(await userNetworkProfileId(9)).toBe("bridge");
+    remember(creerIdentite({ user_id: 9, username: "n" }));
+    expect(await userNetworkProfileId(9)).toBe("isolated");
     remember(creerIdentite({ user_id: 9, username: "n", network_profile_id: "host" }));
     expect(await userNetworkProfileId(9)).toBe("host");
-    brancherComptes({ ...base, getNetworkProfileId: () => Promise.reject(new Error("base")) });
-    expect(await userNetworkProfileId(3)).toBe("isolated");
   });
 });
 

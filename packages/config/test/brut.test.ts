@@ -6,9 +6,9 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFile
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { realpathLenient, UnresolvablePathError } from "@elpis/common";
+import { isDecodeError, realpathLenient, UnresolvablePathError, UTF8 } from "@elpis/common";
 
-import { isDecodeError, readJsonFile, resolveConfigJsonPath, STRICT_UTF8 } from "../src/raw";
+import { readJsonFile, resolveConfigJsonPath } from "../src/raw";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -157,10 +157,10 @@ describe("readJsonFile : un dossier illisible", () => {
 describe("strict UTF-8 of the config files", () => {
   it("a BOM and the line ends are kept; an invalid byte is refused as a decode error", () => {
     const text = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("a\r\nb\rc\n")]);
-    expect(STRICT_UTF8.decode(text)).toBe(`${String.fromCharCode(0xfeff)}a\r\nb\rc\n`);
+    expect(UTF8.strict.decode(text)).toBe(`${String.fromCharCode(0xfeff)}a\r\nb\rc\n`);
     let refusal: unknown = null;
     try {
-      STRICT_UTF8.decode(Buffer.from([0x61, 0xff]));
+      UTF8.strict.decode(Buffer.from([0x61, 0xff]));
     } catch (e) {
       refusal = e;
     }

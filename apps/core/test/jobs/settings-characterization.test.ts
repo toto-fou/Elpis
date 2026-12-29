@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/jobs/settings-characterization.test.ts — what the `executors.jobs` section of config.json gives for each form of a key and of the section. */
 import { configFileOf } from "@elpis/config";
+import type { ReglagesJobs } from "@elpis/contracts";
+import { DEFAUTS_REGLAGES_JOBS } from "@elpis/contracts";
 import { describe, expect, it } from "vitest";
 
-import { DEFAUTS_JOBS, reglagesJobsDepuis } from "../../src/jobs/reglages";
-import type { ReglagesJobs } from "../../src/jobs/reglages";
+import { reglagesJobsDepuis } from "../../src/jobs/reglages";
 
 /** The settings the section gives. */
 function read(section: unknown): ReglagesJobs {
@@ -37,7 +38,7 @@ describe("one key of the jobs section", () => {
 
   it("an absent key takes its default and the other keys are read on their own", () => {
     const r = read({ max_per_user: 9, wake_concurrency: "x" });
-    expect(r).toEqual({ ...DEFAUTS_JOBS, max_per_user: 9 });
+    expect(r).toEqual({ ...DEFAUTS_REGLAGES_JOBS, max_per_user: 9 });
   });
 });
 
@@ -51,6 +52,6 @@ describe("the jobs section itself", () => {
     ["an empty object", {}],
   ];
   it.each(SECTIONS)("%s gives the defaults", (_name, section) => {
-    expect(read(section)).toEqual(DEFAUTS_JOBS);
+    expect(read(section)).toEqual(DEFAUTS_REGLAGES_JOBS);
   });
 });

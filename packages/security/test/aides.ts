@@ -2,11 +2,10 @@
 /** packages/security/test/aides.ts — recorded vectors, class of the errors thrown and captured log. */
 import { readFileSync } from "node:fs";
 
+import { brancherJournal } from "@elpis/common";
+import type { Journal } from "@elpis/common";
 import { parseConfigFile } from "@elpis/config";
 import type { UNREADABLE } from "@elpis/config";
-
-import { brancherJournal } from "../src/ports";
-import type { Journal } from "../src/ports";
 
 export type Resultat<T = unknown> = { sortie?: T; erreur?: string };
 export type Cas<E, T = unknown> = { entree: E } & Resultat<T>;

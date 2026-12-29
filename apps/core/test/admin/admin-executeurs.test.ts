@@ -28,7 +28,7 @@ import {
 } from "@elpis/sandbox";
 import { adresseIpOuNul } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
-import { DEFAUTS_SEUILS_DISQUE } from "@elpis/contracts";
+import { DEFAUTS_REGLAGES_JOBS, DEFAUTS_SEUILS_DISQUE } from "@elpis/contracts";
 import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -47,7 +47,6 @@ import {
   profilsAssainis,
   vueExecuteurs,
 } from "../../src/admin/executeurs";
-import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
 import { remplacerBase } from "../../src/base";
 import { composeCore } from "../../src/composition";
 import { creerFamilleAdminExecuteurs } from "../../src/admin/routes-executeurs";
@@ -650,7 +649,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
 
   it("executors view: allow_sudo shown as the sandbox reads it (a boolean form as written, null and anything else refused)", () => {
     const vue = (executors: Dict): unknown =>
-      (vueExecuteurs(executorsSection(executors), DEFAUTS_JOBS)["config"] as Dict)["allow_sudo"];
+      (vueExecuteurs(executorsSection(executors), DEFAUTS_REGLAGES_JOBS)["config"] as Dict)["allow_sudo"];
     expect(
       [true, false, "true", 1, "oui", "non", null, "", " ", "abc", []].map((v) => vue({ allow_sudo: v })),
     ).toEqual([true, false, true, true, true, false, false, false, false, false, false]);

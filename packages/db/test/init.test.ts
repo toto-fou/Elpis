@@ -17,7 +17,7 @@ import {
   migrationRegistry,
 } from "../src/init";
 import { MIGRATIONS_TS } from "../src/migration";
-import { BASELINE_COVERS, MIGRATIONS_PYTHON, tableNames } from "../src/schema";
+import { MIGRATIONS_PYTHON, tableNames } from "../src/schema";
 import { ouvrirBaseDeTest, PG_DE_TEST, reglagesPgDeTest } from "../src/test";
 import type { BaseDeTest } from "../src/test";
 
@@ -39,7 +39,7 @@ describe.each(MOTEURS)("%s", (moteur) => {
     const r = await initDb(t.base);
     expect(r).toMatchObject({
       neuve: true,
-      tamponnees: BASELINE_COVERS.length + MIGRATIONS_TS.length,
+      tamponnees: MIGRATIONS_PYTHON.length + MIGRATIONS_TS.length,
       echec: null,
       fts: true,
     });

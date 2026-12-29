@@ -24,13 +24,13 @@ import { connect as connexionTls } from "node:tls";
 import { gzipSync } from "node:zlib";
 
 import { brancherJournal, isErrno, journalStderr } from "@elpis/common";
+import { secretForms } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { loadAuthority, LeafCertificates } from "../src/authority";
 import type { Authority } from "../src/authority";
 import {
   authChallenges,
-  valueForms,
   connectAddresses,
   openSocketToAll,
   Purger,
@@ -56,10 +56,10 @@ describe("formes, encodages, purge en flux, Digest", () => {
     );
     expect(valueForBody('a"b', "application/json")).toBe('a\\"b');
     expect(valueForBody(SECRET, "multipart/form-data; boundary=x")).toBe(SECRET);
-    const f = valueForms(SECRET);
+    const f = secretForms(SECRET);
     for (const x of [SECRET, encodeURIComponent(SECRET), Buffer.from(SECRET).toString("base64")])
       expect(f).toContain(x);
-    expect(valueForms("ab")).toEqual([]);
+    expect(secretForms("ab")).toEqual([]);
   });
 
   it("remplacement d'octets et purge à cheval sur deux morceaux", async () => {
@@ -612,16 +612,6 @@ describe("relais des secrets (socket unix réel)", () => {
     } finally {
       ws.close();
     }
-  });
-
-  it("formes du relais et du service identiques", async () => {
-    const service = (await import(
-      new URL("../../../services/browser/src/secret_util.ts", import.meta.url).href
-    )) as {
-      secretForms: (v: string) => string[];
-    };
-    for (const v of [SECRET, "Pa/ss&<é>\u{1F600}x", "x'y\"z\u00a0q"])
-      expect(valueForms(v)).toEqual(service.secretForms(v));
   });
 
   it("corps bornés : trop gros vers une origine en fenêtre de connexion, 413 aussitôt (connu ou en morceaux) ; budget du relais dépassé, 503 ; ailleurs, relayé en flux", async () => {

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/test/outils.test.ts — strict UTF-8 decoding and the ASCII test. */
 import { describe, expect, it } from "vitest";
+import { isAscii } from "@elpis/common";
 
-import { decodeUtf8Strict, estAscii } from "../src/outils";
+import { decodeUtf8Strict } from "../src/outils";
 
 describe("strict UTF-8", () => {
   it("decodes strictly and keeps a leading byte-order mark in the text", () => {
@@ -15,8 +16,8 @@ describe("strict UTF-8", () => {
     expect(decodeUtf8Strict(Buffer.from("ff", "hex"))).toBeUndefined();
   });
 
-  it("estAscii s'arrête à U+007F", () => {
-    expect(estAscii("abc\x7f")).toBe(true);
-    expect(estAscii("\x80")).toBe(false);
+  it("isAscii s'arrête à U+007F", () => {
+    expect(isAscii("abc\x7f")).toBe(true);
+    expect(isAscii("\x80")).toBe(false);
   });
 });

@@ -32,13 +32,14 @@ import {
   wsUrl,
 } from "../../src/relay/chemins";
 import { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../../src/relay/hotes";
-import { identiteRelais, resolveNetworkProfileId } from "../../src/relay/identite";
+import { identiteRelais } from "../../src/relay/identite";
 import { SESSION_RECHECK_MS } from "../../src/relay/index";
 import { leastLoaded } from "../../src/relay/placement";
 import { decouperCible } from "@elpis/http";
 import { configBacDepuis, DOMAIN_RE, PROFILE_ID_RE, profilParId } from "@elpis/sandbox";
 import { executorsSection } from "@elpis/sandbox/test";
 import { forgetManifest, stripMcpPath } from "@elpis/mcp";
+import { resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
 
 type Paires = [string, string][];
 type Resultat<T> = { valeur: T } | { erreur: string };
@@ -272,7 +273,7 @@ describe("hôtes d'outils", () => {
       "profils",
       V.profils.map((p) => ({
         reglages: p.reglages,
-        profil: resolveNetworkProfileId(parseStoredSettings(p.reglages).settings),
+        profil: resolveNetworkProfileIdFromSettings(parseStoredSettings(p.reglages).settings),
       })),
       V.profils,
     );

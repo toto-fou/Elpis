@@ -3,7 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { originOf, secretForms, purgeText, requestBody, requestCarriesSecret } from "../src/secret_util.ts";
+import { secretForms } from "@elpis/security/secrets";
+
+import { originOf, purgeText, requestBody, requestCarriesSecret } from "../src/secret_util.ts";
 
 const SECRET = "Mdp tres&secret/42é";
 

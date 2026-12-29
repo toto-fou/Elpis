@@ -14,7 +14,7 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "../../src/legacy/python";
+} from "../../src/legacy";
 
 interface Cas {
   entree: unknown;

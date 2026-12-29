@@ -2,16 +2,11 @@
 /** packages/mcp/test/aides.ts — reading of the recorded vectors, replay of value/error, journal silencieux et coffre simulé des tests. */
 import { readFileSync } from "node:fs";
 
+import { brancherJournal } from "@elpis/common";
 import { overrideConfig } from "@elpis/config";
 import { expect } from "vitest";
 
-import {
-  brancherJournal,
-  setManifestEnvironment,
-  SecretMcpIndisponible,
-  secretsDeJson,
-  secretsEnJson,
-} from "../src";
+import { setManifestEnvironment, SecretMcpIndisponible, secretsDeJson, secretsEnJson } from "../src";
 import type { CoffreMcp, Journal, MotifSecretMcp, SecretsServeur } from "../src";
 
 export function lireVecteurs<T>(nom: string): T {

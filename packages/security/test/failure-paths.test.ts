@@ -5,6 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -15,8 +16,7 @@ import {
   forgetAuditConfiguration,
 } from "../src/audit";
 import { fsyncDirectory } from "../src/fsync-directory";
-import { userIdFor, usernameFor, userNetworkProfileId, verify } from "../src/identite";
-import { brancherComptes, brancherJournal } from "../src/ports";
+import { verify } from "../src/identite";
 import { blockRemoteUrlReason } from "../src/ssrf";
 import { traceFailure } from "../src/trace";
 import { capturerJournal } from "./aides";
@@ -29,7 +29,6 @@ beforeEach(() => {
 
 afterEach(() => {
   brancherJournal(null);
-  brancherComptes(null);
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -99,36 +98,6 @@ describe("identity envelope: refusals stay refusals", () => {
     expect(verify(header("not-json-payload"), key)).toBeNull();
     expect(text(lines)).toContain("signed payload is not JSON");
     expect(text(lines)).not.toContain("not-json-payload");
-  });
-});
-
-describe("account lookups fall back and warn", () => {
-  const failing = {
-    getUsernameById: () => Promise.reject(new Error("db down")),
-    getUserIdByUsername: () => Promise.reject(new Error("db down")),
-    getNetworkProfileId: () => Promise.reject(new Error("db down")),
-  };
-
-  it("username: placeholder name", async () => {
-    const lines = capturerJournal();
-    brancherComptes(failing);
-    expect(await usernameFor(7)).toBe("user_7");
-    expect(text(lines)).toContain("identity: username lookup");
-    expect(text(lines)).not.toContain("db down");
-  });
-
-  it("user id: 0", async () => {
-    const lines = capturerJournal();
-    brancherComptes(failing);
-    expect(await userIdFor("nobody")).toBe(0);
-    expect(text(lines)).toContain("identity: user id lookup");
-  });
-
-  it("network profile: the most restrictive one", async () => {
-    const lines = capturerJournal();
-    brancherComptes(failing);
-    expect(await userNetworkProfileId(7)).toBe("isolated");
-    expect(text(lines)).toContain("identity: network profile lookup");
   });
 });
 

@@ -4,13 +4,12 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { resetWarnThrottle } from "@elpis/common";
+import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 import { UNREADABLE } from "@elpis/config";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { cleFernetPresente, configurerChiffrement, Fernet } from "../src/chiffrement";
 import type { SourceCle } from "../src/chiffrement";
-import { brancherJournal } from "../src/ports";
 import { capturerJournal } from "./aides";
 
 const folder = mkdtempSync(join(tmpdir(), "elpis-legacy-key-refusals-"));

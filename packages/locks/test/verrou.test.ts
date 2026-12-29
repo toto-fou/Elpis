@@ -22,12 +22,11 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isErrno } from "@elpis/common";
+import { brancherJournal, isErrno } from "@elpis/common";
 
 import {
   avecVerrou,
   avecVerrouSync,
-  brancherJournal,
   cheminVerrou,
   definirProcessus,
   identiteMachine,

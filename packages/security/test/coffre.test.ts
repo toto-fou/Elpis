@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -31,7 +32,6 @@ import {
   validerCleCoffre,
 } from "../src/coffre";
 import type { ReglagesCoffre } from "../src/coffre";
-import { brancherJournal } from "../src/ports";
 import { capturerJournal } from "./aides";
 
 let dossier: string;

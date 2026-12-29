@@ -8,7 +8,6 @@ import {
   schemaReponseJobs,
   schemaReponseNouveauChat,
 } from "@elpis/contracts";
-import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -87,7 +86,6 @@ describe("contrats REST : tâches de fond (core réel)", () => {
   });
 
   it("console : section `jobs` servie avec ses défauts, enregistrée bornée, gardée quand le POST n'en porte pas", async () => {
-    expect(DEFAUTS_REGLAGES_JOBS).toEqual(DEFAUTS_JOBS);
     expect(await admin.appeler("GET", "/api/admin/executors", { cookie: cookieAdmin })).toMatchObject({
       config: { jobs: DEFAUTS_REGLAGES_JOBS },
     });

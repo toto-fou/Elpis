@@ -105,6 +105,7 @@ const SHARED_NAMES: Readonly<Record<string, readonly string[]>> = {
     "profileGitRule",
     "releveHote",
     "remettreBacMisDeCote",
+    "resolveNetworkProfileIdFromSettings",
     "resolveurValide",
     "resoudreIpv4",
     "sandboxUsageBytes",

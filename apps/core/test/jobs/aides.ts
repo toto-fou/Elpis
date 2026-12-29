@@ -10,12 +10,12 @@ import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { brancherGardeUrl } from "@elpis/mcp";
+import type { ReglagesJobs } from "@elpis/contracts";
+import { DEFAUTS_REGLAGES_JOBS } from "@elpis/contracts";
 
 import { upsertChat } from "../../src/chat/stockage";
 import { installerServiceJobs } from "../../src/jobs/branchements";
 import type { ParArret, PortHoteJobs } from "../../src/jobs/hote";
-import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
-import type { ReglagesJobs } from "../../src/jobs/reglages";
 import { ServiceJobs } from "../../src/jobs/service";
 import type { CorpsEnregistrement, Horloge } from "../../src/jobs/service";
 import { viderAdmissionPourTests } from "../../src/turn/admission";
@@ -111,7 +111,7 @@ export async function creerBanc(): Promise<Banc> {
     veilles: [] as Banc["veilles"],
     tours: [] as Dict[][],
     outilsTours: [] as Banc["outilsTours"],
-    reglages: { ...DEFAUTS_JOBS },
+    reglages: { ...DEFAUTS_REGLAGES_JOBS },
     hoteEnPanne: false,
     retenir: false,
     pendantTour: null,

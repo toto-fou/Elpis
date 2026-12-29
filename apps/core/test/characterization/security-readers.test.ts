@@ -6,9 +6,9 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { resetWarnThrottle } from "@elpis/common";
+import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 import { invalidateConfigCache, reloadConfig, overrideConfig } from "@elpis/config";
-import { brancherJournal, cleFernetPresente, decryptStrict, Fernet } from "@elpis/security";
+import { cleFernetPresente, decryptStrict, Fernet } from "@elpis/security";
 
 import { creerApp } from "../../src/app";
 import { configurerSecuriteDuCore } from "../../src/securite";

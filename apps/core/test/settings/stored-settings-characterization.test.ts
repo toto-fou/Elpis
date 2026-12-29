@@ -6,12 +6,12 @@ import { schemaCorpsReglages } from "@elpis/contracts";
 import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
+import { resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { writeAccountSettings, readAccountSettings } from "../../src/settings/document";
 import { compactionActive, resolveMaxRounds, resolveThreshold } from "../../src/context/porte-compaction";
 import { enabledIn, toolEnabledIn } from "../../src/images/acces";
-import { profilReseauDesReglages } from "../../src/relay/identite";
 import { journalMuet } from "../aides";
 import { creerBanc } from "../jobs/aides";
 import type { Banc } from "../jobs/aides";
@@ -196,10 +196,10 @@ describe("other keys read through public functions", () => {
     const forms = ['"x"', '" y "', '""', "null", "0", "1", "true", "[]", "{}", "1.5", "NaN"];
     const out: string[] = [];
     for (const f of forms) {
-      const own = profilReseauDesReglages(
+      const own = resolveNetworkProfileIdFromSettings(
         await readUserSettings(t.base, await row(`{"network_profile_id": ${f}}`)),
       );
-      const forced = profilReseauDesReglages(
+      const forced = resolveNetworkProfileIdFromSettings(
         await readUserSettings(
           t.base,
           await row(`{"forced_network_profile_id": ${f}, "network_profile_id": "own"}`),
@@ -207,9 +207,9 @@ describe("other keys read through public functions", () => {
       );
       out.push(`${f}: own=${JSON.stringify(own)} forced=${JSON.stringify(forced)}`);
     }
-    expect(profilReseauDesReglages({ network_profile_id: "", forced_network_profile_id: "" })).toBe(
-      "isolated",
-    );
+    expect(
+      resolveNetworkProfileIdFromSettings({ network_profile_id: "", forced_network_profile_id: "" }),
+    ).toBe("isolated");
     expect(out).toMatchInlineSnapshot(`
       [
         ""x": own="x" forced="x"",

@@ -11,8 +11,8 @@ import {
   reglagesEtatDomaines,
   vueExecuteurs,
 } from "../../src/admin/executeurs";
-import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
 import { executorsSection, profilReseauDepuis } from "@elpis/sandbox/test";
+import { DEFAUTS_REGLAGES_JOBS } from "@elpis/contracts";
 
 type Dict = Record<string, unknown>;
 
@@ -30,7 +30,7 @@ afterEach(() => {
 describe("vue des profils : protections rendues booléennes", () => {
   const vue = (profils: unknown[]): Dict[] =>
     (
-      vueExecuteurs(executorsSection({ network_profiles: profils }), DEFAUTS_JOBS)["config"] as {
+      vueExecuteurs(executorsSection({ network_profiles: profils }), DEFAUTS_REGLAGES_JOBS)["config"] as {
         network_profiles: Dict[];
       }
     ).network_profiles;
@@ -207,7 +207,7 @@ describe("règle Git d'un profil : vue et enregistrement de la console", () => {
   const regle = (p: Dict): unknown => [p["git_access"], p["git_servers"]];
   const vue = (profils: unknown[]): Dict[] =>
     (
-      vueExecuteurs(executorsSection({ network_profiles: profils }), DEFAUTS_JOBS)["config"] as {
+      vueExecuteurs(executorsSection({ network_profiles: profils }), DEFAUTS_REGLAGES_JOBS)["config"] as {
         network_profiles: Dict[];
       }
     ).network_profiles;

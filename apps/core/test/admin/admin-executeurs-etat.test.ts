@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/admin/admin-executeurs-etat.test.ts — état réseau des sandboxes pour la console : comptes et profil de leur sandbox, résolu comme pour les conteneurs, avec son origine (imposé, choisi, repli sur le profil isolé). */
 import { parseStoredSettings } from "@elpis/auth";
+import { resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
 import { describe, expect, it } from "vitest";
 
 import { comptesDesProfils } from "../../src/admin/executeurs";
-import { resolveNetworkProfileId } from "../../src/relay/identite";
 
 const PROFILS = [{ id: "isolated" }, { id: "web" }, { id: "lan" }];
 
@@ -27,7 +27,7 @@ describe("état réseau des sandboxes : comptes par profil", () => {
       comptesDesProfils(
         comptes.map((c) => ({ ...c, reglages: parseStoredSettings(c.reglages).settings })),
         PROFILS,
-        resolveNetworkProfileId,
+        resolveNetworkProfileIdFromSettings,
       ),
     ).toEqual([
       { user_id: 1, username: "alice", profile_id: "web", origin: "chosen" },

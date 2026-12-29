@@ -2,7 +2,7 @@
 /** packages/common/test/legacy/barres.test.ts — `rstripPy(s, "/")` and `lstripPy(s, "/")`: same results as the regexes they replace, pathological input in linear time. */
 import { describe, expect, it } from "vitest";
 
-import { lstripPy, rstripPy, stripPy } from "../../src/legacy/python";
+import { lstripPy, rstripPy, stripPy } from "../../src/legacy";
 
 /** Tous les textes de 0 à `n` caractères sur `alphabet`. */
 function textes(alphabet: readonly string[], n: number): string[] {

@@ -441,19 +441,13 @@ function lireBrut(chemin: string): string | null {
   return bestEffort("[observability] read system file", () => lireTexte(chemin), isAbsent) ?? null;
 }
 
-export interface FrequenceCpu {
-  current: number;
-  min: number | null;
-  max: number | null;
-}
-
-/** Fréquences par UC : sysfs (`policyN` ou `cpuN/cpufreq`) si présent au démarrage, sinon les « cpu MHz » de cpuinfo. */
-export function frequencesParCpu(r: Racines = RACINES_SYSTEME): FrequenceCpu[] {
+/** Frequency of each CPU in MHz: sysfs (`policyN` or `cpuN/cpufreq`) when present, else the "cpu MHz" of cpuinfo. */
+function frequencesParCpu(r: Racines): number[] {
   const sysCpu = path.join(r.sys, "devices", "system", "cpu");
   const avecSysfs =
     existsSync(path.join(sysCpu, "cpufreq", "policy0")) || existsSync(path.join(sysCpu, "cpu0", "cpufreq"));
   const cpuinfo = frequencesCpuinfo(r);
-  if (!avecSysfs) return cpuinfo.map((x) => ({ current: x, min: 0.0, max: 0.0 }));
+  if (!avecSysfs) return cpuinfo;
   let chemins: string[] = [];
   try {
     chemins = readdirSync(path.join(sysCpu, "cpufreq"))
@@ -465,8 +459,7 @@ export function frequencesParCpu(r: Racines = RACINES_SYSTEME): FrequenceCpu[] {
   if (!chemins.length) chemins = dossiersCpu(r, ["cpufreq"]);
   const numero = (p: string): number => Number(/[0-9]+/u.exec(p.slice(sysCpu.length))?.[0] ?? 0);
   chemins.sort((a, b) => numero(a) - numero(b));
-  const sortie: FrequenceCpu[] = [];
-  chemins.forEach((p, i) => {
+  return chemins.map((p, i) => {
     let courant: string | number | null =
       chemins.length === cpuinfo.length
         ? (cpuinfo[i] ?? 0) * 1000
@@ -474,48 +467,18 @@ export function frequencesParCpu(r: Racines = RACINES_SYSTEME): FrequenceCpu[] {
     if (courant === null) {
       courant = lireBrut(path.join(p, "cpuinfo_cur_freq"));
       if (courant === null) {
-        if (lireBrut(path.join(sysCpu, `cpu${i}`, "online")) === "0\n") {
-          sortie.push({ current: 0.0, min: 0.0, max: 0.0 });
-          return;
-        }
+        if (lireBrut(path.join(sysCpu, `cpu${i}`, "online")) === "0\n") return 0;
         throw new Error("can't find current frequency file");
       }
     }
-    const lire = (f: string): number => {
-      const brut = lireBrut(path.join(p, f));
-      if (brut === null) throw new Error(`FileNotFoundError: ${path.join(p, f)}`);
-      return Math.trunc(Number(brut.trim()));
-    };
-    sortie.push({
-      current: Math.trunc(Number(courant)) / 1000,
-      min: lire("scaling_min_freq") / 1000,
-      max: lire("scaling_max_freq") / 1000,
-    });
+    return Math.trunc(Number(courant)) / 1000;
   });
-  return sortie;
 }
 
-/** `cpu_freq()` : la seule UC, ou la moyenne de toutes ; `null` sans mesure. */
-export function cpuFreq(r: Racines = RACINES_SYSTEME): FrequenceCpu | null {
+/** Mean frequency of the CPUs in MHz; `null` without a measure. */
+export function cpuFreq(r: Racines = RACINES_SYSTEME): number | null {
   const liste = frequencesParCpu(r);
-  if (liste.length === 0) return null;
-  if (liste.length === 1) return liste[0] ?? null;
-  let [cour, mins, maxs] = [0.0, 0.0, 0.0];
-  let aucun = false;
-  for (const f of liste) {
-    cour += f.current;
-    if (f.min === null || f.max === null) {
-      aucun = true;
-      continue;
-    }
-    mins += f.min;
-    maxs += f.max;
-  }
-  return {
-    current: cour / liste.length,
-    min: aucun ? null : mins / liste.length,
-    max: aucun ? null : maxs / liste.length,
-  };
+  return liste.length === 0 ? null : liste.reduce((somme, f) => somme + f, 0) / liste.length;
 }
 
 export interface UsageDisque {

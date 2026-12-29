@@ -15,7 +15,7 @@ import type { TextKey } from "@elpis/i18n";
 import { currentLanguage, decimals, t } from "../../language";
 import { storedCount } from "../figures-schema";
 import type { PointSysteme } from "../moniteur";
-import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../sondes";
+import type { MemoireVirtuelle, UsageDisque } from "../sondes";
 
 /** Mesures du système lues par les widgets « ressources » (sondes /proc par défaut, figées dans les tests). */
 export interface SystemeMetriques {
@@ -23,7 +23,7 @@ export interface SystemeMetriques {
   diskUsage(chemin: string): UsageDisque;
   cpuCountLogical(): number | null;
   cpuCountCores(): number | null;
-  cpuFreq(): FrequenceCpu | null;
+  cpuFreq(): number | null;
   /** Date de création du process (`Process.create_time()`). */
   createTime(): number;
   /** `_db_size_bytes` : base SQLite et ses fichiers -wal/-shm. */

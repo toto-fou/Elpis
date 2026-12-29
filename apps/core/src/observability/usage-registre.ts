@@ -1,40 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/usage-registre.ts — LLM usage registry, one row per turn: best-effort write, time-bounded aggregates, purge. */
 import { fixedText, safeSlice } from "@elpis/common";
-import { greatest } from "@elpis/db";
-import type { Dialecte, Executeur, Ligne, Valeur } from "@elpis/db";
+import type { Executeur, Ligne } from "@elpis/db";
 
 import { journal } from "../journal";
 import { storedCount, storedFigure } from "./figures-schema";
 
 const log = journal("usage");
-
-/** Dimensions de regroupement autorisées : aucun nom de colonne ne vient d'ailleurs. */
-const GROUP_COLUMNS: Readonly<Record<string, string>> = {
-  user_id: "user_id",
-  source: "source",
-  model: "model",
-  status: "status",
-  path: "path",
-  connector: "connector",
-};
-
-/** Métriques agrégeables et leur expression SQL (réflexion ⊆ sortie, cache ⊆ entrée). */
-function metricExpr(metrique: string, d: Dialecte): string | undefined {
-  const exprs: Readonly<Record<string, string>> = {
-    tokens: "COALESCE(SUM(input_tokens + output_tokens), 0)",
-    input: "COALESCE(SUM(input_tokens), 0)",
-    output: "COALESCE(SUM(output_tokens), 0)",
-    thinking: "COALESCE(SUM(thinking_tokens), 0)",
-    response: `COALESCE(SUM(${greatest(["output_tokens - thinking_tokens", "0"], d)}), 0)`,
-    cache: "COALESCE(SUM(cache_read_tokens), 0)",
-    input_new: `COALESCE(SUM(${greatest(["input_tokens - cache_read_tokens", "0"], d)}), 0)`,
-    turns: "COUNT(*)",
-    duration_ms: "COALESCE(SUM(duration_ms), 0)",
-    iterations: "COALESCE(SUM(iterations), 0)",
-  };
-  return Object.hasOwn(exprs, metrique) ? exprs[metrique] : undefined;
-}
 
 /** A count of tokens, turns or milliseconds: the stored or reported figure's integer part, 0 when it is absent, unreadable or negative. */
 export function entierPositif(v: unknown): number {
@@ -190,20 +162,17 @@ export async function usageCacheTotals(
   };
 }
 
-/** `usage_group` : top `limit` d'une dimension trié par `metric` décroissant, avec tours et tokens de chaque groupe (cache écrit sur demande). */
+/** The `limit` heaviest values of one column in tokens, with the turns and the tokens of each (cache written on request). */
 export async function usageGroup(
   x: Executeur,
-  dimension: string,
+  dimension: "source" | "model" | "user_id",
   since: number,
-  o: { metric?: string; limit?: number; cacheEcrit?: boolean } = {},
+  o: { limit: number; cacheEcrit?: boolean },
 ): Promise<Ligne[]> {
-  const col = Object.hasOwn(GROUP_COLUMNS, dimension) ? GROUP_COLUMNS[dimension] : undefined;
-  const expr = metricExpr(o.metric ?? "tokens", x.dialecte);
-  if (!col || !expr) return [];
   const ecrit = o.cacheEcrit ? "COALESCE(SUM(cache_creation_tokens), 0) AS cache_creation_tokens," : "";
   return x.all(
-    `SELECT ${col} AS "key",
-                   ${expr} AS value,
+    `SELECT ${dimension} AS "key",
+                   COALESCE(SUM(input_tokens + output_tokens), 0) AS value,
                    COUNT(*) AS turns,
                    COALESCE(SUM(input_tokens + output_tokens), 0) AS tokens,
                    COALESCE(SUM(input_tokens), 0) AS input_tokens,
@@ -213,36 +182,17 @@ export async function usageGroup(
                    COALESCE(SUM(duration_ms), 0) AS duration_ms,
                    COALESCE(SUM(CASE WHEN status != 'ok' THEN 1 ELSE 0 END), 0) AS failures
             FROM usage_events WHERE ts > ?
-            GROUP BY ${col} ORDER BY value DESC LIMIT ?`,
-    [since, Math.max(1, Math.trunc(o.limit ?? 10))],
+            GROUP BY ${dimension} ORDER BY value DESC LIMIT ?`,
+    [since, o.limit],
   );
-}
-
-/** `delete_usage_events` : supprime la fenêtre demandée, toute la table sans bornes ; rend le nombre de lignes. */
-export async function deleteUsageEvents(
-  x: Executeur,
-  fromTs: number | null = null,
-  toTs: number | null = null,
-): Promise<number> {
-  const sql = ["1=1"];
-  const params: Valeur[] = [];
-  if (fromTs !== null) {
-    sql.push("ts >= ?");
-    params.push(fromTs);
-  }
-  if (toTs !== null) {
-    sql.push("ts <= ?");
-    params.push(toTs);
-  }
-  const r = await x.run(`DELETE FROM usage_events WHERE ${sql.join(" AND ")}`, params);
-  return r.changes || 0;
 }
 
 /** `purge_usage_events` : rétention de la maintenance, `<= 0` désactive ; ne lève jamais. */
 export async function purgeUsageEvents(x: Executeur, retentionDays = 90): Promise<number> {
   if (retentionDays <= 0) return 0;
   try {
-    const n = await deleteUsageEvents(x, null, Date.now() / 1000 - retentionDays * 86400);
+    const limit = Date.now() / 1000 - retentionDays * 86400;
+    const n = (await x.run("DELETE FROM usage_events WHERE ts <= ?", [limit])).changes || 0;
     if (n) log.info(`[maintenance] ${n} usage_events purged (>${retentionDays}d).`);
     return n;
   } catch (e) {

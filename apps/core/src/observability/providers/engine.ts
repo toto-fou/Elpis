@@ -616,8 +616,8 @@ export function engineProviders(): Fournisseur[] {
           logical = c.systeme.cpuCountLogical() || 1;
           physical = c.systeme.cpuCountCores() || logical;
           ramGb = Number(fixedText(c.systeme.virtualMemory().total / GB, 1));
-          const f = c.systeme.cpuFreq();
-          ghz = f && f.current ? Number(fixedText(f.current / 1000, 2)) : null;
+          const mhz = c.systeme.cpuFreq();
+          ghz = mhz ? Number(fixedText(mhz / 1000, 2)) : null;
         } catch {
           logical = physical = 0;
           ramGb = 0;

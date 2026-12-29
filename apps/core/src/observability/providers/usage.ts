@@ -128,6 +128,17 @@ function serieUnique(a: Agregat): Map<unknown, number> {
   return a.get("") ?? new Map();
 }
 
+/** Timeline of a table over the period, one series per value of `groupCol`. */
+async function groupedTimeline(
+  x: Executeur,
+  hours: number,
+  source: { table: string; tsCol: string; valueExpr: string; groupCol: string },
+  chart: Parameters<typeof toChart>[2],
+): Promise<Dict> {
+  const plan = planBuckets(since(hours), null, granularityFor(hours));
+  return toChart(plan, await aggregateSeries(x, { ...source, plan }), chart);
+}
+
 /** Bars of `usage_events` over the period, one part on top of the other in the order given: `toChart` sorts its series by key. */
 async function partsTimeline(
   x: Executeur,
@@ -390,18 +401,18 @@ export function fournisseursUsage(): Fournisseur[] {
       width: "full",
       category: "volume",
       purgeSpec: PURGE_USAGE,
-      getData: async (c, s) => {
-        const h = scopeHours(s);
-        const plan = planBuckets(since(h), null, granularityFor(h));
-        const agg = await aggregateSeries(c.base, {
-          table: "usage_events",
-          tsCol: "ts",
-          valueExpr: "COALESCE(SUM(input_tokens + output_tokens),0)",
-          plan,
-          groupCol: "source",
-        });
-        return toChart(plan, agg, { kind: "bar", stacked: true, labelsMap: SOURCE_LABELS });
-      },
+      getData: (c, s) =>
+        groupedTimeline(
+          c.base,
+          scopeHours(s),
+          {
+            table: "usage_events",
+            tsCol: "ts",
+            valueExpr: "COALESCE(SUM(input_tokens + output_tokens),0)",
+            groupCol: "source",
+          },
+          { kind: "bar", stacked: true, labelsMap: SOURCE_LABELS },
+        ),
     }),
     fournisseur({
       id: "usage_turns_timeline",
@@ -410,18 +421,13 @@ export function fournisseursUsage(): Fournisseur[] {
       width: "1/2",
       category: "volume",
       purgeSpec: PURGE_USAGE,
-      getData: async (c, s) => {
-        const h = scopeHours(s);
-        const plan = planBuckets(since(h), null, granularityFor(h));
-        const agg = await aggregateSeries(c.base, {
-          table: "usage_events",
-          tsCol: "ts",
-          valueExpr: "COUNT(*)",
-          plan,
-          groupCol: "status",
-        });
-        return toChart(plan, agg, { kind: "line", labelsMap: STATUS_LABELS });
-      },
+      getData: (c, s) =>
+        groupedTimeline(
+          c.base,
+          scopeHours(s),
+          { table: "usage_events", tsCol: "ts", valueExpr: "COUNT(*)", groupCol: "status" },
+          { kind: "line", labelsMap: STATUS_LABELS },
+        ),
     }),
     fournisseur({
       id: "usage_thinking_timeline",
@@ -581,18 +587,13 @@ export function fournisseursUsage(): Fournisseur[] {
       width: "1/2",
       category: "activity",
       purgeSpec: PURGE_RUNS,
-      getData: async (c, s) => {
-        const h = scopeHours(s);
-        const plan = planBuckets(since(h), null, granularityFor(h));
-        const agg = await aggregateSeries(c.base, {
-          table: "editor_routine_runs",
-          tsCol: "started_at",
-          valueExpr: "COUNT(*)",
-          plan,
-          groupCol: "status",
-        });
-        return toChart(plan, agg, { kind: "bar", stacked: true, labelsMap: STATUS_LABELS });
-      },
+      getData: (c, s) =>
+        groupedTimeline(
+          c.base,
+          scopeHours(s),
+          { table: "editor_routine_runs", tsCol: "started_at", valueExpr: "COUNT(*)", groupCol: "status" },
+          { kind: "bar", stacked: true, labelsMap: STATUS_LABELS },
+        ),
     }),
     fournisseur({
       id: "usage_user_peaks",

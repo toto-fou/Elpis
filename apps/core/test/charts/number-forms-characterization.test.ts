@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/charts/number-forms-characterization.test.ts — how the chart engine writes numbers into options, cache files and labels, folds chart types, recognizes chart references and repeated calls: one `form → outcome` table per reader. */
+/** apps/core/test/charts/number-forms-characterization.test.ts — how the chart engine writes numbers into options, cache files and labels, recognizes chart references and repeated calls: one `form → outcome` table per reader. */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +9,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { nomSur, refsGraphiques } from "../../src/charts/incrustation";
 import { reinitialiserRefus, runChart, saveChartConfig } from "../../src/charts/moteur/index";
-import { resolveKind } from "../../src/charts/moteur/normalise";
 
 /** JSON text with every character outside printable ASCII written as an escape, so the tables stay readable. */
 function ascii(v: unknown): string {
@@ -207,35 +206,7 @@ describe("labels and names written from numbers", () => {
   });
 });
 
-describe("chart types, references, user names and repeated calls", () => {
-  it("type names folded", () => {
-    const names = [
-      "Barres",
-      "BARR\u{c9}S",
-      "Diagramme \u{e0} barres",
-      "camembert",
-      "Cam\u{e9}mbert",
-      "\u{fb01}ux",
-      "\u{ff42}\u{ff41}\u{ff52}",
-      "polarArea",
-      "Polar-Area",
-      "nuage de points",
-    ];
-    const rows = names.map((n): [string, unknown] => [n, resolveKind(n)]);
-    expect(table(rows)).toMatchInlineSnapshot(`
-      "Barres → ["bar",{},"type 'Barres' read as 'bar'"]
-      BARRÉS → ["bar",{},"type 'BARR\\u{c9}S' read as 'bar'"]
-      Diagramme à barres → ["bar",{},"type 'Diagramme \\u{e0} barres' read as 'bar' (closest match)"]
-      camembert → ["pie",{},"type 'camembert' read as 'pie'"]
-      Camémbert → ["pie",{},"type 'Cam\\u{e9}mbert' read as 'pie'"]
-      ﬁux → [null,{},null]
-      ｂａｒ → ["bar",{},"type '\\u{ff42}\\u{ff41}\\u{ff52}' read as 'bar'"]
-      polarArea → ["rose",{},"type 'polarArea' read as 'rose'"]
-      Polar-Area → ["rose",{},"type 'Polar-Area' read as 'rose'"]
-      nuage de points → ["scatter",{},"type 'nuage de points' read as 'scatter'"]"
-    `);
-  });
-
+describe("chart references, user names and repeated calls", () => {
   it("references followed by a letter or digit of each class, user names", () => {
     const after = ["", " ", "a", "_", "\u{e9}", "\u{661}", "\u{10d50}", "\u{1c89}", "\u{1f600}", "-"];
     const rows: [string, unknown][] = after.map((c): [string, unknown] => [

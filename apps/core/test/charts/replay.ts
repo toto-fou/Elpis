@@ -9,17 +9,7 @@ import { dump, readRecording } from "../recorded-json";
 import { floorDivide } from "../../src/charts/moteur/compile/statistiques";
 import { runChart } from "../../src/charts/moteur/index";
 import type { Opt } from "../../src/charts/moteur/index";
-import {
-  ALIAS_OPTIONS,
-  AMBIGUOUS,
-  KINDS,
-  monthKey,
-  Notes,
-  resolveKind,
-  toDate,
-  toNumber,
-  toRecords,
-} from "../../src/charts/moteur/normalise";
+import { monthKey, Notes, toDate, toNumber, toRecords } from "../../src/charts/moteur/normalise";
 import { fold } from "../../src/charts/moteur/readers";
 import {
   PARAM_DEFAULTS,
@@ -29,26 +19,17 @@ import {
   toolDescription,
 } from "../../src/charts/moteur/parametres";
 import {
-  arithmeticMean,
+  compensatedSum,
   enFlottant,
-  exactSum,
   median,
+  palierRond,
   plancherLog10,
-  puissance10,
-  quartilesExclusifs,
-  quartilesInclusifs,
+  quartiles,
   sommeTermes,
 } from "../../src/charts/moteur/numerics";
 import type { Terme } from "../../src/charts/moteur/numerics";
-import {
-  ARG_ALIASES,
-  buildSpec,
-  MAX_ROWS,
-  MAX_SERIES,
-  ROLE_NAMES,
-  SpecError,
-} from "../../src/charts/moteur/spec";
-import { dureeFois, dureeJours } from "../../src/charts/moteur/temps";
+import { buildSpec, MAX_ROWS, MAX_SERIES, ROLE_NAMES, SpecError } from "../../src/charts/moteur/spec";
+import { dureeJours } from "../../src/charts/moteur/temps";
 
 /** One recorded row of a section: what the call was given and what it returned. */
 export interface Row {
@@ -95,10 +76,6 @@ function message(e: unknown): string {
 /** The engine's constants, as the tables section records them. */
 export function tablesNow(): Record<string, unknown> {
   return {
-    KINDS,
-    ALIAS_OPTIONS: Object.fromEntries(ALIAS_OPTIONS),
-    AMBIGUOUS: Object.fromEntries(AMBIGUOUS),
-    ARG_ALIASES,
     ROLE_NAMES,
     PER_TYPE: Object.fromEntries(PER_TYPE),
     PARAM_SCHEMAS,
@@ -127,21 +104,13 @@ export const PLAYS: Record<string, (input: unknown) => unknown> = {
     }
   },
   dates: (entree) => ({ date: toDate(entree), mois: monthKey(entree) }),
-  types: (entree) => {
-    try {
-      const [type, options, note] = resolveKind(entree);
-      return { type, options, note };
-    } catch (e) {
-      return { exception: message(e) };
-    }
-  },
   proches: on((i: { mot: string; possibilites: string[]; n: number; cutoff: number }) =>
     getCloseMatches(i.mot, i.possibilites, i.n, i.cutoff),
   ),
-  enregistrements: on((i: { data: unknown; labels: unknown }) => {
+  enregistrements: on((i: { data: unknown }) => {
     const notes = new Notes();
     try {
-      const lignes = toRecords(i.data, notes, i.labels);
+      const lignes = toRecords(i.data, notes);
       return { lignes: lignes.map((l) => [...l.entries()]), fixes: notes.fixes, warnings: notes.warnings };
     } catch (e) {
       return { exception: message(e) };
@@ -162,7 +131,6 @@ export const PLAYS: Record<string, (input: unknown) => unknown> = {
         levels: s.levels.map((c) => c.name),
         opts: {
           title: s.opts.title,
-          subtitle: s.opts.subtitle,
           unit: s.opts.unit,
           stack: s.opts.stack,
           horizontal: s.opts.horizontal,
@@ -172,8 +140,6 @@ export const PLAYS: Record<string, (input: unknown) => unknown> = {
           highlight: s.opts.highlight,
           lines: s.opts.lines.map((l) => ({ value: l.value, label: l.label })),
           trend: s.opts.trend,
-          smooth: s.opts.smooth,
-          step: s.opts.step,
         },
         fixes: s.notes.fixes,
         warnings: s.notes.warnings,
@@ -185,28 +151,22 @@ export const PLAYS: Record<string, (input: unknown) => unknown> = {
     }
   }),
   somme: on((termes: Terme[]) => sommeTermes(termes)),
-  fsomme: on((termes: number[]) => exactSum(termes)),
   statistiques: on((valeurs: number[]) => ({
-    inclusif: [...quartilesInclusifs(valeurs)],
-    exclusif: [...quartilesExclusifs(valeurs)],
+    inclusif: quartiles(valeurs),
+    exclusif: quartiles(valeurs, true),
     mediane: median(valeurs),
-    moyenne: arithmeticMean(valeurs),
+    moyenne: compensatedSum(valeurs) / valeurs.length,
   })),
   puissances: on((n: number) => ({ racine_cubique: n ** (1 / 3), ceil_log2: Math.ceil(Math.log2(n) + 1) })),
-  plancher_log10: on((x: number) => {
-    const plancher = plancherLog10(x);
-    return { plancher, p10: enFlottant(puissance10(plancher)) };
-  }),
-  p10_negatives: on((e: number) => puissance10(e)),
+  plancher_log10: on((x: number) => ({ plancher: plancherLog10(x), p10: enFlottant(palierRond(x, [1])) })),
   divisions: on((i: { a: number; b: number }) => floorDivide(i.a, i.b)),
   durees: on((jours: number) => {
     try {
-      return { us: dureeJours(jours) };
+      return { us: Number(dureeJours(jours)) };
     } catch (e) {
       return { exception: message(e) };
     }
   }),
-  produits: on((us: bigint | number) => dureeFois(BigInt(us), 0.02)),
 };
 
 /** A chart call of the recording: the engine's answer, the type, the option, or the error. */

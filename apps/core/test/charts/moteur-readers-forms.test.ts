@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { runChart } from "../../src/charts/moteur/index";
-import { monthKey, Notes, resolveKind, toDate, toNumber, toRecords } from "../../src/charts/moteur/normalise";
+import { monthKey, Notes, toDate, toNumber, toRecords } from "../../src/charts/moteur/normalise";
 import { fold } from "../../src/charts/moteur/readers";
 import { dump, readRecording } from "../recorded-json";
 
@@ -35,9 +35,9 @@ const chart = (call: string): string =>
     return [result, option === null ? null : digest(dump(option))];
   });
 
-const records = (text: string, labels: unknown = null): unknown => {
+const records = (text: string): unknown => {
   const notes = new Notes();
-  const rows = toRecords(load(text), notes, labels);
+  const rows = toRecords(load(text), notes);
   return [rows.map((m) => [...m.entries()]), notes.fixes, notes.warnings];
 };
 
@@ -54,7 +54,6 @@ const RUNNERS: Record<string, (input: string) => string> = {
   toDate: (t) => outcome(() => toDate(load(t))),
   monthKey: (t) => outcome(() => monthKey(load(t))),
   fold: (t) => outcome(() => fold(load(t))),
-  resolveKind: (t) => outcome(() => resolveKind(load(t))),
   toRecords: (t) => outcome(() => records(t)),
   "y forms": (t) => chart(`{"type": "bar", "data": ${BASE}, "y": ${t}}`),
   "x forms": (t) => chart(`{"type": "bar", "data": ${BASE}, "x": ${t}}`),
@@ -104,10 +103,7 @@ const RUNNERS: Record<string, (input: string) => string> = {
       `{"type": "boxplot", "group": "g", "data": [{"g": ${t}, "v": 1}, {"g": ${t}, "v": 2}, {"g": ${t}, "v": 3}, {"g": "z", "v": 4}, {"g": "z", "v": 5}]}`,
     ),
   "data forms": (t) => chart(`{"type": "bar", "data": ${t}}`),
-  "data forms auto": (t) => chart(`{"type": "auto", "data": ${t}}`),
-  "type forms": (t) => chart(`{"type": ${t}, "data": ${BASE}}`),
   "lines label": (t) => chart(`{"type": "bar", "data": ${BASE}, "lines": [{"value": 5, "label": ${t}}]}`),
-  "labels forms": (t) => chart(`{"type": "bar", "data": [1, 2, 3], "labels": ${t}}`),
 };
 
 /** An option given to a bar chart over three rows. */

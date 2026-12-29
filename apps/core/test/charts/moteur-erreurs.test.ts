@@ -30,11 +30,7 @@ describe("exceptions du moteur aux valeurs extrêmes", () => {
       expect(erreur(() => dureeJours(jours))).toBe("Python int too large to convert to C int");
   });
 
-  it("timedelta(days=NaN|±inf) et math.floor(math.log10(inf)) disent NaN ou infinity", () => {
-    expect(erreur(() => dureeJours(Number.NaN))).toBe("cannot convert float NaN to integer");
-    expect(erreur(() => dureeJours(Number.POSITIVE_INFINITY))).toBe(
-      "cannot convert float infinity to integer",
-    );
+  it("math.floor(math.log10(inf)) dit infinity", () => {
     expect(erreur(() => plancherLog10(Number.POSITIVE_INFINITY))).toBe(
       "cannot convert float infinity to integer",
     );

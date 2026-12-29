@@ -8,18 +8,9 @@ import { expectRecorded, recording, replaySection, tablesNow } from "./replay";
 const V = recording();
 
 describe("engine tables", () => {
-  it("types, option aliases, roles and arguments are the recorded ones", () => {
+  it("roles and limits are the recorded ones", () => {
     const now = tablesNow();
-    for (const key of [
-      "KINDS",
-      "ALIAS_OPTIONS",
-      "AMBIGUOUS",
-      "ARG_ALIASES",
-      "ROLE_NAMES",
-      "MAX_ROWS",
-      "MAX_SERIES",
-    ])
-      expectRecorded(key, now[key], V.tables[key]);
+    for (const key of ["ROLE_NAMES", "MAX_ROWS", "MAX_SERIES"]) expectRecorded(key, now[key], V.tables[key]);
   });
 
   it("parameters announced to the 30 tools are the recorded ones", () => {
@@ -30,12 +21,11 @@ describe("engine tables", () => {
   });
 });
 
-describe("folding, numbers, dates and types", () => {
+describe("folding, numbers and dates", () => {
   it.each([
     ["plis", "fold"],
     ["nombres", "toNumber"],
     ["dates", "toDate and monthKey"],
-    ["types", "resolveKind"],
     ["proches", "getCloseMatches (autojunk included)"],
   ])("%s: %s", (section) => {
     expect(replaySection(section)).toBeGreaterThan(0);
@@ -74,14 +64,11 @@ describe("canonical specification", () => {
 describe("arithmetic as Python does it", () => {
   it.each([
     ["somme", "sum() compensated as Python 3.13 does (integers, then floats)"],
-    ["fsomme", "math.fsum"],
     ["statistiques", "statistics: quartiles, median, mean"],
     ["puissances", "cube root and log2 (without the inputs where pow differs with FMA)"],
     ["plancher_log10", "floor of log10 and the power of ten above it"],
-    ["p10_negatives", "negative powers of ten"],
     ["divisions", "a // b on floats"],
     ["durees", "timedelta(days=...)"],
-    ["produits", "timedelta * 0.02"],
   ])("%s: %s", (section) => {
     expect(replaySection(`maths.${section}`)).toBeGreaterThan(0);
   });

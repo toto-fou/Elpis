@@ -46,6 +46,23 @@ describe("the 30 chart types replayed from the recording", () => {
     expect(rows.length).toBeGreaterThan(20);
   });
 
+  it("Gantt far from 1970: exact to the microsecond, up to the last day of the calendar", () => {
+    interface Drawn {
+      xAxis: { min: number; max: number };
+      series: { data: { value: number }[] }[];
+    }
+    const draw = (row: Record<string, unknown>): Drawn =>
+      runChart({ type: "gantt", data: [{ t: "a", ...row }] })[1] as unknown as Drawn;
+    const length = (start: string, days: number) => draw({ start, days }).series[1]?.data[0]?.value;
+    expect(length("0211-09-26", 37.14503236114979)).toBe(3_209_330_797);
+    expect(length("7138-12-05", 15.12135362252593)).toBe(1_306_484_952);
+    // The margin of 2 % is rounded to the microsecond: here one less would lose a millisecond.
+    const { min, max } = draw({ start: "2026-01-01", days: 4_500_000_022_549 / 86_400_000_000 }).xAxis;
+    expect([Date.UTC(2026, 0, 1) - min, max - Date.UTC(2026, 0, 1)]).toEqual([90_000_001, 4_590_000_023]);
+    expect(draw({ start: "9999-12-01", end: "9999-12-29" }).xAxis.max).toBe(Date.UTC(9999, 11, 31));
+    expect(() => draw({ start: "9999-12-01", end: "9999-12-30" })).toThrow("date value out of range");
+  });
+
   it("a wide-format heatmap of more than 125,000 cells (no multiple arguments)", () => {
     const colonnes = Array.from({ length: 20 }, (_, j) => `c${j}`);
     const data = Array.from({ length: 10_000 }, (_, i) => ({

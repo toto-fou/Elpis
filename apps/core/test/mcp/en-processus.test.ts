@@ -24,7 +24,7 @@ import type { PontMcp } from "../../src/relay/routes";
 import { resolveMcpClient } from "../../src/tools/mcp/clients";
 import {
   creerServeurEnProcessus,
-  enregistrerFamilleEnProcessus,
+  enregistrerFamillesEnProcessus,
   oublierServeurEnProcessus,
   serviceEnProcessus,
 } from "../../src/tools/mcp/en-processus";
@@ -97,8 +97,10 @@ describe("familles du compte servies en processus", () => {
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
     forgetManifest();
     creerServeurEnProcessus({ limiteDebit: null, limiteConcurrence: null });
-    enregistrerFamilleEnProcessus("todo", [outil("todo_a", "todo"), outil("todo_b", "todo")]);
-    enregistrerFamilleEnProcessus("memory", [outil("souvenir", "memory")]);
+    enregistrerFamillesEnProcessus([
+      ["todo", [outil("todo_a", "todo"), outil("todo_b", "todo")]],
+      ["memory", [outil("souvenir", "memory")]],
+    ]);
     const oauth: DependancesOAuth = { base: t.base, config: () => configView() };
     pont = creerPontMcp({
       jetons: dependancesParDefaut(t.base),

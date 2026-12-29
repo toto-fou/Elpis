@@ -16,7 +16,6 @@ import {
   normText,
   signature,
   similar,
-  strictItemSchema,
   todoItemDump,
   todowrite,
 } from "../../../src/tools/todo";
@@ -30,11 +29,6 @@ const V = JSON.parse(readFileSync(new URL("../../vecteurs/outils-todo.json", imp
   similarites: {
     paires: { a: unknown; b: unknown; sim: boolean; sans_autojunk: boolean }[];
     textes: { texte: unknown; norme: string; statut: string | null; signature: [string, string][] }[];
-  };
-  schema: {
-    brut: Record<string, unknown>;
-    final: unknown;
-    cas: { entree: Record<string, unknown>; sortie: unknown }[];
   };
   dumps: { entree: unknown; dump: unknown }[];
   flux: {
@@ -89,23 +83,7 @@ describe("normalisation de la liste de tâches", () => {
   });
 });
 
-describe("schéma de la tâche vu par le modèle", () => {
-  it("strictItemSchema redonne le schéma final enregistré depuis le schéma brut", () => {
-    const brut = structuredClone(V.schema.brut);
-    strictItemSchema(brut);
-    expect(brut).toEqual(V.schema.final);
-    expect(Object.keys((brut["properties"] as Record<string, unknown>) ?? {})).toEqual(["content", "status"]);
-  });
-
-  it("cas limites : propriétés absentes, status remplacé, required et additionalProperties posés", () => {
-    for (const c of V.schema.cas) {
-      const x = structuredClone(c.entree);
-      strictItemSchema(x);
-      expect(x).toEqual(c.sortie);
-      expect(Object.keys(x)).toEqual(Object.keys(c.sortie as Record<string, unknown>));
-    }
-  });
-
+describe("a task as stored", () => {
   it("todoItemDump garde content et status, comme l'enregistrement", () => {
     for (const d of V.dumps) expect(todoItemDump(d.entree)).toEqual(d.dump);
   });

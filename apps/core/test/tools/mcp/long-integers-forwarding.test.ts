@@ -15,7 +15,7 @@ import { z } from "zod";
 import { McpInProcessClient, McpHttpClient } from "../../../src/tools/mcp/clients";
 import {
   creerServeurEnProcessus,
-  enregistrerFamilleEnProcessus,
+  enregistrerFamillesEnProcessus,
   oublierServeurEnProcessus,
 } from "../../../src/tools/mcp/en-processus";
 
@@ -58,7 +58,7 @@ beforeAll(async () => {
   http = new McpHttpClient(`http://127.0.0.1:${(target.address() as AddressInfo).port}/mcp`);
   await http.connecter(new AbortController().signal);
   creerServeurEnProcessus({ limiteDebit: null, limiteConcurrence: null });
-  enregistrerFamilleEnProcessus("todo", [tool]);
+  enregistrerFamillesEnProcessus([["todo", [tool]]]);
   inProcess = new McpInProcessClient({ name: "t", families: ["todo"] });
   await inProcess.connecter(new AbortController().signal);
 });

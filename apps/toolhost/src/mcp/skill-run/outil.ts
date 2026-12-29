@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/skill-run/outil.ts — `skill_run` family served by the host: a script bundled with a skill, run in the account's container through the shell's bridge with the output budget of `execute_shell`, definition frozen by the golden file. */
+/** apps/toolhost/src/mcp/skill-run/outil.ts — `skill_run` family served by the host: a script bundled with a skill, run in the account's container through the shell's bridge with the output budget of `execute_shell`. */
 import path from "node:path";
 
 import { racineTravail } from "@elpis/sandbox";
@@ -14,10 +14,10 @@ import {
 } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
-import { asList, asStr, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
-import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
-import { skillRunScriptArgumentsSchema } from "./skill-run-arguments-schema";
-import goldenSkillRun from "./skill-run.golden.json" with { type: "json" };
+import { asList, asStr, getUsername, readMetaField, servedTool } from "@elpis/mcp-tools";
+import type { ContexteAppel, ToolDefinition } from "@elpis/mcp-tools";
+import type { skillRunScriptArgumentsSchema } from "./skill-run-arguments-schema";
+import { skillRunScriptTool } from "./skill-run-tools";
 import { fichierSousSkill, resoudreSkill, suffixeDe } from "@elpis/skills";
 import type { SkillSpec } from "@elpis/skills";
 import { userIdFor } from "@elpis/security";
@@ -312,19 +312,17 @@ function appuisParDefaut(pont: PontExec): AppuisSkillRun {
 /** The `skill_run` tool on its supports; `args` and `env` are read in the form received (`1.0`, long integer). */
 function outilsSkillRun(a: AppuisSkillRun): ToolDefinition[] {
   return [
-    typedToolFromGolden(goldenSkillRun as Golden, "skill_run_script", {
-      arguments: skillRunScriptArgumentsSchema,
-      traiter: (args, ctx, raw) =>
-        skillRunScript(
-          {
-            ...args,
-            args: Array.isArray(raw["args"]) ? raw["args"] : args.args,
-            env: estDict(raw["env"]) ? raw["env"] : args.env,
-          },
-          ctx,
-          a,
-        ),
-    }),
+    servedTool(skillRunScriptTool, (args, ctx, raw) =>
+      skillRunScript(
+        {
+          ...args,
+          args: Array.isArray(raw["args"]) ? raw["args"] : args.args,
+          env: estDict(raw["env"]) ? raw["env"] : args.env,
+        },
+        ctx,
+        a,
+      ),
+    ),
   ];
 }
 

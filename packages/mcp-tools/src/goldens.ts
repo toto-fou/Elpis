@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/src/goldens.ts — `tools/list` goldens of the families: frozen published definitions and Python signatures. */
+/** packages/mcp-tools/src/goldens.ts — the `desktop` family read from its JSON: published definitions and Python signatures. */
 import type { Dict } from "@elpis/common";
 
-import type { output } from "zod";
-
-import type { ContexteAppel } from "./contexte";
-import type { DefinitionOutil, TypedToolDefinition } from "./serveur";
-import { checkArgumentNames } from "./tool-arguments-schema";
-import type { ToolArgumentsSchema } from "./tool-arguments-schema";
+import type { DefinitionOutil } from "./serveur";
 
 export interface ParametrePython {
   readonly nom: string;
@@ -68,23 +63,5 @@ export function outilDuGolden(
     signature: o.signature,
     ...(o.motsClesSeuls ? { motsClesSeuls: true } : {}),
     traiter: o.traiter,
-  };
-}
-
-/** A tool of a ported family read by its own argument schema: the definition the golden freezes, the schema (same argument names and required ones, or it throws), the handler of the parsed value. */
-export function typedToolFromGolden<S extends ToolArgumentsSchema>(
-  golden: Golden,
-  name: string,
-  o: { readonly arguments: S; traiter(args: output<S>, ctx: ContexteAppel, raw: Dict): unknown },
-): TypedToolDefinition<S> {
-  const definition = golden.outils.find((d) => d["name"] === name);
-  if (definition === undefined) throw new Error(`tool missing from the ${golden.famille} golden: ${name}`);
-  checkArgumentNames(name, definition["inputSchema"], o.arguments);
-  return {
-    nom: name,
-    famille: golden.famille,
-    definition,
-    arguments: o.arguments,
-    traiter: (args, ctx, raw) => o.traiter(args, ctx, raw),
   };
 }

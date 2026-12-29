@@ -7,7 +7,7 @@ import {
   getChatId,
   getUsername,
   ok,
-  typedToolFromGolden,
+  servedTool,
   safeUsername as safeUsernameToolkit,
   tokenIdentity,
 } from "@elpis/mcp-tools";
@@ -15,13 +15,12 @@ import type {
   ContexteAppel,
   DefinitionRessource,
   FamilleAEnregistrer,
-  Golden,
   ToolDefinition,
 } from "@elpis/mcp-tools";
 import { ChartDataError } from "../../charts/moteur/errors";
 import { forPerson } from "../../language";
-import { CHART_FLAGS, chartArgumentsSchema } from "./chart-arguments-schema";
-import golden from "./chart.golden.json" with { type: "json" };
+import { CHART_FLAGS } from "./chart-arguments-schema";
+import { chartTool } from "./chart-tools";
 
 import {
   chartResource,
@@ -30,6 +29,7 @@ import {
   runChart,
   safeUsername,
   saveChartConfig,
+  toolDescription,
 } from "../../charts/moteur/index";
 
 export const MAX_ROWS_DEFAUT = 10000;
@@ -117,14 +117,13 @@ function argumentsMoteur(noms: readonly string[], valeurs: Dict, brut: Dict): Di
   return args;
 }
 
-/** Les 30 outils `chart_<type>`, définitions figées par le golden. */
+/** The 30 `chart_<type>` tools. */
 export function outilsChart(): ToolDefinition[] {
   return [...PER_TYPE].map(([kind, [, , options]]) => {
     const noms = ["data", "title", ...options];
-    return typedToolFromGolden(golden as unknown as Golden, `chart_${kind}`, {
-      arguments: chartArgumentsSchema(options),
-      traiter: (valeurs, ctx, brut) => finish(kind, argumentsMoteur(noms, valeurs, brut), ctx),
-    });
+    return servedTool(chartTool(kind, toolDescription(kind), options), (valeurs, ctx, brut) =>
+      finish(kind, argumentsMoteur(noms, valeurs, brut), ctx),
+    );
   });
 }
 

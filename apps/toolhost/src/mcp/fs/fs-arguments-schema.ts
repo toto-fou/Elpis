@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/fs/fs-arguments-schema.ts — what each tool of the `fs` family accepts from the model, as `fs.golden.json` publishes it; the handlers receive the parsed values. */
+/** apps/toolhost/src/mcp/fs/fs-arguments-schema.ts — what each tool of the `fs` family accepts from the model, and publishes to it; the handlers receive the parsed values. */
 import { trimWhiteSpace } from "@elpis/common";
-import { boolean, choice, forwarded, integer, list, text } from "@elpis/mcp-tools";
+import { boolean, choice, forwarded, integer, list, published, text } from "@elpis/mcp-tools";
 import { z } from "zod";
 
 import { parseSince, SINCE_FORMS } from "./since";
@@ -56,13 +56,14 @@ const EDIT_ACTIONS = [
 /** One of `values` in any case, surrounding white space ignored: how `edit_file` reads `action` and `position`. */
 function foldedChoice<const V extends readonly string[]>(...values: V) {
   const expected = `one of ${values.map((v) => JSON.stringify(v)).join(", ")}`;
-  return forwarded().transform((v, ctx) => {
+  const schema = forwarded().transform((v, ctx) => {
     const folded = typeof v === "string" ? trimWhiteSpace(v).toLowerCase() : null;
     const found = values.find((c): c is V[number] => c === folded);
     if (found !== undefined) return found;
     ctx.addIssue({ code: "custom", message: expected, params: { received: v } });
     return z.NEVER;
   });
+  return published({ enum: values, type: "string" }, schema);
 }
 
 /** The fields of one edit, read the same way at the top level of `edit_file` and in each item of `edits`. */
@@ -104,7 +105,7 @@ export const editFileArgumentsSchema = z.strictObject({
   pattern: editFields.pattern.default(""),
   replacement: editFields.replacement.default(""),
   flags: editFields.flags.default(""),
-  edits: list(editSchema).default(() => []),
+  edits: list(published({ additionalProperties: true, type: "object" }, editSchema)).default(() => []),
   dry_run: boolean().default(false),
   expected_sha256: text().default(""),
   anchor_str: editFields.anchor_str.default(""),

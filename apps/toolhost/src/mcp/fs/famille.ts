@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/fs/famille.ts — `fs` family served by the host: read_file, write_file, edit_file, list_files, manage_files and code, definitions frozen by the golden file. */
+/** apps/toolhost/src/mcp/fs/famille.ts — `fs` family served by the host: read_file, write_file, edit_file, list_files, manage_files and code. */
 import type { PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import { typedToolFromGolden } from "@elpis/mcp-tools";
-import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
-import goldenFs from "./fs.golden.json" with { type: "json" };
+import { servedTool } from "@elpis/mcp-tools";
+import type { ContexteAppel, ToolDefinition } from "@elpis/mcp-tools";
 
 import { gardeDisque, politiqueFs, sousGardeDisque } from "../disque";
 import type { GardeDisque } from "../disque";
@@ -12,13 +11,13 @@ import { setProfileCallback } from "../space";
 import { enrichirErreur } from "./edition";
 import { editFile, writeFile } from "./ecriture";
 import {
-  codeArgumentsSchema,
-  editFileArgumentsSchema,
-  listFilesArgumentsSchema,
-  manageFilesArgumentsSchema,
-  readFileArgumentsSchema,
-  writeFileArgumentsSchema,
-} from "./fs-arguments-schema";
+  codeTool,
+  editFileTool,
+  listFilesTool,
+  manageFilesTool,
+  readFileTool,
+  writeFileTool,
+} from "./fs-tools";
 import { manageFiles } from "./gestion";
 import { readFile } from "./lecture";
 import { listFiles } from "./liste";
@@ -26,35 +25,21 @@ import { codeOutil } from "./navigation";
 
 /** Outils de la famille `fs`, dans l'ordre de `register` (fs_tools.py) ; `disque` : garde de remplissage des écritures (harnais N-08). */
 export function outilsFs(disque: GardeDisque | null = null): ToolDefinition[] {
-  const g = goldenFs as Golden;
   const garde = (outil: string, v: Dict, ctx: ContexteAppel, f: () => Promise<Dict>): Promise<Dict> =>
     sousGardeDisque(disque, ctx, politiqueFs(outil, v), f);
   return [
-    typedToolFromGolden(g, "read_file", {
-      arguments: readFileArgumentsSchema,
-      traiter: async (v, ctx) => enrichirErreur(await readFile(v, ctx)),
-    }),
-    typedToolFromGolden(g, "write_file", {
-      arguments: writeFileArgumentsSchema,
-      traiter: async (v, ctx) => enrichirErreur(await garde("write_file", v, ctx, () => writeFile(v, ctx))),
-    }),
-    typedToolFromGolden(g, "edit_file", {
-      arguments: editFileArgumentsSchema,
-      traiter: async (v, ctx) => enrichirErreur(await garde("edit_file", v, ctx, () => editFile(v, ctx))),
-    }),
-    typedToolFromGolden(g, "list_files", {
-      arguments: listFilesArgumentsSchema,
-      traiter: async (v, ctx) => enrichirErreur(await listFiles(v, ctx)),
-    }),
-    typedToolFromGolden(g, "manage_files", {
-      arguments: manageFilesArgumentsSchema,
-      traiter: async (v, ctx) =>
-        enrichirErreur(await garde("manage_files", v, ctx, () => manageFiles(v, ctx))),
-    }),
-    typedToolFromGolden(g, "code", {
-      arguments: codeArgumentsSchema,
-      traiter: async (v, ctx) => enrichirErreur(await codeOutil(v, ctx)),
-    }),
+    servedTool(readFileTool, async (v, ctx) => enrichirErreur(await readFile(v, ctx))),
+    servedTool(writeFileTool, async (v, ctx) =>
+      enrichirErreur(await garde("write_file", v, ctx, () => writeFile(v, ctx))),
+    ),
+    servedTool(editFileTool, async (v, ctx) =>
+      enrichirErreur(await garde("edit_file", v, ctx, () => editFile(v, ctx))),
+    ),
+    servedTool(listFilesTool, async (v, ctx) => enrichirErreur(await listFiles(v, ctx))),
+    servedTool(manageFilesTool, async (v, ctx) =>
+      enrichirErreur(await garde("manage_files", v, ctx, () => manageFiles(v, ctx))),
+    ),
+    servedTool(codeTool, async (v, ctx) => enrichirErreur(await codeOutil(v, ctx))),
   ];
 }
 

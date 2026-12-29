@@ -1,28 +1,27 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/browser/index.ts — `browser` family served by the host: 15 pw_* tools of @elpis/browser on the golden definitions, owner imposed, AX memory in the host's database, vault secrets through the core. */
+/** apps/toolhost/src/mcp/browser/index.ts — `browser` family served by the host: 15 pw_* tools of @elpis/browser, owner imposed, AX memory in the host's database, vault secrets through the core. */
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
-import type { ContexteAppel, Golden, ToolArgumentsSchema, ToolDefinition } from "@elpis/mcp-tools";
+import { getUsername, servedTool } from "@elpis/mcp-tools";
+import type { ContexteAppel, PublishedTool, ToolArgumentsSchema, ToolDefinition } from "@elpis/mcp-tools";
 import type { z } from "zod";
 import {
-  pwA11yArgumentsSchema,
-  pwActArgumentsSchema,
-  pwChainArgumentsSchema,
-  pwDialogArgumentsSchema,
-  pwExpectArgumentsSchema,
-  pwFindArgumentsSchema,
-  pwLoginArgumentsSchema,
-  pwMemoryArgumentsSchema,
-  pwMockArgumentsSchema,
-  pwObserveArgumentsSchema,
-  pwPageArgumentsSchema,
-  pwRecorderArgumentsSchema,
-  pwSessionArgumentsSchema,
-  pwVisualArgumentsSchema,
-  pwWaitArgumentsSchema,
-} from "./browser-arguments-schema";
-import goldenBrowser from "./browser.golden.json" with { type: "json" };
+  pwA11yTool,
+  pwActTool,
+  pwChainTool,
+  pwDialogTool,
+  pwExpectTool,
+  pwFindTool,
+  pwLoginTool,
+  pwMemoryTool,
+  pwMockTool,
+  pwObserveTool,
+  pwPageTool,
+  pwRecorderTool,
+  pwSessionTool,
+  pwVisualTool,
+  pwWaitTool,
+} from "./browser-tools";
 
 import { baseHote } from "../../base-hote";
 import type { Journal } from "../../journal";
@@ -39,8 +38,6 @@ import { pwDialog, pwExpect, pwPage, pwWait } from "./page";
 import { pwSession, SESSION_GONE } from "./session";
 
 export type { ServicesBrowser } from "./call";
-
-const GOLDEN = goldenBrowser as unknown as Golden;
 
 /** Result of a pw_* tool: binding forgotten for a gone session; session closed on a trigger: secret detached by the core, plain error. */
 async function afterTool(
@@ -66,32 +63,30 @@ async function afterTool(
 /** The 15 tools in registration order (`firefox_tools.register`, then `pw_login` after `pw_chain`); results reviewed by `afterTool`. */
 export function browserTools(s: ServicesBrowser): ToolDefinition[] {
   const tool = <S extends ToolArgumentsSchema>(
-    name: string,
-    schema: S,
+    published: PublishedTool<S>,
     run: (args: z.output<S>, ctx: ContexteAppel, raw: Dict) => Promise<unknown>,
     sessionOf: (args: z.output<S>) => string,
   ) =>
-    typedToolFromGolden(GOLDEN, name, {
-      arguments: schema,
-      traiter: async (args, ctx, raw) => afterTool(s, sessionOf(args), ctx, await run(args, ctx, raw)),
-    });
+    servedTool(published, async (args, ctx, raw) =>
+      afterTool(s, sessionOf(args), ctx, await run(args, ctx, raw)),
+    );
   const sessionId = (a: { readonly session_id: string }): string => a.session_id;
   return [
-    tool("pw_session", pwSessionArgumentsSchema, pwSession(s), sessionId),
-    tool("pw_find", pwFindArgumentsSchema, pwFind(s), sessionId),
-    tool("pw_act", pwActArgumentsSchema, pwAct(s), sessionId),
-    tool("pw_page", pwPageArgumentsSchema, pwPage(s), sessionId),
-    tool("pw_dialog", pwDialogArgumentsSchema, pwDialog(s), sessionId),
-    tool("pw_wait", pwWaitArgumentsSchema, pwWait(s), sessionId),
-    tool("pw_expect", pwExpectArgumentsSchema, pwExpect(s), sessionId),
-    tool("pw_chain", pwChainArgumentsSchema, pwChain(s), sessionId),
-    tool("pw_login", pwLoginArgumentsSchema, pwLogin(s), sessionId),
-    tool("pw_mock", pwMockArgumentsSchema, pwMock(s), sessionId),
-    tool("pw_recorder", pwRecorderArgumentsSchema, pwRecorder(s), sessionId),
-    tool("pw_observe", pwObserveArgumentsSchema, pwObserve(s), sessionId),
-    tool("pw_a11y", pwA11yArgumentsSchema, pwA11y(s), sessionId),
-    tool("pw_visual", pwVisualArgumentsSchema, pwVisual(s), sessionId),
-    tool("pw_memory", pwMemoryArgumentsSchema, pwMemory(s), () => ""),
+    tool(pwSessionTool, pwSession(s), sessionId),
+    tool(pwFindTool, pwFind(s), sessionId),
+    tool(pwActTool, pwAct(s), sessionId),
+    tool(pwPageTool, pwPage(s), sessionId),
+    tool(pwDialogTool, pwDialog(s), sessionId),
+    tool(pwWaitTool, pwWait(s), sessionId),
+    tool(pwExpectTool, pwExpect(s), sessionId),
+    tool(pwChainTool, pwChain(s), sessionId),
+    tool(pwLoginTool, pwLogin(s), sessionId),
+    tool(pwMockTool, pwMock(s), sessionId),
+    tool(pwRecorderTool, pwRecorder(s), sessionId),
+    tool(pwObserveTool, pwObserve(s), sessionId),
+    tool(pwA11yTool, pwA11y(s), sessionId),
+    tool(pwVisualTool, pwVisual(s), sessionId),
+    tool(pwMemoryTool, pwMemory(s), () => ""),
   ];
 }
 

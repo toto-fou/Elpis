@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/prompts.ts — console › Models & services › Prompts: system prompt files by category (grouped list, editor, assembled preview), taken into account without a restart. */
-import {
-  schemaReponseApercuPrompt,
-  schemaReponsePromptSysteme,
-  schemaReponsePromptsSysteme,
-} from "@elpis/contracts";
+/** apps/frontend/src/features/admin/prompts.ts — console › Models & services › Prompts: system prompt files by category (grouped list, editor), taken into account without a restart. */
+import { schemaReponsePromptSysteme, schemaReponsePromptsSysteme } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { reportReadFailure, send, whileBusy } from "./failure";
@@ -109,7 +105,6 @@ export function createPrompts(b: BaseAdmin) {
   const promptsList: Ref<SystemPrompt[]> = ref([]);
   const promptsEditorText = ref("");
   const promptsLoading = ref(false);
-  const promptsPreviewCats: Ref<string[]> = ref([]);
   const promptsCollapsed: Ref<Set<string>> = ref(new Set());
 
   const promptMeta = (cat: string): MetaPrompt => {
@@ -132,7 +127,7 @@ export function createPrompts(b: BaseAdmin) {
     promptsCollapsed.value = s;
   }
 
-  /** List of the prompts folder; primes the preview with all the categories the first time. */
+  /** List of the prompts folder; the first one opens when none is selected. */
   async function loadSystemPrompts(): Promise<void> {
     await whileBusy(promptsLoading, async () => {
       const r = await http.request("/api/admin/system-prompts", {}, { schema: schemaReponsePromptsSysteme });
@@ -141,11 +136,8 @@ export function createPrompts(b: BaseAdmin) {
         return;
       }
       promptsList.value = r.value.items;
-      if (promptsPreviewCats.value.length === 0)
-        promptsPreviewCats.value = promptsList.value.map((it) => it.category);
       const first = promptsList.value[0];
       if (!promptsSelected.value && first) await selectPrompt(first.category);
-      else await refreshPreview();
     });
   }
 
@@ -176,7 +168,7 @@ export function createPrompts(b: BaseAdmin) {
     });
   }
 
-  /** Saves the editor content then refreshes the list and the preview. */
+  /** Saves the editor content then refreshes the list. */
   async function savePrompt(): Promise<boolean | undefined> {
     const cat = promptsSelected.value;
     if (!cat || cat === "_TEMPLATE") return undefined;
@@ -192,7 +184,6 @@ export function createPrompts(b: BaseAdmin) {
       promptsEditorDirty.value = false;
       showToast(t("admin:prompts.saved", { cat }), "success");
       await loadSystemPrompts();
-      await refreshPreview();
       return true;
     });
   }
@@ -233,18 +224,6 @@ export function createPrompts(b: BaseAdmin) {
     await selectPrompt(promptsSelected.value);
   }
 
-  /** Assembled preview of the ticked categories; not critical, errors are swallowed. */
-  async function refreshPreview(): Promise<void> {
-    const cats = promptsPreviewCats.value || [];
-    const qs = cats.length ? `?categories=${encodeURIComponent(cats.join(","))}` : "";
-    const r = await http.request(
-      `/api/admin/system-prompts/_preview${qs}`,
-      {},
-      { schema: schemaReponseApercuPrompt },
-    );
-    if (r.type !== "ok") reportReadFailure(ctx, r, t("admin:prompts.preview_failed"));
-  }
-
   return {
     promptsSelected,
     promptsEditorText,
@@ -256,7 +235,6 @@ export function createPrompts(b: BaseAdmin) {
     reloadPrompt,
     restorePrompt,
     isPromptModified,
-    refreshPreview,
     promptsGrouped,
     isPromptGroupCollapsed,
     togglePromptGroup,

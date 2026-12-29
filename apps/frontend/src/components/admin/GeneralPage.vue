@@ -802,7 +802,7 @@ const skinColors = computed({
       >
         <ConsoleCardHead icon="ph-flask" :title="t('admin:general.beta.title')" />
         <div class="adm-rows">
-          <!-- A feature in beta adds its row here, written out like the Office preview row (static data-field="config:features.<id>", a BetaBadge after its label): the console search indexes static fields only. -->
+          <!-- A feature in beta adds its row here as a plain adm-row (label, BetaBadge after it, ConsoleSwitch with a static data-field="config:features.<id>"): the console search indexes static fields only. -->
         </div>
       </section>
     </div>

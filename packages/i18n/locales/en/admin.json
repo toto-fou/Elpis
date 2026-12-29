@@ -570,7 +570,6 @@
     "restore_failed": "Could not revert to the shipped text: ask your administrator.",
     "restore_unconfirmed": "Revert to the shipped text not confirmed: re-read the prompt or ask your administrator.",
     "restored": "{{cat}}.md: shipped text restored",
-    "preview_failed": "Preview unavailable: ask your administrator.",
     "size": {
       "bytes": "{{value}} B",
       "kilobytes": "{{value}} KB",

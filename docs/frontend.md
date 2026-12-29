@@ -21,8 +21,8 @@ routines…) and `src/entries/admin.ts` (console), preceded by
 | `src/platform/streams/ndjson.ts`                                                             | NDJSON reader of the chat stream                                                                                                                                                                                                                                                                                                         |
 | `src/platform/i18n.ts`                                                                       | Interface language: the one `t("namespace:key")`, catalogues of `packages/i18n/locales` loaded per language, switch without reload, `elpis_lang` cookie ([docs/i18n.md](i18n.md))                                                                                                                                                        |
 | `src/features/auth/`                                                                         | Session (state machine, generation, resource owners), sign-in, sign-out, public config, system SSE (`system-sse.ts`)                                                                                                                                                                                                                     |
-| `src/features/chat/`                                                                         | Chat core (`coeur/`: `setupChat`, stream view `vue-flux.ts`, send, resume, stop, reattachment to runs, parts linked by `liens.ts`), exhaustive reducer on `EvenementFlux`, composer (`composeur/`: "/" menu, templates, drop), history and search, virtual scrolling, sanitized Markdown/SVG rendering (`rendu/`), tool segments, models |
-| `src/components/chat/`                                                                       | Chat SFCs: column (`PageChat`), sidebar, message, windows (`modales/`)                                                                                                                                                                                                                                                                   |
+| `src/features/chat/`                                                                         | Chat core (`core/`: `setupChat`, stream view `stream-view.ts`, send, resume, stop, reattachment to runs, parts linked by `links.ts`), exhaustive reducer on `EvenementFlux`, composer (`composer/`: "/" menu, templates, drop), history and search, virtual scrolling, sanitized Markdown/SVG rendering (`render/`), tool segments, models |
+| `src/components/chat/`                                                                       | Chat SFCs: column (`ChatPage`), sidebar, message, windows (`modals/`)                                                                                                                                                                                                                                                                    |
 | `src/features/editor/`, `src/components/editor/`                                             | Editor: Monaco (ESM, workers), tree, tabs, split view, save (409/412/503), Git, terminal, previews, Office; `src/features/terminal/` (xterm, sessions)                                                                                                                                                                                   |
 | `src/features/web-preview/`, `webview.html`                                                  | Servers of the sandbox in the editor: the page of Elpis around the isolated frame (`wrapper.ts`, entry `webview.ts`), and the script the core writes at the start of each page of the server, in one file (the rest of the folder, entry `webview-page.ts`)                                                                              |
 | `src/features/admin/`, `src/components/admin/`                                               | Console: page registry (`registry.ts`), navigation, per-page saving, Ctrl+K palette (`virtual:admin-fields`, built from the pages), pages as SFCs (`*Page.vue`)                                                                                                                                                                          |
@@ -32,7 +32,7 @@ routines…) and `src/entries/admin.ts` (console), preceded by
 | `src/features/studio/`, `src/components/studio/`                                             | Studio: creation bar (images, videos), gallery of the account's images and videos, panel and versions, imports; `editor/`: local retouches on a canvas, AI edit by instruction or by zone                                                                                                                                                |
 | `src/features/desktop/`                                                                      | Desktop machines of the account and the active one (Settings › Tools)                                                                                                                                                                                                                                                                    |
 | `src/utils/`                                                                                 | Pure functions (JSON, ANSI, line diff, minimal edit, Office model)                                                                                                                                                                                                                                                                       |
-| `src/app/root/`, `src/components/root/`                                                      | Page root: `createRoot()` (shared state, session and HTTP, module mounting), common layer (toasts, confirmation windows, context menu), keyboard (focus trap, Esc cascade, shortcuts), outside click, thread scrolling, notifications, tab resume; `App.vue` (chat) and `AppConsole.vue` (console)                                       |
+| `src/app/root/`, `src/components/root/`                                                      | Roots of the two pages: `createRoot()` (chat: shared state, module mounting) and `createConsoleRoot()` (console) on a common base (session and HTTP, toasts, confirmation windows), keyboard of each page (focus trap, Esc cascade, shortcuts); of the chat page alone: context menu, outside click, thread scrolling, tab resume; `App.vue` (chat) and `AppConsole.vue` (console)|
 | `apps/frontend/test/`                                                                        | Vitest tests (`web` project, happy-dom), same layout                                                                                                                                                                                                                                                                                     |
 
 ### Architecture rules
@@ -44,7 +44,8 @@ routines…) and `src/entries/admin.ts` (console), preceded by
 - **Injected domains.** Each feature exposes a typed domain, provided
   through `provide` under a key (`features/chat/page/domains.ts`,
   `features/editor/domain.ts`, `features/admin/domain.ts`…) and read by its
-  components; a missing key is named at mount time. No `$root`, no global
+  components; a missing key is named at mount time, a member the page root
+  lacks fails the type check. No `$root`, no global
   store; local state for windows and controls.
 - **Third-party objects outside reactivity.** Monaco, xterm, editor models:
   `shallowRef`/`markRaw` and explicit notifications.
@@ -73,18 +74,21 @@ routines…) and `src/entries/admin.ts` (console), preceded by
   (`?v=`).
 - **SFC roots.** `src/entries/main.ts` and `admin.ts` mount
   `components/root/App.vue` (chat) and `AppConsole.vue` (console) with
-  `createApp(…).mount("#app")`. Both call `createRoot()`
-  (`src/app/root/root.ts`): shared state (`user`, `settings`,
-  `messages`…), session and HTTP client, module mounting (`setupChat`,
-  `setupEditor`, `setupAdmin`, `setupReglages`… ; the console ships neither
-  the editor nor the chat pages), context passed to the modules, lifecycle
-  (sign-in, purge on sign-out, tab resume). The returned object is
-  provided to the injected domains. Common parts: `chrome.ts` (toasts,
-  announcements, confirmation, input and choice windows, context menu),
-  `keyboard.ts` (Esc cascade, Tab trap of large windows,
-  Ctrl+Shift+O), `outside-click.ts`, `notifications.ts`,
-  `scroll.ts`, `tab-session.ts`. No global is published for other
-  scripts; only page flags (`window.__ADMIN_ONLY_MODE__`, addresses
+  `createApp(…).mount("#app")`. Each has its own root in `src/app/root/`.
+  `createRoot()` (`root.ts`, chat): shared state (`user`, `settings`,
+  `messages`…), module mounting (`setupChat`, `setupEditor`,
+  `setupSettings`…), context passed to the modules, lifecycle (sign-in,
+  purge on sign-out, tab resume). `createConsoleRoot()`
+  (`console-root.ts`): sign-in, appearance, language, help and the console
+  modules (`setupAdmin`…); it mounts neither the chat nor the editor. The
+  returned object is provided to the injected domains. Common to both:
+  `page-base.ts` (account, session, HTTP client, restart banner),
+  `chrome.ts` (toasts, announcements, confirmation, input and choice
+  windows), `page-keys.ts` (Tab trap of large windows),
+  `notifications.ts`. Chat only: `keyboard.ts` (Esc cascade,
+  Ctrl+Shift+O), `context-menu.ts`, `outside-click.ts`, `scroll.ts`,
+  `tab-session.ts`; console only: `console-keys.ts` (its Esc cascade). No
+  global is published for other scripts; only page flags (`window.__ADMIN_ONLY_MODE__`, addresses
   of the other process) are set before mounting (`src/app/page.ts`).
 - **Compiler-free Vue.** `vue` is resolved to `vue.runtime.esm-bundler.js`
   (`apps/frontend/vite.config.mts`): all templates are SFCs compiled at
@@ -150,8 +154,8 @@ inherits this policy: its inline scripts are blocked there. Two cases:
 - A focusable `sr-only` in a scrollable container creates a scroll trap:
   `overflow: clip` + input as `absolute`.
 - The global `Esc` listener is in **capture** mode: a component's `stopPropagation`
-  is not enough, you must insert into the cascade of
-  `src/app/root/keyboard.ts`.
+  is not enough, you must insert into the cascade of the page:
+  `src/app/root/keyboard.ts` (chat) or `console-keys.ts` (console).
 - A resource of a new type (font, worker, iframe from another origin,
   image or its `blob:`) must pass the CSP: report it (`ELPIS_CSP_JOURNAL`)
   before opening a directive in `POLITIQUE_CSP`.

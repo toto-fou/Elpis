@@ -38,10 +38,9 @@ do), `retryable`, plus structured context
 (`valid_choices`, `did_you_mean`…). The wording can be overridden cold via
 `context_config.json › errors.<code>`.
 
-**Output budgets** (env): `TOOL_TEXT_BUDGET` (6000 chars), `TOOL_LINES_BUDGET`
-(400 lines). Every truncation leaves a parsable
-marker saying what was omitted and how to get the rest — a tool result
-is **permanent** context for the rest of the run.
+**Output budget** (env): `TOOL_TEXT_BUDGET` (6000 chars). Every truncation
+leaves a parsable marker saying what was omitted and how to get the rest — a
+tool result is **permanent** context for the rest of the run.
 
 **Inert turn markers**: the text a tool returns to the model (`pw_*` page,
 file, command output, third-party MCP server, subagent report,
@@ -93,7 +92,7 @@ background subagent), `routine_save`
 only receive names. `skill_save` restores the `files` it writes itself: they are scripts run by
 `skill_run_script` or re-read by a tool (result neutralized at emission).
 **Restoration limit**: it removes every U+2060 that follows the start of a marker from
-the list, including a deliberate U+2060 (an `edit_file` `old_string` copied from a file that
+the list, including a deliberate U+2060 (an `edit_file` `old_str` copied from a file that
 really contains `<` U+2060 `|im_start|>` becomes `<|im_start|>` and does not match there);
 the mechanism cannot tell the two apart — that is the price of a stateless joiner.
 Results already recorded keep their text in the database; those of a chat predating
@@ -106,7 +105,7 @@ text; every render that re-injects such a store into a prompt therefore neutrali
 markers (same function, idempotent and deterministic: the prefix does not move):
 the AX memory learned from `pw_act`/`pw_chain` and from pages (`buildAxMemoryBlock`, suffix of
 the question), memory (`MarkdownMemoryProvider`), the skills index and bodies
-(`blocSkills`, also for children and routines), the `<todo_status>` reminder, the summary
+(`buildSkillsBlock`, also for children and routines), the `<todo_status>` reminder, the summary
 and compaction ledger (`formatSummaryAsSystemMessage`) and their input
 (`serializeForCompression`), a subagent's brief (`task`), a routine's prompt and context
 (including an upstream routine's output and the triggering event, delivered in a
@@ -118,7 +117,7 @@ element identifier) are never rendered as text in a prompt. Limit: call
 arguments that the model itself wrote and that come back in the history
 sent to the engine stay as it emitted them.
 **Catalog.** The `<family>-tools.ts` files next to each family's code (and the JSON file of `office` and
-`desktop`) are the single list of the ~55 tools. Not in that list,
+`desktop`) are the single list of the tools. Not in that list,
 because the core builds them **per turn**: `task` (subagents), `ask_user` (questionnaire above the
 input bar; refused to subagents), `routine_save` (routine created paused, `routine_tool_enabled`
 setting), `agent_save` (personal agent saved disabled). `todowrite` is
@@ -164,16 +163,17 @@ the container *is* the boundary (`docker exec -u 10001:10001`, network per profi
 only the necessary capabilities, memory/CPU/PID limits).
 All bash features are available.
 
-**Live terminal**: output is streamed as it arrives via `ctx.info`
-(`stdio` events). ⚠ The batcher must be closed (`batcher.close()`) **before**
-returning the tool result, otherwise the last chunks are lost.
+**Live terminal**: output is streamed as it arrives in notifications (`liveNotify`,
+`shell_output` events). ⚠ The stream must be closed (`FluxShell.fermer()`, awaited)
+**before** returning the tool result, otherwise the last chunks are lost.
 
 ## Git (`git`)
 
 Repositories in the user's sandbox. Tools grouped by intent rather than
-by command: querying (`git_query`, `git_inspect`), writing
-(`git_write`, `git_rf`), workflow (`git_start_work` → `git_commit` →
-`git_submit` / `git_abandon`), and `git_clone`. No git tool takes a credential: clone, push, pull
+by command: querying (`git_query`, `git_inspect`, `git_rf`), writing
+(`git_write` for files, `git_action` for branches, staging and remote sync),
+workflow (`git_start_work` → `git_commit` → `git_submit` / `git_abandon`), and
+`git_clone`. No git tool takes a credential: clone, push, pull
 and `git_submit` use the token of the account's Git account for the exact host, and when one is
 missing the error tells the model to ask the user to add it in Settings › Secrets › Git accounts.
 
@@ -284,8 +284,8 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   instruction, wired into the system head assembly
   (`apps/core/src/context/assemblage.ts`).
 
-**Behavior annotations.** Each tool chooses the kwargs set that
-describes what it does — the MCP hints (`readOnlyHint`, `destructiveHint`,
+**Behavior annotations.** Each tool declares the hints (`hints` in its
+definition) that describe what it does — the MCP hints (`readOnlyHint`, `destructiveHint`,
 `idempotentHint`, `openWorldHint`) land in the JSON schema and
 let clients skip a confirmation, warn about a destructive tool,
 or replay an idempotent failure:
@@ -298,14 +298,10 @@ or replay an idempotent failure:
 | destructive | Destructive (deletion, force-push) — the UI flags it |
 | open world | Touches an external network / service |
 
-The `_username` and `_chat_id` parameters are **injected automatically** by
-the backend for any tool whose prefix is recognized as local.
+The user and chat identity are not arguments: the core sends them in the `_meta`
+of each call to a local tool.
 
 **Description convention** (it is the only thing the model sees): line 1
 = one imperative sentence; then when to use it and when **not** to use it
 (vs. sibling tools); then a concrete example; then the parameters with
 their constraints and limits.
-
-> ⚠ **Python, FastMCP.** An annotated closure can raise a `NameError` at
-> registration with the real FastMCP (annotation resolution): check
-> with the real server before shipping.

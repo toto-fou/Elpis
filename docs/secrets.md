@@ -144,7 +144,7 @@ deleted only when acknowledged and unchanged since they were read, with `PRAGMA 
 neither in the file nor in its WAL; on PostgreSQL the table is rewritten with
 `VACUUM FULL ax_credentials`. No process runs a `VACUUM` of the whole database for this. A summary
 `vault.ax.imported` is written for each account. The console's AX pages (`/api/ax/sites`) show
-`has_credentials`, `cred_username`, `cred_origin`, `cred_use_count` and `cred_last_ok` from the
+`has_credentials`, `cred_username`, `cred_origin` and `cred_use_count` from the
 session account's own vault secrets.
 
 **MCP servers.** A personal MCP server (`users.settings_json › mcp_servers[]`) or a shared one
@@ -245,16 +245,17 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
   path is also compared without case unless both accounts are `generic`; the label is free text.
   The public view carries `to_verify` for an account whose token was imported from the sandbox
   file and not verified yet. A path is plain
-  segments (`[A-Za-z0-9._~-]`, no `.git`, eight at most; `cheminDepot`,
-  `apps/core/src/secrets/scope.ts`), stored in lower case, except for a `generic` account,
+  segments (`[A-Za-z0-9._~-]`, no `.git`, eight at most; `typedPath`,
+  `packages/common/src/repo-url.ts`), stored in lower case, except for a `generic` account,
   whose server may tell paths apart by case (`pathForType`).
-- **Resolution** (`compteDuDepot`): among the accounts of the exact host of the remote, the one
-  with the longest path that covers the repository path on a segment boundary, compared in the
-  case of each account's type; none covers it: no credential. The repository path is read the
-  way the Git relay reaches it (the URL path, trailing slashes and one `.git` removed, nothing
-  else: `repoPathOfUrl`). A path that is not plain segments (query, percent-encoding, `@`, empty
-  or dot segment, second `.git`) is only covered by a whole-host account, and by none as soon
-  as an account of that host is narrowed to a path.
+- **Resolution** (`resolveGitCredential`, `apps/core/src/git/connectors.ts`): among the accounts of
+  the exact host of the remote, the one with the longest path that covers the repository path on a
+  segment boundary, compared in the case of each account's type; none covers it: no credential. The
+  address is read by `readRepoUrl` (an SSH address as its web address): the URL path, trailing
+  slashes and one `.git` removed. An address with a query or a dot segment gets no credential. A
+  path that is not plain segments (percent-encoding, `@`, empty segment, second `.git`) is only
+  covered by a whole-host account, and by none as soon as an account of that host is narrowed to a
+  path.
 - The token lives in the [secrets vault](#secrets-vault): one `git` secret per connector, scope
   `{"host": "<host[:port]>"}` or `{"host": …, "path": "<path>"}`, named
   `git-<host>-<path>-<label>` (slug, suffixed when taken), linked by

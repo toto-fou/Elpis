@@ -13,7 +13,7 @@ export function processScheduler(): Scheduler | null {
   return current;
 }
 
-/** `run_scope("routine", …)` + `set_usage_context(source, user_id, origin_id)` of a routine run. */
+/** Run scope and usage context of a routine run. */
 export interface RoutineScope {
   /** `webhook` for a run fired by a webhook, `routine` otherwise (the "off hours" usage registry). */
   readonly source: "routine" | "webhook";

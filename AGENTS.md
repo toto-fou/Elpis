@@ -180,8 +180,8 @@ enforce it, with a suppression baseline that only shrinks.
   rule, its reason. No audit trail in the code (date of finding, batch
   identifier, story of the old behavior): history goes in the commit
   message.
-- `from __future__ import annotations`; logging via
-  `logging.getLogger("uvicorn.error")`, messages prefixed `[domain]`.
+- `from __future__ import annotations`; logging through the program's named
+  logger (`elpis.deploy`, `elpis.agent`, `elpis-tts`, `desktop-agent`).
 - Errors: the rules of "Error handling" above apply (never `except: pass`);
   never swallow `BaseException` or `asyncio.CancelledError`; a deliberate broad
   `except` carries `# noqa: BLE001` and a reason.
@@ -262,11 +262,12 @@ enforce it, with a suppression baseline that only shrinks.
   route = its schema in `packages/contracts`.
 - State: one domain per feature, passed by typed injection (`provide` /
   `inject` key, e.g. `features/chat/page/domains.ts`,
-  `features/editor/domain.ts`), missing keys named at mount; no `$root`,
+  `features/editor/domain.ts`), missing keys named at mount, a member the
+  root lacks refused by the type check; no `$root`,
   no global store. Monaco, xterm and third-party objects in `shallowRef`/`markRaw`.
 - Roots: `src/components/root/App.vue` (chat) and `AppConsole.vue`
-  (console), on `createRoot()` (`src/app/root/root.ts`); they
-  provide the injected domains. `index.html` and `admin.html` are just
+  (console), each on its own root (`src/app/root/root.ts`,
+  `console-root.ts`); they provide the injected domains. `index.html` and `admin.html` are just
   shells (`<div id="app">`): no template in the DOM, no classic
   script. The build embeds the Vue runtime without a template compiler
   (alias `vue.runtime.esm-bundler.js` in `vite.config.mts`) and the pages carry

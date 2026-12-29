@@ -17,11 +17,11 @@ CSRF, sessions and security headers: [Cross-cutting security](architecture.md#cr
 ## Errors
 
 - A body that cannot be read as JSON (invalid JSON, `NaN`, `Infinity`, not
-  UTF-8) answers `400` with `{"detail": "Corps JSON invalide."}`, on every
+  UTF-8) answers `400` with `{"detail": "Invalid JSON body."}`, on every
   route: no route reads it as an empty body any more.
 - A field of the wrong type or missing, or a body that is not an object,
   answers `422` with `{"detail": [{"type", "loc", "msg", "input"}]}`; the
-  message is in French, `loc` names the field, the value sent is never echoed
+  message is in English, `loc` names the field, the value sent is never echoed
   (`input` is `null`). Nothing is converted silently (`"oui"`, `1` for true,
   `" LAN "`).
 - Numbers in a path or query parameter are plain ASCII digits (`+5`, `5.0`,
@@ -125,11 +125,9 @@ and the Stop button come back. During replay, no toasts and no opening of the
 editor (the writes are already done). Fallback without a journal: polling
 (`followRun`), now visible (bubble + Stop).
 
-⚠ The old in-memory parking (`_bgStream`, `_saveBgPartial`) is gone: it
-lost events that arrived while the destination chat was loading,
-could write one chat's messages into another, and its partial save made the
-run's final persistence fail (optimistic conflict). A conflict caused by a
-mere rename is recovered (`_persist_turn`).
+A conflict caused by a mere rename is recovered: the turn is written again on
+the new baseline, with the new title (`persistTurn`,
+`apps/core/src/turn/persistance.ts`).
 
 ## Multiple inference servers
 
@@ -140,7 +138,7 @@ target the server of the **current target** (`currentEngine()`, derived from the
 turn's target), with its authentication header; outside a chat turn,
 the built-in one.
 A provider that is not llama.cpp receives none of these probes. Per-model
-caches are indexed by server (`EngineRef.cache_key`: key unchanged for the
+caches are indexed by server (`EngineRef.cacheKey`: key unchanged for the
 built-in one, `conn:<id>|<model>` otherwise). Elpis queues no engine call:
 llama.cpp, like vLLM and SGLang, manages its own concurrency; the router
 inventory of each llama.cpp server tells the chat when a model is being

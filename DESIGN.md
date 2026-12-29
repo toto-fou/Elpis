@@ -3,7 +3,7 @@
 Elpis's visual system: tokens, themes, typography, components and rules.
 The intentions (audience, tone, principles) are in [PRODUCT.md](PRODUCT.md); this
 document describes how the interface applies them, based on the code
-(`apps/frontend/css/style.css`, `apps/frontend/css/skins/`, `apps/frontend/src/features/settings/apparence.ts`).
+(`apps/frontend/css/style.css`, `apps/frontend/css/skins/`, `apps/frontend/src/features/settings/appearance.ts`).
 
 ## At a glance
 
@@ -48,11 +48,12 @@ grays on a light surface (≥ 4.5:1). On the dark rail, use
 
 ## Themes and dark mode
 
-Three classes on `<body>`, set by `apps/frontend/src/features/settings/habillage.ts`:
+Four classes on `<body>`, set by `apps/frontend/src/features/settings/skin.ts`:
 
 | Class | Role |
 |---|---|
 | `elpis-skin-<id>` | the chosen theme (`apps/frontend/css/skins/<id>/skin.css`, plus `editeur.css` for the editor) |
+| `elpis-palette-<id>` | the chosen palette of the theme |
 | `elpis-app-dark` | dark mode (a block of neutral tokens + the themes' dark variants) |
 | `elpis-dark-surface` | marker "the base surface is dark": dark mode **or** a dark-based theme (`darkBase`, e.g. Emerald); all the light-on-dark re-mappings depend on it |
 
@@ -66,8 +67,8 @@ questionnaire headings inherit the theme's font (Penguins keeps its own).
 Bundled themes: **Slate** (no theme class), **Olivia** (default: the shape of
 Elpis in slate blue and violet, with its own name, logo and animated mascot, an
 olive), **Elpis** (palettes **Gold** and **Clay**), **llama.cpp**, **Emerald** (dark base), **Penguins**,
-**Kiki**, **Veilleuse** (dark first: a plum night, an amber lamp under the prompt
-bar), **Terminal** (all monospace: ruled panels, selection in reverse video),
+**Kiki**, **Night light** (`veilleuse`; dark first: a plum night, an amber lamp
+under the prompt bar), **Terminal** (all monospace: ruled panels, selection in reverse video),
 **Alizé** (a single sheet on a sea-air background, bundled fonts).
 The setting is per user: `skin`, `skin_palette`, and the
 System / Light / Dark mode (`dark_mode`, `dark_mode_auto`), in Settings;
@@ -165,43 +166,30 @@ De facto scale, to follow so a new layer finds its place:
   `--courbe-entree` (menu entries, dialogs, toasts, the save bar),
   `--courbe-volet` (sliding panels).
 - Animate `opacity` and `transform`, never layout properties, with two
-  exceptions: the width of a sliding panel, and the maximum width of the blocks
-  that follow it; the height of a network profile card that unfolds in the
+  exceptions: the width of the console rail and of the composer column when a
+  panel moves it; the height of a network profile card that unfolds in the
   console (the rows of its grid, `.np-depli`) and of the activity dock above the
   composer (`elpis-dock` transition: fixed height, the chat follows), both cut
   under reduced motion.
 - Sliding panels (`.elpis-slide-panel`: chat sidebar, console rail, MCP,
-  Generation, editor) glide to their width (`--duree-longue` to open, `--duree`
-  to close), and the chat column and the composer follow frame by frame: a
-  width set at once reads as a jump. This is affordable because the thread is
-  virtualized (measured on a long thread, CPU slowed 4 times: one or two frames
-  over 25 ms per gesture, none over 50). The panel's content keeps its final
-  width, clipped by the panel, so it is not laid out again while the panel
-  moves; it enters with the named transition `volet` (opacity on the transition
-  root, `transform` on its children, from the left) and leaves the same way. The
-  console rail gets its width from a CSS transition; the chat sidebar takes its
-  width at once and glides by `translate`, the page with it (`slideRail`,
-  `features/common/glide.ts`); a panel that is itself the transition root is driven by
-  `features/common/slide-panel.ts`, which also hands the focus over. A panel wider
-  than 550 px glides proportionally longer, up to 1.5 times (the editor on a
-  wide screen: 390 ms to open, 300 ms to close): at equal duration it would move
-  three to four times faster than the others. `volet.ts` writes that duration
-  to `--volet-duree` on the panel, so its content's transition lasts as long.
-  The transition rules target the direct children it marks `.volet-contenu`,
-  never `> *`, and its two variables are not inherited further down: either
-  would restyle the whole content at each class of the transition (an editor
-  with a folder of 2,000 rows open took 3 × 170 ms to close).
-  A block whose maximum width changes with a panel (the thread column and the
-  composer when the editor opens) registers with `accompagnerVolets`: its
-  maximum width glides from its width before to the rule after, on the panel's
-  duration and curve, instead of changing at once and reversing the block's
-  direction for one frame; a rule in percent keeps following its container, so
-  another panel moving at the same time causes no jump at the end. The panel's
-  content is held at its final width by the transition classes
-  (`.elpis-slide-panel:is(.volet-enter-active, .volet-leave-active)`), and a
-  panel's exit ends with its width animation, not with its fade. The editor
-  closed from full screen retracts from the whole width, out of the flow
-  (`data-volet-couvrant`), above a chat already laid out at its final width.
+  Generation, editor) take `--duree-longue` to open and `--duree` to close. At a
+  gesture the page takes its final layout once; then the panel and the blocks it
+  moves aside glide to it by `translate`, on the compositor, at the same pace
+  (`features/common/glide.ts`). A block that a panel moves aside registers with
+  `followSlidePanels`; the composer column also glides its width. A panel that
+  leaves is held at its width, out of the flow (`data-slide-out`), above the
+  page already in place. The chat sidebar is uncovered by its edge, its content
+  still (`slideRail`). The console rail gets its width from a CSS transition;
+  its content keeps its final width and enters with the named transition `volet`
+  (opacity on the transition root, `transform` on its children, from the left),
+  and leaves the same way. A panel that is itself the transition root is driven
+  by `features/common/slide-panel.ts`, which also hands the focus over. A panel
+  wider than 550 px glides proportionally longer, up to 1.5 times (the editor on
+  a wide screen: 390 ms to open, 300 ms to close): at equal duration it would
+  move three to four times faster than the others. The transition rules target
+  the direct children marked `.volet-contenu`, never `> *`, and the variables
+  `--volet-duree` and `--slide-width` are not inherited further down: either
+  would restyle the whole content at each class of the transition.
 - Menus and small floating surfaces open and close through `<TransitionMenu>`
   (`popover` down from the anchor's top edge, `popover-up` up from its bottom
   edge, corner with `.menu-ancre-gauche` / `.menu-ancre-droite`): opacity, a
@@ -231,14 +219,14 @@ De facto scale, to follow so a new layer finds its place:
   workstation, `platform/motion.ts` inverts that media feature in every
   loaded sheet (skins included) and restores it otherwise, so a sheet needs
   nothing more than the two media blocks above. Code never reads the media
-  query itself: it calls `mouvementReduit()`. The code editor follows it too:
+  query itself: it calls `reducedMotion()`. The code editor follows it too:
   smooth scrolling, the animated caret and the sliding search panel are off
   when motion is reduced; it reads the choice from the settings it receives,
   when its options are applied (`features/editor/instances.ts`). Limits: a
   motion rule added with `insertRule`, or a `<style>` outside `<head>`, is not
   seen (none exists); a workstation change during a session reaches the code
   editor at its next preference change.
-- Drags (editor splitters): one position per frame (`parImage`); the layout
+- Drags (editor splitters): one position per frame (`perFrame`); the layout
   follows through size observers, and the shell only receives the final size.
 
 ## Iconography

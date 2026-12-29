@@ -29,7 +29,7 @@ to 1 for the model concerned, or change quantization.
 
 ### Per-process `/props` cache
 
-The `Props caches` log appears once per process (main, admin): normal,
+The `Props cached for <model>: …` log appears once per process (main, admin): normal,
 each process has its own cache.
 
 ### GLM template: upstream warning
@@ -52,11 +52,11 @@ generator**. Look for the real error in `runTurn`
 ### Tool-call markup in the bubble
 
 See [Prerequisites](configuration/prerequisites.md#prerequisites): missing `--jinja`. The backend cleans the markup
-at display time (`_strip_tool_call_markup`) — ⚠ the server consumes the **opening**
+at display time (`stripToolCallMarkup`) — ⚠ the server consumes the **opening**
 tags, the cleanup must account for that.
 
 ### Answer trapped in the thinking block
 
 Some models leave their conclusion in the thinking phase.
-`_thinking_reconcile` promotes it to the answer — unless `finish_reason == length`
+`reconcileThinkingContent` promotes it to the answer — unless `finish_reason == length`
 (promotion is then **inhibited**: the block is truncated, not finished).

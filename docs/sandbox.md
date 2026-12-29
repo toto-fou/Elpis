@@ -18,8 +18,9 @@ One persistent container per user (`elpis-sb-<name>`), volume
 ```
 
 "Permissive but compartmentalized" model: **inside** its container the user (and
-the model) has full powers (sudo NOPASSWD, apt/pip, toolchain); what
-protects the host and others stays in place.
+the model) has full powers (sudo NOPASSWD, apt/pip, toolchain), except in a
+hardened sandbox (`allow_sudo` off, or a profile that filters the network),
+where sudo is refused; what protects the host and others stays in place.
 
 ### Network profiles
 
@@ -34,9 +35,10 @@ Defined by the admin in `executors.network_profiles`:
 | `ports` | Allowed ports |
 | `dns` | Resolvers |
 
-- **Resolution**: **always** go through `resolve_network_profile_id()` —
-  the admin can **enforce** a profile (`forced_network_profile_id`), which takes
-  precedence over the user's choice. Fail-closed fallback: `isolated`.
+- **Resolution**: **always** go through `resolveNetworkProfileIdFromSettings`
+  (`packages/sandbox/src/profils.ts`) — the admin can **enforce** a profile
+  (`forced_network_profile_id`), which takes precedence over the user's
+  choice. Fail-closed fallback: `isolated`.
 - The `isolated` profile is re-anchored on `mode: none`.
 - `allowlist_ip` filtering is applied by iptables in the container's
   namespace.
@@ -61,4 +63,4 @@ terminal work with umask 0022 (files 0644, directories 0755). At
 startup, the container's root gives `/work` back to that UID with 0755; once
 per account (marker `.work-modes-v1` at `P`), it takes over the whole tree
 inherited from the old 0666 / 0777 widening (`chown -R`, `chmod -R go-w`,
-`UserSandbox._reconcile_work_modes`).
+`UserSandbox.reconcileWorkModes`).

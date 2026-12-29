@@ -454,7 +454,7 @@ Good to know:
 
 A long command (a test suite, a development server) can run as a background task in your sandbox, your isolated workspace. The assistant starts it, hands control back to you, and resumes when it ends.
 
-1. In the answer, the line "Launching the command" records it. The task's name opens its sign in the editor.
+1. In the answer, the line "Launching the command" records it. The task's name opens its log in the editor.
 2. Above the composer, on the left, a tab sums up the activity: "1 running". Click it.
 3. The activity list shows the agents and commands of the turn, and what still runs from an earlier turn: what is running first, then what has ended. The eye opens a task's log, **Stop** stops it, **Stop all** stops everything that runs.
 

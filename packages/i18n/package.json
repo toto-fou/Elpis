@@ -11,6 +11,6 @@
     "./languages.json": "./languages.json"
   },
   "dependencies": {
-    "i18next": "27.2.12"
+    "i18next": "27.2.17"
   }
 }

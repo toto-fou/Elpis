@@ -78,13 +78,13 @@ chunks (editor, language workers) imported only when the editor opens. License t
 | marked | 17.0.6 | MIT | entry chunk (`marked`) | https://github.com/markedjs/marked |
 | DOMPurify | 3.5.2 | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) | entry chunk (`dompurify`) | https://github.com/cure53/DOMPurify |
 | Zod (schemas of `@elpis/contracts`, network validation) | 4.6.7 | MIT | entry chunks (`zod`) | https://github.com/colinhacks/zod — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
-| i18next (interface languages, through `@elpis/i18n`) | 27.2.12 | MIT | entry chunks (`i18next`) | https://github.com/i18next/i18next — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
+| i18next (interface languages, through `@elpis/i18n`) | 27.2.17 | MIT | entry chunks (`i18next`) | https://github.com/i18next/i18next — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | i18next-vue | 5.4.0 | MIT | entry chunks (`i18next-vue`) | https://github.com/i18next/i18next-vue — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | highlight.js (browser build and `github-dark` theme) | 11.13.0 | BSD-3-Clause | `highlight.min.js`, `styles/github-dark.min.css` (`@highlightjs/cdn-assets`) | https://github.com/highlightjs/highlight.js |
 | Mermaid | 11.17.2 | MIT | `dist/mermaid.min.js` (`mermaid`) | https://github.com/mermaid-js/mermaid |
 | Apache ECharts (chat charts) | 6.1.0 | Apache-2.0 (NOTICE and embedded d3.js BSD-3-Clause parts in `THIRD_PARTY_LICENSES/echarts.txt`) | `dist/echarts.min.js`, `i18n/langFR.js` (`echarts`) | https://github.com/apache/echarts |
 | ZRender (bundled in `echarts.min.js`) | 6.1.0 | BSD-3-Clause | `dist/echarts.min.js` (`echarts`) | https://github.com/ecomfe/zrender |
-| Chart.js (admin dashboard) | 4.6.2 | MIT | `dist/chart.umd.js` (`chart.js`) | https://github.com/chartjs/Chart.js |
+| Chart.js (admin dashboard) | 4.6.4 | MIT | `dist/chart.umd.js` (`chart.js`) | https://github.com/chartjs/Chart.js |
 | xterm.js | 6.0.0 | MIT | `lib/xterm.js`, `css/xterm.css` (`@xterm/xterm`) | https://github.com/xtermjs/xterm.js |
 | xterm addon-fit | 0.11.0 | MIT | `lib/addon-fit.js` (`@xterm/addon-fit`) | https://github.com/xtermjs/xterm.js |
 | Monaco Editor (ESM build, its workers and CSS; loaded on demand when the editor opens) | 0.58.0 | MIT | `esm/vs/` (`monaco-editor`): chunks `monaco-*.js`, `editor.api-*.js`, `*.worker-*.js`, `editorWebWorkerMain-*.js`, `monaco-*.css`; its bundled DOMPurify copy is replaced at build time by the `dompurify` package above (own instance) | https://github.com/microsoft/monaco-editor |
@@ -189,9 +189,9 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | fastify | 5.12.10 | MIT |
 | fastify-plugin | 6.0.0 | MIT |
 | fastq | 1.20.3 | ISC |
-| find-my-way | 9.10.2 | MIT |
+| find-my-way | 9.11.0 | MIT |
 | http-errors | 2.0.1 | MIT |
-| i18next | 27.2.12 | MIT |
+| i18next | 27.2.17 | MIT |
 | inherits | 2.0.4 | ISC |
 | ipaddr.js | 2.5.0 | MIT |
 | jose | 6.3.1 | MIT |
@@ -306,7 +306,7 @@ the core bundle.
 | fastify-plugin | 6.0.0 | MIT |
 | fastq | 1.20.3 | ISC |
 | fflate | 0.8.4 | MIT |
-| find-my-way | 9.10.2 | MIT |
+| find-my-way | 9.11.0 | MIT |
 | inherits | 2.0.4 | ISC |
 | ipaddr.js | 2.5.0 | MIT |
 | is-unsafe | 2.0.4 | MIT |

@@ -1052,7 +1052,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ==============================================================================
-find-my-way 9.10.2 — MIT
+find-my-way 9.11.0 — MIT
 ==============================================================================
 
 MIT License
@@ -1106,7 +1106,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ==============================================================================
-i18next 27.2.12 — MIT
+i18next 27.2.17 — MIT
 ==============================================================================
 
 The MIT License (MIT)

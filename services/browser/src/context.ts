@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/context.ts — state of the service given to each family of routes (sessions, locator refs, start locks, shared Chromium, relay proxy) and shapes of a session. */
-import type { Browser, BrowserContext, Locator, Page } from "playwright";
+import type { Browser, BrowserContext, Page } from "playwright";
 
 import type { Motif } from "./motif.ts";
 import type { RecordedTarget, RecordedEvent } from "./recorder_util.ts";
@@ -55,11 +55,9 @@ export interface DialogState {
 export interface Simulation {
   id: string;
   url_pattern: string;
-  method?: string;
   status: number;
   content_type?: string;
   body?: string;
-  headers?: Record<string, string>;
   delay_ms?: number;
   times: number;
   _re?: Motif | null;
@@ -67,7 +65,6 @@ export interface Simulation {
   _exhausted?: boolean;
   /** `url_pattern` is a regular expression (`_re`), not a substring. */
   is_regex: boolean;
-  created_at: number;
 }
 
 /** Gesture noted by the recorder: target, value or chosen option, key, selection, path of the frames, evaluated script. */
@@ -84,7 +81,6 @@ export interface RecordedGesture extends RecordedEvent, SelectEvent {
 interface Recorder {
   recording: boolean;
   start_ts: number;
-  stop_ts?: number;
   events: (RecordedGesture & { ts: number })[];
   variables: Map<string, string>;
   /** Page open when recording started: replayed first unless the first gesture is a goto. */
@@ -131,7 +127,6 @@ export interface Session {
 /** Locator handed out by pw_find, replayed by pw_act through its `ref` (5 min). */
 export interface RefLocator {
   sid: string;
-  locator: Locator;
   params: TargetParams;
   frame: { name?: string; url?: string } | null;
   expires_at: number;

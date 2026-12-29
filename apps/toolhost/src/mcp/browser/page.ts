@@ -22,7 +22,7 @@ import type { BrowserClient } from "@elpis/browser";
 import { Heartbeat } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import { clamp, envInteger, openCall, callUrlRefusal } from "./call";
+import { clamp, envInteger, onSession, openCall, callUrlRefusal } from "./call";
 import type { ServicesBrowser } from "./call";
 import { byNonNull } from "./elements";
 import { bestEffortQuiet } from "../../best-effort";
@@ -57,11 +57,9 @@ function selector(a: { readonly selector: string; readonly target: string }): st
 }
 
 /** `pw_page`: operations on the page (`action`/`op`); the inspection feeds the AX memory (stale elements seen again or removed). */
-export function pwPage(s: ServicesBrowser) {
-  return async (a: PageArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    const { client, ax } = o.appel;
+export const pwPage = (s: ServicesBrowser) =>
+  onSession(s, async (call, a: PageArgs) => {
+    const { client, ax } = call;
     const op = first(a.action, a.op);
     const v = mergeValue(a.value, a.v);
     const sid = a.session_id;
@@ -143,7 +141,7 @@ export function pwPage(s: ServicesBrowser) {
     if (op === "tabs") return client.req("GET", "/list_tabs", { params: { session_id: sid } });
     if (op === "tab_new") {
       if (v) {
-        const blocked = await callUrlRefusal(o.appel, v);
+        const blocked = await callUrlRefusal(call, v);
         if (blocked !== null) return blocked;
       }
       return client.req("POST", "/new_tab", {
@@ -164,18 +162,15 @@ export function pwPage(s: ServicesBrowser) {
       `action=${JSON.stringify(op)} unknown`,
       "use: inspect|screenshot|wait|eval|extract|text|element|frames|tabs|tab_new|tab_switch|tab_close|network|pdf",
     );
-  };
-}
+  });
 
 /** `pw_dialog`: policy of answer to the next native dialog (accept, dismiss, status, reset). */
-export function pwDialog(s: ServicesBrowser) {
-  return async (a: DialogArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
+export const pwDialog = (s: ServicesBrowser) =>
+  onSession(s, async ({ client }, a: DialogArgs) => {
     const action = first(a.action) || "status";
     if (!["accept", "dismiss", "status", "reset"].includes(action))
       return errPw(`action=${JSON.stringify(action)} unknown`, "use: accept|dismiss|status|reset");
-    return o.appel.client.req("POST", "/dialog", {
+    return client.req("POST", "/dialog", {
       json: {
         session_id: a.session_id,
         action,
@@ -184,8 +179,7 @@ export function pwDialog(s: ServicesBrowser) {
         sticky: a.sticky,
       },
     });
-  };
-}
+  });
 
 /** `pw_wait` on a condition: slices of `/wait_for_dynamic` (baseline passed back) until the deadline, 423/429 = session busy. */
 async function waitForCondition(client: BrowserClient, a: WaitArgs, ctx: ContexteAppel): Promise<unknown> {
@@ -299,11 +293,8 @@ export function pwWait(s: ServicesBrowser) {
 }
 
 /** `pw_expect`: assertion on an element (DSL target as `by_*`) or on the page, the request lasting longer than the assertion. */
-export function pwExpect(s: ServicesBrowser) {
-  return async (a: ExpectArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    const { client } = o.appel;
+export const pwExpect = (s: ServicesBrowser) =>
+  onSession(s, async ({ client }, a: ExpectArgs) => {
     const assertion = first(a.action, a.assertion);
     const target = mergeTarget(a.target, a.selector);
     if (!assertion)
@@ -322,5 +313,4 @@ export function pwExpect(s: ServicesBrowser) {
       json: body,
       timeout: Math.max(client.delaiS, Math.trunc(a.timeout_ms / 1000) + 5),
     });
-  };
-}
+  });

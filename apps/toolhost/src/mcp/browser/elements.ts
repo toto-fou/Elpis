@@ -17,9 +17,8 @@ import {
   recordAction,
   waitPayload,
 } from "@elpis/browser";
-import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import { openCall, activeTabReminder, callUrlRefusal, urlAfter } from "./call";
+import { onSession, activeTabReminder, callUrlRefusal, urlAfter } from "./call";
 import type { ServicesBrowser } from "./call";
 import { uploadFiles } from "./fichiers";
 import type {
@@ -92,11 +91,8 @@ export function byNonNull(target: string): Dict {
 }
 
 /** `pw_find`: light inspection without a target; else `/locator` (the DSL first, `max_items` over `max`). */
-export function pwFind(s: ServicesBrowser) {
-  return async (a: FindArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    const { client } = o.appel;
+export const pwFind = (s: ServicesBrowser) =>
+  onSession(s, async ({ client }, a: FindArgs) => {
     const target = mergeTarget(a.target, a.selector);
     const singles = [a.role, a.text, a.label, a.placeholder, a.test_id, a.css, a.xpath, a.alt, a.title];
     if (!target && !singles.some((v) => v)) {
@@ -122,8 +118,7 @@ export function pwFind(s: ServicesBrowser) {
     payload["session_id"] = a.session_id;
     if (a.include_frames) payload["include_frames"] = true;
     return client.req("POST", "/locator", { json: payload });
-  };
-}
+  });
 
 /** A value as text: itself when it is one, `""` otherwise. */
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -155,11 +150,9 @@ function roleAndName(gesture: string, resolved: Dict): [string, string] {
 }
 
 /** `pw_act`: `pick` (any dropdown list), navigation (address guard; neither element nor AX transition), gestures on a target (`nth`, `strict`, files of the sandbox for `upload`; AX transition when they change page); the page is joined to the result. */
-export function pwAct(s: ServicesBrowser) {
-  return async (a: ActArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    const { client, ax } = o.appel;
+export const pwAct = (s: ServicesBrowser) =>
+  onSession(s, async (call, a: ActArgs) => {
+    const { client, ax } = call;
     const sid = a.session_id;
     const gesture = first(a.action, a.do);
     const v = mergeValue(a.value, a.v);
@@ -194,7 +187,7 @@ export function pwAct(s: ServicesBrowser) {
     if (Object.hasOwn(NAV, gesture)) {
       const url = a.url;
       if (gesture === "goto") {
-        const blocked = await callUrlRefusal(o.appel, url);
+        const blocked = await callUrlRefusal(call, url);
         if (blocked !== null) return blocked;
       }
       const r = await client.req("POST", "/action", {
@@ -244,7 +237,7 @@ export function pwAct(s: ServicesBrowser) {
     if (typeof payload["nth"] === "number") body["nth"] = payload["nth"];
     if (a.strict === true) body["strict"] = true;
     if (gesture === "upload") {
-      const f = await uploadFiles(a.files, o.appel.username);
+      const f = await uploadFiles(a.files, call.username);
       if ("refus" in f) return f.refus;
       body["files"] = f.fichiers;
     }
@@ -285,8 +278,7 @@ export function pwAct(s: ServicesBrowser) {
       }
     }
     return client.finishAct(r, sid, observe, a.max_items);
-  };
-}
+  });
 
 /** Step of `pw_chain` for the service: verb as `type`, DSL target as `by_*` plus the fallback selector, `v`/`value` to `key`, `value` or `text`. */
 function step(rawStep: Dict): Dict {
@@ -360,11 +352,8 @@ async function learnSteps(s: ServicesBrowser, ax: Base, actions: Dict[], r: unkn
 }
 
 /** `pw_chain`: steps translated and played in one round trip (`/chain`), those that navigated learnt (AX memory), the page joined to the result. */
-export function pwChain(s: ServicesBrowser) {
-  return async (a: ChainArgs, ctx: ContexteAppel, rawArgs: Dict): Promise<unknown> => {
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    const { client, ax } = o.appel;
+export const pwChain = (s: ServicesBrowser) =>
+  onSession(s, async ({ client, ax }, a: ChainArgs, rawArgs) => {
     const actions = (Array.isArray(rawArgs["actions"]) ? rawArgs["actions"] : a.actions) as Dict[];
     if (!actions.length) return errPw("actions[] required", "pass a non-empty list of action steps");
     const r = await client.req("POST", "/chain", {
@@ -378,5 +367,4 @@ export function pwChain(s: ServicesBrowser) {
     });
     if (ax !== null) await learnSteps(s, ax, actions, r);
     return client.finishAct(r, a.session_id, a.observe, a.max_items);
-  };
-}
+  });

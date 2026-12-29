@@ -56,7 +56,7 @@ export async function closeSession(
   const s = sessions.get(sid);
   if (!s) return [];
   console.log(`[REAPER] Closing session ${sid.substring(0, 8)}… (reason: ${reason})`);
-  // Order matters: delete BEFORE waiting, so no new request maps the session (getSession → 404, lock waiters → re-check → 410); then wait (15 s max) for the running operation through the lock and close. A frozen operation is force-closed and gets Playwright's "context closed" error, which the handlers already catch.
+  // Order matters: delete BEFORE waiting, so no new request maps the session (getSession → 404, lock waiters → re-check → 410); then wait (15 s max) for the running operation through the lock and close. A frozen operation is force-closed and gets Playwright's "context closed" error, which the error handler of the service answers (`main.ts`).
   sessions.delete(sid);
   // `lockHeld`: the caller (`/stop`) already holds the session lock; waiting for it here would block 15 s before forcing.
   if (!lockHeld) {

@@ -425,7 +425,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
 
       // Auto-dismiss popups after page load (cookies, newsletters, chat widgets)
       await page.waitForTimeout(800);
-      await safeRemoveOverlays(page, false);
+      await safeRemoveOverlays(page);
 
       res.json({
         status: "started",

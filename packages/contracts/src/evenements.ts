@@ -423,7 +423,6 @@ export const schemaEvenementFlux = z.discriminatedUnion("type", [
 export type EvenementFlux = {
   [T in StreamEventType]: z.infer<(typeof SCHEMAS_EVENEMENTS)[T]>;
 }[StreamEventType];
-export type EvenementDe<T extends StreamEventType> = z.infer<(typeof SCHEMAS_EVENEMENTS)[T]>;
 
 /** Emitted in the process and intercepted by the turn: never on the wire nor in the journal. */
 export const EVENEMENTS_INTERNES: ReadonlySet<StreamEventType> = new Set<StreamEventType>([

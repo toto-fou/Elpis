@@ -11,7 +11,6 @@ export interface SaveSnapshot {
 export interface SaveServiceOptions {
   readonly silent: boolean;
   readonly force: boolean;
-  readonly source?: string | undefined;
 }
 
 export interface SaveServiceDeps {

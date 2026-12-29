@@ -437,8 +437,6 @@ export function setupEditorDiff(
     proposeAiEdit,
     acceptAiProposal,
     rejectAiProposal,
-    _loadHead,
-    headText: (path: string): string | null => headTexts[path]?.text ?? null,
     _scheduleScmRefresh,
     _clearScm,
     statusBranch,

@@ -196,7 +196,6 @@ const output = computed(() => (running.value ? lastLines(running.value.step) : [
         <ToolCard
           v-if="detail === e.flat"
           :step="e.step"
-          :number="e.number"
           :compact-open="compactOpen"
           @close="emit('detail', e.flat)"
           @compact="(o) => emit('compact', o)"

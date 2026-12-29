@@ -382,7 +382,6 @@ export function setupEditorTools(
     editorCtxFindRefs,
     editorCtxRename,
     askChatAboutSelection,
-    _resolveSandboxPath,
     revealActiveInTree,
     revealFolderInTree,
     collapseAllFolders,

@@ -4,7 +4,6 @@
 import { computed } from "vue";
 
 import { vHtmlBlock } from "../../features/chat/render/html-block";
-import { COMPONENT_ATTRIBUTE } from "../../features/chat/render/enrichment";
 import { listBlocks } from "../../features/chat/render/stream-blocks";
 import type { BlockDisplay, StreamHolder } from "../../features/chat/render/stream-holder";
 
@@ -30,7 +29,6 @@ const display = computed<BlockDisplay>(
 );
 const active = computed(() => display.value.active);
 const list = computed(() => listBlocks(display.value.blocks ?? [], active.value));
-const owner = { [COMPONENT_ATTRIBUTE]: "" };
 const raw = computed(() => props.msg._pendingPreContent || props.msg._pendingToolThinking || "");
 </script>
 
@@ -38,7 +36,6 @@ const raw = computed(() => props.msg._pendingPreContent || props.msg._pendingToo
 <template>
   <div
     data-live-narration
-    v-bind="owner"
     aria-busy="true"
     class="markdown-body markdown-body--worklog bg-transparent mb-2"
     @click="emit('click-markdown', $event)"

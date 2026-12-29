@@ -49,7 +49,6 @@ async function create(): Promise<void> {
         :title="t('projects:back_to_chat')"
         :aria-label="t('projects:back_to_chat')"
         class="w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-50 hover:text-slate-700 flex items-center justify-center transition-colors shrink-0"
-        data-projects-back
         @click="p.leaveProjectsPage()"
       >
         <i class="ph ph-arrow-left text-lg" aria-hidden="true"></i>

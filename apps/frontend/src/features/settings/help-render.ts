@@ -220,13 +220,6 @@ export function readGuide(text: string): GuideReader {
   };
 }
 
-/** Guide sections, read in one go. */
-export function splitGuide(text: string): HelpSection[] {
-  const reader = readGuide(text);
-  reader.advance(Infinity);
-  return reader.sections();
-}
-
 /** Section targeted by a context key, else by an anchor (section heading or sub-heading). */
 export function findSection(sections: readonly HelpSection[], target: string): HelpSection | undefined {
   if (!target) return undefined;

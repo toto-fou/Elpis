@@ -867,7 +867,7 @@ export function setupEditorTerminal(
   }
 
   /** Logout and release: each terminal unmounted (socket, timers, xterm), legacy session killed on a best-effort basis. */
-  async function _destroyAllTerminals(opts?: { keepOpen?: boolean }): Promise<void> {
+  async function _destroyAllTerminals(): Promise<void> {
     for (const sid of Array.from(_termStatesBySid.keys())) _unmountSessionPane(sid);
     termSessions.value = [];
     termActiveSid.value = null;
@@ -875,7 +875,7 @@ export function setupEditorTerminal(
     termRenameValue.value = "";
     termSessionStatus.value = {};
     termMultiSession.value = true;
-    if (!opts?.keepOpen) showTerminal.value = false;
+    showTerminal.value = false;
     const res = await http.request("/api/terminal/kill", { method: "POST" });
     if (res.type !== "ok") log.warn("[terminal] terminal kill request failed:", res.type);
   }
@@ -898,15 +898,10 @@ export function setupEditorTerminal(
     termSessionState,
     termSessionTitle,
     _activeTermState,
-    _termStatesBySid,
     toggleTerminal,
-    _ensureXtermLoaded,
     _initTerminalPanel,
-    _mountSessionPane,
     _unmountSessionPane,
-    _connectSessionTransport,
     _sendInputFor,
-    _apiDeleteSession,
     termNewSession,
     termCloseSession,
     termSwitchTo,

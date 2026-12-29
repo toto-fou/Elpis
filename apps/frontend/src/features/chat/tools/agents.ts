@@ -3,6 +3,7 @@
 import type { ResumeJob } from "@elpis/contracts";
 
 import { fmtTokenCount, tokenBreakdown } from "../../../utils/pure-utils.ts";
+import type { TranscriptEntry } from "../core/types.ts";
 import type { NumberedStep } from "../message/timeline.ts";
 import {
   runStateLabel,
@@ -16,23 +17,14 @@ import { stepText } from "./verbs.ts";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 
-interface AgentEntry {
-  text?: string;
-  parent?: string;
-  tool?: string;
-  args_preview?: string;
-  status?: string;
-  result_preview?: string;
-}
-
 type BlockAgent =
   | { k: "texte"; key: string; text: string }
   | { k: "parent"; key: string; text: string }
   | { k: "etapes"; key: string; steps: NumberedStep[] };
 
-const entries = (run: SubAgentRun): AgentEntry[] =>
+const entries = (run: SubAgentRun): TranscriptEntry[] =>
   (Array.isArray(run.transcript) ? run.transcript : []).filter(
-    (e): e is AgentEntry => !!e && typeof e === "object",
+    (e): e is TranscriptEntry => !!e && typeof e === "object",
   );
 
 // The argument preview is text: parsed back as a JSON object when possible, else kept as the step's object.
@@ -49,7 +41,7 @@ function argsRead(preview: string): Record<string, unknown> {
 const STATUSES: Readonly<Record<string, string>> = { running: "running", cancelled: "stopped" };
 
 /** Tool entry of the layout → displayable step (same grammar as the thread). */
-function layoutStep(e: AgentEntry): ToolStep {
+function layoutStep(e: TranscriptEntry): ToolStep {
   return {
     name: e.tool || t("chat:tools.verbs.tool"),
     status: STATUSES[e.status ?? ""] ?? "done",

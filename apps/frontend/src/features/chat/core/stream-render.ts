@@ -627,14 +627,6 @@ export function createStreamRender(c: ChatCore) {
     return acc.length > SHELL_MAX ? acc.slice(-SHELL_MAX) : acc;
   }
 
-  // Coalesced shell output: one patch per step and per cadence, never one per chunk.
-  function flushShellPend(): void {
-    const msgs = getStreamMsgs();
-    for (const [idx, steps] of buildShell(msgs)) patch(idx, { toolSteps: steps });
-    lastShell = now();
-    turnOffIfUnneeded();
-  }
-
   function armShell(): void {
     arm();
   }
@@ -649,18 +641,14 @@ export function createStreamRender(c: ChatCore) {
     applyStreamRender,
     applyPreRender,
     freezeBody,
-    flushThinkBuf,
     stopThinkFlush,
-    flushPreContentBuf,
     stopPreContentFlush,
-    armStreamFlush,
     stopStreamFlush,
     receiveBody,
     receiveThinking,
     receiveNarration,
     abandonStream,
     shellFoldPend,
-    flushShellPend,
     armShell,
   };
 }

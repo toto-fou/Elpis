@@ -59,21 +59,17 @@
 body.elpis-dark-surface .bg-white\/50            { background-color: rgba(30, 30, 30, 0.50); }
 body.elpis-dark-surface .bg-white\/20            { background-color: rgba(255, 255, 255, 0.06); }
 body.elpis-dark-surface .hover\:bg-white\/30:hover { background-color: rgba(255, 255, 255, 0.10); }
-body.elpis-dark-surface .bg-slate-50\/70         { background-color: rgba(37, 37, 38, 0.70); }
 body.elpis-dark-surface .bg-blue-50\/40          { background-color: rgba(59, 130, 246, 0.10); }
 body.elpis-dark-surface .bg-blue-50\/50          { background-color: rgba(59, 130, 246, 0.12); }
 body.elpis-dark-surface .bg-amber-50\/60         { background-color: rgba(245, 158, 11, 0.12); }
 
 /* Bordures translucides (le panneau d'échantillonnage en pose 11). */
 body.elpis-dark-surface .border-slate-200\/80    { border-color: rgba(255, 255, 255, 0.10); }
-body.elpis-dark-surface .border-amber-300\/60    { border-color: rgba(245, 158, 11, 0.36); }
 
 /* Hovers en nuance 100/200 : seules les -50 étaient remappées. */
 body.elpis-dark-surface .hover\:bg-blue-100:hover     { background-color: rgba(59, 130, 246, 0.22); }
 body.elpis-dark-surface .hover\:bg-red-100:hover      { background-color: rgba(239, 68, 68, 0.22); }
 body.elpis-dark-surface .hover\:bg-amber-100:hover    { background-color: rgba(245, 158, 11, 0.22); }
-body.elpis-dark-surface .hover\:bg-emerald-100:hover  { background-color: rgba(16, 185, 129, 0.22); }
-body.elpis-dark-surface .hover\:bg-violet-100:hover   { background-color: rgba(139, 92, 246, 0.22); }
 body.elpis-dark-surface .hover\:bg-slate-100\/70:hover { background-color: rgba(255, 255, 255, 0.06); }
 body.elpis-dark-surface .hover\:bg-slate-100\/80:hover { background-color: rgba(255, 255, 255, 0.07); }
 body.elpis-dark-surface .hover\:border-blue-100:hover  { border-color: rgba(59, 130, 246, 0.35); }
@@ -87,7 +83,6 @@ body.elpis-dark-surface .focus-within\:border-slate-300:focus-within { border-co
 body.elpis-dark-surface .ring-slate-200      { --tw-ring-color: rgba(255, 255, 255, 0.10); }
 body.elpis-dark-surface .ring-slate-900\/5   { --tw-ring-color: rgba(255, 255, 255, 0.06); }
 body.elpis-dark-surface .ring-slate-900\/10  { --tw-ring-color: rgba(255, 255, 255, 0.10); }
-body.elpis-dark-surface .ring-red-400        { --tw-ring-color: rgba(239, 68, 68, 0.45); }
 
 /* Fonds de pastille sans famille sémantique. */
 body.elpis-dark-surface .bg-sky-50       { background-color: rgba(14, 165, 233, 0.15); }
@@ -102,7 +97,6 @@ body.elpis-dark-surface .bg-rose-100     { background-color: rgba(244, 63, 94, 0
    700 ; les nuances 800/900 restaient donc en Tailwind cru, illisibles sur
    fond sombre. */
 body .text-blue-800      { color: var(--accent-text-strong); }
-body .text-blue-900      { color: var(--accent-text-strong); }
 body .text-emerald-800   { color: var(--ok-text-strong); }
 body .text-emerald-900   { color: var(--ok-text-strong); }
 body .text-amber-800     { color: var(--warn-text-strong); }
@@ -122,7 +116,6 @@ body .hover\:text-amber-900:hover   { color: var(--warn-text-strong); }
 /* Teintes DÉCORATIVES sans famille sémantique : remap sombre seulement
    (en clair, les valeurs Tailwind sont justes). */
 body.elpis-dark-surface .text-violet-600      { color: #c4b5fd; }
-body.elpis-dark-surface .text-violet-700      { color: #c4b5fd; }
 
 /* ── 4. Écran de secours (avant que Vue ne monte) ───────────────────────── *
  * `#vue-error-overlay` est peint avant que la moindre classe de thème soit

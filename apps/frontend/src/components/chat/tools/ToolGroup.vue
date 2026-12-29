@@ -77,7 +77,6 @@ function toggleGroup(ev: Event): void {
           </div>
           <ToolStepRow
             :step="step"
-            :number="si + 1"
             :active="props.msg._activeToolStep === flat"
             :shell="shell"
             :grp="grp"

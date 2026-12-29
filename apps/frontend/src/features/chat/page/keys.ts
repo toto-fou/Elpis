@@ -247,8 +247,6 @@ const MODELS: Keys<ModelsDomain> = {
   modelLoadStage: true,
   reasoningEffortValues: true,
   samplingOverride: true,
-  showReasoningEffortMenu: true,
-  toggleReasoningEffortMenu: true,
   pickReasoningEffort: true,
   liveGen: true,
   ctxUsage: true,

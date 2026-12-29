@@ -38,7 +38,7 @@ interface DeclaredEngine {
 }
 
 /** Load read from the engine metrics; `null` = not exposed. */
-interface EngineLoad {
+export interface EngineLoad {
   en_cours: number | null;
   en_attente: number | null;
   debit_tps: number | null;

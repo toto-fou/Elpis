@@ -4,6 +4,7 @@ import { fmtElapsed, fmtTokenCount, tokenBreakdown } from "../../../utils/pure-u
 import { fmtDuration } from "../tools/format.ts";
 import type { TokenDetail } from "../../../utils/pure-utils.ts";
 import { modelLoadingLabel } from "../display.ts";
+import type { PhaseStatus } from "../message/types.ts";
 import type { ChatStep, ChatMessageData, Dict } from "./types.ts";
 import { formatDateTime, formatNumber } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
@@ -239,20 +240,13 @@ export function toolKeyArg(step: { args?: unknown } | null | undefined): string 
   return s.length > 40 ? s.slice(0, 40) + "…" : s;
 }
 
-interface PhaseChat {
-  kind: string;
-  label: string;
-  /** What a screen reader hears instead of the label (the waiting phrase is for the eyes only). */
-  spoken?: string;
-}
-
 /** The turn's waiting phrase, if it drew one. */
 function waitingPhrase(msg: ChatMessageData): string | null {
   return msg._waitPhrase ? t(msg._waitPhrase) : null;
 }
 
 /** "Thinking" phase: the turn's phrase when it has one, the plain word otherwise. */
-function thinkPhase(msg: ChatMessageData): PhaseChat {
+function thinkPhase(msg: ChatMessageData): PhaseStatus {
   const phrase = waitingPhrase(msg);
   return phrase
     ? { kind: "think", label: phrase, spoken: t("chat:stream.thinking.default") }
@@ -262,7 +256,7 @@ function thinkPhase(msg: ChatMessageData): PhaseChat {
 const EXCLUDED_PILL = new Set(["compression", "memory", "todo"]);
 
 /** Live phase of an assistant message (running tool, prefill, reasoning, normalised raw status). */
-export function statusPhase(msg: ChatMessageData | null | undefined): PhaseChat | null {
+export function statusPhase(msg: ChatMessageData | null | undefined): PhaseStatus | null {
   if (!msg) return null;
   if (msg._modelLoad) return { kind: "wait", label: modelLoadingLabel(msg._modelLoad) };
   const steps = msg.toolSteps && msg.toolSteps.length ? msg.toolSteps : null;

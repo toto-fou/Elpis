@@ -141,7 +141,6 @@ const detachedRest = computed(() => {
         <ToolCard
           v-if="detail === b.flat"
           :step="b.step"
-          :number="0"
           :compact-open="!!entry.msg._compactOpen"
           @close="toggleDetail(b.flat)"
           @compact="(o: boolean) => thread.setMsgUi(entry, { _compactOpen: o })"
@@ -163,7 +162,6 @@ const detachedRest = computed(() => {
         <ToolCard
           v-if="detail === b.flat"
           :step="b.step"
-          :number="0"
           :compact-open="!!entry.msg._compactOpen"
           @close="toggleDetail(b.flat)"
           @compact="(o: boolean) => thread.setMsgUi(entry, { _compactOpen: o })"

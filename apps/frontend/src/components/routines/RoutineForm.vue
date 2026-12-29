@@ -192,7 +192,6 @@ async function toSkillAssistant(): Promise<void> {
       <p
         v-if="waitsAt"
         class="flex items-start gap-2 px-3 py-2.5 rounded-lg bg-amber-50 text-[13px] text-amber-800"
-        data-routine-slot-warning
       >
         <i class="ph ph-warning mt-0.5" aria-hidden="true"></i>
         <span>{{

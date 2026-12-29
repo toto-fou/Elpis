@@ -1,14 +1,13 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/agents/ToolRow.vue — ticked row of the Tools tab (category or MCP server): ticked box drawn, detail in a tooltip. -->
+<!-- apps/frontend/src/components/agents/ToolRow.vue — ticked row of the Tools tab (category or MCP server): ticked box drawn. -->
 <script setup lang="ts">
-defineProps<{ label: string; checked: boolean; icon?: string; hint?: string }>();
+defineProps<{ label: string; checked: boolean; icon?: string }>();
 defineEmits<{ toggle: [] }>();
 </script>
 
 <template>
   <label
     class="relative flex items-center gap-2.5 min-h-11 px-3 py-1.5 rounded-lg border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500"
-    :title="hint"
   >
     <input type="checkbox" class="sr-only peer" :checked="checked" @change="$emit('toggle')" />
     <span

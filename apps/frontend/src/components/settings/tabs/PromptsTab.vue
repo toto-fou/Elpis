@@ -29,7 +29,7 @@ const settings = useSettingsDomain();
             {{ t("settings:prompts.saved_count", { count: settings.savedPromptsList.length }) }}
           </template>
         </p>
-        <p v-else class="text-xs text-slate-500" data-template-count>
+        <p v-else class="text-xs text-slate-500">
           <template v-if="settings.templateSearch.trim()">
             {{
               t("settings:prompts.filtered", {
@@ -369,7 +369,7 @@ const settings = useSettingsDomain();
               </button>
             </div>
           </div>
-          <div v-if="settings.templateOpen[tpl.id]" class="px-3 pb-3 pl-9" data-template-body>
+          <div v-if="settings.templateOpen[tpl.id]" class="px-3 pb-3 pl-9">
             <pre
               class="m-0 bg-white border border-slate-200 rounded-lg p-2.5 text-[12px] leading-relaxed text-slate-700 font-mono whitespace-pre-wrap break-words max-h-72 overflow-y-auto custom-scrollbar"
               >{{ tpl.content }}</pre>

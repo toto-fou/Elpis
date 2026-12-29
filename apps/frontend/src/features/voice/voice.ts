@@ -81,7 +81,6 @@ export function createVoice(refs: VoiceRefs, ctx: VoiceContext) {
   const { http, showToast } = ctx;
 
   const voiceState = ref<MicState>("stopped");
-  const voiceLevel = ref(0);
   const voiceBusy = ref(false);
   const voiceReading = ref(false);
   const voiceReadingIdx = ref(-1);
@@ -539,14 +538,10 @@ export function createVoice(refs: VoiceRefs, ctx: VoiceContext) {
 
   return {
     voiceState,
-    voiceLevel,
     voiceBusy,
-    voiceReading,
     voiceReadingIdx,
     voiceCanDictate,
     voiceCanRead,
-    voiceAutoRead,
-    voiceMicAvailable: micAvailable,
     toggleDictation,
     stopDictation,
     cancelVoice,
@@ -557,7 +552,6 @@ export function createVoice(refs: VoiceRefs, ctx: VoiceContext) {
     onAssistantStream,
     onAssistantToolStream,
     onAssistantFinal,
-    _createSegmenter: createSegmenter,
     _release: (): void => {
       if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
     },

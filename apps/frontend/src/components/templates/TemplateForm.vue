@@ -199,7 +199,7 @@ function followScroll(): void {
     </div>
 
     <!-- A press here keeps the focus in the text: nothing moves under the pointer before the click. -->
-    <div class="flex items-center gap-1.5 flex-wrap text-xs" data-template-vars @mousedown.prevent>
+    <div class="flex items-center gap-1.5 flex-wrap text-xs" @mousedown.prevent>
       <template v-if="content">
         <span class="text-slate-500">{{ t("settings:templates.variables") }}</span>
         <button

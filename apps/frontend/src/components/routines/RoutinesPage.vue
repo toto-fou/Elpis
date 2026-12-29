@@ -57,7 +57,6 @@ const rt = useRoutinesDomain();
           v-if="!rt.routinesAllowed"
           role="status"
           class="flex items-center gap-2 px-4 py-3 rounded-xl bg-slate-100 text-sm text-slate-700"
-          data-routines-not-allowed
         >
           <i class="ph ph-lock-simple" aria-hidden="true"></i>{{ t("routines:page.not_allowed") }}
         </p>

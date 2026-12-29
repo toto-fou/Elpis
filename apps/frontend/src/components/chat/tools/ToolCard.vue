@@ -10,7 +10,7 @@ import type { ToolStep } from "../../../features/chat/tools/types";
 import { formatNumber } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
 
-const props = defineProps<{ step: ToolStep; number: number; compactOpen: boolean }>();
+const props = defineProps<{ step: ToolStep; compactOpen: boolean }>();
 const emit = defineEmits<{ close: []; compact: [open: boolean] }>();
 const action = computed(() => resultAction(props.step));
 
@@ -215,7 +215,6 @@ function toggleCompact(ev: Event): void {
           v-if="action"
           type="button"
           class="mt-2 inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
-          data-action-resultat
           @click="triggerAction(action)"
         >
           <i class="ph" :class="action.iconClass"></i> {{ action.label }}

@@ -97,7 +97,6 @@ body.elpis-skin-kiki {
 
     /* Success: a muted bottle green, the only green allowed beside the black. */
     --ok:             #3f6b3a;
-    --ok-strong:      #325530;
     --ok-soft:        #4d7a47;
     --ok-400:         #6a9562;
     --ok-text:        #3f6b3a;
@@ -232,37 +231,10 @@ body.elpis-skin-kiki .markdown-body h2 {
 }
 
 /* ──────────────────────── ACCENT: INDIGO → ORANGE ───────────────────────── */
-/*  BLUES go through the bridge (--accent-*). Left here: indigo and gradients. */
-body.elpis-skin-kiki .bg-indigo-600,
-body.elpis-skin-kiki .bg-indigo-500 {
-    background-color: var(--cl-action) !important;
-    color: var(--cl-clay-fg) !important;
-}
-body.elpis-skin-kiki .hover\:bg-indigo-700:hover,
-body.elpis-skin-kiki .hover\:bg-indigo-600:hover { background-color: var(--cl-action-hover) !important; }
+/*  BLUES go through the bridge (--accent-*). Left here: indigo. */
 body.elpis-skin-kiki .text-indigo-600,
 body.elpis-skin-kiki .text-indigo-500 { color: var(--cl-clay-deep) !important; }
-body.elpis-skin-kiki .border-indigo-400 { border-color: var(--cl-clay) !important; }
-body.elpis-skin-kiki .ring-indigo-500,
-body.elpis-skin-kiki .focus\:ring-indigo-500:focus,
-body.elpis-skin-kiki .focus\:border-indigo-400:focus {
-    --tw-ring-color: var(--cl-clay);
-    border-color: var(--cl-clay) !important;
-}
 body.elpis-skin-kiki .bg-indigo-50 { background-color: var(--accent-surface) !important; }
-
-body.elpis-skin-kiki .from-blue-500,
-body.elpis-skin-kiki .from-blue-600,
-body.elpis-skin-kiki .from-indigo-500 {
-    --tw-gradient-from: var(--cl-clay) var(--tw-gradient-from-position, 0%) !important;
-    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(232, 113, 26, 0)) !important;
-}
-body.elpis-skin-kiki .to-indigo-500,
-body.elpis-skin-kiki .to-indigo-600,
-body.elpis-skin-kiki .to-purple-600,
-body.elpis-skin-kiki .to-blue-600 {
-    --tw-gradient-to: var(--cl-action) var(--tw-gradient-to-position, 100%) !important;
-}
 
 body.elpis-skin-kiki ::selection { background: rgba(232, 113, 26, 0.25); color: var(--cl-ink); }
 

@@ -617,7 +617,6 @@ export function setupEditorAssistantWrites(
   }
 
   return {
-    _flashChangedLines,
     updateEditor,
     streamOpenForWrite,
     streamLocateEdit,

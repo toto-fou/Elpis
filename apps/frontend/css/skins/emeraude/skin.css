@@ -128,14 +128,6 @@ body.elpis-skin-emeraude.elpis-app-dark {
     --surface-4: var(--em-row-3);
 }
 
-/* ───────────────────────────── ACCENT VERT ──────────────────────────────── */
-/* Utilitaires bleus → verts : gérés par le bridge + tokens --accent-* du
-   bloc ci-dessus (l'énumération historique bg/hover/text/range est retirée).
-   Ne restent que les DÉGRADÉS (variables --tw-gradient-*, hors bridge). */
-body.elpis-skin-emeraude .from-blue-500,
-body.elpis-skin-emeraude .to-indigo-600 { --tw-gradient-from: var(--em-green) !important; --tw-gradient-to: var(--em-green-2) !important; }
-body.elpis-skin-emeraude [class*="bg-gradient"][class*="blue"] { background: var(--em-green) !important; }
-
 /* Ombres atténuées (UI plate). */
 body.elpis-skin-emeraude .shadow-lg,
 body.elpis-skin-emeraude .shadow-xl,
@@ -178,11 +170,10 @@ body.elpis-skin-emeraude .elpis-compose-card .bg-blue-600 {
 }
 body.elpis-skin-emeraude .elpis-compose-card .hover\:bg-blue-700:hover { background-color: var(--em-green-2) !important; }
 
-/* Bloc thinking : encadré sombre, accent vert. */
+/* Thinking block: a dark box. */
 body.elpis-skin-emeraude [data-think] {
     background: var(--em-row-2);
     border: 1px solid var(--em-border);
     border-radius: var(--radius-md);
     padding: 0.4rem 0.7rem;
 }
-body.elpis-skin-emeraude [data-think] [class*="text-violet"] { color: var(--em-green-3) !important; }

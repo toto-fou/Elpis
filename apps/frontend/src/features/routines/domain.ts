@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/routines/domain.ts — routines domain injected into their SFC components: the module surface and the legacy root keys (app.js) the templates read. */
+/** apps/frontend/src/features/routines/domain.ts — routines domain injected into their SFC components: the module surface and the root keys the templates read. */
 import { inject, onMounted, provide } from "vue";
 import type { InjectionKey, ShallowUnwrapRef } from "vue";
 

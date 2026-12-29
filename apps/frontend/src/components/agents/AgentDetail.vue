@@ -76,7 +76,7 @@ function onKeydown(e: KeyboardEvent): void {
         </span>
         <div class="flex-1 min-w-[15rem]">
           <div class="flex items-center gap-2">
-            <b class="font-mono text-[17px] text-slate-900" data-agent-nom-bandeau>{{ name }}</b>
+            <b class="font-mono text-[17px] text-slate-900">{{ name }}</b>
             <span
               class="px-2 py-0.5 rounded-md text-xs font-semibold"
               :class="STATE_CLASSES[state]"

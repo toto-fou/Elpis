@@ -121,9 +121,6 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
     SCOPES.reduce((n, p) => n + (skillsByScope.value[p] || []).length, 0),
   );
   const noPersonalSkills = computed(() => !(skillsByScope.value.user || []).length);
-  const filteredTotalCount = computed(() =>
-    SCOPES.reduce((n, p) => n + (filteredByScope.value[p] || []).length, 0),
-  );
   const skillsTreeByScope = computed(() => buildTrees(filteredByScope.value));
 
   function resetEditor(): void {
@@ -335,15 +332,6 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
     }
   }
 
-  function checkScope(scope: unknown): Scope | null {
-    const sc: Scope = scope === "global" ? "global" : "user";
-    if (sc === "global" && !isAdmin.value) {
-      showToast(t("skills:toast.import_admin_only"), "error");
-      return null;
-    }
-    return sc;
-  }
-
   /** Auto-select the imported skill: expands its domain and opens the detail. */
   function selectImported(name: string | undefined, sc: Scope): void {
     shownScope.value = { scope: sc };
@@ -408,13 +396,13 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
     }
   }
 
-  async function postZip(file: File, sc: Scope, overwrite: boolean): Promise<void> {
+  async function postZip(file: File, overwrite: boolean): Promise<void> {
     skillsImporting.value = "zip";
     announce(t("skills:announce.importing"));
     try {
-      const res = await api.importZip(file, sc, overwrite);
+      const res = await api.importZip(file, overwrite);
       await handleImportResponse(res, String(file.name || "").replace(/\.zip$/i, ""), (ow) =>
-        postZip(file, sc, ow),
+        postZip(file, ow),
       );
     } finally {
       skillsImporting.value = "";
@@ -422,56 +410,51 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
   }
 
   /** Accepts a file or the `change` event of a hidden `<input type=file>`. */
-  async function importSkillZip(fileOrEvent: File | Event | null, scope?: string): Promise<void> {
+  async function importSkillZip(fileOrEvent: File | Event | null): Promise<void> {
     const inputEl =
       fileOrEvent && "target" in fileOrEvent ? (fileOrEvent.target as HTMLInputElement | null) : null;
     const file = inputEl ? (inputEl.files || [])[0] : (fileOrEvent as File | null);
     if (inputEl) clearInput(inputEl);
     if (!file) return;
-    const sc = checkScope(scope);
-    if (!sc) return;
-    await postZip(file, sc, false);
+    await postZip(file, false);
   }
 
-  async function postFolder(entries: ImportEntry[], sc: Scope, overwrite: boolean): Promise<void> {
+  async function postFolder(entries: ImportEntry[], overwrite: boolean): Promise<void> {
     skillsImporting.value = "folder";
     announce(t("skills:announce.importing"));
     try {
-      const res = await api.importFolder(entries, sc, overwrite);
+      const res = await api.importFolder(entries, overwrite);
       const root = String(entries[0]?.relPath || "").split("/")[0] || "skill";
-      await handleImportResponse(res, root, (ow) => postFolder(entries, sc, ow));
+      await handleImportResponse(res, root, (ow) => postFolder(entries, ow));
     } finally {
       skillsImporting.value = "";
     }
   }
 
-  async function importSkillFolder(evt: Event | null, scope?: string): Promise<void> {
+  async function importSkillFolder(evt: Event | null): Promise<void> {
     const inputEl = (evt && (evt.target as HTMLInputElement | null)) || null;
     const files = Array.from((inputEl && inputEl.files) || []);
     clearInput(inputEl);
     if (!files.length) return;
-    const sc = checkScope(scope);
-    if (!sc) return;
     await postFolder(
       files.map((f) => ({ file: f, relPath: f.webkitRelativePath || f.name })),
-      sc,
       false,
     );
   }
 
-  async function postMd(rawMd: string, filename: string, sc: Scope): Promise<void> {
+  async function postMd(rawMd: string, filename: string): Promise<void> {
     skillsImporting.value = "md";
     announce(t("skills:announce.importing"));
     const stem = String(filename || "").replace(/\.(md|markdown)$/i, "");
     try {
-      const res = await api.write({ scope: sc, raw_md: rawMd, filename }, null);
+      const res = await api.write({ scope: "user", raw_md: rawMd, filename }, null);
       if (res.ok) {
         const name = res.value.name || stem;
         showToast(t("skills:toast.imported", { name }));
         announce(t("skills:announce.imported", { name }));
         await loadAllSkills();
         notifyChanged();
-        selectImported(clientSlug(name), sc);
+        selectImported(clientSlug(name), "user");
         return;
       }
       if (res.status === 0) return;
@@ -489,12 +472,12 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
           t("skills:confirm.replace.ok"),
         );
         if (!ok) return;
-        const res2 = await api.replaceMd(slug, { scope: sc, raw_md: rawMd, filename });
+        const res2 = await api.replaceMd(slug, { scope: "user", raw_md: rawMd, filename });
         if (res2.ok) {
           showToast(t("skills:toast.replaced", { name: res2.value.name || slug }));
           await loadAllSkills();
           notifyChanged();
-          selectImported(slug, sc);
+          selectImported(slug, "user");
         } else if (res2.status !== 0) {
           showToast(res2.detail || t("skills:toast.replace_failed"), "error", { duration: 8000 });
         }
@@ -506,13 +489,11 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
     }
   }
 
-  async function importSkillMd(evt: Event | null, scope?: string): Promise<void> {
+  async function importSkillMd(evt: Event | null): Promise<void> {
     const inputEl = (evt && (evt.target as HTMLInputElement | null)) || null;
     const file = (inputEl && (inputEl.files || [])[0]) || null;
     clearInput(inputEl);
     if (!file) return;
-    const sc = checkScope(scope);
-    if (!sc) return;
     if (file.size > MD_MAX_SIZE) {
       showToast(t("skills:toast.md_too_big_import"), "error");
       return;
@@ -525,7 +506,7 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
       showToast(t("skills:toast.read_failed"), "error");
       return;
     }
-    await postMd(raw, file.name, sc);
+    await postMd(raw, file.name);
   }
 
   function dragHasFiles(event: DragEvent): boolean {
@@ -601,8 +582,6 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
     const first = items[0];
     const entry = items.length === 1 && first && first.webkitGetAsEntry ? first.webkitGetAsEntry() : null;
     if (entry && entry.isDirectory) {
-      const sc = checkScope("user");
-      if (!sc) return;
       const collected: ImportEntry[] = [];
       try {
         await collectFolder(entry as FileSystemDirectoryEntry, entry.name, collected);
@@ -619,7 +598,7 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
         showToast(t("skills:toast.too_many_files"), "error");
         return;
       }
-      await postFolder(collected, sc, false);
+      await postFolder(collected, false);
       return;
     }
     const files = Array.from(dt.files || []);
@@ -628,10 +607,8 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
       showToast(t("skills:toast.drop_single"), "error");
       return;
     }
-    const sc = checkScope("user");
-    if (!sc) return;
     if (/\.zip$/i.test(f.name || "")) {
-      await postZip(f, sc, false);
+      await postZip(f, false);
       return;
     }
     if (/\.(md|markdown)$/i.test(f.name || "")) {
@@ -647,7 +624,7 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
         showToast(t("skills:toast.read_failed"), "error");
         return;
       }
-      await postMd(raw, f.name, sc);
+      await postMd(raw, f.name);
       return;
     }
     showToast(t("skills:toast.drop_format"), "error");
@@ -736,7 +713,6 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
     filteredByScope,
     totalSkillsCount,
     noPersonalSkills,
-    filteredTotalCount,
     skillEditMode,
     skillDetail,
     skillForm,

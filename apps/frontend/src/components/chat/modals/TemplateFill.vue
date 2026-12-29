@@ -50,7 +50,7 @@ function variableLabel({ token }: TemplatePiece): string {
           <p v-if="!m.templateFill.fields.length" class="text-xs text-slate-500">
             {{ t("chat:modals.template_fill.no_field") }}
           </p>
-          <div v-for="f in m.templateFill.fields" :key="f.name" data-template-row>
+          <div v-for="f in m.templateFill.fields" :key="f.name">
             <label :for="'tpl-f-' + f.name" class="text-[11px] font-medium text-slate-500 block mb-1">
               {{ fieldLabel(f.name) }}<span v-if="f.required" class="text-red-400"> *</span>
             </label>

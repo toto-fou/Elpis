@@ -467,14 +467,12 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
 
   return {
     binaryPaths,
-    officeTextFallback,
     _binaryRefused,
     _resolveFileViewMode,
     activeFileViewMode,
     activeIsViewer,
     officeIsViewerPath,
     _setWith: withItem,
-    _setWithout: withoutItem,
     imageViewerPath,
     hexViewerData,
     hexViewerLoading,
@@ -483,7 +481,6 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
     _isReadOnlyTab,
     _applyActiveReadOnly,
     _openHex,
-    officeDocs,
     officeNow,
     officeActive,
     officeOpen,
@@ -493,7 +490,6 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
     officeFetchChunk,
     editorRefreshViewer,
     forgetViewer,
-    _officeForget,
     _resetViewersState,
   };
 }

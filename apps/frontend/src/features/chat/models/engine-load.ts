@@ -3,22 +3,14 @@
 
 import { formatNumber } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
-
-interface LoadReading {
-  en_cours?: number | null;
-  en_attente?: number | null;
-  debit_tps?: number | null;
-  cache_prefixe_pct?: number | null;
-  ttft_s?: number | null;
-  prefill_tps?: number | null;
-}
+import type { EngineLoad } from "./models";
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 const decimal = (v: number, digits: number): string => formatNumber(v, { maximumFractionDigits: digits });
 
 /** "2 running · 1 waiting · 41.5 tokens/s · prefill 3 800 tokens/s · 1st token 0.8 s · prefix cache 63 %"; empty if the engine exposes nothing. */
-export function loadSummary(c: LoadReading | null | undefined): string {
+export function loadSummary(c: Partial<EngineLoad> | null | undefined): string {
   if (!c) return "";
   const parts: string[] = [];
   if (isNumber(c.en_cours)) parts.push(t("chat:models.load.running", { count: c.en_cours }));

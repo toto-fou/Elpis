@@ -174,25 +174,16 @@ body.elpis-skin-llamacpp.elpis-app-dark {
   /* light or translucent accent backgrounds → muted */
 body.elpis-skin-llamacpp .bg-amber-500\/10,
 body.elpis-skin-llamacpp .bg-amber-500\/15,
-body.elpis-skin-llamacpp .bg-amber-500\/20,
 body.elpis-skin-llamacpp .bg-blue-300\/70,
 body.elpis-skin-llamacpp .bg-blue-50\/40,
 body.elpis-skin-llamacpp .bg-blue-50\/50,
 body.elpis-skin-llamacpp .bg-blue-500\/10,
 body.elpis-skin-llamacpp .bg-blue-500\/20,
-body.elpis-skin-llamacpp .bg-blue-500\/40,
 body.elpis-skin-llamacpp .bg-blue-500\/5,
-body.elpis-skin-llamacpp .bg-indigo-100,
 body.elpis-skin-llamacpp .bg-indigo-50,
 body.elpis-skin-llamacpp .bg-orange-500\/10,
-body.elpis-skin-llamacpp .bg-purple-100,
 body.elpis-skin-llamacpp .bg-purple-50,
-body.elpis-skin-llamacpp .bg-purple-50\/60,
-body.elpis-skin-llamacpp .bg-purple-500\/10,
-body.elpis-skin-llamacpp .bg-purple-500\/5,
-body.elpis-skin-llamacpp .bg-teal-100,
 body.elpis-skin-llamacpp .bg-teal-50,
-body.elpis-skin-llamacpp .bg-violet-100,
 body.elpis-skin-llamacpp .bg-violet-50,
 body.elpis-skin-llamacpp .bg-yellow-500\/10 { background-color: var(--lc-muted) !important; }
 
@@ -203,19 +194,10 @@ body.elpis-skin-llamacpp .bg-blue-300 { background-color: var(--lc-accent) !impo
 body.elpis-skin-llamacpp .bg-amber-400,
 body.elpis-skin-llamacpp .bg-amber-500,
 body.elpis-skin-llamacpp .bg-amber-600,
-body.elpis-skin-llamacpp .bg-amber-700,
 body.elpis-skin-llamacpp .bg-blue-400,
 body.elpis-skin-llamacpp .bg-blue-500,
-body.elpis-skin-llamacpp .bg-blue-800,
-body.elpis-skin-llamacpp .bg-indigo-600,
-body.elpis-skin-llamacpp .bg-indigo-700,
 body.elpis-skin-llamacpp .bg-orange-500,
-body.elpis-skin-llamacpp .bg-orange-600,
-body.elpis-skin-llamacpp .bg-purple-500,
-body.elpis-skin-llamacpp .bg-purple-600,
-body.elpis-skin-llamacpp .bg-purple-700,
-body.elpis-skin-llamacpp .bg-teal-500,
-body.elpis-skin-llamacpp .bg-violet-600 { background-color: var(--lc-primary) !important; color: var(--lc-primary-foreground) !important; }
+body.elpis-skin-llamacpp .bg-orange-600 { background-color: var(--lc-primary) !important; color: var(--lc-primary-foreground) !important; }
 
   /* light accent texts → muted-foreground */
 body.elpis-skin-llamacpp .text-amber-300,
@@ -223,46 +205,28 @@ body.elpis-skin-llamacpp .text-amber-400,
 body.elpis-skin-llamacpp .text-blue-300\/80,
 body.elpis-skin-llamacpp .text-blue-400\/60,
 body.elpis-skin-llamacpp .text-blue-400\/70,
-body.elpis-skin-llamacpp .text-cyan-400,
 body.elpis-skin-llamacpp .text-indigo-400,
 body.elpis-skin-llamacpp .text-lime-500,
 body.elpis-skin-llamacpp .text-orange-400,
 body.elpis-skin-llamacpp .text-orange-500,
 body.elpis-skin-llamacpp .text-purple-400,
-body.elpis-skin-llamacpp .text-purple-400\/70,
 body.elpis-skin-llamacpp .text-purple-500,
-body.elpis-skin-llamacpp .text-purple-500\/80,
 body.elpis-skin-llamacpp .text-sky-400,
-body.elpis-skin-llamacpp .text-violet-300,
-body.elpis-skin-llamacpp .text-violet-400,
-body.elpis-skin-llamacpp .text-violet-400\/80,
-body.elpis-skin-llamacpp .text-violet-500,
 body.elpis-skin-llamacpp .text-yellow-400,
 body.elpis-skin-llamacpp .text-yellow-500 { color: var(--lc-muted-foreground) !important; }
 
   /* dark accent texts → foreground */
 body.elpis-skin-llamacpp .text-amber-800,
 body.elpis-skin-llamacpp .text-amber-900,
-body.elpis-skin-llamacpp .text-blue-600\/70,
 body.elpis-skin-llamacpp .text-blue-800,
-body.elpis-skin-llamacpp .text-blue-900,
 body.elpis-skin-llamacpp .text-indigo-600,
 body.elpis-skin-llamacpp .text-purple-600,
-body.elpis-skin-llamacpp .text-purple-700,
-body.elpis-skin-llamacpp .text-purple-800,
 body.elpis-skin-llamacpp .text-teal-600,
-body.elpis-skin-llamacpp .text-teal-700,
-body.elpis-skin-llamacpp .text-teal-800,
-body.elpis-skin-llamacpp .text-teal-900,
-body.elpis-skin-llamacpp .text-violet-600,
-body.elpis-skin-llamacpp .text-violet-700,
-body.elpis-skin-llamacpp .text-violet-900\/70 { color: var(--lc-foreground) !important; }
+body.elpis-skin-llamacpp .text-violet-600 { color: var(--lc-foreground) !important; }
 
   /* accent borders → border */
 body.elpis-skin-llamacpp .border-amber-300,
-body.elpis-skin-llamacpp .border-amber-400,
 body.elpis-skin-llamacpp .border-amber-500\/30,
-body.elpis-skin-llamacpp .border-amber-600,
 body.elpis-skin-llamacpp .border-blue-300,
 body.elpis-skin-llamacpp .border-blue-300\/40,
 body.elpis-skin-llamacpp .border-blue-400,
@@ -270,37 +234,12 @@ body.elpis-skin-llamacpp .border-blue-400\/40,
 body.elpis-skin-llamacpp .border-blue-400\/60,
 body.elpis-skin-llamacpp .border-blue-500,
 body.elpis-skin-llamacpp .border-blue-500\/30,
-body.elpis-skin-llamacpp .border-blue-500\/60,
 body.elpis-skin-llamacpp .border-blue-600,
-body.elpis-skin-llamacpp .border-indigo-200,
-body.elpis-skin-llamacpp .border-indigo-500,
-body.elpis-skin-llamacpp .border-indigo-600,
-body.elpis-skin-llamacpp .border-orange-500,
-body.elpis-skin-llamacpp .border-purple-100,
-body.elpis-skin-llamacpp .border-purple-200,
-body.elpis-skin-llamacpp .border-purple-200\/70,
-body.elpis-skin-llamacpp .border-purple-400,
-body.elpis-skin-llamacpp .border-purple-500,
-body.elpis-skin-llamacpp .border-purple-600,
-body.elpis-skin-llamacpp .border-teal-200,
-body.elpis-skin-llamacpp .border-violet-200,
-body.elpis-skin-llamacpp .border-violet-200\/60,
 body.elpis-skin-llamacpp .border-yellow-500,
 body.elpis-skin-llamacpp .outline-blue-400 { border-color: var(--lc-border) !important; }
 
   /* accent rings → ring */
-body.elpis-skin-llamacpp .ring-amber-400,
-body.elpis-skin-llamacpp .ring-amber-500,
-body.elpis-skin-llamacpp .ring-blue-500\/20,
-body.elpis-skin-llamacpp .ring-blue-500\/40,
-body.elpis-skin-llamacpp .ring-blue-500\/60,
-body.elpis-skin-llamacpp .ring-indigo-500,
-body.elpis-skin-llamacpp .ring-purple-500 { --tw-ring-color: var(--lc-ring) !important; }
-
-
-  /* accent-color (range/checkbox) → primary (accent-blue-600: through the bridge) */
-body.elpis-skin-llamacpp .accent-purple-500,
-body.elpis-skin-llamacpp .accent-purple-600 { accent-color: var(--lc-primary) !important; }
+body.elpis-skin-llamacpp .ring-blue-500\/40 { --tw-ring-color: var(--lc-ring) !important; }
 
 /* ════════════════════════════ ART DIRECTION (shapes) ═══════════════════════
  *  Beyond colours: radii, shadows, gradients and arbitrary values follow the
@@ -401,8 +340,6 @@ body.elpis-skin-llamacpp [data-think] {
     padding: 0.4rem 0.7rem;
     margin: 0.4rem 0;
 }
-body.elpis-skin-llamacpp [data-think] [class*="text-violet"] { color: var(--lc-muted-foreground) !important; }
-body.elpis-skin-llamacpp [data-think] [class*="border-violet"] { border-color: var(--lc-border) !important; }
 
 /* §12 — Code blocks: left dark, only their radius follows. */
 body.elpis-skin-llamacpp .code-wrapper { border-radius: var(--radius-md); }

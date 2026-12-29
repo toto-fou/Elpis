@@ -31,7 +31,7 @@
 .skl-btn--secondary:hover:not(:disabled) { background: var(--surface-4); }
 .skl-btn--ghost { background: transparent; color: var(--text-500); }
 .skl-btn--ghost:hover:not(:disabled) { background: var(--surface-3); color: var(--text-700); }
-/* Danger — même recette que .elpis-error-btn (tokens --danger-*). */
+/* Danger: the --danger-* tokens. */
 .skl-btn--danger {
     background: var(--surface);
     color: var(--danger-text);

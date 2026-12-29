@@ -84,7 +84,6 @@ const PRIMARY =
               :class="[CHIP, editor.cropRatio === r ? CHIP_ON : CHIP_OFF]"
               :aria-pressed="editor.cropRatio === r ? 'true' : 'false'"
               :disabled="!editor.canEdit"
-              :data-crop-ratio="r"
               @click="editor.chooseCropRatio(r)"
             >
               {{ ratioLabel(r) }}
@@ -147,7 +146,6 @@ const PRIMARY =
             type="button"
             :class="SECONDARY"
             :disabled="!editor.canEdit"
-            data-flip="horizontal"
             @click="editor.flip('horizontal')"
           >
             <i class="ph ph-flip-horizontal" aria-hidden="true"></i>{{ t("studio:editor.rotate.mirror") }}
@@ -156,7 +154,6 @@ const PRIMARY =
             type="button"
             :class="SECONDARY"
             :disabled="!editor.canEdit"
-            data-flip="vertical"
             @click="editor.flip('vertical')"
           >
             <i class="ph ph-flip-vertical" aria-hidden="true"></i>{{ t("studio:editor.rotate.flip") }}
@@ -241,7 +238,6 @@ const PRIMARY =
             type="button"
             :class="[CHIP, CHIP_OFF]"
             :disabled="!editor.canEdit"
-            :data-resize-percent="p"
             @click="editor.setResizePercent(p)"
           >
             {{ t("studio:editor.resize.percent", { value: p }) }}

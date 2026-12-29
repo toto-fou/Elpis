@@ -122,7 +122,6 @@ export function setupChatCompressionUI(
   }
 
   return {
-    _readCompressionHistory: readHistory,
     _recordCompressionDuration,
     _estimateCompressionMs,
     _startCompressionTick,

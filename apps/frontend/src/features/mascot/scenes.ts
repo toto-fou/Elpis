@@ -29,7 +29,6 @@ export interface Act {
   character?: string | null;
   fade?: boolean;
   pivot?: boolean;
-  drawGun?: boolean;
   holster?: boolean;
   refill?: boolean;
   rejoin?: boolean;
@@ -211,7 +210,7 @@ const GANG_SCENARIOS: Record<string, Scenario> = {
     acts: [
       { t: 0.0, walk: true, x: "shootSpot", speed: 32 },
       { t: 2.2, anim: ["idle"] },
-      { t: 2.4, anim: ["degaine", "idle"], drawGun: true },
+      { t: 2.4, anim: ["degaine", "idle"] },
       { t: 3.0, anim: ["vise", "idle"] },
       { t: 3.3, anim: ["tir", "vise", "idle"], shot: { target: 0, hole: [1, 7] } },
       { t: 3.9, anim: ["tir", "vise", "idle"], shot: { target: 1, hole: [5, 1] } },

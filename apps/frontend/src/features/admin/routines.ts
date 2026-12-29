@@ -34,15 +34,11 @@ export function createRoutinesAdmin(b: BaseAdmin) {
     await trackLoading(
       "loadRoutinesConfig",
       async () => {
-        const r = await http.request(
-          "/api/admin/routines/settings",
-          {},
-          { schema: routinesSettingsResponseSchema },
-        );
+        const r = await http.get("/api/admin/routines/settings", routinesSettingsResponseSchema);
         if (r.type !== "ok") return false;
         e.routinesConfig.value = r.value.config;
         links.markAdminStoreClean("routines");
-        const cats = await http.request("/api/mcp/categories", {}, { schema: schemaReponseCategoriesMcp });
+        const cats = await http.get("/api/mcp/categories", schemaReponseCategoriesMcp);
         if (cats.type === "ok")
           toolCategories.value = cats.value.categories
             .filter((c) => !c.hidden)
@@ -57,10 +53,10 @@ export function createRoutinesAdmin(b: BaseAdmin) {
   async function saveRoutinesConfig(): Promise<boolean> {
     if (routinesSaving.value) return false;
     return whileBusy(routinesSaving, async () => {
-      const r = await http.request(
+      const r = await http.post(
         "/api/admin/routines/settings",
-        { method: "POST" },
-        { json: { routines: e.routinesConfig.value }, schema: routinesSettingsSavedSchema },
+        { routines: e.routinesConfig.value },
+        routinesSettingsSavedSchema,
       );
       if (r.type === "ok") {
         e.routinesConfig.value = r.value.config;
@@ -76,7 +72,7 @@ export function createRoutinesAdmin(b: BaseAdmin) {
 
   async function loadAdminRoutines(): Promise<void> {
     adminRoutinesLoading.value = true;
-    const r = await http.request("/api/admin/routines", {}, { schema: adminRoutinesResponseSchema });
+    const r = await http.get("/api/admin/routines", adminRoutinesResponseSchema);
     adminRoutinesLoading.value = false;
     adminRoutinesFailed.value = r.type !== "ok";
     if (r.type === "ok") adminRoutines.value = r.value.items;

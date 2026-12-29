@@ -102,7 +102,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   }
 
   async function loadProjects(): Promise<void> {
-    const r = await http.request("/api/projects", {}, { schema: projectListSchema });
+    const r = await http.get("/api/projects", projectListSchema);
     if (r.type !== "ok") {
       report(r, t("projects:load_failed"));
       return;
@@ -141,11 +141,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   async function createProject(): Promise<Project | null> {
     const name = (await ctx.openPrompt(t("projects:new")))?.trim();
     if (!name) return null;
-    const r = await http.request(
-      "/api/projects",
-      { method: "POST" },
-      { json: { name }, schema: projectSchema },
-    );
+    const r = await http.post("/api/projects", { name }, projectSchema);
     if (r.type !== "ok") {
       report(r);
       return null;
@@ -155,11 +151,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   }
 
   async function update(p: Project, edit: ProjectDraft & { folder?: string }): Promise<boolean> {
-    const r = await http.request(
-      `/api/projects/${p.id}`,
-      { method: "PATCH" },
-      { json: { ...edit, updated_at: p.updated_at }, schema: projectSchema },
-    );
+    const r = await http.patch(`/api/projects/${p.id}`, { ...edit, updated_at: p.updated_at }, projectSchema);
     if (r.type === "ok") {
       store(r.value);
       return true;
@@ -192,11 +184,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
 
   /** Items of a sandbox folder (`""`: its root), folders first; `null`: it is not there; `undefined`: not read. */
   async function projectFolderItems(path: string): Promise<NoeudArbre[] | null | undefined> {
-    const r = await http.request(
-      "/api/sandbox/tree",
-      { method: "POST" },
-      { json: { paths: [path], budget: 0 }, schema: treeFoldersSchema },
-    );
+    const r = await http.post("/api/sandbox/tree", { paths: [path], budget: 0 }, treeFoldersSchema);
     if (r.type === "ok") return r.value.folders.find((f) => f.path === path)?.items ?? null;
     report(r, t("projects:folder_failed"));
     return undefined;
@@ -206,7 +194,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   async function setProjectFolder(p: Project, typed: string): Promise<boolean> {
     const path = typed.trim();
     if (path) {
-      const r = await http.request("/api/sandbox/mkdir", { method: "POST" }, { json: { path } });
+      const r = await http.post("/api/sandbox/mkdir", { path });
       if (r.type !== "ok") {
         report(r, t("projects:folder_failed"));
         return false;
@@ -234,11 +222,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
         ])
       : (await ctx.openConfirm(title, t("projects:delete_text"), true, t("common:actions.delete"))) && "keep";
     if (!choice) return;
-    const r = await http.request(
-      `/api/projects/${p.id}?chats=${choice}`,
-      { method: "DELETE" },
-      { schema: projectLeftSchema },
-    );
+    const r = await http.delete(`/api/projects/${p.id}?chats=${choice}`, projectLeftSchema);
     if (r.type !== "ok") return report(r);
     const shownDeleted = choice === "delete" && currentChatId.value !== null && chatProject.value === p.id;
     for (const c of projectChats(p.id)) forgetChat(c.id);
@@ -258,10 +242,10 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   }
 
   async function assign(chatId: string, id: string | null): Promise<number | null> {
-    const r = await http.request(
+    const r = await http.put(
       `/api/saved/chats/${encodeURIComponent(chatId)}/project`,
-      { method: "PUT" },
-      { json: { project_id: id }, schema: projectLeftSchema },
+      { project_id: id },
+      projectLeftSchema,
     );
     if (r.type !== "ok") {
       report(r);

@@ -93,7 +93,7 @@ export function createAppearance(
 
   /** Reads `/api/skins` (enabled skins); false if the call fails. */
   async function loadAppSkins(): Promise<boolean> {
-    const r = await ctx.http.request("/api/skins", {}, { schema: skinListSchema });
+    const r = await ctx.http.get("/api/skins", skinListSchema);
     if (r.type !== "ok") return false;
     const skins = r.value.skins.filter(isObject);
     if (skins.length) APP_SKINS.value = skins as SkinApp[];

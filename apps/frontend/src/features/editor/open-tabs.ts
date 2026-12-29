@@ -506,11 +506,7 @@ export function setupEditorTabs(
 
   /** .docx: text extracted by the server, tab read-only. */
   async function openDocx(path: string): Promise<void> {
-    const r = await http.request(
-      sandboxUrl("read-docx?path=") + encodeURIComponent(path),
-      {},
-      { schema: docxSchema },
-    );
+    const r = await http.get(sandboxUrl("read-docx?path=") + encodeURIComponent(path), docxSchema);
     if (r.type === "ok") {
       const text = r.value.text || "";
       originalFileContent[path] = text;

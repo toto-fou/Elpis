@@ -166,7 +166,7 @@ export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: Compos
     isMentionLoading.value = allFiles.length === 0;
     const sessionActive = captureSession(http.session);
     const pending = (async (): Promise<void> => {
-      const res = await http.request("/api/sandbox/tree", {}, { schema: z.unknown() });
+      const res = await http.get("/api/sandbox/tree", z.unknown());
       if (!sessionActive()) return;
       if (res.type === "ok") {
         const data = res.value as { items?: TreeNode[] } | null;

@@ -31,12 +31,6 @@ function result<T, U>(r: ApiResult<T>, read: (v: T) => U): SecretsResult<U> {
   return r.type === "ok" ? { ok: true, value: read(r.value) } : failure<U>(r);
 }
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
-const jsonBody = (method: string, data: unknown): RequestInit => ({
-  method,
-  headers: JSON_HEADERS,
-  body: JSON.stringify(data),
-});
 const segment = (v: number | string): string => encodeURIComponent(String(v));
 
 export function createSecretsApi(http: HttpClient) {
@@ -45,51 +39,35 @@ export function createSecretsApi(http: HttpClient) {
 
   return {
     async list(p: VaultScope): Promise<SecretsResult<Secret[]>> {
-      const r = await http.request(root(p), {}, { schema: schemaReponseSecrets });
+      const r = await http.get(root(p), schemaReponseSecrets);
       return result(r, (v) => v.secrets);
     },
     async create(data: CorpsCreationSecret): Promise<SecretsResult<Secret>> {
-      const r = await http.request("/api/secrets", jsonBody("POST", data), { schema: schemaReponseSecret });
+      const r = await http.post("/api/secrets", data, schemaReponseSecret);
       return result(r, oneSecret);
     },
     async update(id: number, data: CorpsMajSecret): Promise<SecretsResult<Secret>> {
-      const r = await http.request(`/api/secrets/${segment(id)}`, jsonBody("PUT", data), {
-        schema: schemaReponseSecret,
-      });
+      const r = await http.put(`/api/secrets/${segment(id)}`, data, schemaReponseSecret);
       return result(r, oneSecret);
     },
     async rotate(p: VaultScope, id: number, value: string): Promise<SecretsResult<Secret>> {
-      const r = await http.request(`${root(p)}/${segment(id)}/rotate`, jsonBody("POST", { value }), {
-        schema: schemaReponseSecret,
-      });
+      const r = await http.post(`${root(p)}/${segment(id)}/rotate`, { value }, schemaReponseSecret);
       return result(r, oneSecret);
     },
     async verify(id: number): Promise<SecretsResult<Secret>> {
-      const r = await http.request(
-        `/api/secrets/${segment(id)}/verify`,
-        { method: "POST" },
-        { schema: schemaReponseSecret },
-      );
+      const r = await http.post(`/api/secrets/${segment(id)}/verify`, undefined, schemaReponseSecret);
       return result(r, oneSecret);
     },
     async remove(p: VaultScope, id: number): Promise<SecretsResult<true>> {
-      const r = await http.request(`${root(p)}/${segment(id)}`, { method: "DELETE" });
+      const r = await http.delete(`${root(p)}/${segment(id)}`);
       return result(r, () => true as const);
     },
     async attached(chatId: string): Promise<SecretsResult<Secret[]>> {
-      const r = await http.request(
-        `/api/chats/${segment(chatId)}/secrets`,
-        {},
-        {
-          schema: schemaReponseSecretsChat,
-        },
-      );
+      const r = await http.get(`/api/chats/${segment(chatId)}/secrets`, schemaReponseSecretsChat);
       return result(r, (v) => v.secrets);
     },
     async attach(chatId: string, ids: readonly number[]): Promise<SecretsResult<Secret[]>> {
-      const r = await http.request(`/api/chats/${segment(chatId)}/secrets`, jsonBody("PUT", { ids }), {
-        schema: schemaReponseSecretsChat,
-      });
+      const r = await http.put(`/api/chats/${segment(chatId)}/secrets`, { ids }, schemaReponseSecretsChat);
       return result(r, (v) => v.secrets);
     },
   };

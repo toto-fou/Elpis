@@ -410,7 +410,7 @@ export function createVoice(refs: VoiceRefs, ctx: VoiceContext) {
 
   /** Server limits, re-read at each start: a change in the console applies without reloading. */
   async function loadCaps(): Promise<{ maxUtteranceSec: number; sampleRate: number }> {
-    const r = await http.request("/api/voice/status", {}, { schema: schemaReponseEtatVoix });
+    const r = await http.get("/api/voice/status", schemaReponseEtatVoix);
     if (r.type === "ok") {
       return {
         maxUtteranceSec: Number(r.value.max_utterance_sec) || 30,

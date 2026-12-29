@@ -193,11 +193,7 @@ export function pickModel(ctx: Pick<AiContext, "availableModels" | "activeModelI
 
 /** Text the model puts between a prefix and a suffix. */
 export function requestFill(http: HttpClient, prefix: string, suffix: string, model: string) {
-  return http.request(
-    "/api/llm/infill",
-    { method: "POST" },
-    { json: { input_prefix: prefix, input_suffix: suffix, model }, schema: fillSchema },
-  );
+  return http.post("/api/llm/infill", { input_prefix: prefix, input_suffix: suffix, model }, fillSchema);
 }
 
 export function setupEditorFimAi(refs: AiRefs, ctx: AiContext, r: AiCallbacks) {

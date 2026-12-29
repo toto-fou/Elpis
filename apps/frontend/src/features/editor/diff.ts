@@ -293,13 +293,12 @@ export function setupEditorDiff(
       return null;
     }
     // Committed text requested silently: a failure is logged by the client, the comparison stays without reference.
-    const r = await ctx.http.request(
+    const r = await ctx.http.get(
       "/api/sandbox/git/show-file?repo=" +
         encodeURIComponent(repoInfo.repo) +
         "&hash=HEAD&path=" +
         encodeURIComponent(path.slice(repoInfo.prefix.length)),
-      {},
-      { schema: gitFileResponseSchema },
+      gitFileResponseSchema,
     );
     const text = r.type === "ok" ? r.value.content : null;
     headTexts[path] = { text: text };

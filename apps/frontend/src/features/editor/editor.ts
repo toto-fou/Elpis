@@ -240,11 +240,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     {
       openFile: (p, force) => tabs.openFile(p, force),
       searchNames: async (q) => {
-        const r = await http.request(
-          sandboxUrl("search?mode=name&q=" + encodeURIComponent(q)),
-          {},
-          { schema: nameSearchSchema },
-        );
+        const r = await http.get(sandboxUrl("search?mode=name&q=" + encodeURIComponent(q)), nameSearchSchema);
         if (r.type === "ok") return r.value.items.map((i) => i.path);
         log.warnThrottled("editor:quick open search failed", "[editor] quick open search failed:", r.type);
         return [];

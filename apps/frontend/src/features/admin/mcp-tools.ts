@@ -26,9 +26,7 @@ export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpCli
   const mcpExportToken = ref(false);
 
   async function loadOauthClients(): Promise<void> {
-    const d = valueOrNull(
-      await http.request("/api/admin/oauth/clients", {}, { schema: schemaReponseClientsOauth }),
-    );
+    const d = valueOrNull(await http.get("/api/admin/oauth/clients", schemaReponseClientsOauth));
     oauthClients.value = d?.items ?? [];
   }
 
@@ -40,9 +38,7 @@ export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpCli
       t("common:actions.delete"),
     );
     if (!ok) return;
-    const r = await http.request("/api/admin/oauth/clients?client_id=" + encodeURIComponent(c.client_id), {
-      method: "DELETE",
-    });
+    const r = await http.delete("/api/admin/oauth/clients?client_id=" + encodeURIComponent(c.client_id));
     if (r.type !== "ok") {
       toast(t("admin:connections.mcp.delete_failed"), "error");
       return;
@@ -51,9 +47,7 @@ export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpCli
   }
 
   async function loadMcpManifest(): Promise<void> {
-    const d = valueOrNull(
-      await http.request("/api/admin/mcp/manifest", {}, { schema: schemaReponseManifesteAdmin }),
-    );
+    const d = valueOrNull(await http.get("/api/admin/mcp/manifest", schemaReponseManifesteAdmin));
     mcpManifest.value = d ? d.manifest : null;
   }
 
@@ -62,11 +56,7 @@ export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpCli
     mcpManifestBusy.value = true;
     try {
       const d = valueOrNull(
-        await http.request(
-          "/api/admin/mcp/manifest/reload",
-          { method: "POST" },
-          { schema: schemaReponseRechargementManifeste },
-        ),
+        await http.post("/api/admin/mcp/manifest/reload", undefined, schemaReponseRechargementManifeste),
       );
       if (d) {
         const withErrors = d.errors.length > 0;
@@ -92,11 +82,7 @@ export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpCli
         with_token: mcpExportToken.value ? "1" : "0",
       });
       const d = valueOrNull(
-        await http.request(
-          "/api/admin/mcp/manifest/export?" + q.toString(),
-          {},
-          { schema: schemaReponseExportManifeste },
-        ),
+        await http.get("/api/admin/mcp/manifest/export?" + q.toString(), schemaReponseExportManifeste),
       );
       if (!d) {
         toast(t("admin:connections.mcp.export_failed"), "error");

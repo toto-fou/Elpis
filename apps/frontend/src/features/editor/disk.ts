@@ -202,24 +202,21 @@ export function setupEditorDisk<Model extends TextModel>(
       );
     if (paths.length === 0) return;
     // Silent poll: a failure is logged by the client, the next one resumes.
-    const reply = await http.request(
+    const reply = await http.post(
       "/api/sandbox/check-mtimes",
-      { method: "POST" },
       {
-        json: {
-          files: paths.map((p) => {
-            const mt = fileMtimes.value[p];
-            const f: { path: string; mtime: number; sha256?: string } = {
-              path: p,
-              mtime: typeof mt === "number" ? mt : -1,
-            };
-            const sha = fileShas[p];
-            if (sha) f.sha256 = sha;
-            return f;
-          }),
-        },
-        schema: checkSchema,
+        files: paths.map((p) => {
+          const mt = fileMtimes.value[p];
+          const f: { path: string; mtime: number; sha256?: string } = {
+            path: p,
+            mtime: typeof mt === "number" ? mt : -1,
+          };
+          const sha = fileShas[p];
+          if (sha) f.sha256 = sha;
+          return f;
+        }),
       },
+      checkSchema,
     );
     if (reply.type !== "ok") return;
     const data = reply.value;

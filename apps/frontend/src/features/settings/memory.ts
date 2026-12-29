@@ -71,7 +71,7 @@ export function createMemory(ctx: PageDialogs | null | undefined, target: Memory
     userMemoryLoading.value = true;
     userMemoryError.value = "";
     try {
-      const d = valueOrNull(await http.request(url(), {}, { schema: schemaReponseEtatMemoire }));
+      const d = valueOrNull(await http.get(url(), schemaReponseEtatMemoire));
       if (d) userMemory.value = d;
       else userMemoryError.value = t("settings:memory.errors.load");
     } finally {
@@ -178,11 +178,7 @@ export function createMemory(ctx: PageDialogs | null | undefined, target: Memory
     const errors: string[] = [];
     try {
       for (const j of jobs) {
-        const r = await http.request(url(`/${j.kind}`), {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ entries: j.entries, before: storedEntries(j.kind) }),
-        });
+        const r = await http.put(url(`/${j.kind}`), { entries: j.entries, before: storedEntries(j.kind) });
         if (r.type === "ok") continue;
         const msg = detail(r);
         errors.push(
@@ -232,7 +228,7 @@ export function createMemory(ctx: PageDialogs | null | undefined, target: Memory
     if (!ok) return;
     userMemoryDeleting.value = true;
     try {
-      const r = await http.request(url(), { method: "DELETE" });
+      const r = await http.delete(url());
       if (r.type === "ok") {
         toast(t("settings:memory.erased"), "success");
         await loadUserMemory();
@@ -286,11 +282,7 @@ export function setupMemory(
 
   async function persistMemoryEnabled(): Promise<void> {
     const val = !!dep.settings.value.memory_enabled;
-    const r = await http.request("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ memory_enabled: val }),
-    });
+    const r = await http.put("/api/settings", { memory_enabled: val });
     if (r.type !== "ok") {
       toast(
         t("error" in r ? "settings:preferences.failed" : "settings:preferences.network", {

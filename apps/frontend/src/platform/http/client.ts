@@ -53,6 +53,21 @@ export class HttpClient {
     return this.#call(url, init, opts, (res) => res.text()).then((r) => this.#decode(url, r, schema));
   }
 
+  /** The same request by verb, for a call without header, signal or body of its own. */
+  get<T = undefined>(url: string, schema?: ZodType<T>): Promise<ApiResult<T>> {
+    return this.request(url, {}, schema ? { schema } : {});
+  }
+  delete<T = undefined>(url: string, schema?: ZodType<T>): Promise<ApiResult<T>> {
+    return this.request(url, { method: "DELETE" }, schema ? { schema } : {});
+  }
+  readonly post = this.#sender("POST");
+  readonly put = this.#sender("PUT");
+  readonly patch = this.#sender("PATCH");
+  #sender(method: string) {
+    return <T = undefined>(url: string, json?: unknown, schema?: ZodType<T>): Promise<ApiResult<T>> =>
+      this.request(url, { method }, { ...(json !== undefined && { json }), ...(schema && { schema }) });
+  }
+
   /** Text body of the response (the error detail of a plain-text 4xx is in `error.raw`). */
   text(url: string, init: RequestInit = {}, opts: CallOptions = {}): Promise<ApiResult<string>> {
     return this.#call(url, init, opts, (res) => res.text());

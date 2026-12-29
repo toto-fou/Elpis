@@ -434,7 +434,7 @@ export function createSandboxAdmin(b: BaseAdmin) {
     await whileBusy(staleNetBusy, async () => {
       let succeeded = 0;
       for (const c of staleNetContainers.value) {
-        const r = await http.request(`/api/admin/sandbox/containers/${c.user_id}`, { method: "DELETE" });
+        const r = await http.delete(`/api/admin/sandbox/containers/${c.user_id}`);
         if (r.type === "ok") succeeded++;
       }
       showToast(
@@ -453,7 +453,7 @@ export function createSandboxAdmin(b: BaseAdmin) {
 
   async function loadExecConfig(): Promise<void> {
     try {
-      const r = await http.request("/api/admin/executors", {}, { schema: schemaReponseExecuteurs });
+      const r = await http.get("/api/admin/executors", schemaReponseExecuteurs);
       if (r.type !== "ok") {
         loadFailed(
           "loadExecConfig",
@@ -497,7 +497,7 @@ export function createSandboxAdmin(b: BaseAdmin) {
   /** Resolved domains, containers to recreate, accounts and machine reading, in the background: a slow resolution does not hold the page; a failure is shown by the view. */
   async function loadExecStatus(): Promise<void> {
     const generation = stateGeneration;
-    const r = await http.request("/api/admin/executors/status", {}, { schema: schemaReponseEtatExecuteurs });
+    const r = await http.get("/api/admin/executors/status", schemaReponseEtatExecuteurs);
     if (generation !== stateGeneration) return;
     if (r.type !== "ok") {
       netState.value = "failed";
@@ -554,11 +554,7 @@ export function createSandboxAdmin(b: BaseAdmin) {
     }
   }
   async function loadExecHealthcheck(): Promise<void> {
-    const r = await http.request(
-      "/api/admin/executors/healthcheck",
-      {},
-      { schema: schemaReponseSanteDocker },
-    );
+    const r = await http.get("/api/admin/executors/healthcheck", schemaReponseSanteDocker);
     execHealthcheck.value = r.type === "ok" ? r.value : null;
   }
   /** The detail of a server refusal (profile validation rules) keeps its own toast; the summary is the page's. */
@@ -570,11 +566,7 @@ export function createSandboxAdmin(b: BaseAdmin) {
       if (p.mode !== "allowlist_ip" || !p._draft) continue;
       for (const f of NET_FIELDS) commitNetValue(p, f.key);
     }
-    const r = await http.request(
-      "/api/admin/executors",
-      { method: "POST" },
-      { json: { executors: execConfigPayload() }, schema: schemaWritten },
-    );
+    const r = await http.post("/api/admin/executors", { executors: execConfigPayload() }, schemaWritten);
     if (r.type !== "ok") {
       const detail =
         r.type === "rejected" || r.type === "forbidden" || r.type === "conflict" ? r.error.detail : null;
@@ -595,7 +587,7 @@ export function createSandboxAdmin(b: BaseAdmin) {
   }
 
   async function loadSandboxContainers(): Promise<void> {
-    const r = await http.request("/api/admin/sandbox/containers", {}, { schema: schemaReponseConteneurs });
+    const r = await http.get("/api/admin/sandbox/containers", schemaReponseConteneurs);
     if (r.type === "ok") sandboxContainers.value = r.value.containers;
     else {
       reportReadFailure(ctx, r, t("admin:sandbox.containers.unavailable"));

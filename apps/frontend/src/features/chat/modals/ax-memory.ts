@@ -36,7 +36,7 @@ export function createAxMemory({ http, ctx }: AxMemoryDeps) {
   async function loadAxSites(): Promise<boolean> {
     axLoading.value = true;
     try {
-      const r = await http.request("/api/ax/sites", {}, { schema: objectSchema });
+      const r = await http.get("/api/ax/sites", objectSchema);
       if (r.type !== "ok") {
         const text = t("chat:modals.ax.unavailable");
         reportFailure(ctx.showToast, r, text, { network: text });
@@ -58,11 +58,7 @@ export function createAxMemory({ http, ctx }: AxMemoryDeps) {
     if (!axTrees.value[site]) {
       axTreeLoading.value = { ...axTreeLoading.value, [site]: true };
       try {
-        const r = await http.request(
-          "/api/ax/sites/" + encodeURIComponent(site) + "/tree-ascii",
-          {},
-          { schema: objectSchema },
-        );
+        const r = await http.get("/api/ax/sites/" + encodeURIComponent(site) + "/tree-ascii", objectSchema);
         if (r.type === "ok")
           axTrees.value = {
             ...axTrees.value,

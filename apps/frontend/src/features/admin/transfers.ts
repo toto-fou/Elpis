@@ -287,17 +287,9 @@ export function createTransfers(b: BaseAdmin) {
     let stopped = false;
     cancel = () => {
       stopped = true;
-      void http.request(
-        "/api/admin/backup/job/cancel",
-        { method: "POST" },
-        { json: {}, schema: schemaReponseAnnulationSauvegarde },
-      );
+      void http.post("/api/admin/backup/job/cancel", {}, schemaReponseAnnulationSauvegarde);
     };
-    const start = await http.request(
-      "/api/admin/backup/job",
-      { method: "POST" },
-      { json: { scope }, schema: schemaReponseDebutSauvegarde },
-    );
+    const start = await http.post("/api/admin/backup/job", { scope }, schemaReponseDebutSauvegarde);
     if (start.type !== "ok" && !("status" in start && start.status === 409)) {
       cancel = null;
       const message = failureText(start);
@@ -308,7 +300,7 @@ export function createTransfers(b: BaseAdmin) {
     for (;;) {
       await new Promise((r) => setTimeout(r, 1000));
       if (stopped || !transferModal.value.active) return;
-      const r = await http.request("/api/admin/backup/job", {}, { schema: schemaReponseTacheSauvegarde });
+      const r = await http.get("/api/admin/backup/job", schemaReponseTacheSauvegarde);
       if (stopped) return;
       if (r.type !== "ok") {
         cancel = null;
@@ -443,7 +435,7 @@ export function createTransfers(b: BaseAdmin) {
 
   let ownRemoteBackup = "";
   async function loadRemoteBackup(): Promise<void> {
-    const r = await http.request("/api/admin/backup/remote", {}, { schema: schemaReponseSauvegardeDistante });
+    const r = await http.get("/api/admin/backup/remote", schemaReponseSauvegardeDistante);
     if (r.type !== "ok") {
       reportReadFailure(ctx, r, t("admin:transfers.remote.unavailable"));
       return;
@@ -527,11 +519,7 @@ export function createTransfers(b: BaseAdmin) {
   async function testRemoteBackup(): Promise<void> {
     await whileBusy(remoteBackupBusy, async () => {
       await saveRemoteBackup();
-      const r = await http.request(
-        "/api/admin/backup/remote/test",
-        { method: "POST" },
-        { schema: objectSchema },
-      );
+      const r = await http.post("/api/admin/backup/remote/test", undefined, objectSchema);
       if (r.type !== "ok") {
         const failure = failureText(r, t("admin:common.ask_admin"));
         if (failure !== null) showToast(t("admin:transfers.failed", { detail: failure }), "error");
@@ -549,10 +537,10 @@ export function createTransfers(b: BaseAdmin) {
     await whileBusy(remoteBackupBusy, async () => {
       await saveRemoteBackup();
       showToast(t("admin:transfers.remote.sending"), "info");
-      const r = await http.request(
+      const r = await http.post(
         "/api/admin/backup/remote/send",
-        { method: "POST" },
-        { json: { scope: remoteBackup.value.scope }, schema: objectSchema },
+        { scope: remoteBackup.value.scope },
+        objectSchema,
       );
       if (r.type !== "ok") {
         const failure = failureText(r, t("admin:common.ask_admin"));

@@ -18,11 +18,7 @@ export function downloadLink(href: string, name: string): void {
 
 /** Asks the server for the zip of `paths` (folders kept whole), then hands it to the browser's own download. */
 export async function startDownload(http: HttpClient, paths: readonly string[]): Promise<ApiResult<unknown>> {
-  const r = await http.request(
-    "/api/sandbox/download/job",
-    { method: "POST" },
-    { json: { paths }, schema: downloadJobStartSchema },
-  );
+  const r = await http.post("/api/sandbox/download/job", { paths }, downloadJobStartSchema);
   if (r.type === "ok")
     downloadLink(`/api/sandbox/download/job/${encodeURIComponent(r.value.id)}`, r.value.name);
   return r;

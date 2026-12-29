@@ -165,7 +165,7 @@ export function createLogs(b: BaseAdmin) {
       if (f.levels.length) qs.set("levels", f.levels.join(","));
       if (f.categories.length) qs.set("categories", f.categories.join(","));
       if (since !== null) qs.set("since_ts", String(since));
-      const r = await b.http.request("/api/admin/logs/recent?" + qs.toString(), {}, { schema: objectSchema });
+      const r = await b.http.get("/api/admin/logs/recent?" + qs.toString(), objectSchema);
       if (!current()) return;
       if (r.type !== "ok") {
         logsFailure.value = true;

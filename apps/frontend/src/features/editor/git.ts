@@ -215,7 +215,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   const repoPrefix = (): string =>
     gitCurrentRepo.value && gitCurrentRepo.value !== "." ? gitCurrentRepo.value + "/" : "";
   const post = (url: string, body: Record<string, unknown>): Promise<ApiResult<undefined>> =>
-    http.request(url, POST, { json: body });
+    http.post(url, body);
   /** Repo creation: the body (chosen repo, message) must never make a created repo look like a failure. */
   const postText = (url: string, body: Record<string, unknown>): Promise<ApiResult<string>> =>
     http.text(url, POST, { json: body });
@@ -292,7 +292,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   async function load<T>(key: string, url: string, label: string, schema: z.ZodType<T>): Promise<T | null> {
     const repo = gitCurrentRepo.value;
     const alive = captureSession(ctx.session);
-    const r = await http.request("/api/sandbox/git/" + url, {}, { schema });
+    const r = await http.get("/api/sandbox/git/" + url, schema);
     // The list of repos belongs to none of them.
     if (key !== "repos" && repo !== gitCurrentRepo.value) return null;
     if (r.type === "ok") {
@@ -322,11 +322,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   async function gitLoadBranches(): Promise<void> {
     const repo = gitCurrentRepo.value;
     if (!repo) return;
-    const r = await http.request(
-      "/api/sandbox/git/branches" + gq(),
-      {},
-      { schema: gitBranchesResponseSchema },
-    );
+    const r = await http.get("/api/sandbox/git/branches" + gq(), gitBranchesResponseSchema);
     if (repo !== gitCurrentRepo.value) return;
     // Silent refresh: the client logs a refusal or an unreadable reply.
     if (r.type === "ok") gitBranches.value = r.value;
@@ -436,10 +432,9 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     if (!connectorId) return;
     gitCloneReposLoading.value = true;
     try {
-      const r = await http.request(
+      const r = await http.get(
         "/api/git/connectors/" + encodeURIComponent(connectorId) + "/repos",
-        {},
-        { schema: gitConnectorReposResponseSchema },
+        gitConnectorReposResponseSchema,
       );
       if (connectorId !== gitCloneConnectorId.value) return;
       if (r.type === "ok" && r.value.ok) {
@@ -593,10 +588,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   async function gitFetch(): Promise<void> {
     const failed = remoteFailure(t("editor:git.fetch_failed"), gitFetch);
     await runBusy(async () => {
-      const r = await http.request("/api/sandbox/git/fetch", POST, {
-        json: gcreds(gb()),
-        schema: gitFetchResponseSchema,
-      });
+      const r = await http.post("/api/sandbox/git/fetch", gcreds(gb()), gitFetchResponseSchema);
       if (r.type !== "ok") {
         failed(r);
         return;
@@ -690,10 +682,9 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     }
     gitMergeBranch.value = branch;
     await runBusy(async () => {
-      const r = await http.request(
+      const r = await http.get(
         "/api/sandbox/git/merge-preview" + gqAnd("branch=" + encodeURIComponent(branch)),
-        {},
-        { schema: gitMergePreviewResponseSchema },
+        gitMergePreviewResponseSchema,
       );
       if (branch !== gitMergeBranch.value) return;
       gitMergePreview.value = r.type === "ok" ? r.value : null;
@@ -704,10 +695,11 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   async function gitExecuteMerge(strategy?: string): Promise<void> {
     if (!gitMergeBranch.value) return;
     await runBusy(async () => {
-      const r = await http.request("/api/sandbox/git/merge", POST, {
-        json: gb({ branch: gitMergeBranch.value, strategy: strategy || "" }),
-        schema: gitMergeResponseSchema,
-      });
+      const r = await http.post(
+        "/api/sandbox/git/merge",
+        gb({ branch: gitMergeBranch.value, strategy: strategy || "" }),
+        gitMergeResponseSchema,
+      );
       if (r.type !== "ok") {
         // Unreadable reply: the merge may have happened; the status tells where the repo stands.
         if (r.type === "invalid") showToast(t("editor:git.merge_unconfirmed"), "error");
@@ -770,10 +762,11 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   async function gitMergeResolve(strategy: "current" | "incoming", files: string[] = []): Promise<void> {
     const stash = gitStatus.value?.operation === "stash";
     await runBusy(async () => {
-      const r = await http.request("/api/sandbox/git/merge-resolve", POST, {
-        json: gb({ strategy, files }),
-        schema: gitResolveResponseSchema,
-      });
+      const r = await http.post(
+        "/api/sandbox/git/merge-resolve",
+        gb({ strategy, files }),
+        gitResolveResponseSchema,
+      );
       if (r.type !== "ok") {
         if (r.type === "invalid") showToast(t("editor:git.resolve_unconfirmed"), "error");
         else showFailure(r, t("editor:git.resolve_failed"));
@@ -834,10 +827,9 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   async function gitViewCommitDiff({ hash, message }: SandboxGitCommit): Promise<void> {
     const repo = gitCurrentRepo.value;
     await runBusy(async () => {
-      const r = await http.request(
+      const r = await http.get(
         "/api/sandbox/git/commit-diff" + gqAnd("hash=" + encodeURIComponent(hash)),
-        {},
-        { schema: gitCommitDiffResponseSchema },
+        gitCommitDiffResponseSchema,
       );
       if (repo !== gitCurrentRepo.value) return;
       if (r.type === "ok") gitDiffData.value = { hash, message, files: r.value.files };
@@ -847,11 +839,10 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
 
   /** Text of a file in a commit, empty when that commit does not have it. */
   async function readVersion(hash: string, filePath: string): Promise<string> {
-    const r = await http.request(
+    const r = await http.get(
       "/api/sandbox/git/show-file" +
         gqAnd("hash=" + encodeURIComponent(hash) + "&path=" + encodeURIComponent(filePath)),
-      {},
-      { schema: gitFileResponseSchema },
+      gitFileResponseSchema,
     );
     if (r.type === "ok") return r.value.content || "";
     if (r.type === "rejected" && r.status === 404) return "";
@@ -964,11 +955,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     const repo = gitCurrentRepo.value;
     gitCommitSuggesting.value = true;
     try {
-      const diffRes = await http.request(
-        "/api/sandbox/git/diff" + gqAnd("staged=1"),
-        {},
-        { schema: gitDiffResponseSchema },
-      );
+      const diffRes = await http.get("/api/sandbox/git/diff" + gqAnd("staged=1"), gitDiffResponseSchema);
       if (diffRes.type !== "ok") {
         showFailure(diffRes, t("editor:git.diff_unavailable"));
         return;

@@ -221,7 +221,7 @@ export function createMemoryCards(
 
   async function loadDetail(op: string): Promise<void> {
     details[op] = { state: "loading", data: null, error: "" };
-    const r = await ctx.http.request("/api/memory/ops/" + encodeURIComponent(op), {}, { schema: schemaBody });
+    const r = await ctx.http.get("/api/memory/ops/" + encodeURIComponent(op), schemaBody);
     if (r.type === "ok") details[op] = { state: "ok", data: r.value as EffectDetail["data"], error: "" };
     else {
       const error = failureMessage(r, t("chat:message.memory.detail_unavailable"), {
@@ -245,10 +245,10 @@ export function createMemoryCards(
     const cur: EffectDetail = details[op] || { state: "ok", data: null, error: "" };
     if (cur.undoing) return;
     details[op] = { ...cur, undoing: true, error: "" };
-    const r = await ctx.http.request(
+    const r = await ctx.http.post(
       "/api/memory/ops/" + encodeURIComponent(op) + "/undo",
-      { method: "POST" },
-      { schema: schemaBody },
+      undefined,
+      schemaBody,
     );
     const j = r.type === "ok" ? r.value : null;
     if (r.type === "ok" && record(j) && j.op) {
@@ -265,11 +265,7 @@ export function createMemoryCards(
         r.type === "ok" || r.type === "server" || r.type === "invalid"
           ? t("chat:message.memory.undo_unconfirmed")
           : (refusalDetail(r) ?? t("chat:message.memory.undo_failed"));
-      const r2 = await ctx.http.request(
-        "/api/memory/ops/" + encodeURIComponent(op),
-        {},
-        { schema: schemaBody },
-      );
+      const r2 = await ctx.http.get("/api/memory/ops/" + encodeURIComponent(op), schemaBody);
       details[op] = {
         state: "ok",
         data: r2.type === "ok" ? (r2.value as EffectDetail["data"]) : cur.data,

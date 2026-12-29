@@ -266,11 +266,7 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
     if (text === lastWritten) return;
     lastWritten = text;
     settings.value.sampling_override = clean;
-    const r = await ctx.http.request(
-      "/api/settings",
-      { method: "PUT" },
-      { json: { sampling_override: clean } },
-    );
+    const r = await ctx.http.put("/api/settings", { sampling_override: clean });
     if (r.type === "ok") forgetLegacyStorage();
     else {
       lastWritten = "";
@@ -348,12 +344,11 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
     const engineKey = engineOf();
     effectiveParamsLoading.value = true;
     try {
-      const r = await ctx.http.request(
+      const r = await ctx.http.get(
         `/api/llm/models/${encodeURIComponent(id)}/effective-params?task=chat` +
           (degraded ? "&degraded=1" : "") +
           (engineKey ? "&engine=" + encodeURIComponent(engineKey) : ""),
-        {},
-        { schema: z.unknown() },
+        z.unknown(),
       );
       if (read !== lastRead) return;
       const parsed = r.type === "ok" ? readParams(r.value) : null;

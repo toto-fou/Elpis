@@ -165,10 +165,10 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
   async function ensureServerChat(source: string, run?: ReadRun): Promise<string | false> {
     if (r.currentChatId.value) return r.currentChatId.value;
     const wanted = r.chatProject?.value ?? null;
-    const res = await ctx.http.request(
+    const res = await ctx.http.post(
       "/api/saved/chats/new",
-      { method: "POST" },
-      { json: { plan_mode: !!e.planMode.value, project_id: wanted }, schema: schemaReponseNouveauChat },
+      { plan_mode: !!e.planMode.value, project_id: wanted },
+      schemaReponseNouveauChat,
     );
     if (res.type !== "ok" || !res.value.id) return false;
     const id = res.value.id;
@@ -750,11 +750,9 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       if (!sessionActive()) return;
       ctx.showToast(t("chat:core.generation.stop_failed"), "error");
     };
-    void ctx.http
-      .request("/api/chat/cancel", { method: "POST" }, { json: cid ? { chat_id: cid } : {} })
-      .then((rep) => {
-        if (rep.type === "network" || rep.type === "server") warn();
-      });
+    void ctx.http.post("/api/chat/cancel", cid ? { chat_id: cid } : {}).then((rep) => {
+      if (rep.type === "network" || rep.type === "server") warn();
+    });
   }
 
   function cancelSide(chatId: string): void {
@@ -824,11 +822,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     if (!partial || !r.isStreaming.value) return;
     const cid0 = r.currentChatId.value || "";
     if (cid0) {
-      const rep = await ctx.http.request(
-        "/api/chat/reasoning-end",
-        { method: "POST" },
-        { json: { chat_id: cid0 }, schema: z.unknown() },
-      );
+      const rep = await ctx.http.post("/api/chat/reasoning-end", { chat_id: cid0 }, z.unknown());
       if (rep.type === "ok" && isObject(rep.value) && rep.value["ok"]) {
         l.patch(assistantIdx, { thinkingOpen: false });
         return;

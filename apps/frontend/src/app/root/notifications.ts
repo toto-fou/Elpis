@@ -123,10 +123,9 @@ export function createNotifications(dep: NotificationsDeps) {
     notifLoading.value = true;
     notifError.value = false;
     try {
-      const r = await dep.http.request(
+      const r = await dep.http.get(
         "/api/notifications?limit=" + String(PAGE_SIZE),
-        {},
-        { schema: schemaReponseNotifications },
+        schemaReponseNotifications,
       );
       if (r.type === "ok") {
         notifications.value = r.value.items;
@@ -155,10 +154,9 @@ export function createNotifications(dep: NotificationsDeps) {
     if (!last) return;
     notifLoading.value = true;
     try {
-      const r = await dep.http.request(
+      const r = await dep.http.get(
         "/api/notifications?limit=" + String(PAGE_SIZE) + "&before=" + String(last.id),
-        {},
-        { schema: schemaReponseNotifications },
+        schemaReponseNotifications,
       );
       if (r.type === "ok") {
         notifications.value = notifications.value.concat(r.value.items);
@@ -174,7 +172,7 @@ export function createNotifications(dep: NotificationsDeps) {
   }
 
   async function refreshNotifUnread(): Promise<void> {
-    const r = await dep.http.request("/api/notifications/unread-count", {}, { schema: schemaReponseNonLues });
+    const r = await dep.http.get("/api/notifications/unread-count", schemaReponseNonLues);
     if (r.type === "ok") notifUnread.value = r.value.count;
   }
 
@@ -186,10 +184,10 @@ export function createNotifications(dep: NotificationsDeps) {
     const n = notifications.value.find((x) => x.id === id);
     if (n && !n.read_at) n.read_at = serverNowSeconds();
     readUnread(
-      await dep.http.request(
+      await dep.http.patch(
         "/api/notifications/" + String(id) + "/read",
-        { method: "PATCH" },
-        { schema: schemaReponseNotificationModifiee },
+        undefined,
+        schemaReponseNotificationModifiee,
       ),
     );
   }
@@ -204,9 +202,7 @@ export function createNotifications(dep: NotificationsDeps) {
     else next.delete(n.id);
     notifNewIds.value = next;
     const path = "/api/notifications/" + String(n.id) + (wasRead ? "/unread" : "/read");
-    readUnread(
-      await dep.http.request(path, { method: "PATCH" }, { schema: schemaReponseNotificationModifiee }),
-    );
+    readUnread(await dep.http.patch(path, undefined, schemaReponseNotificationModifiee));
   }
 
   async function markAllNotifsRead(): Promise<void> {
@@ -214,22 +210,12 @@ export function createNotifications(dep: NotificationsDeps) {
     for (const n of notifications.value) if (!n.read_at) n.read_at = now;
     notifUnread.value = 0;
     notifNewIds.value = new Set();
-    await dep.http.request(
-      "/api/notifications/read-all",
-      { method: "POST" },
-      { schema: schemaReponseToutLu },
-    );
+    await dep.http.post("/api/notifications/read-all", undefined, schemaReponseToutLu);
   }
 
   async function deleteNotif(id: Notification["id"]): Promise<void> {
     notifications.value = notifications.value.filter((n) => n.id !== id);
-    readUnread(
-      await dep.http.request(
-        "/api/notifications/" + String(id),
-        { method: "DELETE" },
-        { schema: schemaReponseNotificationModifiee },
-      ),
-    );
+    readUnread(await dep.http.delete("/api/notifications/" + String(id), schemaReponseNotificationModifiee));
   }
 
   // Deferred clearing: the list disappears at once, the server is emptied only when the "Cancel" toast ends.
@@ -242,11 +228,7 @@ export function createNotifications(dep: NotificationsDeps) {
     let undone = false;
     const sessionAlive = captureSession(dep.http.session);
     const clearOnServer = (): void => {
-      void dep.http.request(
-        "/api/notifications/clear",
-        { method: "POST" },
-        { schema: schemaReponseToutEffacer },
-      );
+      void dep.http.post("/api/notifications/clear", undefined, schemaReponseToutEffacer);
     };
     dep.showToast(t("shell:notifications.cleared", { count: before.list.length }), "success", {
       duration: 6000,
@@ -271,11 +253,7 @@ export function createNotifications(dep: NotificationsDeps) {
     const now = serverNowSeconds();
     for (const n of notifications.value) if (!n.read_at) n.read_at = now;
     notifUnread.value = 0;
-    await dep.http.request(
-      "/api/notifications/read-all",
-      { method: "POST" },
-      { schema: schemaReponseToutLu },
-    );
+    await dep.http.post("/api/notifications/read-all", undefined, schemaReponseToutLu);
   }
 
   // Clock of the "… ago" labels: runs only while the panel is open (one-minute granularity).

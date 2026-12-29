@@ -213,7 +213,7 @@ export function setupEditorTerminal(
   // Container start shared by the editor and terminal openings; a failure allows a retry.
   let sandboxInit: Promise<boolean> | null = null;
   async function probeSandbox(): Promise<z.infer<typeof schemaReponseBacMoi> | null> {
-    return valueOrNull(await http.request("/api/sandbox/me", {}, { schema: schemaReponseBacMoi }));
+    return valueOrNull(await http.get("/api/sandbox/me", schemaReponseBacMoi));
   }
   async function startSandbox(): Promise<boolean> {
     let probe: z.infer<typeof schemaReponseBacMoi> | null;
@@ -235,11 +235,7 @@ export function setupEditorTerminal(
       error: null,
     };
     try {
-      const res = await http.request(
-        "/api/sandbox/me",
-        { method: "POST" },
-        { json: { mode: "docker" }, schema: schemaReponseChoixBac },
-      );
+      const res = await http.post("/api/sandbox/me", { mode: "docker" }, schemaReponseChoixBac);
       if (res.type !== "ok") throw new Error(startFailureMessage(res));
       const data = res.value;
       const o = terminalInitOverlay.value;
@@ -255,7 +251,7 @@ export function setupEditorTerminal(
       const start = Date.now();
       while (Date.now() - start < 60000) {
         await wait(800);
-        const res2 = await http.request("/api/sandbox/me", {}, { schema: schemaReponseBacMoi });
+        const res2 = await http.get("/api/sandbox/me", schemaReponseBacMoi);
         if (res2.type === "network" || res2.type === "expired" || res2.type === "stale")
           throw new Error(startFailureMessage(res2));
         if (res2.type !== "ok") continue;
@@ -311,18 +307,14 @@ export function setupEditorTerminal(
 
   const urlSessions = "/api/terminal/sessions";
   async function listSessions(): Promise<z.infer<typeof schemaReponseSessionsTerminal> | null> {
-    return valueOrNull(await http.request(urlSessions, {}, { schema: schemaReponseSessionsTerminal }));
+    return valueOrNull(await http.get(urlSessions, schemaReponseSessionsTerminal));
   }
   async function createSession(
     name?: string,
   ): Promise<
     Partial<z.infer<typeof schemaReponseCreerSessionTerminal>> & { error?: string; message?: string }
   > {
-    const res = await http.request(
-      urlSessions,
-      { method: "POST" },
-      { json: name ? { name } : {}, schema: schemaReponseCreerSessionTerminal },
-    );
+    const res = await http.post(urlSessions, name ? { name } : {}, schemaReponseCreerSessionTerminal);
     if (res.type === "ok") return res.value;
     if (res.type === "rejected" && res.status === 429) return { error: "limit" };
     // Session ended or stale reply: already announced by the session guard.
@@ -333,14 +325,14 @@ export function setupEditorTerminal(
   }
   /** Removal of a session row; its caller counts a 404 as removed, so that a failure never drops the tab. */
   function _apiDeleteSession(sid: string): Promise<ApiResult<undefined>> {
-    return http.request(urlSessions + "/" + encodeURIComponent(sid), { method: "DELETE" });
+    return http.delete(urlSessions + "/" + encodeURIComponent(sid));
   }
   function renameSession(sid: string, name: string): Promise<ApiResult<undefined>> {
-    return http.request(urlSessions + "/" + encodeURIComponent(sid), { method: "PATCH" }, { json: { name } });
+    return http.patch(urlSessions + "/" + encodeURIComponent(sid), { name });
   }
 
   function resizeLegacy(rows: number, cols: number): void {
-    void http.request("/api/terminal/resize", { method: "POST" }, { json: { rows, cols } }).then((res) => {
+    void http.post("/api/terminal/resize", { rows, cols }).then((res) => {
       if (res.type !== "ok")
         log.warnThrottled("terminal:history resize failed", "[terminal] history resize failed:", res.type);
     });
@@ -468,7 +460,7 @@ export function setupEditorTerminal(
       warnKeystrokesLost(state);
       return;
     }
-    void http.request("/api/terminal/input", { method: "POST" }, { json: { data } }).then((res) => {
+    void http.post("/api/terminal/input", { data }).then((res) => {
       if (res.type === "ok") state.inputDropWarned = false;
       else {
         log.warnThrottled("terminal:input request failed", "[terminal] input request failed:", res.type);
@@ -874,7 +866,7 @@ export function setupEditorTerminal(
     termSessionStatus.value = {};
     termMultiSession.value = true;
     showTerminal.value = false;
-    const res = await http.request("/api/terminal/kill", { method: "POST" });
+    const res = await http.post("/api/terminal/kill");
     if (res.type !== "ok") log.warn("[terminal] terminal kill request failed:", res.type);
   }
 

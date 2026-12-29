@@ -67,9 +67,7 @@ export function setupGitConnectors(
   const gitConnAdvanced = ref(false);
 
   async function loadGitConnectors(): Promise<void> {
-    const d = valueOrNull(
-      await http.request("/api/git/connectors", {}, { schema: gitConnectorsResponseSchema }),
-    );
+    const d = valueOrNull(await http.get("/api/git/connectors", gitConnectorsResponseSchema));
     if (!d) return;
     gitConnectors.value = d.connectors;
     gitConnTypes.value = d.provider_types;
@@ -193,11 +191,9 @@ export function setupGitConnectors(
         username: f.username.trim(),
         ...(token ? { token } : {}),
       };
-      const r = await http.request(
-        editing ? `/api/git/connectors/${f.id}` : "/api/git/connectors",
-        { method: editing ? "PUT" : "POST" },
-        { json: body },
-      );
+      const r = await (editing
+        ? http.put(`/api/git/connectors/${f.id}`, body)
+        : http.post("/api/git/connectors", body));
       if (r.type === "ok") {
         gitConnForm.value = null;
         await loadGitConnectors();
@@ -216,7 +212,7 @@ export function setupGitConnectors(
       true,
     );
     if (!ok) return;
-    const r = await http.request(`/api/git/connectors/${c.id}`, { method: "DELETE" });
+    const r = await http.delete(`/api/git/connectors/${c.id}`);
     if (r.type === "ok") {
       await loadGitConnectors();
       afterChange();
@@ -229,11 +225,7 @@ export function setupGitConnectors(
       gitConnTest.value = { ...gitConnTest.value, [c.id]: result };
     };
     setTest({ testing: true });
-    const r = await http.request(
-      `/api/git/connectors/${c.id}/test`,
-      { method: "POST" },
-      { schema: gitConnectorTestResponseSchema },
-    );
+    const r = await http.post(`/api/git/connectors/${c.id}/test`, undefined, gitConnectorTestResponseSchema);
     if (r.type === "ok") setTest(r.value);
     else if (r.type === "invalid") setTest({ ok: false, error: "parse" });
     else if ("error" in r) {

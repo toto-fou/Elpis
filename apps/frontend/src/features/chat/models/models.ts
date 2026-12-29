@@ -275,7 +275,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
 
   async function loadLlmConnectors(): Promise<void> {
     const sessionActive = captureSession(http.session);
-    const res = await http.request("/api/llm/connectors", {}, { schema: schemaBody });
+    const res = await http.get("/api/llm/connectors", schemaBody);
     if (res.type !== "ok") {
       reportConnectors(res, sessionActive);
       return;
@@ -332,10 +332,9 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
       canManage: false,
     };
     try {
-      const res = await http.request(
+      const res = await http.get(
         "/api/llm/connectors/" + key + "/models" + (force ? "?fresh=1" : ""),
-        {},
-        { schema: schemaBody },
+        schemaBody,
       );
       if (!sessionActive()) return;
       if (res.type === "ok") {
@@ -485,10 +484,9 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     if (ctxInProgress.has(ck)) return;
     ctxInProgress.add(ck);
     try {
-      const res = await http.request(
+      const res = await http.get(
         "/api/llm/models/" + encodeURIComponent(modelId) + "/props?engine=" + encodeURIComponent(engineKey),
-        {},
-        { schema: schemaBody },
+        schemaBody,
       );
       if (res.type === "ok") {
         const n = nCtxOf(res.value);
@@ -526,11 +524,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
   // Model window read once per load, not at each poll.
   async function readModelCtx(modelId: string): Promise<void> {
     if (!modelId) return;
-    const res = await http.request(
-      "/api/llm/models/" + encodeURIComponent(modelId) + "/props",
-      {},
-      { schema: schemaBody },
-    );
+    const res = await http.get("/api/llm/models/" + encodeURIComponent(modelId) + "/props", schemaBody);
     if (res.type === "ok") {
       const n = nCtxOf(res.value);
       if (n > 0) {
@@ -624,7 +618,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     }
     modelsLoading.value = true;
     modelsError.value = "";
-    const res = await http.request("/api/llm/models", {}, { schema: schemaBody });
+    const res = await http.get("/api/llm/models", schemaBody);
     if (res.type === "ok") _applyModelData(res.value);
     else
       modelsError.value =
@@ -688,13 +682,12 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     modelPropsLoading.value = true;
     modelPropsData.value = null;
     showModelProps.value = true;
-    const res = await http.request(
+    const res = await http.get(
       "/api/llm/models/" +
         encodeURIComponent(modelId) +
         "/props" +
         (engineKey && engineKey !== "builtin" ? "?engine=" + encodeURIComponent(engineKey) : ""),
-      {},
-      { schema: schemaBody },
+      schemaBody,
     );
     if (mine !== propsSeq) return;
     if (res.type === "ok") modelPropsData.value = res.value;
@@ -711,7 +704,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     while (Date.now() < limit) {
       await sleep(2000);
       if (mine !== pollGen) return false;
-      const res = await http.request("/api/llm/models", {}, { schema: schemaBody });
+      const res = await http.get("/api/llm/models", schemaBody);
       if (res.type === "ok") {
         const json = res.value;
         const list =
@@ -786,11 +779,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     modelLoadingId.value = modelId;
     const stopTrack = trackLoad(modelId);
     try {
-      const res = await http.request(
-        "/api/llm/models/load",
-        { method: "POST" },
-        { json: { model_path: modelId }, schema: schemaBody },
-      );
+      const res = await http.post("/api/llm/models/load", { model_path: modelId }, schemaBody);
       if (res.type === "ok") {
         const data = res.value;
         if (isObject(data) && data["ok"]) {
@@ -833,11 +822,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     modelLoadStage.value = "";
     showToast(t("chat:models.waiting_requests"), "info");
     try {
-      const res = await http.request(
-        "/api/llm/models/unload",
-        { method: "POST" },
-        { json: { model_id: modelId }, schema: schemaBody },
-      );
+      const res = await http.post("/api/llm/models/unload", { model_id: modelId }, schemaBody);
       if (res.type === "ok") {
         const data = res.value;
         if (isObject(data) && data["ok"]) {
@@ -896,13 +881,10 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
       stopTrack = trackLoad(modelId, engine);
     }
     try {
-      const res = await http.request(
+      const res = await http.post(
         "/api/llm/models/" + (isLoaded ? "unload" : "load"),
-        { method: "POST" },
-        {
-          json: isLoaded ? { model_id: modelId, engine } : { model_path: modelId, engine },
-          schema: schemaBody,
-        },
+        isLoaded ? { model_id: modelId, engine } : { model_path: modelId, engine },
+        schemaBody,
       );
       const d = res.type === "ok" ? (isObject(res.value) ? res.value : {}) : rawRefusal(res);
       if (res.type === "ok" && d["ok"]) {

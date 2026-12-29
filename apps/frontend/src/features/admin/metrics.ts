@@ -446,11 +446,7 @@ export function createMetrics(b: BaseAdmin) {
     warning: string,
     typedWord?: string,
   ): Promise<boolean> {
-    const probe = await http.request(
-      "/api/admin/metrics/purge",
-      { method: "POST" },
-      { json: { ...body, dry_run: true }, schema: objectSchema },
-    );
+    const probe = await http.post("/api/admin/metrics/purge", { ...body, dry_run: true }, objectSchema);
     if (probe.type !== "ok") {
       reportReadFailure(ctx, probe, t("admin:metrics.purge.unavailable"));
       return false;
@@ -547,7 +543,7 @@ export function createMetrics(b: BaseAdmin) {
     }
     try {
       if (!dashboardData.value.layout.length) {
-        const res = await http.request("/api/admin/stats-dynamic?layout=1", {}, { schema: objectSchema });
+        const res = await http.get("/api/admin/stats-dynamic?layout=1", objectSchema);
         if (maSequence !== sequenceStats) return;
         if (res.type !== "ok") return failure(res);
         const json = res.value;
@@ -559,7 +555,7 @@ export function createMetrics(b: BaseAdmin) {
         .map((w) => w.id)
         .filter((id) => isWidgetVisible(id) && (first || !liveTimer || !WIDGETS_LIVE.includes(id)));
       if (ids.length) {
-        const res = await http.request(dataUrl(ids), {}, { schema: objectSchema });
+        const res = await http.get(dataUrl(ids), objectSchema);
         if (maSequence !== sequenceStats) return;
         if (res.type !== "ok") return failure(res);
         const json = res.value;
@@ -580,7 +576,7 @@ export function createMetrics(b: BaseAdmin) {
   /** Widget data just displayed, without waiting for the next poll. */
   async function loadWidgets(ids: readonly string[]): Promise<void> {
     const scope = dashboardScope.value;
-    const res = await http.request(dataUrl(ids), {}, { schema: objectSchema });
+    const res = await http.get(dataUrl(ids), objectSchema);
     // Period changed while waiting: this response is stale.
     if (res.type === "ok" && scope === dashboardScope.value) mergeData(res.value);
     void ctx.nextTick().then(renderDynamicDashboard);
@@ -664,10 +660,9 @@ export function createMetrics(b: BaseAdmin) {
   async function refreshLiveWidgets(): Promise<void> {
     const visibles = WIDGETS_LIVE.filter(isWidgetVisible);
     if (!visibles.length) return;
-    const res = await http.request(
+    const res = await http.get(
       "/api/admin/stats-dynamic?ids=" + encodeURIComponent(visibles.join(",")),
-      {},
-      { schema: objectSchema },
+      objectSchema,
     );
     if (res.type !== "ok") return;
     const data = asObject(res.value["data"]);

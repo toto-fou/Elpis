@@ -21,9 +21,7 @@ export function setupAdminToolHosts(ctx: PageDialogs | null | undefined, http: H
   const toolhostBusy = ref(false);
 
   async function loadToolhosts(): Promise<void> {
-    toolhosts.value = valueOrNull(
-      await http.request("/api/admin/toolhosts", {}, { schema: schemaReponseHotesOutils }),
-    );
+    toolhosts.value = valueOrNull(await http.get("/api/admin/toolhosts", schemaReponseHotesOutils));
   }
 
   async function action(userId: string | number, migrate: boolean): Promise<void> {
@@ -42,14 +40,10 @@ export function setupAdminToolHosts(ctx: PageDialogs | null | undefined, http: H
     try {
       const url =
         "/api/admin/toolhosts/placements/" + encodeURIComponent(String(userId)) + (migrate ? "/migrate" : "");
-      const init: RequestInit = {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ host_id: host }),
-      };
+      const body = { host_id: host };
       const r = migrate
-        ? await http.request(url, init, { schema: schemaReponseMigrationPlacement })
-        : await http.request(url, init, { schema: schemaReponsePlacement });
+        ? await http.post(url, body, schemaReponseMigrationPlacement)
+        : await http.post(url, body, schemaReponsePlacement);
       if (r.type === "ok") {
         const files = (r.value as { files?: unknown }).files;
         toast(

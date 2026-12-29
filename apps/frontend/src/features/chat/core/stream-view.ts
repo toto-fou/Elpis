@@ -1009,13 +1009,11 @@ export function createStreamView(c: ChatCore) {
   function deferredCancellation(run: TaskRun, cid: string): void {
     if (!run.cancelRequested || run.cancelSent) return;
     run.cancelSent = true;
-    void ctx.http
-      .request("/api/chat/task-cancel", { method: "POST" }, { json: { child_id: cid } })
-      .then((rep) => {
-        if (rep.type === "network" || rep.type === "server") {
-          ctx.showToast(t("chat:core.flow.task_stop_failed"), "error");
-        }
-      });
+    void ctx.http.post("/api/chat/task-cancel", { child_id: cid }).then((rep) => {
+      if (rep.type === "network" || rep.type === "server") {
+        ctx.showToast(t("chat:core.flow.task_stop_failed"), "error");
+      }
+    });
   }
 
   // Consumption reported by the engine ("tick" step on each request, final step); `tokens` stays the context.

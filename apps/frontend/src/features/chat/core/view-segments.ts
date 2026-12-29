@@ -208,11 +208,7 @@ export function createViewSegments(c: ChatCore, showSteps: (s: readonly ChatStep
     if (!run || run.state !== "running" || run.cancelRequested) return;
     patchSubAgent(run, { cancelRequested: true });
     if (!run.id) return;
-    const rep = await ctx.http.request(
-      "/api/chat/task-cancel",
-      { method: "POST" },
-      { json: { child_id: run.id } },
-    );
+    const rep = await ctx.http.post("/api/chat/task-cancel", { child_id: run.id });
     if (rep.type !== "ok") log.warn("[chat] child run acknowledgement failed", rep.type);
   }
 

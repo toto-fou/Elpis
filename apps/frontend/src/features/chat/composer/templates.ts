@@ -65,7 +65,7 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
   const { items: templatesAll, load: loadTemplates } = serverList<Template>(
     "templates:changed",
     async () => {
-      const res = await ctx.http.request("/api/prompt-templates", {}, { schema: z.unknown() });
+      const res = await ctx.http.get("/api/prompt-templates", z.unknown());
       if (res.type !== "ok") return null;
       const body = res.value;
       const items = body && typeof body === "object" ? (body as { items?: unknown }).items : null;

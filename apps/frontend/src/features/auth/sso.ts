@@ -142,8 +142,8 @@ export function setupSso(http: HttpClient, hooks: SsoHooks, env: SsoEnv) {
     if (next !== "") body.oauth_next = next;
     const r: ApiResult<{ url: string }> = await http.request(
       `/api/auth/oidc/${encodeURIComponent(id)}/start`,
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
-      { schema: schemaReponseDepartOidc, ignore401: true },
+      { method: "POST" },
+      { json: body, schema: schemaReponseDepartOidc, ignore401: true },
     );
     if (r.type === "ok") {
       const url = httpsUrl(r.value.url);
@@ -263,12 +263,8 @@ export function setupSso(http: HttpClient, hooks: SsoHooks, env: SsoEnv) {
     try {
       r = await http.request(
         "/api/auth/oidc/link-proof",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ password: proofPassword.value }),
-        },
-        { schema: schemaReponsePreuveLienReussie, ignore401: true },
+        { method: "POST" },
+        { json: { password: proofPassword.value }, schema: schemaReponsePreuveLienReussie, ignore401: true },
       );
     } finally {
       proofPassword.value = "";

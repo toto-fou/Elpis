@@ -149,7 +149,7 @@ export function createSandboxImport(dep: ImportDeps) {
     const url =
       "/api/sandbox/upload-chunk?path=" + encodeURIComponent(rel) + "&upload_id=" + encodeURIComponent(id);
     // Cleanup without follow-up: a failure is logged by the client, the server ends up purging the chunks.
-    const go = (): void => void dep.http.request(url, { method: "DELETE" });
+    const go = (): void => void dep.http.delete(url);
     go();
     setTimeout(go, 2500);
   }

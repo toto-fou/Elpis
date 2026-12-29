@@ -108,7 +108,7 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
       const gen = generation();
       // Token requested silently: a failure is logged by the client; the preview stays empty.
       inFlight = deps.http
-        .request("/api/sandbox/preview-token", {}, { schema: schemaReponseJetonApercu })
+        .get("/api/sandbox/preview-token", schemaReponseJetonApercu)
         .then((r) => {
           if (r.type !== "ok" || !r.value.token || gen !== generation()) return;
           previewToken.value = r.value.token;
@@ -123,7 +123,7 @@ export function setupEditorPreview(session: SessionManager | null, deps: Preview
   }
 
   async function refreshServers(): Promise<void> {
-    const r = await deps.http.request("/api/sandbox/web-servers", {}, { schema: webServersReplySchema });
+    const r = await deps.http.get("/api/sandbox/web-servers", webServersReplySchema);
     if (r.type === "ok") previewServers.value = r.value.servers;
   }
 

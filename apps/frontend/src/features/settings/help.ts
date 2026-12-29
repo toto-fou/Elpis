@@ -33,11 +33,7 @@ export function createHelp(vue: VueApi, ctx: SettingsContext) {
   async function load(): Promise<void> {
     const lang = activeLanguage.value;
     isLoadingReadme.value = true;
-    const r = await ctx.http.request(
-      isConsolePage() ? "/api/admin/help" : "/api/help/readme",
-      {},
-      { schema: schemaReponseAide },
-    );
+    const r = await ctx.http.get(isConsolePage() ? "/api/admin/help" : "/api/help/readme", schemaReponseAide);
     const text = r.type === "ok" ? r.value.content : "";
     loaded = text && lang;
     readmeContent.value = text || t("settings:help.unavailable");

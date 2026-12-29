@@ -193,7 +193,7 @@ export function createPersistence(vue: VueApi, settings: Ref<AppSettings>, ctx: 
     const before = snapshotValues(keys);
     const body: Record<string, unknown> = {};
     for (const k of keys) body[k] = settings.value[k];
-    const r = await ctx.http.request("/api/settings", { method: "PUT" }, { json: body });
+    const r = await ctx.http.put("/api/settings", body);
     const ok = r.type === "ok";
     if (!ok) {
       const message = settingsErrorMessage(r);
@@ -233,7 +233,7 @@ export function createPersistence(vue: VueApi, settings: Ref<AppSettings>, ctx: 
     const keys = Object.keys(body);
     const before = snapshotValues(keys);
     const undo = (): void => restore(keys, before);
-    const r = await ctx.http.request("/api/settings", { method: "PUT" }, { json: body });
+    const r = await ctx.http.put("/api/settings", body);
     if (r.type !== "ok") {
       undo();
       if (r.type === "network") ctx.showToast(messages.network, "error");

@@ -291,7 +291,7 @@ export function createMcp(
   const mcpSharedList = computed(() => sharedMcpServers.value.filter(matches));
 
   async function loadSharedMcpServers(): Promise<void> {
-    const r = await http.request("/api/mcp/shared-servers", {}, { schema: schemaReponseServeursPartages });
+    const r = await http.get("/api/mcp/shared-servers", schemaReponseServeursPartages);
     if (r.type === "ok") {
       sharedMcpServers.value = r.value.servers;
       return;
@@ -475,7 +475,7 @@ export function createMcp(
 
   // After a save: the local copy held the secrets typed; the core's view (or else the redacted copy) replaces it.
   async function rereadPersonalServers(): Promise<void> {
-    const r = await http.request("/api/settings", {}, { schema: mcpSettingsSchema });
+    const r = await http.get("/api/settings", mcpSettingsSchema);
     const read = r.type === "ok" ? normalizeMcpServers(r.value.mcp_servers) : null;
     if (r.type !== "ok") log.warn("[settings] MCP servers reread failed, redacted local copy kept", r.type);
     const own = read ?? (settings.value.mcp_servers ?? []).map(withoutSecrets);
@@ -523,11 +523,8 @@ export function createMcp(
 
   async function savePublished(f: McpForm): Promise<string | null> {
     const url = f.id ? "/api/mcp/shared-servers/" + encodeURIComponent(f.id) : "/api/mcp/shared-servers";
-    const r = await http.request(
-      url,
-      { method: f.id ? "PUT" : "POST" },
-      { json: { ...serverBody(f), enabled: f.enabled }, schema: schemaReponseServeurPartage },
-    );
+    const body = { ...serverBody(f), enabled: f.enabled };
+    const r = await http[f.id ? "put" : "post"](url, body, schemaReponseServeurPartage);
     if (r.type === "ok" || r.type === "invalid") {
       // The core's response is authoritative if rereading the library fails.
       if (r.type === "ok") {
@@ -602,11 +599,7 @@ export function createMcp(
     testedConfig[key] = fingerprint(f);
     mcpTests.value[key] = { busy: true, ok: null, msg: "", ms: 0, names: [] };
     let state: McpTestState;
-    const r = await http.request(
-      "/api/mcp/test",
-      { method: "POST" },
-      { json: body, schema: schemaReponseTestMcp },
-    );
+    const r = await http.post("/api/mcp/test", body, schemaReponseTestMcp);
     if (r.type === "ok")
       state = r.value.ok
         ? { busy: false, ok: true, msg: "", ms: r.value.ms, names: r.value.tools }
@@ -651,9 +644,7 @@ export function createMcp(
         });
         if (!ok) return;
       } else {
-        const r = await http.request("/api/mcp/shared-servers/" + encodeURIComponent(id), {
-          method: "DELETE",
-        });
+        const r = await http.delete("/api/mcp/shared-servers/" + encodeURIComponent(id));
         if (r.type !== "ok") {
           reportFailure(showToast, r, t("settings:mcp.errors.delete_refused"), {
             detail: true,

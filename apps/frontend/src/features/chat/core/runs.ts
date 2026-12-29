@@ -54,7 +54,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
   async function refreshActiveRuns(): Promise<void> {
     if (!r.user.value) return;
     let ids: string[] | null = null;
-    const rep = await ctx.http.request("/api/chats/active-runs", {}, { schema: schemaBody });
+    const rep = await ctx.http.get("/api/chats/active-runs", schemaBody);
     if (rep.type === "ok") {
       const d = rep.value;
       const raw = d && typeof d === "object" ? (d as { chat_ids?: unknown }).chat_ids : null;
@@ -176,10 +176,9 @@ export function createRuns(c: ChatCore, session: SessionManager) {
       }
       let inProgress: boolean | null = null;
       let vanished = false;
-      const rep = await ctx.http.request(
+      const rep = await ctx.http.get(
         "/api/chat/" + encodeURIComponent(id) + "/generation-status",
-        {},
-        { schema: schemaBody },
+        schemaBody,
       );
       if (rep.type === "ok") {
         const d = rep.value;
@@ -269,11 +268,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     const id = String(chatId || "");
     if (!id) return;
     let st: GenerationStatus | null = null;
-    const rep = await ctx.http.request(
-      "/api/chat/" + encodeURIComponent(id) + "/generation-status",
-      {},
-      { schema: schemaBody },
-    );
+    const rep = await ctx.http.get("/api/chat/" + encodeURIComponent(id) + "/generation-status", schemaBody);
     if (rep.type === "ok") {
       const d = rep.value;
       st = d && typeof d === "object" ? (d as GenerationStatus) : null;
@@ -480,7 +475,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     }
     const tracker = String(e.followedRunChatId.value || "") === id;
     if (tracker || e.activeRunIds.value.includes(id)) {
-      void ctx.http.request("/api/chat/cancel", { method: "POST" }, { json: { chat_id: id } }).then((rep) => {
+      void ctx.http.post("/api/chat/cancel", { chat_id: id }).then((rep) => {
         if (rep.type !== "ok") log.warn("[chat] cancel before delete failed", rep.type);
       });
       if (tracker) stopFollowRun();

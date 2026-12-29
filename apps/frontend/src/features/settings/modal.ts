@@ -148,11 +148,10 @@ export function createModal(
     }
     persistence.passwordSaving.value = true;
     try {
-      const r = await http.request(
-        "/api/users/change-password",
-        { method: "POST" },
-        { json: { old_password: f.old_password, new_password: f.new_password } },
-      );
+      const r = await http.post("/api/users/change-password", {
+        old_password: f.old_password,
+        new_password: f.new_password,
+      });
       if (r.type === "ok") {
         showToast(t("settings:modal.password_updated"));
         passwordForm.value = { ...EMPTY_PASSWORD };
@@ -202,7 +201,7 @@ export function createModal(
   async function removeAvatar(): Promise<void> {
     const ok = await openConfirm(t("settings:modal.avatar_delete"), "", true);
     if (!ok) return;
-    const r = await http.request("/api/settings/avatar", { method: "DELETE" });
+    const r = await http.delete("/api/settings/avatar");
     if (r.type === "ok") {
       if (user.value) user.value.avatar = "";
       return;

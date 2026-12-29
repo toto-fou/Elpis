@@ -30,11 +30,7 @@ export function createManualCompaction(c: ChatCore) {
       e.compressionCapped.value = null;
       return;
     }
-    const res = await ctx.http.request(
-      "/api/chat/" + encodeURIComponent(id) + "/compression-state",
-      {},
-      { schema: schemaBody },
-    );
+    const res = await ctx.http.get("/api/chat/" + encodeURIComponent(id) + "/compression-state", schemaBody);
     if (String(r.currentChatId.value) !== String(id)) return;
     if (res.type === "ok") {
       const d = res.value;
@@ -91,13 +87,10 @@ export function createManualCompaction(c: ChatCore) {
         };
     };
     try {
-      const res = await ctx.http.request(
+      const res = await ctx.http.post(
         "/api/chat/" + encodeURIComponent(id) + "/compress",
-        { method: "POST" },
-        {
-          json: { model: e.selectedModel.value || null, connector_id: e.selectedConnector.value || null },
-          schema: schemaBody,
-        },
+        { model: e.selectedModel.value || null, connector_id: e.selectedConnector.value || null },
+        schemaBody,
       );
       const raw: unknown = res.type === "ok" ? res.value : "error" in res ? res.error.raw : null;
       const d = isObject(raw) ? raw : null;

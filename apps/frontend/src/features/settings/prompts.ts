@@ -118,7 +118,7 @@ export function createPrompts(
   };
 
   async function loadSavedPrompts(): Promise<void> {
-    const r = await http.request("/api/prompts", {}, { schema: schemaReponsePrompts });
+    const r = await http.get("/api/prompts", schemaReponsePrompts);
     if (r.type === "ok") savedPromptsList.value = r.value.items;
     else reportFailure(showToast, r, t("settings:prompts.errors.list_unavailable"));
   }
@@ -188,7 +188,7 @@ export function createPrompts(
   async function saveThisPrompt(content: string): Promise<void> {
     const title = await openPrompt(t("settings:prompts.save_title"), "");
     if (!title) return;
-    const r = await http.request("/api/prompts", { method: "POST" }, { json: { title, content } });
+    const r = await http.post("/api/prompts", { title, content });
     if (r.type !== "ok") reportFailure(showToast, r, t("settings:prompts.errors.save_failed"));
     notify("prompts:changed");
   }
@@ -201,7 +201,7 @@ export function createPrompts(
       t("common:actions.delete"),
     );
     if (!confirmed) return;
-    const r = await http.request(`/api/prompts/${id}`, { method: "DELETE" });
+    const r = await http.delete(`/api/prompts/${id}`);
     if (r.type !== "ok") reportFailure(showToast, r, t("settings:prompts.errors.delete_failed"));
     void loadSavedPrompts();
     notify("prompts:changed");
@@ -244,7 +244,7 @@ export function createPrompts(
   );
 
   async function loadPromptTemplates(): Promise<void> {
-    const r = await http.request("/api/prompt-templates", {}, { schema: schemaReponseModelesPrompt });
+    const r = await http.get("/api/prompt-templates", schemaReponseModelesPrompt);
     if (r.type === "ok") templatesList.value = r.value.items;
     else reportFailure(showToast, r, t("settings:prompts.errors.templates_unavailable"));
   }
@@ -346,11 +346,10 @@ export function createPrompts(
     templateSaving.value = true;
     templateFormError.value = "";
     try {
-      const r = await http.request(
-        f.id ? `/api/prompt-templates/${f.id}` : "/api/prompt-templates",
-        { method: f.id ? "PUT" : "POST" },
-        { json: { name, title: f.title || "", content: f.content } },
-      );
+      const body = { name, title: f.title || "", content: f.content };
+      const r = await (f.id
+        ? http.put(`/api/prompt-templates/${f.id}`, body)
+        : http.post("/api/prompt-templates", body));
       if (r.type === "ok") {
         showToast(
           f.id ? t("settings:prompts.template_updated") : t("settings:prompts.template_created", { name }),
@@ -381,7 +380,7 @@ export function createPrompts(
       t("common:actions.delete"),
     );
     if (!ok) return;
-    const r = await http.request(`/api/prompt-templates/${tpl.id}`, { method: "DELETE" });
+    const r = await http.delete(`/api/prompt-templates/${tpl.id}`);
     if (r.type === "ok") {
       if (templateForm.value?.id === tpl.id) templateForm.value = null;
       await loadPromptTemplates();
@@ -409,14 +408,14 @@ export function createPrompts(
   let inboxTimer: ReturnType<typeof setInterval> | null = null;
 
   async function loadSharedPrompts(): Promise<void> {
-    const r = await http.request("/api/prompts/shared", {}, { schema: schemaReponsePromptsPartages });
+    const r = await http.get("/api/prompts/shared", schemaReponsePromptsPartages);
     if (r.type === "ok") sharedPromptsList.value = r.value.items;
     else reportFailure(showToast, r, t("settings:prompts.errors.shared_unavailable"));
   }
 
   async function refreshInboxCount(): Promise<void> {
     // Background poll: a failure is traced by the client, with no message on screen.
-    const r = await http.request("/api/inbox/count", {}, { schema: schemaReponseBoiteReception });
+    const r = await http.get("/api/inbox/count", schemaReponseBoiteReception);
     if (r.type === "ok") inboxCount.value = r.value.count || 0;
   }
 
@@ -456,7 +455,7 @@ export function createPrompts(
       t("common:actions.delete"),
     );
     if (!confirmed) return;
-    const r = await http.request(`/api/prompts/shared/${id}`, { method: "DELETE" });
+    const r = await http.delete(`/api/prompts/shared/${id}`);
     if (r.type === "ok") {
       void loadSharedPrompts();
       void refreshInboxCount();
@@ -472,7 +471,7 @@ export function createPrompts(
       t("settings:prompts.clear_shared.confirm"),
     );
     if (!confirmed) return;
-    const r = await http.request("/api/prompts/shared/all", { method: "DELETE" });
+    const r = await http.delete("/api/prompts/shared/all");
     if (r.type === "ok") {
       void loadSharedPrompts();
       void refreshInboxCount();
@@ -488,10 +487,10 @@ export function createPrompts(
       true,
     );
     if (!confirmed) return;
-    const r = await http.request(
+    const r = await http.post(
       "/api/prompts/shared/delete-batch",
-      { method: "POST" },
-      { json: { ids: sharedSelected.value }, schema: schemaReponseSuppressionPrompts },
+      { ids: sharedSelected.value },
+      schemaReponseSuppressionPrompts,
     );
     if (r.type === "ok") {
       showToast(t("settings:prompts.delete_selected.done", { count: r.value.deleted }));
@@ -547,7 +546,7 @@ export function createPrompts(
     selectAllUsers.value = false;
     selectedGroupFilter.value = null;
     isShareModalOpen.value = true;
-    const r = await http.request("/api/users/lite", {}, { schema: schemaReponseComptesLite });
+    const r = await http.get("/api/users/lite", schemaReponseComptesLite);
     if (r.type === "ok") {
       allUsersLite.value = r.value.users;
       myGroups.value = r.value.my_groups;
@@ -566,11 +565,10 @@ export function createPrompts(
     if (shareTargetUsers.value.length === 0 || !promptToShare.value || shareSending.value) return;
     shareSending.value = true;
     try {
-      const r = await http.request(
-        "/api/prompts/share",
-        { method: "POST" },
-        { json: { prompt_id: promptToShare.value.id, user_ids: shareTargetUsers.value } },
-      );
+      const r = await http.post("/api/prompts/share", {
+        prompt_id: promptToShare.value.id,
+        user_ids: shareTargetUsers.value,
+      });
       if (r.type === "ok") {
         showToast(t("settings:prompts.shared"));
         isShareModalOpen.value = false;

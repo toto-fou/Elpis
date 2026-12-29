@@ -58,10 +58,9 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
     const id = prelinkId.value;
     if (id === null) return;
     const me = ++prelinkSequence;
-    const r = await http.request(
+    const r = await http.get(
       `${BASE}/${encodeURIComponent(id)}/prelinks`,
-      {},
-      { schema: schemaReponseRattachementsPrepares },
+      schemaReponseRattachementsPrepares,
     );
     if (me !== prelinkSequence) return;
     if (r.type === "ok") {
@@ -112,18 +111,12 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
       return;
     await whileBusy(prelinksBusy, async () => {
       prelinksError.value = "";
-      const r = await http.request(
-        `${BASE}/${encodeURIComponent(id)}/prelinks`,
-        { method: "POST" },
-        {
-          json: {
-            user_id: f.user_id,
-            expected: f.expected.trim(),
-            waiver: admin ? false : f.waiver,
-            confirm_admin: admin,
-          },
-        },
-      );
+      const r = await http.post(`${BASE}/${encodeURIComponent(id)}/prelinks`, {
+        user_id: f.user_id,
+        expected: f.expected.trim(),
+        waiver: admin ? false : f.waiver,
+        confirm_admin: admin,
+      });
       if (r.type !== "ok") {
         prelinksError.value = serverError(r) ?? "";
         return;
@@ -148,9 +141,7 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
     if (!ok) return;
     await whileBusy(prelinksBusy, async () => {
       prelinksError.value = "";
-      const r = await http.request(`${BASE}/${encodeURIComponent(id)}/prelinks/${p.id}`, {
-        method: "DELETE",
-      });
+      const r = await http.delete(`${BASE}/${encodeURIComponent(id)}/prelinks/${p.id}`);
       if (r.type !== "ok") prelinksError.value = serverError(r) ?? "";
       else await prelinksLoad();
     });
@@ -178,11 +169,9 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
     if (!u || detachBusy.value || detachPassword.value === "") return;
     await whileBusy(detachBusy, async () => {
       detachError.value = "";
-      const r = await http.request(
-        `/api/admin/users/${u.id}/identity/detach`,
-        { method: "POST" },
-        { json: { new_password: detachPassword.value } },
-      );
+      const r = await http.post(`/api/admin/users/${u.id}/identity/detach`, {
+        new_password: detachPassword.value,
+      });
       if (r.type !== "ok") {
         detachError.value = serverError(r) ?? "";
         return;

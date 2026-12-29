@@ -185,11 +185,6 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
   const skinImportInput: Ref<HTMLInputElement | null> = ref(null);
   const skinImportErr = ref("");
   const skinEd: Ref<SkinEditor | null> = ref(null);
-  const json = (method: string, body: unknown): RequestInit => ({
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
 
   function apply(d: { skins: SkinConsole[]; default: string; enforced: boolean }): void {
     skinAdm.value.list = d.skins;
@@ -208,7 +203,7 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     skinAdm.value.loading = true;
     skinAdm.value.error = "";
     try {
-      const r = await http.request("/api/admin/skins", {}, { schema: schemaReponseSkinsConsole });
+      const r = await http.get("/api/admin/skins", schemaReponseSkinsConsole);
       if (r.type === "ok") {
         apply(r.value);
         skinAdm.value.loaded = true;
@@ -223,9 +218,7 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
   async function putState(body: unknown, busyId: string): Promise<boolean> {
     skinAdmBusy.value = busyId;
     try {
-      const r = await http.request("/api/admin/skins", json("PUT", body), {
-        schema: schemaReponseSkinsConsole,
-      });
+      const r = await http.put("/api/admin/skins", body, schemaReponseSkinsConsole);
       if (r.type !== "ok") {
         const message = failureText(
           r,
@@ -273,11 +266,7 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     if (!ok) return;
     skinAdmBusy.value = sk.id;
     try {
-      const r = await http.request(
-        "/api/admin/skins/" + encodeURIComponent(sk.id),
-        { method: "DELETE" },
-        { schema: schemaReponseSkinSupprime },
-      );
+      const r = await http.delete("/api/admin/skins/" + encodeURIComponent(sk.id), schemaReponseSkinSupprime);
       if (r.type !== "ok") {
         const message = failureText(
           r,
@@ -377,11 +366,7 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     const id = base?.id ?? "";
     let detail: DetailSkin | null = null;
     if (base && source === "plugin") {
-      const r = await http.request(
-        "/api/admin/skins/" + encodeURIComponent(id),
-        {},
-        { schema: schemaDetailSkin },
-      );
+      const r = await http.get("/api/admin/skins/" + encodeURIComponent(id), schemaDetailSkin);
       if (r.type === "ok") detail = r.value;
     }
     const builtinId = source === "builtin" ? id : "";
@@ -443,11 +428,7 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
 
   async function skinEdit(sk: SkinConsole): Promise<void> {
     if (sk.source !== "plugin") return;
-    const r = await http.request(
-      "/api/admin/skins/" + encodeURIComponent(sk.id),
-      {},
-      { schema: schemaDetailSkin },
-    );
+    const r = await http.get("/api/admin/skins/" + encodeURIComponent(sk.id), schemaDetailSkin);
     if (r.type !== "ok") {
       toast(t("admin:appearance.skins.unreadable"), "error");
       return;
@@ -535,9 +516,7 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
       Object.assign(body, { version: editor.version, author: editor.author, license: editor.license });
     editor.saving = true;
     try {
-      const r = await http.request("/api/admin/skins", json("POST", body), {
-        schema: schemaReponseSkinEcrit,
-      });
+      const r = await http.post("/api/admin/skins", body, schemaReponseSkinEcrit);
       if (r.type !== "ok") {
         editor.error =
           failureText(

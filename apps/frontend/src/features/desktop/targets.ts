@@ -20,16 +20,12 @@ export function createDesktopTargets(http: HttpClient, showToast: (message: stri
   /** Loads the machines while the list is empty, and the active machine until it is read once. */
   async function ensureDesktopTargets(): Promise<void> {
     if (!desktopTargets.value.length) {
-      const r = await http.request("/api/desktop/targets", {}, { schema: desktopTargetsResponseSchema });
+      const r = await http.get("/api/desktop/targets", desktopTargetsResponseSchema);
       if (r.type !== "ok") return reportFailure(showToast, r, t("settings:mcp.panel.targets_failed"));
       desktopTargets.value = r.value.targets;
     }
     if (activeLoaded) return;
-    const r = await http.request(
-      "/api/desktop/active-target",
-      {},
-      { schema: activeDesktopTargetResponseSchema },
-    );
+    const r = await http.get("/api/desktop/active-target", activeDesktopTargetResponseSchema);
     if (r.type !== "ok") return reportFailure(showToast, r, t("settings:mcp.panel.targets_failed"));
     activeLoaded = true;
     confirmedTarget = r.value.target ?? "";
@@ -39,11 +35,7 @@ export function createDesktopTargets(http: HttpClient, showToast: (message: stri
   /** Makes `name` the active machine (empty: the default one). */
   async function setDesktopActiveTarget(name: string): Promise<void> {
     desktopActiveTarget.value = name;
-    const r = await http.request(
-      "/api/desktop/active-target",
-      { method: "POST" },
-      { json: { target: name } },
-    );
+    const r = await http.post("/api/desktop/active-target", { target: name });
     if (r.type !== "ok") {
       desktopActiveTarget.value = confirmedTarget;
       return reportFailure(showToast, r, t("settings:mcp.panel.target_change_failed"));

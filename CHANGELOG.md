@@ -6,6 +6,38 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.5.5 — 2026-12-29
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** Reload the tabs left open during the upgrade.
+- **Restart window** described below: it shows from the next restart on. This upgrade still stops the former version, which cuts the pages from their replies and finishes them alone.
+- **Scripts that use the API**: `GET /api/saved/chats/search` no longer takes `archived` and `deep`. It always reads everything, and returns an `excerpt`. A turn asked while the server is about to restart gets a 503 `server_restarting`.
+
+### Added
+
+- **Search in the messages**: the search of the sidebar reads the titles, the messages and the names of the attached files, archives included. It shows the words around, and the chat opens on them. The database keeps the text of the chats a second time for it.
+- **PDF and Office documents in a chat**: a document, an archive or a long text attached to a message is copied to the `attachments` folder of the sandbox, and the assistant opens it with its tools. When these tools are off, the page turns them on in this chat only, and says so.
+- **`pdf_read` tool**: the text of a PDF, by whole pages. A PDF made of pictures has no text to read.
+- **End of a reply**: a reply that ends while you are in another chat is announced, and a failed one says so. In another window, the title of the tab counts it, and a system notification shows it if they are turned on.
+- **Archived chats**: found by the search, they are marked with a box and restored from their menu.
+
+### Changed
+
+- **Restart**: the replies in progress have two minutes to finish in their pages, which show the time left. Those left are then stopped, and what they wrote is kept. A message sent meanwhile leaves after the restart.
+- **Chats open in several tabs**, or on several computers, stay up to date in each of them.
+- **Attached texts** go in the message up to 100 KB, instead of 5 MB. A longer one is opened in the sandbox.
+- **Old Office formats** (`.doc`, `.xls`, `.ppt`) are refused with a message.
+- **Deleted chats**: their attached files are erased with them. Archiving a chat keeps them.
+- **Tools that are off** are no longer named to the assistant.
+
+### Fixed
+
+- **Messages** sent just before opening another chat, reloading the tab or losing the connection could be lost, sent twice or written in the chat opened meanwhile. Until the server takes a message, the page keeps it, and it comes back to the composer of its chat.
+- **Stop** also ends a reply that is still being prepared.
+- **Tools switched on or off during a reply** stay as they were set.
+- **A reply that keeps its reasoning** ends on the page at once, instead of a few seconds later.
+
 ## 0.5.4 — 2026-12-29
 
 ### Upgrading

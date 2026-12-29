@@ -194,6 +194,22 @@ aside.adm-rail input::placeholder { color: var(--rail-muted); }
 /* Conversation: on the right, always in the same column, the feather of a reply being written. */
 .elpis-rail-chat { position: relative; }
 .elpis-rail-chat > [aria-current] { font-weight: 500; }
+/* Found by a search in its text: the words around, on two lines at most, under the title. */
+.elpis-rail-row:has(> .elpis-rail-excerpt) { height: auto; padding: 5px 0 6px; }
+.elpis-rail-row > .elpis-rail-excerpt {
+    display: -webkit-box;
+    grid-area: 2 / 2;
+    overflow: hidden;
+    padding-left: 4px;
+    color: var(--rail-muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.elpis-rail-excerpt > mark { background: none; color: var(--rail-text-strong); font-weight: 600; }
 .elpis-rail-row > .elpis-rail-feather { color: var(--rail-accent); transform-origin: 12% 88%; animation: elpis-rail-feather 1.8s ease-in-out infinite; }
 @keyframes elpis-rail-feather {
     0%, 100% { transform: rotate(-7deg); }

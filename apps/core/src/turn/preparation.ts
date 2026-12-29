@@ -34,7 +34,7 @@ import { CURRENT_LOADED_MODELS, refreshModelCache } from "../llm/cache-modeles";
 import type { LlmTarget } from "../llm/cible";
 import { resolveOpenTarget } from "../llm/open-target";
 import { continueFinalSupport } from "../llm/parametres";
-import { diffusion, ErreurPortAbsent } from "../llm/ports";
+import { broadcast } from "../llm/ports";
 import { projectScope } from "../memory/portee";
 import { recallFor } from "../memory/recall";
 import { indexTurn, turnMemoryBlock } from "../memory/turn-memory";
@@ -174,14 +174,6 @@ export async function agentMcpConfigs(
     proprietaire: uid,
     contexte: { sousAgent: true, ...(cache ? { cache } : {}) },
   });
-}
-
-function diffuserLog(message: string, level: string): void {
-  try {
-    diffusion().diffuser({ type: "log", message, level });
-  } catch (e) {
-    if (!(e instanceof ErreurPortAbsent)) throw e;
-  }
 }
 
 const EN_MONTHS = [
@@ -354,9 +346,12 @@ export async function prepareTurn(
   const actifs = data.active_mcp_servers;
   let uiToolCats: string[] = [];
   let uiExtIds: string[] = [];
+  let browserOn = false;
   for (const srv of actifs) {
     if (!estDict(srv)) continue;
     const cats = srv["filter_categories"];
+    if (srv["command"] === "DEFAULT_LOCAL_PYTHON")
+      browserOn ||= !Array.isArray(cats) || cats.includes("browser");
     const id = serverId(srv);
     const manifeste = manifestName(srv);
     if (srv["command"] === "DEFAULT_LOCAL_PYTHON" && Array.isArray(cats)) {
@@ -384,7 +379,11 @@ export async function prepareTurn(
   ) {
     CURRENT_LOADED_MODELS.add(selectedModel);
     bestEffortDetached("[turn] model cache refresh", () => refreshModelCache());
-    diffuserLog(`[LLM] Model auto-loaded by chat request: ${selectedModel}`, "INFO");
+    broadcast({
+      type: "log",
+      message: `[LLM] Model auto-loaded by chat request: ${selectedModel}`,
+      level: "INFO",
+    });
   }
   const settings = await readUserSettings(base, uid);
   const username = (await getUsernameById(base, uid)) || `user_${uid}`;
@@ -587,7 +586,8 @@ export async function prepareTurn(
           username,
           chatId,
           existe: existingChat !== null,
-          annoncer: !isContinue,
+          // They serve the browser only: told to the model once it is on.
+          annoncer: !isContinue && mcpOn && browserOn,
           messages,
           suffixes: existingChat?.llm_user_suffixes,
           msgsForLlm,

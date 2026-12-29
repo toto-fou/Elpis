@@ -40,6 +40,19 @@ export const chats: Table = {
   ],
 };
 
+/** Text a reader sees of a chat, as written and without case nor accents, with the date and the title it was taken at: made by the search. */
+export const chatTexts: Table = {
+  name: "chat_texts",
+  cols: [
+    { name: "chat_id", type: "text", primary: true },
+    { name: "chat_updated_at", type: "real", null: false },
+    { name: "chat_title", type: "text", null: false },
+    { name: "folded", type: "text", null: false },
+    { name: "written", type: "text", null: false },
+  ],
+  fks: [{ cols: ["chat_id"], table: "chats", refCols: ["id"], onDelete: "CASCADE" }],
+};
+
 export const promptTemplates: Table = {
   name: "prompt_templates",
   cols: [

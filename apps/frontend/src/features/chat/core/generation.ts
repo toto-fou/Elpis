@@ -15,6 +15,7 @@ import { readNdjson } from "../../../platform/streams/ndjson";
 import type { SessionManager } from "../../auth/session";
 import { StreamTracker } from "../stream-tracker";
 import { endTurn } from "./turn-end.ts";
+import { serverId } from "./state.ts";
 import type { Draft, ReadRun } from "./state.ts";
 import { bubbleHead } from "../list/grouping.ts";
 import { WAITING_PHRASES } from "./waiting-phrase.ts";
@@ -26,6 +27,9 @@ import { PRE_RENDER_CLEAR, STREAM_RENDER_CLEAR } from "./stream-render.ts";
 import type { StreamData, ChatMessageData, Dict } from "./types.ts";
 
 const RETRIES_MAX = 2;
+/** A restart lets the replies in progress go on for a while (`apps/core/src/ops/drain.ts`), then starts again. */
+const RESTART_WAIT_MS = 240_000;
+const RESTART_PAUSE_MS = 3000;
 const TITLE_REREAD_MS = 5000;
 const RESUME_CLEAR: Readonly<Dict> = Object.freeze({
   isTruncated: false,
@@ -162,9 +166,10 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
   }
 
   /** Creates the chat server-side if it does not exist (the armed plan mode is sealed in the same call). */
-  async function ensureServerChat(source: string, run?: ReadRun): Promise<string | false> {
+  async function ensureServerChat(source: string, run: Pick<ReadRun, "detached">): Promise<string | false> {
     if (r.currentChatId.value) return r.currentChatId.value;
     const wanted = r.chatProject?.value ?? null;
+    const thread = f.knownRuns;
     const res = await ctx.http.post(
       "/api/saved/chats/new",
       { plan_mode: !!e.planMode.value, project_id: wanted },
@@ -173,17 +178,34 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     if (res.type !== "ok" || !res.value.id) return false;
     const id = res.value.id;
     const project_id = res.value.project_id === null ? null : wanted;
-    if (r.chatProject && project_id !== wanted) r.chatProject.value = null;
     const title = String(source || "")
       .substring(0, 60)
       .trim()
       .replace(/\n.*/s, "");
-    if (!run || !run.detached) {
+    // Another chat may be on screen since.
+    if (!run.detached && f.knownRuns === thread) {
       r.currentChatId.value = id;
       e.currentChatTitle.value = title;
+      if (r.chatProject) r.chatProject.value = project_id;
     }
     e.chats.value.unshift({ id, title, updated_at: Date.now() / 1000, project_id });
     return id;
+  }
+
+  /** Gives its chat to the first turn of a blank page; without one, the server creates it from the turn. */
+  async function nameChat(run: ReadRun, runMsgs: readonly ChatMessageData[]): Promise<void> {
+    const first = runMsgs.find((m) => m.role === "user");
+    const id = await ensureServerChat(first?.displayContent || first?.content || "", run);
+    if (!id) return;
+    run.chatId = id;
+    run.expectedTitle = true;
+  }
+
+  /** No request carries the message now: back to the composer if its chat, left since, is on screen again. */
+  function landed(run: ReadRun): void {
+    run.sending = false;
+    const id = serverId(run.chatId);
+    if (run.detached && !run.posted && id === (r.currentChatId.value || "")) l.giveBack(id);
   }
 
   function activeServers(mcp: boolean): Dict[] {
@@ -247,7 +269,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     if (!shown()) return run.detached;
     const unsent = f.unsent.some((d) => d.run.chatId === id);
     epilogue(run, run.gen);
-    await l.loadChat(id, { force: true });
+    await l.readThread(id);
     // Not read: a message sent meanwhile, if any, is refused in turn.
     if (shown() && f.knownRuns === run.known) return f.activeGen !== run.gen;
     if (shown() && !unsent && !f.knownRuns.has(recordedRun(run.id)))
@@ -255,17 +277,24 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     return true;
   }
 
-  // 409: server unavailable (pair abandoned), chat gone on without this page (read again), other operation.
-  async function refusal409(rep: Response, run: ReadRun): Promise<void> {
-    let reason = "";
-    let detail: unknown = null;
+  /** Reason of a refused turn, with the detail that carries it. */
+  async function refusalReason(rep: Response): Promise<{ reason: string; detail: unknown }> {
     try {
       const body: unknown = await rep.json();
-      detail = isObject(body) ? body["detail"] : null;
-      reason = typeof detail === "string" ? detail : String((isObject(detail) && detail["code"]) || "");
+      const detail = isObject(body) ? body["detail"] : null;
+      return {
+        reason: typeof detail === "string" ? detail : String((isObject(detail) && detail["code"]) || ""),
+        detail,
+      };
     } catch (err) {
       log.debug("[chat] error body unreadable", err);
+      return { reason: "", detail: null };
     }
+  }
+
+  // 409: server unavailable (pair abandoned), chat gone on without this page (read again), other operation.
+  async function refusal409(rep: Response, run: ReadRun): Promise<void> {
+    const { reason, detail } = await refusalReason(rep);
     if (reason === "engine_unavailable") {
       const em = String(
         (isObject(detail) && detail["message"]) || t("chat:core.generation.server_unavailable"),
@@ -294,8 +323,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
   }
 
   function idFinal(): string {
-    const sfc = String(f.streamingForChatId || "");
-    return r.currentChatId.value || (sfc.indexOf("__pending_") === 0 ? "" : sfc);
+    return r.currentChatId.value || serverId(f.streamingForChatId);
   }
 
   // Never replay a turn whose tools ran.
@@ -393,33 +421,41 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     return { payload, prefill };
   }
 
-  function requestBody(
-    run: ReadRun,
-    payload: Dict[],
-    prefill: string | null,
-    continuation: boolean,
-    skills: string[],
-    mcp: boolean,
-    secrets: readonly number[] | null,
-  ): string {
+  /** What the page is set to when a message leaves: each attempt carries it, whatever is on screen since. */
+  function turnSettings(skills: string[], secrets: readonly number[] | null): Dict {
+    // "External tools" switch off: nothing is sent (the server applies the same rule).
+    const mcp = r.settings.value.enable_mcp !== false;
     const budget = l.thinkingBudget();
-    return JSON.stringify({
-      messages: payload,
-      chat_id: run.chatId && !run.chatId.startsWith("__") ? run.chatId : "",
-      run_id: run.id,
-      known_runs: Object.fromEntries([...run.known, [recordedRun(run.id), false]]),
-      resumable: true,
+    return {
       ctx_size: getCtxSize(),
       active_mcp_servers: activeServers(mcp),
       excluded_tools: mcp ? l.excludedNames() : [],
       model: e.selectedModel.value || null,
       connector_id: e.selectedConnector.value || null,
-      // An assistant prefill is incompatible with reasoning on the llama.cpp side.
-      thinking_mode: prefill ? false : typeof budget === "number" && budget > 0,
-      is_continue: continuation,
+      thinking_mode: typeof budget === "number" && budget > 0,
       pinned_skills: skills,
       sampling_override: l.cleanSamplingOverride(),
       ...(secrets && secrets.length ? { secrets } : {}),
+    };
+  }
+
+  function requestBody(
+    run: ReadRun,
+    payload: Dict[],
+    prefill: string | null,
+    continuation: boolean,
+    settings: Dict,
+  ): string {
+    return JSON.stringify({
+      ...settings,
+      messages: payload,
+      chat_id: serverId(run.chatId),
+      run_id: run.id,
+      known_runs: Object.fromEntries([...run.known, [recordedRun(run.id), false]]),
+      resumable: true,
+      is_continue: continuation,
+      // An assistant prefill is incompatible with reasoning on the llama.cpp side.
+      ...(prefill ? { thinking_mode: false } : {}),
     });
   }
 
@@ -427,7 +463,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
   async function readStream(rep: Response, run: ReadRun, mine: number): Promise<void> {
     if (!rep.body) throw new Error("HTTP " + rep.status);
     const tracker = new StreamTracker({
-      chatId: run.chatId && !run.chatId.startsWith("__") ? run.chatId : null,
+      chatId: serverId(run.chatId) || null,
       generation: session.generation,
       currentGeneration: () => session.generation,
       active: () => mine === f.activeGen,
@@ -510,36 +546,45 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     mine: number,
     continuation: boolean,
     runMsgs: ChatMessageData[],
-    skills: string[],
+    settings: Dict,
     secrets: readonly number[] | null,
   ): Promise<void> {
     let attempts = 0;
+    let pause = 0;
+    // The server said it restarts: the message waits for it until then.
+    let restartUntil = 0;
+    const over = (): boolean => !!run.stopped || (!run.detached && f.currentRun !== run);
     for (;;) {
-      if (attempts > 0) {
-        resetRetry();
-        await wait(attempts * 1500);
-        if (run.stopped || (!run.detached && f.currentRun !== run)) return;
+      if (pause) {
+        landed(run);
+        if (!run.detached) resetRetry();
+        await wait(pause);
+        run.sending = !over();
+        if (run.sending && !run.detached && !continuation && !r.currentChatId.value)
+          await nameChat(run, runMsgs);
+        if (over()) return;
+        if (!run.detached) f.streamingForChatId = run.chatId;
       }
       try {
         const sMsgs = run.detached ? runMsgs : l.getStreamMsgs();
         const { payload, prefill } = load(sMsgs, continuation);
-        // "External tools" switch off: nothing is sent (the server applies the same rule).
-        const mcp = r.settings.value.enable_mcp !== false;
         const ctl = (!run.detached && e.abortController.value) || new AbortController();
-        run.posted = true;
         const rep = await fetch("/api/chat-saved-stream3", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: requestBody(run, payload, prefill, continuation, skills, mcp, secrets),
+          body: requestBody(run, payload, prefill, continuation, settings),
           signal: ctl.signal,
           credentials: "same-origin",
         });
-        e.reconnecting.value = false;
+        run.sending = false;
+        if (!run.detached) e.reconnecting.value = false;
         if (rep.ok) {
+          run.posted = true;
           run.known.set(recordedRun(run.id), false);
-          f.unsent = f.unsent.filter((d) => d.run.chatId !== run.chatId);
+          // The thread it carries holds the messages refused before it.
+          f.unsent = f.unsent.filter((d) => d.run.known !== run.known);
         }
-        if (rep.ok && secrets && run.chatId && !run.chatId.startsWith("__")) l.sentSecrets(run.chatId);
+        if (rep.ok && secrets && serverId(run.chatId)) l.sentSecrets(serverId(run.chatId));
         if (run.detached) {
           if (rep.ok) l.markRunActive(run.chatId);
           ctl.abort();
@@ -548,6 +593,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         if (rep.ok) l.markRunActive(run.chatId);
         if (rep.status === 401) throw new Erreur401("401");
         if (await domainRefusal(rep, run)) return;
+        if (!restartUntil && rep.status === 503 && (await refusalReason(rep)).reason === "server_restarting")
+          restartUntil = Date.now() + RESTART_WAIT_MS;
         if (!rep.ok) throw new Error("HTTP " + rep.status);
         await readStream(rep, run, mine);
         return;
@@ -558,18 +605,18 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
           await ctx.checkAuth?.();
           return;
         }
-        const mainServer = f.toolsExecutedThisTurn;
-        if (attempts < RETRIES_MAX && !mainServer) {
-          attempts++;
-          e.reconnecting.value = true;
-          e.statusText.value = t("chat:core.generation.reconnecting", {
-            attempt: attempts,
-            max: RETRIES_MAX,
-          });
-          continue;
+        const mainServer = !run.detached && f.toolsExecutedThisTurn;
+        const restarting = Date.now() < restartUntil;
+        if (mainServer || !(restarting || attempts < RETRIES_MAX)) {
+          if (!run.detached) networkFailure(err, mainServer);
+          return;
         }
-        networkFailure(err, mainServer);
-        return;
+        pause = restarting ? RESTART_PAUSE_MS : ++attempts * 1500;
+        if (run.detached) continue;
+        e.reconnecting.value = true;
+        e.statusText.value = restarting
+          ? t("chat:core.generation.restarting")
+          : t("chat:core.generation.reconnecting", { attempt: attempts, max: RETRIES_MAX });
       } finally {
         l.stopStreamFlush();
       }
@@ -591,17 +638,20 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       id: newRunId(),
       known: f.knownRuns,
       gen: mine,
-      chatId: null,
+      chatId: r.currentChatId.value,
+      sending: true,
       posted: false,
       detached: false,
     };
     f.currentRun = run;
     f.pendingReattach = null;
+    if (draft) f.unsent.push({ ...draft, run });
     let bubble = -1;
     try {
       const skills = l.pinnedSkillNames();
       l.clearPinnedSkills();
       const secrets = continuation ? null : l.pendingSecrets();
+      const settings = turnSettings(skills, secrets);
       l.resetAskUser();
       // The bubble and its waiting indicator arrive in the synchronous block of the sent message: one frame for both.
       if (!continuation) {
@@ -614,18 +664,10 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         await wait(0);
       }
       e.abortController.value = new AbortController();
-      if (!r.currentChatId.value && !continuation) {
-        const first = r.messages.value.find((m) => m.role === "user");
-        const created = await ensureServerChat(first ? first.displayContent || first.content || "" : "", run);
-        if (created) {
-          run.chatId = String(created);
-          run.expectedTitle = true;
-        } else ctx.showToast(t("chat:core.generation.not_saved"), "warning", { duration: 15000 });
-      }
+      if (!run.chatId && !continuation) await nameChat(run, runMsgs);
       // Stopped during creation: the stop already closed the bubble, nothing is sent.
       if (!run.detached && f.currentRun !== run) return;
-      run.chatId ||= String(r.currentChatId.value || "__pending_" + Date.now());
-      if (draft) f.unsent.push({ ...draft, run });
+      run.chatId ||= "__pending_" + Date.now();
       if (!run.detached) f.streamingForChatId = run.chatId;
       if (e.followedRunChatId.value && String(e.followedRunChatId.value) === String(f.streamingForChatId))
         l.stopFollowRun();
@@ -638,7 +680,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         f.streamToolPhase = false;
         l.resetDeltaStatus();
       }
-      await postLoop(run, mine, continuation, runMsgs, skills, secrets);
+      await postLoop(run, mine, continuation, runMsgs, settings, secrets);
       epilogue(run, mine);
       if (f.pendingReattach && mine === f.activeGen) {
         const rid = f.pendingReattach;
@@ -663,6 +705,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       if (bubble >= 0 && !run.posted && (run.detached || f.currentRun === run))
         closeBubbleOnError(runMsgs, bubble, err);
       throw err;
+    } finally {
+      landed(run);
     }
   }
 
@@ -748,7 +792,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       if (!sessionActive()) return;
       ctx.showToast(t("chat:core.generation.stop_failed"), "error");
     };
-    void ctx.http.post("/api/chat/cancel", cid ? { chat_id: cid } : {}).then((rep) => {
+    void ctx.http.post("/api/chat/cancel", cid ? { chat_id: cid, run_id: run?.id } : {}).then((rep) => {
       if (rep.type === "network" || rep.type === "server") warn();
     });
   }

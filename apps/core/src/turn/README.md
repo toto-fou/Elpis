@@ -4,7 +4,8 @@
 only chains steps:
 
 1. admission (`admettreTour` from `apps/core/src/turn/ouverture.ts`, helpers in `apps/core/src/turn/admission.ts`):
-   409 if a manual compression or a generation is already running on the conversation;
+   409 if a manual compression or a generation is already running on the conversation, 503 `server_restarting`
+   once the process waits for its last replies before it stops (`apps/core/src/ops/drain.ts`);
 2. preparation (`apps/core/src/turn/preparation.ts`);
 3. presence lock, database resync after a handover, lock reservation;
 4. the turn (`apps/core/src/turn/execution.ts`), pumped by `apps/core/src/turn/evenements.ts`.
@@ -36,13 +37,16 @@ The other chat routes:
   never through system events (verified by the maintainers' tests). The partial is saved. The signal
   reaches the tool host (`notifications/cancelled`): the foreground shell command is killed there in the
   container (see "Subagents" in `docs/subagents.md`); a disconnected client whose run detaches
-  abandons nothing.
+  abandons nothing. The page names the run it stops: asked while the turn is still being prepared, the
+  stop ends it at its start instead of being taken for the one of an earlier turn.
 - **Disconnected client**: the run detaches if it is resumable (`resumable`), if a tool has already run or if
   `llm.detach_run_on_disconnect` is active; otherwise it stops, saving the partial. A Stop always stops it.
   You re-attach with `GET /api/chat/{id}/run/events`, including after a restart
   (`apps/core/src/turn/journal-run.ts`).
 - **Optimistic saving** on `updated_at` (`apps/core/src/turn/persistance.ts`): a conflict is reported, nothing
   is overwritten. Persistence precedes `kv_cache` and `final`.
+- **Every page of the account is told**: `chat_run` (event stream of the application) says that a run starts and how
+  it ends (`done`, `cancelled`, `error`), whatever opened it.
 - **NDJSON stream types**: registry `packages/contracts/src/stream-events.gen.ts`.
 
 ## Event order of a turn

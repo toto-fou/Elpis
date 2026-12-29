@@ -25,13 +25,12 @@ import {
   getChat,
   listChats,
   renameChat,
-  searchChats,
   setChatPlanMode,
   setChatTools,
   unarchiveChat,
   upsertChat,
 } from "./stockage";
-import type { ChatSummaryRow } from "./rows-schema";
+import { searchChats } from "./search";
 import { countSharedPrompts } from "./prompts";
 import { setChatProject } from "../projects/store";
 import { routesOf } from "../routes";
@@ -54,17 +53,6 @@ interface DependancesChats {
   readonly reveilCoupe?: (uid: number, chatId: string) => Promise<boolean | null>;
 }
 
-/** A list row as the interface reads it. */
-function spelledSummary(r: ChatSummaryRow): Dict {
-  return {
-    id: r.id,
-    title: r.title,
-    updated_at: r.updated_at,
-    archived: r.archived,
-    project_id: r.project_id,
-  };
-}
-
 function chatIdOf(req: FastifyRequest): string {
   return parseParams(req, { path: { chat_id: textParam() } }).path.chat_id;
 }
@@ -80,15 +68,12 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         const uid = requestAccountId(req);
         const { archived } = parseParams(req, { query: { archived: intParam().default(0) } }).query;
         rep.header("cache-control", "no-cache");
-        return { items: (await listChats(base, uid, archived)).map(spelledSummary) };
+        return { items: await listChats(base, uid, archived) };
       }),
       mainSession("GET", "/api/saved/chats/search", async (req) => {
         const uid = requestAccountId(req);
-        const { q, archived, deep } = parseParams(req, {
-          query: { q: textParam(), archived: intParam().default(0), deep: intParam().default(0) },
-        }).query;
-        if (!q) return { items: [] };
-        return { items: (await searchChats(base, uid, q, archived, deep !== 0)).map(spelledSummary) };
+        const { q } = parseParams(req, { query: { q: textParam() } }).query;
+        return { items: await searchChats(base, uid, q) };
       }),
       mainSession("POST", "/api/saved/chats/new", async (req) => {
         const uid = requestAccountId(req);

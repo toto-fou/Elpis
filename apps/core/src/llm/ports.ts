@@ -92,9 +92,9 @@ export function installerDiffusion(impl: PortDiffusion | null): void {
   portDiffusion = impl;
 }
 
-export function diffusion(): PortDiffusion {
-  if (portDiffusion === null) throw new ErreurPortAbsent("event broadcast not installed");
-  return portDiffusion;
+/** Broadcasts to the subscribed browsers; nothing while the event bus is not connected. */
+export function broadcast(message: Record<string, unknown>): void {
+  portDiffusion?.diffuser(message);
 }
 
 export function installerImages(impl: PortImages | null): void {

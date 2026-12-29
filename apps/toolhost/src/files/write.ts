@@ -15,6 +15,8 @@ import type { Dict } from "@elpis/common";
 import { z } from "zod";
 import { config } from "@elpis/config";
 import {
+  attachmentsFolder,
+  eraseAttachmentsBodySchema,
   schemaCorpsChemin,
   schemaCorpsCopie,
   schemaCorpsEnregistrement,
@@ -24,6 +26,7 @@ import {
 import {
   AgentError,
   agentHttp,
+  forgetFiles,
   MAX_FILE,
   recordMove,
   sandboxAppendChunk,
@@ -586,8 +589,27 @@ async function orElse500<T>(label: string, f: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Erases the files attached to deleted chats, with what the history kept of them; a stopped sandbox is started only when it holds some. */
+async function eraseAttachments(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
+  const uid = uidDe(q);
+  const root = await ctx.bac.racine(uid);
+  const chats = parseBody(q, eraseAttachmentsBodySchema).chat_ids.filter((id) => /^[\w-]+$/u.test(id));
+  const gone = new Set(chats.map(attachmentsFolder));
+  await forgetFiles(uid, (file) => gone.has(file.split("/", 2).join("/")));
+  const held = [...gone].filter((folder) => existsSync(`${root}/${folder}`));
+  if (held.length) {
+    const agent = await agentFor(ctx, uid, "Deletion");
+    for (const f of held) await sandboxDelete(agent, f);
+    invalidateSandboxUsage(uid);
+  }
+  return { ok: true, deleted: held.length };
+}
+
 export function writeRoutes(ctx: FilesContext): DefinitionRoute[] {
   return [
+    route("POST", "/api/internal/sandbox/erase-attachments", async (q, r) =>
+      jsonReply(r, await eraseAttachments(ctx, q)),
+    ),
     route("POST", "/api/sandbox/upload", async (q, r) => jsonReply(r, await upload(ctx, q))),
     route("POST", "/api/sandbox/upload-chunk", async (q, r) => jsonReply(r, await uploadChunk(ctx, q))),
     route("DELETE", "/api/sandbox/upload-chunk", async (q, r) => {

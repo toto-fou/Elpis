@@ -126,7 +126,7 @@ export const AGENTS: ReadonlyMap<string, AgentSpec> = new Map([
     "web",
     spec({
       personaStem: "AGENT_TASK_WEB",
-      summary: "web research specialist driving a real browser (pw_* tools)",
+      summary: "web research specialist driving a real browser",
       filterCategories: ["browser", "fs"],
       maxIters: TASK_MAX_ITERS_WEB,
     }),

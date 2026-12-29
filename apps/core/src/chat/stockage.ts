@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/stockage.ts — conversations of an account: reading, writing, meta_json, retention. */
+import { isDeepStrictEqual } from "node:util";
+
 import {
   estDict,
   parseStoredJson,
@@ -12,7 +14,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { maxRecentChats } from "@elpis/config";
-import { ciLike, greatest } from "@elpis/db";
+import { greatest } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
 
 import { deleteForChats } from "../images/magasin";
@@ -116,7 +118,7 @@ export async function getChatPlanMode(x: Executeur, uid: number, chatId: string)
 }
 
 /** `project_id`: random id of the project, its number stays inside the server. */
-const SUMMARY_COLUMNS =
+export const SUMMARY_COLUMNS =
   "id, title, updated_at, archived, (SELECT p.public_id FROM projects p WHERE p.id=chats.project_id) AS project_id";
 
 /** `get_chat` : la conversation et ses réglages par chat, `null` si elle n'est pas à ce compte. */
@@ -318,7 +320,9 @@ export async function clearChatCtxUsage(base: Base, uid: number, chatId: string)
 
 interface FinTour {
   prunedKeys?: readonly unknown[] | null;
+  /** Tools of the turn; not written once the stored ones are no longer `toolsBefore`, those it started from. */
   tools?: readonly unknown[] | null;
+  toolsBefore?: readonly unknown[] | null;
   planModeOff?: boolean;
   cap?: number;
   ctxUsage?: unknown;
@@ -358,7 +362,7 @@ function fusionnerSuffixes(
   meta["llm_user_suffixes"] = Object.fromEntries([...fusion].slice(-SUFFIXES_MAX));
 }
 
-/** `finalize_turn_meta` : écritures de fin de tour en une transaction ; chaque volet absent reste intact. */
+/** End-of-turn writes in one transaction; each part left out stays as it is. */
 export async function finalizeTurnMeta(
   base: Base,
   uid: number,
@@ -370,7 +374,8 @@ export async function finalizeTurnMeta(
   const cap = fin.cap ?? 500;
   return mergeMetaJson(base, uid, chatId, (meta) => {
     if (fin.prunedKeys && fin.prunedKeys.length > 0) fusionnerClesElaguees(meta, fin.prunedKeys, cap);
-    if (tools !== null) meta["tools"] = tools;
+    if (tools !== null && isDeepStrictEqual(meta["tools"] ?? null, fin.toolsBefore ?? null))
+      meta["tools"] = tools;
     if (fin.planModeOff) meta["plan_mode"] = false;
     if (usage !== null) meta["ctx_usage"] = usage;
     const ajouts = fin.userSuffixes && Object.keys(fin.userSuffixes).length > 0 ? fin.userSuffixes : null;
@@ -509,32 +514,4 @@ export async function unarchiveChat(x: Executeur, uid: number, chatId: string): 
     uid,
   ]);
   return r.changes > 0;
-}
-
-/** `search_chats` : titre seul (indexé), ou titre et contenu si `deep` et au moins 3 caractères ; plafond max(50, liste). */
-export async function searchChats(
-  x: Executeur,
-  uid: number,
-  query: string,
-  archived = 0,
-  deep = false,
-): Promise<ChatSummaryRow[]> {
-  const q = (query || "").trim();
-  if (!q) return [];
-  const cap = Math.max(50, maxRecentChats());
-  const motif = `%${q}%`;
-  const lignes =
-    deep && q.length >= 3
-      ? await x.all(
-          `SELECT ${SUMMARY_COLUMNS} FROM chats ` +
-            `WHERE user_id=? AND archived=? AND (${ciLike("title", x.dialecte)} OR ${ciLike("messages_json", x.dialecte)}) ` +
-            "ORDER BY updated_at DESC LIMIT ?",
-          [uid, archived, motif, motif, cap],
-        )
-      : await x.all(
-          `SELECT ${SUMMARY_COLUMNS} FROM chats ` +
-            `WHERE user_id=? AND archived=? AND ${ciLike("title", x.dialecte)} ORDER BY updated_at DESC LIMIT ?`,
-          [uid, archived, motif, cap],
-        );
-  return lignes.map(parseChatSummaryRow);
 }

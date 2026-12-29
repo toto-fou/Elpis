@@ -116,11 +116,17 @@ function refusGit(c: CapaciteReseau): string {
   return ` The relay refuses what the sandbox network refuses${sauf}.`;
 }
 
-/** Puces « Network » et « Git » du `<runtime_context>` (texte vu par le modèle, en anglais). */
-export function texteReseau(c: CapaciteReseau): string {
-  return (
-    `  • Network: ${phraseReseau(c)}\n` +
+/** Tells whether a tool family is on. */
+export type IsOn = (family: string) => boolean;
+
+/** "Network" and "Git" bullets of the `<runtime_context>`, each one only when its family is on. */
+export function texteReseau(c: CapaciteReseau, isOn: IsOn = () => true): string {
+  const git =
     "  • Git: remote operations of the git_* tools go through the host's Git relay, not the sandbox network; " +
-    `${phraseGit(c.git)}.${refusGit(c)} A git command run in the shell has only the sandbox network.`
-  );
+    `${phraseGit(c.git)}.${refusGit(c)}`;
+  if (!isOn("shell")) return isOn("git") ? git : "";
+  const network = `  • Network: ${phraseReseau(c)}`;
+  return isOn("git")
+    ? `${network}\n${git} A git command run in the shell has only the sandbox network.`
+    : network;
 }

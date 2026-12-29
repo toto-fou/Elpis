@@ -42,6 +42,7 @@ export type { CallbackAccount, EnteredCredentials, GitSource, NetworkOptions, Pu
 export {
   currentSession,
   fileEntry,
+  forgetFiles,
   getBlob,
   MAX_FILE,
   recordMove,
@@ -55,4 +56,5 @@ export {
 } from "./history";
 export type { HistoryContent, HistoryWrite } from "./history";
 export { stopRelays } from "./git-relay";
+export { runProgram } from "./program";
 export * from "./verrou-ecriture";

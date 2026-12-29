@@ -380,6 +380,7 @@ export const SCHEMAS_EVENEMENTS = {
     run_ids: z.array(z.string()),
     metrics: dict.nullable(),
     thinking: z.string().optional(),
+    reasoning_content: z.string().optional(),
     tool_limit_reached: z.boolean().optional(),
     truncated: z.boolean().optional(),
     truncated_in_think: z.boolean().optional(),

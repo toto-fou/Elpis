@@ -7,11 +7,15 @@
   in it. To go back to the server, `./elpis db transfer --to <target>` copies
   to an **empty** database (empty or recreate the server's database), then
   `./elpis db use <target>` selects it.
-- **Restart during a generation**: on shutdown, the core gives running
-  generations 300 s (systemd units: `TimeoutStopSec=310`; `./elpis stop` waits
-  as long, and stops the tools only afterwards), then closes; the conversation
-  keeps what was saved, so send the request again. Per-conversation locks are
-  `flock`s: released when the process dies, nothing to clean up.
+- **Restart during a generation**: on shutdown, the core lets the replies in
+  progress finish while it still serves everything else, 2 minutes at most, then
+  stops those left and saves what they wrote (**Continue** resumes them). A
+  window with the time left warns every user connected. No new reply starts
+  meanwhile: a message sent then waits in the page and leaves after the restart.
+  The whole stop takes 300 s at most (systemd units:
+  `TimeoutStopSec=310`; `./elpis stop` waits as long, and stops the tools only
+  afterwards). To stop at once, signal the core again:
+  `sudo systemctl kill -s TERM elpis-main`.
 - **Restart requested** ("Restart" in the console, end of a database or HTTPS
   switch): the core shuts down cleanly with exit code 75. systemd restarts it
   (`Restart=always`); under `./elpis start`, `deploy/node/relance.sh` restarts

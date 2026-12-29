@@ -71,7 +71,7 @@ export function bornee<T>(p: Promise<T | null>, ms: number): Promise<T | null> {
 }
 
 const CONSEIL =
-  "Free some space: delete old logs in /work/.tool-output/, large build artifacts or downloads (manage_files or rm).";
+  "Free some space: delete old logs in /work/.tool-output/, large build artifacts or downloads.";
 
 /** Remplissage (%) du quota effectif du compte et ce quota en Mo, usage du cache de la jauge (`maxAgeS` : plus récent) ; `null` si illimité. */
 async function remplissageQuota(

@@ -84,8 +84,8 @@ function logText(v: unknown, fallback: string): string {
   return typeof v === "string" && v !== "" ? v : fallback;
 }
 
-/** Événements remis au seul compte de `data.user_id` : notifications, jobs et réveils des tâches de fond. */
-const TYPES_DU_COMPTE: ReadonlySet<unknown> = new Set(["notification", "chat_job", "chat_wake"]);
+/** Events delivered only to the account of `data.user_id`: notifications, chat runs, background jobs and their wake-ups. */
+const TYPES_DU_COMPTE: ReadonlySet<unknown> = new Set(["notification", "chat_run", "chat_job", "chat_wake"]);
 
 export class SystemEvents {
   static readonly LOG_HISTORY_MAXLEN = 300;
@@ -98,6 +98,7 @@ export class SystemEvents {
   private readonly relais = new Set<Relais>();
   private readonly options: OptionsSystemEvents;
   private fermeture: Message | undefined;
+  private notice: Message | undefined;
 
   constructor(options: OptionsSystemEvents = {}) {
     this.options = options;
@@ -139,6 +140,7 @@ export class SystemEvents {
         sid: options.sid ?? null,
         journal,
       });
+      if (this.notice) file.deposer(this.notice);
       if (journal) this.options.surAbonneJournal?.();
     }
     const desinscrire = (): void => void this.clients.delete(file);
@@ -230,6 +232,12 @@ export class SystemEvents {
   fermer(message: Message): number {
     this.fermeture = message;
     return this.disconnectUser(null, message);
+  }
+
+  /** Broadcasts what holds until the process stops: pages that subscribe later get it too. */
+  announce(message: Message): void {
+    this.notice = message;
+    this.broadcast(message);
   }
 
   /** Un `log` va à l'historique et au journal commun (relu par chaque process pour son staff) ; le reste est diffusé. */

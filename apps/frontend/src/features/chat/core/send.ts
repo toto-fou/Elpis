@@ -9,9 +9,14 @@ import { copyText } from "../../../utils/dom";
 import { nextTick } from "vue";
 
 import { ASSISTANTS, framingLines, FEATURE_PREFIX, initialValues, SETTING_PREFIX } from "./assistants.ts";
+import { fileBlock, placeOf } from "../composer/attached.ts";
+import { isToStore } from "../composer/drop.ts";
+import { openingChat } from "../history/opening.ts";
 import { answerText } from "../interrupted.ts";
 import type { ChatCore } from "./links.ts";
-import type { Draft } from "./state.ts";
+import { parseFileBlocks } from "./persistence.ts";
+import { serverId } from "./state.ts";
+import type { Draft, ReadRun } from "./state.ts";
 import type { ChatMessageData, Dict } from "./types.ts";
 import type { Skill } from "../composer/catalogue.ts";
 
@@ -21,8 +26,11 @@ interface SendDeps {
   /** The open "/" menu takes the send: its active row runs. */
   slashEnter(): boolean;
   pinnedSkills: { value: Skill[] };
-  ensureServerChat(source: string): Promise<string | false>;
+  ensureServerChat(source: string, run: Pick<ReadRun, "detached">): Promise<string | false>;
   startNewChat(): Promise<void>;
+  /** Writes the files of the composer that the assistant opens in the sandbox; false when the message cannot leave. */
+  storeFiles(chatId: string): Promise<boolean>;
+  stopStoring(): void;
 }
 
 /** Gives focus back to the input; `onlyIfFree` leaves it where it is if it is elsewhere than in the composer column. */
@@ -37,6 +45,8 @@ export function focusInput(c: ChatCore, onlyIfFree = false): void {
 
 export function createSend(c: ChatCore, dep: SendDeps) {
   const { r, ctx, e, f, l } = c;
+  /** Message sent that the composer still holds: its chat is being created, or its files written. */
+  let onItsWay: Pick<ReadRun, "id" | "chatId" | "detached"> | null = null;
 
   function restoreFocus(): void {
     focusInput(c);
@@ -50,42 +60,59 @@ export function createSend(c: ChatCore, dep: SendDeps) {
     }
   }
 
+  /** The chat must exist before the turn when it is read-only, or when `file` and the others are written under its id; false: the message has not left. */
+  async function prepareChat(file: string | undefined): Promise<boolean> {
+    const way = { id: "", chatId: r.currentChatId.value, detached: false };
+    onItsWay = way;
+    try {
+      way.chatId ??= (await dep.ensureServerChat(r.inputMessage.value.trim(), way)) || null;
+      if (way.detached) return false;
+      if (way.chatId) return !file || (await dep.storeFiles(way.chatId));
+      const refusal = file
+        ? t("chat:composer.drop.store_failed", { name: file })
+        : t("chat:core.send.plan_unsafe");
+      ctx.showToast(refusal, "error", { duration: 10000 });
+      return false;
+    } finally {
+      if (onItsWay === way) onItsWay = null;
+    }
+  }
+
+  /** The chat is left: a message on its way stays in it, back in the composer when the chat is opened again. */
+  function leaveComposer(): void {
+    if (!onItsWay) return;
+    onItsWay.detached = true;
+    const text = r.inputMessage.value.trim();
+    f.unsent.push({ text, files: e.attachedFiles.value, skills: dep.pinnedSkills.value, run: onItsWay });
+    r.inputMessage.value = "";
+    onItsWay = null;
+    dep.stopStoring();
+  }
+
   async function sendMessage(): Promise<void> {
     dep.closeMentionDropdown();
-    if (dep.slashEnter() || r.isStreaming.value) return;
-    // Read-only armed on a blank chat: the chat must exist before the stream (refusal without consuming anything).
-    if (e.planMode.value && !r.currentChatId.value) {
-      const ok = await dep.ensureServerChat(r.inputMessage.value.trim());
-      if (!ok) {
-        ctx.showToast(t("chat:core.send.plan_unsafe"), "error", { duration: 10000 });
-        return;
-      }
-    }
-    let text = r.inputMessage.value.trim();
-    const draft: Draft = { text, files: [...e.attachedFiles.value], skills: [...dep.pinnedSkills.value] };
-    let files: { name: string; lines: number }[] = [];
-    let images: { name: string; dataUrl: string; mimeType?: string }[] = [];
-    if (e.attachedFiles.value.length > 0) {
-      const texts = e.attachedFiles.value.filter((x) => !x.isImage);
-      const imgs = e.attachedFiles.value.filter((x) => x.isImage);
-      if (texts.length > 0) {
-        files = texts.map((x) => ({ name: x.name, lines: (x.content || "").split("\n").length }));
-        const blocks = texts
-          .map((x) => "--- FILE: " + x.name + " ---\n" + x.content + "\n--- END FILE ---")
-          .join("\n\n");
-        text = blocks + (text ? "\n\n" + text : "");
-      }
-      images = imgs.map((x) => ({ name: x.name, dataUrl: x.content || "", mimeType: x.mimeType }));
-      e.attachedFiles.value = [];
-    }
-    if (!text && images.length === 0) return;
+    // While another chat opens, the one on screen is not the one the message is for.
+    if (dep.slashEnter() || r.isStreaming.value || onItsWay || openingChat.value !== null) return;
+    const toStore = e.attachedFiles.value.find(isToStore);
+    const early = toStore || (e.planMode.value && !r.currentChatId.value);
+    if (early && !(await prepareChat(toStore?.name))) return;
+    const text = r.inputMessage.value.trim();
+    const draft: Draft = { text, files: e.attachedFiles.value, skills: [...dep.pinnedSkills.value] };
+    if (!text && !draft.files.length) return;
+    const images = draft.files
+      .filter((x) => x.isImage)
+      .map((x) => ({ name: x.name, dataUrl: x.content || "", mimeType: x.mimeType }));
+    const blocks = draft.files
+      .filter((x) => !x.isImage)
+      .map((x) => fileBlock(x.name, x.content ?? placeOf(x.path ?? x.name, x.size ?? 0)));
+    const content = [...blocks, text].filter(Boolean).join("\n\n");
+    e.attachedFiles.value = [];
     stopDictation();
     r.messages.value.push({
       role: "user",
-      content: text || "",
-      files: files.length > 0 ? files : undefined,
-      images: images.length > 0 ? images : undefined,
-      displayContent: files.length > 0 || images.length > 0 ? r.inputMessage.value.trim() : undefined,
+      content,
+      ...parseFileBlocks(content),
+      images: images.length ? images : undefined,
     });
     r.inputMessage.value = f.composeRestoreDraft !== null ? f.composeRestoreDraft : "";
     f.composeRestoreDraft = null;
@@ -93,14 +120,19 @@ export function createSend(c: ChatCore, dep: SendDeps) {
     await l.generateResponse(draft);
   }
 
-  /** The messages sent to the chat on screen that its thread does not hold go back to the composer, ahead of what was typed since. */
+  /** The messages sent to the chat on screen that its thread does not hold go back to the composer, ahead of what was typed since; one still on its way waits for its answer. */
   function giveBack(id: string): void {
-    const back = f.unsent.filter((d) => d.run.chatId === id && !f.knownRuns.has(recordedRun(d.run.id)));
-    f.unsent = f.unsent.filter((d) => d.run.chatId !== id);
+    const mine = f.unsent.filter((d) => !d.run.sending && serverId(d.run.chatId) === id);
+    const back = mine.filter((d) => !f.knownRuns.has(recordedRun(d.run.id)));
+    f.unsent = f.unsent.filter((d) => !mine.includes(d));
     if (!back.length) return;
     for (const d of back) d.run.stopped = true;
+    const files = back.flatMap((d) => d.files);
+    // On a blank page, they are written again under the chat to come.
+    if (!id) for (const x of files) if (x.file) delete x.path;
     r.inputMessage.value = [...back.map((d) => d.text), r.inputMessage.value].filter(Boolean).join("\n\n");
-    e.attachedFiles.value = [...back.flatMap((d) => d.files), ...e.attachedFiles.value];
+    e.attachedFiles.value = [...files, ...e.attachedFiles.value];
+    l.letOpenAll(files);
     const skills = [...back.flatMap((d) => d.skills), ...dep.pinnedSkills.value];
     dep.pinnedSkills.value = [...new Map(skills.map((s) => [s.name, s])).values()];
     focusInput(c, true);
@@ -199,6 +231,7 @@ export function createSend(c: ChatCore, dep: SendDeps) {
 
   return {
     sendMessage,
+    leaveComposer,
     giveBack,
     imagePromptFor,
     imageRequestFor,

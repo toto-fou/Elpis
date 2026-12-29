@@ -28,9 +28,12 @@ export interface WebCapture {
   pending?: boolean;
 }
 
+/** A file of a message: the length of its text, or its place in the sandbox. */
 export interface AttachedFile {
   name: string;
   lines?: number;
+  path?: string;
+  size?: number;
 }
 
 interface ImageAttachment {
@@ -80,7 +83,7 @@ export interface DisplayedMessage extends MessageMarkdown, MessageNarration, Too
   webScreenshotExpanded?: boolean;
   taskRuns?: readonly SubAgentRun[] | null;
   images?: readonly ImageAttachment[] | null;
-  files?: readonly (string | AttachedFile)[] | null;
+  files?: readonly AttachedFile[] | null;
   image_request?: ImageRequestInfo | null;
   generated_images?: readonly DisplayedImage[] | null;
   revised_prompt?: string | null;

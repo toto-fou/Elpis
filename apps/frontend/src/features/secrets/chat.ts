@@ -212,7 +212,6 @@ export function createSecretsChat(dep: SecretsChatDeps) {
     menu,
     openMenu,
     toggle,
-    reload,
     applyFromChat,
     clear,
     pending,

@@ -3,7 +3,7 @@
 import { bacDeLOutil } from "@elpis/sandbox";
 import type { PortProfilRappel, UserSandbox } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import { AgentError, run } from "../files";
+import { AgentError, run, runProgram } from "../files";
 import type { AgentClient, AgentListing, AgentRead, GitResult, ListEntry, StatEntry } from "../files";
 import { foldConfusable, twinMessage } from "@elpis/mcp-tools";
 import { userIdFor } from "@elpis/security";
@@ -50,11 +50,21 @@ export class Space {
   readonly racine: string;
   readonly uid: number;
   readonly agent: AgentClient;
+  readonly #runProgram: typeof runProgram;
 
-  constructor(root: string, uid: number, agent: AgentClient) {
+  constructor(root: string, uid: number, agent: AgentClient, program = runProgram) {
     this.racine = root;
     this.uid = uid;
     this.agent = agent;
+    this.#runProgram = program;
+  }
+
+  /** What a program of the sandbox writes; `null` when it ends with one of the `refusals` codes, throws for any other failure. */
+  async output(argv: readonly string[], refusals: readonly number[]): Promise<Buffer | null> {
+    const { code, out } = await this.#runProgram(this.uid, argv, Buffer.alloc(0));
+    if (refusals.includes(code)) return null;
+    if (code !== 0) throw new Error(`${argv[0]}: exit code ${code}`);
+    return out;
   }
 
   /** Sandbox of the account (id of the envelope, else of the database; effective profile) and its agent. */

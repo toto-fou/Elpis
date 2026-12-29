@@ -255,11 +255,13 @@ Vous pouvez aussi **glisser des fichiers** depuis votre poste et les déposer su
 
 | Type | Limite | Ce que l'assistant reçoit |
 |---|---|---|
-| Texte, code | 5 Mo | Le contenu, inséré dans le message |
+| Texte, code | 100 Ko | Le contenu, inséré dans le message |
 | Image | 15 Mo | L'image, si le modèle sait lire les images |
-| Capture réseau (`.pcap`, `.pcapng`, `.cap`) | — | Refusée |
+| PDF, Word, Excel, PowerPoint, texte plus long, archive… | La place de votre sandbox | L'emplacement du fichier, qu'il ouvre avec ses outils |
 
-Dix fichiers au plus par message. Un fichier trop volumineux est refusé avec un message, sans bloquer les autres. Les fichiers sont lus comme du texte : pour un PDF ou un document bureautique, passez plutôt par [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
+Dix fichiers au plus par message. Un fichier refusé l'est avec un message, sans bloquer les autres. Les anciens formats Office (`.doc`, `.xls`, `.ppt`) ne sont pas pris en charge : déposez-les directement dans votre sandbox.
+
+À l'envoi, les fichiers de la dernière ligne sont copiés dans votre sandbox, dossier `attachments`, et y restent tant que la conversation existe. Une fois le message envoyé, un clic sur leur vignette les ouvre dans l'éditeur. Si les outils qui les ouvrent sont éteints dans le panneau MCP, l'application les allume dans cette conversation seulement et vous le dit.
 
 ### Mentionner un fichier de la sandbox avec @
 
@@ -268,7 +270,7 @@ Dix fichiers au plus par message. Un fichier trop volumineux est refusé avec un
 1. Tapez `@` dans la barre de saisie : la liste **Insérer un fichier** montre les fichiers de votre sandbox.
 2. Continuez à taper pour filtrer : `@plan`, `@src/`. La recherche porte sur le chemin entier, sans tenir compte des majuscules.
 3. Choisissez avec `↑` et `↓`, validez avec `Entrée`, ou cliquez sur le fichier. `Échap` ferme la liste.
-4. Le fichier apparaît en vignette, comme une pièce jointe. Son contenu part avec le message.
+4. Le fichier apparaît en vignette, comme une pièce jointe. Un texte court part avec le message ; pour un document ou un long fichier, l'assistant reçoit son emplacement et l'ouvre.
 
 Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents**. Vous pouvez mentionner plusieurs fichiers dans le même message ; ils comptent dans la limite de dix.
 
@@ -661,10 +663,10 @@ Une plume à droite d'un titre signale qu'une réponse s'écrit dans cette conve
 [Chercher une conversation par son titre et l'ouvrir](../media/help/fr/chats-search.webm)
 
 1. Cliquez sur la loupe **Rechercher un chat**, à droite de **Conversations**.
-2. Tapez quelques lettres du titre. La liste ne garde que les conversations correspondantes, à chaque frappe.
-3. Cliquez sur une conversation pour l'ouvrir. `Échap`, ou la croix du champ, ferme la recherche.
+2. Tapez un ou plusieurs mots. Les conversations qui les ont dans leur titre viennent d'abord ; ensuite, celles qui les ont dans leurs messages, avec le texte autour.
+3. Cliquez sur une conversation pour l'ouvrir : elle va aux mots trouvés dans ses messages. `Échap`, ou la croix du champ, ferme la recherche.
 
-La recherche porte sur les titres. Pour retrouver un mot dans le texte, ouvrez la conversation et cherchez dedans.
+La recherche lit les titres, les messages et les noms des fichiers joints, dans toutes vos conversations, archives comprises. Elle ignore les majuscules et les accents, et garde les conversations qui ont tous les mots. Une boîte devant un titre signale une conversation archivée.
 
 ### Chercher dans une conversation
 
@@ -695,6 +697,8 @@ Archiver sort une conversation de la liste sans la supprimer.
 
 Les archives se retrouvent dans Paramètres › **Outils et données** › **Archives**. **Restaurer** remet une conversation dans la liste, **Supprimer** l'efface définitivement. **Sélection** permet d'en cocher plusieurs, puis de les restaurer ou de les supprimer ensemble.
 
+La recherche de la barre latérale trouve aussi les archives. **Restaurer**, dans le menu de la conversation, la remet dans la liste ; un message envoyé dedans fait de même.
+
 ### Supprimer
 
 [Supprimer une conversation par le clic droit](../media/help/fr/chats-delete.webm)
@@ -702,6 +706,8 @@ Les archives se retrouvent dans Paramètres › **Outils et données** › **Arc
 1. Faites un clic droit sur la conversation, puis cliquez sur **Supprimer**.
 2. Confirmez la question « Supprimer la conversation ? » par **Supprimer**.
 3. Le message « Conversation supprimée » propose **Annuler** pendant 5 secondes. Passé ce délai, la suppression est définitive.
+
+Les documents joints à la conversation sont effacés de votre sandbox avec elle, même si l'assistant les a modifiés. Pour en garder un, déplacez-le d'abord dans un autre dossier, depuis l'éditeur. Une conversation archivée garde les siens.
 
 Si des tâches de fond tournent pour cette conversation, la confirmation vous prévient qu'elles seront arrêtées.
 
@@ -736,10 +742,10 @@ L'administrateur fixe le nombre de conversations qui restent actives, 100 par d�
 ### Pour en tirer le maximum
 
 - Le clic droit sur un titre donne son menu : inutile d'ouvrir la conversation pour la renommer, l'archiver ou la supprimer.
-- La recherche de la barre latérale ne lit que les titres. Donnez un titre parlant aux conversations que vous voudrez retrouver.
+- Pour retrouver une conversation, tapez deux mots dont vous vous souvenez, dans n'importe quel ordre : `budget formation` est plus précis que `budget`.
 - Exportez en **Markdown** pour reprendre l'échange dans un document, en **JSON** pour garder aussi les mesures de chaque réponse.
 - Si une conversation affiche « Cette conversation n'existe plus. », elle a été supprimée depuis un autre onglet ou un autre poste. La liste se met à jour seule.
-- La même conversation peut être ouverte dans deux onglets ou sur deux postes. Si vous écrivez dans celui qui est en retard, votre message n'est pas envoyé : la conversation se met à jour et votre message revient dans la barre de saisie. Lisez la suite, puis renvoyez-le.
+- La même conversation ouverte dans deux onglets, ou sur deux postes, reste à jour des deux côtés. Si vous écrivez au moment où l'autre avance, votre message n'est pas envoyé : il revient dans la zone de saisie, sous la conversation à jour.
 
 ## Les projets
 <!-- help: projects -->
@@ -892,7 +898,7 @@ Activer une catégorie donne à l'assistant tous ses outils.
 | **Navigateur** | Piloter un navigateur : ouvrir une page, cliquer, remplir un formulaire, vérifier un résultat |
 | **Contrôle d'écran** | Observer et piloter une machine reliée à l'application |
 | **Graphiques** | Produire des graphiques et des tableaux à partir de données |
-| **Documents Office** | Créer, lire et modifier des documents Word, des présentations PowerPoint et des classeurs Excel, les exporter en PDF |
+| **Documents Office** | Créer, lire et modifier des documents Word, des présentations PowerPoint et des classeurs Excel, les exporter en PDF, lire des fichiers PDF |
 
 La liste dépend de l'installation. Si une catégorie manque, ou si le panneau indique « Aucune catégorie d'outils active pour le moment », demandez à votre administrateur.
 
@@ -1634,7 +1640,10 @@ Ouvrir la liste marque tout comme lu : la pastille disparaît.
 
 - La fin d'une [routine](#les-routines), réussie ou en échec, selon le réglage **Notifications** de cette routine.
 
-La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivait s'annonce autrement : un message « réponse prête » avec le bouton **Ouvrir**. Elle n'est pas gardée dans la cloche.
+La fin d'une réponse que vous ne regardez pas s'annonce autrement, sans être gardée dans la cloche :
+
+- vous êtes dans une autre conversation ou une autre page : un message « réponse prête », ou « erreur » si elle a échoué, avec le bouton **Ouvrir** ;
+- vous êtes dans une autre fenêtre : le titre de l'onglet affiche **(1)**, et une notification système si vous les avez activées.
 
 ### Gérer la liste
 
@@ -1647,8 +1656,8 @@ La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivai
 
 - Le bouton **Voir** du message d'arrivée mène droit à la source, sans passer par la cloche.
 - Une routine fréquente peut noyer la liste. Dans son onglet **Résultat**, réglez **Notifications** sur **Échecs seulement** ou **Aucune**, et bornez **Notifications gardées**.
-- Pour être prévenu hors de l'application, activez **Notifications système** dans Paramètres › **Chat** › **Conversation**. Votre système affiche alors une notification (fin d'une routine) quand la fenêtre n'est pas au premier plan. Le réglage vaut pour ce navigateur seulement, qui vous demande son accord la première fois. Si l'interrupteur est grisé, votre navigateur ou la connexion ne le permet pas : demandez à votre administrateur.
-- Quand l'onglet de l'application est en arrière-plan, son titre affiche le nombre de notifications non lues entre parenthèses.
+- Pour être prévenu hors de l'application, activez **Notifications système** dans Paramètres › **Chat** › **Conversation**. Votre système affiche alors une notification (fin d'une réponse ou d'une routine) quand la fenêtre n'est pas au premier plan. Le réglage vaut pour ce navigateur seulement, qui vous demande son accord la première fois. Si l'interrupteur est grisé, votre navigateur ou la connexion ne le permet pas : demandez à votre administrateur.
+- Quand l'application n'est pas au premier plan, le titre de l'onglet affiche entre parenthèses le nombre de notifications non lues et de réponses terminées depuis votre départ.
 
 # Réglages
 
@@ -2189,7 +2198,7 @@ Sous chaque réponse, une ligne indique la durée, la vitesse, les jetons de ré
 
 #### Une conversation a disparu
 
-Elle est sans doute archivée : au-delà du nombre de conversations fixé par l'administrateur, celles qui n'ont pas servi depuis le plus longtemps passent dans Paramètres › **Outils et données** › **Archives**. Cliquez sur **Restaurer** pour la ramener. Voir [Les conversations](#les-conversations).
+Elle est sans doute archivée : au-delà du nombre de conversations fixé par l'administrateur, celles qui n'ont pas servi depuis le plus longtemps passent dans Paramètres › **Outils et données** › **Archives**. La recherche de la barre latérale la trouve aussi. Cliquez sur **Restaurer** pour la ramener. Voir [Les conversations](#les-conversations).
 
 #### Un outil a échoué. Est-ce un bug ?
 
@@ -2244,7 +2253,9 @@ Votre session a atteint sa durée maximale, ou l'administrateur l'a fermée. Rec
 
 #### Le serveur redémarre…
 
-Un bandeau l'annonce pendant un redémarrage. La page se reconnecte seule ; attendez qu'il disparaisse avant d'envoyer un message.
+Une fenêtre l'annonce pendant un redémarrage. La page se reconnecte seule ; attendez qu'elle disparaisse avant d'envoyer un message.
+
+Si des réponses s'écrivent, le serveur les laisse finir pendant deux minutes au plus : la fenêtre « Redémarrage dans… » affiche le temps restant. Une réponse encore en cours à la fin du délai est interrompue ; ce qui est déjà écrit est gardé.
 
 ### Pendant une réponse
 

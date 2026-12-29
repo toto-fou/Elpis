@@ -255,11 +255,13 @@ You can also **drag files** from your computer and drop them on the chat.
 
 | Type | Limit | What the assistant receives |
 |---|---|---|
-| Text, code | 5 MB | The content, inserted in the message |
+| Text, code | 100 KB | The content, inserted in the message |
 | Image | 15 MB | The image, if the model can read images |
-| Network capture (`.pcap`, `.pcapng`, `.cap`) | — | Refused |
+| PDF, Word, Excel, PowerPoint, longer text, archive… | The room of your sandbox | The place of the file, which it opens with its tools |
 
-Ten files at most per message. A file that is too large is refused with a message, without blocking the others. Files are read as text: for a PDF or an office document, go through [The sandbox and the code editor](#the-sandbox-and-the-code-editor) instead.
+Ten files at most per message. A file that cannot be attached is refused with a message, without blocking the others. The old Office formats (`.doc`, `.xls`, `.ppt`) are not supported: put them directly in your sandbox.
+
+When you send, the files of the last row are copied to your sandbox, in the `attachments` folder, and stay there as long as the chat exists. Once the message is sent, a click on their thumbnail opens them in the editor. If the tools that open them are off in the MCP panel, the application turns them on in this chat only and tells you.
 
 ### Mentioning a sandbox file with @
 
@@ -268,7 +270,7 @@ Ten files at most per message. A file that is too large is refused with a messag
 1. Type `@` in the composer: the **Insert a file** list shows the files of your sandbox.
 2. Keep typing to filter: `@plan`, `@src/`. The search covers the whole path, ignoring case.
 3. Choose with `↑` and `↓`, confirm with `Enter`, or click the file. `Esc` closes the list.
-4. The file appears as a thumbnail, like an attachment. Its content goes with the message.
+4. The file appears as a thumbnail, like an attachment. A short text goes with the message; for a document or a long file, the assistant receives its place and opens it.
 
 The files you mentioned recently come first, under **Recent**. You can mention several files in the same message; they count toward the limit of ten.
 
@@ -661,10 +663,10 @@ A feather to the right of a title shows that an answer is being written in that 
 [Searching for a chat by its title and opening it](media/help/en/chats-search.webm)
 
 1. Click the **Search chats** magnifying glass, to the right of **Chats**.
-2. Type a few letters of the title. The list keeps only the matching chats, with each keystroke.
-3. Click a chat to open it. `Esc`, or the field's cross, closes the search.
+2. Type one or more words. The chats that have them in their title come first; then those that have them in their messages, with the text around.
+3. Click a chat to open it: it goes to the words found in its messages. `Esc`, or the field's cross, closes the search.
 
-The search covers titles. To find a word in the text, open the chat and search inside it.
+The search reads the titles, the messages and the names of the attached files, in all your chats, archives included. It ignores case and accents, and keeps the chats that have every word. A box in front of a title marks an archived chat.
 
 ### Searching within a chat
 
@@ -695,6 +697,8 @@ Archiving removes a chat from the list without deleting it.
 
 Archives are found in Settings › **Tools and data** › **Archives**. **Restore** puts a chat back in the list, **Delete** deletes it permanently. **Select** lets you tick several, then restore or delete them together.
 
+The search in the sidebar also finds the archives. **Restore**, in the menu of the chat, puts it back in the list; a message sent in it does the same.
+
 ### Deleting
 
 [Deleting a chat with a right-click](media/help/en/chats-delete.webm)
@@ -702,6 +706,8 @@ Archives are found in Settings › **Tools and data** › **Archives**. **Restor
 1. Right-click the chat, then click **Delete**.
 2. Confirm the question "Delete the chat?" with **Delete**.
 3. The message "Chat deleted" offers **Undo** for 5 seconds. After that, the deletion is permanent.
+
+The documents attached to the chat are erased from your sandbox with it, even if the assistant changed them. To keep one, first move it to another folder, from the editor. An archived chat keeps its own.
 
 If background tasks are running for this chat, the confirmation warns you that they will be stopped.
 
@@ -736,10 +742,10 @@ The administrator sets how many chats stay active, 100 by default. Beyond it, th
 ### Getting the most out of it
 
 - The right-click on a title gives its menu: no need to open the chat to rename, archive or delete it.
-- The sidebar search reads only titles. Give a meaningful title to the chats you will want to find again.
+- To find a chat, type two words you remember from it, in any order: `budget training` is more precise than `budget`.
 - Export as **Markdown** to take the exchange into a document, as **JSON** to also keep the measurements of each answer.
 - If a chat shows "This chat no longer exists.", it was deleted from another tab or another computer. The list updates by itself.
-- The same chat can be open in two tabs or on two computers. If you write in the one that is behind, your message is not sent: the chat is brought up to date and your message comes back to the composer. Read what is new, then send it again.
+- The same chat open in two tabs, or on two computers, stays up to date on both sides. If you write while the other one moves on, your message is not sent: it comes back to the input area, under the chat brought up to date.
 
 ## Projects
 <!-- help: projects -->
@@ -892,7 +898,7 @@ Turning on a category gives the assistant all of its tools.
 | **Browser** | Drive a browser: open a page, click, fill in a form, check a result |
 | **Screen control** | Observe and drive a machine connected to the application |
 | **Charts** | Produce charts and tables from data |
-| **Office documents** | Create, read and edit Word documents, PowerPoint decks and Excel workbooks, export them to PDF |
+| **Office documents** | Create, read and edit Word documents, PowerPoint decks and Excel workbooks, export them to PDF, read PDF files |
 
 The list depends on the installation. If a category is missing, or if the panel says "No tool category is active right now.", ask your administrator.
 
@@ -1634,7 +1640,10 @@ Opening the list marks everything as read: the badge disappears.
 
 - The end of a [routine](#routines), successful or failed, depending on that routine's **Notifications** setting.
 
-The answer of a chat that you left while it was being written is announced differently: a message, for example "“Training budget 2027” — response ready", with an **Open** button. It is not kept in the bell.
+The end of an answer you are not watching is announced differently, and is not kept in the bell:
+
+- you are in another chat or on another page: a message, for example "“Training budget 2027” — response ready", or "error" if it failed, with an **Open** button;
+- you are in another window: the title of the tab shows **(1)**, with a system notification if you turned them on.
 
 ### Managing the list
 
@@ -1647,8 +1656,8 @@ The answer of a chat that you left while it was being written is announced diffe
 
 - The **View** button of the arrival message leads straight to the source, without going through the bell.
 - A frequent routine can flood the list. In its **Result** tab, set **Notifications** to **Failures only** or **None**, and limit **Notifications kept**.
-- To be warned outside the application, turn on **System notifications** in Settings › **Chat** › **Chat**. Your system then shows a notification (end of a routine) when the window is not in the foreground. The setting applies to this browser only, which asks for your permission the first time. If the switch is grayed out, your browser or the connection does not allow it: ask your administrator.
-- When the application's tab is in the background, its title shows the number of unread notifications in parentheses.
+- To be warned outside the application, turn on **System notifications** in Settings › **Chat** › **Chat**. Your system then shows a notification (end of an answer or of a routine) when the window is not in the foreground. The setting applies to this browser only, which asks for your permission the first time. If the switch is grayed out, your browser or the connection does not allow it: ask your administrator.
+- When the application is not in the foreground, the title of its tab shows, in parentheses, the number of unread notifications and of answers finished since you left.
 
 # Configuration
 
@@ -2189,7 +2198,7 @@ Under each answer, a line shows the duration, the speed, the thinking tokens and
 
 #### A chat has disappeared
 
-It is probably archived: beyond the number of chats set by the administrator, the ones used longest ago go to Settings › **Tools and data** › **Archives**. Click **Restore** to bring it back. See [Managing chats](#managing-chats).
+It is probably archived: beyond the number of chats set by the administrator, the ones used longest ago go to Settings › **Tools and data** › **Archives**. The search in the sidebar finds it too. Click **Restore** to bring it back. See [Managing chats](#managing-chats).
 
 #### A tool failed. Is it a bug?
 
@@ -2244,7 +2253,9 @@ Your session has reached its maximum duration, or the administrator closed it. S
 
 #### "The server is restarting…"
 
-A banner announces it during a restart. The page reconnects by itself; wait for it to disappear before sending a message.
+A window announces it during a restart. The page reconnects by itself; wait for it to disappear before sending a message.
+
+If answers are being written, the server lets them finish for two minutes at most: the window "Restarting in…" shows the time left. An answer still in progress at the end is interrupted; what is already written is kept.
 
 ### During an answer
 

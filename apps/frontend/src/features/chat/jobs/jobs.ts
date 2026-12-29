@@ -9,6 +9,7 @@ import { serverNowSeconds } from "../../../platform/clock";
 import type { HttpClient } from "../../../platform/http/client";
 import { reportFailure, valueOrNull } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
+import { serverId } from "../core/state";
 
 import { stopJobs, loadJobs, setWakeEnabled, reportTyping } from "./client";
 import type { StopBody } from "./client";
@@ -33,11 +34,6 @@ export interface JobsContext {
 
 const PING_MS = 10_000;
 
-const serverId = (id: unknown): string | null => {
-  const s = typeof id === "string" ? id : "";
-  return s && !s.startsWith("__") ? s : null;
-};
-
 /** Replaces or adds a job (most recent first), in a fresh list. */
 function merge(list: readonly ResumeJob[], job: ResumeJob): ResumeJob[] {
   const rest = list.filter((j) => j.id !== job.id);
@@ -59,7 +55,7 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
   let rereadFor: string | null = null;
   let generation = 0;
 
-  const activeChat = (): string | null => serverId(currentChatId.value);
+  const activeChat = (): string | null => serverId(String(currentChatId.value || "")) || null;
 
   function applyReply(reply: ReponseJobs, all: boolean): void {
     if (all) jobsAll.value = reply.jobs;

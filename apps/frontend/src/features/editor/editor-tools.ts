@@ -222,7 +222,8 @@ export function setupEditorTools(
       showToast(t("editor:tools.editor_disabled"), "info");
       return;
     }
-    if (!sandboxFiles.value.length) {
+    // Not in the list: written since the list was read, maybe.
+    if (!_resolveSandboxPath(path)) {
       try {
         await s.fs.loadSandboxFiles();
       } catch (err) {

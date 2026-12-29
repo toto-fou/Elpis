@@ -585,6 +585,28 @@ export async function recordMove(uid: number, oldPath: string, newPath: string):
   }
 }
 
+/** Contents that entries of an index name. */
+const contentsOf = (entries: unknown): Set<string> =>
+  new Set(JSON.stringify(entries).match(/\b[0-9a-f]{64}\b/gu));
+
+/** Forgets files in every session, with the contents that no other file has; a failure is thrown. */
+export async function forgetFiles(uid: number, isGone: (file: string) => boolean): Promise<void> {
+  await withLock(uid, async () => {
+    for (const sid of await sessions(uid)) {
+      const sdir = sessionDir(uid, sid);
+      const { raw } = indexForReading(path.join(sdir, "index.json"));
+      const gone = Object.keys(raw).filter(isGone);
+      if (!gone.length) continue;
+      const contents = contentsOf(gone.map((file) => raw[file]));
+      for (const file of gone) delete raw[file];
+      writeJson(path.join(sdir, "index.json"), raw);
+      const kept = contentsOf(raw);
+      for (const sha of contents)
+        if (!kept.has(sha)) await rm(path.join(sdir, "blobs", sha), { force: true });
+    }
+  });
+}
+
 /** `session_info`: current session, start, files noted (last written first); the timestamps and the source are those of the raw decode. */
 export async function sessionInfo(uid: number): Promise<Dict> {
   const sid = await currentSession(uid);

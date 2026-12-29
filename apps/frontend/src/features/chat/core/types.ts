@@ -275,6 +275,7 @@ export interface ChatContext {
   openPrompt(title: string, value?: string, index?: string): Promise<string | null | undefined>;
   readonly showSidebar?: Ref<boolean>;
   readonly autoResize?: () => void;
+  readonly fileInput?: Ref<HTMLInputElement | null> | null;
   readonly announce?: (message: string) => void;
   readonly pinnedServers?: Ref<{ id?: unknown; name?: string; type?: string; shared?: boolean }[]>;
   readonly models?: Record<string, EditorModel | undefined> | null;
@@ -282,11 +283,13 @@ export interface ChatContext {
   checkAuth?: () => Promise<unknown>;
   clearSavedSession?: () => void;
   loadChatsList?: () => unknown;
-  notifyChatDone?: (id: string, title: string) => void;
+  /** End of a reply nobody watched; `onScreen`: its chat is displayed, behind another window. */
+  notifyChatEnd?: (id: string, o: { title: string; failed: boolean; onScreen: boolean }) => void;
   refreshNotifBadge?: () => void;
   onNotificationEvent?: (data: unknown) => void;
   openSettingsTab?: (tab?: string) => unknown;
   openHelp?: (section?: string) => unknown;
+  openInEditor?: (path: string) => unknown;
   /** Opens an image shown in the chat in the Studio's editor. */
   openInStudio?: (id: string) => Promise<void>;
   closeSettings?: (withoutConfirm?: boolean) => unknown;

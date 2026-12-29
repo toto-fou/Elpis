@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/ops/redemarrage.ts — rechargement gracieux du process (`schedule_self_reload`), générations en cours et appel de `restart-self` de main. */
-import { setTimeout as attendre } from "node:timers/promises";
-
-import { bestEffort, estErreurAnnulation, warnThrottled, trimEndChars } from "@elpis/common";
+import { bestEffort, warnThrottled, trimEndChars } from "@elpis/common";
 
 import type { RestartReason } from "@elpis/contracts";
 
@@ -13,7 +11,7 @@ import type { AppelInterne } from "../events/canal";
 import type { Journal } from "../journal";
 import { verrousChat } from "../turn/etat";
 
-export const DELAI_RECHARGEMENT_MS = 5_000;
+const DELAI_RECHARGEMENT_MS = 5_000;
 const DELAI_APPEL_MAIN_MS = 5_000;
 
 /** Générations en cours vues par un process : les siennes (main), celles de main par le canal interne (admin) ; `null` = inconnu. */
@@ -56,83 +54,35 @@ export function knownGenerations(versMain: AppelInterne | undefined): SourceGene
   return versMain === undefined ? activeGenerations : () => lireGenerationsMain(versMain);
 }
 
-/** Plafond du drain : le process attend au plus `DELAI_ARRET_MS` que ses générations finissent avant de s'arrêter. */
+/** Ceiling of a stop, wait for the replies in progress included (`drainReplies`). */
 export function gracefulDrainSeconds(): number {
   return DELAI_ARRET_MS / 1000;
 }
 
 let minuterie: NodeJS.Timeout | undefined;
 
-/** `schedule_self_reload` : après `delaiMs`, attend (en servant toujours) que ses générations finissent, au plus `drainMs`, puis demande l'arrêt gracieux ; un seul en attente, annulé si le process s'arrête avant. */
+/** Asks for the graceful stop that restarts the process in `delaiMs` (it waits for the replies in progress); one at a time, dropped if the process stops before. */
 export function planifierRechargement(
   cycle: CycleDeVie,
   journal: Journal,
   delaiMs = DELAI_RECHARGEMENT_MS,
-  sourceGenerations: SourceGenerations = activeGenerations,
-  options: { locales?: SourceGenerations; drainMs?: number; pauseMs?: number } = {},
 ): void {
-  void sourceGenerations()
-    .then((n) => {
-      if (n)
-        journal.warn(
-          `[reload] ${n} generation(s) running: the restart waits for them to finish (cap ` +
-            `${gracefulDrainSeconds()} s), requests stay served until then.`,
-        );
-    })
-    .catch((e: unknown) => journal.warn({ err: e }, "[reload] running generations unreadable"));
   if (minuterie !== undefined) {
     journal.info("[reload] reload already scheduled");
     return;
   }
-  const locales = options.locales ?? activeGenerations;
-  const drainMs = options.drainMs ?? DELAI_ARRET_MS;
-  const arret = cycle.signalArret;
-  const drainer = async (): Promise<void> => {
-    const limite = performance.now() + drainMs;
-    for (;;) {
-      let n: number | null;
-      try {
-        n = await locales();
-      } catch (e) {
-        warnThrottled("[reload] local generations unreadable, waiting for the ceiling", e);
-        n = null;
-      }
-      if (arret.aborted) return;
-      if (n === 0 || performance.now() >= limite) break;
-      try {
-        await attendre(options.pauseMs ?? 1_000, undefined, { signal: arret });
-      } catch (e) {
-        if (arret.aborted || estErreurAnnulation(e)) return;
-        throw e;
-      }
-    }
+  minuterie = setTimeout(() => {
     minuterie = undefined;
     if (!cycle.demanderRedemarrage())
       journal.error("[reload] reload impossible (stop already in progress or not wired)");
-  };
-  const t = setTimeout(
-    () =>
-      void drainer().catch((e: unknown) => {
-        minuterie = undefined;
-        journal.error({ err: e }, "[reload] reload abandoned");
-      }),
-    delaiMs,
-  );
-  minuterie = t;
-  arret.addEventListener(
-    "abort",
-    () => {
-      clearTimeout(t);
-      if (minuterie === t) minuterie = undefined;
-    },
-    { once: true },
-  );
+  }, delaiMs);
+  cycle.signalArret.addEventListener("abort", annulerRechargement, { once: true });
   journal.info(
     `[reload] scheduled graceful reload in ${Math.round(delaiMs / 1000)}s, pid=${process.pid} ppid=${process.ppid}`,
   );
 }
 
-/** Pour les tests : oublie un rechargement planifié. */
+/** Forgets a scheduled reload. */
 export function annulerRechargement(): void {
   clearTimeout(minuterie);
   minuterie = undefined;
@@ -183,7 +133,6 @@ interface DependancesRedemarrage {
   /** Jeton interne vers main ; absent dans main lui-même (un seul process à recharger). */
   readonly jetonMain?: () => string;
   readonly fetch?: typeof fetch;
-  readonly generations?: SourceGenerations;
 }
 
 /** `_reloader` (page Base) et `_restart_app` (HTTPS) : bannière `restart`, `restart-self` de main depuis l'admin, puis rechargement de soi ; rend faux si main n'a pas accusé. */
@@ -208,7 +157,7 @@ export async function redemarrerMainPuisSoi(
       dep.journal.warn(`[${reason}] main not restarted: ${messageErreurReseau(e)}`);
     }
   }
-  planifierRechargement(dep.cycle, dep.journal, DELAI_RECHARGEMENT_MS, dep.generations);
+  planifierRechargement(dep.cycle, dep.journal);
   return mainOk;
 }
 
@@ -219,12 +168,6 @@ export function portCycleVie(cycle: CycleDeVie, journal: Journal, versMain?: App
       versMain === undefined ||
       (await appelerRestartSelf(urlMainInterneBrute(), versMain.jeton(), { fetch: versMain.fetch }))
         .statut === 200,
-    programmerRechargement: (delaiS) =>
-      planifierRechargement(
-        cycle,
-        journal,
-        delaiS * 1000,
-        versMain ? () => lireGenerationsMain(versMain) : activeGenerations,
-      ),
+    programmerRechargement: (delaiS) => planifierRechargement(cycle, journal, delaiS * 1000),
   };
 }

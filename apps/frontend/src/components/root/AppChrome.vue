@@ -1,14 +1,25 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/root/AppChrome.vue — layer shared by every view (sign-in, console, chat): restart banner, announcer, toasts, confirm/prompt/choice dialog, scroll mark of the discreet scrollbars. -->
 <script setup lang="ts">
+import { computed, ref, watch } from "vue";
+
 import { CHROME_KEY } from "../../app/root/domain";
+import { restartAt } from "../../features/auth/system-sse";
+import { useClock } from "../../features/chat/jobs/clock";
 import { trackScrolling } from "../../features/chat/page/scrollbars";
 import A11yAnnouncer from "../A11yAnnouncer.vue";
 import { t } from "../../platform/i18n";
 import { useDomain } from "../../utils/domain";
+import { fmtElapsed } from "../../utils/pure-utils";
 
 const c = useDomain(CHROME_KEY);
 trackScrolling();
+
+// Restart announced ahead: seconds left to the replies in progress; closed, the window comes back for the restart itself.
+const now = useClock(() => restartAt.value > 0);
+const secondsLeft = computed(() => Math.max(0, Math.round(restartAt.value - now.value)));
+const restartClosed = ref(false);
+watch(restartAt, () => (restartClosed.value = false));
 
 // End of hover or focus on a toast, seen on the next frame: moving between its buttons keeps it paused.
 function release(e: Event, id: number): void {
@@ -22,16 +33,40 @@ function release(e: Event, id: number): void {
 <template>
   <Transition name="modal">
     <div
-      v-if="c.systemAlert"
+      v-if="(c.systemAlert || restartAt) && !restartClosed"
       role="alert"
       aria-live="assertive"
       class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/80 p-4"
     >
       <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-sm text-center">
-        <i class="ph ph-arrows-clockwise text-5xl text-blue-500 mb-4 animate-spin"></i>
-        <h2 class="text-xl font-bold text-slate-800 mb-2">{{ t("shell:chrome.restarting") }}</h2>
-        <p class="text-sm text-slate-500 mb-6">{{ c.systemAlert }}</p>
-        <div class="flex items-center justify-center gap-2 text-xs text-slate-400">
+        <i
+          class="ph ph-arrows-clockwise text-5xl text-blue-500 mb-4"
+          :class="{ 'animate-spin': !secondsLeft }"
+        ></i>
+        <!-- The countdown is read once, with the window. -->
+        <h2 class="text-xl font-bold text-slate-800 mb-2 tabular-nums" aria-live="off">
+          {{
+            secondsLeft
+              ? t("shell:chrome.restart_in", { time: fmtElapsed(secondsLeft) })
+              : t("shell:chrome.restarting")
+          }}
+        </h2>
+        <p class="text-sm text-slate-500 mb-6">
+          {{
+            secondsLeft
+              ? t("shell:chrome.restart_notice")
+              : c.systemAlert || t("shell:chrome.server_restarting")
+          }}
+        </p>
+        <button
+          v-if="secondsLeft"
+          type="button"
+          class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors"
+          @click="restartClosed = true"
+        >
+          {{ t("common:actions.close") }}
+        </button>
+        <div v-else class="flex items-center justify-center gap-2 text-xs text-slate-400">
           <i class="ph ph-spinner-gap animate-spin text-blue-500"></i>
           <span>{{ t("shell:chrome.reconnecting") }}</span>
         </div>

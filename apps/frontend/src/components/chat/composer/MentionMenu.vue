@@ -5,8 +5,9 @@ import { useTemplateRef } from "vue";
 
 import { trackActiveRow } from "../../../features/chat/composer/active-row";
 
-import { mentionDirOf, mentionFilenameOf, mentionIconClass } from "../../../features/chat/composer/composer";
+import { mentionDirOf, mentionFilenameOf } from "../../../features/chat/composer/composer";
 import type { MentionFile } from "../../../features/chat/composer/composer";
+import { fileMeta } from "../../../features/editor/file-meta";
 import { t } from "../../../platform/i18n";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 
@@ -83,7 +84,7 @@ trackActiveRow(list, () => props.index, "li[data-mention-row]");
           >
             <i
               class="ph shrink-0"
-              :class="[mentionIconClass(f.name || f.path).icon, mentionIconClass(f.name || f.path).color]"
+              :class="[fileMeta(f.path).icon, fileMeta(f.path).color]"
               style="font-size: 18px"
             ></i>
             <div class="flex-1 min-w-0 leading-tight">

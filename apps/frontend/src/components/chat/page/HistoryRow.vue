@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/HistoryRow.vue — conversation of the sidebar: icon (project, conversation, box to check), title, feather while a reply is written, menu on right click, F2 renames; rendered alone when what it shows changes. -->
+<!-- apps/frontend/src/components/chat/page/HistoryRow.vue — conversation of the sidebar: icon (project, archived, conversation, box to check), title, words a search found in its text, feather while a reply is written, menu on right click, F2 renames; rendered alone when what it shows changes. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -9,7 +9,14 @@ import { useProjects } from "../../../features/projects/projects";
 import { HOME, addressPath } from "../../../platform/address";
 import { t } from "../../../platform/i18n";
 
-const props = defineProps<{ id: string; title: string; projectId?: unknown; renamed?: boolean }>();
+const props = defineProps<{
+  id: string;
+  title: string;
+  projectId?: unknown;
+  renamed?: boolean;
+  archived?: boolean;
+  excerpt?: [string, string, string];
+}>();
 const b = useDomain(BAR_DOMAIN_KEY);
 const p = useProjects();
 const project = computed(() => p?.projectName(props.projectId) ?? "");
@@ -20,12 +27,13 @@ const checked = computed(() => (b.chatSelectMode ? b.chatSelected.includes(props
 const running = computed(() => b.activeRunIds.includes(props.id));
 const menuOpen = computed(() => b.contextMenu.isOpen && b.contextMenu.item?.id === props.id);
 
-/** A plain click opens the chat here; with a modifier key, the browser opens its link in a tab or a window. */
+/** A plain click opens the chat here, on the words found when there are some; with a modifier key, the browser opens its link in a tab or a window. */
 function open(e: MouseEvent): void {
   if (b.chatSelectMode) return b.toggleChatSelect(props.id);
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  void b.loadChat(props.id);
+  if (props.excerpt) void b.openFound(props.id, props.excerpt[1]);
+  else void b.loadChat(props.id);
 }
 
 /** Every feather swings on the same beat. */
@@ -58,6 +66,13 @@ function inStep(e: AnimationEvent): void {
     >
       <i v-if="b.chatSelectMode" class="ph ph-check elpis-rail-check" aria-hidden="true"></i>
       <i
+        v-else-if="archived"
+        class="ph ph-archive"
+        role="img"
+        :aria-label="t('chat:page.history_row.archived')"
+        :title="t('chat:page.history_row.archived')"
+      ></i>
+      <i
         v-else-if="project"
         class="ph ph-folder"
         role="img"
@@ -67,6 +82,10 @@ function inStep(e: AnimationEvent): void {
       ></i>
       <i v-else class="ph ph-text-align-left" aria-hidden="true"></i>
       <span :class="{ 'elpis-title-flash': renamed }">{{ title }}</span>
+      <span v-if="excerpt" class="elpis-rail-excerpt"
+        >{{ excerpt[0] }}<mark>{{ excerpt[1] }}</mark
+        >{{ excerpt[2] }}</span
+      >
       <i
         v-if="running"
         class="ph ph-feather elpis-rail-feather"

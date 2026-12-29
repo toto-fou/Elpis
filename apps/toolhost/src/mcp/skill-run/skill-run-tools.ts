@@ -19,7 +19,7 @@ export const skillRunScriptTool = publishedTool({
 
 It runs from /work: pass your files in \`args\` as you see them there ('data.csv', '/work/src/'); what it writes with relative paths lands in /work. The skill's own files are in $SKILL_DIR (outside /work, removed afterwards). \`env\` sets the variables the skill documents. Interpreters: .py python3, .sh/.bash bash, .js node, .pl perl.
 
-A long output is saved whole under /work/.tool-output/ (\`saved_to\`) and shown as its head and tail: read the rest with read_file(path=saved_to, grep="...") or a shell when you have them, instead of running the script again.`,
+A long output is saved whole under /work/.tool-output/ (\`saved_to\`) and shown as its head and tail: read the part you need there instead of running the script again.`,
   hints: [],
   policy: { serial: true, replay_safe: false, timeout_s: 330 },
   result: results(

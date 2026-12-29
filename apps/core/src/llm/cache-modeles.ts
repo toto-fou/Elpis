@@ -5,7 +5,7 @@ import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { BUILTIN_KEY } from "./moteurs";
-import { accesMoteurs, diffusion } from "./ports";
+import { accesMoteurs, broadcast } from "./ports";
 import { getLlmHealth, getRemoteModelsWithStatus } from "./sante";
 
 const log = journal("model_cache");
@@ -56,7 +56,7 @@ export async function refreshModelCache(): Promise<void> {
     Object.assign(modelCache, nouveau);
     if (nouvelle !== empreinte) {
       empreinte = nouvelle;
-      diffusion().diffuser({ type: "model_status", data: nouveau });
+      broadcast({ type: "model_status", data: nouveau });
     }
   } catch (e) {
     log.debug(`refresh error: ${String(e)}`);

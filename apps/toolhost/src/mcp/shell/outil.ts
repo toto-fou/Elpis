@@ -359,7 +359,7 @@ export async function executeShell(
         cmd: cmdEcho,
         log: journalFond,
         hint:
-          `Detached process (pid ${pid}). Its output goes to ${journalFond}: read it with read_file or ` +
+          `Detached process (pid ${pid}). Its output goes to ${journalFond}: read it with ` +
           `\`tail -n 50 ${journalFond}\`; stop it with \`kill ${pid}\`. ` +
           'Nothing wakes you when it ends: to be woken (exit, log line, port), use shell_job(action="start") ' +
           'or execute_shell(on_timeout="detach_and_wake") (no background=true).',

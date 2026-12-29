@@ -18,7 +18,10 @@
     "chat_fallback": "Chat",
     "chat_ready_announce": "Response ready: {{title}}",
     "chat_ready_toast": "{{title}} — response ready",
-    "chat_ready_body": "The response is ready."
+    "chat_ready_body": "The response is ready.",
+    "chat_error_announce": "Error in: {{title}}",
+    "chat_error_toast": "{{title}} — error",
+    "chat_error_body": "An error occurred."
   },
   "agents_page": {
     "load_failed": "The Agents page could not be fully loaded. Try again, or ask your administrator if the problem persists."
@@ -39,6 +42,8 @@
   },
   "chrome": {
     "restarting": "Restarting",
+    "restart_in": "Restarting in {{time}}",
+    "restart_notice": "Conversations in progress will be interrupted. What is already written is kept.",
     "reconnecting": "Reconnecting automatically...",
     "type_to_confirm": "Type {word} to confirm",
     "menu": {

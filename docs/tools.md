@@ -148,6 +148,11 @@ Six deliberately broad tools rather than fifteen narrow ones: `read_file`,
 `list_files`, `manage_files` (copy/move/delete/mkdir/chmod), and `code`
 (code intelligence — definitions, references, symbols,
 `apps/toolhost/src/mcp/fs/code/`).
+`read_file` refuses a PDF or an Office file without naming the tool that reads it, which may be switched off: the
+assistant never hears of such a tool. A document attached to a chat message is one of these files: the page copies it to
+`/work/attachments/<chat>/<date>_<time>/` when the message leaves, and the message only carries its place. When the chat is
+deleted, the core has the host erase that folder and what the file history kept of it (`POST /api/internal/sandbox/erase-attachments`); a
+failure is logged and the files stay. An archived chat keeps its files.
 
 All operations run in the user's sandbox, through the
 agent of their container; paths are brought under `/work` by the tool
@@ -218,9 +223,9 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   ECharts option as pure JSON and returns an `!id`; rendered by
   `apps/frontend/src/features/chat/render/charts.ts` (ECharts, loaded at the first
   chart).
-- **`office`** (tool host) — Word, PowerPoint and Excel files **in the sandbox**, ten tools by
-  intent: create, read and edit for each format (`docx_*`, `pptx_*`, `xlsx_*`) and
-  `office_export` (PDF). The engine is a TypeScript package, `packages/office`: it reads and
+- **`office`** (tool host) — Word, PowerPoint and Excel files **in the sandbox**, eleven tools by
+  intent: create, read and edit for each format (`docx_*`, `pptx_*`, `xlsx_*`),
+  `office_export` (PDF) and `pdf_read` (text of a PDF, by whole pages: `pdftotext` in the sandbox). The engine is a TypeScript package, `packages/office`: it reads and
   writes Open XML itself, bytes in, bytes out, and knows neither the sandbox nor the network. It
   runs in threads of the host (`apps/toolhost/src/office/engine/`: one call per thread, kept warm
   for the next, ended when the call is given up, lasts too long or needs too much memory). The

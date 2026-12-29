@@ -38,15 +38,13 @@ tool itself worked) — read stdout/stderr and fix the command, do not retry
 it unchanged.
 
 IMPORTANT: this tool is for terminal operations (git, builds, tests, package
-managers, processes). Do NOT use it for file operations — use the dedicated
-tools instead: read_file (not cat/head/tail), edit_file (not sed -i),
-write_file (not echo >), list_files (not find/grep -r). They are cheaper,
-safer and their output is formatted for you.
+managers, processes). When another of your tools does the same operation,
+prefer it to a command: it is cheaper, safer and its output is formatted for
+you.
 
 If the output is truncated, the FULL output is saved automatically to a
-sandbox file (\`\`saved_to\`\` in the result) — read it with
-\`\`read_file(saved_to, grep='...')\`\` or \`\`tail\`\`; do not re-run the command
-just to see more.
+sandbox file (\`\`saved_to\`\` in the result) — read the part you need there
+(grep, tail); do not re-run the command just to see more.
 
 \`\`strict=true\`\` runs the command under \`\`set -euo pipefail\`\`: a failing pipeline stage, command or unset variable fails it.
 

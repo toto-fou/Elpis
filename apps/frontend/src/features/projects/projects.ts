@@ -73,7 +73,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   const chatsByProject = computed(() => {
     const out = new Map<string, SavedChat[]>();
     for (const c of chats()) {
-      if (typeof c.project_id !== "string") continue;
+      if (typeof c.project_id !== "string" || c.archived) continue;
       const list = out.get(c.project_id);
       if (list) list.push(c);
       else out.set(c.project_id, [c]);

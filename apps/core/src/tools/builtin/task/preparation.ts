@@ -78,7 +78,8 @@ async function systemeEnfant(c: Cadre): Promise<string> {
   const { s, t } = c;
   const persona = s.personaText !== null ? s.personaText : await loadAgentPersona(s.personaStem);
   if (!persona) log.warn(`[task_tool] persona '${s.personaStem}' not found — child without a dedicated head`);
-  const systeme = (persona + "\n\n" + subagentRulesBlock()).trim();
+  const shell = s.filterCategories === null || s.filterCategories.includes("shell");
+  const systeme = (persona + "\n\n" + subagentRulesBlock(shell)).trim();
   const index = await buildSkillsBlock(t.o.userId ?? null);
   return index ? `${systeme}\n\n${index}` : systeme;
 }

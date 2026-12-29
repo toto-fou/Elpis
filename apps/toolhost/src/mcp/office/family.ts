@@ -3,6 +3,7 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { forwardedArguments, getChatId, getUsername } from "@elpis/mcp-tools";
@@ -20,6 +21,14 @@ import { done, refusal } from "./answers";
 import { extensionOf, guarded, kindOf, WorkFiles } from "./files";
 import type { Kind } from "./files";
 import golden from "./office.golden.json" with { type: "json" };
+
+/** Characters of a PDF given at once. */
+const PDF_SHOWN = 20_000;
+/** Exit codes of `pdftotext` for a file it cannot open, or may not read. */
+const PDF_REFUSALS = [1, 3];
+
+/** A text as `find` compares it: the layout of the page spaces words out and breaks lines anywhere. */
+const flat = (text: string): string => text.toLowerCase().replace(/\s+/gu, " ").trim();
 
 /** Where the chart tools of the core store the charts of an account. */
 export function chartsOf(username: string): string {
@@ -73,6 +82,38 @@ async function exportPdf(call: Call): Promise<Fields> {
   return { ...(await files.write(target, pdf as Uint8Array)), pages: answer["pages"] };
 }
 
+/** Reads the text of a PDF by whole pages, from `page` on or those with the words of `find`, up to `PDF_SHOWN` characters. */
+async function readPdf({ given, files }: Call, space: Space): Promise<Fields> {
+  const { rel } = await files.open(given["path"]);
+  const path = toContainer(rel);
+  if (extensionOf(rel) !== "pdf")
+    throw new OfficeError(`${path} is not a PDF`, { code: "wrong_format", fix: "path = a .pdf file" });
+  const text = await space.output(["pdftotext", "-layout", path, "-"], PDF_REFUSALS);
+  if (!text)
+    throw new OfficeError(`${path} cannot be read`, {
+      code: "unreadable_pdf",
+      fix: "tell the user: it is damaged, or protected by a password",
+    });
+  const pages = text.toString("utf8").replace(/\f$/u, "").split("\f");
+  if (!pages.some((page) => page.trim()))
+    throw new OfficeError(`${path} holds no text`, {
+      code: "no_text",
+      fix: "tell the user: its pages are pictures, without any text to read",
+    });
+  const words = flat(String(given["find"] ?? ""));
+  const first = Math.max(1, Number(given["page"]) || 1);
+  let shown = "";
+  for (const [i, page] of pages.entries()) {
+    if (i + 1 < first || !flat(page).includes(words)) continue;
+    if (shown && shown.length + page.length > PDF_SHOWN)
+      return { path, pages: pages.length, text: shown, next_page: i + 1 };
+    const kept = safeSlice(page.trimEnd(), 0, PDF_SHOWN);
+    const cut = page.trimEnd().length - kept.length;
+    shown += `[page ${i + 1}]\n${kept}\n${cut ? `[page ${i + 1} cut: ${cut} characters more]\n` : ""}`;
+  }
+  return { path, pages: pages.length, text: shown };
+}
+
 /** What a model gives, a whole number too long for a double kept by its digits. */
 const readable = (value: unknown): unknown =>
   typeof value === "bigint"
@@ -86,7 +127,6 @@ const readable = (value: unknown): unknown =>
 async function answer(name: string, args: Fields, ctx: ContexteAppel, journal: Journal): Promise<Dict> {
   const username = getUsername(ctx);
   const notes = new Notes();
-  const isExport = name === "office_export";
   try {
     engine.warm();
     const space = await guarded("", () => Space.forUser(username));
@@ -96,7 +136,9 @@ async function answer(name: string, args: Fields, ctx: ContexteAppel, journal: J
     const account = safeSandboxName(username);
     const call = { given, files, notes, charts: chartsOf(username), account, signal };
     const [kind] = name.split("_");
-    const answered = isExport ? exportPdf(call) : work(call, name as EngineTool, kind as Kind);
+    if (name === "pdf_read") return done(await readPdf(call, space), notes);
+    const answered =
+      name === "office_export" ? exportPdf(call) : work(call, name as EngineTool, kind as Kind);
     return done(await answered, notes);
   } catch (error) {
     if (ctx.signal.aborted) throw error;

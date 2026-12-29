@@ -9,7 +9,6 @@ import { setupAuth } from "../../features/auth/auth";
 import type { SessionManager } from "../../features/auth/session";
 import { setupChat } from "../../features/chat/core/chat";
 import { t } from "../../platform/i18n";
-import { chatTitle } from "../../utils/chat-title";
 import { PRODUCT_VERSION } from "../../platform/version";
 import { ELPIS_LOGO } from "../../features/common/logo";
 import type { Template } from "../../features/chat/composer/templates";
@@ -21,7 +20,7 @@ import {
   pendingDeletes,
   preload,
 } from "../../features/chat/history/opening";
-import { titleMatches } from "../../features/chat/history/search";
+import { listedChats } from "../../features/chat/history/search";
 import type { ChatContext, ChatMessageData, ChatRootRefs } from "../../features/chat/core/types";
 import { purifier } from "../../features/chat/render/instance";
 import { createSandboxImport } from "../../features/editor/sandbox-import";
@@ -51,9 +50,6 @@ import { createAddressSync } from "./address-sync";
 import { purgeSession } from "./tab-purge";
 import { createTabSession } from "./tab-session";
 import type { Modules } from "./types";
-
-/** Most recent chats the sidebar always lists. */
-const RECENT_ROWS = 100;
 
 type RootSettings = Required<
   Pick<UserSettings, "enable_editor" | "enable_preview" | "editor_ratio" | "skin" | "system_prompt">
@@ -391,8 +387,8 @@ function createCtx(l: CtxLinks) {
       const n = l.notifs();
       void (n.showNotifPanel.value ? n.loadNotifications() : n.refreshNotifUnread());
     },
-    notifyChatDone(id: string, title: string): void {
-      l.notifs().notifyChatDone(id, title);
+    notifyChatEnd(id: string, o: { title: string; failed: boolean; onScreen: boolean }): void {
+      l.notifs().notifyChatEnd(id, o);
     },
     /** Models of an inference server (routines); the chat's server without an id. */
     engineModels(connector: unknown): unknown[] {
@@ -707,7 +703,8 @@ export function createRoot(options: RootOptions = {}) {
     document.addEventListener("dragend", sandboxImport.dragEnd);
     // Capture: before any stopPropagation of the tree rows.
     document.addEventListener("drop", sandboxImport.dragEnd, true);
-    document.addEventListener("visibilitychange", n.applyTitleBadge);
+    window.addEventListener("focus", n.applyTitleBadge);
+    window.addEventListener("blur", n.applyTitleBadge);
     // The sign-in that follows is applied by the account watcher, once.
     await m.auth?.checkAuth(m.auth.loadPublicConfig());
   });
@@ -721,7 +718,8 @@ export function createRoot(options: RootOptions = {}) {
     window.removeEventListener(SKIN_CORRECTION_EVENT, onSkinCorrection);
     document.removeEventListener("dragend", sandboxImport.dragEnd);
     document.removeEventListener("drop", sandboxImport.dragEnd, true);
-    document.removeEventListener("visibilitychange", n.applyTitleBadge);
+    window.removeEventListener("focus", n.applyTitleBadge);
+    window.removeEventListener("blur", n.applyTitleBadge);
     m.chat?.disconnectSystemEvents();
     m.settings?.stopInboxPolling();
   });
@@ -778,17 +776,9 @@ export function createRoot(options: RootOptions = {}) {
     purgeSession({ id: before });
   });
 
-  // Sidebar list, newest first: what a search matches, otherwise all but the older project chats, which their project page lists.
-  const chatHistory = computed(() => {
-    const search = m.chat?.chatSearch.value.trim();
-    return (m.chat?.chats.value ?? [])
-      .toSorted((a, b) => Number(b.updated_at) - Number(a.updated_at))
-      .filter((ch, i) =>
-        search
-          ? titleMatches(chatTitle(ch.title), search)
-          : i < RECENT_ROWS || (ch.project_id ?? null) === null,
-      );
-  });
+  const chatHistory = computed(() =>
+    m.chat ? listedChats(m.chat.chats.value, m.chat.chatSearch.value, m.chat.foundChats.value) : [],
+  );
 
   // Wanted order: low-priority modules first, the root's own state last (it always wins).
   const rootObject = {

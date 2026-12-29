@@ -101,11 +101,12 @@ export const schemaExportExecution = schemaChronologie.extend({
   format: z.literal("elpis-run/1"),
   children_timelines: z.array(schemaChronologie),
 });
-/** Resumption fields, present only when a run holds the chat (`resumable: true`). */
+/** Resumption fields, present only when a run holds the chat (`resumable: true`); `last_run_id`: at rest, the last turn of the chat, as its messages carry it. */
 export const schemaEtatGeneration = z.object({
   generation_running: z.boolean(),
   run_id: z.string().nullable(),
   resumable: z.boolean(),
+  last_run_id: z.string().optional(),
   started_at: horodatage.nullable().optional(),
   /** Server clock when answering, to read `started_at` and the replayed `_t` without the client's clock offset. */
   server_now: horodatage.optional(),
@@ -116,7 +117,11 @@ export const schemaEtatGeneration = z.object({
 });
 export const schemaReponseRunsActifs = z.object({ chat_ids: z.array(z.string()) });
 
-export const schemaCorpsAnnulation = z.object({ chat_id: z.string().optional() });
+/** `run_id`: the turn to stop, named by its page: it may still be on its way. */
+export const schemaCorpsAnnulation = z.object({
+  chat_id: z.string().optional(),
+  run_id: z.string().optional(),
+});
 export const schemaReponseAnnulation = z.object({ status: z.literal("cancelled") });
 export const schemaCorpsAnnulationTache = z.object({ child_id: z.string() });
 export const schemaReponseAnnulationTache = z.object({ status: z.literal("cancelled"), active: z.boolean() });

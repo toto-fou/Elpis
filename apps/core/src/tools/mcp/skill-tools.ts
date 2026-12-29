@@ -118,7 +118,7 @@ export const skillReadFileTool = publishedTool({
   name: "skill_read_file",
   arguments: skillReadFileArgumentsSchema,
   description:
-    "Read one bundled file of a skill (a reference, template or script source), listed in the `files` of skill_get. Skill files are not in /work: read them with this tool, not read_file.",
+    "Read one bundled file of a skill (a reference, template or script source), listed in the `files` of skill_get. Skill files are not in /work: only this tool reads them.",
   hints: ["readOnly", "idempotent"],
   result: results(
     success("Result of skill_read_file.", {

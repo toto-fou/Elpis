@@ -569,7 +569,7 @@
     "delete_selected": {
       "title_one": "Delete {{count}} archive?",
       "title_other": "Delete {{count}} archives?",
-      "message": "This cannot be undone.",
+      "message": "Their attached files will be erased. This cannot be undone.",
       "done_one": "{{count}} archive deleted",
       "done_other": "{{count}} archives deleted"
     },
@@ -583,7 +583,7 @@
     "delete_all": "Delete all",
     "clear_chats": {
       "title": "Delete all chats?",
-      "message": "All your active chats will be permanently deleted. Archives are not affected.",
+      "message": "All your active chats and their attached files will be permanently deleted. Archives are not affected.",
       "done_one": "{{count}} chat deleted",
       "done_other": "{{count}} chats deleted"
     }
@@ -681,7 +681,7 @@
     },
     "os_notifications": {
       "label": "System notifications",
-      "help": "Shows an operating system notification (routines, scenarios…) when this window is not in the foreground.",
+      "help": "Shows an operating system notification (end of an answer, of a routine…) when this window is not in the foreground.",
       "unsupported": "Not supported by this browser.",
       "insecure": "Unavailable: requires HTTPS or http://localhost (insecure page)."
     },

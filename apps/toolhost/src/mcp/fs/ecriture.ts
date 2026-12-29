@@ -261,7 +261,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
     if (mode === "append" && gros)
       return errFs(
         "too_large",
-        "File too large to append in place: use execute_shell (>>) instead. Nothing was written.",
+        "File too large to append in place; nothing was written. Append from a shell (>>), or write a separate file.",
         { bytes: avantN },
       );
     if (mode === "append" && ancienBrut !== null) {

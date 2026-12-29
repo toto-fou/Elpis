@@ -40,6 +40,7 @@ import type { LlmTarget } from "../llm/cible";
 import { useLlmTarget } from "../llm/cible";
 import { getModelContextSize } from "../llm/modeles";
 import { engineForTarget } from "../llm/moteurs";
+import { broadcast } from "../llm/ports";
 import { etatFile } from "../llm/scheduler/process";
 import { LLMFailure, llmErrorKind } from "../llm/reprises";
 import { usageScope } from "../observability/usage-contexte";
@@ -53,6 +54,7 @@ import { reclamerVerrou } from "./admission";
 import {
   clearChatCancellation,
   isChatCancelled,
+  isRunCancelled,
   markChatCancelled,
   registerChatTask,
   unregisterChatTask,
@@ -287,6 +289,14 @@ interface DependancesExecution {
   readonly base: Base;
 }
 
+type RunOutcome = "done" | "cancelled" | "error";
+
+/** Tells every page of the account that a run of this chat starts or ends. */
+function announceRun(plan: TurnPlan, status: "started" | RunOutcome): void {
+  const { userId: user_id, chatId: chat_id, runId: run_id, origin = "user" } = plan;
+  broadcast({ type: "chat_run", data: { user_id, chat_id, run_id, origin, status } });
+}
+
 /** Events of the turn for the client: claims the reserved lock, starts the worker and drains its queue; on closing (end, or `signal`: client gone), detaches or closes the run. */
 export async function* runTurn(
   dep: DependancesExecution,
@@ -339,6 +349,7 @@ export async function* runTurn(
   const nouveauSuffixe: { text?: string } = suffixeTour ? { text: suffixeTour } : {};
   const issueJobs = { message: false, reponse: false, suffixe: false };
   const drapeaux = { detache: false, lecteurParti: false, outils: false, finalEnvoye: false };
+  let outcome: RunOutcome | null = null;
   let { updatedAt: baselineUpdatedAt, messages: baselineMessages, title: baselineTitle } = base;
   let comprPrevState = base.comprPrevState;
 
@@ -401,19 +412,16 @@ export async function* runTurn(
       if (raisonnementPartiel.length > 512)
         raisonnementPartiel.splice(0, raisonnementPartiel.length, raisonnementPartiel.join(""));
     }
-    if (journalRun !== null) {
-      journalRun.append(ev);
-      if (t === "final") {
-        const statut =
-          ev["cancelled"] === true
-            ? "cancelled"
-            : ev["persisted"] === false &&
-                typeof ev["persist_error"] === "string" &&
-                ev["persist_error"] !== ""
-              ? "error"
-              : "done";
-        void journalRun.close(statut);
-      }
+    journalRun?.append(ev);
+    if (t === "final") {
+      const statut =
+        ev["cancelled"] === true
+          ? "cancelled"
+          : ev["persisted"] === false && typeof ev["persist_error"] === "string" && ev["persist_error"] !== ""
+            ? "error"
+            : "done";
+      void journalRun?.close(statut);
+      outcome ??= statut;
     }
     if (drapeaux.detache || drapeaux.lecteurParti) return;
     await q.put(ev);
@@ -446,9 +454,6 @@ export async function* runTurn(
 
   /** Question written at the very start of a resumable turn (under the optimistic guard), database realigned. */
   const persisterQuestion = async (): Promise<void> => {
-    // Archived chat opened by its address and continued by its user: back in the list.
-    if (plan.existingChat?.archived && plan.origin !== "job_wake")
-      await bestEffortUnlessAborted("[turn] chat unarchived", () => unarchiveChat(db, uid, chatId));
     if (!plan.resumable || plan.chatReadFailed || plan.isContinue) return;
     try {
       const tot = await avecEtatCompression([...plan.msgs]);
@@ -465,7 +470,8 @@ export async function* runTurn(
     }
   };
 
-  const issueDuTour = (statut: string, kind = ""): void => {
+  const issueDuTour = (statut: RunOutcome, kind = ""): void => {
+    outcome = statut;
     bestEffort("[turn] run outcome", () => currentRun()?.finish(statut, kind));
   };
 
@@ -473,7 +479,9 @@ export async function* runTurn(
   const estAnnule = (): boolean => isChatCancelled(uid, chatId);
 
   const corpsWorker = async (): Promise<void> => {
-    clearChatCancellation(uid, chatId);
+    // A stop that names this run came while it was being prepared; any other one is over.
+    if (isRunCancelled(uid, chatId, plan.runId)) controleur.abort(new CancelledError("chat canceled"));
+    else clearChatCancellation(uid, chatId);
     let finalAssistant = "";
     let tourPersiste = false;
     let annule = false;
@@ -720,6 +728,7 @@ export async function* runTurn(
             tools: doTools
               ? [...plan.uiToolCats, ...plan.uiExtIds, ...plan.uiExcl.map((n) => "-" + n)]
               : null,
+            toolsBefore: plan.existingChat?.tools ?? null,
             planModeOff: planOff,
             ctxUsage: doCtx ? ctxSnap : null,
             userSuffixes: suffixes,
@@ -895,6 +904,10 @@ export async function* runTurn(
     presenceToken: claimed?.jeton ?? null,
     instantane: plan.instantane ?? null,
   });
+  // A message sent in an archived chat brings it back among the active ones, before the pages hear of the run.
+  if (plan.existingChat?.archived && (plan.origin ?? "user") === "user")
+    await bestEffort("[turn] chat back from the archives", () => unarchiveChat(db, uid, chatId));
+  announceRun(plan, "started");
   const tache = runScope(
     "chat",
     {
@@ -919,6 +932,7 @@ export async function* runTurn(
       }
       etat.fini = true;
       jobsTour()?.finTour(uid, chatId, plan.runId, issueJobs);
+      announceRun(plan, outcome ?? "error");
     });
   try {
     for await (const ev of drainCoalesced(q, { signal, dormir: (s) => reglages.dormir(s) })) yield ev;

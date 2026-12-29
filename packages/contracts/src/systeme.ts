@@ -2,7 +2,7 @@
 /** packages/contracts/src/systeme.ts — événements du flux SSE `/api/system-events` (un objet JSON par trame `data`) et leur décodage. */
 import { z } from "zod";
 
-import { schemaResumeJob, schemaResumeReveil } from "./rest/jobs";
+import { schemaOrigineTour, schemaResumeJob, schemaResumeReveil } from "./rest/jobs";
 
 const entier = z.number().int();
 const dict = z.record(z.string(), z.unknown());
@@ -29,6 +29,8 @@ export const schemaSystemeRedemarrage = z.object({
   reason: schemaRestartReason,
   started_at: z.number(),
 });
+/** Replies are in progress when main stops: those still running at `at` (epoch seconds) are interrupted. */
+export const schemaSystemRestartNotice = z.object({ type: z.literal("restart_notice"), at: z.number() });
 /** Relayé de main vers la console ; plus émis par le core TS, gardé pour le front qui le traite comme `restart`. */
 export const schemaSystemeRedemarrageApp = z.object({
   type: z.literal("app_restarting"),
@@ -96,6 +98,17 @@ export const schemaSystemeNotification = z.object({
   data: schemaNotificationDirecte,
 });
 
+/** A chat run starts or ends, told to every page of the account; `origin`: the user's message or a wake-up. */
+export const schemaChatRunEvent = z.object({
+  type: z.literal("chat_run"),
+  data: z.object({
+    chat_id: z.string(),
+    run_id: z.string(),
+    origin: schemaOrigineTour,
+    status: z.enum(["started", "done", "cancelled", "error"]),
+  }),
+});
+
 /** Job de fond créé ou changé d'état (puce « Tâches de fond », `/jobs`) ; `active` : de la conversation, `active_total` : du compte. */
 export const schemaSystemeJob = z.object({
   type: z.literal("chat_job"),
@@ -124,6 +137,7 @@ export const schemaEvenementSysteme = z.discriminatedUnion("type", [
   schemaSystemeSessionExpiree,
   schemaSystemeRecyclage,
   schemaSystemeRedemarrage,
+  schemaSystemRestartNotice,
   schemaSystemeRedemarrageApp,
   schemaSystemeModeleChange,
   schemaSystemeJournal,
@@ -131,6 +145,7 @@ export const schemaEvenementSysteme = z.discriminatedUnion("type", [
   schemaSystemeJournalRemplace,
   schemaSystemeEtatModeles,
   schemaSystemeNotification,
+  schemaChatRunEvent,
   schemaSystemeJob,
   schemaSystemeReveil,
 ]);
@@ -141,6 +156,7 @@ export const TYPES_EVENEMENTS_SYSTEME: readonly TypeEvenementSysteme[] = [
   "session_expired",
   "worker_recycling",
   "restart",
+  "restart_notice",
   "app_restarting",
   "model_changed",
   "log",
@@ -148,6 +164,7 @@ export const TYPES_EVENEMENTS_SYSTEME: readonly TypeEvenementSysteme[] = [
   "log_replaced",
   "model_status",
   "notification",
+  "chat_run",
   "chat_job",
   "chat_wake",
 ];

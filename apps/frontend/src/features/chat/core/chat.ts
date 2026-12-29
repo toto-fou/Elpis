@@ -13,7 +13,7 @@ import { setupChatSystemSSE } from "../../auth/system-sse";
 import type { CtxSse } from "../../auth/system-sse";
 import { createComposer } from "../composer/composer";
 import type { SlashContext } from "../composer/slash-commands";
-import { createChatDrop } from "../composer/drop";
+import { createChatDrop, isToStore } from "../composer/drop";
 import { setupRunDetails } from "../details-run";
 import { setupChatHelpersMisc } from "../stream/helpers";
 import { setupChatCompressionUI } from "../stream/compression";
@@ -47,6 +47,7 @@ import { createManualCompaction } from "./manual-compaction";
 import { createToolDeltas } from "./tool-deltas";
 import { createSend } from "./send";
 import { createChatState, createStreamState } from "./state";
+import type { UnsentMessage } from "./state";
 import * as formats from "./formats";
 import { createGeneration } from "./generation";
 import type { ChatCore, ChatLinks } from "./links";
@@ -137,6 +138,8 @@ export function setupChat(
     {
       http: ctx.http,
       showToast: ctx.showToast,
+      letOpen: tools.letOpen,
+      openRefusal: tools.openRefusal,
       sendMessage: () => l.sendMessage(),
       get autoResize() {
         return ctx.autoResize;
@@ -277,6 +280,11 @@ export function setupChat(
     {
       countActiveJobs: (ids: readonly string[]) => jobs.jobsCountActive(ids),
       detachFromStream: () => void runs.detachFromStream(),
+      leaveComposer: () => send.leaveComposer(),
+      chatGone: (id: string) => {
+        for (const { run } of f.unsent) if (run.chatId === id) run.chatId = null;
+        if (!currentChatId.value && !messages.value.length) send.giveBack("");
+      },
       stopRunForChat: (id: string) => runs.stopRunForChat(id),
       attachRun: (id: string, st: Dict) => runs.attachRun(id, st),
       followRun: (id: string, o: { silent: boolean }) => runs.followRun(id, o),
@@ -323,21 +331,34 @@ export function setupChat(
       http: ctx.http,
       showToast: ctx.showToast,
       openConfirm: (t, x, d, o) => ctx.openConfirm(t, x ?? "", d, o),
-      ...(typeof ctx.openInEditor === "function"
-        ? { openInEditor: ctx.openInEditor as (path: string) => unknown }
-        : {}),
+      ...(ctx.openInEditor ? { openInEditor: ctx.openInEditor } : {}),
       loadChat: (id, o) => history.loadChat(id, o),
       reattachOrFollow: (id, wake) => runs.reattachOrFollow(id, wake),
+    },
+  );
+  const drop = createChatDrop(
+    Vue,
+    { attachedFiles: e.attachedFiles },
+    {
+      http: ctx.http,
+      showToast: ctx.showToast,
+      letOpen: tools.letOpen,
+      openRefusal: tools.openRefusal,
+      openInEditor: (path) => ctx.openInEditor?.(path),
+      get fileInput() {
+        return ctx.fileInput;
+      },
     },
   );
   const send = createSend(c, {
     closeMentionDropdown: composer.closeMentionDropdown,
     slashEnter: composer.slashEnter,
     pinnedSkills: composer.pinnedSkills,
-    ensureServerChat: (s) => generation.ensureServerChat(s),
+    ensureServerChat: generation.ensureServerChat,
     startNewChat: () => history.startNewChat(),
+    storeFiles: drop.storeFiles,
+    stopStoring: drop.stopStoring,
   });
-  const repo = createChatDrop(Vue, { attachedFiles: e.attachedFiles }, ctx);
   const sse = setupChatSystemSSE(
     { user, isLoadingModel: e.isLoadingModel as unknown as Vue.Ref<boolean>, isStreaming },
     ctx as unknown as CtxSse,
@@ -345,12 +366,15 @@ export function setupChat(
       onReconnect: () => {
         void models.loadAvailableModels();
         void history.loadChatsList();
+        void runs.refreshActiveRuns();
+        void runs.resync();
         void jobs.jobsReload();
         ctx.refreshNotifBadge?.();
       },
       onModelStatus: (data) => models._applyModelData(data),
       onModelChanged: () => void models.loadAvailableModels(),
       onNotification: (data) => ctx.onNotificationEvent?.(data),
+      onChatRun: (data) => runs.onChatRun(data),
       onChatJob: (data) => jobs.jobsOnChatJob(data),
       onChatWake: (data) => jobs.jobsOnChatWake(data),
       pollModels: () => void models.loadAvailableModels(),
@@ -388,6 +412,7 @@ export function setupChat(
     ...tools,
     ...filesCard,
     ...chatRender,
+    isEditing: () => edition.editingMessageIndex.value !== null,
     vsEnsureTail: scrollWindow._vsEnsureTail,
     estimateCompressionMs: compression._estimateCompressionMs,
     recordCompressionDuration: compression._recordCompressionDuration,
@@ -446,6 +471,7 @@ export function setupChat(
     }
     runs.stopFollowRun();
     runs.forgetRuns();
+    for (const { run } of f.unsent) run.stopped = true;
     f.unsent = [];
     f.knownRuns.clear();
     e.assistantForm.value = { open: false, id: "", values: {} };
@@ -489,6 +515,22 @@ export function setupChat(
     e.chatTitleDraft.value = "";
   }
 
+  /** The tab was reloaded: the messages the server had not accepted wait for their chat to be read again. */
+  function restoreUnsent(left: readonly UnsentMessage[]): void {
+    for (const { text, files, skills, run } of left) {
+      for (const { name } of files.filter(isToStore))
+        ctx.showToast(t("chat:composer.drop.store_failed", { name }), "error");
+      const kept = files.filter((x) => !isToStore(x)).map(({ file: _, ...x }) => x);
+      f.unsent.push({ text, files: kept, skills, run: { id: run.id, chatId: run.chatId } });
+    }
+  }
+
+  /** Opens a chat found by a search, at the first place that has these words. */
+  async function openFound(id: string, words: string): Promise<void> {
+    await history.loadChat(id);
+    if (String(currentChatId.value) === id) await search.searchMessages(words);
+  }
+
   // Secrets changed in Settings › Secrets: menus re-read, chips resynced.
   const onSecrets = (): void => secretsChat.accountChanged();
   window.addEventListener("secrets:changed", onSecrets);
@@ -523,7 +565,7 @@ export function setupChat(
     ...streamView,
     ...segments,
     ...render,
-    ...repo,
+    ...drop,
     ...sse,
     ...captures,
     ...voice,
@@ -548,6 +590,9 @@ export function setupChat(
     commitChatTitleEdit,
     cancelChatTitleEdit,
     composerPlaceholder,
+    openFound,
+    unsent: () => f.unsent,
+    restoreUnsent,
     resetOnLogout,
   };
 

@@ -148,7 +148,11 @@ function onFiles(e: Event): void {
           <ActivityDock />
           <AssistantQuestionnaire />
           <ComposerPins />
-          <AttachmentChips :files="p.attachedFiles" @remove="p.removeAttachedFile" />
+          <AttachmentChips
+            :files="p.attachedFiles"
+            @open="p.openAttachedFile"
+            @remove="p.removeAttachedFile"
+          />
 
           <div class="flex flex-col w-full p-1.5 gap-1">
             <!-- Input AT THE TOP, full width (Claude/ChatGPT style): the text starts above the toolbar, not after the +. -->

@@ -52,17 +52,12 @@ function versUtc(f: Fuseau, mural: number, fold: 0 | 1): number {
   return mural - f.zone.decalageMural(Math.floor(mural), fold);
 }
 
-function deux(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
 function jour(mural: number): string {
-  const d = new Date(Math.floor(mural) * 1000);
-  return `${String(d.getUTCFullYear()).padStart(4, "0")}-${deux(d.getUTCMonth() + 1)}-${deux(d.getUTCDate())}`;
+  return new Date(Math.floor(mural) * 1000).toISOString().slice(0, 10);
 }
 
 function heure(mural: number): string {
-  return `${jour(mural)}T${deux(new Date(Math.floor(mural) * 1000).getUTCHours())}:00`;
+  return `${new Date(Math.floor(mural) * 1000).toISOString().slice(0, 13)}:00`;
 }
 
 export interface PlanSeaux {

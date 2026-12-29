@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/ops/entretien.ts — daily maintenance pass of main (purges, sweeps, WAL checkpoint), resilient background loop. */
-import { setTimeout as attendre } from "node:timers/promises";
-
-import { estErreurAnnulation } from "@elpis/common";
+import { localDay } from "@elpis/common";
 import { config } from "@elpis/config";
 import { walCheckpoint } from "@elpis/db";
 import type { Base } from "@elpis/db";
 
 import { logMetric } from "../loop/ports";
-import type { CycleDeVie } from "../cycle";
 import { markLostRuns, purgeRuns } from "../executions/registre";
 import type { Journal } from "../journal";
 import { sweep as balayerJournauxRuns } from "../turn/journal-run";
+import { backgroundLoop } from "./background-loop";
+import type { LoopDependencies } from "./background-loop";
 
 const TICK_SECONDS = 1800;
 
@@ -121,57 +120,14 @@ export async function runMaintenanceOnce(
   return out;
 }
 
-function jourLocal(d: Date): string {
-  const p = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-interface DependancesBoucleEntretien {
-  readonly base: Base;
-  readonly journal: Journal;
-  readonly arret: AbortSignal;
-  /** Élection du process qui entretient (`try_acquire_cron_lock`) ; défaut : ce process (un seul main). */
-  readonly leader?: () => boolean | Promise<boolean>;
-  readonly tickMs?: number;
-  readonly maintenant?: () => Date;
-}
-
-/** `_maintenance_loop` : un tour toutes les 30 min, une passe par jour à partir de `MAINTENANCE_HOUR`, sortie à l'arrêt du process. */
-export async function boucleEntretien(dep: DependancesBoucleEntretien): Promise<void> {
+/** One turn every 30 min, one pass a day from `MAINTENANCE_HOUR`. */
+export function boucleEntretien(deps: LoopDependencies & { maintenant?: () => Date }): Promise<void> {
   let dernierJour: string | null = null;
-  for (;;) {
-    try {
-      await attendre(dep.tickMs ?? TICK_SECONDS * 1000, undefined, { signal: dep.arret });
-    } catch (e) {
-      if (dep.arret.aborted || estErreurAnnulation(e)) return;
-      throw e;
-    }
-    try {
-      if (dep.leader && !(await dep.leader())) continue;
-      const maintenant = dep.maintenant ? dep.maintenant() : new Date();
-      const jour = jourLocal(maintenant);
-      if (dernierJour === jour || maintenant.getHours() < config.MAINTENANCE_HOUR) continue;
-      dernierJour = jour;
-      await runMaintenanceOnce(dep.base, { journal: dep.journal });
-    } catch (e) {
-      dep.journal.warn(`[maintenance] loop error: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-}
-
-/** `start_maintenance_scheduler` : boucle de fond de main, arrêtée avec le process. */
-export function demarrerEntretien(
-  cycle: CycleDeVie,
-  base: Base,
-  journal: Journal,
-  leader?: () => boolean | Promise<boolean>,
-): void {
-  cycle.auDemarrage(
-    "daily maintenance",
-    () => {
-      journal.info(`[maintenance] maintenance scheduler started (daily hour=${config.MAINTENANCE_HOUR}h).`);
-      return boucleEntretien({ base, journal, arret: cycle.signalArret, ...(leader ? { leader } : {}) });
-    },
-    { arrierePlan: true },
-  );
+  return backgroundLoop(deps, "maintenance", TICK_SECONDS * 1000, async () => {
+    const maintenant = deps.maintenant ? deps.maintenant() : new Date();
+    const jour = localDay(maintenant);
+    if (dernierJour === jour || maintenant.getHours() < config.MAINTENANCE_HOUR) return;
+    dernierJour = jour;
+    await runMaintenanceOnce(deps.base, { journal: deps.journal });
+  });
 }

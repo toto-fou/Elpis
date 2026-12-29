@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/routes.ts — MCP relay under the origin of the app: authenticated client, signed delegation, unbuffered stream. */
-import { resoudreJeton, verifyAccessToken } from "@elpis/auth";
+import { resoudreJeton, RESOURCE_PATH, verifyAccessToken } from "@elpis/auth";
 import type { DependancesJetons, DependancesOAuth } from "@elpis/auth";
-import { estDict, HttpError, trimEndChars, trimStartChars } from "@elpis/common";
+import { estDict, HttpError, isDecodeError, trimEndChars, trimStartChars, UTF8 } from "@elpis/common";
 import {
   delegationToken,
   isFamilyName,
@@ -23,25 +23,12 @@ import type { Journal } from "../journal";
 import { decrire, drainOuFermeture } from "./http";
 import type { Famille } from "../routes";
 import { oauthDeps, wwwAuthenticate } from "../tools/mcp/routes-oauth";
-import { corpsLu, decouperCible, entetesFlux, installerCorpsBorne } from "@elpis/http";
+import { corpsLu, decouperCible, entetesFlux, firstRawHeader, installerCorpsBorne } from "@elpis/http";
 import { memoKey } from "../core-module";
 import type { CoreModule } from "../core-module";
 import { serviceEnProcessus } from "../tools/mcp/en-processus";
+import { HOP_BY_HOP } from "./chemins";
 
-const MCP_PROXY_PREFIX = "/api/mcp-bridge";
-
-const HOP_BY_HOP = new Set([
-  "connection",
-  "keep-alive",
-  "proxy-authenticate",
-  "proxy-authorization",
-  "te",
-  "trailers",
-  "transfer-encoding",
-  "upgrade",
-  "host",
-  "content-length",
-]);
 const ENTETES_RELAYES = [
   "accept",
   "content-type",
@@ -94,18 +81,11 @@ export function familleNette(family: string): string {
   return trimStartChars(trimEndChars(family.trim(), "/"), "/");
 }
 
-/** First value of a header (Node joins duplicates). */
-export function premiereValeur(requete: FastifyRequest, nom: string): string | undefined {
-  const brut = requete.raw.rawHeaders;
-  for (let i = 0; i + 1 < brut.length; i += 2) if (brut[i]?.toLowerCase() === nom) return brut[i + 1];
-  return undefined;
-}
-
 /** `_caller_token` : `Authorization: Bearer …`, sinon `x-elpis-token`, sinon "". */
 function jetonAppelant(requete: FastifyRequest): string {
-  const auth = (premiereValeur(requete, "authorization") ?? "").trim();
+  const auth = (firstRawHeader(requete, "authorization") ?? "").trim();
   if (auth.toLowerCase().startsWith("bearer ")) return auth.slice(7).trim();
-  return (premiereValeur(requete, "x-elpis-token") ?? "").trim();
+  return (firstRawHeader(requete, "x-elpis-token") ?? "").trim();
 }
 
 /** `verify_client` : jeton d'outils puis jeton d'accès OAuth ; un vérificateur en panne ne refuse rien d'autre. */
@@ -162,23 +142,15 @@ function entetesSortants(amont: Dispatcher.ResponseData["headers"]): Record<stri
   return sortants;
 }
 
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
-/** Query bytes relayed as received: a leading BOM is kept. */
-const QUERY_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
 /** `_is_initialize`: a JSON-RPC `initialize` POST; a body that is not UTF-8 JSON is not one. */
 function estInitialize(requete: FastifyRequest): boolean {
   if (requete.method !== "POST") return false;
   const corps = corpsLu(requete);
   let msg: unknown;
   try {
-    msg = corps.length > 0 ? JSON.parse(STRICT_UTF8.decode(corps)) : {};
+    msg = corps.length > 0 ? JSON.parse(UTF8.strictNoBom.decode(corps)) : {};
   } catch (e) {
-    if (
-      e instanceof SyntaxError ||
-      (e instanceof TypeError && "code" in e && e.code === "ERR_ENCODING_INVALID_ENCODED_DATA")
-    )
-      return false;
+    if (e instanceof SyntaxError || isDecodeError(e)) return false;
     throw e;
   }
   return estDict(msg) && msg["method"] === "initialize";
@@ -212,7 +184,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
       enService !== null && isFamilyName(local) && estEntreeEnProcessus(local) ? enService : null;
     const [base] = serviceUpstream();
     if (!base && enProcessus === null) throw new HttpError(404, "Shared MCP service not configured.");
-    if (!originAllowed(premiereValeur(requete, "origin") ?? null))
+    if (!originAllowed(firstRawHeader(requete, "origin") ?? null))
       throw new HttpError(403, "Origin not allowed.");
     return { enProcessus, base: base ?? "" };
   }
@@ -259,7 +231,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
     | { local: { service: ServiceMcpHttp; client: ClientPont; famille: string }; jeton: string }
   > {
     const { enProcessus, base } = joignable(requete, family);
-    const pv = premiereValeur(requete, "mcp-protocol-version");
+    const pv = firstRawHeader(requete, "mcp-protocol-version");
     if (pv !== undefined && !estInitialize(requete) && !VERSIONS_PROTOCOLE.includes(pv))
       throw new HttpError(
         400,
@@ -285,11 +257,11 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
       if (!url.endsWith(`/${fam}`)) url = `${url}/${fam}`;
       jetonService = entree.token || jetonService;
     } else url = fam ? `${base}/${fam}` : base;
-    const query = QUERY_UTF8.decode(Buffer.from(decouperCible(requete.originalUrl).requete, "latin1"));
+    const query = UTF8.strict.decode(Buffer.from(decouperCible(requete.originalUrl).requete, "latin1"));
     if (query) url += `?${query}`;
     const entetes: Record<string, string> = {};
     for (const h of ENTETES_RELAYES) {
-      const v = premiereValeur(requete, h);
+      const v = firstRawHeader(requete, h);
       if (v !== undefined) entetes[h] = v;
     }
     entetes["accept"] ??= "*/*";
@@ -336,8 +308,8 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
   ): Promise<unknown> {
     const { service, client, famille } = local;
     if (requete.method === "GET") {
-      const sid = premiereValeur(requete, "mcp-session-id");
-      const pv = premiereValeur(requete, "mcp-protocol-version");
+      const sid = firstRawHeader(requete, "mcp-session-id");
+      const pv = firstRawHeader(requete, "mcp-protocol-version");
       if (!sid || !service.aSession(sid) || (pv !== undefined && !VERSIONS_PROTOCOLE.includes(pv)))
         return reponse.code(405).headers({ Allow: "POST", "Cache-Control": "no-store" }).send();
     }
@@ -482,8 +454,8 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
         );
       },
       routes: [
-        route(MCP_PROXY_PREFIX, () => ""),
-        route(`${MCP_PROXY_PREFIX}/:family`, (req) => (req.params as { family: string }).family),
+        route(RESOURCE_PATH, () => ""),
+        route(`${RESOURCE_PATH}/:family`, (req) => (req.params as { family: string }).family),
       ],
     },
     extension: (app: FastifyInstance) => {

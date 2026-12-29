@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/routes/login.ts — /login_precheck and /login: login with a secret of the vault that the model never sees (isolated session, typed by the service, judged outcome, documents replaced). */
+import { secretForms } from "@elpis/security/secrets";
 import type { Application, Request, Response } from "express";
 import type { Frame, Locator, Page, Route } from "playwright";
 import type { ServiceContext, Session } from "../context.ts";
@@ -17,7 +18,6 @@ import {
   describeField,
   detectFields,
   secretError,
-  secretForms,
   originOf,
   purgeText,
   fillField,

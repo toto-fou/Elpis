@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/evenements.ts — événements d'un enfant : relevé de ses appels, texte, messages du parent, consommation rapportée par le moteur, étapes vers l'interface (finale comprise). */
-import { estErreurAnnulation, safeSlice, stringifyExactInts, warnThrottled } from "@elpis/common";
+import { estErreurAnnulation, safeSlice, stringifyExactInts, textOf, warnThrottled } from "@elpis/common";
 import { masquerSecretsTexte, neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -50,11 +50,6 @@ const echecSur = (r: unknown): boolean => {
 /** A count the loop's events carry: a finite number cut to its integer part; anything else counts for nothing. */
 function eventCount(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : 0;
-}
-
-/** The text of an event field; none when it is not text. */
-function eventText(v: unknown): string {
-  return typeof v === "string" ? v : "";
 }
 
 const CONSO_VIDE: UsageRun = { entree: 0, sortie: 0, cache: 0, reflexion: 0 };
@@ -203,7 +198,7 @@ async function surAppel(r: RunEnfant, ev: Dict): Promise<void> {
   await flushChat(r);
   const step = ++r.pas;
   r.appelsVus = step;
-  const nom = eventText(ev["name"]);
+  const nom = textOf(ev["name"]);
   r.suivi.appel(nom, ev["args"], idText(ev["call_id"]) ?? "");
   if (nom.startsWith("pw_")) r.navigateurUtilise = true;
   const cid = ev["call_id"] ?? null;
@@ -249,7 +244,7 @@ async function surAppel(r: RunEnfant, ev: Dict): Promise<void> {
 async function surResultat(r: RunEnfant, ev: Dict): Promise<void> {
   r.points.resultats++;
   const st = echecSur(ev["result"]) ? "error" : "done";
-  const nom = eventText(ev["name"]);
+  const nom = textOf(ev["name"]);
   const cid = idText(ev["call_id"]) ?? "";
   const fichiers = r.sa.read_only || !Array.isArray(ev["files"]) ? [] : ev["files"];
   r.debutsAppels.delete(cid || nom);
@@ -305,7 +300,7 @@ export async function surEvenementEnfant(r: RunEnfant, ev: Dict): Promise<void> 
     }
   } else if (t === "iteration") await surIteration(r, ev);
   else if (t === "content_token") {
-    if (r.tampon.length < 6000) r.tampon += eventText(ev["text"]);
+    if (r.tampon.length < 6000) r.tampon += textOf(ev["text"]);
   } else if (t === "tool_call") await surAppel(r, ev);
   else if (t === "tool_result") await surResultat(r, ev);
 }

@@ -14,7 +14,7 @@ import {
 import { open, rename, unlink, utimes } from "node:fs/promises";
 import path from "node:path";
 
-import { estDict, warnThrottled, isErrno } from "@elpis/common";
+import { estDict, warnThrottled, isErrno, UTF8 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../../journal";
@@ -203,7 +203,7 @@ export function get(username: string, childId: string, ttlS: number): Dict | nul
   }
   let rec: unknown;
   try {
-    rec = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(octets));
+    rec = JSON.parse(UTF8.strictNoBom.decode(octets));
   } catch (e) {
     if (!(e instanceof SyntaxError || e instanceof TypeError)) throw e;
     log.warn(`[task_resume] corrupt record deleted (${e.name})`);

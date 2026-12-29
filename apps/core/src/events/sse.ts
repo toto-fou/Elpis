@@ -43,17 +43,11 @@ export function encoderEvenementSse(donnees: string, id?: string, evenement?: st
   return tete + encoderDonneeSse(donnees);
 }
 
-function deux(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
 /** `str(datetime.now(timezone.utc))` à la milliseconde près : la fraction disparaît quand elle est nulle. */
 export function horodatagePing(date: Date): string {
-  const annee = String(date.getUTCFullYear()).padStart(4, "0");
-  const jour = `${annee}-${deux(date.getUTCMonth() + 1)}-${deux(date.getUTCDate())}`;
-  const heure = `${deux(date.getUTCHours())}:${deux(date.getUTCMinutes())}:${deux(date.getUTCSeconds())}`;
   const ms = date.getUTCMilliseconds();
-  return `${jour} ${heure}${ms === 0 ? "" : "." + String(ms * 1000).padStart(6, "0")}+00:00`;
+  const second = date.toISOString().slice(0, 19).replace("T", " ");
+  return `${second}${ms === 0 ? "" : "." + String(ms * 1000).padStart(6, "0")}+00:00`;
 }
 
 export function tramePing(date = new Date()): string {

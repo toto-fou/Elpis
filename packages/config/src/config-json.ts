@@ -3,11 +3,10 @@
 import { readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { estDict } from "@elpis/common";
+import { estDict, isDecodeError, UTF8 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { avecVerrou, cheminVerrou } from "@elpis/locks";
 
-import { isDecodeError, STRICT_UTF8 } from "./raw";
 import { config } from "./instance";
 import { writeConfigJson } from "./live";
 
@@ -32,7 +31,7 @@ export async function mettreAJourConfigJson(
     const chemin = config.CONFIG_JSON_PATH;
     let disque: unknown = {};
     if (statSync(chemin, { throwIfNoEntry: false }) !== undefined) {
-      const texte = STRICT_UTF8.decode(readFileSync(chemin)) || "{}";
+      const texte = UTF8.strict.decode(readFileSync(chemin)) || "{}";
       try {
         disque = JSON.parse(texte);
       } catch (e) {
@@ -52,7 +51,7 @@ export function lireConfigDisque(stricte = false): Dict | null {
   if (statSync(chemin, { throwIfNoEntry: false }) === undefined) return stricte ? null : {};
   let valeur: unknown;
   try {
-    const texte = STRICT_UTF8.decode(readFileSync(chemin));
+    const texte = UTF8.strict.decode(readFileSync(chemin));
     if (stricte && !texte.trim()) return null;
     valeur = JSON.parse(stricte ? texte : texte || "{}");
   } catch (e) {

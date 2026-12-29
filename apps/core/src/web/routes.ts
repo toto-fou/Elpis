@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { HttpError, warnThrottled } from "@elpis/common";
+import { asObject, HttpError, warnThrottled } from "@elpis/common";
 import { config, configFile, configView, featureEnabled, httpsEnabled, httpsPorts } from "@elpis/config";
 import { Base64DecodeError, urlsafeB64Decode } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -41,10 +41,6 @@ type Dict = Record<string, unknown>;
 
 /** Active SSO login methods as seen by the login page (`login_methods`, `auth_origin`). */
 export type MethodesConnexion = () => Promise<Record<string, unknown>>;
-
-function dict(v: unknown): Dict | undefined {
-  return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Dict) : undefined;
-}
 
 function requetePublique(req: FastifyRequest): RequetePublique {
   const entete = (nom: string): string | undefined => {
@@ -122,7 +118,7 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
     height: 112,
     image_b64: LOGO_ELPIS,
   };
-  let accueil: Dict = { ...defautAccueil, ...(dict(vue["welcome"]) ?? {}) };
+  let accueil: Dict = { ...defautAccueil, ...(asObject(vue["welcome"]) ?? {}) };
   if (
     accueil["type"] === "image" &&
     !(typeof accueil["image_b64"] === "string" && accueil["image_b64"] !== "")

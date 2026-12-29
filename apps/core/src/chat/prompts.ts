@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/prompts.ts — saved and shared prompts. */
-import { HttpError } from "@elpis/common";
+import { HttpError, nowSeconds } from "@elpis/common";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 
-import { maintenant, valeurSql } from "./stockage";
+import { valeurSql } from "./stockage";
 
 const MAX_PROMPTS = 200;
 
@@ -19,7 +19,7 @@ export async function savePrompt(x: Executeur, uid: number, title: string, conte
     uid,
     title,
     content,
-    maintenant(),
+    nowSeconds(),
   ]);
 }
 
@@ -44,7 +44,7 @@ export async function sharePromptToUsers(
   title: unknown,
   content: unknown,
 ): Promise<number> {
-  const quand = maintenant();
+  const quand = nowSeconds();
   return base.transaction(async (tx) => {
     let shared = 0;
     for (const a of aUids) {

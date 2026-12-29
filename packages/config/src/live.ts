@@ -15,17 +15,9 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { bestEffort, Utf8EncodeError, isErrno, warnThrottled } from "@elpis/common";
+import { bestEffort, Utf8EncodeError, isErrno, warnThrottled, UTF8, isAbsent } from "@elpis/common";
 
-import {
-  writeAll,
-  isSystemError,
-  deepFreeze,
-  isAbsence,
-  isExpectedReadError,
-  readJsonFile,
-  STRICT_UTF8,
-} from "./raw";
+import { writeAll, isSystemError, deepFreeze, isExpectedReadError, readJsonFile } from "./raw";
 import type { Dict } from "./raw";
 import { copyJson, parseConfigFile } from "./config-file-schema";
 import type { ConfigFile } from "./config-file-schema";
@@ -65,7 +57,7 @@ export function configView(): Readonly<Dict> {
     key = `${st.mtimeNs}:${st.size}:${st.ino}`;
   } catch (e) {
     invalidateConfigCache();
-    if (!isAbsence(e)) warnThrottled("[config] config.json stat", e);
+    if (!isAbsent(e)) warnThrottled("[config] config.json stat", e);
     return EMPTY;
   }
   const now = performance.now();
@@ -176,7 +168,7 @@ export function dbPassword(): string {
   const explicit = process.env["APP_DB_PASSWORD"];
   if (explicit) return explicit;
   try {
-    return STRICT_UTF8.decode(readFileSync(besideDatabase(".db_password"))).trim();
+    return UTF8.strict.decode(readFileSync(besideDatabase(".db_password"))).trim();
   } catch (e) {
     if (isSystemError(e)) return "";
     throw e;

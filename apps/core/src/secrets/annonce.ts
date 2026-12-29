@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 
 import type { Secret } from "@elpis/contracts";
+import { asObject } from "@elpis/common";
 
 import { userSuffixSig } from "../context/elagage";
 import { inertInTaggedBlock } from "./inert-text";
@@ -15,10 +16,6 @@ const FIN_RAG = "</rag_context>";
 const BLOC_MAX = 3000;
 const ORIGINES_MONTREES = 3;
 const IDENTIFIANT_MAX = 64;
-
-function objet(v: unknown): Record<string, unknown> | null {
-  return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-}
 
 /** Ligne d'un secret : nom, genre, origines (trois au plus), identifiant échappé et borné, sous-agents exclus par la politique. */
 function ligne(s: Secret): string {
@@ -87,8 +84,8 @@ export function derniereAnnonceSecrets(
   suffixes: unknown,
   rang: number,
 ): string | null {
-  const s = objet(suffixes);
-  if (s === null) return null;
+  const s = asObject(suffixes);
+  if (s === undefined) return null;
   let r = 0;
   let annonce: string | null = null;
   for (const m of messages) {
@@ -117,7 +114,9 @@ export function annonceVisibleSecrets(
     if (typeof c === "string") return c.includes(marque);
     return (
       Array.isArray(c) &&
-      c.some((p) => typeof objet(p)?.["text"] === "string" && String(objet(p)?.["text"]).includes(marque))
+      c.some(
+        (p) => typeof asObject(p)?.["text"] === "string" && String(asObject(p)?.["text"]).includes(marque),
+      )
     );
   });
 }

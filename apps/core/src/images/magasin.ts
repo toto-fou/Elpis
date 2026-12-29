@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { bestEffort, isErrno, realpathLenient, safeSlice, fixedText } from "@elpis/common";
+import { bestEffort, realpathLenient, safeSlice, fixedText, isAbsent } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { ImageSource, ImageVersionsResponse, StoredImage as ImageItem } from "@elpis/contracts";
@@ -112,7 +112,7 @@ export function storedFile(rel: string): string | null {
   if (!rel) return null;
   const storeRoot = realpathLenient(root());
   const stored = rel.startsWith("/") ? rel : `${storeRoot}/${rel}`;
-  const file = bestEffort("[images] path resolution", () => realpathLenient(stored), isMissing);
+  const file = bestEffort("[images] path resolution", () => realpathLenient(stored), isAbsent);
   if (file === undefined) return null;
   const prefix = storeRoot.endsWith("/") ? storeRoot : `${storeRoot}/`;
   return file === storeRoot || file.startsWith(prefix) ? file : null;
@@ -300,16 +300,12 @@ async function rowOf(base: Executeur, userId: number, imageId: unknown): Promise
   return row === undefined ? null : (readImageRows([row])[0] ?? null);
 }
 
-function isMissing(e: unknown): boolean {
-  return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
-}
-
 function isFile(file: string): boolean {
-  return bestEffort("[images] stat", () => statSync(file), isMissing)?.isFile() ?? false;
+  return bestEffort("[images] stat", () => statSync(file), isAbsent)?.isFile() ?? false;
 }
 
 function isFolder(file: string): boolean {
-  return bestEffort("[images] stat", () => statSync(file), isMissing)?.isDirectory() ?? false;
+  return bestEffort("[images] stat", () => statSync(file), isAbsent)?.isDirectory() ?? false;
 }
 
 /** The row if it belongs to the account AND its file exists, with absolute `path` and `thumb_path` (`null` without a thumbnail). */

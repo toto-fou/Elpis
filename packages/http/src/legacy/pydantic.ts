@@ -17,7 +17,6 @@ type Echec = typeof ECHEC;
 type Verifier<T> = (entree: unknown, loc: Loc, erreurs: ErreurPy[]) => T | Echec;
 
 interface OptionsSchema {
-  readonly alias?: string;
   readonly defaut?: () => unknown;
 }
 
@@ -34,10 +33,6 @@ export class SchemaPy<T> {
   defaut<D>(valeur: D): SchemaPy<T | D> {
     const modele = structuredClone(valeur);
     return new SchemaPy<T | D>(this.verifier, { ...this.options, defaut: () => copier(modele) });
-  }
-
-  alias(nom: string): SchemaPy<T> {
-    return new SchemaPy<T>(this.verifier, { ...this.options, alias: nom });
   }
 }
 
@@ -223,7 +218,7 @@ function liste<T>(element: SchemaPy<T>): SchemaPy<T[]> {
   });
 }
 
-/** `Optional[T]` : `None` accepté ; alias et défaut se posent avant ou après, au choix. */
+/** `Optional[T]` : `None` accepté ; le défaut se pose avant ou après, au choix. */
 function optionnel<T>(schema: SchemaPy<T>): SchemaPy<T | null> {
   return new SchemaPy<T | null>(
     (entree, loc, erreurs) => (entree === null ? null : schema.verifier(entree, loc, erreurs)),

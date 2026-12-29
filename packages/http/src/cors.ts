@@ -6,6 +6,7 @@ import { PREPARATIONS_FLUX } from "./entetes";
 import type { PreparationFlux } from "./entetes";
 import { erreursInattendues } from "./gestion-erreurs";
 import type { Journal } from "./journal";
+import { firstRawHeader } from "./requete";
 
 /** All HTTP methods allowed. */
 const METHODES = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"];
@@ -15,13 +16,6 @@ function ajouterVary(reponse: FastifyReply, valeur: string): void {
   const avant = reponse.getHeader("vary");
   const premier = Array.isArray(avant) ? avant[0] : avant;
   void reponse.header("vary", premier === undefined ? valeur : `${String(premier)}, ${valeur}`);
-}
-
-/** First occurrence of the header (Node joins duplicates). */
-function entete(requete: FastifyRequest, nom: string): string | undefined {
-  const bruts = requete.raw.rawHeaders;
-  for (let i = 0; i + 1 < bruts.length; i += 2) if (bruts[i]?.toLowerCase() === nom) return bruts[i + 1];
-  return undefined;
 }
 
 /** `preflight_response` : origine explicite (crédits), en-têtes demandés renvoyés, réseau privé refusé. */
@@ -42,9 +36,10 @@ function preflight(
   if (admise) entetes["access-control-allow-origin"] = origine;
   else echecs.push("origin");
   if (!METHODES.includes(demandee)) echecs.push("method");
-  const demandes = entete(requete, "access-control-request-headers");
+  const demandes = firstRawHeader(requete, "access-control-request-headers");
   if (demandes !== undefined) entetes["access-control-allow-headers"] = demandes;
-  if (entete(requete, "access-control-request-private-network") !== undefined) echecs.push("private-network");
+  if (firstRawHeader(requete, "access-control-request-private-network") !== undefined)
+    echecs.push("private-network");
   return reponse
     .code(echecs.length > 0 ? 400 : 200)
     .headers(entetes)
@@ -94,10 +89,10 @@ export function installerCors(
 
   return () => {
     app.addHook("onRequest", async (requete, reponse) => {
-      const origine = entete(requete, "origin");
+      const origine = firstRawHeader(requete, "origin");
       const websocket = String(requete.headers.upgrade ?? "").toLowerCase() === "websocket";
       if (origine === undefined || websocket || horsCors(requete)) return undefined;
-      const demandee = entete(requete, "access-control-request-method");
+      const demandee = firstRawHeader(requete, "access-control-request-method");
       if (requete.method === "OPTIONS" && demandee !== undefined)
         return preflight(requete, reponse, admise(origine), origine, demandee);
       atteintes.set(requete, origine);

@@ -5,7 +5,7 @@ import { closeSync, fstatSync, readFileSync } from "node:fs";
 import { mkdir, rename, stat, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
+import { bestEffort, isAbsent, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import { SandboxPathError, openLeaf, walkUnder, deleteEntryUnder } from "@elpis/security";
 import type { WalkedFolder } from "@elpis/security";
@@ -21,7 +21,7 @@ async function existe(chemin: string): Promise<boolean> {
     await stat(chemin);
     return true;
   } catch (e) {
-    if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return false;
+    if (isAbsent(e)) return false;
     throw e;
   }
 }

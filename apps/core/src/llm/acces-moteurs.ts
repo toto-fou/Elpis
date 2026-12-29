@@ -3,7 +3,7 @@
 import { closeSync, mkdirSync, openSync, renameSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
-import { HttpError, parseStoredJson } from "@elpis/common";
+import { HttpError, parseStoredJson, textOf } from "@elpis/common";
 import { CLE_TOUS_MOTEURS as ALL_KEY, resolveAccess } from "@elpis/contracts";
 import type { AccesResolu as Acces } from "@elpis/contracts";
 import type { Dict } from "@elpis/common";
@@ -511,17 +511,16 @@ export async function listEngineOptions(base: Executeur): Promise<Dict[]> {
       enabled: true,
     },
   ];
-  const text = (v: unknown): string => (typeof v === "string" ? v : "");
   for (const c of await listSharedConnectors(base)) {
     out.push({
       key: connectorKey(rowId(c["id"])),
       label:
-        text(c["label"]) ||
-        text(c["provider_type"]) ||
+        textOf(c["label"]) ||
+        textOf(c["provider_type"]) ||
         t("server:engine_access.connector", { id: String(c["id"]) }),
       kind: "connector",
-      provider_type: text(c["provider_type"]),
-      base_url: text(c["base_url"]),
+      provider_type: textOf(c["provider_type"]),
+      base_url: textOf(c["base_url"]),
       enabled: c["enabled"] === true,
     });
   }

@@ -17,6 +17,9 @@ import {
   safeSlice,
   fixedText,
   realpathLenient,
+  UTF8,
+  readTextLf,
+  errorMessage,
 } from "@elpis/common";
 import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/common";
 import { config, envInt, safeSandboxName } from "@elpis/config";
@@ -53,7 +56,7 @@ import {
 import type { Frontmatter, ValeurFrontmatter } from "@elpis/skills";
 
 import { journal } from "../journal";
-import { exigerUtf8, readTextLf } from "../memory/magasin";
+import { exigerUtf8 } from "../memory/magasin";
 import { pousserMiroir } from "./miroir-distant";
 import { comptesSkills } from "./ports";
 
@@ -70,7 +73,6 @@ export {
 } from "@elpis/skills";
 
 const log = (): ReturnType<typeof journal> => journal("skills");
-const texteErreur = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const ERRNO: Readonly<Record<string, string>> = {
   EPERM: "Operation not permitted",
@@ -753,7 +755,7 @@ export async function ensureUserSkillsStore(
       if (migre) log().info(`personal store migrated out of the sandbox: ${ancien} → ${store}`);
     }
   } catch (e) {
-    log().warn(`personal store migration failed (${store}): ${texteErreur(e)}`);
+    log().warn(`personal store migration failed (${store}): ${errorMessage(e)}`);
   }
   if (migre && sandboxDir) await syncUserSkillsMirror(store, sandboxDir);
   return store;
@@ -779,7 +781,7 @@ export async function syncUserSkillsMirror(
     });
     return miroir;
   } catch (e) {
-    log().warn(`sandbox mirror sync failed (${miroir}): ${texteErreur(e)}`);
+    log().warn(`sandbox mirror sync failed (${miroir}): ${errorMessage(e)}`);
     await rmtree(tmp, true);
     return null;
   }
@@ -792,7 +794,7 @@ export async function userSandboxRoot(uid: number | null): Promise<string | null
     const racine = await comptesSkills().racineSandbox(uid);
     return racine || null;
   } catch (e) {
-    log().debug(`sandbox of account ${uid} unknown: ${texteErreur(e)}`);
+    log().debug(`sandbox of account ${uid} unknown: ${errorMessage(e)}`);
     return null;
   }
 }
@@ -807,7 +809,7 @@ export async function userSkillsDir(uid: number | null): Promise<string | null> 
       await userSandboxRoot(uid),
     );
   } catch (e) {
-    log().debug(`skills store of account ${uid} not found: ${texteErreur(e)}`);
+    log().debug(`skills store of account ${uid} not found: ${errorMessage(e)}`);
     return null;
   }
 }
@@ -817,14 +819,14 @@ export async function syncUserMirror(uid: number | null): Promise<void> {
   try {
     await syncUserSkillsMirror(await userSkillsDir(uid), await userSandboxRoot(uid));
   } catch (e) {
-    log().debug(`local mirror not regenerated: ${texteErreur(e)}`);
+    log().debug(`local mirror not regenerated: ${errorMessage(e)}`);
   }
   if (uid === null) return;
   try {
     const dossier = await userSkillsDir(uid);
     if (dossier !== null) await pousserMiroir(uid, dossier);
   } catch (e) {
-    log().debug(`mirror not pushed: ${texteErreur(e)}`);
+    log().debug(`mirror not pushed: ${errorMessage(e)}`);
   }
 }
 
@@ -1106,11 +1108,9 @@ export const SKILL_ZIP_MAX_UNCOMPRESSED =
   envInt(process.env, "SKILL_ZIP_MAX_UNCOMPRESSED") ?? 25 * 1024 * 1024;
 export const SKILL_ZIP_MAX_FILES = envInt(process.env, "SKILL_ZIP_MAX_FILES") ?? 500;
 
-const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
-
 /** Slug du `name:` d'un SKILL.md (`""` si illisible) : nomme le dossier d'un import « en vrac ». */
 export function slugFromSkillMd(octets: Uint8Array): string {
-  const [fm] = splitFrontmatter(UTF8_REMPLACEMENT.decode(octets));
+  const [fm] = splitFrontmatter(UTF8.lenient.decode(octets));
   return slugifyName(cutName(strFrontmatter(ou(fm.get("name"), ""))));
 }
 
@@ -1246,7 +1246,7 @@ export async function installSkillZip(
     for (const d of dossiersSkills) {
       const info = parArc.get(`${d}/SKILL.md`);
       if (info === undefined) throw new SkillSaveError(`SKILL.md unreadable: ${d}/SKILL.md`);
-      const [fm] = splitFrontmatter(UTF8_REMPLACEMENT.decode(zf.lire(info)));
+      const [fm] = splitFrontmatter(UTF8.lenient.decode(zf.lire(info)));
       const errs = validateFrontmatter(fm, { dirName: d.split("/").at(-1) ?? "" });
       if (errs.length > 0) throw new SkillSaveError(`${d}/SKILL.md not compliant: ${errs.join("; ")}`);
     }

@@ -2,6 +2,8 @@
 /** packages/common/src/zip.ts — .zip archives: reading (central directory, zip64, cp437 or UTF-8 names, CRC) and deflate writing. */
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 
+import { UTF8 } from "./utf8-strict";
+
 /** Bytes 0x80 to 0xFF of the cp437 codec (0x00 to 0x7F = ASCII). */
 const CP437_HAUT =
   "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»" +
@@ -15,7 +17,6 @@ const SIG_FIN = 0x06054b50;
 const SIG_FIN64 = 0x06064b50;
 const SIG_LOCALISATEUR64 = 0x07064b50;
 const OCTETS_SIG_FIN = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
-const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const VERSION_MAX_EXTRACTION = 63;
 const NOMS_COMPRESSION: Readonly<Record<number, string>> = {
   1: "shrink",
@@ -76,7 +77,7 @@ function decoderNom(octets: Uint8Array, utf8: boolean): string {
     return s;
   }
   try {
-    return UTF8_STRICT.decode(octets);
+    return UTF8.strict.decode(octets);
   } catch {
     throw new ErreurZip("UnicodeDecodeError", "file name is not valid UTF-8");
   }
@@ -146,7 +147,7 @@ function decoderExtra(m: MembreZip, extra: Buffer, crcNom: number): void {
       if (d[0] === 1 && d.readUInt32LE(1) === crcNom) {
         let nom: string;
         try {
-          nom = UTF8_STRICT.decode(d.subarray(5));
+          nom = UTF8.strict.decode(d.subarray(5));
         } catch {
           throw new ErreurZip("BadZipFile", "Corrupt unicode path extra field (0x7075): invalid utf-8 bytes");
         }

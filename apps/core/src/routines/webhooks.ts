@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/webhooks.ts — pure pieces of webhook delivery: event summary, target branch, per-IP rate limiter. */
-import { estDict, safeSlice } from "@elpis/common";
+import { estDict, hasKeys, safeSlice, textOf } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export const BODY_MAX = 1024 * 1024;
@@ -15,11 +15,8 @@ function field(v: unknown, key: string): unknown {
   return estDict(v) && Object.hasOwn(v, key) ? v[key] : undefined;
 }
 
-/** A payload field that must be text: any other form reads as absent (""). */
-const text = (v: unknown): string => (typeof v === "string" ? v : "");
-
 /** A payload object that holds something: any other form reads as absent. */
-const filled = (v: unknown): Dict | undefined => (estDict(v) && Object.keys(v).length > 0 ? v : undefined);
+const filled = (v: unknown): Dict | undefined => (hasKeys(v) ? v : undefined);
 
 /** Number of a pull request as the sender wrote it (a whole number, or its text); `?` for any other form. */
 function pullRequestNumber(pr: Dict): string {
@@ -30,7 +27,7 @@ function pullRequestNumber(pr: Dict): string {
 
 /** `full_name` of the repository the payload names, "" when it names none. */
 export function payloadRepository(payload: Dict): string {
-  return text(field(field(payload, "repository"), "full_name"));
+  return textOf(field(field(payload, "repository"), "full_name"));
 }
 
 /** `_event_summary`: the chosen Git fields, else the payload JSON (indented when it fits), cut at 2000 UTF-16 units; a field of the wrong type reads as absent. */
@@ -47,24 +44,24 @@ export function eventSummary(event: string, payload: Dict): string {
   }
   const repo = payloadRepository(payload);
   if (repo) lines.push(`- repository: ${repo}`);
-  const ref = text(field(payload, "ref"));
+  const ref = textOf(field(payload, "ref"));
   if (ref) lines.push(`- ref: ${ref}`);
   const pr = filled(field(payload, "pull_request"));
   if (pr !== undefined) {
-    const base = text(field(field(pr, "base"), "ref"));
-    const head = text(field(field(pr, "head"), "ref"));
+    const base = textOf(field(field(pr, "base"), "ref"));
+    const head = textOf(field(field(pr, "head"), "ref"));
     lines.push(
-      `- pull request #${pullRequestNumber(pr)}: ${safeSlice(text(field(pr, "title")).trim(), 0, 200)}`,
+      `- pull request #${pullRequestNumber(pr)}: ${safeSlice(textOf(field(pr, "title")).trim(), 0, 200)}`,
     );
     if (base || head) lines.push(`- branches: ${head} → ${base}`);
-    const action = text(field(payload, "action"));
+    const action = textOf(field(payload, "action"));
     if (action) lines.push(`- action: ${action}`);
   }
-  const subject = text(field(field(payload, "head_commit"), "message")).trim();
+  const subject = textOf(field(field(payload, "head_commit"), "message")).trim();
   if (subject !== "")
     lines.push("- last commit: " + safeSlice(subject.split(/\r\n|[\r\n]/u)[0] ?? "", 0, 200));
   const author =
-    text(field(field(payload, "pusher"), "login")) || text(field(field(payload, "sender"), "login"));
+    textOf(field(field(payload, "pusher"), "login")) || textOf(field(field(payload, "sender"), "login"));
   if (author) lines.push(`- author: ${author}`);
   return safeSlice(lines.join("\n"), 0, CTX_CAP);
 }
@@ -72,8 +69,8 @@ export function eventSummary(event: string, payload: Dict): string {
 /** `_branch_of`: PR → target (base) branch, push → `refs/heads/x` without the prefix, otherwise the ref as is. */
 export function branchOf(_event: string, payload: Dict): string | null {
   const pr = filled(field(payload, "pull_request"));
-  if (pr !== undefined) return text(field(field(pr, "base"), "ref")) || null;
-  const ref = text(field(payload, "ref"));
+  if (pr !== undefined) return textOf(field(field(pr, "base"), "ref")) || null;
+  const ref = textOf(field(payload, "ref"));
   if (ref.startsWith("refs/heads/")) return ref.slice("refs/heads/".length);
   return ref || null;
 }

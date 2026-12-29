@@ -11,7 +11,6 @@ export {
   loadAdminConfig,
   privateRoot,
   sandboxSettings,
-  resolveNetworkProfileIdFromSettings,
   RUN_SPEC,
   sandboxAdminConfigFrom,
   UserSandbox,
@@ -55,6 +54,7 @@ export {
   PROFILE_ID_RE,
   profilParId,
   protectionsDe,
+  resolveNetworkProfileIdFromSettings,
   resolveurValide,
   serveurGitCanonique,
 } from "./profils";

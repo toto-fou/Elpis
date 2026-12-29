@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/src/tool-arguments-schema.ts — what a tool accepts from the model: one constructor per argument kind (each names the forms it reads), the parse of a call's arguments, and the correction envelope given back to the model. */
-import { decimalFromText, integerFromText, trimWhiteSpace } from "@elpis/common";
+import { decimalFromText, estDict, integerFromText, trimWhiteSpace } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 
@@ -224,18 +224,12 @@ export function list<T>(item: ArgumentSchema<T>, o: ListForms = {}): ArgumentSch
   return published({ items: publishedSchema(item), type: "array" }, schema);
 }
 
-const isPlainObject = (v: unknown): v is Record<string, unknown> => {
-  if (v === null || typeof v !== "object" || Array.isArray(v)) return false;
-  const proto: unknown = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
-};
-
 /** A JSON object with any keys, each value read by `value` (environment variables, coordinates, free-form records). */
 export function map<T>(value: ArgumentSchema<T>): ArgumentSchema<Record<string, T>> {
   const schema = z
     .custom<unknown>((v) => v !== undefined, { message: REQUIRED })
     .transform((v, ctx) => {
-      if (!isPlainObject(v)) {
+      if (!estDict(v)) {
         ctx.addIssue({ code: "custom", message: "an object" });
         return z.NEVER;
       }
@@ -296,7 +290,7 @@ function boundedJson(v: unknown, max: number): string {
       for (let i = 0; i < x.length; i++) if ((i > 0 && !write(",")) || !value(x[i] ?? null)) return false;
       return write("]");
     }
-    if (isPlainObject(x)) {
+    if (estDict(x)) {
       if (!write("{")) return false;
       let first = true;
       for (const k in x) {
@@ -349,7 +343,7 @@ function valueAt(root: unknown, path: readonly PropertyKey[]): unknown {
     v =
       Array.isArray(v) && typeof k === "number"
         ? v[k]
-        : isPlainObject(v) && typeof k === "string"
+        : estDict(v) && typeof k === "string"
           ? v[k]
           : undefined;
   return v;
@@ -416,8 +410,7 @@ export function argumentNamesDisagreements(
   schema: ToolArgumentsSchema,
   optionalAnyway: readonly string[] = [],
 ): string[] {
-  if (!isPlainObject(published) || !isPlainObject(published["properties"]))
-    return ["published schema: no properties"];
+  if (!estDict(published) || !estDict(published["properties"])) return ["published schema: no properties"];
   const names = Object.keys(published["properties"]);
   const publishedRequired = Array.isArray(published["required"]) ? published["required"].map(String) : [];
   const declared = Object.keys(schema.shape);

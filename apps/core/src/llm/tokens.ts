@@ -2,7 +2,7 @@
 /** apps/core/src/llm/tokens.ts — SEUL compteur de tokens : exact via la tokenisation du moteur de la cible (selon son profil), repli estimé (chars pondérés, ratio mesuré). */
 import { createHash } from "node:crypto";
 
-import { bestEffort, estDict, inParallel, setBounded } from "@elpis/common";
+import { bestEffort, estDict, inParallel, isAscii, setBounded } from "@elpis/common";
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -33,16 +33,11 @@ export const MSG_OVERHEAD_TOKENS = 8;
 const WIDE_CHAR_WEIGHT = CHARS_PER_TOKEN;
 /** Code points weighted as wide: U+0900–U+109F (Indic, Thai, Burmese), U+1100–U+11FF (Hangul Jamo), U+2E80–U+10FFFF (CJK, kana, fullwidth, emoji, astral). */
 const WIDE_CHARS_RE = /[ऀ-႟ᄀ-ᇿ⺀-\u{10ffff}]/gu;
-/** True when every code point is below U+0080. */
-function estAscii(s: string): boolean {
-  for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) > 0x7f) return false;
-  return true;
-}
 
 /** Longueur « équivalent latin » : les caractères non larges comptent 1 chacun (tout caractère hors BMP est large), chaque caractère large `WIDE_CHAR_WEIGHT`. */
 export function weightedLen(s: string | null | undefined): number {
   if (!s) return 0;
-  if (estAscii(s)) return s.length;
+  if (isAscii(s)) return s.length;
   const larges = s.match(WIDE_CHARS_RE)?.length ?? 0;
   if (larges === 0) return s.length;
   return s.replace(WIDE_CHARS_RE, "").length + Math.round(larges * WIDE_CHAR_WEIGHT);

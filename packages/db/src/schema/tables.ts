@@ -72,35 +72,7 @@ export const TABLES: readonly Table[] = [
   elpisLocks,
 ];
 
-export const BASELINE_COVERS: readonly string[] = [
-  "0001_rename_toolbox_to_mcp",
-  "0002_remove_dead_blocks",
-  "0003_drop_agentic_tables",
-  "0004_drop_agents_routines_tables",
-  "0005_notifications_table",
-  "0006_git_connectors",
-  "0007_llm_connectors",
-  "0008_chat_meta",
-  "0009_revoked_sessions",
-  "0010_mcp_shared_servers",
-  "0011_usage_events",
-  "0012_drop_unused_metric_index",
-  "0013_encrypt_personal_mcp_auth",
-  "0014_usage_thinking_tokens",
-  "0015_mcp_headers_env",
-  "0016_sandbox_placements",
-  "0017_drop_scenarios",
-  "0018_llm_engine_policies",
-  "0019_llm_connector_engine_limits",
-  "0020_prompt_templates",
-  "0021_runs",
-  "0022_tool_tokens",
-  "0023_oauth",
-  "0024_generated_images",
-  "0025_usage_entree_inclusive",
-  "0026_usage_tool_tokens",
-];
-
+/** Migrations of the final Python version, all in this schema: required of an existing database, stamped in a new one. */
 export const MIGRATIONS_PYTHON: readonly string[] = [
   "0001_rename_toolbox_to_mcp",
   "0002_remove_dead_blocks",

@@ -3,11 +3,12 @@
 import { getUsernameById, readUserSettings } from "@elpis/auth";
 import type { DependancesJetons } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
+import { errorMessage } from "@elpis/common";
+import { resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
 
 import { sandboxWorkDir } from "../sandbox";
 import type { SandboxPort } from "../sandbox";
 import { exigerAdminLocal } from "../identity/etat";
-import { profilReseauDesReglages } from "../relay/identite";
 import type { Journal } from "../journal";
 import { revokeAccountAccess } from "./access-revocation";
 import type { AccessCut } from "./access-revocation";
@@ -123,13 +124,11 @@ async function detruireBac(dep: DependancesEtat, uid: number): Promise<boolean> 
   try {
     if (!dep.bac) throw new Error("no sandbox driver in this process");
     const username = (await getUsernameById(dep.base, uid)) || `user_${uid}`;
-    const profil = profilReseauDesReglages(await readUserSettings(dep.base, uid));
+    const profil = resolveNetworkProfileIdFromSettings(await readUserSettings(dep.base, uid));
     await dep.bac.destroyContainer(uid, username, sandboxWorkDir(username, uid), profil);
     return true;
   } catch (e) {
-    dep.journal.warn(
-      `[admin] container destruction at suspension, user_id=${uid}: ${e instanceof Error ? e.message : String(e)}`,
-    );
+    dep.journal.warn(`[admin] container destruction at suspension, user_id=${uid}: ${errorMessage(e)}`);
     return false;
   }
 }

@@ -2,12 +2,12 @@
 /** apps/core/src/turn/execution.ts — a turn: generator of the stream events and its worker (model state, tool loop, title, saving the turn or the partial, `final`), then detaching or closing the run. */
 import {
   CancelledError,
-  dormirMs,
   estDict,
   bestEffort,
   estErreurAnnulation,
   warnThrottled,
   safeSlice,
+  pauseSeconds,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -97,12 +97,6 @@ export interface ReglagesExecution {
   contexteModele: (model: string) => Promise<number>;
 }
 
-function dormirReel(s: number, signal?: AbortSignal): Promise<void> {
-  return dormirMs(s * 1000, signal).catch((e: unknown) => {
-    if (!estErreurAnnulation(e)) throw e;
-  });
-}
-
 /** Loggable cause of a failure: name, code and the first stack frames, never the message. */
 function descriptionPanne(e: unknown): string {
   if (!(e instanceof Error)) return "non-error";
@@ -125,7 +119,7 @@ async function bestEffortUnlessAborted<T>(label: string, fn: () => Promise<T>): 
 }
 
 const DEFAUTS: ReglagesExecution = {
-  dormir: dormirReel,
+  dormir: pauseSeconds,
   boucle: runChatMultiMcp,
   titre: generateChatTitle,
   etatFile: (model, target) => etatFile(model, engineForTarget(target)),

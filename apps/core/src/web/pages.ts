@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
+import { bestEffort, isAbsent, warnThrottled } from "@elpis/common";
 import { buildIdFrom, configFile } from "@elpis/config";
 import { SCRIPT_HABILLAGE } from "@elpis/contracts";
 import { findLanguage } from "@elpis/i18n";
@@ -154,8 +154,6 @@ export function withDefaultSkin(html: string): string {
   return html.replace('"@skin"', () => `"${escapeHtml(JSON.stringify(pageSkin()))}"`);
 }
 
-const MISSING_FILE = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
-
 function cleSources(chemins: readonly string[]): string {
   return chemins
     .map((p) => {
@@ -163,7 +161,7 @@ function cleSources(chemins: readonly string[]): string {
         const st = statSync(p, { bigint: true });
         return `${p}:${st.mtimeNs}:${st.ctimeNs}:${st.size}`;
       } catch (e) {
-        if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[web] source stat", e);
+        if (!isAbsent(e)) warnThrottled("[web] source stat", e);
         return `${p}:0:-1`;
       }
     })
@@ -203,7 +201,7 @@ function lireManifeste(chemin: string): Record<string, Morceau> | null {
   const brut = bestEffort(
     "[web] manifest read",
     () => JSON.parse(readFileSync(chemin, "utf-8")) as unknown,
-    MISSING_FILE,
+    isAbsent,
   );
   return brut !== null && typeof brut === "object" && !Array.isArray(brut)
     ? (brut as Record<string, Morceau>)

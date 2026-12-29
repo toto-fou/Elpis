@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/changes.ts — files changed by a command (shell, script of a skill, git action): before and after readings by the agent, session history and `files_changed`. */
-import { base64Strict, estDict, journalDe, warnThrottled, trimEndChars } from "@elpis/common";
+import { base64Strict, estDict, journalDe, warnThrottled, trimEndChars, UTF8 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { AgentError, currentSession, MAX_FILE, recordWrite, shaOf, TOO_BIG, UNKNOWN } from "../files";
@@ -56,8 +56,6 @@ function isKnown(c: HistoryContent): c is Uint8Array {
   return c instanceof Uint8Array;
 }
 
-const DECODER = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
 /** Beyond it the diff (quadratic, synchronous) would freeze the tool host of every account: 74 ms at 7,000 lines, 300 ms at 29,000. */
 const MAX_DIFF_LINES = 4000;
 
@@ -66,8 +64,8 @@ export function lineStats(before: Uint8Array, after: Uint8Array): [number, numbe
   let a: string;
   let b: string;
   try {
-    a = DECODER.decode(before);
-    b = DECODER.decode(after);
+    a = UTF8.strict.decode(before);
+    b = UTF8.strict.decode(after);
   } catch (e) {
     if (!(e instanceof TypeError)) throw e;
     return null;

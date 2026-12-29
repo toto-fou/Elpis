@@ -7,11 +7,10 @@ import { estErreurAgent } from "@elpis/sandbox";
 import { floatLiteral, HttpError } from "@elpis/common";
 import { AgentError, agentHttp, parAgent } from "./files";
 import type { AgentClient, StatEntry } from "./files";
-import { premierEntete } from "@elpis/http";
+import { headerMtime, premierEntete } from "@elpis/http";
 import { SandboxPathError, lexicalRel } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-const MILLIARD = 1_000_000_000n;
 export const BLOC_REPONSE = 1 << 20;
 // Types qu'un navigateur exécute : servis avec une origine opaque (la visionneuse PDF refuse `sandbox`, les autres n'en ont pas besoin).
 const TYPES_ACTIFS = new Set([
@@ -32,23 +31,12 @@ type OptionsVersion = {
 /** A `stat` entry that exists and was read: a file, a folder or something else (not missing, in error or a link that could not be followed). */
 export type StatPresent = Exclude<StatEntry, { kind: "missing" | "error" | "link" }>;
 const PLAGE = /^\s*bytes=([0-9]*)-([0-9]*)\s*$/u;
-const JOURS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MOIS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // Secondes des 1er janvier de l'an 1 et 31 décembre 9999 à 23:59:59 (bornes de `datetime`).
 const PREMIERE_SECONDE = -62_135_596_800;
 const DERNIERE_SECONDE = 253_402_300_799;
 
-/** `_mtime_s` : mtime en secondes calculé comme `os.stat().st_mtime`, au bit près (division entière par défaut). */
-export function mtimeS(ns: string): number {
-  const n = BigInt(ns);
-  let q = n / MILLIARD;
-  let r = n % MILLIARD;
-  if (r < 0n) {
-    q -= 1n;
-    r += MILLIARD;
-  }
-  return Number(q) + Number(r) * 1e-9;
-}
+/** `mtime_ns` of an agent reply in seconds, the value of the ETags. */
+export const mtimeS = (ns: string): number => headerMtime(BigInt(ns));
 
 /** `_plage` : `[début, fin[` d'un `Range` à une plage ; `null` sans plage utilisable (plusieurs : fichier entier) ; `"invalide"` hors du fichier (416). */
 export function plage(
@@ -76,13 +64,7 @@ export function dateHttp(t: number): string {
   else if (us < 0) s -= 1;
   if (!(s >= PREMIERE_SECONDE && s <= DERNIERE_SECONDE))
     throw new RangeError(`date outside years 1 to 9999: ${t}`);
-  const d = new Date(s * 1000);
-  const deux = (n: number): string => String(n).padStart(2, "0");
-  return (
-    `${JOURS[d.getUTCDay()] ?? ""}, ${deux(d.getUTCDate())} ${MOIS[d.getUTCMonth()] ?? ""} ` +
-    `${String(d.getUTCFullYear()).padStart(4, "0")} ${deux(d.getUTCHours())}:${deux(d.getUTCMinutes())}:` +
-    `${deux(d.getUTCSeconds())} GMT`
-  );
+  return new Date(s * 1000).toUTCString();
 }
 
 /** ETag de `_reponse_agent` : md5 de mtime, taille et inode (un remplacement de même taille et même date change l'ETag). */

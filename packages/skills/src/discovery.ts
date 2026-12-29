@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/discovery.ts — skill discovery shared by the core and the tool host: roots, write lock, loading of folders and `.md` files, cached scan, merge by id, slug. */
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { realpathLenient, trimChars } from "@elpis/common";
+import { errorMessage, readTextLf, realpathLenient, trimChars } from "@elpis/common";
 import { config } from "@elpis/config";
 import { journal } from "@elpis/http";
 
@@ -26,13 +25,6 @@ import { validateFrontmatter } from "./validation";
 import { cheminVerrouSkills, VerrouEcritureSkills } from "./verrou";
 
 const log = (): ReturnType<typeof journal> => journal("skills");
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-const DECODER = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-/** `Path.read_text(encoding="utf-8")`: strict UTF-8, line ends brought to `\n`. */
-async function readText(filePath: string): Promise<string> {
-  return DECODER.decode(await readFile(filePath)).replace(/\r\n?/g, "\n");
-}
 
 /** `a or b` on a frontmatter value. */
 function orElse(a: unknown, b: unknown): unknown {
@@ -135,9 +127,9 @@ export function parseTags(raw: unknown): string[] {
 async function loadFile(p: string, source: string, domain = ""): Promise<SkillSpec | null> {
   let content: string;
   try {
-    content = await readText(p);
+    content = await readTextLf(p);
   } catch (e) {
-    log().debug(`read failed for ${p}: ${errorText(e)}`);
+    log().debug(`read failed for ${p}: ${errorMessage(e)}`);
     return null;
   }
   const [fm, raw] = splitFrontmatter(content);
@@ -164,9 +156,9 @@ async function loadFolder(d: string, source: string, domain = ""): Promise<Skill
   const skillmd = `${d}/SKILL.md`;
   let content: string;
   try {
-    content = await readText(skillmd);
+    content = await readTextLf(skillmd);
   } catch (e) {
-    log().debug(`read failed for ${skillmd}: ${errorText(e)}`);
+    log().debug(`read failed for ${skillmd}: ${errorMessage(e)}`);
     return null;
   }
   const [fm, raw] = splitFrontmatter(content);
@@ -193,7 +185,7 @@ async function loadFolder(d: string, source: string, domain = ""): Promise<Skill
     const errs = validateFrontmatter(new Map([...fm, ["name", name]]), { dirName: name });
     if (errs.length > 0) log().warn(`${skillmd} not compliant (kept): ${errs.join("; ")}`);
   } catch (e) {
-    log().debug(`validation of ${skillmd} impossible: ${errorText(e)}`);
+    log().debug(`validation of ${skillmd} impossible: ${errorMessage(e)}`);
   }
   return new SkillSpec({
     name,
@@ -262,7 +254,7 @@ async function scanTreeUncached(
         skillDirs.add(realpathLenient(d));
       }
     } catch (e) {
-      log().warn(`parse error (dir) ${d}: ${errorText(e)}`);
+      log().warn(`parse error (dir) ${d}: ${errorMessage(e)}`);
     }
   }
   for (const entry of await rglobTrie(root, (n) => n.endsWith(".md"))) {
@@ -275,7 +267,7 @@ async function scanTreeUncached(
       const spec = await loadFile(entry, source, domainOfPath(entry, root));
       if (spec !== null) specs.push(spec);
     } catch (e) {
-      log().warn(`parse error ${nomDe(entry)}: ${errorText(e)}`);
+      log().warn(`parse error ${nomDe(entry)}: ${errorMessage(e)}`);
     }
   }
   const byDir = new Map<string, SkillSpec>();

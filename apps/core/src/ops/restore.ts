@@ -23,6 +23,7 @@ import {
   modePartage,
   decimalFromText,
   realpathLenient,
+  asObject,
 } from "@elpis/common";
 import { config, inUserDb, writeTextAtomic } from "@elpis/config";
 import { initDb, takeSchemaLock } from "@elpis/db";
@@ -202,9 +203,6 @@ function isWriteRefusal(e: unknown): boolean {
   );
 }
 
-const asObject = (v: unknown): Record<string, unknown> =>
-  v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-
 /** Every session opened before `ts` (seconds) is refused (`security.session.global_min_ts` of the config.json `file`, under its lock, never lowered); unreadable JSON: an error. */
 export async function closeAllSessions(file: string, ts: number = Date.now() / 1000): Promise<void> {
   await avecVerrou(cheminVerrou(file), {}, async () => {
@@ -214,9 +212,9 @@ export async function closeAllSessions(file: string, ts: number = Date.now() / 1
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     }
-    const cfg = asObject(JSON.parse(text.trim() || "{}"));
-    const security = asObject(cfg["security"]);
-    const session = asObject(security["session"]);
+    const cfg = asObject(JSON.parse(text.trim() || "{}")) ?? {};
+    const security = asObject(cfg["security"]) ?? {};
+    const session = asObject(security["session"]) ?? {};
     const stored = session["global_min_ts"];
     const parsed = typeof stored === "string" ? decimalFromText(stored) : stored;
     const current = typeof parsed === "number" && Number.isFinite(parsed) ? parsed : 0;

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { closeSync, fstatSync, readFileSync } from "node:fs";
 
 import { ligneUtilisateur } from "@elpis/auth";
-import { encodeUtf8Strict, estDict, HttpError, isErrno, warnThrottled } from "@elpis/common";
+import { encodeUtf8Strict, estDict, HttpError, isAbsent, isErrno, warnThrottled } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { parseInput, parseParams, readJsonBody, textParam } from "@elpis/http";
 import { openFolderUnder, openLeaf } from "@elpis/security";
@@ -102,8 +102,7 @@ function lireImage(skinId: string, nom: string): Buffer | null {
       closeSync(fd);
     }
   } catch (e) {
-    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR") && !isErrno(e, "ELOOP"))
-      warnThrottled("[appearance] skin image unreadable", e);
+    if (!isAbsent(e) && !isErrno(e, "ELOOP")) warnThrottled("[appearance] skin image unreadable", e);
     return null;
   } finally {
     if (dfd >= 0) closeSync(dfd);

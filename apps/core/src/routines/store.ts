@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/store.ts — scheduled routines and the log of their runs: owner-scoped CRUD, atomic admission, terminal transitions, retention, webhook dedup, webhook secret encrypted by the vault. */
-import { estDict, safeSlice } from "@elpis/common";
+import { estDict, nowSeconds, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { RoutineRunReason } from "@elpis/contracts";
 import { aadWebhookRoutine, castInt, hasTable } from "@elpis/db";
@@ -59,11 +59,6 @@ const SECRETS = new Set(MCP_SECRET_KEYS);
 /** Seconds without a heartbeat after which the process of a run is lost. */
 export const ORPHAN_STALE_AFTER_S = 300.0;
 
-/** `time.time()`. */
-function now(): number {
-  return Date.now() / 1000;
-}
-
 /** `title` of a run-end notification: the routine's name, around which the interface writes the sentence of its kind. */
 export function notificationSubject(name: string | null | undefined, routineId: number): string {
   return (name || "").trim() || `#${routineId}`;
@@ -82,8 +77,9 @@ export function stripMcpSecrets(servers: unknown): Dict[] {
 
 export async function purgeWebhookDeliveries(base: Base, ttlS = 86400.0): Promise<number> {
   try {
-    const n = (await base.run("DELETE FROM editor_webhook_deliveries WHERE received_at < ?", [now() - ttlS]))
-      .changes;
+    const n = (
+      await base.run("DELETE FROM editor_webhook_deliveries WHERE received_at < ?", [nowSeconds() - ttlS])
+    ).changes;
     if (n) log.info(`[maintenance] ${n} webhook delivery(ies) purged.`);
     return n;
   } catch (e) {
@@ -98,7 +94,7 @@ export async function purgeRoutineRuns(base: Base, retentionDays = 180): Promise
   try {
     const n = (
       await base.run("DELETE FROM editor_routine_runs WHERE started_at < ? AND status != 'running'", [
-        now() - retentionDays * 86400,
+        nowSeconds() - retentionDays * 86400,
       ])
     ).changes;
     if (n) log.info(`[maintenance] ${n} editor_routine_runs purged (>${retentionDays}d).`);
@@ -129,7 +125,7 @@ export interface RoutineFields {
 }
 
 export async function createRoutine(base: Base, ownerUserId: number, c: RoutineFields): Promise<number> {
-  const t = now();
+  const t = nowSeconds();
   const on = c.trigger_after_on ?? "ok";
   return base.transaction((tx) =>
     tx.insertId(
@@ -293,7 +289,7 @@ export async function updateRoutine(
       undefined
     );
   sets.push("updated_at=?");
-  params.push(now(), rid, uid);
+  params.push(nowSeconds(), rid, uid);
   return base.transaction(async (tx) => {
     const touched =
       (await tx.run(`UPDATE editor_routines SET ${sets.join(", ")} WHERE id=? AND owner_user_id=?`, params))
@@ -330,7 +326,7 @@ export async function setRoutineWebhook(
   }
   if (!sets.length) return false;
   sets.push("updated_at=?");
-  params.push(now(), routineId, ownerUserId);
+  params.push(nowSeconds(), routineId, ownerUserId);
   const r = await base.run(
     `UPDATE editor_routines SET ${sets.join(", ")} WHERE id=? AND owner_user_id=?`,
     params,
@@ -363,7 +359,7 @@ export async function recordWebhookDelivery(
   routineId: number,
   ttlS = 86400.0,
 ): Promise<boolean> {
-  const t = now();
+  const t = nowSeconds();
   return base.transaction(async (tx) => {
     await tx.run("DELETE FROM editor_webhook_deliveries WHERE received_at < ?", [t - ttlS]);
     const r = await tx.run(
@@ -405,7 +401,7 @@ export async function setRoutineEnabled(
 ): Promise<boolean> {
   const r = await base.run(
     "UPDATE editor_routines SET enabled=?, updated_at=? WHERE id=? AND owner_user_id=?",
-    [enabled ? 1 : 0, now(), routineId, ownerUserId],
+    [enabled ? 1 : 0, nowSeconds(), routineId, ownerUserId],
   );
   return r.changes > 0;
 }
@@ -420,7 +416,7 @@ export async function deleteRoutine(base: Base, routineId: number, ownerUserId: 
     if (deleted) {
       await tx.run(
         "UPDATE editor_routines SET trigger_after_id=NULL, updated_at=? WHERE trigger_after_id=?",
-        [now(), rid],
+        [nowSeconds(), rid],
       );
       await tx.run("DELETE FROM editor_webhook_deliveries WHERE routine_id=?", [rid]);
       if (await hasTable(tx, "notifications"))
@@ -486,13 +482,13 @@ export async function admitOrQueueRun(
     const active = await tx.get(
       "SELECT COUNT(*) AS n FROM editor_routine_runs " +
         "WHERE routine_id=? AND status IN ('running','waiting') AND heartbeat_at >= ?",
-      [rid, now() - a.freshAfterS],
+      [rid, nowSeconds() - a.freshAfterS],
     );
     if (readCount(active) > 0) return { refused: "overlap" };
     const ahead = await tx.get(
       "SELECT COUNT(*) AS n FROM editor_routine_runs " +
         "WHERE owner_user_id=? AND status='waiting' AND heartbeat_at >= ?",
-      [uid, now() - a.freshAfterS],
+      [uid, nowSeconds() - a.freshAfterS],
     );
     const running = await tx.get(
       "SELECT COUNT(*) AS n FROM editor_routine_runs WHERE owner_user_id=? AND status='running'",
@@ -500,7 +496,7 @@ export async function admitOrQueueRun(
     );
     const waiting = readCount(ahead) > 0 || !(readCount(running) < a.cap);
     if (waiting && !a.queueWhenFull) return { refused: "full" };
-    const t = now();
+    const t = nowSeconds();
     const id = await tx.insertId(
       "INSERT INTO editor_routine_runs(routine_id, owner_user_id, status, " +
         '"trigger", started_at, worker_boot_id, heartbeat_at) ' +
@@ -521,7 +517,7 @@ export async function promoteWaitingRun(
     const first = await tx.get(
       "SELECT id AS n FROM editor_routine_runs WHERE owner_user_id=? AND status='waiting' AND heartbeat_at >= ? " +
         "ORDER BY started_at, id LIMIT 1",
-      [o.ownerUserId, now() - o.freshAfterS],
+      [o.ownerUserId, nowSeconds() - o.freshAfterS],
     );
     if (first === undefined || readCount(first) !== runId) return false;
     const running = await tx.get(
@@ -529,7 +525,7 @@ export async function promoteWaitingRun(
       [o.ownerUserId],
     );
     if (!(readCount(running) < o.cap)) return false;
-    const t = now();
+    const t = nowSeconds();
     const r = await tx.run(
       "UPDATE editor_routine_runs SET status='running', started_at=?, heartbeat_at=?, worker_boot_id=? " +
         "WHERE id=? AND status='waiting'",
@@ -549,7 +545,7 @@ export async function endWaitingRun(
     base,
     runId,
     "UPDATE editor_routine_runs SET status=?, ended_at=?, duration_ms=0, error=? WHERE id=? AND status='waiting'",
-    [o.status, now(), o.reason, runId],
+    [o.status, nowSeconds(), o.reason, runId],
   );
 }
 
@@ -560,7 +556,7 @@ export async function insertSkippedRun(
   ownerUserId: number,
   o: { trigger: string; reason: RoutineRunReason },
 ): Promise<number> {
-  const t = now();
+  const t = nowSeconds();
   return base.transaction(async (tx) => {
     const runId = await tx.insertId(
       "INSERT INTO editor_routine_runs(routine_id, owner_user_id, status, " +
@@ -621,7 +617,7 @@ export async function markRunOk(
       "input_tokens=?, output_tokens=?, summary=?, tool_limit_reached=?, files=? " +
       "WHERE id=? AND status='running'",
     [
-      now(),
+      nowSeconds(),
       wholeCount(b.durationMs),
       wholeCount(b.inputTokens),
       wholeCount(b.outputTokens),
@@ -646,7 +642,7 @@ export async function markRunError(
       "duration_ms=?, error=?, summary=?, input_tokens=?, output_tokens=?, " +
       "files=? WHERE id=? AND status='running'",
     [
-      now(),
+      nowSeconds(),
       wholeCount(b.durationMs),
       safeSlice(b.error || "", 0, 1000),
       safeSlice(b.summary || "", 0, 4000),
@@ -668,7 +664,7 @@ export async function markRunSkipped(
     base,
     runId,
     "UPDATE editor_routine_runs SET status='skipped', ended_at=?, duration_ms=?, error=? WHERE id=? AND status='running'",
-    [now(), wholeCount(o.durationMs), o.reason, runId],
+    [nowSeconds(), wholeCount(o.durationMs), o.reason, runId],
   );
 }
 
@@ -678,7 +674,7 @@ export async function markRunCancelled(base: Base, runId: number, durationMs = 0
     base,
     runId,
     "UPDATE editor_routine_runs SET status='cancelled', ended_at=?, duration_ms=? WHERE id=? AND status='running'",
-    [now(), wholeCount(durationMs), runId],
+    [nowSeconds(), wholeCount(durationMs), runId],
   );
 }
 
@@ -691,8 +687,8 @@ export async function cancelRun(base: Base, uid: number, run: RoutineRun): Promi
   }
   if (current.status !== "running") return current.status;
   const hb = current.heartbeat_at;
-  if (hb !== null && now() - hb <= ORPHAN_STALE_AFTER_S) return null;
-  const start = current.started_at || now();
+  if (hb !== null && nowSeconds() - hb <= ORPHAN_STALE_AFTER_S) return null;
+  const start = current.started_at || nowSeconds();
   const duration = Math.trunc(Math.max(0, (hb ?? start) - start) * 1000);
   return (await markRunCancelled(base, run.id, duration)) ? "cancelled" : current.status;
 }
@@ -709,14 +705,14 @@ export async function getRun(x: Executeur, runId: number, ownerUserId: number): 
 export async function heartbeatRun(base: Base, runId: number): Promise<boolean> {
   const r = await base.run(
     "UPDATE editor_routine_runs SET heartbeat_at=? WHERE id=? AND status IN ('running','waiting')",
-    [now(), runId],
+    [nowSeconds(), runId],
   );
   return r.changes > 0;
 }
 
 /** `running` runs with a stale heartbeat moved to `orphaned` (duration = last sign of life − start), stale `waiting` runs to `skipped`; number reconciled. */
 export async function reconcileOrphans(base: Base, staleAfterS = ORPHAN_STALE_AFTER_S): Promise<number> {
-  const t = now();
+  const t = nowSeconds();
   const duration = castInt("ROUND((COALESCE(heartbeat_at, started_at) - started_at) * 1000)", base.dialecte);
   const running = await base.run(
     `UPDATE editor_routine_runs SET status='orphaned', ended_at=?, duration_ms=${duration}, ` +

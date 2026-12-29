@@ -8,6 +8,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import type { DefinitionRoute, Famille } from "../../../app";
+import { routesOf } from "../../../routes";
 import type { SignedAccount } from "../../../callback";
 import { jsonReply } from "../../../base";
 import { agentJobs, ID_JOB, reglagesShellJob } from "./outil";
@@ -125,22 +126,12 @@ async function veiller(
   return jsonReply(reponse, { ok: true, watching: v !== null && v.veiller(compte, ids, c.since_seq) });
 }
 
+const route = routesOf("enveloppe");
+
 function routesJobs(dep: DependancesRoutesJobs): DefinitionRoute[] {
   return [
-    {
-      methode: "POST",
-      chemin: "/api/internal/jobs/watch",
-      processus: ["toolhost"],
-      acces: "enveloppe",
-      traiter: (q, r) => veiller(q, r, dep),
-    },
-    {
-      methode: "POST",
-      chemin: "/api/internal/jobs/kill",
-      processus: ["toolhost"],
-      acces: "enveloppe",
-      traiter: (q, r) => arreter(q, r, dep),
-    },
+    route("POST", "/api/internal/jobs/watch", (q, r) => veiller(q, r, dep)),
+    route("POST", "/api/internal/jobs/kill", (q, r) => arreter(q, r, dep)),
   ];
 }
 

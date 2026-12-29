@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/registre.ts — registry of the dashboard's widgets: layout, results computed in parallel with a bound, kept for a few seconds. */
-import { inParallel } from "@elpis/common";
+import { errorMessage, inParallel } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -52,10 +52,6 @@ const DEFAULT_WIDGETS: ReadonlySet<string> = new Set([
   "system_load",
 ]);
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** Durée de vie d'un résultat gardé selon la période : les longues fenêtres coûtent cher et bougent peu. */
 const TTL_PAR_PORTEE: Readonly<Record<number, number>> = { 24: 20_000, 168: 30_000, 720: 60_000 };
 
@@ -79,7 +75,7 @@ export class MetricsRegistry {
     try {
       return await p.getData(ctx, scopeHours);
     } catch (e) {
-      return { error: message(e) };
+      return { error: errorMessage(e) };
     }
   }
 

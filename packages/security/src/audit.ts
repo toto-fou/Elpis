@@ -27,11 +27,11 @@ import {
   DecimalJson,
   estCleEntiere,
   floatLiteral,
+  journalDe,
   modePartage,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 
-import { journalDe } from "./ports";
 import { errnoIn } from "./trace";
 
 const PIPE_BUF = 4096;

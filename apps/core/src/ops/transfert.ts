@@ -8,6 +8,7 @@ import Database from "better-sqlite3";
 import {
   bestEffort,
   decimalFromText,
+  errorMessage,
   generalText,
   hostname,
   integerFromText,
@@ -16,13 +17,14 @@ import {
   trimChars,
   trimWhiteSpace,
   urlsplit,
+  userInfo,
 } from "@elpis/common";
 import { dbPassword } from "@elpis/config";
 import {
-  BASELINE_COVERS,
   bytesOrder,
   createAll,
   describeLocation,
+  MIGRATIONS_PYTHON,
   ouvrirBase,
   q,
   migrationRegistry,
@@ -73,14 +75,6 @@ const SCHEMAS: Readonly<Record<string, string>> = {
   pg: "postgres",
 };
 
-function infoUtilisateur(netloc: string): [string | null, string | null] {
-  const at = netloc.lastIndexOf("@");
-  if (at < 0) return [null, null];
-  const info = netloc.slice(0, at);
-  const deux = info.indexOf(":");
-  return deux < 0 ? [info, null] : [info.slice(0, deux), info.slice(deux + 1)];
-}
-
 /** `parse_qs(query).get(cle)` (valeurs vides ignorées, `+` = espace). */
 function valeursRequete(query: string, cle: string): string[] {
   const out: string[] = [];
@@ -109,7 +103,7 @@ export function parseTarget(texte: string | null, password?: string): Cible {
   const hote = hostname(u);
   if (backend === undefined || !hote || !trimChars(u.path, "/"))
     throw new RangeError(`unreadable target: ${JSON.stringify(t)} (expected sqlite:/… or postgres://…)`);
-  const [utilisateur, motDePasse] = infoUtilisateur(u.netloc);
+  const [utilisateur, motDePasse] = userInfo(u.netloc);
   return {
     backend,
     host: hote,
@@ -160,7 +154,7 @@ async function serverVersion(x: Executeur): Promise<string> {
       return `SQLite ${String((await x.valeurs("SELECT sqlite_version()"))[0]?.[0])}`;
     return String((await x.valeurs("SELECT version()"))[0]?.[0]).split(" on ")[0] ?? "";
   } catch (e) {
-    return `? (${e instanceof Error ? e.message : String(e)})`;
+    return `? (${errorMessage(e)})`;
   }
 }
 
@@ -231,7 +225,7 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
     return cellText(v);
   } catch (e) {
     if (e instanceof ErreurCoercition) throw e;
-    throw new ErreurCoercition(e instanceof Error ? e.message : String(e));
+    throw new ErreurCoercition(errorMessage(e));
   }
 }
 
@@ -354,9 +348,7 @@ async function viderCible(dst: Base, rapport: Dict, journal?: Journal): Promise<
     }
     reste = await tableNames(dst);
   } catch (e) {
-    journal?.error(
-      `[transfer] target not cleared after the failure: ${e instanceof Error ? e.message : String(e)}`,
-    );
+    journal?.error(`[transfer] target not cleared after the failure: ${errorMessage(e)}`);
     rapport["target_cleared"] = false;
     return;
   }
@@ -508,7 +500,7 @@ export async function transferer(source: Cible, cible: Cible, options: OptionsTr
       try {
         rendreAutonome((cible as CibleSqlite).path);
       } catch (e) {
-        journal?.warn(`[transfer] SQLite target left in WAL: ${e instanceof Error ? e.message : String(e)}`);
+        journal?.warn(`[transfer] SQLite target left in WAL: ${errorMessage(e)}`);
       }
     }
   }
@@ -554,7 +546,7 @@ async function copier(
   await dst.run(`CREATE TABLE ${q(PARTIAL_MARK)} (n INTEGER)`);
   await createAll(dst);
   const faites = (await src.valeurs("SELECT name FROM schema_migrations")).map((r) => String(r[0]));
-  const tampon = [...new Set([...faites, ...BASELINE_COVERS])].sort();
+  const tampon = [...new Set([...faites, ...MIGRATIONS_PYTHON])].sort();
   await dst.transaction(async (x) => {
     for (const n of tampon) {
       await x.run(
@@ -604,9 +596,7 @@ async function copier(
       } catch (e) {
         info["rejected"] = (info["rejected"] as number) + 1;
         if ((info["rejected"] as number) <= 5)
-          options.journal?.warn(
-            `[transfer] ${t.name}: row rejected (${e instanceof Error ? e.message : String(e)})`,
-          );
+          options.journal?.warn(`[transfer] ${t.name}: row rejected (${errorMessage(e)})`);
         return null;
       }
     };

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/errors.ts — errno narrowing and best-effort execution with a redacted trace. */
+/** packages/common/src/errors.ts — errno narrowing, the message of an error and best-effort execution with a redacted trace. */
 import { estErreurAnnulation } from "./annulation";
 import { journalDe } from "./journal";
 import type { Journal } from "./journal";
@@ -7,6 +7,16 @@ import type { Journal } from "./journal";
 /** True when `e` is an error carrying the given errno code (`ENOENT`, `EEXIST`…). */
 export function isErrno(e: unknown, code: string): e is NodeJS.ErrnoException {
   return typeof e === "object" && e !== null && "code" in e && e.code === code;
+}
+
+/** Nothing at that path: no such entry (`ENOENT`), or a parent that is not a folder (`ENOTDIR`). */
+export function isAbsent(e: unknown): e is NodeJS.ErrnoException {
+  return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
+}
+
+/** Message of an error, or the thrown value as text. */
+export function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
 }
 
 const MASK = "****";

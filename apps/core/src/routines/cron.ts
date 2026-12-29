@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/cron.ts — a 5-field cron expression validated as an exact mirror of `cronMatches`, 400 otherwise. */
-import { HttpError } from "@elpis/common";
-import { cronFields } from "@elpis/common/cron";
+import { HttpError, splitWords } from "@elpis/common";
 
 /** Bounds per field, in the order of `cronMatches` (day of week: Monday = 1 … Sunday = 7). */
 const BOUNDS: readonly (readonly [string, number, number])[] = [
@@ -51,7 +50,7 @@ function validateField(token: string, low: number, high: number, field: string):
 /** The trimmed expression if valid; a pattern the matcher would silently reject gives a 400. */
 export function validateCron(expr: string | null | undefined): string {
   const e = (expr || "").trim();
-  const parts = cronFields(e);
+  const parts = splitWords(e);
   if (parts.length !== 5)
     throw new HttpError(
       400,

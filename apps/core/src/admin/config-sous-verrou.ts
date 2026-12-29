@@ -2,19 +2,16 @@
 /** apps/core/src/admin/config-sous-verrou.ts — read-modify-write of config.json by the console, under `config.json.lock`. */
 import { readFileSync } from "node:fs";
 
-import { estDict, HttpError, parseJsonNonFinite, statIfPresent, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, parseJsonNonFinite, statIfPresent, UTF8, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
-
-/** config.json is read as strict UTF-8 with a leading BOM kept, so a file starting with one does not parse. */
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** config.json read from disk (a bare NaN or Infinity written by the installer is read as that number, for each key to decide); absent or unreadable: `{}`. */
 export function lireConfigJson(): Dict {
   try {
     const chemin = config.CONFIG_JSON_PATH;
     if (statIfPresent(chemin) === undefined) return {};
-    const donnees = parseJsonNonFinite(STRICT_UTF8.decode(readFileSync(chemin)));
+    const donnees = parseJsonNonFinite(UTF8.strict.decode(readFileSync(chemin)));
     return estDict(donnees) ? donnees : {};
   } catch (e) {
     warnThrottled("[admin] config.json unreadable, using defaults", e);
@@ -28,7 +25,7 @@ function configAReecrire(): Dict {
   if (statIfPresent(chemin) === undefined) return {};
   let donnees: unknown;
   try {
-    donnees = JSON.parse(STRICT_UTF8.decode(readFileSync(chemin)));
+    donnees = JSON.parse(UTF8.strict.decode(readFileSync(chemin)));
   } catch {
     throw new HttpError(500, "config.json cannot be read: fix it before saving.");
   }

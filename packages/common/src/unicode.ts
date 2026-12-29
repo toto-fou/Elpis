@@ -10,8 +10,8 @@ export function plages(table: string): Plages {
   });
 }
 
-/** Whether `code` lies in one of the sorted `table` ranges. */
-export function dans(table: Plages, code: number): boolean {
+/** Start of the range of the sorted `table` that holds `code`, `null` when none does. */
+export function rangeStart(table: Plages, code: number): number | null {
   let bas = 0;
   let haut = table.length - 1;
   while (bas <= haut) {
@@ -19,9 +19,9 @@ export function dans(table: Plages, code: number): boolean {
     const [debut, fin] = table[milieu] ?? [0, -1];
     if (code < debut) haut = milieu - 1;
     else if (code > fin) bas = milieu + 1;
-    else return true;
+    else return debut;
   }
-  return false;
+  return null;
 }
 
 /** `str.casefold()` là où il diffère de `str.lower()` (Unicode 15.1) : `code:cible.cible…` en hexadécimal. */
@@ -80,7 +80,7 @@ export function lowerUnicode15(s: string): string {
   let debut = 0;
   let i = 0;
   for (const c of s) {
-    if (dans(CASSES_POSTERIEURES_15, c.codePointAt(0) ?? 0)) {
+    if (rangeStart(CASSES_POSTERIEURES_15, c.codePointAt(0) ?? 0) !== null) {
       sortie += s.slice(debut, i).toLowerCase() + c;
       debut = i + c.length;
     }
@@ -123,5 +123,5 @@ const ALNUM_JS = /^[\p{L}\p{N}]$/u;
 
 /** A letter or digit kept in a folder name built from an account name or an id: Unicode 15.1's, so the folder of existing data keeps its name. */
 export function isFolderNameAlnum(c: string): boolean {
-  return ALNUM_JS.test(c) && !dans(ALNUM_POSTERIEURS_15, c.codePointAt(0) ?? 0);
+  return ALNUM_JS.test(c) && rangeStart(ALNUM_POSTERIEURS_15, c.codePointAt(0) ?? 0) === null;
 }

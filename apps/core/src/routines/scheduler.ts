@@ -21,6 +21,8 @@ import {
   estErreurAnnulation,
   warnThrottled,
   safeSlice,
+  localDay,
+  localTime,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, envFloat, envInt, UNREADABLE } from "@elpis/config";
@@ -188,11 +190,9 @@ export function nextTickDelay(t: number): number {
   return Math.max(1.0, TICK_SECONDS - (t % TICK_SECONDS)) + 0.05;
 }
 
-const twoDigits = (n: number): string => String(n).padStart(2, "0");
-
 /** `now.strftime("%Y-%m-%dT%H:%M")` in local time. */
 export function minuteKey(d: Date): string {
-  return `${String(d.getFullYear()).padStart(4, "0")}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())}T${twoDigits(d.getHours())}:${twoDigits(d.getMinutes())}`;
+  return `${localDay(d)}T${localTime(d).slice(0, 5)}`;
 }
 
 /** Minutes never evaluated between the last key and now, in naive wall-clock time like `datetime` (clock changes included). */

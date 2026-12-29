@@ -18,7 +18,7 @@ import type { Base, Executeur } from "@elpis/db";
 import { parametreChemin, parseBody } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { auditerRequete as auditer } from "../audit-log/auditer";
+import { auditerRequete as auditer, requestActor } from "../audit-log/auditer";
 import { readConfigToRewrite } from "../ops/config-file";
 import { ancreIdentite } from "../identity/ancre";
 import { exigerConfirmationAdmin } from "../identity/droits";
@@ -53,7 +53,6 @@ import type { Fournisseur } from "../identity/reglages";
 import { diffConfig } from "./config-diff";
 import type { Journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
-import { acteurDe } from "../secrets/routes";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
@@ -261,7 +260,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       if (positionDuFournisseur(providers, f.id) >= 0) throw new HttpError(409, "This id is already taken.");
       if (!(await identitesDeMemeAncre(x, f)))
         throw new HttpError(409, "This id is still linked to accounts: choose another.");
-      await supprimerSecretFournisseur(base, f.id, acteurDe(req));
+      await supprimerSecretFournisseur(base, f.id, requestActor(req));
       await x.run("DELETE FROM auth_provider_state WHERE provider_id=?", [f.id]);
       await x.run("DELETE FROM auth_prelinks WHERE provider_id=?", [f.id]);
       providers.push(f);
@@ -321,7 +320,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       if ((await nombreIdentites(x, id)) > 0)
         throw new HttpError(409, "Accounts are linked to this provider: it cannot be deleted.");
       providers.splice(i, 1);
-      await supprimerSecretFournisseur(base, id, acteurDe(req));
+      await supprimerSecretFournisseur(base, id, requestActor(req));
       await x.run("DELETE FROM auth_provider_state WHERE provider_id=?", [id]);
       await x.run("DELETE FROM auth_prelinks WHERE provider_id=?", [id]);
       await effacerEtatOidc(x, id);
@@ -340,8 +339,8 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       await ecrire(async (_x, cfg) => {
         const f = reglagesAuthDepuis(cfg["auth"]).providers.find((p) => p.id === id);
         if (f === undefined) throw new HttpError(404, "Provider not found.");
-        if (valeur === "") await supprimerSecretFournisseur(base, id, acteurDe(req));
-        else await enregistrerSecret(base, f, valeur, acteurDe(req));
+        if (valeur === "") await supprimerSecretFournisseur(base, id, requestActor(req));
+        else await enregistrerSecret(base, f, valeur, requestActor(req));
       }, false);
     } catch (e) {
       if (e instanceof ErreurSecret) throw new HttpError(e.statut === 409 ? 409 : 400, "Secret refused.");

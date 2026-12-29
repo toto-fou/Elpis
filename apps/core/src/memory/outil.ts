@@ -6,6 +6,7 @@ import path from "node:path";
 
 import {
   bestEffort,
+  errorMessage,
   estErreurAnnulation,
   fileNote,
   isFolderNameAlnum,
@@ -283,7 +284,7 @@ export async function memory(
     memDir = scopeFolder(await migrateLegacyMemory(dep.racine, username), scope);
     md = (dep.magasin ?? defautMagasin(dep.racine))(store, username, scope, limites);
   } catch (e) {
-    return errEnvelope("memory_store_unavailable", `memory store unavailable: ${messageDe(e)}`, {
+    return errEnvelope("memory_store_unavailable", `memory store unavailable: ${errorMessage(e)}`, {
       retryable: true,
     });
   }
@@ -374,10 +375,6 @@ function defautMagasin(racine: string): NonNullable<DependancesMemoire["magasin"
     storeFor(kind, username, scope, racine, { memoryLimit, userLimit });
 }
 
-function messageDe(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 function correspondance(r: { ref: number; ts: number; title: string; role: string; excerpt: string }): Dict {
   return {
     ref: r.ref,
@@ -417,7 +414,7 @@ export async function sessionSearch(
       const uid = await dep.idUtilisateur(username);
       hit = uid !== null ? await sessionMessageByRef(dep.base, uid, ref, await dep.project?.(uid)) : null;
     } catch (e) {
-      return errEnvelope("search_failed", `search failed: ${messageDe(e)}`, { retryable: true });
+      return errEnvelope("search_failed", `search failed: ${errorMessage(e)}`, { retryable: true });
     }
     if (!hit)
       return errEnvelope("unknown_ref", `no passage with ref ${ref}`, {
@@ -445,7 +442,7 @@ export async function sessionSearch(
     if (projectId && dep.notes) notes = await projectNotes(dep.notes(projectId), cherchee, lim);
     rows = await sessionSearchSnippets(dep.base, uid, cherchee, lim, SEARCH_ROLES, { projectId });
   } catch (e) {
-    return errEnvelope("search_failed", `search failed: ${messageDe(e)}`, { retryable: true });
+    return errEnvelope("search_failed", `search failed: ${errorMessage(e)}`, { retryable: true });
   }
   const passages = rows.map((r) =>
     correspondance({

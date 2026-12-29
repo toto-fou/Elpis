@@ -21,9 +21,13 @@ import {
   estDict,
   estErreurValeur,
   HttpError,
+  isDecodeError,
   isErrno,
   journalDe,
+  localStamp,
+  nowSeconds,
   parseStoredJson,
+  UTF8,
   warnThrottled,
   warnUnlessMissing,
 } from "@elpis/common";
@@ -68,12 +72,10 @@ export function accountDir(uid: number): string {
   return path.join(historyRoot(), String(Math.trunc(uid)));
 }
 
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
 /** A file read as strict UTF-8 text, or `null` when it is absent; any other failure is thrown for the caller to decide. */
 function readTextOrNull(p: string): string | null {
   try {
-    return STRICT_UTF8.decode(readFileSync(p));
+    return UTF8.strict.decode(readFileSync(p));
   } catch (e) {
     if (isErrno(e, "ENOENT")) return null;
     throw e;
@@ -82,7 +84,7 @@ function readTextOrNull(p: string): string | null {
 
 /** The text is not JSON, not valid UTF-8, or has an integer too long: unreadable, as opposed to a failure of the disk. */
 const isUnreadable = (e: unknown): boolean =>
-  estErreurValeur(e) || isErrno(e, "ERR_ENCODING_INVALID_ENCODED_DATA") || e instanceof SyntaxError;
+  estErreurValeur(e) || isDecodeError(e) || e instanceof SyntaxError;
 
 /** A readable entry: the parsed value decides, the raw one (and its raw `versions`) is what is completed and rewritten. */
 interface ReadEntry {
@@ -189,14 +191,9 @@ function writeJson(p: string, data: unknown): void {
   renameSync(tmp, p);
 }
 
-const pad2 = (n: number): string => String(n).padStart(2, "0");
-
 /** `time.strftime("%Y%m%d-%H%M%S")` (local time) + 3 random bytes in hexadecimal. */
 export function newSessionId(now: Date = new Date()): string {
-  const d = now;
-  const date = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
-  const time = `${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
-  return `${date}-${time}-${randomBytes(3).toString("hex")}`;
+  return `${localStamp(now)}-${randomBytes(3).toString("hex")}`;
 }
 
 /** `_user_lock`: lock elpis.verrou.v1.1 `<uid>/.lock`; past 5 s, goes on without it. */
@@ -372,8 +369,6 @@ export function shaOf(data: HistoryContent): string | null {
   return createHash("sha256").update(data).digest("hex");
 }
 
-const now = (): number => Date.now() / 1000;
-
 function sessionDir(uid: number, sid: string): string {
   return path.join(accountDir(uid), sid);
 }
@@ -428,7 +423,7 @@ export async function getBlob(uid: number, sha: unknown): Promise<Buffer | null>
   return null;
 }
 
-function stampSnapshot(c: Dict, source: string, ts = now()): void {
+function stampSnapshot(c: Dict, source: string, ts = nowSeconds()): void {
   c["ts"] = ts;
   c["source"] = source;
 }
@@ -462,7 +457,7 @@ function noteIn(
   before: HistoryContent,
   after: HistoryContent,
   src: string,
-  ts = now(),
+  ts = nowSeconds(),
 ): void {
   const read = index.entries.get(key);
   let rawEntry: Dict;
@@ -471,7 +466,7 @@ function noteIn(
   if (read === undefined) {
     if (Object.hasOwn(index.raw, key)) throw new UnreadableEntry("history entry unreadable, left as it is");
     versions = [];
-    rawEntry = { original: snapshot(sdir, before), versions, created: now() };
+    rawEntry = { original: snapshot(sdir, before), versions, created: nowSeconds() };
     lastSha = undefined;
   } else {
     rawEntry = read.raw;

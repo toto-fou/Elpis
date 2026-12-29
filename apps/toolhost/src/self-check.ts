@@ -3,11 +3,10 @@
 import { createRequire } from "node:module";
 
 import { Notes } from "@elpis/office";
+import { errorMessage } from "@elpis/common";
 
 import { engine, NOWHERE } from "./office/engine/pool";
 import { chargerNodePty } from "./terminal/pty";
-
-const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** Opens a PTY; gives the exit code of its shell. */
 const ptyCode = (): Promise<number> =>
@@ -46,14 +45,14 @@ export async function checkBundle(print: (line: string) => void): Promise<number
       `node-pty ${version("node-pty")}, better-sqlite3 ${version("better-sqlite3")}, SQLite ${sqlite} (${target}, Node ${process.version})`,
     );
   } catch (e) {
-    print(`native module unusable for ${target}: ${message(e)}`);
+    print(`native module unusable for ${target}: ${errorMessage(e)}`);
     return 1;
   }
   try {
     await writeDocument();
     return 0;
   } catch (e) {
-    print(`Office engine unusable: ${message(e)}`);
+    print(`Office engine unusable: ${errorMessage(e)}`);
     return 1;
   }
 }

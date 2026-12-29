@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/prometheus.ts — Prometheus exposition of `/api/admin/metrics/prometheus`: gauges of the database, of the usage per window, of the system, of the process and of the LLM server. */
-import { bestEffort, fixedText, safeSlice } from "@elpis/common";
+import { bestEffort, fixedText, isAscii, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
@@ -29,8 +29,7 @@ export function scrapeAutorise(
   if (authorization.toLowerCase().startsWith("bearer ")) presente = authorization.slice(7).trim();
   if (!presente) presente = (tokenRequete ?? "").trim();
   if (!presente) return false;
-  const ascii = (t: string): boolean => [...t].every((c) => c.charCodeAt(0) < 0x80);
-  if (!ascii(jeton) || !ascii(presente)) return false;
+  if (!isAscii(jeton) || !isAscii(presente)) return false;
   return egauxEnTempsConstant(Buffer.from(jeton), Buffer.from(presente));
 }
 

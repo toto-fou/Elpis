@@ -15,14 +15,13 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { modifierConfigJson } from "./config-sous-verrou";
 import { sectionDict } from "./securite";
 import { clearLlmCalls, getLlmCall, listLlmCalls } from "./trafic-llm";
-import { auditerRequete } from "../audit-log/auditer";
+import { auditerRequete, requestActor } from "../audit-log/auditer";
 import { connectorKey, purgeEngineKey } from "../llm/acces-moteurs";
 import {
   allowedProviderTypes,
   champsDeCreation,
   champsDeLimites,
   cloudProviderTypes,
-  createConnector,
   deleteSharedConnector,
   getSharedSecret,
   listSharedConnectors,
@@ -32,6 +31,7 @@ import {
   updateSharedConnector,
 } from "../llm/connecteurs";
 import type { ChampsMiseAJour } from "../llm/connecteurs";
+import { addConnector } from "../llm/connector-creation";
 import { refusStockage } from "../llm/cle-coffre";
 import { invalidateCache as oublierFenetres } from "../llm/fenetre-contexte";
 import { testConnector } from "../llm/providers/decouverte";
@@ -43,7 +43,6 @@ import { relireMoteurIntegre } from "../llm/relecture-moteur";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { exigerLectureConsole } from "./garde-console";
-import { acteurDe } from "../secrets/routes";
 import type { CoreModule } from "../core-module";
 
 interface DependancesAdminLlm {
@@ -79,34 +78,7 @@ async function creerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): P
   const data = parseBody(req, schemaCorpsConnecteurPartage);
   const champs = champsDeCreation(data, true, autorises);
   const apiKey = (data.api_key ?? "").trim();
-  let cid: number;
-  try {
-    cid = await createConnector(
-      dep.base,
-      {
-        scope: "shared",
-        owner_user_id: null,
-        api_key: apiKey,
-        provider_type: champs["provider_type"] as string,
-        wire: champs["wire"] as string,
-        base_url: champs["base_url"] as string,
-        label: champs["label"] as string,
-        default_model: champs["default_model"] as string,
-        models_json: champs["models_json"] as string,
-        context_window: champs["context_window"],
-      },
-      acteurDe(req),
-    );
-  } catch (e) {
-    throw refusStockage("Cannot store the connector", e);
-  }
-  auditerRequete(req, "llm.connector.create", {
-    connector_id: cid,
-    provider_type: champs["provider_type"],
-    scope: "shared",
-  });
-  oublierFenetres();
-  return { ok: true, id: cid };
+  return addConnector(dep.base, req, { ...champs, scope: "shared", owner_user_id: null, api_key: apiKey });
 }
 
 async function modifierConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): Promise<Dict> {
@@ -121,7 +93,7 @@ async function modifierConnecteur(dep: DependancesAdminLlm, req: FastifyRequest)
   Object.assign(champs, champsDeLimites(data));
   let ok: boolean;
   try {
-    ok = await updateSharedConnector(dep.base, cid, champs, acteurDe(req));
+    ok = await updateSharedConnector(dep.base, cid, champs, requestActor(req));
   } catch (e) {
     throw refusStockage("Update failed", e);
   }
@@ -134,7 +106,7 @@ async function modifierConnecteur(dep: DependancesAdminLlm, req: FastifyRequest)
 
 async function supprimerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): Promise<Dict> {
   const { cid } = parseParams(req, { path: { cid: intParam() } }).path;
-  if (!(await deleteSharedConnector(dep.base, cid, acteurDe(req))))
+  if (!(await deleteSharedConnector(dep.base, cid, requestActor(req))))
     throw new HttpError(404, "Connector not found");
   const purgees = await purgeEngineKey(dep.base, connectorKey(cid));
   auditerRequete(req, "llm.connector.delete", {

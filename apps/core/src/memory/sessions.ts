@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/sessions.ts — full-text index of the session history: writing, search (whole messages, snippets, reading by reference) in FTS5 and PostgreSQL. */
-import { caseFold, readEach, readOne, warnThrottled, safeSlice } from "@elpis/common";
+import { caseFold, readEach, readOne, warnThrottled, safeSlice, errorMessage } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Dialecte, Executeur, Valeur } from "@elpis/db";
 
@@ -45,7 +45,7 @@ export async function sessionIndexMessage(x: Executeur, m: MessageAIndexer): Pro
   try {
     return await x.insertId(INSERT_MESSAGE, params);
   } catch (e) {
-    journal("memory").debug(`[memory_store] index failed: ${e instanceof Error ? e.message : String(e)}`);
+    journal("memory").debug(`[memory_store] index failed: ${errorMessage(e)}`);
     return 0;
   }
 }
@@ -69,9 +69,7 @@ export async function sessionIndexMessages(
       return params.length;
     });
   } catch (e) {
-    journal("memory").debug(
-      `[memory_store] bulk index failed: ${e instanceof Error ? e.message : String(e)}`,
-    );
+    journal("memory").debug(`[memory_store] bulk index failed: ${errorMessage(e)}`);
     return 0;
   }
 }

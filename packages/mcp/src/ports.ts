@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/ports.ts — what the package expects from its host: log, SSRF guard of the URLs and mark of the trusted configurations. */
-export { brancherJournal, journalDe } from "@elpis/common";
-export type { FabriqueJournal, Journal } from "@elpis/common";
+export { journalDe } from "@elpis/common";
+export type { Journal } from "@elpis/common";
 
 /** `block_remote_url_reason(url, allow_schemes=…)` : motif de refus, `null` si l'URL est sûre (la résolution DNS en fait partie). */
 export type GardeUrl = (url: string, allowSchemes: readonly string[]) => Promise<string | null>;

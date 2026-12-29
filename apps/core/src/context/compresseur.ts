@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compresseur.ts — compaction de conversation : résumé ancré par LLM, compaction partielle, gardes, événements et état. */
-import { fixedText, bestEffort, estDict } from "@elpis/common";
+import { fixedText, bestEffort, estDict, errorMessage } from "@elpis/common";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -297,9 +297,7 @@ async function jobsDeLAncre(o: OptionsCompress): Promise<string> {
 }
 
 function messageErreur(e: unknown): string {
-  return Array.from(e instanceof Error ? e.message : String(e))
-    .slice(0, 200)
-    .join("");
+  return Array.from(errorMessage(e)).slice(0, 200).join("");
 }
 
 /** Ligne d'index d'une sortie d'outil (format commun à la compression et à l'élagage) : 4 000 premiers caractères. */
@@ -802,9 +800,7 @@ function resynchroniser(logPrefix: string): void {
   try {
     reloadCompressionConfigFromDisk();
   } catch (e) {
-    const msg = Array.from(String(e instanceof Error ? e.message : e))
-      .slice(0, 120)
-      .join("");
+    const msg = Array.from(errorMessage(e)).slice(0, 120).join("");
     if (!reloadWarnedOnce) {
       reloadWarnedOnce = true;
       log.warn(
@@ -1027,7 +1023,7 @@ export async function maybeCompressConversation(
     return [messages, stats];
   } catch (e) {
     if (estAnnulation(e) || o.signal?.aborted) throw e;
-    log.warn(`[${logPrefix}] compression failed (non-fatal): ${String(e instanceof Error ? e.message : e)}`);
+    log.warn(`[${logPrefix}] compression failed (non-fatal): ${errorMessage(e)}`);
     return [messages, { compressed: false, reason: `exception: ${messageErreur(e)}` }];
   }
 }

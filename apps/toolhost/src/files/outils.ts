@@ -5,14 +5,15 @@ import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 
 import { which } from "@elpis/sandbox";
-import { encodeUtf8Strict, HttpError, isErrno } from "@elpis/common";
+import { encodeUtf8Strict, HttpError, isErrno, UTF8 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsDiagnostics } from "@elpis/contracts";
 import { parseBody } from "@elpis/http";
 import { pythonInterpreter } from "@elpis/mcp";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { jsonReply } from "./common";
 import { nomDe } from "./lecture";
 import { parseRuffDiagnostics } from "./ruff-schema";
@@ -69,12 +70,7 @@ function executer(argv: readonly string[], entree: Buffer, delaiS: number): Prom
   });
 }
 
-function route(
-  chemin: string,
-  traiter: (q: FastifyRequest, r: FastifyReply) => Promise<unknown>,
-): DefinitionRoute {
-  return { methode: "POST", chemin, processus: ["toolhost"], acces: "enveloppe", traiter };
-}
+const route = routesOf("enveloppe");
 
 /** `api_sandbox_lint` : diagnostics de `ruff check` au format de Monaco ; toute panne rendue dans `error`. */
 async function analyser(q: FastifyRequest): Promise<Dict> {
@@ -137,12 +133,12 @@ async function formater(q: FastifyRequest): Promise<Dict> {
     const premiere = msg.split(/\r\n|\r|\n/u, 1)[0] || "Formatting impossible";
     throw new HttpError(422, Array.from(premiere).slice(0, 300).join(""));
   }
-  return { content: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(p.stdout) };
+  return { content: UTF8.strict.decode(p.stdout) };
 }
 
 export function routesOutils(): DefinitionRoute[] {
   return [
-    route("/api/sandbox/lint", async (q, r) => jsonReply(r, await analyser(q))),
-    route("/api/sandbox/format", async (q, r) => jsonReply(r, await formater(q))),
+    route("POST", "/api/sandbox/lint", async (q, r) => jsonReply(r, await analyser(q))),
+    route("POST", "/api/sandbox/format", async (q, r) => jsonReply(r, await formater(q))),
   ];
 }

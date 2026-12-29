@@ -14,6 +14,5 @@ export {
   VerrouFichier,
   VerrouOccupe,
 } from "./verrou";
-export { brancherJournal } from "./ports";
 export * from "./distants";
 export * from "./balayage";

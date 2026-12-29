@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/write.ts — `git_write`: write or replace in a repo file by the sandbox agent, under the lock shared with the editor and fs, session history and `files_changed`. */
 import type { Dict } from "@elpis/common";
-import { encodeUtf8Strict, warnThrottled } from "@elpis/common";
+import { encodeUtf8Strict, UTF8, warnThrottled } from "@elpis/common";
 import { AgentError, MAX_FILE, TOO_BIG } from "../../files";
 import type { HistoryContent } from "../../files";
 import { ok } from "@elpis/mcp-tools";
@@ -24,7 +24,7 @@ import { redactedCause } from "../../redacted-cause";
 async function exactText(space: Space, rel: string): Promise<string> {
   const raw = await bytesUnder(space, rel, MAX_FILE_READ);
   try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(raw);
+    return UTF8.strict.decode(raw);
   } catch {
     throw new ToolRefusal(
       "not_utf8: this file is not UTF-8 text — rewriting it would corrupt it; use execute_shell (iconv, sed) instead",
@@ -63,7 +63,7 @@ async function writeAtomic(space: Space, rel: string, data: Buffer): Promise<voi
 async function filesChanged(rel: string, before: HistoryContent, after: Uint8Array): Promise<Dict> {
   try {
     const entry = entreeChangee(rel, before === null ? "created" : "modified", before, after);
-    const text = (b: Uint8Array): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(b);
+    const text = (b: Uint8Array): string => UTF8.lenient.decode(b);
     if (before === null || before instanceof Uint8Array)
       [entry["lines_added"], entry["lines_removed"]] = await lineCounts(
         before ? text(before) : "",

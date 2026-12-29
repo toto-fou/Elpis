@@ -2,7 +2,7 @@
 /** apps/core/src/images/config.ts — the `image` and `video` sections of config.json read at each call through its schema (bounds applied); the API key is in the vault (`images/cle.ts`), the legacy `api_key_enc` is only reported, then removed. */
 import { readFileSync, statSync } from "node:fs";
 
-import { estDict, hostname, isErrno, port, trimEndChars, urlsplit, fixedText } from "@elpis/common";
+import { estDict, hostname, isErrno, port, trimEndChars, urlsplit, fixedText, UTF8 } from "@elpis/common";
 import {
   cheminCopieConfigJson,
   config,
@@ -17,8 +17,6 @@ import type { Dict } from "@elpis/common";
 import { readEngineFeatures, readEngineFps } from "./engine-reply-schema";
 
 export const PROVIDERS = ["sdcpp", "openai"] as const;
-
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const BORNES = {
   timeout_sec: [10, 1800],
@@ -271,7 +269,7 @@ function retirerDe(chemin: string): boolean {
   if (statSync(chemin, { throwIfNoEntry: false }) === undefined) return false;
   let d: unknown;
   try {
-    d = JSON.parse(STRICT_UTF8.decode(readFileSync(chemin)) || "{}");
+    d = JSON.parse(UTF8.strict.decode(readFileSync(chemin)) || "{}");
   } catch (e) {
     if (e instanceof SyntaxError || isErrno(e, "ERR_ENCODING_INVALID_ENCODED_DATA")) return false;
     throw e;

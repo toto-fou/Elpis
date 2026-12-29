@@ -34,10 +34,10 @@ import { t } from "../language";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
-import { acteurDe } from "../secrets/routes";
 import { requestAccountId } from "../accounts/routes";
 import { intParam, parseBody, parseParams } from "@elpis/http";
 import type { CoreModule } from "../core-module";
+import { requestActor } from "../audit-log/auditer";
 
 const MAX = 200;
 const EDITABLE_FIELDS = ["provider_type", "host", "api_base", "label", "username"] as const;
@@ -168,7 +168,7 @@ function hint(status: number | null, error: string, apiBase: string): string | n
 export function createGitFamily(dep: GitDeps): Famille {
   const base = dep.base;
   const record = (req: FastifyRequest, action: string, details: Dict): void =>
-    (dep.audit ?? auditEvent)({ ...acteurDe(req), action, details });
+    (dep.audit ?? auditEvent)({ ...requestActor(req), action, details });
   const route = routesOf(["main"], "session");
   return {
     nom: "git",
@@ -204,7 +204,7 @@ export function createGitFamily(dep: GitDeps): Famille {
               label: clean(data.label),
               username: clean(data.username),
             },
-            acteurDe(req),
+            requestActor(req),
           ),
         );
         record(req, "git.connector.create", { connector_id: id, provider_type: type, host });
@@ -228,7 +228,7 @@ export function createGitFamily(dep: GitDeps): Famille {
         if (data.path !== undefined && data.path !== null) fields.path = enteredScope(data.path);
         const token = (data.token ?? "").trim();
         if (token) fields.token = token;
-        if (!(await withVault(() => updateConnector(base, uid, id, fields, acteurDe(req)))))
+        if (!(await withVault(() => updateConnector(base, uid, id, fields, requestActor(req)))))
           throw new HttpError(404, "Account not found or nothing to change");
         record(req, "git.connector.update", { connector_id: id });
         return { ok: true };
@@ -236,7 +236,7 @@ export function createGitFamily(dep: GitDeps): Famille {
       route("DELETE", "/api/git/connectors/:cid", async (req) => {
         const uid = requestAccountId(req);
         const id = cid(req);
-        if (!(await withVault(() => deleteConnector(base, uid, id, acteurDe(req)))))
+        if (!(await withVault(() => deleteConnector(base, uid, id, requestActor(req)))))
           throw new HttpError(404, "Account not found");
         record(req, "git.connector.delete", { connector_id: id });
         return { ok: true };
@@ -246,7 +246,7 @@ export function createGitFamily(dep: GitDeps): Famille {
         const id = cid(req);
         const row = await getConnector(base, uid, id);
         if (!row) throw new HttpError(404, "Account not found");
-        const call = await apiCall(dep, row, userContext(acteurDe(req)));
+        const call = await apiCall(dep, row, userContext(requestActor(req)));
         if ("error" in call) return { ok: false, error: call.error, repos: [] };
         const { prov, account, http } = call;
         const scope = pathOnForge(row.provider_type, account.apiBase, row.path ?? "");
@@ -260,7 +260,7 @@ export function createGitFamily(dep: GitDeps): Famille {
         const id = cid(req);
         const row = await getConnector(base, uid, id);
         if (!row) throw new HttpError(404, "Account not found");
-        const call = await apiCall(dep, row, userContext(acteurDe(req)));
+        const call = await apiCall(dep, row, userContext(requestActor(req)));
         if ("error" in call) return { ok: false, error: call.error };
         const { apiBase } = call.account;
         const scope = pathOnForge(row.provider_type, apiBase, row.path ?? "");

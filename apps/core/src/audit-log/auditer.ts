@@ -18,6 +18,13 @@ export function ipDeRequete(req: FastifyRequest): string {
   return ipDuClient(req);
 }
 
+/** Who makes the request, for the security log: account of the session and IP address of the client. */
+export const requestActor = (req: FastifyRequest) => ({
+  userId: req.utilisateur?.id ?? null,
+  username: req.utilisateur?.username ?? null,
+  ip: ipDeRequete(req),
+});
+
 interface RequestAuditOptions {
   issue?: AuditOutcome;
   /** Account to write when the request does not carry it yet (login, logout). */

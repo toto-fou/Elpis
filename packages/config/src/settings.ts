@@ -17,18 +17,18 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { bitsInterdits, groupeDonnees, realpathLenient, trimEndChars, trimWhiteSpace } from "@elpis/common";
+import {
+  bitsInterdits,
+  groupeDonnees,
+  isAbsent,
+  realpathLenient,
+  trimEndChars,
+  trimWhiteSpace,
+  UTF8,
+} from "@elpis/common";
 import { avecVerrouSync } from "@elpis/locks";
 
-import {
-  writeAll,
-  isAbsence,
-  withFallback,
-  isSystemError,
-  resolveConfigJsonPath,
-  resolveRel,
-  STRICT_UTF8,
-} from "./raw";
+import { writeAll, withFallback, isSystemError, resolveConfigJsonPath, resolveRel } from "./raw";
 import type { Env } from "./raw";
 import { parseConfigFile, recordReads, SANDBOX_IMPORT_MAX_PCT_DEFAULT } from "./config-file-schema";
 import type { ConfigFile, DesktopTargetEntry, LocalToolsOverride } from "./config-file-schema";
@@ -261,16 +261,16 @@ export function readLocalToken(file: string): string {
     "[config] read local token file",
     () =>
       statSync(file).isFile()
-        ? (STRICT_UTF8.decode(readFileSync(file)).split(/\r\n|\r|\n/u, 1)[0] ?? "").trim()
+        ? (UTF8.strict.decode(readFileSync(file)).split(/\r\n|\r|\n/u, 1)[0] ?? "").trim()
         : "",
     "",
-    isAbsence,
+    isAbsent,
   );
 }
 
 /** Non-empty folder? (an empty or missing folder has nothing to preserve) */
 function isNonEmptyDir(filePath: string): boolean {
-  return withFallback("[config] list data folder", () => readdirSync(filePath).length > 0, false, isAbsence);
+  return withFallback("[config] list data folder", () => readdirSync(filePath).length > 0, false, isAbsent);
 }
 
 /** Folder of the instance's data, where every relative data path starts: `ELPIS_DATA_DIR`, else the code folder; a value that is not the absolute path of an existing folder throws, the service would start on an empty instance. */
@@ -293,9 +293,9 @@ function defaultDataDir(dbFolder: string, dataDir: string, name: string): string
 function loadPrompt(filePath: string): string {
   return withFallback(
     "[config] read prompt file",
-    () => STRICT_UTF8.decode(readFileSync(filePath)).replace(/\r\n?/gu, "\n"),
+    () => UTF8.strict.decode(readFileSync(filePath)).replace(/\r\n?/gu, "\n"),
     "",
-    isAbsence,
+    isAbsent,
   );
 }
 
@@ -312,7 +312,7 @@ function warnWeakSecret(secret: string, source: string): void {
 /** Secret read (blanks removed by native `trim()`: `ELPIS_` + hex written by configure.py and `creerSecretExclusif`), `null` if the file is missing; a file that is not UTF-8 throws. */
 function readSecret(file: string): string | null {
   try {
-    return STRICT_UTF8.decode(readFileSync(file)).trim();
+    return UTF8.strict.decode(readFileSync(file)).trim();
   } catch (e) {
     if (isSystemError(e)) return null;
     throw e;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/skills/routes.ts — skill library (procedural memory): reading, creation, editing, deletion, promotion, .zip or folder import, export. */
 import { statSync } from "node:fs";
-import { open, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { ligneUtilisateur } from "@elpis/auth";
@@ -48,7 +48,7 @@ import {
   userSkillsDir,
 } from "./bibliotheque";
 import type { SkillSpec } from "./bibliotheque";
-import { estErreurOs, estSous, nomDe, stemDe } from "./chemins";
+import { estErreurOs, estSous, nomDe, readCapped, stemDe } from "./chemins";
 import { splitFrontmatter, strFrontmatter, veriteFrontmatter } from "./frontmatter";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
@@ -83,7 +83,6 @@ interface Champs {
 type Charge = { brut: true; rawMd: string; filename: string | null } | ({ brut: false } & Champs);
 
 const PLAFOND_LECTURE = 256 * 1024;
-const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 
 const importForm = z.object({ file: receivedFile });
 const folderForm = z.object({ files: z.array(receivedFile), paths: z.array(z.string()) });
@@ -265,23 +264,6 @@ function zipDuDossier(fichiers: readonly (readonly [string, Buffer])[]): Buffer 
   );
 }
 
-/** At most `PLAFOND_LECTURE` bytes of the file, decoded as UTF-8 with replacement. */
-async function lirePlafonne(p: string): Promise<string> {
-  const fh = await open(p, "r");
-  try {
-    const tampon = Buffer.alloc(PLAFOND_LECTURE);
-    let lus = 0;
-    while (lus < PLAFOND_LECTURE) {
-      const { bytesRead } = await fh.read(tampon, lus, PLAFOND_LECTURE - lus, null);
-      if (bytesRead === 0) break;
-      lus += bytesRead;
-    }
-    return UTF8_REMPLACEMENT.decode(tampon.subarray(0, lus));
-  } finally {
-    await fh.close();
-  }
-}
-
 /** `str(OSError)` : chemin en cause s'il y en a un (ouverture), aucun pour une erreur de lecture. */
 function messageOs(e: unknown): string {
   const chemin = (e as { path?: unknown }).path;
@@ -348,7 +330,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         if (remonte(rel)) throw new HttpError(400, "invalid path");
         if (!spec.skillDir) {
           if (spec.path && (rel === "SKILL.md" || rel === nomDe(spec.path)))
-            return { id: spec.id, path: rel, content: await lirePlafonne(spec.path) };
+            return { id: spec.id, path: rel, content: await readCapped(spec.path, PLAFOND_LECTURE) };
           throw new HttpError(404, "file not found");
         }
         let cible: string;
@@ -366,7 +348,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         if (!fichier) throw new HttpError(404, `file not found: ${rel}`);
         let content: string;
         try {
-          content = await lirePlafonne(cible);
+          content = await readCapped(cible, PLAFOND_LECTURE);
         } catch (e) {
           if (estErreurOs(e)) throw new HttpError(503, `read failed: ${messageOs(e)}`);
           throw e;

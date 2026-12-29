@@ -15,7 +15,6 @@ export {
 export * from "./coffre";
 export * from "./identite";
 export * from "./mots-de-passe";
-export { brancherComptes, brancherJournal } from "./ports";
 export { Base64DecodeError, urlsafeB64Decode } from "./base64";
 export {
   stopAudit,

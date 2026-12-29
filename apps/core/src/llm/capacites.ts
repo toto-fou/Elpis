@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/capacites.ts — capabilities of the built-in llama-server (`/props`, `/slots`). */
-import { estDict, warnThrottled } from "@elpis/common";
+import { errorMessage, estDict, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -18,10 +18,6 @@ export const LLAMA_CAPABILITIES: Dict = {
   loaded_model: null,
 };
 
-function texte(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** Premier modèle à l'état `loaded` dans `/v1/models` d'un routeur. */
 async function loadedModel(
   client: ClientHttp,
@@ -33,7 +29,7 @@ async function loadedModel(
     if (r.statusCode !== 200) return null;
     return parseModelList(r.json())?.find((m) => m.status?.value === "loaded")?.id ?? null;
   } catch (e) {
-    log.debug(`/v1/models unreadable: ${texte(e)}`);
+    log.debug(`/v1/models unreadable: ${errorMessage(e)}`);
   }
   return null;
 }
@@ -101,7 +97,7 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
           (props.model_path === undefined ? null : nomSansExtension(props.model_path));
       }
     } catch (e) {
-      log.debug(`/props unreadable: ${texte(e)}`);
+      log.debug(`/props unreadable: ${errorMessage(e)}`);
     }
     if (caps["role"] === "router") {
       const charge = await loadedModel(client, baseUrl, headers);
@@ -115,7 +111,7 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
       }
     } else caps["slots_endpoint"] = await essayerSlots(client, `${baseUrl}/slots`, headers);
   } catch (e) {
-    log.debug(`probe client not created: ${texte(e)}`);
+    log.debug(`probe client not created: ${errorMessage(e)}`);
   } finally {
     await client?.aclose();
   }

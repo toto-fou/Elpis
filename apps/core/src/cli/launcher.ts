@@ -2,7 +2,7 @@
 /** apps/core/src/cli/launcher.ts — settings read by `./elpis` (listening, HTTPS, local PostgreSQL, SSH backup, database unit, config.json paths): config.json and environment, without loading the app configuration. */
 import { readFileSync } from "node:fs";
 
-import { bestEffort, estDict, isErrno, parseJsonNonFinite, statIfPresent } from "@elpis/common";
+import { bestEffort, estDict, isErrno, parseJsonNonFinite, statIfPresent, UTF8 } from "@elpis/common";
 
 import {
   isSwitchOn,
@@ -52,9 +52,7 @@ function configPath(env: NodeJS.ProcessEnv): string {
 
 /** config.json: strict UTF-8, a leading BOM refused; bare NaN/Infinity read as numbers. */
 function load(env: NodeJS.ProcessEnv): unknown {
-  return parseJsonNonFinite(
-    new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(configPath(env))),
-  );
+  return parseJsonNonFinite(UTF8.strict.decode(readFileSync(configPath(env))));
 }
 
 /** HTTPS → loopback; `security.listen` "lan" → 0.0.0.0, other → loopback; missing key → 0.0.0.0; unreadable → loopback. */

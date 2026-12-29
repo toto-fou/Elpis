@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/url.ts — path and query reading: percent-decoding, query-string parsing, routing on the decoded path. */
 import type { FastifyRequest } from "fastify";
+import { UTF8 } from "@elpis/common";
 
-const decodeurRemplacement = new TextDecoder("utf-8", { ignoreBOM: true });
 const HEX = /^[0-9A-Fa-f]{2}/;
 
 /** `urllib.parse.unquote_to_bytes` d'un segment ASCII. */
@@ -32,7 +32,7 @@ export function cheminDecode(requete: FastifyRequest): string {
 /** `urllib.parse.unquote(s)` : octets UTF-8 invalides remplacés, `%` sans deux chiffres hexadécimaux gardé tel quel. */
 export function desechapper(s: string): string {
   if (!s.includes("%")) return s;
-  return s.replace(/[^\u0080-\uffff]+/g, (ascii) => decodeurRemplacement.decode(octetsDesechappes(ascii)));
+  return s.replace(/[^\u0080-\uffff]+/g, (ascii) => UTF8.lenient.decode(octetsDesechappes(ascii)));
 }
 
 /** `urllib.parse.unquote_plus(s)`. */

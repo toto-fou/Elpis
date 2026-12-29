@@ -14,7 +14,7 @@ import {
 
 import { browserMounts, LaunchError } from "@elpis/sandbox";
 import type { EtatBac, UserSandbox } from "@elpis/sandbox";
-import { ecrireSecret, isErrno, journalDe, warnThrottled } from "@elpis/common";
+import { ecrireSecret, errorMessage, isErrno, journalDe, warnThrottled } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import {
   authorityNeedsRenewal,
@@ -94,9 +94,7 @@ export class BrowserUnavailable extends Error {
 
 /** Failed start of an account's browser; the failure detail goes to the host log. */
 export function notStarted(username: string, failure: unknown): BrowserUnavailable {
-  log().warn(
-    `[browser] ${username}: not started: ${failure instanceof Error ? failure.message : String(failure)}`,
-  );
+  log().warn(`[browser] ${username}: not started: ${errorMessage(failure)}`);
   return new BrowserUnavailable("The browser of your sandbox could not be started.");
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/voix.ts — voice engine tests from the console: form merged into the saved config, unsaved differences, warnings, probes and lists through the voice client. */
-import { estDict, trimEndChars } from "@elpis/common";
+import { errorMessage, estDict, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { parseConfigFile } from "@elpis/config";
 
@@ -17,10 +17,6 @@ import { clientVoix } from "../voice/ports";
 
 const CHAMPS_VOIX = ["endpoint_url", "format", "model", "language", "prompt", "token", "voice"] as const;
 type Section = "stt" | "tts";
-
-function messageDe(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
 
 /** Jeton masqué revenu du formulaire : le jeton enregistré, pour la même adresse seulement ; pour une autre, aucun. */
 function sansMasque(enregistree: SectionVoix, brut: Dict): Dict {
@@ -119,7 +115,7 @@ async function sonder(
   } catch (e) {
     if (e instanceof VoiceError) return { ok: false, error: e.message, detail: e.detail || null };
     journal.error({ err: e }, `[admin/voice/test] ${section}: unexpected error`);
-    return { ok: false, error: t("server:engine_test.internal_error", { message: messageDe(e) }) };
+    return { ok: false, error: t("server:engine_test.internal_error", { message: errorMessage(e) }) };
   }
 }
 
@@ -163,7 +159,7 @@ export async function modelesVoix(data: Dict, journal: Journal): Promise<Dict> {
       return sortie;
     }
     journal.error({ err: e }, `[admin/voice/models] ${section}: unexpected error`);
-    return echec(t("server:engine_test.internal_error", { message: messageDe(e) }));
+    return echec(t("server:engine_test.internal_error", { message: errorMessage(e) }));
   }
   return { ok: true, ...resultat };
 }

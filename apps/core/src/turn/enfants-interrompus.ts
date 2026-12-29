@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/enfants-interrompus.ts — sous-agents d'un run coupé net (redémarrage brutal du core) : lus dans les journaux du chat restés sans fin, gardés s'ils ont encore un enregistrement de reprise, annoncés une fois au tour suivant pour que « reprends » ait un `task_id`. */
-import { estDict, safeSlice } from "@elpis/common";
+import { estDict, safeSlice, textOf } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { idText } from "../llm/history-message";
 import { TASK_RESUME_TTL_S } from "../llm/constantes";
 import { peekTs } from "../tools/builtin/task/magasin-reprise";
-import { textOf } from "./fields";
 import { journalPath, readLines, runsSansFin } from "./journal-run";
 
 /** Octets de journaux lus au plus, tous runs confondus (un journal plus gros est lu jusque-là). */

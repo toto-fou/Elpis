@@ -12,6 +12,7 @@ import {
   trimEndChars,
   Utf8EncodeError,
   warnThrottled,
+  UTF8,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import { RelayRefused } from "@elpis/sandbox/shared";
@@ -466,7 +467,7 @@ export async function repoPolicy(c: GitAccount, rp: string, network = false): Pr
   try {
     const rel = `${rp || "."}/.git-tool-policy.json`;
     const raw = (await c.space.read(rel, { maxBytes: 64 * 1024 })).data;
-    parsed = parseJsonNonFinite(new TextDecoder("utf-8", { ignoreBOM: true }).decode(raw));
+    parsed = parseJsonNonFinite(UTF8.lenient.decode(raw));
   } catch (e) {
     if (e instanceof AgentError) {
       if (["not_found", "is_dir", "not_file", "too_large", "denied", "outside_root"].includes(e.code))

@@ -7,7 +7,7 @@ import type { Dict } from "@elpis/common";
 
 import type { SignedAccount } from "../../../callback";
 import type { AgentClient } from "../../../files";
-import { estErreurAnnulation } from "@elpis/common";
+import { errorMessage, estErreurAnnulation } from "@elpis/common";
 
 /** Appels de l'agent du bac dont se sert la veille (`AgentClient`). */
 interface AgentVeille {
@@ -264,9 +264,7 @@ export class VeilleurJobs {
         }
         arrets = 0;
         if (echecs === 0)
-          journal?.warn(
-            `[jobs] watch of account ${uid} failed, trying again: ${e instanceof Error ? e.message : String(e)}`,
-          );
+          journal?.warn(`[jobs] watch of account ${uid} failed, trying again: ${errorMessage(e)}`);
         if (!(await this.pause(this.delai(echecs++)))) return;
         continue;
       }

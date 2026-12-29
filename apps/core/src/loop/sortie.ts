@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/sortie.ts — les trois sorties d'un run : réponse finale, limite atteinte (tour de synthèse sans outils), erreur ; métriques et registre d'usage. */
 import { config } from "@elpis/config";
-import { estErreurAnnulation } from "@elpis/common";
+import { errorMessage, estErreurAnnulation } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { contentText, reasoningContent } from "../llm/history-message";
@@ -529,9 +529,7 @@ export async function finishOnError(
   const detail =
     e instanceof LLMFailure
       ? e.detail
-      : `${e instanceof Error ? e.name : typeof e}: ${Array.from(e instanceof Error ? e.message : String(e))
-          .slice(0, 300)
-          .join("")}`;
+      : `${e instanceof Error ? e.name : typeof e}: ${Array.from(errorMessage(e)).slice(0, 300).join("")}`;
   await emit(onEvent, {
     type: "error",
     text: t("server:turn.error.partial_kept", { message: texte }),

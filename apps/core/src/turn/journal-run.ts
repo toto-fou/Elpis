@@ -25,6 +25,7 @@ import {
   isErrno,
   isFolderNameAlnum,
   stringifyExactInts,
+  textOf,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -33,7 +34,7 @@ import { configFile } from "@elpis/config";
 import { journal } from "../journal";
 import { cheminExecution } from "../llm/acces-moteurs";
 import { verrousChat } from "./etat";
-import { countOf, textOf, wholeNumber } from "./fields";
+import { countOf, wholeNumber } from "./fields";
 
 const log = journal("uvicorn.error");
 

@@ -9,7 +9,7 @@ import {
   schemaCorpsInfill,
   schemaCorpsMajConnecteurLlm,
 } from "@elpis/contracts";
-import { estDict, HttpError, warnThrottled } from "@elpis/common";
+import { estDict, hasKeys, HttpError, textOf, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
@@ -39,7 +39,6 @@ import {
 import {
   champsDeCreation,
   compteAdmin,
-  createConnector,
   deleteUserConnector,
   getSecretForUser,
   getUserSecret,
@@ -52,6 +51,7 @@ import {
   updateUserConnector,
 } from "./connecteurs";
 import type { ChampsMiseAJour } from "./connecteurs";
+import { addConnector } from "./connector-creation";
 import { waitForSlotsIdle, loadLlmModel, unloadLlmModel } from "./cycle-modeles";
 import { invalidateCache as oublierFenetres } from "./fenetre-contexte";
 import { parseModelList } from "./engine-replies-schema";
@@ -71,9 +71,8 @@ import { contexteAnnonce, getLlmHealth, setLoadedModelCache } from "./sante";
 import { infosServeur } from "./sonde-moteur";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
-import { auditerRequete } from "../audit-log/auditer";
+import { auditerRequete, requestActor } from "../audit-log/auditer";
 import { requestAccountId } from "../accounts/routes";
-import { acteurDe } from "../secrets/routes";
 import { boolParam, intParam, ouvrirFlux, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
@@ -166,33 +165,7 @@ async function creerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promis
   const champs = champsDeCreation(data, false, () => ouverts);
   const apiKey = data.api_key.trim();
   if (!apiKey) throw new HttpError(400, "API key required for a cloud connector");
-  let cid: number;
-  try {
-    cid = await createConnector(
-      dep.base,
-      {
-        scope: "user",
-        owner_user_id: uid,
-        api_key: apiKey,
-        provider_type: champs["provider_type"] as string,
-        wire: champs["wire"] as string,
-        base_url: champs["base_url"] as string,
-        label: champs["label"] as string,
-        default_model: champs["default_model"] as string,
-        models_json: champs["models_json"] as string,
-      },
-      acteurDe(req),
-    );
-  } catch (e) {
-    throw refusStockage("Cannot store the connector", e);
-  }
-  auditerRequete(req, "llm.connector.create", {
-    connector_id: cid,
-    provider_type: champs["provider_type"],
-    scope: "user",
-  });
-  oublierFenetres();
-  return { ok: true, id: cid };
+  return addConnector(dep.base, req, { ...champs, scope: "user", owner_user_id: uid, api_key: apiKey });
 }
 
 async function modifierConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
@@ -209,7 +182,7 @@ async function modifierConnecteur(dep: DependancesLlm, req: FastifyRequest): Pro
   if (cle) champs.api_key = cle;
   let ok: boolean;
   try {
-    ok = await updateUserConnector(dep.base, uid, cid, champs, acteurDe(req));
+    ok = await updateUserConnector(dep.base, uid, cid, champs, requestActor(req));
   } catch (e) {
     throw refusStockage("Update failed", e);
   }
@@ -222,7 +195,7 @@ async function modifierConnecteur(dep: DependancesLlm, req: FastifyRequest): Pro
 async function supprimerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = requestAccountId(req);
   const { cid } = parseParams(req, { path: CONNECTOR_PATH }).path;
-  if (!(await deleteUserConnector(dep.base, uid, cid, acteurDe(req))))
+  if (!(await deleteUserConnector(dep.base, uid, cid, requestActor(req))))
     throw new HttpError(404, "Connector not found");
   auditerRequete(req, "llm.connector.delete", { connector_id: cid });
   oublierFenetres();
@@ -257,11 +230,11 @@ async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
   if (!ligne || ligne["enabled"] !== true) throw new HttpError(404, "Connector not found");
   if (!(await exigerMoteurOuvert(dep.base, uid, connectorKey(cid))))
     throw new HttpError(403, "Server not allowed");
-  const type = viewText(ligne, "provider_type");
+  const type = textOf(ligne["provider_type"]);
   const profil = profilDe(type || "generic");
   const out: Dict = {
     connector_id: cid,
-    default_model: viewText(ligne, "default_model"),
+    default_model: textOf(ligne["default_model"]),
     provider_type: type,
     router: false,
     statuses: {},
@@ -293,12 +266,6 @@ async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
     }
   }
   return { ...out, ...(await fetchModels(ligne)) };
-}
-
-/** A text column of a connector view, "" when it holds no text. */
-function viewText(view: Dict, column: string): string {
-  const v = view[column];
-  return typeof v === "string" ? v : "";
 }
 
 /** Identifiants des modèles annoncés par une santé agrégée (`models_loaded`). */
@@ -477,14 +444,9 @@ async function routeModele(dep: DependancesLlm, req: FastifyRequest, rep: Fastif
   throw new HttpError(404, "Not Found");
 }
 
-/** An engine reply that holds properties: an object with at least one key. */
-function holdsProperties(reply: unknown): reply is Dict {
-  return estDict(reply) && Object.keys(reply).length > 0;
-}
-
 /** The properties an engine reply holds, `null` when it holds none. */
 function propertiesOf(reply: unknown): Dict | null {
-  return holdsProperties(reply) ? reply : null;
+  return hasKeys(reply) ? reply : null;
 }
 
 async function proprietes(
@@ -503,7 +465,7 @@ async function proprietes(
     const props = await llamaGet(`/props?model=${encodeURIComponent(modelId)}&autoload=false`, 5.0, {
       engine: eng,
     });
-    if (!holdsProperties(props)) throw new HttpError(404, "Could not retrieve model properties");
+    if (!hasKeys(props)) throw new HttpError(404, "Could not retrieve model properties");
     return props;
   }
   if (!estModeleLocal(modelId))

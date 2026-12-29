@@ -2,7 +2,7 @@
 /** apps/core/src/turn/historique.ts — the history of a chat between the client, the database and the model: payload normalisation, fields carried by the messages, graft of a stopped turn, "Continue", expansion to the OpenAI format. */
 import { isDeepStrictEqual } from "node:util";
 
-import { estDict, safeSlice } from "@elpis/common";
+import { estDict, finiteNumber, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
@@ -32,11 +32,6 @@ export function lastUserText(messages: unknown): string {
   return "";
 }
 
-/** A number of a decoded message. */
-function nombre(v: unknown): number | null {
-  return typeof v === "number" ? v : null;
-}
-
 const estEntier = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
 /** Pied d'un message des tours précédents renvoyé par le client : valeurs simples et bornées, jamais le raisonnement ni les outils. */
@@ -45,12 +40,12 @@ function metricsForPersist(met: unknown): Dict {
   const out: Dict = {};
   for (const [k, v] of Object.entries(met).slice(0, 40)) {
     if (k === "tool_history" || k === "thinking") continue;
-    if (v === null || typeof v === "boolean" || nombre(v) !== null) out[k] = v;
+    if (v === null || typeof v === "boolean" || typeof v === "number") out[k] = v;
     else if (typeof v === "string" && v.length <= 200) out[k] = v;
     else if (k === "kv_cache" && estDict(v)) {
       const kv: Dict = {};
       for (const x of ["used", "total", "pct"])
-        if (typeof v[x] === "boolean" || nombre(v[x]) !== null) kv[x] = v[x];
+        if (typeof v[x] === "boolean" || typeof v[x] === "number") kv[x] = v[x];
       out[k] = kv;
     }
   }
@@ -195,8 +190,8 @@ const COMPACTION_NOMBRES = [
 export function compactionPourMessage(c: Dict): Dict {
   const out: Dict = {};
   for (const k of COMPACTION_NOMBRES) {
-    const v = nombre(c[k]);
-    if (v !== null && Number.isFinite(v) && v >= 0 && v < 10 ** 9) out[k] = Math.trunc(v);
+    const v = finiteNumber(c[k]);
+    if (v !== null && v >= 0 && v < 10 ** 9) out[k] = Math.trunc(v);
   }
   for (const [k, n] of [
     ["reason", 32],

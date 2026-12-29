@@ -3,18 +3,16 @@
 import { lstat, readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
-import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
+import { bestEffort, isAbsent, isErrno, warnThrottled } from "@elpis/common";
 
 export const JOUR_S = 86_400;
-
-const ABSENT = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
 
 /** Numéros d'inode portant un `flock` en ce moment (`/proc/locks`, détenteurs en attente compris) ; `null` si la table est illisible. */
 export async function inodesVerrouilles(source = "/proc/locks"): Promise<Set<string> | null> {
   const texte = await bestEffort(
     "locks: read of the kernel lock table",
     async () => readFile(source, "utf8"),
-    ABSENT,
+    isAbsent,
   );
   if (texte === undefined) return null;
   const inodes = new Set<string>();
@@ -32,7 +30,11 @@ export async function retirerVerrousLibres(
   verrouilles: ReadonlySet<string>,
   maintenant: number,
 ): Promise<number> {
-  const noms = await bestEffort("locks: listing of the lock directory", async () => readdir(dossier), ABSENT);
+  const noms = await bestEffort(
+    "locks: listing of the lock directory",
+    async () => readdir(dossier),
+    isAbsent,
+  );
   if (noms === undefined) return 0;
   let retires = 0;
   const limite = maintenant - maxAgeS;

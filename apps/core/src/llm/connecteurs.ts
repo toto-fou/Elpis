@@ -135,7 +135,7 @@ export async function getMeta(base: Executeur, connectorId: number): Promise<Dic
   return r ? vuePublique(r) : null;
 }
 
-interface ChampsConnecteur {
+export interface ChampsConnecteur {
   scope: string;
   provider_type: string;
   wire: string;
@@ -407,7 +407,7 @@ export function champsDeCreation(
   data: CreationFields,
   admin: boolean,
   autorises: () => readonly string[],
-): Dict {
+): Omit<ChampsConnecteur, "scope"> {
   const ptype = nettoyer(data.provider_type);
   if (!Object.hasOwn(PROVIDER_PRESETS, ptype))
     throw new HttpError(400, `invalid provider_type (${Object.keys(PROVIDER_PRESETS).join(", ")})`);
@@ -419,7 +419,7 @@ export function champsDeCreation(
   const baseUrl =
     !admin && preset.user_base_locked ? preset.base_url : nettoyer(data.base_url, 500) || preset.base_url;
   if (!baseUrl) throw new HttpError(400, "base_url required (e.g. http://llm.example.lan:8000/v1)");
-  const out: Dict = {
+  const out = {
     provider_type: ptype,
     wire: preset.wire,
     base_url: baseUrl,

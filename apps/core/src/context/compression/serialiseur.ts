@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compression/serialiseur.ts — entrée du résumeur (budget dérivé du n_ctx) et registre déterministe des fichiers touchés. */
-import { estDict, safeSlice, stringifyExactInts } from "@elpis/common";
+import { estDict, safeSlice, splitFields, stringifyExactInts } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { resultIsError } from "../../loop/contrat-resultat";
@@ -169,25 +169,11 @@ export function parseLedgerLines(text: string | null | undefined): string[] {
 const NON_BLANC = "\\S";
 const LEDGER_KEY_RE = new RegExp(`^- (${NON_BLANC}+) ([^\\n]+?) \\(\\p{Nd}+ chars`, "u");
 
-/** `s.split(sep, n)`: at most n cuts, the rest as the last piece. */
-function splitN(s: string, sep: string, n: number): string[] {
-  const out: string[] = [];
-  let reste = s;
-  while (out.length < n) {
-    const i = reste.indexOf(sep);
-    if (i < 0) break;
-    out.push(reste.slice(0, i));
-    reste = reste.slice(i + sep.length);
-  }
-  out.push(reste);
-  return out;
-}
-
 function cleLedger(line: string): string {
   const l = line.trim();
   const m = LEDGER_KEY_RE.exec(l);
   if (m) return `${m[1]} ${m[2]}`;
-  const parts = splitN(l, " ", 3);
+  const parts = splitFields(l, " ", 3);
   return parts.length >= 3 ? parts.slice(1, 3).join(" ") : l;
 }
 

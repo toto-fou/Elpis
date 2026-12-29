@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/secret_util.ts — login with a secret of the vault: encoded forms of the password (network guard, purge of the outputs of /login), check and detection of the fields, typing. */
+/** services/browser/src/secret_util.ts — login with a secret of the vault: purge of the outputs of /login and network guard by the encoded forms of the password, check and detection of the fields, typing. */
 
 import type { ElementHandle, Locator, Page, Request as PwRequest } from "playwright";
 import { noteFailure, tolerated } from "./best-effort.ts";
@@ -30,7 +30,6 @@ interface DetectedFields {
   password: Handle | null;
 }
 
-const MIN_PURGE_LENGTH = 3;
 const MASK = "[secret]";
 const USERNAME_TYPES = new Set<string | null>(["text", "email", "tel", "url", "search", "number"]);
 
@@ -53,69 +52,6 @@ export function secretError(
   e.status = status;
   if (details) e.details = details;
   return e;
-}
-
-/** Forms under which a value can come back: raw, URL and form (%xx in upper and lower case, every byte encoded), HTML (named, decimal and hexadecimal entities, serialized text and attribute), JSON (`\/`, `\uXXXX` of the non-ASCII, of the HTML characters, of both or of all), base64 (three variants), hexadecimal; same list as valueForms of the relay (packages/browser/src/relay.ts). */
-export function secretForms(v: unknown): string[] {
-  if (typeof v !== "string" || v.length < MIN_PURGE_LENGTH) return [];
-  const bytes = Buffer.from(v, "utf8");
-  const b64 = bytes.toString("base64");
-  const out = new Set([
-    v,
-    b64,
-    b64.replace(/={1,2}$/, ""),
-    bytes.toString("base64url"),
-    bytes.toString("hex"),
-  ]);
-  const percents = [[...bytes].map((o) => `%${o.toString(16).padStart(2, "0").toUpperCase()}`).join("")];
-  try {
-    const url = encodeURIComponent(v);
-    percents.push(
-      url,
-      url.replaceAll("%20", "+"),
-      new URLSearchParams({ x: v }).toString().slice(2),
-      encodeURI(v),
-    );
-  } catch (e) {
-    if (!(e instanceof URIError)) throw e;
-    /* half of a surrogate pair: no URL form */
-  }
-  for (const p of percents) {
-    out.add(p);
-    out.add(p.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase()));
-  }
-  out.add(
-    v
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#39;"),
-  );
-  out.add(
-    v.replaceAll("&", "&amp;").replaceAll("\u00a0", "&nbsp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"),
-  );
-  out.add(v.replaceAll("&", "&amp;").replaceAll("\u00a0", "&nbsp;").replaceAll('"', "&quot;"));
-  const car = [...v];
-  const html = (c: string) => /[&<>"']/.test(c);
-  const dec = (c: string) => `&#${c.codePointAt(0)};`;
-  const hex = (c: string) => `&#x${c.codePointAt(0)!.toString(16)};`;
-  out.add(car.map((c) => (html(c) ? dec(c) : c)).join(""));
-  out.add(car.map((c) => (html(c) ? hex(c) : c)).join(""));
-  out.add(car.map(dec).join(""));
-  out.add(car.map(hex).join(""));
-  out.add(car.map((c) => hex(c).toUpperCase().replace("&#X", "&#x")).join(""));
-  const u4 = (c: string) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`;
-  const uppercase = (j: string) => j.replace(/\\u([0-9a-f]{4})/g, (_m, h: string) => `\\u${h.toUpperCase()}`);
-  const json = JSON.stringify(v).slice(1, -1);
-  const ascii = json.replace(/[\u0080-\uffff]/g, u4);
-  const safe = (j: string) => j.replace(/[<>&']/g, u4);
-  for (const j of [json, ascii, safe(json), safe(ascii), v.split("").map(u4).join("")]) {
-    out.add(j);
-    out.add(j.replaceAll("/", "\\/"));
-    out.add(uppercase(j));
-  }
-  return [...out].filter((x) => x.length >= MIN_PURGE_LENGTH).sort((a, b) => b.length - a.length);
 }
 
 // Only the WHOLE occurrences of a form are purged: a piece is never masked (a partial mask would be an oracle on a given text).

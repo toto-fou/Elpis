@@ -30,7 +30,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-i18next 27.2.12 — MIT — apps/frontend/dist entry chunks (through @elpis/i18n)
+i18next 27.2.17 — MIT — apps/frontend/dist entry chunks (through @elpis/i18n)
 (from LICENSE)
 
 The MIT License (MIT)

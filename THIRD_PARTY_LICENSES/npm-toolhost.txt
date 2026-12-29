@@ -949,7 +949,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-find-my-way 9.10.2 — MIT
+find-my-way 9.11.0 — MIT
 ==============================================================================
 
 MIT License

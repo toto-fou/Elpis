@@ -127,7 +127,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
         if (taille > 300_000 || !estTexte(tete))
           return errFs(
             "not_greppable",
-            "Binary file or > 300 KB — use read_file(grep=…) or execute_shell grep.",
+            "Binary file or > 300 KB — use read_file(grep=…), or grep in a shell.",
           );
         const data = decodeText(
           (await esp.read(relRacine, { maxBytes: 300_000 + (1 << 16) })).data,
@@ -227,7 +227,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       if (parcoursTronque) extra["walk_truncated"] = true;
       if (Object.keys(extra).length)
         extra["hint"] =
-          "Some files were NOT searched (see skipped_large / skipped_binary / walk_truncated): narrow path= or use execute_shell with grep -rn for them.";
+          "Some files were NOT searched (see skipped_large / skipped_binary / walk_truncated): narrow path=, or run grep -rn in a shell for them.";
       return ok({
         action: "grep",
         path: racine,

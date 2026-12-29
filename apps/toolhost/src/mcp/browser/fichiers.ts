@@ -48,7 +48,7 @@ async function lireDuBac(esp: Space, chemin: string, reste: number): Promise<Fic
     if (e["kind"] === "missing")
       return errPw("file_not_found", "", {
         message: `No such file in your sandbox: '${p}'.`,
-        fix: "Check the path with list_files, or write the file first.",
+        fix: "Check the path, or create the file first.",
         path: p,
       });
     if (e["kind"] !== "file")

@@ -53,7 +53,7 @@ export function spillOptions(
   };
 }
 
-/** The bridge's save flags (`apercu`, `auto_saved`) turned into `saved_to` and a hint telling where the whole output is and how to read it; a skill script may run without the shell or the file tools, so its hint offers them as options. */
+/** The bridge's save flags (`apercu`, `auto_saved`) turned into `saved_to` and a hint telling where the whole output is. */
 export function noteSavedOutput(
   result: Dict,
   spillRel: string | null,
@@ -65,12 +65,9 @@ export function noteSavedOutput(
   const hint = (phrase: string): void => {
     result["hint"] = ((typeof result["hint"] === "string" ? result["hint"] : "") + phrase).trim();
   };
-  const lire = (ct: string): string =>
-    tool === "shell"
-      ? `with read_file(path="${ct}", grep="...") or tail; do not re-run the command just to see more.`
-      : `with read_file(path="${ct}", grep="...") or tail in execute_shell, if this session has either; do not run the script again just to see more.`;
+  const readThere = `Read the part you need there (grep, tail); do not run the ${tool === "shell" ? "command" : "script"} again just to see more.`;
   const readTheRest = (ct: string, what: string): string =>
-    ` Output shortened to its head and tail — the FULL ${what} was saved to ${ct}. Read the part you need ${lire(ct)}`;
+    ` Output shortened to its head and tail — the FULL ${what} was saved to ${ct}. ${readThere}`;
   if (stdoutRel !== null && Object.hasOwn(result, "saved_bytes")) {
     result["saved_to"] = toContainer(stdoutRel);
     if (shortened) hint(readTheRest(toContainer(stdoutRel), "stdout"));
@@ -87,10 +84,7 @@ export function noteSavedOutput(
       : result["stdout_binary"] === true || result["stderr_binary"] === true
         ? ""
         : result["truncated"] === true
-          ? ` Output truncated — the FULL output was saved to ${ct}. ` +
-            (tool === "shell"
-              ? "Use read_file with grep/tail on it; do not re-run the command just to see more."
-              : `Read it ${lire(ct)}`)
+          ? ` Output truncated — the FULL output was saved to ${ct}. ${readThere}`
           : ` Full output also saved to ${ct} (the stdout below is COMPLETE — no need to read the file).`,
   );
 }

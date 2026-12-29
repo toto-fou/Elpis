@@ -354,9 +354,12 @@ export async function prepareTurn(
   const actifs = data.active_mcp_servers;
   let uiToolCats: string[] = [];
   let uiExtIds: string[] = [];
+  let browserOn = false;
   for (const srv of actifs) {
     if (!estDict(srv)) continue;
     const cats = srv["filter_categories"];
+    if (srv["command"] === "DEFAULT_LOCAL_PYTHON")
+      browserOn ||= !Array.isArray(cats) || cats.includes("browser");
     const id = serverId(srv);
     const manifeste = manifestName(srv);
     if (srv["command"] === "DEFAULT_LOCAL_PYTHON" && Array.isArray(cats)) {
@@ -587,7 +590,8 @@ export async function prepareTurn(
           username,
           chatId,
           existe: existingChat !== null,
-          annoncer: !isContinue,
+          // They serve the browser only: told to the model once it is on.
+          annoncer: !isContinue && mcpOn && browserOn,
           messages,
           suffixes: existingChat?.llm_user_suffixes,
           msgsForLlm,

@@ -54,7 +54,7 @@ remains and the goal is unmet, keep acting — do not stall.
   compacted: re-run the tool only if the missing information is genuinely needed next.
 
 <example>
-`read_file` on `src/config.py` returns "not found". You do not retry the same call: you list
+Reading `src/config.py` returns "not found". You do not retry the same call: you list
 `src/` to discover the real name (`configuration.py`), then read that file. If the lead fails a
 second time, you explain the blocker instead of insisting.
 </example>

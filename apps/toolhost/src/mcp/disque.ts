@@ -15,8 +15,7 @@ import { redactedCause } from "../redacted-cause";
 export const ATTENTE_DISQUE_MS = 1000;
 
 const FIX_DISQUE =
-  "Free space first: delete old logs in /work/.tool-output/, large build artifacts or downloads " +
-  '(manage_files(action="delete") or rm), then retry.';
+  "Free space first: delete old logs in /work/.tool-output/, large build artifacts or downloads, then retry.";
 
 /** Mesures de remplissage d'un bac (phrase anglaise au-delà du seuil, `null` sinon) et lieu mesuré d'un compte. */
 export interface GardeDisque {

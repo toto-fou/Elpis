@@ -28,7 +28,7 @@ import { redactedCause } from "../../../redacted-cause";
 export const reglagesDetache = { sondeMs: 200, relanceMs: 1_000, pannesMax: 5 };
 
 const TERMINAUX: ReadonlySet<string> = new Set(["exited", "killed", "lost", "failed"]);
-const NOTE_REPRISE = "The command you started with execute_shell finished: read its result and carry on.";
+const NOTE_REPRISE = "The command you started has finished: read its result and carry on.";
 
 interface DemandeDetache {
   readonly command: string;
@@ -172,7 +172,7 @@ export async function executerDetache(
               job_id: jobId,
               returncode: code,
               log: journalDuJob(jobId),
-              fix: `Read ${journalDuJob(jobId)} with read_file (tail or grep).`,
+              fix: `Read ${journalDuJob(jobId)} (tail or grep).`,
             },
           ),
           termine: true,
@@ -191,8 +191,8 @@ export async function executerDetache(
       if (r["truncated"] === true) {
         r["saved_to"] = journalDuJob(jobId);
         r["hint"] =
-          `Output truncated — the FULL merged output is in ${journalDuJob(jobId)}. Use read_file with grep/tail on it; ` +
-          "do not re-run the command just to see more.";
+          `Output truncated — the FULL merged output is in ${journalDuJob(jobId)}. ` +
+          "Read the part you need there (grep, tail); do not run the command again just to see more.";
       }
       await marquerLivre(a, compte, jobId);
       return { resultat: r, termine: true };

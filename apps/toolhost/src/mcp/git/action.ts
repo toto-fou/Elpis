@@ -70,7 +70,7 @@ const ADVICE: Readonly<Record<string, string>> = {
 
 /** Advice to resume a merge stopped on conflicts. */
 const MERGE_CONFLICT_ADVICE =
-  "Resolve each file listed in 'conflicts' with git_write, stage it with git_action(action='stage'), then git_commit. To give up instead, run `git reset --merge` with execute_shell.";
+  "Resolve each file listed in 'conflicts' with git_write, stage it with git_action(action='stage'), then git_commit. To give up instead, run `git reset --merge` in a shell.";
 
 /** `--ff-only` refused: the branches diverged, nothing changed. */
 function isNotFastForward(r: Dict): boolean {
@@ -84,7 +84,7 @@ async function mergeFailure(c: GitAccount, rp: string, b: string, current: strin
     return gitFailure(
       r,
       "not_fast_forward",
-      `${JSON.stringify(headName)} and ${JSON.stringify(b)} have diverged, so a fast-forward is impossible; nothing was changed. Either create a merge commit: git_action(action='merge', branch=${JSON.stringify(b)}, strategy='no-ff') (or strategy='squash', then git_commit), or rebase ${JSON.stringify(headName)} onto ${JSON.stringify(b)} instead of merging (\`git rebase ${b}\` with execute_shell).`,
+      `${JSON.stringify(headName)} and ${JSON.stringify(b)} have diverged, so a fast-forward is impossible; nothing was changed. Either create a merge commit: git_action(action='merge', branch=${JSON.stringify(b)}, strategy='no-ff') (or strategy='squash', then git_commit), or rebase ${JSON.stringify(headName)} onto ${JSON.stringify(b)} instead of merging (\`git rebase ${b}\` in a shell).`,
       { branch: b, current_branch: headName },
     );
   const conflicts = nulFields(output(await runGit(c, rp, CONFLICTED)));
@@ -129,7 +129,7 @@ async function initOrClone(c: GitAccount, a: GitActionArguments): Promise<Dict> 
   if (exists)
     return gitError(
       `repo_exists: ${repo}`,
-      `Folder already exists. Use a different repo name or remove it first via manage_files(action='delete', path=${JSON.stringify(repo)}, recursive=True).`,
+      `Folder already exists. Use a different repo name, or delete that folder first.`,
     );
   const branch = a.branch ? validBranch(a.branch) : "main";
   const cmd = ["git", "init", "-q", "-b", branch, "--", repo];
@@ -224,7 +224,7 @@ async function repoAction(
       if (b && b !== currentBranch && isProtected(currentBranch, await repoPolicy(c, rp)))
         return gitError(
           `protected_branch: HEAD is on protected branch ${JSON.stringify(currentBranch)}; git_action never pulls another branch into it (any strategy, dry_run included)`,
-          `Pull into your own work branch instead: git_start_work(repo, branch_intent), then git_action(action="pull", branch=${JSON.stringify(b)}); changes reach a protected branch through git_submit. Only if the user explicitly asks for it, run \`git pull ${remote} ${b}\` with execute_shell.`,
+          `Pull into your own work branch instead: git_start_work(repo, branch_intent), then git_action(action="pull", branch=${JSON.stringify(b)}); changes reach a protected branch through git_submit. Only if the user explicitly asks for it, run \`git pull ${remote} ${b}\` in a shell.`,
           { branch: currentBranch, pull_branch: b },
         );
       // The upstream belongs to one remote: from another one, or without it, the branch of the same name.
@@ -263,7 +263,7 @@ async function repoAction(
       if (isProtected(currentBranch, await repoPolicy(c, rp)))
         return gitError(
           `protected_branch: HEAD is on protected branch ${JSON.stringify(currentBranch)}; git_action never merges into it (any strategy, dry_run included)`,
-          `Changes reach a protected branch through review: from the agent branch, git_submit(repo, title, body) pushes it and opens a pull request. Only if the user explicitly asks for a local merge, run \`git merge ${b}\` with execute_shell.`,
+          `Changes reach a protected branch through review: from the agent branch, git_submit(repo, title, body) pushes it and opens a pull request. Only if the user explicitly asks for a local merge, run \`git merge ${b}\` in a shell.`,
           { branch: currentBranch, merge_branch: b },
         );
       const cmd = ["git", "merge", option, await branchName(repoGit(c, rp), b)];

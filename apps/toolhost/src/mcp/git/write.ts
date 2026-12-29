@@ -27,7 +27,7 @@ async function exactText(space: Space, rel: string): Promise<string> {
     return UTF8.strict.decode(raw);
   } catch {
     throw new ToolRefusal(
-      "not_utf8: this file is not UTF-8 text — rewriting it would corrupt it; use execute_shell (iconv, sed) instead",
+      "not_utf8: this file is not UTF-8 text — rewriting it would corrupt it; use a shell (iconv, sed) instead",
     );
   }
 }

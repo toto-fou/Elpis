@@ -105,7 +105,7 @@ export class LimiteConcurrence {
     if (compte && this.maxCompte > 0 && (this.parCompte.get(compte) ?? 0) >= this.maxCompte)
       return (
         `Too many tool calls running for this account (${this.maxCompte} at once); ` +
-        "wait for the running ones (e.g. a long execute_shell) to finish, then retry."
+        "wait for the running ones (e.g. a long command) to finish, then retry."
       );
     return `Tool host busy (${this.enCours} tool calls running for all users); retry in a moment.`;
   }

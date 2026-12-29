@@ -6,7 +6,7 @@ import { contracts } from "../contrat";
 
 export const routes = contracts("chats", {
   "GET /api/saved/chats": chats.schemaListeChats,
-  "GET /api/saved/chats/search": chats.schemaListeChats,
+  "GET /api/saved/chats/search": chats.schemaFoundChats,
   "POST /api/saved/chats/new": [chats.schemaReponseNouveauChat, chats.schemaCorpsNouveauChat],
   "GET /api/saved/chats/:chat_id": chats.schemaChat,
   "PATCH /api/saved/chats/:chat_id": [schemaOk, chats.schemaCorpsRenommage],

@@ -132,6 +132,8 @@ interface ChatHistoryApi {
   leaveDeletedChats(ids?: readonly string[]): void;
   loadChat(id: string, opts?: LoadOptions): Promise<void>;
   archiveChat(id: string): Promise<void>;
+  isArchived(id: string | null): boolean;
+  restoreChat(id: string): Promise<void>;
   renameChat(id: string, previous: string): Promise<void>;
   _doRenameChat(id: string, title: string): Promise<boolean>;
   deleteChat(id: string): Promise<void>;
@@ -406,7 +408,10 @@ export function createChatHistory(
       return;
     }
     listReported = false;
-    chats.value = chatsOf(r.value);
+    const active = chatsOf(r.value);
+    const ids = new Set(active.map((c) => c.id));
+    // The archived chats found by a search or opened stay known.
+    chats.value = [...active, ...chats.value.filter((c) => c.archived && !ids.has(c.id))];
     if (currentChatId.value) {
       const cur = chats.value.find((c) => c.id === currentChatId.value);
       if (cur) {
@@ -487,6 +492,10 @@ export function createChatHistory(
     }
     currentChatId.value = d.id as string;
     currentChatTitle.value = d.title as string;
+    if (d.archived && !chats.value.some((c) => c.id === d.id)) {
+      const { title, updated_at, archived, project_id } = d as SavedChat;
+      chats.value.push({ id, title, updated_at, archived, project_id });
+    }
     if (refs.chatProject) refs.chatProject.value = typeof d.project_id === "string" ? d.project_id : null;
     if (deps.setTodoList) {
       const todos = Array.isArray(d.todos) ? d.todos : [];
@@ -573,6 +582,7 @@ export function createChatHistory(
         probeRun(id, seq, opts);
       } else if (r.type === "rejected" && r.status === 404) {
         forgetChat(id);
+        chats.value = chats.value.filter((c) => String(c.id) !== id);
         deps.chatGone?.(id);
         showToast(t("chat:history.not_found"), "error");
         if (preview !== null || opts?.resumed) leaveDeletedChats([id]);
@@ -621,8 +631,10 @@ export function createChatHistory(
     const idx = chats.value.findIndex((c) => String(c.id) === idStr);
     const removed = idx >= 0 ? (chats.value[idx] as SavedChat) : null;
     const restore = (): void => {
-      if (removed && !chats.value.some((c) => String(c.id) === idStr))
-        chats.value.splice(Math.min(idx, chats.value.length), 0, removed);
+      if (!removed) return;
+      // A search may have found it again since, among the archives.
+      const others = chats.value.filter((c) => String(c.id) !== idStr);
+      chats.value = others.toSpliced(idx, 0, removed);
     };
     const wasCurrent = String(currentChatId.value) === idStr;
     const sent = http.post("/api/saved/chats/" + id + "/archive");
@@ -647,6 +659,14 @@ export function createChatHistory(
     reportFailure(showToast, result, t("chat:history.archive_failed"), {
       unconfirmed: t("chat:history.archive_unconfirmed"),
     });
+  }
+
+  const isArchived = (id: string | null): boolean =>
+    chats.value.some((c) => String(c.id) === id && !!c.archived);
+
+  async function restoreChat(id: string): Promise<void> {
+    forgetChat(id);
+    await unarchive([id], () => void loadChatsList(), captureSession(http.session));
   }
 
   // Optimistic: the title changes at once and comes back if the server refuses (unless it changed in between).
@@ -717,8 +737,7 @@ export function createChatHistory(
     const idStr = String(id);
     safely("[chat] run stop failed", () => deps.stopRunForChat?.(idStr));
     const idx = chats.value.findIndex((c) => String(c.id) === idStr);
-    // Not in the list: an archived chat opened by its address.
-    const removed = idx < 0 ? null : (chats.value[idx] as SavedChat);
+    const removed = chats.value[idx];
     forgetChat(idStr);
     if (removed) chats.value.splice(idx, 1);
     if (String(currentChatId.value) === idStr) void startNewChat();
@@ -760,8 +779,10 @@ export function createChatHistory(
     });
   }
 
-  /** Chats deleted in Settings or elsewhere, all those of the list by default: the thread shown leaves with them. */
-  function leaveDeletedChats(ids: readonly string[] = chats.value.map((c) => String(c.id))): void {
+  /** Chats deleted in Settings or elsewhere, all those of the list but the archived ones by default: the thread shown leaves with them. */
+  function leaveDeletedChats(
+    ids: readonly string[] = chats.value.filter((c) => !c.archived).map((c) => String(c.id)),
+  ): void {
     const id = currentChatId.value;
     forgetChat();
     if (id === null || !ids.includes(id)) return;
@@ -819,7 +840,7 @@ export function createChatHistory(
   }
 
   async function bulkArchiveChats(): Promise<void> {
-    const ids = chatSelected.value.slice();
+    const ids = chatSelected.value.filter((id) => !isArchived(id));
     if (!ids.length) return;
     const sessionAlive = captureSession(http.session);
     const before = chats.value.slice();
@@ -834,10 +855,9 @@ export function createChatHistory(
         void unarchive(
           ids,
           () => {
-            const present = new Set(chats.value.map((c) => String(c.id)));
             chats.value = [
-              ...chats.value,
-              ...before.filter((c) => ids.includes(String(c.id)) && !present.has(String(c.id))),
+              ...chats.value.filter((c) => !ids.includes(String(c.id))),
+              ...before.filter((c) => ids.includes(String(c.id))),
             ];
           },
           sessionAlive,
@@ -875,6 +895,8 @@ export function createChatHistory(
     leaveDeletedChats,
     loadChat,
     archiveChat,
+    isArchived,
+    restoreChat,
     renameChat,
     _doRenameChat,
     deleteChat,

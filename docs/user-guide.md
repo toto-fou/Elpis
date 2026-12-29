@@ -661,10 +661,10 @@ A feather to the right of a title shows that an answer is being written in that 
 [Searching for a chat by its title and opening it](media/help/en/chats-search.webm)
 
 1. Click the **Search chats** magnifying glass, to the right of **Chats**.
-2. Type a few letters of the title. The list keeps only the matching chats, with each keystroke.
-3. Click a chat to open it. `Esc`, or the field's cross, closes the search.
+2. Type one or more words. The chats that have them in their title come first; then those that have them in their messages, with the text around.
+3. Click a chat to open it: it goes to the words found in its messages. `Esc`, or the field's cross, closes the search.
 
-The search covers titles. To find a word in the text, open the chat and search inside it.
+The search reads the titles, the messages and the names of the attached files, in all your chats, archives included. It ignores case and accents, and keeps the chats that have every word. A box in front of a title marks an archived chat.
 
 ### Searching within a chat
 
@@ -694,6 +694,8 @@ Archiving removes a chat from the list without deleting it.
 2. A message, for example "“Training budget 2027” archived", offers **Undo** for a few seconds.
 
 Archives are found in Settings › **Tools and data** › **Archives**. **Restore** puts a chat back in the list, **Delete** deletes it permanently. **Select** lets you tick several, then restore or delete them together.
+
+The search in the sidebar also finds the archives. **Restore**, in the menu of the chat, puts it back in the list; a message sent in it does the same.
 
 ### Deleting
 
@@ -736,7 +738,7 @@ The administrator sets how many chats stay active, 100 by default. Beyond it, th
 ### Getting the most out of it
 
 - The right-click on a title gives its menu: no need to open the chat to rename, archive or delete it.
-- The sidebar search reads only titles. Give a meaningful title to the chats you will want to find again.
+- To find a chat, type two words you remember from it, in any order: `budget training` is more precise than `budget`.
 - Export as **Markdown** to take the exchange into a document, as **JSON** to also keep the measurements of each answer.
 - If a chat shows "This chat no longer exists.", it was deleted from another tab or another computer. The list updates by itself.
 - The same chat open in two tabs, or on two computers, stays up to date on both sides. If you write while the other one moves on, your message is not sent: it comes back to the input area, under the chat brought up to date.
@@ -2192,7 +2194,7 @@ Under each answer, a line shows the duration, the speed, the thinking tokens and
 
 #### A chat has disappeared
 
-It is probably archived: beyond the number of chats set by the administrator, the ones used longest ago go to Settings › **Tools and data** › **Archives**. Click **Restore** to bring it back. See [Managing chats](#managing-chats).
+It is probably archived: beyond the number of chats set by the administrator, the ones used longest ago go to Settings › **Tools and data** › **Archives**. The search in the sidebar finds it too. Click **Restore** to bring it back. See [Managing chats](#managing-chats).
 
 #### A tool failed. Is it a bug?
 

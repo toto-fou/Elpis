@@ -13,6 +13,12 @@ export const schemaResumeChat = z.object({
 });
 export type ResumeChat = z.infer<typeof schemaResumeChat>;
 export const schemaListeChats = z.object({ items: z.array(schemaResumeChat) });
+/** A chat found by the search; `excerpt`: its text before, at and after the first place found, absent when the title has every word. */
+export const schemaFoundChat = schemaResumeChat.extend({
+  excerpt: z.tuple([z.string(), z.string(), z.string()]).optional(),
+});
+export type FoundChat = z.infer<typeof schemaFoundChat>;
+export const schemaFoundChats = z.object({ items: z.array(schemaFoundChat) });
 /** Ce que le direct montre d'une étape et que la `tool_history` ne garde pas : durée, réflexion qui la précède, arrêt, capture. */
 export const schemaMetaEtape = z.object({
   ms: entier.min(0).optional(),

@@ -1,18 +1,21 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/ChatMenu.vue — "Conversation" menu entries: Rename… (F2), Search, Export › (expanded in place), Move to › (likewise), Archive, Delete; the parent carries role="menu". -->
+<!-- apps/frontend/src/components/chat/page/ChatMenu.vue — "Conversation" menu entries: Rename… (F2), Search, Export › (expanded in place), Move to › (likewise), Archive or Restore, Delete; the parent carries role="menu". -->
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, inject, ref } from "vue";
 
 import { EXPORT_FORMATS, MENU_ITEM } from "../../../features/chat/page/chat-menu";
 import type { ChatAction } from "../../../features/chat/page/chat-menu";
+import { HEADER_DOMAIN_KEY } from "../../../features/chat/page/domains";
 import { useProjects } from "../../../features/projects/projects";
 import { t } from "../../../platform/i18n";
 import MoveMenu from "./MoveMenu.vue";
 
 /** `open`: the parent menu is shown, for a parent that keeps it mounted. */
-const { open = true } = defineProps<{ chatId: string; open?: boolean }>();
+const { chatId, open = true } = defineProps<{ chatId: string; open?: boolean }>();
 const emit = defineEmits<{ action: [action: ChatAction] }>();
 const exportOpen = ref(false);
+const chat = inject(HEADER_DOMAIN_KEY, null);
+const archived = computed(() => !!chat?.isArchived(chatId));
 const p = useProjects();
 const SHORTCUT = "ml-auto font-mono text-[11px] text-slate-500";
 const RENAME_KEY = "F2";
@@ -60,7 +63,16 @@ const RENAME_KEY = "F2";
   </div>
   <MoveMenu v-if="p" :chat-id="chatId" :projects="p" :menu-open="open" @action="emit('action', $event)" />
   <div class="h-px bg-slate-100 my-1 mx-2" role="separator"></div>
-  <button v-bind="MENU_ITEM" data-conv-action="archiver" @click="emit('action', 'archiver')">
+  <button
+    v-if="archived"
+    v-bind="MENU_ITEM"
+    data-conv-action="restaurer"
+    @click="emit('action', 'restaurer')"
+  >
+    <i class="ph ph-arrow-u-up-left text-slate-500" aria-hidden="true"></i>
+    {{ t("chat:page.chat_menu.restore") }}
+  </button>
+  <button v-else v-bind="MENU_ITEM" data-conv-action="archiver" @click="emit('action', 'archiver')">
     <i class="ph ph-archive text-slate-500" aria-hidden="true"></i> {{ t("chat:page.chat_menu.archive") }}
   </button>
   <div class="h-px bg-slate-100 my-1 mx-2" role="separator"></div>

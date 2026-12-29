@@ -506,6 +506,12 @@ export function setupChat(
       f.unsent.push({ text, files, skills, run: { id: run.id, chatId: run.chatId } });
   }
 
+  /** Opens a chat found by a search, at the first place that has these words. */
+  async function openFound(id: string, words: string): Promise<void> {
+    await history.loadChat(id);
+    if (String(currentChatId.value) === id) await search.searchMessages(words);
+  }
+
   // Secrets changed in Settings › Secrets: menus re-read, chips resynced.
   const onSecrets = (): void => secretsChat.accountChanged();
   window.addEventListener("secrets:changed", onSecrets);
@@ -565,6 +571,7 @@ export function setupChat(
     commitChatTitleEdit,
     cancelChatTitleEdit,
     composerPlaceholder,
+    openFound,
     unsent: () => f.unsent,
     restoreUnsent,
     resetOnLogout,

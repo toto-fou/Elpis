@@ -570,7 +570,6 @@
     "restore_failed": "Could not revert to the shipped text: ask your administrator.",
     "restore_unconfirmed": "Revert to the shipped text not confirmed: re-read the prompt or ask your administrator.",
     "restored": "{{cat}}.md: shipped text restored",
-    "preview_failed": "Preview unavailable: ask your administrator.",
     "size": {
       "bytes": "{{value}} B",
       "kilobytes": "{{value}} KB",
@@ -2357,16 +2356,10 @@
       "deleted_failed": "{{ok}} account(s) deleted, {{failed}} failure(s)",
       "deleted_one": "{{n}} account deleted",
       "deleted_other": "{{n}} accounts deleted",
-      "quota": "Quota of {{name}}: {{mb}} MB",
-      "profile_forced": "{{name}}: profile forced",
-      "profile_released": "{{name}}: choice given back",
       "user_deleted_sandbox_kept": "User deleted, sandbox NOT deleted: {{error}}",
       "user_deleted_no_sandbox": "User deleted (sandbox not found)",
       "user_deleted": "User deleted",
-      "passwords_changed_one": "Password changed for {{count}} account",
-      "passwords_changed_other": "Password changed for {{count}} accounts",
       "ok": "OK",
-      "reset_failed": "{{failed}} failure(s): {{detail}}",
       "disabled": "{{name}}: account disabled",
       "enabled": "{{name}}: account enabled",
       "disabled_pending": "{{name}}: account disabled; its running tasks will stop at their next step.",
@@ -2408,7 +2401,6 @@
     },
     "network": {
       "force_title": "Force “{{profile}}” on {{name}}?",
-      "force_text": "The user will no longer be able to change network profile, and their container will be recreated.",
       "force_locked_text": "Their network profile will be locked and their container recreated.",
       "force": "Force",
       "forced": "Network profile forced",
@@ -2457,8 +2449,6 @@
     "access_not_saved": "Server access not saved",
     "delete_failed": "Could not delete: ask your administrator.",
     "delete_user_unconfirmed": "Deletion not confirmed: check the user list.",
-    "quota_not_saved": "Quota not saved: ask your administrator.",
-    "network_profile_failed": "Network profile not changed: ask your administrator.",
     "reset_failed": "Could not reset: ask your administrator.",
     "group_not_saved": "Group not saved",
     "group_unconfirmed": "Group not confirmed: check the group list.",
@@ -2587,9 +2577,7 @@
     "empty_filtered": "No account matches the filter.",
     "empty": "No account registered.",
     "select_of": "Select {{name}}",
-    "selected": "{{count}} selected",
-    "reset_accounts_one": "{{count}} account",
-    "reset_accounts_other": "{{count}} accounts"
+    "selected": "{{count}} selected"
   },
   "security_log": {
     "actions": {

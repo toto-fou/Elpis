@@ -6,7 +6,13 @@ import { computed, ref } from "vue";
 import { useAdminDomain } from "../../features/admin/domain";
 import { consoleProfile, declaredType } from "../../features/admin/engines";
 import { IMAGES_TABS, VOICE_TABS, tabsWithChanges } from "../../features/admin/tabs";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleNumberRow from "./ConsoleNumberRow.vue";
+import ConsoleRow from "./ConsoleRow.vue";
+import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
+import ConsoleTextRow from "./ConsoleTextRow.vue";
 import EngineCapabilities from "./EngineCapabilities.vue";
+import ModelPicker from "./ModelPicker.vue";
 import ConsoleSubtabs from "./ConsoleSubtabs.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 import ConsoleNumberField from "./ConsoleNumberField.vue";
@@ -36,6 +42,12 @@ const engineType = computed(() => declaredType(adm.configForm?.llama?.engine));
 const profile = computed(() => consoleProfile(engineType.value));
 // The report describes the saved engine: another type in the form waits for a save.
 const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !== engineType.value);
+
+/** Shows the form of an engine: the local one, a connector, or a new one. */
+function selectEngine(id: string): void {
+  adm.engineSel = id;
+  adm.onEngineSelect();
+}
 </script>
 
 <template>
@@ -46,13 +58,11 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
   >
     <div class="space-y-6 min-w-0">
       <section v-if="adm.adminTab === 'inference'" id="engine" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-cpu adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:connections.engine.title") }}</h3>
-            <span class="sr-only">{{ t("admin:connections.engine.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-cpu"
+          :title="t('admin:connections.engine.title')"
+          :hint="t('admin:connections.engine.help')"
+        />
 
         <div class="adm-rows">
           <div class="adm-row adm-row--full adm-row--top">
@@ -71,10 +81,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   type="button"
                   class="adm-btn adm-tool adm-btn--sm"
                   :class="adm.engineSel === '__new__' ? 'border-blue-300 bg-blue-50 text-blue-700' : ''"
-                  @click="
-                    adm.engineSel = '__new__';
-                    adm.onEngineSelect();
-                  "
+                  @click="selectEngine('__new__')"
                 >
                   <i class="ph ph-plus" aria-hidden="true"></i> {{ t("common:actions.add") }}
                 </button>
@@ -91,18 +98,8 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                       ? 'border-blue-300 bg-blue-50/50'
                       : 'border-transparent hover:border-slate-200'
                   "
-                  @click="
-                    adm.engineSel = '__local__';
-                    adm.onEngineSelect();
-                  "
-                  @keydown.enter.prevent="
-                    adm.engineSel = '__local__';
-                    adm.onEngineSelect();
-                  "
-                  @keydown.space.prevent="
-                    adm.engineSel = '__local__';
-                    adm.onEngineSelect();
-                  "
+                  @click="selectEngine('__local__')"
+                  @keydown.enter.space.prevent="selectEngine('__local__')"
                 >
                   <i
                     class="ph ph-cpu text-base shrink-0"
@@ -141,18 +138,8 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                       ? 'border-blue-300 bg-blue-50/50'
                       : 'border-transparent hover:border-slate-200'
                   "
-                  @click="
-                    adm.engineSel = String(c.id);
-                    adm.onEngineSelect();
-                  "
-                  @keydown.enter.prevent="
-                    adm.engineSel = String(c.id);
-                    adm.onEngineSelect();
-                  "
-                  @keydown.space.prevent="
-                    adm.engineSel = String(c.id);
-                    adm.onEngineSelect();
-                  "
+                  @click="selectEngine(String(c.id))"
+                  @keydown.enter.space.prevent="selectEngine(String(c.id))"
                 >
                   <i
                     class="ph ph-plugs-connected text-base shrink-0"
@@ -250,16 +237,11 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
 
         <div class="border-t border-slate-100">
           <div v-if="adm.configForm && adm.configForm.llama" class="adm-rows">
-            <div class="adm-row">
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:connections.engine.type_help')"
-                  for="cnx-llama-engine"
-                  >{{ t("admin:connections.engine.type") }}</label
-                >
-                <span class="sr-only">{{ t("admin:connections.engine.type_help") }}</span>
-              </div>
+            <ConsoleRow
+              :label="t('admin:connections.engine.type')"
+              :hint="t('admin:connections.engine.type_help')"
+              for="cnx-llama-engine"
+            >
               <div class="min-w-0 space-y-1">
                 <select
                   id="cnx-llama-engine"
@@ -274,15 +256,13 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 </select>
                 <p class="text-[11px] text-slate-500">{{ t(profile.summary) }}</p>
               </div>
-            </div>
+            </ConsoleRow>
 
-            <div class="adm-row adm-row--top">
-              <div>
-                <span class="adm-row__label" :title="t('admin:connections.engine.capabilities_help')">{{
-                  t("admin:connections.engine.capabilities")
-                }}</span>
-                <span class="sr-only">{{ t("admin:connections.engine.capabilities_help") }}</span>
-              </div>
+            <ConsoleRow
+              :label="t('admin:connections.engine.capabilities')"
+              :hint="t('admin:connections.engine.capabilities_help')"
+              class="adm-row--top"
+            >
               <div class="min-w-0 space-y-1">
                 <p v-if="pendingType" class="text-[11px] text-amber-700" data-type-en-attente>
                   {{ t("admin:connections.engine.type_pending", { name: adm.engineReport?.libelle }) }}
@@ -294,15 +274,12 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   @test="adm.testBuiltinEngine()"
                 />
               </div>
-            </div>
+            </ConsoleRow>
 
-            <div class="adm-row">
-              <div>
-                <span class="adm-row__label" :title="t('admin:connections.engine.address_help')">{{
-                  t("admin:connections.engine.address")
-                }}</span>
-                <span class="sr-only">{{ t("admin:connections.engine.address_help") }}</span>
-              </div>
+            <ConsoleRow
+              :label="t('admin:connections.engine.address')"
+              :hint="t('admin:connections.engine.address_help')"
+            >
               <div class="flex items-center gap-2 flex-wrap">
                 <input
                   v-model="adm.configForm.llama.ip"
@@ -340,76 +317,46 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   >{{ t("admin:connections.engine.full_url_active") }}</span
                 >
               </div>
-            </div>
+            </ConsoleRow>
 
-            <div class="adm-row">
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:connections.engine.model_help')"
-                  for="cnx-llama-model"
-                  >{{ t("admin:connections.engine.model") }}</label
-                >
-                <span class="sr-only">{{ t("admin:connections.engine.model_help") }}</span>
-              </div>
-              <input
-                id="cnx-llama-model"
-                v-model="adm.configForm.llama.model"
-                data-field="config:llama.model"
-                :placeholder="t('admin:connections.engine.model_placeholder')"
-                class="set-input"
-              />
-            </div>
+            <ConsoleTextRow
+              id="cnx-llama-model"
+              v-model="adm.configForm.llama.model"
+              data-field="config:llama.model"
+              :label="t('admin:connections.engine.model')"
+              :hint="t('admin:connections.engine.model_help')"
+              :placeholder="t('admin:connections.engine.model_placeholder')"
+              class="set-input"
+            />
 
             <details class="adm-details adm-details--rows">
               <summary>{{ t("admin:connections.engine.advanced") }}</summary>
-              <div class="adm-row">
-                <div>
-                  <label
-                    class="adm-row__label"
-                    :title="t('admin:connections.engine.url_help')"
-                    for="cnx-llama-url"
-                    >{{ t("admin:connections.engine.url") }}</label
-                  >
-                  <span class="sr-only">{{ t("admin:connections.engine.url_help") }}</span>
-                </div>
-                <input
-                  id="cnx-llama-url"
-                  v-model="adm.configForm.llama.url"
-                  data-field="config:llama.url"
-                  :placeholder="t('admin:connections.engine.url_placeholder', { port: profile.port })"
-                  class="set-input font-mono text-xs"
-                />
-              </div>
+              <ConsoleTextRow
+                id="cnx-llama-url"
+                v-model="adm.configForm.llama.url"
+                data-field="config:llama.url"
+                :label="t('admin:connections.engine.url')"
+                :hint="t('admin:connections.engine.url_help')"
+                :placeholder="t('admin:connections.engine.url_placeholder', { port: profile.port })"
+                class="set-input font-mono text-xs"
+              />
 
-              <div class="adm-row">
-                <div>
-                  <label
-                    class="adm-row__label"
-                    :title="t('admin:connections.engine.api_key_help')"
-                    for="cnx-llama-key"
-                    >{{ t("admin:connections.engine.api_key") }}</label
-                  >
-                  <span class="sr-only">{{ t("admin:connections.engine.api_key_help") }}</span>
-                </div>
-                <input
-                  id="cnx-llama-key"
-                  v-model="adm.configForm.llama.api_key"
-                  data-field="config:llama.api_key"
-                  type="password"
-                  autocomplete="new-password"
-                  :placeholder="t('admin:connections.engine.none')"
-                  class="set-input font-mono text-xs"
-                />
-              </div>
+              <ConsoleTextRow
+                id="cnx-llama-key"
+                v-model="adm.configForm.llama.api_key"
+                data-field="config:llama.api_key"
+                :label="t('admin:connections.engine.api_key')"
+                :hint="t('admin:connections.engine.api_key_help')"
+                type="password"
+                autocomplete="new-password"
+                :placeholder="t('admin:connections.engine.none')"
+                class="set-input font-mono text-xs"
+              />
 
-              <div class="adm-row">
-                <div>
-                  <span class="adm-row__label" :title="t('admin:connections.engine.retry_help')">{{
-                    t("admin:connections.engine.retry")
-                  }}</span>
-                  <span class="sr-only">{{ t("admin:connections.engine.retry_help") }}</span>
-                </div>
+              <ConsoleRow
+                :label="t('admin:connections.engine.retry')"
+                :hint="t('admin:connections.engine.retry_help')"
+              >
                 <div class="flex items-center gap-2">
                   <input
                     v-model.number="adm.configForm.llama.retries"
@@ -433,15 +380,12 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   />
                   <span class="adm-unit">{{ t("admin:fields.unit_s") }}</span>
                 </div>
-              </div>
+              </ConsoleRow>
 
-              <div class="adm-row">
-                <div>
-                  <span class="adm-row__label" :title="t('admin:connections.engine.per_account_help')">{{
-                    t("admin:connections.engine.per_account")
-                  }}</span>
-                  <span class="sr-only">{{ t("admin:connections.engine.per_account_help") }}</span>
-                </div>
+              <ConsoleRow
+                :label="t('admin:connections.engine.per_account')"
+                :hint="t('admin:connections.engine.per_account_help')"
+              >
                 <div class="flex items-center gap-2 flex-wrap">
                   <input
                     v-model.number="adm.configForm.llm.max_requests_per_user"
@@ -454,7 +398,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   />
                   <span class="adm-unit">{{ t("admin:connections.engine.simultaneous_cap") }}</span>
                 </div>
-              </div>
+              </ConsoleRow>
               <p
                 v-if="
                   !Number.isInteger(adm.configForm.llm.max_requests_per_user) ||
@@ -467,15 +411,13 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 {{ t("admin:connections.engine.per_account_error") }}
               </p>
 
-              <div class="adm-row" data-concurrence-moteur>
-                <div>
-                  <span class="adm-row__label" :title="t('admin:connections.engine.capacity_help')">{{
-                    t("admin:connections.engine.capacity")
-                  }}</span>
-                  <span class="sr-only">{{ t("admin:connections.engine.capacity_help") }}</span>
-                </div>
+              <ConsoleRow
+                :label="t('admin:connections.engine.capacity')"
+                :hint="t('admin:connections.engine.capacity_help')"
+                data-concurrence-moteur
+              >
                 <p class="text-xs text-slate-600">{{ t(profile.concurrence) }}</p>
-              </div>
+              </ConsoleRow>
             </details>
           </div>
           <div v-else class="px-5 py-6">
@@ -691,41 +633,22 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
       </section>
 
       <section v-if="adm.adminTab === 'compression'" id="compression-endpoint" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-arrows-in-line-vertical adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:connections.vision.service") }}</h3>
-          </div>
-        </header>
+        <ConsoleCardHead icon="ph-arrows-in-line-vertical" :title="t('admin:connections.vision.service')" />
         <div v-if="adm.compressionCfg" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.vision.service_help')"
-                for="cnx-comp-url"
-                >{{ t("admin:connections.engine.address") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.vision.service_help") }}</span>
-            </div>
-            <input
-              id="cnx-comp-url"
-              v-model="adm.compressionCfg.endpoint_url"
-              data-field="compression:endpoint_url"
-              :placeholder="t('admin:connections.vision.url_placeholder')"
-              class="set-input font-mono text-xs"
-            />
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.vision.model_help')"
-                for="cnx-comp-model"
-                >{{ t("admin:connections.engine.model") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.vision.model_help") }}</span>
-            </div>
+          <ConsoleTextRow
+            id="cnx-comp-url"
+            v-model="adm.compressionCfg.endpoint_url"
+            data-field="compression:endpoint_url"
+            :label="t('admin:connections.engine.address')"
+            :hint="t('admin:connections.vision.service_help')"
+            :placeholder="t('admin:connections.vision.url_placeholder')"
+            class="set-input font-mono text-xs"
+          />
+          <ConsoleRow
+            :label="t('admin:connections.engine.model')"
+            :hint="t('admin:connections.vision.model_help')"
+            for="cnx-comp-model"
+          >
             <div class="flex items-center gap-2 flex-wrap">
               <input
                 id="cnx-comp-model"
@@ -745,49 +668,33 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               />
               <span class="adm-unit">{{ t("admin:fields.unit_s") }}</span>
             </div>
-          </div>
+          </ConsoleRow>
         </div>
         <div v-else class="px-5 py-6"><div class="adm-skeleton w-48"></div></div>
       </section>
 
       <section v-if="adm.adminTab === 'vision'" id="vision" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-scan adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:connections.vision.title") }}</h3>
-            <span class="sr-only">{{ t("admin:connections.vision.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-scan"
+          :title="t('admin:connections.vision.title')"
+          :hint="t('admin:connections.vision.help')"
+        />
         <div v-if="adm.configForm && adm.configForm.vision" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.vision.url_help')"
-                for="cnx-vision-url"
-                >{{ t("admin:connections.engine.address") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.vision.url_help") }}</span>
-            </div>
-            <input
-              id="cnx-vision-url"
-              v-model="adm.configForm.vision.endpoint_url"
-              data-field="config:vision.endpoint_url"
-              :placeholder="t('admin:connections.vision.parse_placeholder')"
-              class="set-input font-mono text-xs"
-            />
-          </div>
+          <ConsoleTextRow
+            id="cnx-vision-url"
+            v-model="adm.configForm.vision.endpoint_url"
+            data-field="config:vision.endpoint_url"
+            :label="t('admin:connections.engine.address')"
+            :hint="t('admin:connections.vision.url_help')"
+            :placeholder="t('admin:connections.vision.parse_placeholder')"
+            class="set-input font-mono text-xs"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.vision.format_help')"
-                for="cnx-vision-format"
-                >{{ t("admin:connections.vision.format") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.vision.format_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:connections.vision.format')"
+            :hint="t('admin:connections.vision.format_help')"
+            for="cnx-vision-format"
+          >
             <select
               id="cnx-vision-format"
               v-model="adm.configForm.vision.format"
@@ -801,37 +708,25 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               <option value="llm-chat">{{ t("admin:connections.vision.llm") }}</option>
               <option value="custom">{{ t("admin:connections.vision.custom") }}</option>
             </select>
-          </div>
+          </ConsoleRow>
 
-          <div v-if="adm.configForm.vision.format === 'llm-chat'" class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.vision.model_router_help')"
-                for="cnx-vision-model"
-                >{{ t("admin:connections.engine.model") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.vision.model_router_help") }}</span>
-            </div>
-            <input
-              id="cnx-vision-model"
-              v-model="adm.configForm.vision.model"
-              data-field="config:vision.model"
-              :placeholder="t('admin:connections.vision.model_vision_placeholder')"
-              class="set-input font-mono text-xs max-w-sm"
-            />
-          </div>
+          <ConsoleTextRow
+            v-if="adm.configForm.vision.format === 'llm-chat'"
+            id="cnx-vision-model"
+            v-model="adm.configForm.vision.model"
+            data-field="config:vision.model"
+            :label="t('admin:connections.engine.model')"
+            :hint="t('admin:connections.vision.model_router_help')"
+            :placeholder="t('admin:connections.vision.model_vision_placeholder')"
+            class="set-input font-mono text-xs max-w-sm"
+          />
 
-          <div v-if="adm.configForm.vision.format === 'llm-chat'" class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.vision.passes_help')"
-                for="cnx-vision-passes"
-                >{{ t("admin:connections.vision.passes") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.vision.passes_help") }}</span>
-            </div>
+          <ConsoleRow
+            v-if="adm.configForm.vision.format === 'llm-chat'"
+            :label="t('admin:connections.vision.passes')"
+            :hint="t('admin:connections.vision.passes_help')"
+            for="cnx-vision-passes"
+          >
             <select
               id="cnx-vision-passes"
               v-model.number="adm.configForm.vision.passes"
@@ -841,18 +736,14 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               <option :value="1">{{ t("admin:connections.vision.pass_fast") }}</option>
               <option :value="2">{{ t("admin:connections.vision.pass_exhaustive") }}</option>
             </select>
-          </div>
+          </ConsoleRow>
 
-          <div class="adm-row adm-row--top">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.vision.hint_help')"
-                for="cnx-vision-prompt"
-                >{{ t("admin:connections.vision.hint") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.vision.hint_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:connections.vision.hint')"
+            :hint="t('admin:connections.vision.hint_help')"
+            for="cnx-vision-prompt"
+            class="adm-row--top"
+          >
             <textarea
               id="cnx-vision-prompt"
               v-model="adm.configForm.vision.prompt"
@@ -861,7 +752,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               :placeholder="t('admin:connections.vision.hint_placeholder')"
               class="set-textarea"
             ></textarea>
-          </div>
+          </ConsoleRow>
 
           <details class="adm-details">
             <summary>{{ t("admin:connections.vision.where_prompts") }}</summary>
@@ -883,30 +774,19 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
       </section>
 
       <section v-if="adm.adminTab === 'voice'" id="voice" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-microphone adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:connections.voice.title") }}</h3>
-            <span class="sr-only">{{ t("admin:connections.voice.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-microphone"
+          :title="t('admin:connections.voice.title')"
+          :hint="t('admin:connections.voice.help')"
+        />
         <div v-if="adm.configForm && adm.configForm.voice" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.voice.enable_help')"
-                for="cnx-voice-on"
-                >{{ t("admin:connections.voice.activation") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.voice.enable_help") }}</span>
-            </div>
-            <ConsoleSwitch
-              id="cnx-voice-on"
-              v-model="adm.configForm.voice.enabled"
-              data-field="config:voice.enabled"
-            />
-          </div>
+          <ConsoleSwitchRow
+            id="cnx-voice-on"
+            v-model="adm.configForm.voice.enabled"
+            data-field="config:voice.enabled"
+            :label="t('admin:connections.voice.activation')"
+            :hint="t('admin:connections.voice.enable_help')"
+          />
 
           <div class="adm-row adm-row--full">
             <ConsoleSubtabs
@@ -930,10 +810,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
             </div>
 
             <template v-if="adm.configForm.voice.stt">
-              <div class="adm-row">
-                <label class="adm-row__label" for="cnx-voice-stt-url">{{
-                  t("admin:connections.engine.address")
-                }}</label>
+              <ConsoleRow bare :label="t('admin:connections.engine.address')" for="cnx-voice-stt-url">
                 <input
                   id="cnx-voice-stt-url"
                   v-model="adm.configForm.voice.stt.endpoint_url"
@@ -942,12 +819,9 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :title="t('admin:connections.voice.stt_help')"
                   class="set-input font-mono text-xs"
                 />
-              </div>
+              </ConsoleRow>
 
-              <div class="adm-row">
-                <label class="adm-row__label" for="cnx-voice-stt-fmt">{{
-                  t("admin:connections.voice.format")
-                }}</label>
+              <ConsoleRow bare :label="t('admin:connections.voice.format')" for="cnx-voice-stt-fmt">
                 <select
                   id="cnx-voice-stt-fmt"
                   v-model="adm.configForm.voice.stt.format"
@@ -958,12 +832,9 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   <option value="openai">{{ t("admin:connections.voice.openai_compatible") }}</option>
                   <option value="llama-audio">{{ t("admin:connections.voice.llama_server") }}</option>
                 </select>
-              </div>
+              </ConsoleRow>
 
-              <div class="adm-row">
-                <label class="adm-row__label" for="cnx-voice-lang">{{
-                  t("admin:connections.voice.language")
-                }}</label>
+              <ConsoleRow bare :label="t('admin:connections.voice.language')" for="cnx-voice-lang">
                 <input
                   id="cnx-voice-lang"
                   v-model="adm.configForm.voice.stt.language"
@@ -972,7 +843,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :title="t('admin:connections.voice.language_help')"
                   class="set-input adm-num font-mono text-xs"
                 />
-              </div>
+              </ConsoleRow>
 
               <div v-if="adm.configForm.voice.stt.endpoint_url" class="adm-row">
                 <div>
@@ -985,78 +856,42 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   <span class="sr-only">{{ t("admin:connections.voice.read_from_server") }}</span>
                 </div>
                 <div class="flex items-center gap-2">
-                  <span
-                    v-if="adm.configForm.voice.stt.format === 'whisper.cpp'"
-                    class="text-sm text-slate-600"
-                    :title="adm.voiceModels.stt.detail"
-                  >
-                    {{
-                      adm.voiceModels.stt.state === "err"
-                        ? adm.voiceModels.stt.error
-                        : t("admin:connections.voice.default_loaded")
-                    }}
-                  </span>
-                  <template v-else>
-                    <select
-                      v-if="adm.voiceModels.stt.models.length"
-                      id="cnx-voice-stt-model"
-                      v-model="adm.configForm.voice.stt.model"
-                      data-field="config:voice.stt.model"
-                      class="set-select w-full max-w-sm font-mono text-xs"
-                    >
-                      <option
-                        v-if="
-                          adm.configForm.voice.stt.model &&
-                          !adm.voiceModels.stt.models.some((m) => m.id === adm.configForm?.voice.stt.model)
-                        "
-                        :value="adm.configForm.voice.stt.model"
-                      >
-                        {{
-                          t("admin:connections.voice.absent_from_server", {
-                            name: adm.configForm.voice.stt.model,
-                          })
-                        }}
-                      </option>
-                      <option v-for="m in adm.voiceModels.stt.models" :key="m.id" :value="m.id">
-                        {{ m.label || m.id }}
-                      </option>
-                    </select>
-                    <input
-                      v-else
-                      id="cnx-voice-stt-model"
-                      v-model="adm.configForm.voice.stt.model"
-                      data-field="config:voice.stt.model"
-                      :placeholder="t('admin:connections.voice.model_placeholder')"
-                      :title="adm.voiceModels.stt.error || t('admin:connections.voice.list_unavailable')"
-                      class="set-input font-mono text-xs"
-                    />
-                  </template>
-                  <button
-                    type="button"
-                    :disabled="adm.voiceModels.stt.state === 'busy'"
-                    class="adm-btn adm-btn--icon"
-                    :title="t('admin:connections.voice.reread_title')"
-                    :aria-label="t('admin:connections.voice.reread_models')"
-                    @click="adm.loadVoiceModels('stt')"
-                  >
-                    <i
-                      class="ph ph-arrows-clockwise"
-                      :class="adm.voiceModels.stt.state === 'busy' ? 'animate-spin' : ''"
-                      aria-hidden="true"
-                    ></i>
-                  </button>
+                  <ModelPicker
+                    id="cnx-voice-stt-model"
+                    v-model="adm.configForm.voice.stt.model"
+                    data-field="config:voice.stt.model"
+                    :source="adm.voiceModels.stt"
+                    :absent="
+                      t('admin:connections.voice.absent_from_server', {
+                        name: adm.configForm.voice.stt.model,
+                      })
+                    "
+                    :placeholder="t('admin:connections.voice.model_placeholder')"
+                    :fixed="
+                      adm.configForm.voice.stt.format === 'whisper.cpp'
+                        ? {
+                            text:
+                              adm.voiceModels.stt.state === 'err'
+                                ? adm.voiceModels.stt.error
+                                : t('admin:connections.voice.default_loaded'),
+                            title: adm.voiceModels.stt.detail,
+                          }
+                        : undefined
+                    "
+                    :reread-label="t('admin:connections.voice.reread_models')"
+                    @reread="adm.loadVoiceModels('stt')"
+                  />
                 </div>
               </div>
-              <div
+              <ConsoleRow
                 v-if="
                   adm.configForm.voice.stt.endpoint_url &&
                   adm.configForm.voice.stt.endpoint_url.startsWith('https')
                 "
-                class="adm-row"
+                bare
+                :label="t('admin:connections.voice.certificate')"
+                for="cnx-voice-stt-verify"
               >
-                <label class="adm-row__label" for="cnx-voice-stt-verify">{{
-                  t("admin:connections.voice.certificate")
-                }}</label>
                 <ConsoleSwitch
                   id="cnx-voice-stt-verify"
                   v-model="adm.configForm.voice.stt.verify"
@@ -1064,18 +899,14 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :on-label="t('admin:connections.voice.verified')"
                   :off-label="t('admin:connections.voice.unverified_selfsigned')"
                 />
-              </div>
+              </ConsoleRow>
 
-              <div class="adm-row adm-row--top">
-                <div>
-                  <label
-                    class="adm-row__label"
-                    :title="t('admin:connections.voice.vocabulary_help')"
-                    for="cnx-voice-prompt"
-                    >{{ t("admin:connections.voice.vocabulary") }}</label
-                  >
-                  <span class="sr-only">{{ t("admin:connections.voice.vocabulary_help") }}</span>
-                </div>
+              <ConsoleRow
+                :label="t('admin:connections.voice.vocabulary')"
+                :hint="t('admin:connections.voice.vocabulary_help')"
+                for="cnx-voice-prompt"
+                class="adm-row--top"
+              >
                 <textarea
                   id="cnx-voice-prompt"
                   v-model="adm.configForm.voice.stt.prompt"
@@ -1084,12 +915,9 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :placeholder="t('admin:connections.voice.vocabulary_placeholder')"
                   class="set-textarea font-mono text-xs"
                 ></textarea>
-              </div>
+              </ConsoleRow>
 
-              <div class="adm-row">
-                <label class="adm-row__label" for="cnx-voice-stt-token">{{
-                  t("admin:connections.voice.token")
-                }}</label>
+              <ConsoleRow bare :label="t('admin:connections.voice.token')" for="cnx-voice-stt-token">
                 <input
                   id="cnx-voice-stt-token"
                   v-model="adm.configForm.voice.stt.token"
@@ -1099,7 +927,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :placeholder="t('admin:connections.voice.optional_lower')"
                   class="set-input font-mono text-xs"
                 />
-              </div>
+              </ConsoleRow>
             </template>
           </div>
 
@@ -1117,10 +945,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
             </div>
 
             <template v-if="adm.configForm.voice.tts">
-              <div class="adm-row">
-                <label class="adm-row__label" for="cnx-voice-tts-url">{{
-                  t("admin:connections.engine.address")
-                }}</label>
+              <ConsoleRow bare :label="t('admin:connections.engine.address')" for="cnx-voice-tts-url">
                 <input
                   id="cnx-voice-tts-url"
                   v-model="adm.configForm.voice.tts.endpoint_url"
@@ -1129,12 +954,9 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :title="t('admin:connections.voice.tts_help')"
                   class="set-input font-mono text-xs"
                 />
-              </div>
+              </ConsoleRow>
 
-              <div class="adm-row">
-                <label class="adm-row__label" for="cnx-voice-tts-fmt">{{
-                  t("admin:connections.voice.format")
-                }}</label>
+              <ConsoleRow bare :label="t('admin:connections.voice.format')" for="cnx-voice-tts-fmt">
                 <select
                   id="cnx-voice-tts-fmt"
                   v-model="adm.configForm.voice.tts.format"
@@ -1145,52 +967,26 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   <option value="piper-http">{{ t("admin:connections.voice.piper") }}</option>
                   <option value="openai">{{ t("admin:connections.voice.openai_compatible") }}</option>
                 </select>
-              </div>
+              </ConsoleRow>
 
-              <div v-if="adm.configForm.voice.tts.format === 'openai'" class="adm-row">
-                <label class="adm-row__label" for="cnx-voice-tts-model">{{
-                  t("admin:connections.engine.model")
-                }}</label>
+              <ConsoleRow
+                v-if="adm.configForm.voice.tts.format === 'openai'"
+                bare
+                :label="t('admin:connections.engine.model')"
+                for="cnx-voice-tts-model"
+              >
                 <div class="flex items-center gap-2">
-                  <select
-                    v-if="adm.voiceModels.tts.models.length"
+                  <ModelPicker
                     id="cnx-voice-tts-model"
                     v-model="adm.configForm.voice.tts.model"
                     data-field="config:voice.tts.model"
-                    class="set-select w-full max-w-sm font-mono text-xs"
-                  >
-                    <option v-if="!adm.configForm.voice.tts.model" value="" disabled>
-                      {{ t("admin:connections.voice.choose") }}
-                    </option>
-                    <option v-for="m in adm.voiceModels.tts.models" :key="m.id" :value="m.id">
-                      {{ m.label || m.id }}
-                    </option>
-                  </select>
-                  <input
-                    v-else
-                    id="cnx-voice-tts-model"
-                    v-model="adm.configForm.voice.tts.model"
-                    data-field="config:voice.tts.model"
+                    :source="adm.voiceModels.tts"
                     :placeholder="t('admin:connections.voice.tts_model_placeholder')"
-                    :title="adm.voiceModels.tts.error || t('admin:connections.voice.list_unavailable')"
-                    class="set-input font-mono text-xs"
+                    :reread-label="t('admin:connections.voice.reread_models')"
+                    @reread="adm.loadVoiceModels('tts')"
                   />
-                  <button
-                    type="button"
-                    :disabled="adm.voiceModels.tts.state === 'busy'"
-                    class="adm-btn adm-btn--icon"
-                    :title="t('admin:connections.voice.reread_title')"
-                    :aria-label="t('admin:connections.voice.reread_models')"
-                    @click="adm.loadVoiceModels('tts')"
-                  >
-                    <i
-                      class="ph ph-arrows-clockwise"
-                      :class="adm.voiceModels.tts.state === 'busy' ? 'animate-spin' : ''"
-                      aria-hidden="true"
-                    ></i>
-                  </button>
                 </div>
-              </div>
+              </ConsoleRow>
 
               <div class="adm-row">
                 <div>
@@ -1202,65 +998,29 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   </p>
                 </div>
                 <div class="flex items-center gap-2">
-                  <select
-                    v-if="adm.configForm.voice.tts.format !== 'openai' && adm.voiceModels.tts.models.length"
+                  <ModelPicker
                     id="cnx-voice-voix"
                     v-model="adm.configForm.voice.tts.voice"
                     data-field="config:voice.tts.voice"
-                    class="set-select w-full max-w-sm font-mono text-xs"
-                  >
-                    <option
-                      v-if="
-                        adm.configForm.voice.tts.voice &&
-                        !adm.voiceModels.tts.models.some((m) => m.id === adm.configForm?.voice.tts.voice)
-                      "
-                      :value="adm.configForm.voice.tts.voice"
-                    >
-                      {{
-                        t("admin:connections.voice.absent_voice", { name: adm.configForm.voice.tts.voice })
-                      }}
-                    </option>
-                    <option v-for="m in adm.voiceModels.tts.models" :key="m.id" :value="m.id">
-                      {{ m.label || m.id }}
-                    </option>
-                  </select>
-                  <input
-                    v-else
-                    id="cnx-voice-voix"
-                    v-model="adm.configForm.voice.tts.voice"
-                    data-field="config:voice.tts.voice"
+                    :source="adm.voiceModels.tts"
+                    :absent="
+                      t('admin:connections.voice.absent_voice', { name: adm.configForm.voice.tts.voice })
+                    "
                     :placeholder="
                       adm.configForm.voice.tts.format === 'openai' ? 'alloy' : 'fr_FR-siwis-medium'
                     "
-                    :title="
+                    :typed="
                       adm.configForm.voice.tts.format === 'openai'
                         ? t('admin:connections.voice.voice_hint')
-                        : adm.voiceModels.tts.error || t('admin:connections.voice.list_unavailable')
+                        : undefined
                     "
-                    class="set-input font-mono text-xs"
+                    :reread-label="t('admin:connections.voice.reread_voices')"
+                    @reread="adm.loadVoiceModels('tts')"
                   />
-                  <button
-                    v-if="adm.configForm.voice.tts.format !== 'openai'"
-                    type="button"
-                    :disabled="adm.voiceModels.tts.state === 'busy'"
-                    class="adm-btn adm-btn--icon"
-                    :title="t('admin:connections.voice.reread_title')"
-                    :aria-label="t('admin:connections.voice.reread_voices')"
-                    @click="adm.loadVoiceModels('tts')"
-                  >
-                    <i
-                      class="ph ph-arrows-clockwise"
-                      :class="adm.voiceModels.tts.state === 'busy' ? 'animate-spin' : ''"
-                      aria-hidden="true"
-                    ></i>
-                  </button>
                 </div>
               </div>
 
-              <div class="adm-row">
-                <label class="adm-row__label" for="cnx-voice-vitesse">{{
-                  t("admin:connections.voice.speed")
-                }}</label>
+              <ConsoleRow bare :label="t('admin:connections.voice.speed')" for="cnx-voice-vitesse">
                 <ConsoleNumberField
                   id="cnx-voice-vitesse"
                   v-model="adm.configForm.voice.tts.speed"
@@ -1271,12 +1031,9 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :title="t('admin:connections.voice.speed_help')"
                   unit="×"
                 />
-              </div>
+              </ConsoleRow>
 
-              <div class="adm-row">
-                <label class="adm-row__label" for="cnx-voice-tts-token">{{
-                  t("admin:connections.voice.token")
-                }}</label>
+              <ConsoleRow bare :label="t('admin:connections.voice.token')" for="cnx-voice-tts-token">
                 <input
                   id="cnx-voice-tts-token"
                   v-model="adm.configForm.voice.tts.token"
@@ -1287,17 +1044,16 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :title="t('admin:connections.voice.token_help')"
                   class="set-input font-mono text-xs"
                 />
-              </div>
-              <div
+              </ConsoleRow>
+              <ConsoleRow
                 v-if="
                   adm.configForm.voice.tts.endpoint_url &&
                   adm.configForm.voice.tts.endpoint_url.startsWith('https')
                 "
-                class="adm-row"
+                bare
+                :label="t('admin:connections.voice.certificate')"
+                for="cnx-voice-tts-verify"
               >
-                <label class="adm-row__label" for="cnx-voice-tts-verify">{{
-                  t("admin:connections.voice.certificate")
-                }}</label>
                 <ConsoleSwitch
                   id="cnx-voice-tts-verify"
                   v-model="adm.configForm.voice.tts.verify"
@@ -1305,17 +1061,15 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :on-label="t('admin:connections.voice.verified')"
                   :off-label="t('admin:connections.voice.unverified_selfsigned')"
                 />
-              </div>
+              </ConsoleRow>
             </template>
           </div>
 
-          <div class="adm-row adm-row--top">
-            <div>
-              <span class="adm-row__label" :title="t('admin:connections.voice.check_help')">{{
-                t("admin:connections.voice.check")
-              }}</span>
-              <span class="sr-only">{{ t("admin:connections.voice.check_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:connections.voice.check')"
+            :hint="t('admin:connections.voice.check_help')"
+            class="adm-row--top"
+          >
             <div>
               <button
                 type="button"
@@ -1388,32 +1142,29 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 <p class="text-xs text-rose-800 break-words">{{ adm.voiceTest.error }}</p>
               </div>
             </div>
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 
       <section v-if="adm.adminTab === 'images'" id="images" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-image adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:connections.images.title") }}</h3>
-            <span class="sr-only">{{ t("admin:connections.images.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-image"
+          :title="t('admin:connections.images.title')"
+          :hint="t('admin:connections.images.help')"
+        />
         <div v-if="adm.configForm && adm.configForm.image" class="adm-rows">
-          <div class="adm-row">
-            <label
-              class="adm-row__label"
-              for="cnx-image-on"
-              :title="t('admin:connections.images.enable_help')"
-              >{{ t("admin:connections.voice.activation") }}</label
-            >
+          <ConsoleRow
+            bare
+            :label="t('admin:connections.voice.activation')"
+            :hint="t('admin:connections.images.enable_help')"
+            for="cnx-image-on"
+          >
             <ConsoleSwitch
               id="cnx-image-on"
               v-model="adm.configForm.image.enabled"
               data-field="config:image.enabled"
             />
-          </div>
+          </ConsoleRow>
 
           <div class="adm-row adm-row--full">
             <ConsoleSubtabs
@@ -1435,10 +1186,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 t("admin:connections.images.connection")
               }}</span>
             </div>
-            <div class="adm-row">
-              <label class="adm-row__label" for="cnx-image-provider">{{
-                t("admin:connections.images.engine")
-              }}</label>
+            <ConsoleRow bare :label="t('admin:connections.images.engine')" for="cnx-image-provider">
               <select
                 id="cnx-image-provider"
                 v-model="adm.configForm.image.provider"
@@ -1448,11 +1196,8 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 <option value="sdcpp">{{ t("admin:connections.images.sd_server") }}</option>
                 <option value="openai">{{ t("admin:connections.voice.openai_compatible") }}</option>
               </select>
-            </div>
-            <div class="adm-row">
-              <label class="adm-row__label" for="cnx-image-url">{{
-                t("admin:connections.engine.address")
-              }}</label>
+            </ConsoleRow>
+            <ConsoleRow bare :label="t('admin:connections.engine.address')" for="cnx-image-url">
               <input
                 id="cnx-image-url"
                 v-model="adm.configForm.image.url"
@@ -1465,19 +1210,18 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 :title="t('admin:connections.images.url_help')"
                 class="set-input font-mono text-xs"
               />
-            </div>
+            </ConsoleRow>
 
-            <div class="adm-row">
-              <label
-                class="adm-row__label"
-                for="cnx-image-key"
-                :title="
-                  adm.configForm.image.provider === 'openai'
-                    ? t('admin:connections.images.key_help_sent')
-                    : t('admin:connections.images.key_help_optional')
-                "
-                >{{ t("admin:connections.images.key") }}</label
-              >
+            <ConsoleRow
+              bare
+              :label="t('admin:connections.images.key')"
+              :hint="
+                adm.configForm.image.provider === 'openai'
+                  ? t('admin:connections.images.key_help_sent')
+                  : t('admin:connections.images.key_help_optional')
+              "
+              for="cnx-image-key"
+            >
               <div class="flex items-center gap-2 min-w-0">
                 <input
                   id="cnx-image-key"
@@ -1522,7 +1266,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   <i class="ph ph-trash" aria-hidden="true"></i>
                 </button>
               </div>
-            </div>
+            </ConsoleRow>
             <p v-if="adm.imageKey.state === 'err'" class="elpis-img-status is-err px-1">
               {{ adm.imageKey.error }}
             </p>
@@ -1534,73 +1278,36 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 >{{ t("admin:connections.engine.model") }}</label
               >
               <div class="flex items-center gap-2 min-w-0">
-                <span
-                  v-if="adm.configForm.image.provider === 'sdcpp'"
-                  class="text-sm text-slate-600 font-mono truncate"
-                  :title="adm.imageModels.error"
-                >
-                  {{
-                    adm.imageModels.state === "err"
-                      ? adm.imageModels.error
-                      : (adm.imageModels.models[0] &&
-                          (adm.imageModels.models[0].label || adm.imageModels.models[0].id)) ||
-                        t("admin:connections.voice.default_loaded")
-                  }}
-                </span>
-                <template v-else>
-                  <select
-                    v-if="adm.imageModels.models.length"
-                    id="cnx-image-model"
-                    v-model="adm.configForm.image.model"
-                    data-field="config:image.model"
-                    class="set-select w-full max-w-sm font-mono text-xs"
-                  >
-                    <option
-                      v-if="
-                        adm.configForm.image.model &&
-                        !adm.imageModels.models.some((m) => m.id === adm.configForm?.image.model)
-                      "
-                      :value="adm.configForm.image.model"
-                    >
-                      {{
-                        t("admin:connections.images.absent_from_server", { name: adm.configForm.image.model })
-                      }}
-                    </option>
-                    <option v-for="m in adm.imageModels.models" :key="m.id" :value="m.id">
-                      {{ m.label || m.id }}
-                    </option>
-                  </select>
-                  <input
-                    v-else
-                    id="cnx-image-model"
-                    v-model="adm.configForm.image.model"
-                    data-field="config:image.model"
-                    :placeholder="t('admin:connections.images.model_placeholder')"
-                    :title="adm.imageModels.error || t('admin:connections.voice.list_unavailable')"
-                    class="set-input font-mono text-xs"
-                  />
-                </template>
-                <button
-                  type="button"
-                  :disabled="adm.imageModels.state === 'busy'"
-                  class="adm-btn adm-btn--icon"
-                  :title="t('admin:connections.voice.reread_title')"
-                  :aria-label="t('admin:connections.voice.reread_models')"
-                  @click="adm.loadImageModels()"
-                >
-                  <i
-                    class="ph ph-arrows-clockwise"
-                    :class="adm.imageModels.state === 'busy' ? 'animate-spin' : ''"
-                    aria-hidden="true"
-                  ></i>
-                </button>
+                <ModelPicker
+                  id="cnx-image-model"
+                  v-model="adm.configForm.image.model"
+                  data-field="config:image.model"
+                  :source="adm.imageModels"
+                  :absent="
+                    t('admin:connections.images.absent_from_server', { name: adm.configForm.image.model })
+                  "
+                  :placeholder="t('admin:connections.images.model_placeholder')"
+                  :fixed="
+                    adm.configForm.image.provider === 'sdcpp'
+                      ? {
+                          text:
+                            adm.imageModels.state === 'err'
+                              ? adm.imageModels.error
+                              : adm.imageModels.models[0]?.label ||
+                                adm.imageModels.models[0]?.id ||
+                                t('admin:connections.voice.default_loaded'),
+                          title: adm.imageModels.error,
+                          class: 'font-mono truncate',
+                        }
+                      : undefined
+                  "
+                  :reread-label="t('admin:connections.voice.reread_models')"
+                  @reread="adm.loadImageModels()"
+                />
               </div>
             </div>
             <template v-if="adm.configForm.image.url && adm.configForm.image.url.startsWith('https')">
-              <div class="adm-row">
-                <label class="adm-row__label" for="cnx-image-verify">{{
-                  t("admin:connections.voice.certificate")
-                }}</label>
+              <ConsoleRow bare :label="t('admin:connections.voice.certificate')" for="cnx-image-verify">
                 <ConsoleSwitch
                   id="cnx-image-verify"
                   v-model="adm.configForm.image.verify"
@@ -1608,14 +1315,15 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :on-label="t('admin:connections.voice.verified')"
                   :off-label="t('admin:connections.images.unverified')"
                 />
-              </div>
-              <div v-if="adm.configForm.image.verify" class="adm-row adm-row--top">
-                <label
-                  class="adm-row__label"
-                  for="cnx-image-ca"
-                  :title="t('admin:connections.images.ca_help')"
-                  >{{ t("admin:connections.images.ca") }}</label
-                >
+              </ConsoleRow>
+              <ConsoleRow
+                v-if="adm.configForm.image.verify"
+                bare
+                :label="t('admin:connections.images.ca')"
+                :hint="t('admin:connections.images.ca_help')"
+                for="cnx-image-ca"
+                class="adm-row--top"
+              >
                 <textarea
                   id="cnx-image-ca"
                   v-model="adm.configForm.image.ca_pem"
@@ -1624,12 +1332,14 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   :placeholder="PEM_EXAMPLE"
                   class="set-textarea font-mono text-xs"
                 ></textarea>
-              </div>
+              </ConsoleRow>
             </template>
-            <div class="adm-row adm-row--top">
-              <span class="adm-row__label" :title="t('admin:connections.voice.check_help')">{{
-                t("admin:connections.voice.check")
-              }}</span>
+            <ConsoleRow
+              bare
+              :label="t('admin:connections.voice.check')"
+              :hint="t('admin:connections.voice.check_help')"
+              class="adm-row--top"
+            >
               <div class="min-w-0">
                 <button
                   type="button"
@@ -1682,7 +1392,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   {{ t("admin:connections.images.limits_adjusted") }}
                 </p>
               </div>
-            </div>
+            </ConsoleRow>
           </div>
 
           <div
@@ -1697,13 +1407,12 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 t("admin:connections.images.limits")
               }}</span>
             </div>
-            <div class="adm-row">
-              <label
-                class="adm-row__label"
-                for="cnx-image-maxside"
-                :title="t('admin:connections.images.max_side_help')"
-                >{{ t("admin:connections.images.max_side") }}</label
-              >
+            <ConsoleRow
+              bare
+              :label="t('admin:connections.images.max_side')"
+              :hint="t('admin:connections.images.max_side_help')"
+              for="cnx-image-maxside"
+            >
               <ConsoleNumberField
                 id="cnx-image-maxside"
                 v-model="adm.configForm.image.max_side"
@@ -1713,14 +1422,13 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 step="64"
                 :unit="t('admin:fields.unit_px')"
               />
-            </div>
-            <div class="adm-row">
-              <label
-                class="adm-row__label"
-                for="cnx-image-defside"
-                :title="t('admin:connections.images.default_side_help')"
-                >{{ t("admin:connections.images.default_side") }}</label
-              >
+            </ConsoleRow>
+            <ConsoleRow
+              bare
+              :label="t('admin:connections.images.default_side')"
+              :hint="t('admin:connections.images.default_side_help')"
+              for="cnx-image-defside"
+            >
               <select
                 id="cnx-image-defside"
                 v-model.number="adm.configForm.image.default_side"
@@ -1731,11 +1439,8 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   {{ t("admin:connections.images.side_px", { value: v }) }}
                 </option>
               </select>
-            </div>
-            <div class="adm-row">
-              <label class="adm-row__label" for="cnx-image-n">{{
-                t("admin:connections.images.per_request")
-              }}</label>
+            </ConsoleRow>
+            <ConsoleRow bare :label="t('admin:connections.images.per_request')" for="cnx-image-n">
               <ConsoleNumberField
                 id="cnx-image-n"
                 v-model="adm.configForm.image.max_n"
@@ -1744,14 +1449,14 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 max="8"
                 :unit="t('admin:fields.unit_images')"
               />
-            </div>
-            <div v-if="adm.configForm.image.provider === 'openai'" class="adm-row">
-              <label
-                class="adm-row__label"
-                for="cnx-image-conc"
-                :title="t('admin:connections.images.concurrent_help')"
-                >{{ t("admin:connections.images.concurrent") }}</label
-              >
+            </ConsoleRow>
+            <ConsoleRow
+              v-if="adm.configForm.image.provider === 'openai'"
+              bare
+              :label="t('admin:connections.images.concurrent')"
+              :hint="t('admin:connections.images.concurrent_help')"
+              for="cnx-image-conc"
+            >
               <input
                 id="cnx-image-conc"
                 v-model.number="adm.configForm.image.max_concurrent"
@@ -1761,14 +1466,13 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 max="8"
                 class="set-input adm-num"
               />
-            </div>
-            <div class="adm-row">
-              <label
-                class="adm-row__label"
-                for="cnx-image-timeout"
-                :title="t('admin:connections.images.timeout_help')"
-                >{{ t("admin:connections.engine.timeout") }}</label
-              >
+            </ConsoleRow>
+            <ConsoleRow
+              bare
+              :label="t('admin:connections.engine.timeout')"
+              :hint="t('admin:connections.images.timeout_help')"
+              for="cnx-image-timeout"
+            >
               <ConsoleNumberField
                 id="cnx-image-timeout"
                 v-model="adm.configForm.image.timeout_sec"
@@ -1777,14 +1481,14 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 max="1800"
                 :unit="t('admin:fields.unit_s')"
               />
-            </div>
-            <div v-if="adm.configForm.image.provider === 'openai'" class="adm-row">
-              <label
-                class="adm-row__label"
-                for="cnx-image-policy"
-                :title="t('admin:connections.images.sizes_fixed_help')"
-                >{{ t("admin:connections.images.sizes") }}</label
-              >
+            </ConsoleRow>
+            <ConsoleRow
+              v-if="adm.configForm.image.provider === 'openai'"
+              bare
+              :label="t('admin:connections.images.sizes')"
+              :hint="t('admin:connections.images.sizes_fixed_help')"
+              for="cnx-image-policy"
+            >
               <select
                 id="cnx-image-policy"
                 v-model="adm.configForm.image.size_policy"
@@ -1794,19 +1498,16 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 <option value="free">{{ t("admin:connections.images.sizes_free") }}</option>
                 <option value="fixed">{{ t("admin:connections.images.sizes_fixed") }}</option>
               </select>
-            </div>
-            <div
+            </ConsoleRow>
+            <ConsoleRow
               v-if="
                 adm.configForm.image.provider === 'openai' && adm.configForm.image.size_policy === 'fixed'
               "
-              class="adm-row"
+              bare
+              :label="t('admin:connections.images.list')"
+              :hint="t('admin:connections.images.list_help')"
+              for="cnx-image-sizes"
             >
-              <label
-                class="adm-row__label"
-                for="cnx-image-sizes"
-                :title="t('admin:connections.images.list_help')"
-                >{{ t("admin:connections.images.list") }}</label
-              >
               <input
                 id="cnx-image-sizes"
                 :value="(adm.configForm.image.sizes || []).join(', ')"
@@ -1815,14 +1516,14 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 class="set-input font-mono text-xs"
                 @change="adm.setImageSizesText(($event.target as HTMLInputElement).value)"
               />
-            </div>
-            <div v-if="adm.configForm.image.provider === 'sdcpp'" class="adm-row">
-              <label
-                class="adm-row__label"
-                for="cnx-image-edit"
-                :title="t('admin:connections.images.edit_help')"
-                >{{ t("admin:connections.images.edit") }}</label
-              >
+            </ConsoleRow>
+            <ConsoleRow
+              v-if="adm.configForm.image.provider === 'sdcpp'"
+              bare
+              :label="t('admin:connections.images.edit')"
+              :hint="t('admin:connections.images.edit_help')"
+              for="cnx-image-edit"
+            >
               <select
                 id="cnx-image-edit"
                 v-model="adm.configForm.image.edit_mode"
@@ -1832,7 +1533,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 <option value="init">{{ t("admin:connections.images.edit_img2img") }}</option>
                 <option value="ref">{{ t("admin:connections.images.edit_reference") }}</option>
               </select>
-            </div>
+            </ConsoleRow>
           </div>
 
           <div
@@ -1847,10 +1548,12 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 t("admin:connections.images.access")
               }}</span>
             </div>
-            <div class="adm-row adm-row--top">
-              <span class="adm-row__label" :title="t('admin:connections.images.groups_help')">{{
-                t("admin:connections.images.groups")
-              }}</span>
+            <ConsoleRow
+              bare
+              :label="t('admin:connections.images.groups')"
+              :hint="t('admin:connections.images.groups_help')"
+              class="adm-row--top"
+            >
               <div
                 class="flex flex-wrap gap-1.5"
                 role="group"
@@ -1891,14 +1594,13 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                   </button>
                 </span>
               </div>
-            </div>
-            <div class="adm-row">
-              <label
-                class="adm-row__label"
-                for="cnx-image-tool"
-                :title="t('admin:connections.images.tool_help')"
-                >{{ t("admin:connections.images.tool") }}</label
-              >
+            </ConsoleRow>
+            <ConsoleRow
+              bare
+              :label="t('admin:connections.images.tool')"
+              :hint="t('admin:connections.images.tool_help')"
+              for="cnx-image-tool"
+            >
               <ConsoleNumberField
                 id="cnx-image-tool"
                 v-model="adm.configForm.image.tool_max_calls"
@@ -1907,14 +1609,13 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 max="20"
                 :unit="t('admin:fields.unit_calls_per_turn')"
               />
-            </div>
-            <div class="adm-row">
-              <label
-                class="adm-row__label"
-                for="cnx-image-enhance"
-                :title="t('admin:connections.images.enrich_help')"
-                >{{ t("admin:connections.images.enrich") }}</label
-              >
+            </ConsoleRow>
+            <ConsoleRow
+              bare
+              :label="t('admin:connections.images.enrich')"
+              :hint="t('admin:connections.images.enrich_help')"
+              for="cnx-image-enhance"
+            >
               <ConsoleSwitch
                 id="cnx-image-enhance"
                 v-model="adm.configForm.image.enhance_enabled"
@@ -1922,14 +1623,13 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 :on-label="t('admin:connections.images.offered')"
                 :off-label="t('admin:connections.images.removed')"
               />
-            </div>
-            <div class="adm-row">
-              <label
-                class="adm-row__label"
-                for="cnx-image-keep"
-                :title="t('admin:connections.images.keep_help')"
-                >{{ t("admin:connections.images.keep") }}</label
-              >
+            </ConsoleRow>
+            <ConsoleRow
+              bare
+              :label="t('admin:connections.images.keep')"
+              :hint="t('admin:connections.images.keep_help')"
+              for="cnx-image-keep"
+            >
               <ConsoleNumberField
                 id="cnx-image-keep"
                 v-model="adm.configForm.image.keep_per_user"
@@ -1938,120 +1638,75 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
                 max="1000"
                 :unit="t('admin:connections.images.per_account')"
               />
-            </div>
+            </ConsoleRow>
           </div>
         </div>
       </section>
       <VideoEngineCard v-if="adm.adminTab === 'images'" />
 
       <section v-if="adm.adminTab === 'mcp'" id="mcp" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-plug adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:connections.mcp.title") }}</h3>
-            <span class="sr-only">{{ t("admin:connections.mcp.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-plug"
+          :title="t('admin:connections.mcp.title')"
+          :hint="t('admin:connections.mcp.help')"
+        />
         <div v-if="adm.configForm && adm.configForm.mcp" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.mcp.cache_help')"
-                for="cnx-mcp-ttl"
-                >{{ t("admin:connections.mcp.cache") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.mcp.cache_help") }}</span>
-            </div>
-            <ConsoleNumberField
-              id="cnx-mcp-ttl"
-              v-model="adm.configForm.mcp.tools_cache_ttl_sec"
-              data-field="config:mcp.tools_cache_ttl_sec"
-              min="0"
-              max="86400"
-              :unit="t('admin:fields.unit_s')"
-            />
-          </div>
+          <ConsoleNumberRow
+            id="cnx-mcp-ttl"
+            v-model="adm.configForm.mcp.tools_cache_ttl_sec"
+            data-field="config:mcp.tools_cache_ttl_sec"
+            :label="t('admin:connections.mcp.cache')"
+            :hint="t('admin:connections.mcp.cache_help')"
+            min="0"
+            max="86400"
+            :unit="t('admin:fields.unit_s')"
+          />
         </div>
       </section>
 
       <section v-if="adm.adminTab === 'mcp'" id="mcp-tokens" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-key adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:connections.mcp.tokens_title") }}</h3>
-            <span class="sr-only">{{ t("admin:connections.mcp.tokens_help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-key"
+          :title="t('admin:connections.mcp.tokens_title')"
+          :hint="t('admin:connections.mcp.tokens_help')"
+        />
         <div v-if="adm.configForm && adm.configForm.mcp && adm.configForm.mcp.tokens" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.mcp.tokens_enable_help')"
-                for="cnx-tok-on"
-                >{{ t("admin:connections.mcp.tokens") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.mcp.tokens_enable_help") }}</span>
-            </div>
-            <ConsoleSwitch
-              id="cnx-tok-on"
-              v-model="adm.configForm.mcp.tokens.tools_enabled"
-              data-field="config:mcp.tokens.tools_enabled"
-              :on-label="t('admin:connections.mcp.enabled')"
-              :off-label="t('admin:connections.mcp.disabled')"
-            />
-          </div>
+          <ConsoleSwitchRow
+            id="cnx-tok-on"
+            v-model="adm.configForm.mcp.tokens.tools_enabled"
+            data-field="config:mcp.tokens.tools_enabled"
+            :label="t('admin:connections.mcp.tokens')"
+            :hint="t('admin:connections.mcp.tokens_enable_help')"
+            :on-label="t('admin:connections.mcp.enabled')"
+            :off-label="t('admin:connections.mcp.disabled')"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.mcp.families_help')"
-                for="cnx-tok-fam"
-                >{{ t("admin:connections.mcp.families") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.mcp.families_help") }}</span>
-            </div>
-            <input
-              id="cnx-tok-fam"
-              v-model="adm.configForm.mcp.tokens.tools_families"
-              data-field="config:mcp.tokens.tools_families"
-              :placeholder="t('admin:connections.mcp.families_placeholder')"
-              class="set-input font-mono text-xs"
-            />
-          </div>
+          <ConsoleTextRow
+            id="cnx-tok-fam"
+            v-model="adm.configForm.mcp.tokens.tools_families"
+            data-field="config:mcp.tokens.tools_families"
+            :label="t('admin:connections.mcp.families')"
+            :hint="t('admin:connections.mcp.families_help')"
+            :placeholder="t('admin:connections.mcp.families_placeholder')"
+            class="set-input font-mono text-xs"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.mcp.max_duration_help')"
-                for="cnx-tok-days"
-                >{{ t("admin:connections.mcp.max_duration") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.mcp.max_duration_help") }}</span>
-            </div>
-            <ConsoleNumberField
-              id="cnx-tok-days"
-              v-model="adm.configForm.mcp.tokens.max_days"
-              data-field="config:mcp.tokens.max_days"
-              min="0"
-              max="3650"
-              :unit="t('admin:fields.unit_days')"
-            />
-          </div>
+          <ConsoleNumberRow
+            id="cnx-tok-days"
+            v-model="adm.configForm.mcp.tokens.max_days"
+            data-field="config:mcp.tokens.max_days"
+            :label="t('admin:connections.mcp.max_duration')"
+            :hint="t('admin:connections.mcp.max_duration_help')"
+            min="0"
+            max="3650"
+            :unit="t('admin:fields.unit_days')"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.mcp.per_account_help')"
-                for="cnx-tok-max"
-                >{{ t("admin:connections.mcp.per_account") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.mcp.per_account_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:connections.mcp.per_account')"
+            :hint="t('admin:connections.mcp.per_account_help')"
+            for="cnx-tok-max"
+          >
             <input
               id="cnx-tok-max"
               v-model.number="adm.configForm.mcp.tokens.max_per_user"
@@ -2061,96 +1716,58 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               max="1000"
               class="set-input adm-num"
             />
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 
       <section v-if="adm.adminTab === 'mcp'" id="mcp-oauth" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-shield-check adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:connections.mcp.oauth_title") }}</h3>
-            <span class="sr-only">{{ t("admin:connections.mcp.oauth_help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-shield-check"
+          :title="t('admin:connections.mcp.oauth_title')"
+          :hint="t('admin:connections.mcp.oauth_help')"
+        />
         <div v-if="adm.configForm && adm.configForm.mcp && adm.configForm.mcp.oauth" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.mcp.oauth_enable_help')"
-                for="cnx-oa-on"
-                >{{ t("admin:connections.mcp.oauth") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.mcp.oauth_enable_help") }}</span>
-            </div>
-            <ConsoleSwitch
-              id="cnx-oa-on"
-              v-model="adm.configForm.mcp.oauth.enabled"
-              data-field="config:mcp.oauth.enabled"
-              :on-label="t('admin:connections.mcp.oauth_on')"
-              :off-label="t('admin:connections.mcp.oauth_off')"
-            />
-          </div>
+          <ConsoleSwitchRow
+            id="cnx-oa-on"
+            v-model="adm.configForm.mcp.oauth.enabled"
+            data-field="config:mcp.oauth.enabled"
+            :label="t('admin:connections.mcp.oauth')"
+            :hint="t('admin:connections.mcp.oauth_enable_help')"
+            :on-label="t('admin:connections.mcp.oauth_on')"
+            :off-label="t('admin:connections.mcp.oauth_off')"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.mcp.dynamic_help')"
-                for="cnx-oa-dcr"
-                >{{ t("admin:connections.mcp.dynamic") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.mcp.dynamic_help") }}</span>
-            </div>
-            <ConsoleSwitch
-              id="cnx-oa-dcr"
-              v-model="adm.configForm.mcp.oauth.dcr_enabled"
-              data-field="config:mcp.oauth.dcr_enabled"
-              :on-label="t('admin:connections.mcp.dynamic_allowed')"
-              :off-label="t('admin:connections.mcp.dynamic_refused')"
-            />
-          </div>
+          <ConsoleSwitchRow
+            id="cnx-oa-dcr"
+            v-model="adm.configForm.mcp.oauth.dcr_enabled"
+            data-field="config:mcp.oauth.dcr_enabled"
+            :label="t('admin:connections.mcp.dynamic')"
+            :hint="t('admin:connections.mcp.dynamic_help')"
+            :on-label="t('admin:connections.mcp.dynamic_allowed')"
+            :off-label="t('admin:connections.mcp.dynamic_refused')"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.mcp.access_ttl_help')"
-                for="cnx-oa-ttl"
-                >{{ t("admin:connections.mcp.access_ttl") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.mcp.access_ttl_help") }}</span>
-            </div>
-            <ConsoleNumberField
-              id="cnx-oa-ttl"
-              v-model="adm.configForm.mcp.oauth.access_ttl_s"
-              data-field="config:mcp.oauth.access_ttl_s"
-              min="300"
-              max="86400"
-              :unit="t('admin:fields.unit_seconds')"
-            />
-          </div>
+          <ConsoleNumberRow
+            id="cnx-oa-ttl"
+            v-model="adm.configForm.mcp.oauth.access_ttl_s"
+            data-field="config:mcp.oauth.access_ttl_s"
+            :label="t('admin:connections.mcp.access_ttl')"
+            :hint="t('admin:connections.mcp.access_ttl_help')"
+            min="300"
+            max="86400"
+            :unit="t('admin:fields.unit_seconds')"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:connections.mcp.grant_ttl_help')"
-                for="cnx-oa-days"
-                >{{ t("admin:connections.mcp.grant_ttl") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.mcp.grant_ttl_help") }}</span>
-            </div>
-            <ConsoleNumberField
-              id="cnx-oa-days"
-              v-model="adm.configForm.mcp.oauth.refresh_days"
-              data-field="config:mcp.oauth.refresh_days"
-              min="1"
-              max="3650"
-              :unit="t('admin:fields.unit_days')"
-            />
-          </div>
+          <ConsoleNumberRow
+            id="cnx-oa-days"
+            v-model="adm.configForm.mcp.oauth.refresh_days"
+            data-field="config:mcp.oauth.refresh_days"
+            :label="t('admin:connections.mcp.grant_ttl')"
+            :hint="t('admin:connections.mcp.grant_ttl_help')"
+            min="1"
+            max="3650"
+            :unit="t('admin:fields.unit_days')"
+          />
 
           <div class="adm-row">
             <div>
@@ -2194,12 +1811,11 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
       </section>
 
       <section v-if="adm.adminTab === 'mcp'" id="mcp-manifest" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-toolbox adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:connections.mcp.default_tools") }}</h3>
-            <span class="sr-only">{{ t("admin:connections.mcp.default_tools_help") }}</span>
-          </div>
+        <ConsoleCardHead
+          icon="ph-toolbox"
+          :title="t('admin:connections.mcp.default_tools')"
+          :hint="t('admin:connections.mcp.default_tools_help')"
+        >
           <div class="ml-auto flex items-center gap-1.5">
             <select
               v-model="adm.mcpExportTransport"
@@ -2236,7 +1852,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
               <i class="ph ph-arrow-clockwise" aria-hidden="true"></i> {{ t("common:actions.reload") }}
             </button>
           </div>
-        </header>
+        </ConsoleCardHead>
         <div v-if="!adm.mcpManifest" class="text-xs text-slate-400 px-4 py-3">
           {{ t("common:states.loading") }}
         </div>

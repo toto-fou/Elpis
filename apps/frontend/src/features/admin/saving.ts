@@ -157,9 +157,6 @@ export function createSaving(b: BaseAdmin) {
   const adminDirtyStores = computed<IdStore[]>(() => [
     ...new Set(adminPageChanges.value.map((c) => c.store)),
   ]);
-  const adminPageSavable = computed(
-    () => blocksOf(e.adminTab.value).length > 0 || e.adminTab.value === "prompts",
-  );
   const isSavingAdminPage = ref(false);
 
   /** Label of a change: that of the row holding the field (`data-field`), refined by the aria-label. */
@@ -338,10 +335,8 @@ export function createSaving(b: BaseAdmin) {
   };
 
   return {
-    adminDirtyStores,
     adminDirtyCount,
     adminDrafts,
-    adminPageSavable,
     isSavingAdminPage,
     adminPageChanges,
     adminChangeLabel,

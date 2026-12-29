@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/admin/prometheus.ts — console › Metrics: Prometheus scrape token (`/api/admin/metrics/scrape-token`) and URL to copy. */
 import { ref } from "vue";
-import type { Ref } from "vue";
 import { schemaReponseJetonScrape } from "@elpis/contracts";
 import type { z } from "zod";
 
 import type { HttpClient } from "../../platform/http/client";
 import { t } from "../../platform/i18n";
-
-interface ScrapeTokenState {
-  configured: boolean;
-  token: string | null;
-  loading: boolean;
-}
 
 interface CtxPrometheusAdmin {
   showToast?(message: string, type?: string): void;
@@ -21,7 +14,7 @@ interface CtxPrometheusAdmin {
 
 export function setupAdminPrometheus(ctx: CtxPrometheusAdmin | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
-  const scrapeToken: Ref<ScrapeTokenState> = ref({ configured: false, token: null, loading: false });
+  const scrapeToken = ref({ configured: false, token: null as string | null, loading: false });
   const set = (j: z.infer<typeof schemaReponseJetonScrape>): void => {
     scrapeToken.value = { configured: j.configured, token: j.token, loading: false };
   };

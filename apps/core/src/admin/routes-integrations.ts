@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-integrations.ts — `/api/admin` of the integrations (voice engine test), of the system prompts and of the MCP manifest. */
-import { bestEffort, encodeUtf8Strict, HttpError, warnThrottled } from "@elpis/common";
+import { encodeUtf8Strict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsEssaiVoix, schemaCorpsModelesVoix, schemaCorpsPromptSysteme } from "@elpis/contracts";
 import { httpsEnabled } from "@elpis/config";
@@ -21,11 +21,9 @@ import {
 } from "./prompts-systeme";
 import { transportsParFamille } from "./hotes-outils";
 import { modelesVoix, testerVoix } from "./voix";
-import { countTokensExact, estTokensText } from "../llm/tokens";
 import type { Journal } from "../journal";
 import { getToolCategoriesDict } from "../tools/categories";
 import { isServiceReachable } from "../tools/mcp/clients";
-import { assembleSystemMessages, listKnownCategories, preview } from "../prompts/system";
 import { hostFromSpec } from "../relay/hotes";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
@@ -40,39 +38,6 @@ interface DependancesAdminIntegrations {
 const route = routesOf(["admin"], "admin");
 
 // ── System prompts ──────────────────────────────────────────────────────────
-
-/** `(nb_tokens, exact)` : `/tokenize` du moteur s'il répond, sinon l'estimation de l'application. */
-async function compterJetons(texte: string): Promise<[number, boolean]> {
-  const n = await bestEffort("[admin] exact token count unavailable, estimating", () =>
-    countTokensExact(texte),
-  );
-  if (typeof n === "number" && Number.isInteger(n) && n > 0) return [n, true];
-  return [estTokensText(texte), false];
-}
-
-async function apercuPrompt(req: FastifyRequest): Promise<Dict> {
-  const { categories, user_prompt } = parseParams(req, {
-    query: { categories: textParam().default(""), user_prompt: textParam().default("") },
-  }).query;
-  const actives = categories
-    .split(",")
-    .map((c) => c.trim())
-    .filter((c) => c);
-  const entreesSysteme = { customSys: user_prompt };
-  const messages = await assembleSystemMessages(entreesSysteme);
-  const texte = await preview(entreesSysteme);
-  const [jetons, exact] = await compterJetons(texte);
-  return {
-    user_prompt,
-    active_categories: actives,
-    available_categories: await listKnownCategories(),
-    assembled: texte,
-    messages,
-    size_chars: texte.length,
-    approx_tokens: jetons,
-    tokens_exact: exact,
-  };
-}
 
 function lireCategorie(req: FastifyRequest): Dict {
   const { category } = parseParams(req, { path: { category: textParam() } }).path;
@@ -195,7 +160,6 @@ export function creerFamilleAdminIntegrations(dep: DependancesAdminIntegrations)
         if (!estFichier(p)) throw new HttpError(404, "_TEMPLATE.md not found");
         return lirePrompt(p, "_TEMPLATE");
       }),
-      route("GET", "/api/admin/system-prompts/_preview", (req) => apercuPrompt(req)),
       route("GET", "/api/admin/system-prompts/:category", (req) => lireCategorie(req)),
       route("PUT", "/api/admin/system-prompts/:category", (req) => ecrireCategorie(req)),
       route("DELETE", "/api/admin/system-prompts/:category", (req) => restoreCategory(req)),

@@ -4,11 +4,9 @@ import { schemaHttpsStatusResponse, schemaConsoleSessionsResponse } from "@elpis
 import type { HttpsStatusResponse } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { confirmByWord } from "./confirmation";
-
 import { asObject } from "../../utils/json-read";
 import { isHttpUrl } from "../../utils/safe-url";
-import { objectSchema, reportFailure, reportReadFailure } from "./failure";
+import { objectSchema, reportFailure, reportReadFailure, send, whileBusy } from "./failure";
 import type { BaseAdmin } from "./state";
 import { writePath } from "./state";
 import { t } from "../../platform/i18n";
@@ -39,27 +37,22 @@ export function createSecurity(b: BaseAdmin) {
 
   /** Global confirmation: all signed-in users (except the operator) are signed out on their next request. */
   async function revokeAllSessions(): Promise<void> {
-    const confirmed = await confirmByWord(
-      ctx,
+    const confirmed = await ctx.openTypedConfirm(
       t("admin:security.sessions.revoke_title"),
       t("admin:security.sessions.revoke_body"),
       t("admin:security.sessions.revoke_word"),
       t("admin:security.sessions.revoke_confirm"),
     );
     if (!confirmed) return;
-    securityBusy.value = true;
-    try {
-      const r = await http.request("/api/admin/security/sessions/revoke-all", { method: "POST" });
-      if (r.type === "ok") {
-        showToast(t("admin:security.sessions.revoked"), "success");
-        await loadSecurityOverview();
-      } else
-        reportFailure(ctx, r, t("admin:security.sessions.revoke_failed"), {
-          ambigu: t("admin:security.sessions.revoke_unconfirmed"),
-        });
-    } finally {
-      securityBusy.value = false;
-    }
+    await whileBusy(securityBusy, async () => {
+      const url = "/api/admin/security/sessions/revoke-all";
+      const r = await send(b, "POST", url, "admin:security.sessions.revoke_failed", {
+        unconfirmed: "admin:security.sessions.revoke_unconfirmed",
+      });
+      if (!r) return;
+      showToast(t("admin:security.sessions.revoked"), "success");
+      await loadSecurityOverview();
+    });
   }
 
   async function loadHttpsStatus(): Promise<void> {
@@ -93,8 +86,7 @@ export function createSecurity(b: BaseAdmin) {
       activation ? t("admin:security.https.enable_confirm") : t("admin:security.https.back_confirm"),
     );
     if (!confirmed) return;
-    httpsBusy.value = true;
-    try {
+    await whileBusy(httpsBusy, async () => {
       const r = await http.request(
         "/api/admin/security/https",
         { method: "POST" },
@@ -125,9 +117,7 @@ export function createSecurity(b: BaseAdmin) {
         reportFailure(ctx, r, t("admin:security.https.switch_failed"), {
           ambigu: t("admin:security.https.switch_unconfirmed"),
         });
-    } finally {
-      httpsBusy.value = false;
-    }
+    });
   }
 
   /** Listen outside HTTPS (`security.listen`): written on the server, then restart; the server refuses "local" from the network. */

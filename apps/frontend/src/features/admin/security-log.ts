@@ -46,26 +46,17 @@ export const LOG_CATEGORIES: readonly { prefix: string; labelKey: TextKey }[] = 
 
 export const LOG_SERVICES: readonly string[] = ["main", "admin", "toolhost", "cli"];
 
-interface LogFiltersUi {
-  category: string;
-  action: string;
-  account: string;
-  /** `""`, `success` or `failure`. */
-  outcome: string;
-  ip: string;
-  service: string;
-  text: string;
-}
-
-export const emptyFilters = (): LogFiltersUi => ({
+export const emptyFilters = () => ({
   category: "",
   action: "",
   account: "",
+  /** `""`, `success` or `failure`. */
   outcome: "",
   ip: "",
   service: "",
   text: "",
 });
+type LogFiltersUi = ReturnType<typeof emptyFilters>;
 
 interface LogPeriod {
   range: "period" | "dates";
@@ -142,7 +133,7 @@ export function createSecurityLog(b: BaseAdmin) {
   const hours = ref(readPeriod());
   const dateFrom = ref("");
   const dateTo = ref("");
-  const filters: Ref<LogFiltersUi> = ref(emptyFilters());
+  const filters = ref(emptyFilters());
   const markers = ref(false);
 
   const rows: Ref<EvenementJournal[]> = ref([]);

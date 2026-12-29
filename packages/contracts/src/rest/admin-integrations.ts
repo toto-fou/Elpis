@@ -40,16 +40,6 @@ export const schemaReponsePromptsSysteme = z.object({
   items: z.array(schemaPromptSysteme),
 });
 export const schemaReponsePromptSysteme = z.looseObject({ category: z.string(), content: z.string() });
-export const schemaReponseApercuPrompt = z.object({
-  user_prompt: z.string(),
-  active_categories: z.array(z.string()),
-  available_categories: z.array(z.string()),
-  assembled: z.string(),
-  messages: z.array(z.looseObject({ role: z.string() })),
-  size_chars: entier,
-  approx_tokens: entier,
-  tokens_exact: z.boolean(),
-});
 export const schemaCorpsPromptSysteme = z.object({ content: z.string() });
 export const schemaReponseEcriturePromptSysteme = z.object({
   ok: z.literal(true),

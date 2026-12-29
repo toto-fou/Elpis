@@ -41,12 +41,7 @@ interface ErrorTool {
   error_short: string | null;
   [key: string]: unknown;
 }
-interface ToolFilter {
-  statut: string;
-  outil: string;
-  serveur: string;
-  q: string;
-}
+const NO_FILTER = { statut: "", outil: "", serveur: "", q: "" };
 const TOOLS_SORT: Sort = { col: "ts", dir: "desc" };
 const SEARCH_DELAY_MS = 300;
 
@@ -59,7 +54,7 @@ export function createObservability(b: BaseAdmin) {
   const obsFailure = ref(false);
   const obsSummary: Ref<ToolsSummary> = ref({ totals: { n: 0 }, per_tool: [] });
   const obsFailures: Ref<ErrorTool[]> = ref([]);
-  const toolsFilter: Ref<ToolFilter> = ref({ statut: "", outil: "", serveur: "", q: "" });
+  const toolsFilter = ref({ ...NO_FILTER });
   const toolsSort: Ref<Sort> = ref({ ...TOOLS_SORT });
   const toolsPage = ref(1);
   const toolsPerPage = PER_PAGE;
@@ -175,7 +170,7 @@ export function createObservability(b: BaseAdmin) {
     return loadTools(false);
   }
 
-  function filterTools(patch: Partial<ToolFilter>): void {
+  function filterTools(patch: Partial<typeof NO_FILTER>): void {
     toolsFilter.value = { ...toolsFilter.value, ...patch };
     toolsPage.value = 1;
     void loadToolErrors();
@@ -195,7 +190,7 @@ export function createObservability(b: BaseAdmin) {
   function clearToolFilters(): void {
     if (toolsTimer !== null) clearTimeout(toolsTimer);
     toolsTimer = null;
-    filterTools({ statut: "", outil: "", serveur: "", q: "" });
+    filterTools(NO_FILTER);
   }
 
   function sortTools(col: string): void {

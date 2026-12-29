@@ -15,7 +15,7 @@ import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { copyText } from "../../utils/dom";
 import { readableProfile, storedTexts } from "../../utils/network-profile";
-import { reportFailure, reportReadFailure } from "./failure";
+import { reportFailure, reportReadFailure, send, whileBusy } from "./failure";
 import { DEFAULT_DISK, DEFAULT_JOBS } from "./state";
 import type { BaseAdmin, EditedExecConfig, EditedNetworkProfile } from "./state";
 import { domainsWithoutAddress, IPV4, isHardenedProfile, appliedRules } from "./network-view";
@@ -217,7 +217,6 @@ export function createSandboxAdmin(b: BaseAdmin) {
   const { computed, ref } = vue;
   const { showToast, openConfirm } = ctx;
   const { execConfig } = e;
-  const execLoading = ref(false);
   const execLoaded = ref(false);
   const execHealthcheck: Ref<DockerHealth | null> = ref(null);
   const sandboxContainers: Ref<SandboxContainer[]> = ref([]);
@@ -432,9 +431,8 @@ export function createSandboxAdmin(b: BaseAdmin) {
 
   async function recreateStaleNetContainers(): Promise<void> {
     if (!staleNetContainers.value.length || staleNetBusy.value) return;
-    staleNetBusy.value = true;
-    let succeeded = 0;
-    try {
+    await whileBusy(staleNetBusy, async () => {
+      let succeeded = 0;
       for (const c of staleNetContainers.value) {
         const r = await http.request(`/api/admin/sandbox/containers/${c.user_id}`, { method: "DELETE" });
         if (r.type === "ok") succeeded++;
@@ -450,13 +448,10 @@ export function createSandboxAdmin(b: BaseAdmin) {
       );
       staleNetContainers.value = [];
       await loadSandboxContainers();
-    } finally {
-      staleNetBusy.value = false;
-    }
+    });
   }
 
   async function loadExecConfig(): Promise<void> {
-    execLoading.value = true;
     try {
       const r = await http.request("/api/admin/executors", {}, { schema: schemaReponseExecuteurs });
       if (r.type !== "ok") {
@@ -497,8 +492,6 @@ export function createSandboxAdmin(b: BaseAdmin) {
       void loadExecStatus();
     } catch (err) {
       loadFailed("loadExecConfig", err instanceof Error ? err.message : String(err), () => loadExecConfig());
-    } finally {
-      execLoading.value = false;
     }
   }
   /** Resolved domains, containers to recreate, accounts and machine reading, in the background: a slow resolution does not hold the page; a failure is shown by the view. */
@@ -570,40 +563,35 @@ export function createSandboxAdmin(b: BaseAdmin) {
   }
   /** The detail of a server refusal (profile validation rules) keeps its own toast; the summary is the page's. */
   async function saveExecConfig(): Promise<boolean> {
-    execLoading.value = true;
     stateGeneration++;
-    try {
-      // A draft still in a field would be lost: validated first, as if the operator had pressed Enter.
-      for (const p of execConfig.value.network_profiles || []) {
-        if (p._draft && p.git_access === "servers") commitGitServers(p);
-        if (p.mode !== "allowlist_ip" || !p._draft) continue;
-        for (const f of NET_FIELDS) commitNetValue(p, f.key);
-      }
-      const r = await http.request(
-        "/api/admin/executors",
-        { method: "POST" },
-        { json: { executors: execConfigPayload() }, schema: schemaWritten },
-      );
-      if (r.type !== "ok") {
-        const detail =
-          r.type === "rejected" || r.type === "forbidden" || r.type === "conflict" ? r.error.detail : null;
-        if (detail !== null) showToast(t("admin:sandbox.save_refused", { detail }), "error");
-        else
-          reportFailure(ctx, r, t("admin:sandbox.save_failed"), {
-            ambigu: t("admin:sandbox.save_unconfirmed"),
-          });
-        return false;
-      }
-      const d = r.value;
-      for (const p of execConfig.value.network_profiles) p._loadedId = p.id;
-      for (const w of d.warnings ?? []) showToast(w, "warning");
-      staleNetContainers.value = (d.stale_containers ?? []) as typeof staleNetContainers.value;
-      await loadExecHealthcheck();
-      void loadExecStatus();
-      return true;
-    } finally {
-      execLoading.value = false;
+    // A draft still in a field would be lost: validated first, as if the operator had pressed Enter.
+    for (const p of execConfig.value.network_profiles || []) {
+      if (p._draft && p.git_access === "servers") commitGitServers(p);
+      if (p.mode !== "allowlist_ip" || !p._draft) continue;
+      for (const f of NET_FIELDS) commitNetValue(p, f.key);
     }
+    const r = await http.request(
+      "/api/admin/executors",
+      { method: "POST" },
+      { json: { executors: execConfigPayload() }, schema: schemaWritten },
+    );
+    if (r.type !== "ok") {
+      const detail =
+        r.type === "rejected" || r.type === "forbidden" || r.type === "conflict" ? r.error.detail : null;
+      if (detail !== null) showToast(t("admin:sandbox.save_refused", { detail }), "error");
+      else
+        reportFailure(ctx, r, t("admin:sandbox.save_failed"), {
+          ambigu: t("admin:sandbox.save_unconfirmed"),
+        });
+      return false;
+    }
+    const d = r.value;
+    for (const p of execConfig.value.network_profiles) p._loadedId = p.id;
+    for (const w of d.warnings ?? []) showToast(w, "warning");
+    staleNetContainers.value = (d.stale_containers ?? []) as typeof staleNetContainers.value;
+    await loadExecHealthcheck();
+    void loadExecStatus();
+    return true;
   }
 
   async function loadSandboxContainers(): Promise<void> {
@@ -622,11 +610,8 @@ export function createSandboxAdmin(b: BaseAdmin) {
       t("admin:sandbox.containers.stop"),
     );
     if (!ok) return;
-    const r = await http.request(`/api/admin/sandbox/containers/${userId}/stop`, { method: "POST" });
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:sandbox.containers.failed"), { detail: true });
-      return;
-    }
+    const url = `/api/admin/sandbox/containers/${userId}/stop`;
+    if (!(await send(b, "POST", url, "admin:sandbox.containers.failed", { detail: true }))) return;
     showToast(t("admin:sandbox.containers.stopped"), "success");
     await loadSandboxContainers();
   }
@@ -638,11 +623,8 @@ export function createSandboxAdmin(b: BaseAdmin) {
       t("admin:sandbox.containers.destroy"),
     );
     if (!ok) return;
-    const r = await http.request(`/api/admin/sandbox/containers/${userId}`, { method: "DELETE" });
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:sandbox.containers.failed"), { detail: true });
-      return;
-    }
+    const url = `/api/admin/sandbox/containers/${userId}`;
+    if (!(await send(b, "DELETE", url, "admin:sandbox.containers.failed", { detail: true }))) return;
     showToast(t("admin:sandbox.containers.destroyed"), "success");
     await loadSandboxContainers();
   }
@@ -654,17 +636,16 @@ export function createSandboxAdmin(b: BaseAdmin) {
       t("admin:sandbox.gc.run"),
     );
     if (!ok) return;
-    const r = await http.request("/api/admin/sandbox/gc", { method: "POST" }, { schema: schemaCleanup });
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:sandbox.gc.failed"), { detail: true });
-      return;
-    }
+    const r = await send(b, "POST", "/api/admin/sandbox/gc", "admin:sandbox.gc.failed", {
+      schema: schemaCleanup,
+      detail: true,
+    });
+    if (!r) return;
     showToast(t("admin:sandbox.gc.done", { value: (r.value.stopped ?? []).length }), "success");
     await loadSandboxContainers();
   }
 
   return {
-    execLoading,
     execLoaded,
     execConfig,
     execHealthcheck,
@@ -704,7 +685,6 @@ export function createSandboxAdmin(b: BaseAdmin) {
     netProfileSummary,
     netProfileIssue,
     loadExecConfig,
-    loadExecHealthcheck,
     saveExecConfig,
     loadSandboxContainers,
     adminStopUserSandbox,

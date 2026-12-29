@@ -9,7 +9,11 @@ import { useAdminDomain } from "../../features/admin/domain";
 import { LOGIN_COLORS, LOGIN_COLOR_KEYS } from "../../features/common/login-colors";
 import { PRODUCT_VERSION } from "../../platform/version";
 import ImageCropper from "../common/ImageCropper.vue";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
+import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
+import ConsoleTextRow from "./ConsoleTextRow.vue";
 import { t } from "../../platform/i18n";
 import { mascotLabel } from "../../utils/look-names";
 
@@ -44,116 +48,67 @@ const skinColors = computed({
 
     <div v-else class="space-y-6 min-w-0">
       <section v-if="adm.adminTab === 'instance'" id="app-info" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-identification-badge adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:general.identity.title") }}</h3>
-            <span class="sr-only">{{ t("admin:general.identity.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-identification-badge"
+          :title="t('admin:general.identity.title')"
+          :hint="t('admin:general.identity.help')"
+        />
         <div v-if="adm.configForm.app_info" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.identity.name_help')"
-                for="cfg-app-name"
-                >{{ t("admin:general.identity.name") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.identity.name_help") }}</span>
-            </div>
-            <input
-              id="cfg-app-name"
-              v-model="adm.configForm.app_info.name"
-              data-field="config:app_info.name"
-              placeholder="Elpis"
-              class="set-input"
-            />
-          </div>
+          <ConsoleTextRow
+            id="cfg-app-name"
+            v-model="adm.configForm.app_info.name"
+            data-field="config:app_info.name"
+            :label="t('admin:general.identity.name')"
+            :hint="t('admin:general.identity.name_help')"
+            placeholder="Elpis"
+            class="set-input"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.identity.version_help')"
-                for="cfg-app-version"
-                >{{ t("admin:general.identity.version") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.identity.version_help") }}</span>
-            </div>
-            <input
-              id="cfg-app-version"
-              v-model="adm.configForm.app_info.version"
-              data-field="config:app_info.version"
-              :placeholder="PRODUCT_VERSION"
-              class="set-input max-w-[12rem]"
-            />
-          </div>
+          <ConsoleTextRow
+            id="cfg-app-version"
+            v-model="adm.configForm.app_info.version"
+            data-field="config:app_info.version"
+            :label="t('admin:general.identity.version')"
+            :hint="t('admin:general.identity.version_help')"
+            :placeholder="PRODUCT_VERSION"
+            class="set-input max-w-[12rem]"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.identity.team_help')"
-                for="cfg-app-team"
-                >{{ t("admin:general.identity.team") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.identity.team_help") }}</span>
-            </div>
-            <input
-              id="cfg-app-team"
-              v-model="adm.configForm.app_info.team_name"
-              data-field="config:app_info.team_name"
-              :placeholder="t('admin:general.identity.team_placeholder')"
-              class="set-input"
-            />
-          </div>
+          <ConsoleTextRow
+            id="cfg-app-team"
+            v-model="adm.configForm.app_info.team_name"
+            data-field="config:app_info.team_name"
+            :label="t('admin:general.identity.team')"
+            :hint="t('admin:general.identity.team_help')"
+            :placeholder="t('admin:general.identity.team_placeholder')"
+            class="set-input"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.identity.engine_help')"
-                for="cfg-app-engine"
-                >{{ t("admin:general.identity.engine") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.identity.engine_help") }}</span>
-            </div>
-            <input
-              id="cfg-app-engine"
-              v-model="adm.configForm.app_info.engine"
-              data-field="config:app_info.engine"
-              :placeholder="ENGINE_PLACEHOLDER"
-              class="set-input"
-            />
-          </div>
+          <ConsoleTextRow
+            id="cfg-app-engine"
+            v-model="adm.configForm.app_info.engine"
+            data-field="config:app_info.engine"
+            :label="t('admin:general.identity.engine')"
+            :hint="t('admin:general.identity.engine_help')"
+            :placeholder="ENGINE_PLACEHOLDER"
+            class="set-input"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.identity.description_help')"
-                for="cfg-app-desc"
-                >{{ t("admin:general.identity.description") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.identity.description_help") }}</span>
-            </div>
-            <input
-              id="cfg-app-desc"
-              v-model="adm.configForm.app_info.description"
-              data-field="config:app_info.description"
-              :placeholder="t('admin:fields.optional')"
-              class="set-input"
-            />
-          </div>
+          <ConsoleTextRow
+            id="cfg-app-desc"
+            v-model="adm.configForm.app_info.description"
+            data-field="config:app_info.description"
+            :label="t('admin:general.identity.description')"
+            :hint="t('admin:general.identity.description_help')"
+            :placeholder="t('admin:fields.optional')"
+            class="set-input"
+          />
 
-          <div class="adm-row adm-row--top">
-            <div>
-              <span class="adm-row__label" :title="t('admin:general.identity.icon_help')">{{
-                t("admin:general.identity.icon")
-              }}</span>
-              <span class="sr-only">{{ t("admin:general.identity.icon_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:general.identity.icon')"
+            :hint="t('admin:general.identity.icon_help')"
+            class="adm-row--top"
+          >
             <div class="space-y-2">
               <div class="flex items-center gap-3 flex-wrap">
                 <div
@@ -207,15 +162,9 @@ const skinColors = computed({
                 </button>
               </div>
             </div>
-          </div>
+          </ConsoleRow>
 
-          <div class="adm-row">
-            <div>
-              <span class="adm-row__label" :title="t('admin:general.identity.logo_help')">{{
-                t("admin:general.identity.logo")
-              }}</span>
-              <span class="sr-only">{{ t("admin:general.identity.logo_help") }}</span>
-            </div>
+          <ConsoleRow :label="t('admin:general.identity.logo')" :hint="t('admin:general.identity.logo_help')">
             <div class="flex items-center gap-3">
               <img
                 v-if="adm.configForm.app_info.logo_b64"
@@ -250,29 +199,22 @@ const skinColors = computed({
                 @error="adm.logoCropError"
               />
             </div>
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 
       <section v-if="adm.adminTab === 'instance'" id="langue" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-translate adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:general.language.title") }}</h3>
-            <span class="sr-only">{{ t("admin:general.language.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-translate"
+          :title="t('admin:general.language.title')"
+          :hint="t('admin:general.language.help')"
+        />
         <div v-if="adm.configForm.i18n" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.language.default_help')"
-                for="cfg-langue-defaut"
-                >{{ t("admin:general.language.default") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.language.default_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:general.language.default')"
+            :hint="t('admin:general.language.default_help')"
+            for="cfg-langue-defaut"
+          >
             <select
               id="cfg-langue-defaut"
               v-model="adm.configForm.i18n.default_language"
@@ -286,45 +228,30 @@ const skinColors = computed({
                 >
               </option>
             </select>
-          </div>
-          <div v-if="IN_PROGRESS" class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.language.preview_help')"
-                for="cfg-langue-apercu"
-                >{{ t("admin:general.language.preview") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.language.preview_help") }}</span>
-            </div>
-            <ConsoleSwitch
-              id="cfg-langue-apercu"
-              v-model="adm.configForm.i18n.preview"
-              data-field="config:i18n.preview"
-            />
-          </div>
+          </ConsoleRow>
+          <ConsoleSwitchRow
+            v-if="IN_PROGRESS"
+            id="cfg-langue-apercu"
+            v-model="adm.configForm.i18n.preview"
+            data-field="config:i18n.preview"
+            :label="t('admin:general.language.preview')"
+            :hint="t('admin:general.language.preview_help')"
+          />
         </div>
       </section>
 
       <section v-if="adm.adminTab === 'instance'" id="welcome" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-image adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:general.welcome.title") }}</h3>
-            <span class="sr-only">{{ t("admin:general.welcome.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-image"
+          :title="t('admin:general.welcome.title')"
+          :hint="t('admin:general.welcome.help')"
+        />
         <div v-if="adm.configForm.welcome" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.welcome.type_help')"
-                for="cfg-welcome-type"
-                >{{ t("admin:general.welcome.type") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.welcome.type_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:general.welcome.type')"
+            :hint="t('admin:general.welcome.type_help')"
+            for="cfg-welcome-type"
+          >
             <select
               id="cfg-welcome-type"
               v-model="adm.configForm.welcome.type"
@@ -334,15 +261,14 @@ const skinColors = computed({
               <option value="icon">{{ t("admin:general.identity.icon") }}</option>
               <option value="image">{{ t("admin:general.welcome.image") }}</option>
             </select>
-          </div>
+          </ConsoleRow>
 
-          <div v-if="adm.configForm.welcome.type === 'icon'" class="adm-row adm-row--top">
-            <div>
-              <span class="adm-row__label" :title="t('admin:general.welcome.pictogram_help')">{{
-                t("admin:general.welcome.pictogram")
-              }}</span>
-              <span class="sr-only">{{ t("admin:general.welcome.pictogram_help") }}</span>
-            </div>
+          <ConsoleRow
+            v-if="adm.configForm.welcome.type === 'icon'"
+            :label="t('admin:general.welcome.pictogram')"
+            :hint="t('admin:general.welcome.pictogram_help')"
+            class="adm-row--top"
+          >
             <div class="space-y-3">
               <div
                 class="grid grid-cols-7 gap-1.5 max-h-32 overflow-y-auto custom-scrollbar bg-slate-50 rounded-lg p-2 border border-slate-200"
@@ -388,16 +314,13 @@ const skinColors = computed({
                 <span class="adm-unit">{{ t("admin:fields.unit_px") }}</span>
               </label>
             </div>
-          </div>
+          </ConsoleRow>
 
           <template v-if="adm.configForm.welcome.type === 'image'">
-            <div class="adm-row">
-              <div>
-                <span class="adm-row__label" :title="t('admin:general.welcome.image_help')">{{
-                  t("admin:general.welcome.image")
-                }}</span>
-                <span class="sr-only">{{ t("admin:general.welcome.image_help") }}</span>
-              </div>
+            <ConsoleRow
+              :label="t('admin:general.welcome.image')"
+              :hint="t('admin:general.welcome.image_help')"
+            >
               <div class="flex items-center gap-3">
                 <img
                   v-if="adm.configForm.welcome.image_b64"
@@ -425,14 +348,11 @@ const skinColors = computed({
                   {{ t("common:actions.remove") }}
                 </button>
               </div>
-            </div>
-            <div class="adm-row">
-              <div>
-                <span class="adm-row__label" :title="t('admin:general.welcome.dimensions_help')">{{
-                  t("admin:general.welcome.dimensions")
-                }}</span>
-                <span class="sr-only">{{ t("admin:general.welcome.dimensions_help") }}</span>
-              </div>
+            </ConsoleRow>
+            <ConsoleRow
+              :label="t('admin:general.welcome.dimensions')"
+              :hint="t('admin:general.welcome.dimensions_help')"
+            >
               <div class="flex items-center gap-2">
                 <input
                   v-model.number="adm.configForm.welcome.width"
@@ -457,7 +377,7 @@ const skinColors = computed({
                 />
                 <span class="adm-unit">{{ t("admin:fields.unit_px") }}</span>
               </div>
-            </div>
+            </ConsoleRow>
           </template>
 
           <div v-if="adm.configForm.welcome.scene" class="adm-row adm-row--top">
@@ -663,59 +583,37 @@ const skinColors = computed({
       </section>
 
       <section v-if="adm.adminTab === 'instance'" id="login-page" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-sign-in adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:general.login.title") }}</h3>
-            <span class="sr-only">{{ t("admin:general.login.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-sign-in"
+          :title="t('admin:general.login.title')"
+          :hint="t('admin:general.login.help')"
+        />
         <div v-if="adm.configForm.login_page" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.login.header_help')"
-                for="cfg-login-title"
-                >{{ t("admin:general.login.heading") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.login.header_help") }}</span>
-            </div>
-            <input
-              id="cfg-login-title"
-              v-model="adm.configForm.login_page.title"
-              data-field="config:login_page.title"
-              :placeholder="t('admin:general.login.heading_placeholder')"
-              class="set-input"
-            />
-          </div>
+          <ConsoleTextRow
+            id="cfg-login-title"
+            v-model="adm.configForm.login_page.title"
+            data-field="config:login_page.title"
+            :label="t('admin:general.login.heading')"
+            :hint="t('admin:general.login.header_help')"
+            :placeholder="t('admin:general.login.heading_placeholder')"
+            class="set-input"
+          />
 
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.login.subtitle_help')"
-                for="cfg-login-sub"
-                >{{ t("admin:general.login.subtitle") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.login.subtitle_help") }}</span>
-            </div>
-            <input
-              id="cfg-login-sub"
-              v-model="adm.configForm.login_page.subtitle"
-              data-field="config:login_page.subtitle"
-              :placeholder="t('admin:fields.optional')"
-              class="set-input"
-            />
-          </div>
+          <ConsoleTextRow
+            id="cfg-login-sub"
+            v-model="adm.configForm.login_page.subtitle"
+            data-field="config:login_page.subtitle"
+            :label="t('admin:general.login.subtitle')"
+            :hint="t('admin:general.login.subtitle_help')"
+            :placeholder="t('admin:fields.optional')"
+            class="set-input"
+          />
 
-          <div class="adm-row adm-row--top">
-            <div>
-              <span class="adm-row__label" :title="t('admin:general.login.icon_help')">{{
-                t("admin:general.identity.icon")
-              }}</span>
-              <span class="sr-only">{{ t("admin:general.login.icon_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:general.identity.icon')"
+            :hint="t('admin:general.login.icon_help')"
+            class="adm-row--top"
+          >
             <div class="space-y-2">
               <div class="flex items-center gap-3 flex-wrap">
                 <div
@@ -773,15 +671,9 @@ const skinColors = computed({
                 </button>
               </div>
             </div>
-          </div>
+          </ConsoleRow>
 
-          <div class="adm-row">
-            <div>
-              <span class="adm-row__label" :title="t('admin:general.login.logo_help')">{{
-                t("admin:general.identity.logo")
-              }}</span>
-              <span class="sr-only">{{ t("admin:general.login.logo_help") }}</span>
-            </div>
+          <ConsoleRow :label="t('admin:general.identity.logo')" :hint="t('admin:general.login.logo_help')">
             <div class="flex items-center gap-3">
               <img
                 v-if="adm.configForm.login_page.logo_b64"
@@ -812,7 +704,7 @@ const skinColors = computed({
                 {{ t("common:actions.remove") }}
               </button>
             </div>
-          </div>
+          </ConsoleRow>
 
           <div class="adm-row adm-row--top">
             <div>
@@ -863,25 +755,18 @@ const skinColors = computed({
       </section>
 
       <section v-if="adm.adminTab === 'instance'" id="app-runtime" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-app-window adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:general.application.title") }}</h3>
-            <span class="sr-only">{{ t("admin:general.application.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-app-window"
+          :title="t('admin:general.application.title')"
+          :hint="t('admin:general.application.help')"
+        />
         <div class="adm-rows">
           <template v-if="adm.configForm.app">
-            <div class="adm-row">
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:general.application.recent_help')"
-                  for="cfg-recent"
-                  >{{ t("admin:general.application.recent") }}</label
-                >
-                <span class="sr-only">{{ t("admin:general.application.recent_help") }}</span>
-              </div>
+            <ConsoleRow
+              :label="t('admin:general.application.recent')"
+              :hint="t('admin:general.application.recent_help')"
+              for="cfg-recent"
+            >
               <input
                 id="cfg-recent"
                 v-model.number="adm.configForm.app.max_recent_chats"
@@ -891,35 +776,22 @@ const skinColors = computed({
                 max="500"
                 class="set-input adm-num"
               />
-            </div>
+            </ConsoleRow>
           </template>
         </div>
       </section>
 
       <section v-if="adm.adminTab === 'rights'" id="features" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-toggle-right adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:general.features.title") }}</h3>
-          </div>
-        </header>
+        <ConsoleCardHead icon="ph-toggle-right" :title="t('admin:general.features.title')" />
         <div class="adm-rows">
-          <div v-if="adm.configForm.features" class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:general.features.office_help')"
-                for="cfg-feat-office"
-                >{{ t("admin:general.features.office") }}</label
-              >
-              <span class="sr-only">{{ t("admin:general.features.office_help") }}</span>
-            </div>
-            <ConsoleSwitch
-              id="cfg-feat-office"
-              v-model="adm.configForm.features.office_preview"
-              data-field="config:features.office_preview"
-            />
-          </div>
+          <ConsoleSwitchRow
+            v-if="adm.configForm.features"
+            id="cfg-feat-office"
+            v-model="adm.configForm.features.office_preview"
+            data-field="config:features.office_preview"
+            :label="t('admin:general.features.office')"
+            :hint="t('admin:general.features.office_help')"
+          />
         </div>
       </section>
 
@@ -928,14 +800,9 @@ const skinColors = computed({
         id="beta-features"
         class="adm-card scroll-mt-32"
       >
-        <header class="adm-card__head">
-          <i class="ph ph-flask adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:general.beta.title") }}</h3>
-          </div>
-        </header>
+        <ConsoleCardHead icon="ph-flask" :title="t('admin:general.beta.title')" />
         <div class="adm-rows">
-          <!-- A feature in beta adds its row here, written out like the Office preview row (static data-field="config:features.<id>", a BetaBadge after its label): the console search indexes static fields only. -->
+          <!-- A feature in beta adds its row here as a plain adm-row (label, BetaBadge after it, ConsoleSwitch with a static data-field="config:features.<id>"): the console search indexes static fields only. -->
         </div>
       </section>
     </div>

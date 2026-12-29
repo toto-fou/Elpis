@@ -44,8 +44,6 @@ export interface PageAdmin {
   readonly paths: readonly string[];
   readonly keywordsKey: TextKey | null;
   readonly entry: string;
-  readonly entryLabelKey: TextKey;
-  readonly entryLabel: string;
   readonly role: RoleAdmin;
 }
 
@@ -358,10 +356,6 @@ function buildPages(): Record<string, PageAdmin> {
         paths: p.paths ?? [],
         keywordsKey: p.keywordsKey ?? null,
         entry: e.id,
-        entryLabelKey: e.labelKey,
-        get entryLabel(): string {
-          return t(e.labelKey);
-        },
         role: p.role ?? e.role,
       });
     }
@@ -416,5 +410,5 @@ function createAdminNav(): NavAdmin {
   });
 }
 
-/** Single instance, also published on `window.ELPIS_ADMIN_NAV` for app.js. */
+/** Single instance. */
 export const NAV_ADMIN: NavAdmin = createAdminNav();

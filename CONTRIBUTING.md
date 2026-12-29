@@ -23,7 +23,7 @@ npm ci          # Node ≥ 24 (.nvmrc): TypeScript development tools
 | an HTTP route of the core | its `routes*.ts` in its feature folder of `apps/core/src/` (mounting: `apps/core/src/modules-main.ts` for the chat, `modules-admin.ts` for the console); tool host routes: `apps/toolhost/src/` |
 | the agent loop | `apps/core/src/loop/` (orchestrator, LLM turn, tool execution) |
 | the flow of a chat turn | `apps/core/src/chat/routes.ts`, `routes-controle.ts` and `apps/core/src/turn/` (admission, execution, recording, NDJSON) |
-| the context, the scheduling | `apps/core/src/context/`, `apps/core/src/llm/scheduler/` |
+| the context, an account's share of the engine | `apps/core/src/context/`, `apps/core/src/llm/part-compte.ts` |
 | an agent tool | native family: `apps/toolhost/src/mcp/` (+ `packages/mcp-tools`); Office family: `apps/toolhost/src/mcp/office/` (files, definitions, PDF export) and the engine `packages/office/` |
 | an operation on a sandbox's files | host side: `packages/sandbox`, `apps/toolhost/src/files/`; inside the container: the agent `services/sandbox-agent/server.py` (`/v1` API); never direct host access |
 | a sandbox's Git | `apps/toolhost/src/files/git.ts` (through the agent), `git-relay.ts` (network), routes `apps/toolhost/src/git/` |

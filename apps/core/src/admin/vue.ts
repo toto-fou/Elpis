@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/vue.ts — overview of the console: bounded probes, figures of the last 24 h, backups and alerts to handle. */
-import { bestEffort, estDict, fixedText, hostname, port, scaledSize, urlsplit } from "@elpis/common";
+import { bestEffort, estDict, fixedText, hostname, port, scaledSize, urlsplit, within } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   config,
@@ -151,14 +151,11 @@ export async function garde(
   journal: Journal,
   delaiS = PROBE_TIMEOUT + 1.0,
 ): Promise<Ligne | Ligne[]> {
-  let minuterie: NodeJS.Timeout | undefined;
+  const late = (): never => {
+    throw new Error("TimeoutError");
+  };
   try {
-    return await Promise.race([
-      sonde(),
-      new Promise<never>((_, rejeter) => {
-        minuterie = setTimeout(() => rejeter(new Error("TimeoutError")), delaiS * 1000);
-      }),
-    ]);
+    return await within(sonde(), { ms: delaiS * 1000, late });
   } catch (e) {
     journal.info(`[overview] probe ${String(repli["id"])}: ${e instanceof Error ? e.message : String(e)}`);
     const out: Ligne = { ...repli };
@@ -168,8 +165,6 @@ export async function garde(
         ? out["detail"]
         : t("server:overview.probe_no_answer");
     return out;
-  } finally {
-    clearTimeout(minuterie);
   }
 }
 

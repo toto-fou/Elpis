@@ -27,6 +27,7 @@ import {
   estDict,
   fixedText,
   journalDe,
+  Places,
   readEach,
   readOne,
   safeSlice,
@@ -34,6 +35,7 @@ import {
   UTF8,
   warnNameOnly,
   warnThrottled,
+  within,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { nestedDeeperThan } from "@elpis/contracts";
@@ -692,25 +694,6 @@ async function throwRefusal(status: number, body: AsyncIterable<Uint8Array>): Pr
   );
 }
 
-/** Asynchronous lock (one agent startup at a time). */
-class Mutex {
-  private queue: Promise<void> = Promise.resolve();
-
-  async run<T>(f: () => Promise<T>): Promise<T> {
-    const previous = this.queue;
-    let release = (): void => undefined;
-    this.queue = new Promise<void>((ok) => {
-      release = ok;
-    });
-    await previous;
-    try {
-      return await f();
-    } finally {
-      release();
-    }
-  }
-}
-
 interface StreamOptions {
   readonly passive?: boolean;
   readonly timeoutS?: number;
@@ -746,25 +729,6 @@ async function* translatedRead(
   }
 }
 
-/** Fails `promise` when `signal` aborts (only the wait is dropped, like an asyncio cancellation). */
-function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(new DeadlineExceeded());
-  return new Promise<T>((ok, ko) => {
-    const onAbort = (): void => ko(new DeadlineExceeded());
-    signal.addEventListener("abort", onAbort, { once: true });
-    promise.then(
-      (v) => {
-        signal.removeEventListener("abort", onAbort);
-        ok(v);
-      },
-      (e: unknown) => {
-        signal.removeEventListener("abort", onAbort);
-        ko(e instanceof Error ? e : new Error(String(e)));
-      },
-    );
-  });
-}
-
 function withQuery(route: string, params: StreamOptions["params"]): string {
   if (!params) return route;
   const q = new URLSearchParams();
@@ -779,7 +743,8 @@ export class AgentClient implements AgentBac {
   private relaunched = false;
   private failedUntil = 0;
   private failureCause = "";
-  private readonly mutex = new Mutex();
+  /** One agent startup at a time. */
+  private readonly mutex = new Places();
   private readonly bac: BacPourAgent;
 
   constructor(bac: BacPourAgent) {
@@ -1448,7 +1413,7 @@ export class AgentClient implements AgentBac {
           cx = connect(this.socketPath, o.idleTimeoutS ?? agentSettings.idleTimeoutS);
         } catch {
           if (attempt === 2) throw new AgentError("agent_unavailable", "no agent to reach");
-          await raceAbort(this.startAgentProcess(passive), stop.signal);
+          await within(this.startAgentProcess(passive), { signal: stop.signal });
           continue;
         }
         let r: Dispatcher.ResponseData;
@@ -1465,7 +1430,7 @@ export class AgentClient implements AgentBac {
           const t = translate(e, false);
           if (t !== "connexion") throw t;
           if (attempt === 2) throw new AgentError("transport", `ConnectError: ${errorMessage(e)}`);
-          await raceAbort(this.startAgentProcess(passive), stop.signal);
+          await within(this.startAgentProcess(passive), { signal: stop.signal });
           continue;
         }
         if (r.statusCode >= 400) {

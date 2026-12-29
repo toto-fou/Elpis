@@ -33,7 +33,6 @@ import type { TextKey } from "@elpis/i18n";
 import { HttpError, urlsplit, warnThrottled, bestEffort, trimEndChars } from "@elpis/common";
 import {
   decoderUtf8Py,
-  ErreurJsonPy,
   ErreurLecturePy,
   intPy,
   pyJsonLoads,
@@ -534,7 +533,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
           pyJsonLoadsOctets(octets);
           meta = pyJsonLoads(texteJsonPy(octets));
         } catch (e) {
-          if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
+          if (e instanceof SyntaxError || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
             return json(rep, { error: "invalid_client_metadata", error_description: "Invalid JSON." }, 400);
           throw e;
         }

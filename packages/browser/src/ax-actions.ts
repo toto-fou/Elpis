@@ -152,7 +152,7 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
     }
     const nom = safeSlice(a.name, 0, 200);
     const ancestors = a.ancestors === undefined || a.ancestors === null ? [] : parseAncestors(a.ancestors);
-    return await axLock.avec(() =>
+    return await axLock.run(() =>
       b.transaction(async (x) => {
         if (!ok) {
           const existant = await x.get(
@@ -224,7 +224,7 @@ export async function recordInspection(
   const complete = presents.complete;
   for (const n of presents.nodes) if (n.role) cles.add(nodeKey(n.role, n.name));
   try {
-    return await axLock.avec(() =>
+    return await axLock.run(() =>
       b.transaction(async (x) => {
         const perimes = await x.all<{ id: number; node_key: string }>(
           "SELECT id, node_key FROM ax_nodes WHERE site=? AND path=? AND stale=1 AND node_type='element'",

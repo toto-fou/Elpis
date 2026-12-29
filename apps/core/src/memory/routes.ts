@@ -488,7 +488,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
   };
 }
 
-/** Ports de la mémoire lus dans la base du process : id du compte (gestionnaire), index plein texte des sessions. */
+/** Memory ports read in the database of the process: id of an account, full-text index of the sessions. */
 function installerPortsMemoire(base: Base): void {
   installerComptesMemoire({ idUtilisateur: async (nom) => (await getUser(base, nom))?.id ?? null });
   installerIndexSessions({

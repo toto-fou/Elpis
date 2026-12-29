@@ -5,16 +5,7 @@ import { formatsFor } from "@elpis/i18n";
 
 import { currentLanguage, t } from "../../../language";
 import { ChartDataError } from "../errors";
-import {
-  compensatedSum,
-  enFlottant,
-  entier,
-  flottant,
-  item,
-  plancherLog10,
-  puissance10,
-  sommeTermes,
-} from "../numerics";
+import { compensatedSum, entier, flottant, item, palierRond, sommeTermes } from "../numerics";
 import type { Terme } from "../numerics";
 
 import type { Column } from "../normalise";
@@ -100,32 +91,9 @@ export function amount(v: number | null, unit = "", digits = 2): string {
   return !suf || !unit ? `${txt}${suf}${sep}${unit}` : `${txt}${suf}${unit}`;
 }
 
-/** Exact `int >= float`. */
-function entierSuperieur(r: bigint, v: number): boolean {
-  return r >= BigInt(Number.isInteger(v) ? v : Math.ceil(v));
-}
-
-/** "Round" ceiling of a value: the number to write and its float, converted on demand only (an integer too large for a float refuses the chart). */
-export function niceCeil(v: number): { valeur: () => number; sortie: number } {
-  if (v <= 0) return { valeur: () => 1, sortie: 1 };
-  const e = puissance10(plancherLog10(v));
-  const multiples = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
-  for (const m of multiples) {
-    if (typeof e === "bigint") {
-      if (Number.isInteger(m)) {
-        const r = BigInt(m) * e;
-        if (entierSuperieur(r, v)) return { valeur: () => enFlottant(r), sortie: Number(r) };
-      } else {
-        const x = m * enFlottant(e);
-        if (x >= v) return { valeur: () => x, sortie: x };
-      }
-    } else {
-      const x = m * e;
-      if (x >= v) return { valeur: () => x, sortie: x };
-    }
-  }
-  if (typeof e === "bigint") return { valeur: () => enFlottant(10n * e), sortie: Number(10n * e) };
-  return { valeur: () => 10 * e, sortie: 10 * e };
+/** "Round" ceiling of a value. */
+export function niceCeil(v: number): bigint | number {
+  return v <= 0 ? 1 : palierRond(v, [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]);
 }
 
 /** Label of a category: the name of an empty one, an integer without ".0", else its text. */
@@ -320,7 +288,7 @@ function abs(x: number | null): number | null {
 export function base(spec: Spec): Opt {
   const o: Opt = { animationDuration: 500, animationEasing: "cubicOut" };
   const t = spec.opts.title;
-  if (t || spec.opts.subtitle) o["title"] = { text: t, subtext: spec.opts.subtitle, left: 4, top: 2 };
+  if (t) o["title"] = { text: t, subtext: "", left: 4, top: 2 };
   o["_elpis"] = { kind: spec.kind, unit: spec.opts.unit, table: table(spec) };
   return o;
 }
@@ -348,7 +316,7 @@ export function legend(o: Opt, n: number, force = false): void {
 
 export function grid(o: Opt, bottom = 28): void {
   let top = 34;
-  if (o["title"]) top += 26 + (o["title"].subtext ? 16 : 0);
+  if (o["title"]) top += 26;
   if (o["legend"]) top += 26;
   o["grid"] = { top, left: 12, right: 20, bottom };
 }

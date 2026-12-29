@@ -3,7 +3,7 @@
 import { checkServerIdentity, connect as tlsConnect } from "node:tls";
 import type { PeerCertificate, TLSSocket } from "node:tls";
 
-import { adresseIpOuNul, bestEffort, warnThrottled } from "@elpis/common";
+import { adresseIpOuNul, bestEffort, Places, warnThrottled, within } from "@elpis/common";
 import {
   agentEpingle,
   autoritesTls,
@@ -81,46 +81,16 @@ interface ResolutionOptions {
 export function createBoundedResolution(o: ResolutionOptions = {}): Resolver {
   const search = o.search ?? resolveSystem;
   const delay = o.delayMs ?? RESOLUTION_TIMEOUT_MS;
-  const maximum = o.concurrent ?? CONCURRENT_RESOLUTIONS;
-  let inFlight = 0;
-  const waiting: (() => void)[] = [];
-  const failure = (): Error => Object.assign(new Error("resolution"), { code: "EAI_AGAIN" });
-  const acquire = (): Promise<void> => {
-    if (inFlight < maximum) {
-      inFlight += 1;
-      return Promise.resolve();
-    }
-    return new Promise<void>((resolve, reject) => {
-      const wake = (): void => {
-        clearTimeout(timer);
-        resolve();
-      };
-      const timer = setTimeout(() => {
-        waiting.splice(waiting.indexOf(wake), 1);
-        reject(failure());
-      }, delay);
-      waiting.push(wake);
-    });
-  };
-  const release = (): void => {
-    const next = waiting.shift();
-    if (next === undefined) inFlight -= 1;
-    else next();
+  const places = new Places(o.concurrent ?? CONCURRENT_RESOLUTIONS);
+  const late = (): never => {
+    throw Object.assign(new Error("resolution"), { code: "EAI_AGAIN" });
   };
   return async (host) => {
-    await acquire();
+    const leave = await places.take({ ms: delay }).catch(late);
     const work = Promise.resolve()
       .then(() => search(host))
-      .finally(release);
-    let timer: NodeJS.Timeout | undefined;
-    const limit = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(failure()), delay);
-    });
-    try {
-      return await Promise.race([work, limit]);
-    } finally {
-      clearTimeout(timer);
-    }
+      .finally(leave);
+    return within(work, { ms: delay, late });
   };
 }
 

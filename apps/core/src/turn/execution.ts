@@ -760,11 +760,7 @@ export async function* runTurn(
           persistError,
         }),
       );
-      try {
-        if (res.memManager !== null) await res.memManager.syncTurn(plan.lastUserText, assistant);
-      } catch (e) {
-        warnThrottled("[turn] memory sync", e);
-      }
+      await res.indexTurn?.(plan.lastUserText, assistant);
       logMetric("message_sent", 1, { role: "user", user: plan.username }, uid);
       logMetric("message_sent", 1, { role: "assistant", user: plan.username }, uid);
     } catch (e) {

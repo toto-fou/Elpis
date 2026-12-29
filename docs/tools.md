@@ -104,7 +104,7 @@ model fills through its arguments (or a page fills through its names) carry the 
 text; every render that re-injects such a store into a prompt therefore neutralizes its
 markers (same function, idempotent and deterministic: the prefix does not move):
 the AX memory learned from `pw_act`/`pw_chain` and from pages (`buildAxMemoryBlock`, suffix of
-the question), memory (`MarkdownMemoryProvider`), the skills index and bodies
+the question), memory (`turnMemoryBlock`), the skills index and bodies
 (`buildSkillsBlock`, also for children and routines), the `<todo_status>` reminder, the summary
 and compaction ledger (`formatSummaryAsSystemMessage`) and their input
 (`serializeForCompression`), a subagent's brief (`task`), a routine's prompt and context

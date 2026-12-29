@@ -6,7 +6,7 @@ A single engine, set in Admin console › Models & services › Images
 | Engine | API | Queue and stop |
 |---|---|---|
 | `sdcpp` | stable-diffusion.cpp `sd-server`, `/sdcpp/v1` (`capabilities`, `img_gen`, `jobs/{id}`) | sd-server queue, position displayed; Stop cancels a queued job, a job already started is abandoned and its result ignored |
-| `openai` | `POST /v1/images/generations` and `/v1/images/edits` (LocalAI, sd-server in OpenAI dialect, gpt-image…) | `max_concurrent` generations at a time, all workers combined (file locks in the run directory) |
+| `openai` | `POST /v1/images/generations` and `/v1/images/edits` (LocalAI, sd-server in OpenAI dialect, gpt-image…) | `max_concurrent` generations at a time, the next ones in the order they arrive |
 
 - **One model per process** on the sd-server side: changing the model means
   changing the address. "Test" reads the announced limits (`capabilities`).

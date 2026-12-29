@@ -1,209 +1,60 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/temps.ts — naive `datetime` and `timedelta` (microseconds as bigint) for the Gantt chart. */
-import { isLeapYear } from "@elpis/common";
-
+/** apps/core/src/charts/moteur/temps.ts — wall-clock times of the Gantt chart: microseconds since 1970-01-01 read without a time zone, written in that of the process. */
 import { ChartDataError } from "./errors";
 
-/** Date-heure naïve : microsecondes écoulées depuis 1970-01-01 00:00:00 sur l'horloge murale (sans fuseau). */
-export type Naif = bigint;
+export const UN_JOUR = 86_400_000_000n;
+const MIN = BigInt(Date.parse("0001-01-01")) * 1000n;
+const MAX = BigInt(Date.parse("9999-12-31")) * 1000n + UN_JOUR;
 
-const US_PAR_SECONDE = 1_000_000n;
-const US_PAR_JOUR = 86_400_000_000n;
+/** Whole units in `n`, rounded down (exact: a double loses the microsecond outside 1685 to 2255). */
+const entiers = (n: bigint, unite: bigint): number => Number((n - (((n % unite) + unite) % unite)) / unite);
+/** The date whose UTC fields are those of the wall clock. */
+const utc = (n: bigint): Date => new Date(entiers(n, 1000n));
 
-/** Jours depuis 1970-01-01 d'une date du calendrier grégorien proleptique. */
-function joursDepuis1970(y: number, m: number, d: number): number {
-  const a = m <= 2 ? y - 1 : y;
-  const ere = Math.floor(a / 400);
-  const yoe = a - ere * 400;
-  const doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1;
-  return ere * 146_097 + yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy - 719_468;
-}
-
-/** Date du calendrier pour un nombre de jours depuis 1970-01-01. */
-function dateDepuisJours(z0: number): { y: number; m: number; d: number } {
-  const z = z0 + 719_468;
-  const ere = Math.floor(z / 146_097);
-  const doe = z - ere * 146_097;
-  const yoe = Math.floor(
-    (doe - Math.floor(doe / 1460) + Math.floor(doe / 36_524) - Math.floor(doe / 146_096)) / 365,
-  );
-  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
-  const mp = Math.floor((5 * doy + 2) / 153);
-  const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
-  const m = mp < 10 ? mp + 3 : mp - 9;
-  return { y: yoe + ere * 400 + (m <= 2 ? 1 : 0), m, d };
-}
-
-function joursDansMois(y: number, m: number): number {
-  return m === 2 ? (isLeapYear(y) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31;
-}
-
-/** `datetime.date(y, m, d)` as accepted by the engine (year 1 to 9999). */
+/** A date of the calendar, year 1 to 9999. */
 export function dateValide(y: number, m: number, d: number): boolean {
-  return y >= 1 && y <= 9999 && m >= 1 && m <= 12 && d >= 1 && d <= joursDansMois(y, m);
+  const date = new Date(0);
+  date.setUTCFullYear(y, m - 1, d);
+  return y >= 1 && y <= 9999 && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
-const MIN_NAIF = BigInt(joursDepuis1970(1, 1, 1)) * US_PAR_JOUR;
-const MAX_NAIF = BigInt(joursDepuis1970(9999, 12, 31) + 1) * US_PAR_JOUR - 1n;
-
-function verifier(n: Naif): Naif {
-  if (n < MIN_NAIF || n > MAX_NAIF) throw new ChartDataError("date value out of range");
+/** A time the calendar holds. */
+export function verifier(n: bigint): bigint {
+  if (n < MIN || n >= MAX) throw new ChartDataError("date value out of range");
   return n;
 }
 
-/** Minuit d'un jour valide. */
-function minuit(y: number, m: number, d: number): Naif {
-  return BigInt(joursDepuis1970(y, m, d)) * US_PAR_JOUR;
-}
+/** Midnight of a date already read (`YYYY-MM-DD`). */
+export const naifDepuisIso = (s: string): bigint => BigInt(Date.parse(s)) * 1000n;
 
-/** `datetime.fromisoformat("AAAA-MM-JJ")` d'une date déjà validée. */
-export function naifDepuisIso(s: string): Naif {
-  return minuit(Number(s.slice(0, 4)), Number(s.slice(5, 7)), Number(s.slice(8, 10)));
-}
+/** An instant read on the clock of the process. */
+export const naifLocal = (d: Date): bigint =>
+  BigInt(Math.round(d.getTime() - d.getTimezoneOffset() * 60_000)) * 1000n;
 
-/** Un instant JS lu sur l'horloge murale locale (`datetime.now()`). */
-export function naifLocal(d: Date): Naif {
-  return (
-    minuit(d.getFullYear(), d.getMonth() + 1, d.getDate()) +
-    BigInt(((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds()) * 1000n
-  );
-}
+export const jour = (n: bigint): number => utc(n).getUTCDate();
+export const mois = (n: bigint): number => utc(n).getUTCMonth() + 1;
+export const dateIso = (n: bigint): string => utc(n).toISOString().slice(0, 10);
 
-function plancherDiv(a: bigint, b: bigint): bigint {
-  const q = a / b;
-  return a % b !== 0n && a < 0n !== b < 0n ? q - 1n : q;
-}
+/** Whole days of a duration. */
+export const joursDeDuree = (us: bigint): number => entiers(us, UN_JOUR);
 
-function composantes(n: Naif): { y: number; m: number; d: number; reste: bigint } {
-  const jours = plancherDiv(n, US_PAR_JOUR);
-  return { ...dateDepuisJours(Number(jours)), reste: n - jours * US_PAR_JOUR };
-}
-
-export function jour(n: Naif): number {
-  return composantes(n).d;
-}
-
-export function mois(n: Naif): number {
-  return composantes(n).m;
-}
-
-/** `dt.date().isoformat()`. */
-export function dateIso(n: Naif): string {
-  const { y, m, d } = composantes(n);
-  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-}
-
-/** Durée en microsecondes (`timedelta`). */
-export type Duree = bigint;
-
-const MAX_JOURS = 999_999_999n;
-const INT_C_MAX = 2_147_483_647n;
-
-function dureeValide(us: bigint): Duree {
-  const jours = plancherDiv(us, US_PAR_JOUR);
-  if (jours < -INT_C_MAX - 1n || jours > INT_C_MAX)
+/** A duration in days, to the microsecond. */
+export function dureeJours(jours: number): bigint {
+  const us = BigInt(Math.trunc(jours)) * UN_JOUR + BigInt(Math.round((jours % 1) * Number(UN_JOUR)));
+  const plein = joursDeDuree(us);
+  if (plein < -(2 ** 31) || plein >= 2 ** 31)
     throw new ChartDataError("Python int too large to convert to C int");
-  if (jours < -MAX_JOURS || jours > MAX_JOURS)
-    throw new ChartDataError(`days=${jours}; must have magnitude <= 999999999`);
+  if (Math.abs(plein) > 999_999_999)
+    throw new ChartDataError(`days=${plein}; must have magnitude <= 999999999`);
   return us;
 }
 
-/** `round()` de C : demi vers l'infini. */
-function arrondiC(x: number): number {
-  return x < 0 ? -Math.floor(-x + 0.5) : Math.floor(x + 0.5);
-}
-
-/** `timedelta(days=jours)` d'un entier ou d'un flottant : partie entière exacte, fraction arrondie à la microseconde (moitié au pair). */
-export function dureeJours(jours: number): Duree {
-  const entiere = Math.trunc(jours);
-  const fraction = jours - entiere;
-  if (!Number.isFinite(jours))
-    throw Number.isNaN(jours)
-      ? new ChartDataError("cannot convert float NaN to integer")
-      : new ChartDataError("cannot convert float infinity to integer");
-  let x = BigInt(entiere) * US_PAR_JOUR;
-  if (fraction !== 0) {
-    const produit = Number(US_PAR_JOUR) * fraction;
-    const ip = Math.trunc(produit);
-    const reste = produit - ip;
-    x += BigInt(ip);
-    if (reste !== 0) {
-      let entierUs = arrondiC(reste);
-      if (Math.abs(entierUs - reste) === 0.5) {
-        const impair = (x & 1n) !== 0n ? 1 : 0;
-        entierUs = 2 * arrondiC((reste + impair) * 0.5) - impair;
-      }
-      x += BigInt(entierUs);
-    }
-  }
-  return dureeValide(x);
-}
-
-export const UN_JOUR: Duree = US_PAR_JOUR;
-
-export function plus(n: Naif, d: Duree): Naif {
-  return verifier(n + d);
-}
-
-export function moins(n: Naif, d: Duree): Naif {
-  return verifier(n - d);
-}
-
-/** `a - b` entre deux dates. */
-export function ecart(a: Naif, b: Naif): Duree {
-  return a - b;
-}
-
-/** `timedelta.days` (division par le bas). */
-export function joursDeDuree(d: Duree): number {
-  return Number(plancherDiv(d, US_PAR_JOUR));
-}
-
-/** Division entière arrondie au plus proche, moitié au pair (`divide_nearest`). */
-function diviserAuPlusProche(m: bigint, n: bigint): bigint {
-  let q = plancherDiv(m, n);
-  const r = m - q * n;
-  const deuxR = r * 2n;
-  if (deuxR > n || (deuxR === n && (q & 1n) === 1n)) q += 1n;
-  return q;
-}
-
-/** `float.as_integer_ratio()` d'un flottant fini positif. */
-function rapportEntier(x: number): [bigint, bigint] {
-  const vue = new DataView(new ArrayBuffer(8));
-  vue.setFloat64(0, x);
-  const bits = vue.getBigUint64(0);
-  const expo = Number((bits >> 52n) & 0x7ffn);
-  let mantisse = bits & 0xfffffffffffffn;
-  let e = expo === 0 ? -1074 : expo - 1075;
-  if (expo !== 0) mantisse |= 1n << 52n;
-  while (mantisse !== 0n && (mantisse & 1n) === 0n) {
-    mantisse >>= 1n;
-    e += 1;
-  }
-  return e >= 0 ? [mantisse << BigInt(e), 1n] : [mantisse, 1n << BigInt(-e)];
-}
-
-/** `timedelta * flottant positif`. */
-export function dureeFois(d: Duree, x: number): Duree {
-  const [a, b] = rapportEntier(x);
-  return dureeValide(diviserAuPlusProche(d * a, b));
-}
-
-/** Secondes POSIX d'un instant naïf lu comme heure locale du process (`datetime.timestamp()`), microsecondes comprises. */
-export function timestamp(n: Naif): number {
-  const { y, m, d, reste } = composantes(n);
-  const secondes = reste / US_PAR_SECONDE;
-  const heure = Number(secondes / 3600n);
-  const minute = Number((secondes / 60n) % 60n);
-  const seconde = Number(secondes % 60n);
-  const date = new Date(2000, 0, 1, 12);
-  date.setFullYear(y, m - 1, d);
-  date.setHours(heure, minute, seconde, 0);
-  return Math.floor(date.getTime() / 1000) + Number(reste % US_PAR_SECONDE) / 1e6;
-}
-
-/** `int(dt.timestamp() * 1000)` du Gantt. */
-export function ms(n: Naif): number {
-  return Math.trunc(timestamp(n) * 1000);
+/** Milliseconds since 1970 of a wall-clock time, in the time zone of the process. */
+export function ms(n: bigint): number {
+  const u = utc(n);
+  const local = new Date(2000, 0, 1, 12);
+  local.setFullYear(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate());
+  const whole = local.setHours(u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds(), 0);
+  const micros = Number(((n % 1_000_000n) + 1_000_000n) % 1_000_000n);
+  return Math.trunc((Math.floor(whole / 1000) + micros / 1e6) * 1000);
 }

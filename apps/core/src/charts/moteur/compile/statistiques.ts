@@ -11,13 +11,10 @@ import {
   floorFinite,
   item,
   maxListe,
-  arithmeticMean,
   median,
   minListe,
-  plancherLog10,
-  puissance10,
-  quartilesExclusifs,
-  quartilesInclusifs,
+  palierRond,
+  quartiles,
   rounded,
   triee,
   truncFinite,
@@ -448,14 +445,14 @@ export function cCalendar(spec: Spec): [Opt, string] {
 }
 
 /** Boîte (min, Q1, médiane, Q3, max) et valeurs atypiques d'une série. */
-function quartiles(donnees: readonly number[]): [number, number, number, number, number, number[]] {
+function boite(donnees: readonly number[]): [number, number, number, number, number, number[]] {
   const xs = triee(donnees);
   if (xs.length === 0) throw new Error("boxplot: a group has no value");
   if (xs.length === 1) {
     const v = item(xs, 0);
     return [v, v, v, v, v, []];
   }
-  const [q1, med, q3] = quartilesInclusifs(xs);
+  const [q1, med, q3] = quartiles(xs);
   const iqr = q3 - q1;
   const [loF, hiF] = [q1 - 1.5 * iqr, q3 + 1.5 * iqr];
   const inside = xs.filter((v) => loF <= v && v <= hiF);
@@ -521,7 +518,7 @@ export function cBoxplot(spec: Spec): [Opt, string] {
       ]);
     names = [...groups.keys()];
     [...groups.values()].forEach((xs, gi) => {
-      const [lo, q1, med, q3, hi, out] = quartiles(xs);
+      const [lo, q1, med, q3, hi, out] = boite(xs);
       const arrondies = [lo, q1, med, q3, hi].map((v) => rounded(v, 4));
       boxesNum.push(arrondies);
       boxes.push([...arrondies]);
@@ -580,38 +577,10 @@ export function cBoxplot(spec: Spec): [Opt, string] {
   return [o, `boxplot · ${names.length} groups · medians: ` + medianes.join(", ")];
 }
 
-/** Floor division of two floats (the quotient rounded down as the histogram bins need it). */
+/** Floor division of a float by a positive one, as the histogram bins need it (`1 // 0.1` is 9). */
 export function floorDivide(vx: number, wx: number): number {
   const mod = vx % wx;
-  let div = (vx - mod) / wx;
-  if (mod && wx < 0 !== mod < 0) div -= 1;
-  if (div) {
-    const plancher = Math.floor(div);
-    return div - plancher > 0.5 ? plancher + 1 : plancher;
-  }
-  const quotient = vx / wx;
-  return quotient < 0 || Object.is(quotient, -0) ? -0 : 0;
-}
-
-/** Histogram step: float value and, when it stays an integer, its exact value. */
-interface Pas {
-  n: number;
-  entier: bigint | null;
-}
-
-/** "Round" histogram step: the smallest of 1, 2, 2.5, 5, 10 × 10^k covering `step` (integer when k ≥ 0 and the multiple is whole). */
-function pasRond(step: number, stepEntier: boolean): Pas {
-  const mag = step > 0 ? puissance10(plancherLog10(step)) : 1n;
-  for (const k of [1, 2, 2.5, 5, 10]) {
-    if (typeof mag === "bigint") {
-      if (Number.isInteger(k)) {
-        const produit = BigInt(k) * mag;
-        if (produit >= BigInt(Number.isInteger(step) ? step : Math.ceil(step)))
-          return { n: enFlottant(produit), entier: produit };
-      } else if (enFlottant(mag) * k >= step) return { n: enFlottant(mag) * k, entier: null };
-    } else if (mag * k >= step) return { n: mag * k, entier: null };
-  }
-  return { n: step, entier: stepEntier ? BigInt(step) : null };
+  return Math.round((vx - mod) / wx) - (mod < 0 ? 1 : 0);
 }
 
 export function cHistogram(spec: Spec): [Opt, string] {
@@ -636,7 +605,7 @@ export function cHistogram(spec: Spec): [Opt, string] {
   }
   const allv = triee([...groups.values()].flat());
   if (allv.length < 2) throw new SpecError("histogram: at least 2 values");
-  const [q1, , q3] = quartilesExclusifs(allv);
+  const [q1, , q3] = quartiles(allv, true);
   const iqr = q3 - q1;
   const [lo, hi] = [item(allv, 0), item(allv, -1)];
   const width =
@@ -644,19 +613,17 @@ export function cHistogram(spec: Spec): [Opt, string] {
       ? (2 * iqr) / allv.length ** (1 / 3)
       : (hi - lo) / Math.max(1, ceilFinite(Math.log2(allv.length) + 1));
   let nb = width > 0 ? Math.max(5, Math.min(40, ceilFinite((hi - lo) / width))) : 1;
-  const pasBrut = nb && hi > lo ? (hi - lo) / nb : 1;
-  const { n: step, entier } = pasRond(pasBrut, !(nb && hi > lo));
-  const startExact = entier === null ? null : BigInt(floorFinite(lo / step)) * entier;
-  const start = startExact === null ? floorFinite(lo / step) * step : enFlottant(startExact);
+  const brut = (hi > lo && (hi - lo) / nb) || 1;
+  const pas = palierRond(brut, [1, 2, 2.5, 5, 10]);
+  const step = Math.max(enFlottant(pas), brut);
+  const premier = floorFinite(lo / step);
+  /** Lower edge of a bin, exact when the step is whole. */
+  const bord = (i: number): bigint | number =>
+    typeof pas === "bigint" ? (BigInt(premier) + BigInt(i)) * pas : premier * step + i * step;
+  const start = enFlottant(bord(0));
   nb = Math.max(1, ceilFinite((hi - start) / step + 1e-9));
-  const depasse =
-    startExact === null
-      ? start + nb * step <= hi
-      : startExact + BigInt(nb) * (entier ?? 0n) <= BigInt(Math.floor(hi));
-  if (depasse) nb += 1;
-  const edges = Array.from({ length: nb + 1 }, (_, i) =>
-    startExact === null ? start + i * step : enFlottant(startExact + BigInt(i) * (entier ?? 0n)),
-  );
+  if (bord(nb) <= hi) nb += 1;
+  const edges = Array.from({ length: nb + 1 }, (_, i) => enFlottant(bord(i)));
   const labels = Array.from(
     { length: nb },
     (_, i) => `${amount(item(edges, i), "", 2)} – ${amount(item(edges, i + 1), "", 2)}`,
@@ -693,7 +660,8 @@ export function cHistogram(spec: Spec): [Opt, string] {
   };
   o["yAxis"] = { type: "value", name: t("server:chart.count"), minInterval: 1 };
   o["tooltip"] = { trigger: "axis", axisPointer: { type: "shadow" } };
-  const mean = arithmeticMean(allv);
+  const mean = compensatedSum(allv) / allv.length;
+  if (!Number.isFinite(mean)) throw new ChartDataError("intermediate overflow in fsum");
   const med = median(allv);
   o["_elpis"].unit = "";
   legend(o, series.length);

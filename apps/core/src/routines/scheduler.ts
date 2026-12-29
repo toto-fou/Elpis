@@ -23,6 +23,7 @@ import {
   safeSlice,
   localDay,
   localTime,
+  within,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, envFloat, envInt, UNREADABLE } from "@elpis/config";
@@ -320,23 +321,18 @@ export async function rehydrateMcpSecrets(
 
 /** True if the promise settles before the deadline; its errors surface, a late end is silenced. */
 async function settlesBefore(promise: Promise<unknown>, ms: number): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined;
   let expired = false;
-  const deadline = new Promise<false>((settle) => {
-    timer = setTimeout(() => {
-      expired = true;
-      settle(false);
-    }, ms);
-    timer.unref();
-  });
   promise.catch((e: unknown) => {
     if (expired) warnThrottled("[routines] operation failed after its deadline", e);
   });
-  try {
-    return await Promise.race([promise.then(() => true as const), deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
+  const late = (): boolean => {
+    expired = true;
+    return false;
+  };
+  return within(
+    promise.then(() => true),
+    { ms, late },
+  );
 }
 
 /** Waits of the scheduler, replaceable by a test clock (no real waiting). */

@@ -2,7 +2,7 @@
 /** apps/core/src/events/canal.ts — canal interne main → admin (décision 4) : SSE à tampon circulaire, reprise par `Last-Event-ID`. */
 import { randomBytes } from "node:crypto";
 
-import { bestEffort, trimEndChars } from "@elpis/common";
+import { bestEffort, dormirMs, trimEndChars } from "@elpis/common";
 import type { FastifyReply } from "fastify";
 
 import type { Journal } from "../journal";
@@ -120,11 +120,7 @@ export async function servirCanal(
 ): Promise<void> {
   const sortie = ouvrirSortieSse(reponse, options);
   const pingMs = options.pingMs ?? PING_CANAL_MS;
-  const fin = new AbortController();
-  const couper = (): void => fin.abort();
-  sortie.signal.addEventListener("abort", couper, { once: true });
-  options.arret?.addEventListener("abort", couper, { once: true });
-  if (sortie.signal.aborted || options.arret?.aborted) fin.abort();
+  const fin = AbortSignal.any(options.arret ? [sortie.signal, options.arret] : [sortie.signal]);
   const depart = canal.reprise(dernierId);
   let curseur = depart.curseur;
   try {
@@ -135,7 +131,7 @@ export async function servirCanal(
       await sortie.ecrire(trameRepere(canal, curseur));
     }
     let dernierEnvoi = Date.now();
-    while (!fin.signal.aborted) {
+    while (!fin.aborted) {
       const lecture = canal.lire(curseur);
       if (lecture.perte) {
         curseur = (lecture.entrees[0]?.seq ?? canal.dernierSeq + 1) - 1;
@@ -143,15 +139,15 @@ export async function servirCanal(
         dernierEnvoi = Date.now();
       }
       for (const entree of lecture.entrees) {
-        if (fin.signal.aborted) break;
+        if (fin.aborted) break;
         await sortie.ecrire(encoderEvenementSse(entree.donnees, canal.id(entree.seq)));
         curseur = entree.seq;
         dernierEnvoi = Date.now();
       }
-      if (fin.signal.aborted) break;
+      if (fin.aborted) break;
       const reste = pingMs - (Date.now() - dernierEnvoi);
       if (reste > 0) {
-        await canal.attendre(curseur, reste, fin.signal);
+        await canal.attendre(curseur, reste, fin);
         continue;
       }
       await sortie.ecrire(encoderCommentaireSse("ping"));
@@ -160,8 +156,6 @@ export async function servirCanal(
   } catch (e) {
     options.journal?.warn({ err: e }, "internal channel: stream interrupted");
   } finally {
-    sortie.signal.removeEventListener("abort", couper);
-    options.arret?.removeEventListener("abort", couper);
     sortie.fermer();
   }
 }
@@ -169,19 +163,6 @@ export async function servirCanal(
 /** Attente croissante bornée : `initial`, ×2 à chaque échec, plafonnée à `max`. */
 export function delaiReconnexion(tentative: number, initialMs: number, maxMs: number): number {
   return Math.min(maxMs, initialMs * 2 ** Math.min(tentative, 30));
-}
-
-function dormir(ms: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve();
-  return new Promise((suite) => {
-    const finir = (): void => {
-      clearTimeout(minuterie);
-      signal.removeEventListener("abort", finir);
-      suite();
-    };
-    const minuterie = setTimeout(finir, ms);
-    signal.addEventListener("abort", finir, { once: true });
-  });
 }
 
 function urlInterne(base: string, chemin: string): string {
@@ -229,7 +210,9 @@ export class AbonnementCanal {
     while (!arret.aborted) {
       if (await this.unePasse(arret)) tentative = 0;
       if (arret.aborted) break;
-      await dormir(delaiReconnexion(tentative, initial, max), arret);
+      await dormirMs(delaiReconnexion(tentative, initial, max), arret).catch((e: unknown) => {
+        if (!arret.aborted) throw e;
+      });
       tentative += 1;
     }
   }
@@ -265,8 +248,6 @@ export class AbonnementCanal {
   /** Une connexion : vrai si le flux s'est ouvert (l'attente repart alors de zéro). */
   private async unePasse(arret: AbortSignal): Promise<boolean> {
     const coupure = new AbortController();
-    const relayer = (): void => coupure.abort();
-    arret.addEventListener("abort", relayer, { once: true });
     let inactivite: NodeJS.Timeout | undefined;
     const rearmer = (): void => {
       clearTimeout(inactivite);
@@ -284,7 +265,7 @@ export class AbonnementCanal {
         urlInterne(this.options.url, "/api/internal/events"),
         {
           headers: entetes,
-          signal: coupure.signal,
+          signal: AbortSignal.any([arret, coupure.signal]),
         },
       );
       const type = reponse.headers.get("content-type") ?? "";
@@ -316,7 +297,6 @@ export class AbonnementCanal {
       if (!arret.aborted) this.echec(e instanceof Error ? e.message : String(e), false);
     } finally {
       clearTimeout(inactivite);
-      arret.removeEventListener("abort", relayer);
       this.enLigne = false;
       coupure.abort();
     }

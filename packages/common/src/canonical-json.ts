@@ -1,24 +1,37 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/canonical-json.ts — byte-stable JSON for hashed and signed text (audit lines, container labels, chat suffix signatures). */
 
-interface Style {
+export interface Style {
   itemSeparator: string;
   keySeparator: string;
-  /** Refuse NaN, Infinity and lone surrogates; otherwise write them as the legacy writer did. */
-  strict: boolean;
+  /** The keys of an object, in the order they are written. */
+  keys: (o: object) => readonly string[];
+  /** NaN and ±Infinity written as such, not refused. */
+  nonFinite: boolean;
+  /** Lone surrogates written as such or, with every character beyond `~`, as `\\uXXXX`; refused without it. */
+  text?: "verbatim" | "ascii";
+  /** The refusals, in the words their readers know (an audit line keeps them). */
+  refusals: { nonFinite: string; circular: string; root: string };
 }
 
-const COMPACT: Style = { itemSeparator: ",", keySeparator: ":", strict: true };
-const SIGNATURE: Style = { itemSeparator: ", ", keySeparator: ": ", strict: false };
-
-const SHORT_ESCAPES: Readonly<Record<string, string>> = {
-  '"': '\\"',
-  "\\": "\\\\",
-  "\b": "\\b",
-  "\f": "\\f",
-  "\n": "\\n",
-  "\r": "\\r",
-  "\t": "\\t",
+const sortedKeys = (o: object): string[] => Object.keys(o).sort(compareCodePoints);
+const COMPACT: Style = {
+  itemSeparator: ",",
+  keySeparator: ":",
+  keys: sortedKeys,
+  nonFinite: false,
+  refusals: {
+    nonFinite: "canonical JSON refuses a non-finite number",
+    circular: "canonical JSON refuses a circular reference",
+    root: "canonical JSON: the root value has no JSON form",
+  },
+};
+const SIGNATURE: Style = {
+  ...COMPACT,
+  itemSeparator: ", ",
+  keySeparator: ": ",
+  nonFinite: true,
+  text: "verbatim",
 };
 
 /** Code point order (not UTF-16 order), the order the keys have always been sorted in. */
@@ -32,19 +45,19 @@ export function compareCodePoints(a: string, b: string): number {
   return a.length - b.length;
 }
 
+const NON_ASCII = /[\u007f-\uffff]/g;
+/** An escape of `JSON.stringify`; captured, the digits of a lone surrogate. */
+const ESCAPE = /\\(?:u(d[0-9a-f]{3})|[^])/g;
+
 function writeString(s: string, style: Style): string {
-  if (s.isWellFormed()) return JSON.stringify(s);
-  if (style.strict) throw new RangeError("canonical JSON refuses a lone surrogate");
-  let out = '"';
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charAt(i);
-    const code = s.charCodeAt(i);
-    const short = SHORT_ESCAPES[c];
-    if (short !== undefined) out += short;
-    else if (code < 0x20) out += "\\u" + code.toString(16).padStart(4, "0");
-    else out += c;
-  }
-  return out + '"';
+  const text = JSON.stringify(s);
+  if (style.text === "ascii")
+    return text.replace(NON_ASCII, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+  if (s.isWellFormed()) return text;
+  if (style.text === undefined) throw new RangeError("canonical JSON refuses a lone surrogate");
+  return text.replace(ESCAPE, (m, lone?: string) =>
+    lone === undefined ? m : String.fromCharCode(parseInt(lone, 16)),
+  );
 }
 
 /** A finite double as a float literal: shortest round-trip digits, `.0` on an integral value, an exponent from 1e16 and below 1e-4 (`1e+16`, `1e-05`); the bytes of the audit log's `ts`, of the md5 bases of file ETags, of a spreadsheet's General numbers and of a float constant of analysed Python source. */
@@ -66,7 +79,7 @@ export function floatLiteral(x: number): string {
 
 function writeNumber(x: number, style: Style): string {
   if (!Number.isFinite(x)) {
-    if (style.strict) throw new RangeError(`canonical JSON refuses a non-finite number: ${x}`);
+    if (!style.nonFinite) throw new RangeError(`${style.refusals.nonFinite}: ${x}`);
     return Number.isNaN(x) ? "NaN" : x > 0 ? "Infinity" : "-Infinity";
   }
   // An integral double is written as its exact integer digits (never an exponent, never `-0`).
@@ -83,7 +96,7 @@ function rawJsonText(v: object): string | null {
 /** An open array or object whose members are being written. */
 interface Frame {
   value: object;
-  /** Sorted keys of an object, null for an array. */
+  /** Ordered keys of an object, null for an array. */
   keys: readonly string[] | null;
   size: number;
   index: number;
@@ -113,8 +126,8 @@ function open(input: unknown, style: Style, active: Set<object>): string | undef
   }
   const raw = rawJsonText(v);
   if (raw !== null) return raw;
-  if (active.has(v)) throw new TypeError("canonical JSON refuses a circular reference");
-  const keys = Array.isArray(v) ? null : Object.keys(v).sort(compareCodePoints);
+  if (active.has(v)) throw new TypeError(style.refusals.circular);
+  const keys = Array.isArray(v) ? null : style.keys(v);
   const size = keys === null ? (v as unknown[]).length : keys.length;
   if (size === 0) return keys === null ? "[]" : "{}";
   active.add(v);
@@ -133,7 +146,7 @@ function close(frame: Frame, style: Style): string {
 }
 
 /** Iterative, so nesting depth is not limited by the JS stack. */
-function serialize(root: unknown, style: Style): string {
+export function serialize(root: unknown, style: Style): string {
   const stack: Frame[] = [];
   const active = new Set<object>();
   let current = root;
@@ -149,7 +162,7 @@ function serialize(root: unknown, style: Style): string {
     for (;;) {
       const frame = stack.at(-1);
       if (frame === undefined) {
-        if (text === undefined) throw new TypeError("canonical JSON: the root value has no JSON form");
+        if (text === undefined) throw new TypeError(style.refusals.root);
         return text;
       }
       if (frame.keys === null) frame.parts.push(text ?? "null");

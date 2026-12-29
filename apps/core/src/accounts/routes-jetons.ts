@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/routes-jetons.ts — Settings › Connections: personal tokens of the signed-in account. */
 import { creerJeton, ErreurJeton, listerJetons, politique, regenererJeton, revoquerJeton } from "@elpis/auth";
-import { bestEffort, estDict, HttpError, warnThrottled, trimEndChars } from "@elpis/common";
+import { bestEffort, estDict, HttpError, warnThrottled, trimEndChars, within } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsCreationJeton } from "@elpis/contracts";
 import { serviceUpstream } from "@elpis/mcp";
@@ -51,33 +51,19 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
     requestInit: { headers: { Authorization: `Bearer ${jeton}` } },
   });
   const client = new Client({ name: "elpis-tokens-schema", version: "1.0.0" });
-  let minuterie: NodeJS.Timeout | undefined;
+  const read = async (): Promise<unknown[]> => {
+    await client.connect(transport);
+    return (await client.request({ method: "tools/list", params: {} }, ListToolsResultSchema)).tools;
+  };
   let outils: unknown[];
   try {
-    const delai = new Promise<never>((_, echec) => {
-      minuterie = setTimeout(() => echec(new Error("timed out")), SCHEMA_DELAI_MS);
-    });
-    outils = await Promise.race([
-      (async () => {
-        await client.connect(transport);
-        return (await client.request({ method: "tools/list", params: {} }, ListToolsResultSchema))
-          .tools as unknown[];
-      })(),
-      delai,
-    ]);
+    outils = await within(read(), { ms: SCHEMA_DELAI_MS });
   } catch (e) {
     warnThrottled("[accounts] tool service schema fetch failed", e);
     throw new HttpError(502, "Tool service unreachable.");
   } finally {
-    clearTimeout(minuterie);
-    let borne: NodeJS.Timeout | undefined;
-    await Promise.race([
-      bestEffort("[accounts] tool service session end", () => transport.terminateSession()),
-      new Promise<void>((fin) => {
-        borne = setTimeout(fin, SCHEMA_FIN_MS);
-      }),
-    ]);
-    clearTimeout(borne);
+    const ended = bestEffort("[accounts] tool service session end", () => transport.terminateSession());
+    await within(ended, { ms: SCHEMA_FIN_MS, late: () => undefined });
     await bestEffort("[accounts] tool service client close", () => client.close());
   }
   const items = outils

@@ -15,6 +15,7 @@ import {
   usageCount,
 } from "../../features/secrets/presentation";
 import { t } from "../../platform/i18n";
+import { moveFocus } from "../../utils/focus";
 import TransitionMenu from "../common/TransitionMenu.vue";
 import SecretPanel from "./SecretPanel.vue";
 
@@ -82,21 +83,12 @@ const announcement = computed(() => {
 const announceId = `secrets-confirmation-${g.scope}`;
 
 function onMenuKey(e: KeyboardEvent, id: number): void {
-  const rowList = menuItems(id);
-  const i = rowList.indexOf(globalThis.document.activeElement as HTMLElement);
-  const go = (n: number): void => {
-    e.preventDefault();
-    rowList[(n + rowList.length) % rowList.length]?.focus();
-  };
-  if (e.key === "ArrowDown") go(i + 1);
-  else if (e.key === "ArrowUp") go(i < 0 ? -1 : i - 1);
-  else if (e.key === "Home") go(0);
-  else if (e.key === "End") go(-1);
-  else if (e.key === "Escape") {
+  if (e.key === "Escape") {
     e.preventDefault();
     e.stopPropagation();
     g.closeMenu();
   } else if (e.key === "Tab") g.closeMenu();
+  else moveFocus(e, menuItems(id));
 }
 
 // Panel open: focus on its first field or button; closed with focus inside, focus given back to the ⋯ button.

@@ -4,6 +4,7 @@ import { log } from "../../platform/log";
 import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
 
+import { asStringArray } from "../../utils/json-read";
 import { fuzzyMatch } from "../../utils/pure-utils";
 import type { EditorSettings } from "./instances";
 import type { TreeNode } from "./sandbox-schemas";
@@ -61,10 +62,7 @@ export function createRecentFiles(user: Ref<{ id?: string | number } | null>) {
     () => user.value?.id,
     () => {
       try {
-        const arr: unknown = JSON.parse(localStorage.getItem(key()) || "[]");
-        recentFiles.value = Array.isArray(arr)
-          ? arr.filter((x): x is string => typeof x === "string").slice(0, 30)
-          : [];
+        recentFiles.value = asStringArray(JSON.parse(localStorage.getItem(key()) || "[]")).slice(0, 30);
       } catch {
         recentFiles.value = [];
       }

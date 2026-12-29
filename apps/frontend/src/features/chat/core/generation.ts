@@ -9,13 +9,13 @@ import { writeLocal } from "../../../platform/browser-storage";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 
-import { fmtElapsed } from "../../../utils/pure-utils.ts";
+import { isObject } from "../../../utils/json-read.ts";
+import { fmtElapsed, fmtTokenCount } from "../../../utils/pure-utils.ts";
 import { readNdjson } from "../../../platform/streams/ndjson";
 import type { SessionManager } from "../../auth/session";
 import { StreamTracker } from "../stream-tracker";
 import { endTurn } from "./turn-end.ts";
 import type { Draft, ReadRun } from "./state.ts";
-import { fmtTokens } from "./formats.ts";
 import { bubbleHead } from "../list/grouping.ts";
 import { WAITING_PHRASES } from "./waiting-phrase.ts";
 import { INTERRUPTED_MARKER } from "../interrupted.ts";
@@ -36,7 +36,6 @@ const RESUME_CLEAR: Readonly<Dict> = Object.freeze({
 /** Id of a new run: 16 hexadecimal digits. */
 const newRunId = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
-const isObject = (v: unknown): v is Dict => !!v && typeof v === "object" && !Array.isArray(v);
 const wait = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
 
 /** Empty assistant bubble of a new turn. */
@@ -117,10 +116,10 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         tokPerSec: live.rate === null ? null : Math.round(live.rate),
         ctxLabel:
           live.total > 0
-            ? fmtTokens(used) +
-              (inProgress > 0 ? " + " + fmtTokens(inProgress) : "") +
+            ? fmtTokenCount(used) +
+              (inProgress > 0 ? " + " + fmtTokenCount(inProgress) : "") +
               " / " +
-              fmtTokens(live.total)
+              fmtTokenCount(live.total)
             : "",
         pct: used > 0 ? Math.min(100, Math.round(((used + inProgress) / live.total) * 100)) : 0,
         part: used > 0 ? Math.min(1, (used + inProgress) / live.total) : 0,

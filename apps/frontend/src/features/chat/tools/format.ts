@@ -100,15 +100,10 @@ export function fmtDuration(ms: number | null | undefined): string {
   });
 }
 
-/** Abbreviation of the thread's token counters, in the interface language ("32 k", "1.2 M"). */
-export function fmtTokensShort(n: number | null | undefined): string {
-  return fmtTokenCount(n);
-}
-
 export function fmtCompaction(stats: CompactionStats | null | undefined): string {
   if (!stats || !stats.tokens_before) return "";
-  const before = fmtTokensShort(stats.tokens_before);
-  const after = fmtTokensShort(stats.tokens_after || 0);
+  const before = fmtTokenCount(stats.tokens_before);
+  const after = fmtTokenCount(stats.tokens_after || 0);
   const saved = stats.tokens_saved || 0;
   const pct = stats.tokens_before > 0 ? Math.round((saved / stats.tokens_before) * 100) : 0;
   return pct > 0

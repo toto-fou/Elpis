@@ -10,13 +10,13 @@ import {
   afterPaint,
   readGuide,
   mountSection,
-  foldText,
   nextTask,
   targetHeading,
   findSection,
 } from "../../../features/settings/help-render";
 import type { HelpSection, MountedSection } from "../../../features/settings/help-render";
 import { useDomain } from "../../../utils/domain";
+import { foldText } from "../../../utils/pure-utils";
 
 const m = useDomain(COMMON_MODALS_KEY);
 const scroller = ref<HTMLElement | null>(null);

@@ -26,6 +26,7 @@ import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 import { captureSession } from "../../auth/session-guard";
+import { toggleItem } from "../../../utils/pure-utils";
 
 export interface SavedChat {
   id: string;
@@ -790,11 +791,7 @@ export function createChatHistory(
     chatSelected.value = [];
   }
 
-  function toggleChatSelect(id: string): void {
-    const i = chatSelected.value.indexOf(id);
-    if (i >= 0) chatSelected.value.splice(i, 1);
-    else chatSelected.value.push(id);
-  }
+  const toggleChatSelect = (id: string): void => toggleItem(chatSelected.value, id);
 
   function finishGroup(message: string, type = "success", undo?: () => void): void {
     if (message)

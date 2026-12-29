@@ -15,9 +15,10 @@ import { compareText, formatDate, formatDateTime } from "../../platform/format";
 import { failureMessage, reportFailure } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
+import { copyText } from "../../utils/dom";
+import { foldText, toggleItem } from "../../utils/pure-utils";
 import { templateSummary } from "../templates/labels";
 import { readTemplate, separateLists, validShortcut } from "../templates/syntax";
-import { foldText } from "./help-render";
 import type { SettingsContext, SettingsRefs, VueApi } from "./types";
 import { log } from "../../platform/log";
 
@@ -122,22 +123,11 @@ export function createPrompts(
     else reportFailure(showToast, r, t("settings:prompts.errors.list_unavailable"));
   }
 
-  /** Copies the prompt as is (source text, never rendered as Markdown); falls back to `execCommand` outside a secure context. */
+  /** Copies the prompt as is (source text, never rendered as Markdown). */
   async function copyPrompt(content: string): Promise<void> {
     if (!content) return;
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(content);
-      } else {
-        const ta = document.createElement("textarea");
-        ta.value = content;
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-      }
+      await copyText(content);
       showToast(t("settings:prompts.copied"));
     } catch (e) {
       showToast(t("settings:prompts.copy_failed", { message: e instanceof Error ? e.message : "" }), "error");
@@ -489,11 +479,7 @@ export function createPrompts(
     } else reportFailure(showToast, r, t("settings:prompts.errors.clear_shared_failed"));
   }
 
-  const toggleSharedSelect = (id: number): void => {
-    const i = sharedSelected.value.indexOf(id);
-    if (i >= 0) sharedSelected.value.splice(i, 1);
-    else sharedSelected.value.push(id);
-  };
+  const toggleSharedSelect = (id: number): void => toggleItem(sharedSelected.value, id);
 
   async function deleteSelectedSharedPrompts(): Promise<void> {
     const confirmed = await openConfirm(

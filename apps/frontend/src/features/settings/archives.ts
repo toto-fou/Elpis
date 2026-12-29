@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { reportFailure } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
+import { toggleItem } from "../../utils/pure-utils";
 import type { SettingsContext, VueApi } from "./types";
 
 /** Number of items deleted; when absent, the response is still accepted (the action happened). */
@@ -48,11 +49,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
     } else reportFailure(showToast, r, t("settings:archives.errors.delete_failed"));
   }
 
-  function toggleArchiveSelect(id: string): void {
-    const i = archiveSelected.value.indexOf(id);
-    if (i >= 0) archiveSelected.value.splice(i, 1);
-    else archiveSelected.value.push(id);
-  }
+  const toggleArchiveSelect = (id: string): void => toggleItem(archiveSelected.value, id);
 
   /** Grouped unarchive: loops over the single route (idempotent, no batch route). */
   async function unarchiveSelectedArchives(): Promise<void> {

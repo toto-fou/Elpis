@@ -3,6 +3,7 @@
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 
+import { changedSpan, lcsTable, MAX_CELLS } from "../../../utils/line-diff.ts";
 import { canonPath } from "../../../utils/pure-utils.ts";
 import { decodeText } from "../../editor/reading.ts";
 import { downloadLink, startDownload } from "../../editor/download.ts";
@@ -13,7 +14,6 @@ import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 
 export const MAX_DIFF_LINES = 2000;
-const MAX_CELLS = 4000000;
 const MAX_OUTPUT_LINES = 3000;
 const SHA = /^[0-9a-f]{64}$/;
 const CHANGES = ["created", "modified", "deleted", "moved"];
@@ -97,21 +97,7 @@ export function diffStats(
   if (n === m && A.every((l, i) => l === B[i])) return { additions: 0, deletions: 0, tooLarge: false };
   if (n > MAX_DIFF_LINES || m > MAX_DIFF_LINES)
     return { additions: Math.max(0, m - n), deletions: Math.max(0, n - m), tooLarge: true };
-  const W = m + 1;
-  const dp = new Int32Array((n + 1) * W);
-  for (let i = n - 1; i >= 0; i--) {
-    const Ai = A[i];
-    const line = i * W;
-    const nextLine = (i + 1) * W;
-    for (let j = m - 1; j >= 0; j--) {
-      if (Ai === B[j]) dp[line + j] = (dp[nextLine + j + 1] ?? 0) + 1;
-      else {
-        const d = dp[nextLine + j] ?? 0;
-        const r = dp[line + j + 1] ?? 0;
-        dp[line + j] = d > r ? d : r;
-      }
-    }
-  }
+  const cell = lcsTable(A, B);
   let i = 0;
   let j = 0;
   let additions = 0;
@@ -120,7 +106,7 @@ export function diffStats(
     if (A[i] === B[j]) {
       i++;
       j++;
-    } else if ((dp[(i + 1) * W + j] ?? 0) >= (dp[i * W + j + 1] ?? 0)) {
+    } else if (cell(i + 1, j) >= cell(i, j + 1)) {
       deletions++;
       i++;
     } else {
@@ -142,14 +128,7 @@ export function unifiedDiff(
   const C = context == null ? 3 : context;
   const a = splitLines(before);
   const b = splitLines(after);
-  let top = 0;
-  while (top < a.length && top < b.length && a[top] === b[top]) top++;
-  let ea = a.length - 1;
-  let eb = b.length - 1;
-  while (ea >= top && eb >= top && a[ea] === b[eb]) {
-    ea--;
-    eb--;
-  }
+  const [top, ea, eb] = changedSpan(a, b);
   const A = a.slice(top, ea + 1);
   const B = b.slice(top, eb + 1);
   const ops: Op[] = [];
@@ -160,13 +139,7 @@ export function unifiedDiff(
   } else {
     const N = A.length;
     const M = B.length;
-    const W = M + 1;
-    const dp = new Int32Array((N + 1) * W);
-    const v = (k: number): number => dp[k] ?? 0;
-    for (let i = N - 1; i >= 0; i--)
-      for (let j = M - 1; j >= 0; j--)
-        dp[i * W + j] =
-          A[i] === B[j] ? v((i + 1) * W + j + 1) + 1 : Math.max(v((i + 1) * W + j), v(i * W + j + 1));
+    const cell = lcsTable(A, B);
     let i = 0;
     let j = 0;
     while (i < N || j < M) {
@@ -174,7 +147,7 @@ export function unifiedDiff(
         ops.push([" ", top + i, top + j]);
         i++;
         j++;
-      } else if (j >= M || (i < N && v((i + 1) * W + j) >= v(i * W + j + 1))) {
+      } else if (j >= M || (i < N && cell(i + 1, j) >= cell(i, j + 1))) {
         ops.push(["-", top + i, -1]);
         i++;
       } else {

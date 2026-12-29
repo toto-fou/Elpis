@@ -26,6 +26,7 @@ import { fmtDuration } from "../../../features/chat/tools/format";
 import type { SubAgentRun } from "../../../features/chat/tools/types";
 import { THREAD_DOMAIN_KEY, PAGE_DOMAIN_KEY } from "../../../features/chat/page/domains";
 import { t } from "../../../platform/i18n";
+import { activeElement } from "../../../utils/focus";
 import SubAgentDetails from "../tools/SubAgentDetails.vue";
 import StepsLine from "../tools/StepsLine.vue";
 
@@ -66,9 +67,7 @@ watch(
     if (!tm) return;
     for (const k of Object.keys(opened)) delete opened[k];
     detail.value = null;
-    if (!before)
-      returnTo =
-        globalThis.document.activeElement instanceof HTMLElement ? globalThis.document.activeElement : null;
+    if (!before) returnTo = activeElement();
     void nextTick(() => title.value?.focus());
   },
 );

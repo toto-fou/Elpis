@@ -6,7 +6,7 @@ import type { Ref, ShallowRef } from "vue";
 import { activeLanguage, t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { useLayer } from "../../utils/layers";
-import { foldText } from "../settings/help-render";
+import { foldText } from "../../utils/pure-utils";
 import { FIELD_TYPES, fieldLabel, newChoices, SYSTEM_VARIABLES } from "./labels";
 import {
   freeName,

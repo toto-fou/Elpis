@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/utils/line-diff.ts — line hunks (add/mod/del, 1-indexed in the "after" text): common prefix/suffix, then a bounded LCS. */
+/** apps/frontend/src/utils/line-diff.ts — comparison of two lists of lines: what differs between their common start and end, the LCS table, the hunks (add/mod/del, 1-indexed in the "after" text). */
 
 interface Hunk {
   type: "add" | "mod" | "del";
@@ -7,21 +7,37 @@ interface Hunk {
   end: number;
 }
 
-const MAX_CELLS = 4000000;
+/** Largest table of `lcsTable` (cells). */
+export const MAX_CELLS = 4000000;
 
-export function hunks(before?: readonly string[] | null, after?: readonly string[] | null): Hunk[] {
-  const a = before ?? [];
-  const b = after ?? [];
-  const n = a.length;
-  const m = b.length;
+/** What differs between two lists of lines, their common start and end set aside: first place, last place in each. */
+export function changedSpan(a: readonly string[], b: readonly string[]): [number, number, number] {
   let top = 0;
-  while (top < n && top < m && a[top] === b[top]) top++;
-  let ea = n - 1;
-  let eb = m - 1;
+  while (top < a.length && top < b.length && a[top] === b[top]) top++;
+  let ea = a.length - 1;
+  let eb = b.length - 1;
   while (ea >= top && eb >= top && a[ea] === b[eb]) {
     ea--;
     eb--;
   }
+  return [top, ea, eb];
+}
+
+/** Longest common subsequence of two lists of lines: its length from the places `i` and `j`. */
+export function lcsTable(a: readonly string[], b: readonly string[]): (i: number, j: number) => number {
+  const width = b.length + 1;
+  const dp = new Int32Array((a.length + 1) * width);
+  const cell = (i: number, j: number): number => dp[i * width + j] ?? 0;
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      dp[i * width + j] = a[i] === b[j] ? cell(i + 1, j + 1) + 1 : Math.max(cell(i + 1, j), cell(i, j + 1));
+  return cell;
+}
+
+export function hunks(before?: readonly string[] | null, after?: readonly string[] | null): Hunk[] {
+  const a = before ?? [];
+  const b = after ?? [];
+  const [top, ea, eb] = changedSpan(a, b);
   const A = a.slice(top, ea + 1);
   const B = b.slice(top, eb + 1);
   const out: Hunk[] = [];
@@ -31,14 +47,7 @@ export function hunks(before?: readonly string[] | null, after?: readonly string
   if (A.length * B.length > MAX_CELLS) return [{ type: "mod", start: top + 1, end: top + B.length }];
   const N = A.length;
   const M = B.length;
-  const W = M + 1;
-  const dp = new Int32Array((N + 1) * W);
-  const cell = (i: number, j: number): number => dp[i * W + j] ?? 0;
-  for (let i = N - 1; i >= 0; i--) {
-    for (let j = M - 1; j >= 0; j--) {
-      dp[i * W + j] = A[i] === B[j] ? cell(i + 1, j + 1) + 1 : Math.max(cell(i + 1, j), cell(i, j + 1));
-    }
-  }
+  const cell = lcsTable(A, B);
   let ii = 0;
   let jj = 0;
   let del = 0;

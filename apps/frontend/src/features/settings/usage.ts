@@ -115,8 +115,6 @@ export function setupUsage(http: HttpClient) {
     void loadUsageData();
   }
 
-  const usageFmt = (n: unknown): string => fmtTokenCount(n);
-
   const usageBars = computed<UsageBar[]>(() => {
     const tok = usageData.value?.tokens ?? {};
     const inp = Number(tok.input) || 0;
@@ -127,7 +125,7 @@ export function setupUsage(http: HttpClient) {
         label: t("settings:usage.bar.input"),
         cls: "bg-blue-500",
         value: inp,
-        note: t("settings:usage.bar.input_note", { value: usageFmt(tok.input_new) }),
+        note: t("settings:usage.bar.input_note", { value: fmtTokenCount(tok.input_new) }),
         title: t(
           tok.cache_creation ? "settings:usage.bar.input_title_cached" : "settings:usage.bar.input_title",
           {
@@ -161,7 +159,7 @@ export function setupUsage(http: HttpClient) {
         label: t("settings:usage.bar.output"),
         cls: "bg-blue-700",
         value: out,
-        note: t("settings:usage.bar.output_note", { value: usageFmt(tok.response) }),
+        note: t("settings:usage.bar.output_note", { value: fmtTokenCount(tok.response) }),
         title: t("settings:usage.bar.output_title", {
           output: nb(out),
           thinking: nb(tok.thinking),
@@ -197,7 +195,7 @@ export function setupUsage(http: HttpClient) {
     loadUsageData,
     setUsageDays,
     usageSourceLabel,
-    usageFmt,
+    usageFmt: fmtTokenCount,
     usageWidth,
     usageBars,
     usageBarMax,

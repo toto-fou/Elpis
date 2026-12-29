@@ -3,16 +3,14 @@
 import { isStreamEventType, schemaEvenementFlux } from "@elpis/contracts";
 import type { EvenementFlux, StreamEventType } from "@elpis/contracts";
 
+import { isObject } from "../../utils/json-read.ts";
+
 // Field and status values are the stream contract (kept as is).
 export type Decoded =
   | { readonly status: "valide"; readonly ev: EvenementFlux }
   | { readonly status: "hors_contrat"; readonly type: StreamEventType; readonly reason: string }
   | { readonly status: "inconnu"; readonly type: string }
   | { readonly status: "invalide"; readonly reason: string };
-
-function isObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
 
 const DELTA_KEYS = new Set(["type", "text", "n", "_s"]);
 

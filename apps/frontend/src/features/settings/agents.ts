@@ -16,7 +16,7 @@ import type { Ref } from "vue";
 import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { BUILTIN_AGENTS, RESERVED_AGENT_NAMES } from "../../utils/pure-utils";
+import { BUILTIN_AGENTS, RESERVED_AGENT_NAMES, toggleItem } from "../../utils/pure-utils";
 import type { Persistence } from "./persistence";
 import { cloneValue } from "./types";
 import type { PersonalAgent, SettingsContext, AppSettings, VueApi } from "./types";
@@ -582,18 +582,10 @@ export function createAgents(
     agentForm.value.prompt = PERSONA_TEMPLATE;
   }
   function toggleAgentCat(name: string): void {
-    if (!agentForm.value) return;
-    const cats = agentForm.value.tool_categories;
-    const i = cats.indexOf(name);
-    if (i >= 0) cats.splice(i, 1);
-    else cats.push(name);
+    if (agentForm.value) toggleItem(agentForm.value.tool_categories, name);
   }
   function toggleAgentMcp(id: string): void {
-    if (!agentForm.value) return;
-    const ids = agentForm.value.mcp_server_ids;
-    const i = ids.indexOf(id);
-    if (i >= 0) ids.splice(i, 1);
-    else ids.push(id);
+    if (agentForm.value) toggleItem(agentForm.value.mcp_server_ids, id);
   }
 
   const sameSets = (a: readonly string[], b: readonly string[]): boolean =>

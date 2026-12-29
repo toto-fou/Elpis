@@ -4,7 +4,7 @@ import { decoderEvenementSysteme } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import type { EventSourceLike } from "../auth/system-sse";
-import { isObject } from "../../utils/json-read";
+import { asStringArray, isObject } from "../../utils/json-read";
 import { objectSchema } from "./failure";
 import type { BaseAdmin } from "./state";
 import type { LogEntry } from "./types";
@@ -32,12 +32,10 @@ function initialFilters() {
   try {
     const brut: unknown = JSON.parse(localStorage.getItem(FILTERS_KEY) ?? "null");
     if (!isObject(brut)) return empty;
-    const listText = (v: unknown): string[] =>
-      Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
     return {
-      services: listText(brut["services"]),
-      levels: listText(brut["levels"]),
-      categories: listText(brut["categories"]),
+      services: asStringArray(brut["services"]),
+      levels: asStringArray(brut["levels"]),
+      categories: asStringArray(brut["categories"]),
       query: typeof brut["query"] === "string" ? brut["query"] : "",
     };
   } catch (err) {
@@ -48,8 +46,6 @@ function initialFilters() {
 
 const text = (v: unknown, fallback: string): string =>
   typeof v === "string" ? v : v == null ? fallback : String(v);
-const textList = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 
 /** Row of the shared log formatted like the live stream (`logRecordToEvent` of the server); `null` if it stays out of the console. */
 function logEntry(rec: Record<string, unknown>, id: string): LogEntry | null {
@@ -182,9 +178,9 @@ export function createLogs(b: BaseAdmin) {
       }
       const body = r.value;
       loadSucceeded("loadRecentLogs");
-      availableServices.value = textList(body["available_services"]);
-      availableLevels.value = textList(body["available_levels"]);
-      availableCategories.value = textList(body["available_categories"]);
+      availableServices.value = asStringArray(body["available_services"]);
+      availableLevels.value = asStringArray(body["available_levels"]);
+      availableCategories.value = asStringArray(body["available_categories"]);
       const events = Array.isArray(body["events"]) ? body["events"] : [];
       const entries = events
         .map((rec, i) => (isObject(rec) ? logEntry(rec, `h-${i}-${String(rec["ts"])}`) : null))

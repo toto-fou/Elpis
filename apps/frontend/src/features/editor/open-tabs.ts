@@ -19,12 +19,7 @@ import { togglePin, homonymHints, positionMenu } from "./tabs";
 import type { FileMeta, EditorTab } from "./tabs";
 import { withAdvice } from "./failure";
 import { docxSchema } from "./sandbox-schemas";
-
-interface Position {
-  path: string;
-  line: number;
-  col: number;
-}
+import type { FilePlace } from "../../utils/pure-utils";
 
 const sandboxUrl = (endpoint: string): string => "/api/sandbox/" + endpoint;
 
@@ -243,10 +238,10 @@ export function setupEditorTabs(
   }
 
   // Previous / next (Alt+← / Alt+→).
-  const back: Position[] = [];
-  const forward: Position[] = [];
+  const back: FilePlace[] = [];
+  const forward: FilePlace[] = [];
   let navSilent = false;
-  function currentPosition(): Position | null {
+  function currentPosition(): FilePlace | null {
     const p = activeTabPath.value;
     if (!p) return null;
     let line = 1;
@@ -275,7 +270,7 @@ export function setupEditorTabs(
     if (back.length > 100) back.shift();
     forward.length = 0;
   }
-  async function goTo(pos: Position): Promise<void> {
+  async function goTo(pos: FilePlace): Promise<void> {
     navSilent = true;
     try {
       if (openTabs.value.some((t) => t.path === pos.path)) await switchTab(pos.path);

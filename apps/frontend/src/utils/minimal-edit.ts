@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/utils/minimal-edit.ts — minimal edit of a Monaco model: one operation over the changed window of lines. */
+import { changedSpan } from "./line-diff";
 
 export interface EditRange {
   startLineNumber: number;
@@ -30,14 +31,7 @@ export function compute(before: unknown, after: unknown): MinimalEdit | null {
   if (oldText === newText) return null;
   const oldLines = oldText.split("\n");
   const newLines = newText.split("\n");
-  let top = 0;
-  while (top < oldLines.length && top < newLines.length && oldLines[top] === newLines[top]) top++;
-  let oldBot = oldLines.length - 1;
-  let newBot = newLines.length - 1;
-  while (oldBot >= top && newBot >= top && oldLines[oldBot] === newLines[newBot]) {
-    oldBot--;
-    newBot--;
-  }
+  const [top, oldBot, newBot] = changedSpan(oldLines, newLines);
   const oldEmpty = oldBot < top;
   const newEmpty = newBot < top;
   const mid = newLines.slice(top, newBot + 1).join("\n");

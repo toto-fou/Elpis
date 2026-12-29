@@ -8,6 +8,7 @@ import { agentFor, estErreurAgent } from "@elpis/sandbox";
 import { auditRafale, avecIdentite, IDENTITY_HEADER, verify } from "@elpis/security";
 
 import type { Famille } from "./app";
+import { routesOf } from "./routes";
 import { jsonReply } from "./base";
 import type { AgentClient } from "./files";
 import { bearerMatches } from "./porte";
@@ -90,27 +91,23 @@ export function installPreviewTunnel(server: Server, gate: ReglagesPorte, open =
   };
 }
 
+const route = routesOf("enveloppe");
+
 export function createWebServersFamily(): Famille {
   return {
     nom: "web-servers",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/api/sandbox/web-servers",
-        processus: ["toolhost"],
-        acces: "enveloppe",
-        // A stopped sandbox runs no server: an empty list, not an error.
-        traiter: async (req, reply) => {
-          try {
-            const agent = (await agentFor(uidDe(req))) as AgentClient;
-            return jsonReply(reply, { servers: await agent.ports() });
-          } catch (e) {
-            if (!estErreurAgent(e)) throw e;
-            warnThrottled("[preview] sandbox servers not listed", redactedCause(e));
-            return jsonReply(reply, { servers: [] });
-          }
-        },
-      },
+      // A stopped sandbox runs no server: an empty list, not an error.
+      route("GET", "/api/sandbox/web-servers", async (req, reply) => {
+        try {
+          const agent = (await agentFor(uidDe(req))) as AgentClient;
+          return jsonReply(reply, { servers: await agent.ports() });
+        } catch (e) {
+          if (!estErreurAgent(e)) throw e;
+          warnThrottled("[preview] sandbox servers not listed", redactedCause(e));
+          return jsonReply(reply, { servers: [] });
+        }
+      }),
     ],
   };
 }

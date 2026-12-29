@@ -22,6 +22,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { baseHote } from "../base-hote";
 import { readService } from "../mcp/browser/sandbox-service";
 import { jsonReply } from "../base";
@@ -182,56 +183,16 @@ async function sessionUrl(request: FastifyRequest, reply: FastifyReply): Promise
   return jsonReply(reply, { url });
 }
 
+const route = routesOf("enveloppe");
+
 export function internalRoutes(): DefinitionRoute[] {
   return [
-    {
-      methode: "POST",
-      chemin: "/api/internal/sandbox/set-aside",
-      processus: ["toolhost"],
-      acces: "enveloppe",
-      traiter: setAsideAccountSandbox,
-    },
-    {
-      methode: "POST",
-      chemin: "/api/internal/sandbox/restore",
-      processus: ["toolhost"],
-      acces: "enveloppe",
-      traiter: restoreAccountSandbox,
-    },
-    {
-      methode: "POST",
-      chemin: "/api/internal/sandbox/discard",
-      processus: ["toolhost"],
-      acces: "enveloppe",
-      traiter: discardAccountSandbox,
-    },
-    {
-      methode: "POST",
-      chemin: "/api/internal/sandbox/purge-work",
-      processus: ["toolhost"],
-      acces: "enveloppe",
-      traiter: purgeWork,
-    },
-    {
-      methode: "POST",
-      chemin: "/api/internal/account/purge",
-      processus: ["toolhost"],
-      acces: "enveloppe",
-      traiter: purgeAccount,
-    },
-    {
-      methode: "POST",
-      chemin: "/api/internal/browser/cleanup-children",
-      processus: ["toolhost"],
-      acces: "enveloppe",
-      traiter: closeOrphanChildren,
-    },
-    {
-      methode: "POST",
-      chemin: "/api/internal/browser/session-url",
-      processus: ["toolhost"],
-      acces: "enveloppe",
-      traiter: sessionUrl,
-    },
+    route("POST", "/api/internal/sandbox/set-aside", setAsideAccountSandbox),
+    route("POST", "/api/internal/sandbox/restore", restoreAccountSandbox),
+    route("POST", "/api/internal/sandbox/discard", discardAccountSandbox),
+    route("POST", "/api/internal/sandbox/purge-work", purgeWork),
+    route("POST", "/api/internal/account/purge", purgeAccount),
+    route("POST", "/api/internal/browser/cleanup-children", closeOrphanChildren),
+    route("POST", "/api/internal/browser/session-url", sessionUrl),
   ];
 }

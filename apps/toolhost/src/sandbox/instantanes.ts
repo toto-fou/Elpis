@@ -40,6 +40,7 @@ import { usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { jsonReply } from "../base";
 import { uidDe } from "./routes-me";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
@@ -545,11 +546,7 @@ function idChemin(requete: FastifyRequest): string {
 }
 
 export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
-  const route = (
-    methode: "GET" | "POST" | "DELETE",
-    chemin: string,
-    traiter: (q: FastifyRequest, r: FastifyReply) => Promise<unknown>,
-  ): DefinitionRoute => ({ methode, chemin, processus: ["toolhost"], acces: "enveloppe", traiter });
+  const route = routesOf("enveloppe");
   return [
     route("POST", "/api/sandbox/snapshots/create", async (q, r) => {
       const corps = parseBody(q, schemaCorpsCreerInstantane.optional());

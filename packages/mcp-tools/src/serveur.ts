@@ -111,8 +111,6 @@ export interface DefinitionOutil {
   /** Objet `Tool` publié (`name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `_meta`). */
   readonly definition: Dict;
   readonly signature: Signature["parametres"];
-  /** Paramètres tous déclarés après `*` (`def f(*, a, b)`), comme les outils `chart_<type>`. */
-  readonly motsClesSeuls?: boolean;
   /** `brut`: the arguments as received (an integer beyond 2^53 as a `bigint`), for the `Any` parameters whose form counts. */
   readonly traiter: (args: Dict, ctx: ContexteAppel, brut: Dict) => unknown;
 }
@@ -566,14 +564,8 @@ export class ServeurOutils {
           )
         : parsed.refusal;
     } else {
-      const r = validerArguments(
-        {
-          fonction: outil.fonction ?? outil.nom,
-          parametres: outil.signature,
-          ...(outil.motsClesSeuls ? { motsClesSeuls: true } : {}),
-        },
-        args,
-      );
+      const signature = { fonction: outil.fonction ?? outil.nom, parametres: outil.signature };
+      const r = validerArguments(signature, args);
       if (!r.ok) throw new ErreurOutil(r.texte);
       valeur = await runHandler(outil.nom, () =>
         outil.traiter(restaurerArgsOutil(outil.nom, r.valeurs), ctx, args),

@@ -9,6 +9,7 @@ import { stripWorkPrefix, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";
+import { routesOf } from "./routes";
 import {
   MAX_REWRITE_BYTES,
   RESOLVER,
@@ -131,17 +132,11 @@ async function servirApercu(
     .send(genre === "text/html" ? rewriteHtml(texte, base) : rewriteCss(texte, base));
 }
 
+const route = routesOf("enveloppe");
+
 export function creerFamilleApercuFichiers(bac: BacDuCompte): Famille {
   return {
     nom: "apercu-fichiers",
-    routes: [
-      {
-        methode: "GET",
-        chemin: CHEMIN_PV,
-        processus: ["toolhost"],
-        acces: "enveloppe",
-        traiter: (req, rep) => servirApercu(bac, req, rep),
-      },
-    ],
+    routes: [route("GET", CHEMIN_PV, (req, rep) => servirApercu(bac, req, rep))],
   };
 }

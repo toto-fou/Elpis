@@ -16,6 +16,7 @@ import type WebSocket from "ws";
 import type { z } from "zod";
 
 import type { DefinitionRoute, Famille } from "../app";
+import { routesOf } from "../routes";
 import { uidDe } from "../sandbox/routes-me";
 import type { Journal } from "../journal";
 import { introuvable } from "../porte";
@@ -270,13 +271,7 @@ export function creerFamilleTerminal(ctx: ContexteTerminal): Famille {
     methode: DefinitionRoute["methode"],
     chemin: string,
     traiter: (c: ContexteTerminal, q: FastifyRequest, r: FastifyReply) => unknown,
-  ): DefinitionRoute => ({
-    methode,
-    chemin,
-    processus: ["toolhost"],
-    acces: "enveloppe",
-    traiter: (q, r) => traiter(ctx, q, r),
-  });
+  ): DefinitionRoute => routesOf("enveloppe")(methode, chemin, (q, r) => traiter(ctx, q, r));
   return {
     nom: "terminal",
     routes: [

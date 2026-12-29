@@ -15,7 +15,7 @@ export interface OptionsDumps {
 /** The name the frozen zones (desktop, OAuth) and the old HTTP layer import `DecimalJson` by. */
 export { DecimalJson as FlottantPy };
 
-/** `float(x)` à écrire : entier ou non fini en FlottantPy (comme le mode « valeurs » de pyJsonLoads), sinon tel quel. */
+/** `float(x)` to write: a whole or non-finite number as `FlottantPy` (as `pyJsonLoads` reads it), any other as it is. */
 export function versFlottantPy(x: number): number | DecimalJson {
   return Number.isInteger(x) || !Number.isFinite(x) ? new DecimalJson(x) : x;
 }

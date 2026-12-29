@@ -31,6 +31,7 @@ import {
 import type { FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import type { Journal } from "../journal";
 import { redactedCause } from "../redacted-cause";
 
@@ -392,11 +393,7 @@ async function meDelete(requete: FastifyRequest): Promise<Dict> {
 }
 
 export function routesMe(log: Journal): DefinitionRoute[] {
-  const route = (
-    methode: "GET" | "POST" | "DELETE",
-    chemin: string,
-    traiter: (q: FastifyRequest) => Promise<Dict>,
-  ): DefinitionRoute => ({ methode, chemin, processus: ["toolhost"], acces: "enveloppe", traiter });
+  const route = routesOf("enveloppe");
   return [
     route("GET", "/api/sandbox/me", (q) => meGet(q, log)),
     route("POST", "/api/sandbox/me", (q) => mePost(q, log)),

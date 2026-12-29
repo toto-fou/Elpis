@@ -9,6 +9,7 @@ import type { Traitement } from "@elpis/http";
 import type { ArchiveAgent } from "@elpis/sandbox";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { ARCHIVE_MAX_FILES, ARCHIVE_TOO_MANY, ARCHIVE_WALK_S, ouvrirArchive, relayer } from "./aides";
 import { viaAgent, relEditeur, jsonReply, uidDe } from "./common";
 import type { FilesContext } from "./common";
@@ -91,13 +92,7 @@ export function routesDownloadJobs(ctx: FilesContext): DefinitionRoute[] {
     return relayer(r, j.archive, j.name, "application/zip", ctx.journal);
   };
 
-  const route = (methode: "GET" | "POST", chemin: string, traiter: Traitement): DefinitionRoute => ({
-    methode,
-    chemin,
-    processus: ["toolhost"],
-    acces: "enveloppe",
-    traiter,
-  });
+  const route = routesOf("enveloppe");
   return [
     route("POST", "/api/sandbox/download/job", start),
     route("GET", "/api/sandbox/download/job/:id", fetch),

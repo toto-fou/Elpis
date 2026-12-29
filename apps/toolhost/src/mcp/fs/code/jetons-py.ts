@@ -264,7 +264,7 @@ class Decoupeur {
     this.i = j + (triple ? 3 : 1);
     if (prefixe.includes("f")) {
       const internes: Jeton[] = [];
-      this.corpsF(q, triple, brut, internes, l1);
+      this.corps(q, triple, l1, brut, internes);
       this.jeton("FSTRING", this.s.slice(debut, this.i), l1, internes);
       return true;
     }
@@ -280,11 +280,12 @@ class Decoupeur {
     );
   }
 
-  private corps(q: string, triple: boolean, l1: number): void {
+  /** Body of a string up to its closing quote; in an f-string (`champs`), also `{{ }}` and the fields `{expr!c:spec}`, whose expressions keep their names. */
+  private corps(q: string, triple: boolean, l1: number, brut = false, champs: Jeton[] | null = null): void {
     for (;;) {
       const c = this.s[this.i];
       if (c === undefined) throw this.nonTerminee(triple, l1);
-      if (c === "\\") {
+      if (c === "\\" && !(champs !== null && brut)) {
         this.i++;
         const d = this.s[this.i];
         if (d === undefined) throw this.nonTerminee(triple, l1);
@@ -302,50 +303,10 @@ class Decoupeur {
         return;
       }
       this.i++;
-    }
-  }
-
-  /** Corps d'une f-string : texte, `{{ }}`, champs `{expr!c:spec}` (les noms des expressions sont gardés). */
-  private corpsF(q: string, triple: boolean, brut: boolean, internes: Jeton[], l1: number): void {
-    for (;;) {
-      const c = this.s[this.i];
-      if (c === undefined) throw this.nonTerminee(triple, l1);
-      if (c === "\\" && !brut) {
-        this.i++;
-        const d = this.s[this.i];
-        if (d === undefined) throw this.nonTerminee(triple, l1);
-        if (d === "\n" || d === "\r") this.passerFinLigne();
-        else this.i++;
-        continue;
-      }
-      if (c === "\\") {
-        this.i++;
-        continue;
-      }
-      if (c === "\n" || c === "\r") {
-        if (!triple) throw this.nonTerminee(false, l1);
-        this.passerFinLigne();
-        continue;
-      }
-      if (c === q && (!triple || this.s.startsWith(q.repeat(3), this.i))) {
-        this.i += triple ? 3 : 1;
-        return;
-      }
-      if (c === "{" && this.s[this.i + 1] === "{") {
-        this.i += 2;
-        continue;
-      }
-      if (c === "}" && this.s[this.i + 1] === "}") {
-        this.i += 2;
-        continue;
-      }
-      if (c === "}") throw this.erreur("f-string: single '}' is not allowed");
-      if (c === "{") {
-        this.i++;
-        this.champF(q, triple, brut, internes, l1);
-        continue;
-      }
-      this.i++;
+      if (champs === null || (c !== "{" && c !== "}")) continue;
+      if (this.s[this.i] === c) this.i++;
+      else if (c === "}") throw this.erreur("f-string: single '}' is not allowed");
+      else this.champF(q, triple, brut, champs, l1);
     }
   }
 

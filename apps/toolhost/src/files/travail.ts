@@ -9,6 +9,7 @@ import { HttpError, warnThrottled } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { ouvrirArchive } from "./aides";
 import { viaAgent, jsonReply, uidDe } from "./common";
 import type { FilesContext } from "./common";
@@ -187,15 +188,11 @@ async function restaurerFichier(ctx: FilesContext, q: FastifyRequest): Promise<R
 }
 
 export function routesTravail(ctx: FilesContext): DefinitionRoute[] {
-  const route = (chemin: string, traiter: DefinitionRoute["traiter"]): DefinitionRoute => ({
-    methode: "POST",
-    chemin,
-    processus: ["toolhost"],
-    acces: "enveloppe",
-    traiter,
-  });
+  const route = routesOf("enveloppe");
   return [
-    route("/api/internal/sandbox/backup-work", (q, r) => sauvegarderTravail(ctx, q, r)),
-    route("/api/internal/sandbox/work-file", async (q, r) => jsonReply(r, await restaurerFichier(ctx, q))),
+    route("POST", "/api/internal/sandbox/backup-work", (q, r) => sauvegarderTravail(ctx, q, r)),
+    route("POST", "/api/internal/sandbox/work-file", async (q, r) =>
+      jsonReply(r, await restaurerFichier(ctx, q)),
+    ),
   ];
 }

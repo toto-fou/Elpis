@@ -10,9 +10,10 @@ import type { Dict } from "@elpis/common";
 import { schemaCorpsDiagnostics } from "@elpis/contracts";
 import { parseBody } from "@elpis/http";
 import { pythonInterpreter } from "@elpis/mcp";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { jsonReply } from "./common";
 import { nomDe } from "./lecture";
 import { parseRuffDiagnostics } from "./ruff-schema";
@@ -69,12 +70,7 @@ function executer(argv: readonly string[], entree: Buffer, delaiS: number): Prom
   });
 }
 
-function route(
-  chemin: string,
-  traiter: (q: FastifyRequest, r: FastifyReply) => Promise<unknown>,
-): DefinitionRoute {
-  return { methode: "POST", chemin, processus: ["toolhost"], acces: "enveloppe", traiter };
-}
+const route = routesOf("enveloppe");
 
 /** `api_sandbox_lint` : diagnostics de `ruff check` au format de Monaco ; toute panne rendue dans `error`. */
 async function analyser(q: FastifyRequest): Promise<Dict> {
@@ -142,7 +138,7 @@ async function formater(q: FastifyRequest): Promise<Dict> {
 
 export function routesOutils(): DefinitionRoute[] {
   return [
-    route("/api/sandbox/lint", async (q, r) => jsonReply(r, await analyser(q))),
-    route("/api/sandbox/format", async (q, r) => jsonReply(r, await formater(q))),
+    route("POST", "/api/sandbox/lint", async (q, r) => jsonReply(r, await analyser(q))),
+    route("POST", "/api/sandbox/format", async (q, r) => jsonReply(r, await formater(q))),
   ];
 }

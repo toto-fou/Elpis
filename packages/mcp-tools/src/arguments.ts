@@ -13,8 +13,6 @@ export const VERSION_PYDANTIC = "2.13";
 export interface Signature {
   readonly fonction: string;
   readonly parametres: Champs;
-  /** Paramètres déclarés après `*` : l'absence d'un requis est « missing_keyword_only_argument ». */
-  readonly motsClesSeuls?: boolean;
 }
 
 export type ResultatArguments =
@@ -54,27 +52,17 @@ export function validerArguments(signature: Signature, args: Dict): ResultatArgu
   const copie = ordinaire(args) as Dict;
   const erreurs: ErreurPy[] = [];
   const valeurs: Dict = {};
-  const acceptees = new Set<string>();
   for (const [nom, schema] of Object.entries(signature.parametres)) {
-    const cle = schema.options.alias ?? nom;
-    acceptees.add(cle);
-    if (Object.hasOwn(copie, cle)) {
-      const r = validerPy(schema, copie[cle], [cle]);
+    if (Object.hasOwn(copie, nom)) {
+      const r = validerPy(schema, copie[nom], [nom]);
       if (r.ok) valeurs[nom] = r.valeur;
       else erreurs.push(...r.erreurs);
     } else if (schema.options.defaut) valeurs[nom] = schema.options.defaut();
-    else if (signature.motsClesSeuls)
-      erreurs.push({
-        type: "missing_keyword_only_argument",
-        loc: [cle],
-        msg: "Missing required keyword only argument",
-        input: copie,
-      });
     else
-      erreurs.push({ type: "missing_argument", loc: [cle], msg: "Missing required argument", input: copie });
+      erreurs.push({ type: "missing_argument", loc: [nom], msg: "Missing required argument", input: copie });
   }
   for (const k of Object.keys(copie))
-    if (!acceptees.has(k))
+    if (!Object.hasOwn(signature.parametres, k))
       erreurs.push({
         type: "unexpected_keyword_argument",
         loc: [k],

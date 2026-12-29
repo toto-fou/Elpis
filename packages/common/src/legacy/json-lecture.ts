@@ -482,7 +482,7 @@ function lireCorps(texte: string): unknown {
   return commeLePython(valeur, texte) ? valeur : decoderJsonPy(texte);
 }
 
-/** `json.loads(octets)` de Python 3.13 en mode « corps », décodage de `detect_encoding` compris. */
+/** `json.loads(bytes)` of a request body, the decoding of `detect_encoding` included. */
 export function pyJsonLoadsOctets(octets: Uint8Array): unknown {
   return lireCorps(texteJsonPy(octets));
 }

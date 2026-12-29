@@ -7,10 +7,10 @@ import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from ".";
 import type { AgentClient, GrepFound, GrepSummary, ReadStat } from ".";
 import { schemaCorpsVerifierEtats, treeFoldersBodySchema } from "@elpis/contracts";
 import { boolParam, parseBody, parseParams, textParam } from "@elpis/http";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { fichierAgent, reponseAgent, typeAvecCharset } from "../reponse-agent";
 import {
   ARCHIVE_MAX_FILES,
@@ -87,13 +87,7 @@ function pourcentage(x: number): number {
   return x > 100 ? 100 : Number(fixedText(x, 1));
 }
 
-function routeLecture(
-  methode: "GET" | "POST",
-  chemin: string,
-  traiter: (q: FastifyRequest, r: FastifyReply) => Promise<unknown>,
-): DefinitionRoute {
-  return { methode, chemin, processus: ["toolhost"], acces: "enveloppe", traiter };
-}
+const route = routesOf("enveloppe");
 
 async function agentDe(ctx: FilesContext, uid: number, libelle: string): Promise<AgentClient> {
   return viaAgent(libelle, () => ctx.bac.agent(uid));
@@ -266,7 +260,7 @@ async function verifierEtats(
 
 export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
   return [
-    routeLecture("GET", "/api/sandbox/tree", async (q, r) => {
+    route("GET", "/api/sandbox/tree", async (q, r) => {
       const { include_hidden } = parseParams(q, {
         query: { include_hidden: boolParam().default(false) },
       }).query;
@@ -289,7 +283,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
         max_entries: TREE_MAX_ENTRIES,
       });
     }),
-    routeLecture("POST", "/api/sandbox/tree", async (q, r) => {
+    route("POST", "/api/sandbox/tree", async (q, r) => {
       const body = parseBody(q, treeFoldersBodySchema);
       const uid = uidDe(q);
       const racine = await ctx.bac.racine(uid);
@@ -322,7 +316,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
         }
       return jsonReply(r.header("cache-control", "no-cache"), { root: nomDe(racine), folders, gone });
     }),
-    routeLecture("GET", "/api/sandbox/quota", async (q, r) => {
+    route("GET", "/api/sandbox/quota", async (q, r) => {
       const uid = uidDe(q);
       const racine = await ctx.bac.racine(uid);
       const qMb = await quotaMb(ctx.rappel, uid);
@@ -338,7 +332,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
         remaining_bytes: qMb > 0 ? Math.max(0, quotaOctets - utilise) : null,
       });
     }),
-    routeLecture("GET", "/api/sandbox/serve/*", async (q, r) => {
+    route("GET", "/api/sandbox/serve/*", async (q, r) => {
       const { "*": path } = parseParams(q, { path: { "*": textParam() } }).path;
       const uid = uidDe(q);
       const trouve = await fichierAgent(await ctx.bac.racine(uid), () => agentDe(ctx, uid, "Read"), path);
@@ -346,7 +340,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       const [agent, rel, e] = trouve;
       return reponseAgent(q, r, agent, rel, e, contentTypeOf(nomDe(rel)) || "text/plain");
     }),
-    routeLecture("GET", "/api/sandbox/search", async (q, r) => {
+    route("GET", "/api/sandbox/search", async (q, r) => {
       const { q: texte, mode } = parseParams(q, {
         query: { q: textParam(), mode: textParam().default("content") },
       }).query;
@@ -405,7 +399,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       const items = await viaAgent("Search", async () => trouves.map((h) => apercuRecherche(h, apercu)));
       return jsonReply(r, { items, errors: liste.errors, truncated });
     }),
-    routeLecture("GET", "/api/sandbox/download", async (q, r) => {
+    route("GET", "/api/sandbox/download", async (q, r) => {
       const { path } = parseParams(q, { query: { path: textParam() } }).query;
       const uid = uidDe(q);
       const racine = await ctx.bac.racine(uid);
@@ -449,7 +443,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
         entetesTelechargement(nom, servie, "X-Mtime, X-Size"),
       );
     }),
-    routeLecture("GET", "/api/sandbox/read-docx", async (q, r) => {
+    route("GET", "/api/sandbox/read-docx", async (q, r) => {
       const { path } = parseParams(q, { query: { path: textParam() } }).query;
       const uid = uidDe(q);
       if (!path || Array.from(path).length > 1024) throw new HttpError(400, "Invalid path");
@@ -486,14 +480,14 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
         format: "docx",
       });
     }),
-    routeLecture("POST", "/api/sandbox/check-mtimes", async (q, r) => {
+    route("POST", "/api/sandbox/check-mtimes", async (q, r) => {
       const uid = uidDe(q);
       return jsonReply(r, await verifierEtats(ctx, uid, parseBody(q, schemaCorpsVerifierEtats)));
     }),
-    routeLecture("GET", "/api/sandbox/history", async (q, r) => {
+    route("GET", "/api/sandbox/history", async (q, r) => {
       return jsonReply(noCache(r), await sessionInfo(uidDe(q)));
     }),
-    routeLecture("GET", "/api/sandbox/history/file", async (q, r) => {
+    route("GET", "/api/sandbox/history/file", async (q, r) => {
       const { path } = parseParams(q, { query: { path: textParam().default("") } }).query;
       const uid = uidDe(q);
       if (!path || Array.from(path).length > 1024) throw new HttpError(400, "Path required");
@@ -515,7 +509,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       ent["current"] = courant;
       return jsonReply(noCache(r), ent);
     }),
-    routeLecture("GET", "/api/sandbox/history/blob", async (q, r) => {
+    route("GET", "/api/sandbox/history/blob", async (q, r) => {
       const { sha } = parseParams(q, { query: { sha: textParam().default("") } }).query;
       const donnees = await getBlob(uidDe(q), (sha || "").toLowerCase());
       if (donnees === null) throw new HttpError(404, "Version not found");

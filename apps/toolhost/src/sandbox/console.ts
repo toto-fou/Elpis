@@ -22,6 +22,7 @@ import { auditEvent, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { textLines } from "../mcp/fs/lines";
 import { jsonReply } from "../base";
 import { uidDe } from "./routes-me";
@@ -225,17 +226,7 @@ async function collectIdle(request: FastifyRequest, reply: FastifyReply): Promis
 }
 
 export function consoleRoutes(): DefinitionRoute[] {
-  const route = (
-    method: "GET" | "POST",
-    url: string,
-    handle: DefinitionRoute["traiter"],
-  ): DefinitionRoute => ({
-    methode: method,
-    chemin: url,
-    processus: ["toolhost"],
-    acces: "enveloppe",
-    traiter: handle,
-  });
+  const route = routesOf("enveloppe");
   return [
     route("GET", "/api/internal/sandboxes/health", healthCheck),
     route("GET", "/api/internal/sandboxes/running", runningContainers),

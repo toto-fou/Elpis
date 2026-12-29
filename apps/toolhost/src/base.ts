@@ -7,6 +7,7 @@ import { hostStdioCommand, FAMILY_NAMES } from "@elpis/mcp";
 import type { FastifyReply } from "fastify";
 
 import type { Famille } from "./app";
+import { routesOf } from "./routes";
 import { publicDict } from "./config";
 import type { ToolhostConfig } from "./config";
 import { currentSession, startSession } from "./files";
@@ -110,40 +111,24 @@ export function buildManifest(ctx: BaseContext, transport: string, baseUrl: stri
   };
 }
 
+const route = routesOf("enveloppe");
+
 export function createBaseFamily(ctx: BaseContext): Famille {
   return {
     nom: "socle",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/health",
-        processus: ["toolhost"],
-        acces: "public",
-        traiter: (_req, rep) => jsonReply(rep, health(ctx)),
-      },
-      {
-        methode: "GET",
-        chemin: "/manifest",
-        processus: ["toolhost"],
-        acces: "enveloppe",
-        traiter: (req, rep) => {
-          const q = parseParams(req, {
-            query: { transport: textParam().default("http"), base_url: textParam().default("") },
-          }).query;
-          return jsonReply(rep, buildManifest(ctx, q.transport, q.base_url));
-        },
-      },
-      {
-        methode: "POST",
-        chemin: FILE_HISTORY_SESSION_PATH,
-        processus: ["toolhost"],
-        acces: "enveloppe",
-        traiter: async (req, rep) => {
-          const uid = Math.trunc(req.identite?.user_id ?? 0);
-          const sid = await startSession(uid);
-          return jsonReply(rep, { ok: (await currentSession(uid)) === sid, id: sid });
-        },
-      },
+      routesOf("public")("GET", "/health", (_req, rep) => jsonReply(rep, health(ctx))),
+      route("GET", "/manifest", (req, rep) => {
+        const q = parseParams(req, {
+          query: { transport: textParam().default("http"), base_url: textParam().default("") },
+        }).query;
+        return jsonReply(rep, buildManifest(ctx, q.transport, q.base_url));
+      }),
+      route("POST", FILE_HISTORY_SESSION_PATH, async (req, rep) => {
+        const uid = Math.trunc(req.identite?.user_id ?? 0);
+        const sid = await startSession(uid);
+        return jsonReply(rep, { ok: (await currentSession(uid)) === sid, id: sid });
+      }),
     ],
   };
 }

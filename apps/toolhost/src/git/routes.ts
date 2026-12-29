@@ -45,6 +45,7 @@ import type { FastifyRequest } from "fastify";
 import type { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { buildTree, jsonReply, TREE_MAX_ENTRIES, uidDe, firstEntry } from "../files/common";
 import type { FilesContext } from "../files/common";
 import { redactedCause } from "../redacted-cause";
@@ -455,13 +456,10 @@ export function gitRoutes(ctx: FilesContext): DefinitionRoute[] {
     method: "GET" | "POST",
     name: string,
     handle: (q: FastifyRequest, uid: number) => Promise<unknown>,
-  ): DefinitionRoute => ({
-    methode: method,
-    chemin: `/api/sandbox/git/${name}`,
-    processus: ["toolhost"],
-    acces: "enveloppe",
-    traiter: async (q, r) => jsonReply(r, await relayed(() => handle(q, uidDe(q)))),
-  });
+  ): DefinitionRoute =>
+    routesOf("enveloppe")(method, `/api/sandbox/git/${name}`, async (q, r) =>
+      jsonReply(r, await relayed(() => handle(q, uidDe(q)))),
+    );
   const withRepo = <S extends z.ZodType<{ readonly repo?: string | undefined }>>(
     name: string,
     schema: S,

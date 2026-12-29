@@ -99,21 +99,8 @@ export const pwFind = (s: ServicesBrowser) =>
       if (a.max_items) params["max_items"] = clampItems(a.max_items);
       return client.req("GET", "/smart_inspect", { params });
     }
-    const [payload] = buildLocatorPayload({
-      target,
-      role: a.role,
-      name: a.name,
-      text: a.text,
-      label: a.label,
-      placeholder: a.placeholder,
-      test_id: a.test_id,
-      css: a.css,
-      xpath: a.xpath,
-      alt: a.alt,
-      title: a.title,
-      nth: a.nth,
-      max: a.max_items ? clampItems(a.max_items) : a.max,
-    });
+    const max = a.max_items ? clampItems(a.max_items) : a.max;
+    const [payload] = buildLocatorPayload({ ...a, target, max });
     payload["session_id"] = a.session_id;
     if (a.include_frames) payload["include_frames"] = true;
     return client.req("POST", "/locator", { json: payload });
@@ -205,20 +192,7 @@ export const pwAct = (s: ServicesBrowser) =>
         `action=${JSON.stringify(gesture)} unknown`,
         `use: ${[...Object.keys(GESTURES), ...Object.keys(NAV), "pick"].join("|")}`,
       );
-    const [payload, resolved] = buildLocatorPayload({
-      target,
-      role: a.role,
-      name: a.name,
-      text: a.text,
-      label: a.label,
-      placeholder: a.placeholder,
-      test_id: a.test_id,
-      css: a.css,
-      xpath: a.xpath,
-      alt: a.alt,
-      title: a.title,
-      ref: a.ref,
-    });
+    const [payload, resolved] = buildLocatorPayload({ ...a, target });
     const direction = a.direction;
     const amount = a.amount;
     const type =

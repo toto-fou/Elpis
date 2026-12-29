@@ -107,6 +107,7 @@ export const APPS: Readonly<Record<string, App>> = {
           "manifest.ts",
           "porte.ts",
           "redacted-cause.ts",
+          "routes.ts",
           "tool-refusal.ts",
           "toolhost-config-schema.ts",
           "utf8-json.ts",

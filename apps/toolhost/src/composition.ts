@@ -14,6 +14,7 @@ import { AgentClient } from "./files";
 import { Agent } from "undici";
 
 import type { Famille } from "./app";
+import { routesOf } from "./routes";
 import { BAC_DU_COMPTE, creerFamilleApercuFichiers } from "./apercu-fichiers";
 import type { BacDuCompte } from "./apercu-fichiers";
 import { creerFamilleBac } from "./sandbox/famille";
@@ -91,13 +92,7 @@ function facadeFamily(ctx: ContexteFacade): Famille {
   return {
     nom: "mcp",
     contexte: contexteFacade(ctx),
-    routes: CHEMINS_FACADE.map((route) => ({
-      methode: METHODES,
-      chemin: route,
-      processus: ["toolhost"],
-      acces: "mcp",
-      traiter: handle,
-    })),
+    routes: CHEMINS_FACADE.map((route) => routesOf("mcp")(METHODES, route, handle)),
   };
 }
 

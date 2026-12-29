@@ -253,7 +253,6 @@ export interface ChatRootRefs {
   inputRef: Ref<HTMLTextAreaElement | null>;
   isStreaming: Ref<boolean>;
   currentView: Ref<string>;
-  isAdminView?: Ref<boolean>;
   isUserScrolling: Ref<boolean>;
   showSidebar?: Ref<boolean>;
   features?: Ref<Record<string, unknown> | null>;

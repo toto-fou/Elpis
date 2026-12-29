@@ -23,7 +23,7 @@ provideAdminDomain(r);
   <AppChrome />
   <LoginCards />
 
-  <!-- Console locked on the admin view (page flag set by the entry). -->
+  <!-- The console, once signed in. -->
   <div v-if="r.user" class="h-full w-full flex bg-slate-50 overflow-hidden">
     <ConsoleShell />
     <TransferModal />

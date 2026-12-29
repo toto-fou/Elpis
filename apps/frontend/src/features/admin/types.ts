@@ -61,7 +61,6 @@ export interface CtxAdmin {
   nextTick(): Promise<void>;
   handleSessionExpired?(): unknown;
   loadPublicConfig(): unknown;
-  liveLogs?: Ref<LogEntry[]>;
   /** Factory of the live log stream (EventSource by default; replaced in the tests). */
   createLogSource?: (url: string) => EventSourceLike;
   showNewUserModal?: Ref<boolean>;

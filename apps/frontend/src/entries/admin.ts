@@ -6,6 +6,7 @@ import "../platform/zod-no-eval";
 import "@highlightjs/cdn-assets/styles/github-dark.min.css";
 import "../styles/racine.css";
 
+import { CONSOLE_NAMESPACES } from "@elpis/i18n";
 import { createApp } from "vue";
 import vendorMap from "virtual:elpis-vendor";
 
@@ -16,7 +17,7 @@ import { setVendorMap } from "../platform/vendor";
 
 installConsolePage();
 setVendorMap(vendorMap);
-await startI18n({ title: "boot:console.title" });
+await startI18n({ title: "boot:console.title", namespaces: CONSOLE_NAMESPACES });
 const app = createApp(AppConsole);
 installI18n(app);
 app.mount("#app");

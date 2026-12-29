@@ -3,11 +3,12 @@
 import { pathCovers, typedPath } from "@elpis/common/repo-url";
 import type { GenreSecret, PolitiqueSecret, SecretApplicable } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
+import { nowSeconds } from "@elpis/common";
 
 import { contexteDeConversation, genreAttachable, idsAttaches } from "./attache";
 import { ErreurSecret } from "./erreurs";
 import { exactHost, readPolicy, exactHttpOrigin, listOrigins, byOrigins, gitScope } from "./scope";
-import { dechiffrerLigne, journaliser, lignesDe, lireLigneParNom, maintenant, porteeDe } from "./stockage";
+import { dechiffrerLigne, journaliser, lignesDe, lireLigneParNom, porteeDe } from "./stockage";
 import type { Acteur, LigneSecret, Proprietaire } from "./stockage";
 
 /** What the caller asks: the usage (the expected kind), the target, and the secret designated by name when there is one. */
@@ -270,7 +271,7 @@ export async function readSecretForUse(
     if (e instanceof ErreurSecret) return refuse({ ...d, nom: l.name }, c, e.statut, e.code, e.message);
     throw e;
   }
-  const t = maintenant();
+  const t = nowSeconds();
   await base.ecriture((x) =>
     x.run("UPDATE vault_secrets SET use_count = use_count + 1, last_used_at = ? WHERE id = ?", [t, l.id]),
   );

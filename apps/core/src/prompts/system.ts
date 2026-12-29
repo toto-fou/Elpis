@@ -3,7 +3,7 @@
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { bestEffort, isErrno, safeSlice, warnThrottled } from "@elpis/common";
+import { bestEffort, errorMessage, isErrno, readTextLf, safeSlice, warnThrottled } from "@elpis/common";
 import { config, promptFolders, promptSource } from "@elpis/config";
 import type { TextPath } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
@@ -11,13 +11,11 @@ import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { CTX } from "../context/config-contexte";
 import { journal } from "../journal";
-import { readTextLf } from "../memory/magasin";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";
 import type { SkillSpec } from "../skills/bibliotheque";
 import { comparerChemins, estDossier, estErreurOs, stemDe } from "../skills/chemins";
 
 const log = (): ReturnType<typeof journal> => journal("skills");
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const SKILLS_HEADER =
   "# Skills\n\n" +
@@ -179,7 +177,7 @@ export async function buildSkillsBlock(
   try {
     skills = await discoverSkills(await userSkillsDir(uid), { includeLearned: false });
   } catch (e) {
-    log().warn(`discover failed: ${errorText(e)}`);
+    log().warn(`discover failed: ${errorMessage(e)}`);
     return null;
   }
   if (skills.length === 0) return null;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/resolver.ts — git credentials typed in the editor, stored in the vault for the repository's host, and import of the old `.git-credentials.json`. */
-import { warnThrottled } from "@elpis/common";
+import { UTF8, warnThrottled } from "@elpis/common";
 import {
   coveringAccount,
   credentialScope,
@@ -84,7 +84,7 @@ export async function importLegacyGitCredentials(
   if (!uid) return 0;
   let entries: unknown;
   try {
-    entries = JSON.parse(new TextDecoder("utf-8", { ignoreBOM: true }).decode(data));
+    entries = JSON.parse(UTF8.lenient.decode(data));
   } catch (e) {
     if (e instanceof SyntaxError) return 0;
     throw e;

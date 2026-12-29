@@ -2,7 +2,7 @@
 /** packages/locks/src/battement.ts — battement des prises longues : un fil dédié rafraîchit le mtime toutes les P/3, même quand la boucle principale est occupée. */
 import { Worker } from "node:worker_threads";
 
-import { journalDe } from "./ports";
+import { errorMessage, journalDe } from "@elpis/common";
 
 /** Code du fil (CommonJS, évalué) : n'écrit le mtime que d'un fichier ouvert sans suivre de lien et portant nos octets. */
 const CODE_FIL = `
@@ -90,9 +90,7 @@ function filActif(): Worker {
       const neuf = filActif();
       for (const [id, b] of actifs) poster(neuf, id, b);
     } catch (e) {
-      journalDe("verrou").error(
-        `heartbeat thread not restarted: ${e instanceof Error ? e.message : String(e)}`,
-      );
+      journalDe("verrou").error(`heartbeat thread not restarted: ${errorMessage(e)}`);
     }
   };
   w.on("error", (e) => perdu(e.message));

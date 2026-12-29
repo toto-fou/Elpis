@@ -8,8 +8,8 @@ import { Readable } from "node:stream";
 import { floatLiteral } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-const JOURS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MOIS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+import { firstRawHeader } from "./requete";
+
 const MILLIARD = 1_000_000_000n;
 
 export type OptionsFichier = {
@@ -40,7 +40,7 @@ export class PlageInsatisfiable extends Error {
 }
 
 /** Modification time in seconds as `sec + nsec * 1e-9`, the value the ETag hashes and Last-Modified shows (clients keep the ETags they were sent; the image route vectors pin them). */
-function headerMtime(mtimeNs: bigint): number {
+export function headerMtime(mtimeNs: bigint): number {
   let sec = mtimeNs / MILLIARD;
   let nsec = mtimeNs % MILLIARD;
   if (nsec < 0n) [sec, nsec] = [sec - 1n, nsec + MILLIARD];
@@ -59,13 +59,7 @@ export function formatdateGmt(t: number): string {
   const fp = arrondiDemiPair((t - ip) * 1e6);
   if (fp >= 1e6) ip += 1;
   else if (fp < 0) ip -= 1;
-  const d = new Date(ip * 1000);
-  const deux = (n: number): string => String(n).padStart(2, "0");
-  return (
-    `${JOURS[d.getUTCDay()]}, ${deux(d.getUTCDate())} ${MOIS[d.getUTCMonth()]} ` +
-    `${String(d.getUTCFullYear()).padStart(4, "0")} ${deux(d.getUTCHours())}:${deux(d.getUTCMinutes())}:` +
-    `${deux(d.getUTCSeconds())} GMT`
-  );
+  return new Date(ip * 1000).toUTCString();
 }
 
 /** `set_stat_headers` : taille, date de modification et ETag (`md5("<st_mtime>-<st_size>")`). */
@@ -149,13 +143,6 @@ export function parseRangeHeader(httpRange: string, taille: number): [number, nu
   return fusion;
 }
 
-/** First value of a received header, without Node's joining of duplicates. */
-function entete(requete: FastifyRequest, nom: string): string | undefined {
-  const brut = requete.raw.rawHeaders;
-  for (let i = 0; i + 1 < brut.length; i += 2) if (brut[i]?.toLowerCase() === nom) return brut[i + 1];
-  return undefined;
-}
-
 function texte(reponse: FastifyReply, statut: number, corps: string, entetes: Record<string, string> = {}) {
   return reponse.code(statut).headers(entetes).type("text/plain; charset=utf-8").send(corps);
 }
@@ -223,8 +210,8 @@ async function envoyer(
   if (!s.isFile()) throw new Error(`File at path ${chemin} is not a file.`);
   for (const [k, v] of Object.entries(entetesStat(s.mtimeNs, s.size))) h[k] ??= v;
   const taille = Number(s.size);
-  const plage = entete(requete, "range");
-  const siPlage = entete(requete, "if-range");
+  const plage = firstRawHeader(requete, "range");
+  const siPlage = firstRawHeader(requete, "if-range");
   if (
     plage === undefined ||
     (siPlage !== undefined && siPlage !== h["last-modified"] && siPlage !== h["etag"])

@@ -5,7 +5,7 @@ import type { Dirent } from "node:fs";
 import { lstat, opendir, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { bestEffort, fixedText, isErrno } from "@elpis/common";
+import { bestEffort, fixedText, isAbsent, isErrno, nowSeconds } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
@@ -13,7 +13,6 @@ import { formatsFor } from "@elpis/i18n";
 import type { TextKey } from "@elpis/i18n";
 
 import { currentLanguage, decimals, t } from "../../language";
-import { isFsAbsent } from "../expected-errors";
 import { storedCount } from "../figures-schema";
 import type { PointSysteme } from "../moniteur";
 import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../sondes";
@@ -155,15 +154,11 @@ export function bucketLabel(iso: string): string {
   return iso.length >= 16 ? `${day} ${iso.slice(11, 16)}` : day;
 }
 
-export function maintenant(): number {
-  return Date.now() / 1000;
-}
-
 /** `_count_metric` : événements d'un type sur la fenêtre. */
 export async function countMetric(x: Executeur, eventType: string, hours = 24): Promise<number> {
   const [r] = await x.valeurs("SELECT COUNT(*) FROM metric_events WHERE event_type=? AND created_at>?", [
     eventType,
-    maintenant() - hours * 3600,
+    nowSeconds() - hours * 3600,
   ]);
   return r ? storedCount(r[0], "metric count") : 0;
 }
@@ -172,7 +167,7 @@ export async function countMetric(x: Executeur, eventType: string, hours = 24): 
 export async function avgMetric(x: Executeur, eventType: string, hours = 24): Promise<number> {
   const [r] = await x.valeurs(
     "SELECT AVG(value) FROM metric_events WHERE event_type=? AND created_at>? AND value>0",
-    [eventType, maintenant() - hours * 3600],
+    [eventType, nowSeconds() - hours * 3600],
   );
   const v = r?.[0];
   return v === null || v === undefined ? 0 : Number(fixedText(Number(v), 1));
@@ -189,7 +184,7 @@ export async function percentilesMetric(
   percentiles: readonly number[],
 ): Promise<number[]> {
   const filtre = "event_type=? AND created_at>? AND value>0";
-  const params = [eventType, maintenant() - hours * 3600];
+  const params = [eventType, nowSeconds() - hours * 3600];
   const lignes =
     x.dialecte === "postgres"
       ? await x.valeurs(
@@ -233,7 +228,7 @@ export async function distinctUsers(x: Executeur, hours: number): Promise<number
   const [r] = await x.valeurs(
     `SELECT COUNT(DISTINCT ${user}) FROM metric_events WHERE event_type='message_sent' AND created_at>? ` +
       `  AND ${user} IS NOT NULL   AND ${user} != ''`,
-    [maintenant() - hours * 3600],
+    [nowSeconds() - hours * 3600],
   );
   return r ? storedCount(r[0], "metric count") : 0;
 }
@@ -276,7 +271,7 @@ export async function dirSizeBytes(racine: string): Promise<number> {
           }
         }
       },
-      isFsAbsent,
+      isAbsent,
     );
     const sousDossiers: string[] = [];
     const fichiers: string[] = [];
@@ -288,7 +283,7 @@ export async function dirSizeBytes(racine: string): Promise<number> {
           (await bestEffort(
             "[observability] stat symlink",
             () => stat(p).then((x) => x.isDirectory()),
-            isFsAbsent,
+            isAbsent,
           )) ?? false;
       if (!estDossier) fichiers.push(p);
       else if (!e.isSymbolicLink()) sousDossiers.push(p);
@@ -298,7 +293,7 @@ export async function dirSizeBytes(racine: string): Promise<number> {
         fichiers
           .slice(i, i + 64)
           .map((f) =>
-            bestEffort("[observability] lstat file", () => lstat(f).then((x) => x.size), isFsAbsent).then(
+            bestEffort("[observability] lstat file", () => lstat(f).then((x) => x.size), isAbsent).then(
               (taille) => taille ?? 0,
             ),
           ),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/ops/work-reply-schema.ts — what the tool host of an account's sandbox says about its /work (entries, summary, upload verdict): names and sizes come from a filesystem user code can rewrite, so each entry and each skipped note is read on its own and a bad one is left out, never failing the whole backup or restore. */
-import { estDict, readEach, readOne } from "@elpis/common";
+import { estDict, readEach, readOne, textOf } from "@elpis/common";
 import { z } from "zod";
 
 /** A finite JSON number (nanosecond times above 2^53 read as the nearest double). */
@@ -62,13 +62,12 @@ export function readUploadReply(d: unknown): UploadReply {
   const status = raw["status"];
   return {
     ok: raw["ok"] === true,
-    code: typeof raw["code"] === "string" ? raw["code"] : "",
+    code: textOf(raw["code"]),
     status: typeof status === "number" && Number.isSafeInteger(status) && status >= 0 ? status : 0,
   };
 }
 
 /** The `error` and `message` of a stream error frame, each read on its own. */
 export function readStreamError(frame: Record<string, unknown>): { code: string; message: string } {
-  const text = (v: unknown): string => (typeof v === "string" ? v : "");
-  return { code: text(frame["error"]), message: text(frame["message"]) };
+  return { code: textOf(frame["error"]), message: textOf(frame["message"]) };
 }

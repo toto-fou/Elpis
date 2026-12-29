@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/gabarits.ts — prompt templates of an account, called with "/template <name>". */
-import { safeSlice } from "@elpis/common";
+import { nowSeconds, safeSlice } from "@elpis/common";
 import { ErreurIntegrite } from "@elpis/db";
 import type { Base, Executeur, Ligne } from "@elpis/db";
-
-import { maintenant } from "./stockage";
 
 const NOM = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const TITRE_MAX = 120;
@@ -67,7 +65,7 @@ export async function createTemplate(
   data: PostedTemplate,
 ): Promise<Record<string, unknown>> {
   const t = normaliser(data);
-  const quand = maintenant();
+  const quand = nowSeconds();
   return base.transaction(async (tx) => {
     const [[n] = [0]] = await tx.valeurs<[number]>("SELECT COUNT(*) FROM prompt_templates WHERE user_id=?", [
       uid,
@@ -96,7 +94,7 @@ export async function updateTemplate(
   data: PostedTemplate,
 ): Promise<Ligne | null> {
   const t = normaliser(data);
-  const quand = maintenant();
+  const quand = nowSeconds();
   let n: number;
   try {
     n = (

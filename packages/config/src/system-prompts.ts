@@ -3,7 +3,7 @@
 import { lstatSync } from "node:fs";
 import path from "node:path";
 
-import { isErrno, warnThrottled } from "@elpis/common";
+import { isAbsent, warnThrottled } from "@elpis/common";
 
 interface PromptFolders {
   readonly shipped: string;
@@ -27,7 +27,7 @@ export function promptSource(file: string, folders: PromptFolders): string {
     if (st.isFile()) return override;
     warnThrottled("[config] prompt override ignored", new Error(`${override} is not a regular file`));
   } catch (e) {
-    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[config] prompt override check", e);
+    if (!isAbsent(e)) warnThrottled("[config] prompt override check", e);
   }
   return file;
 }

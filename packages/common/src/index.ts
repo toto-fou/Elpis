@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/index.ts — entry point of the shared utilities. */
 export { canonicalJson, floatLiteral, suffixSignatureJson } from "./canonical-json";
-export { trimKeyText } from "./code-points";
+export { isLeapYear, localDay, localStamp, localTime, nowSeconds } from "./clock";
+export { isAscii, trimKeyText } from "./code-points";
 export {
   bigintsAsRawJson,
   IntegerTooLongError,
@@ -15,8 +16,9 @@ export { DecimalJson } from "./json";
 export { ErreurValidation, HttpError } from "./erreurs-http";
 export type { Emplacement } from "./erreurs-http";
 export { hostname, percentDecode, port, urljoin, urlparse, urlsplit, urlunparse, urlunsplit } from "./url";
+export { userInfo } from "./url";
 export type { SplitUrl } from "./url";
-export { estDict } from "./dict";
+export { asObject, estDict, finiteNumber, hasKeys, textOf } from "./dict";
 export type { Dict } from "./dict";
 export {
   CancelledError,
@@ -24,6 +26,7 @@ export {
   dormirMs,
   estAnnulationDemandee,
   estErreurAnnulation,
+  pauseSeconds,
   raisonAnnulation,
 } from "./annulation";
 export { estCleEntiere } from "./ordre";
@@ -38,6 +41,7 @@ export {
   estErreurValeur,
   messageErreurOs,
   messageRmtree,
+  readTextLf,
 } from "./fichiers";
 export {
   expandHome,
@@ -79,6 +83,7 @@ export {
 export type { DateHeureZip, EntreeZipEcrite, MembreZip, WrittenMember } from "./zip";
 export {
   adresseIpOuNul,
+  bareIp,
   dansReseau,
   estBoucleIp,
   estGlobaleIp,
@@ -89,18 +94,27 @@ export {
   estReserveeIp,
   ipv4Mappee,
   parseNetwork,
+  parseNetworks,
   texteIp,
 } from "./adresse-ip";
 export type { AdresseIp, Reseau } from "./adresse-ip";
 export { sansFormule } from "./csv";
-export { bestEffort, bestEffortDetached, isErrno, resetWarnThrottle, warnThrottled } from "./errors";
+export {
+  bestEffort,
+  bestEffortDetached,
+  errorMessage,
+  isAbsent,
+  isErrno,
+  resetWarnThrottle,
+  warnThrottled,
+} from "./errors";
 export { readEach, readOne } from "./read-items";
 export { warnNameOnly, warnUnlessMissing } from "./trace";
-export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slicing";
+export { safeSlice, splitFields, trimChars, trimEndChars, trimStartChars } from "./text-slicing";
 export { decimalFromText, integerFromText } from "./number-text";
 export { fixedText, generalText } from "./number-format";
-export { trimWhiteSpace } from "./white-space";
+export { splitWords, trimWhiteSpace } from "./white-space";
 export { base64Strict } from "./base64-strict";
-export { encodeUtf8Strict, Utf8EncodeError, utf8Lossy } from "./utf8-strict";
+export { encodeUtf8Strict, isDecodeError, UTF8, Utf8EncodeError, utf8Lossy } from "./utf8-strict";
 export { fileNote, folderKey, NOTE_FOLDERS, noteParts } from "./note-head";
 export { inParallel } from "./parallel";

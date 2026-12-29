@@ -2,7 +2,7 @@
 /** packages/mcp/src/pool.ts — pool unique du process : connexions MCP persistantes, cache des outils, concurrence par entrée et par compte, reconnexion sans rejeu d'un outil qui a peut-être agi. */
 import { createHash, createHmac, randomBytes } from "node:crypto";
 
-import { canonicalJson, estAnnulationDemandee, fixedText, estDict } from "@elpis/common";
+import { canonicalJson, estAnnulationDemandee, fixedText, estDict, errorMessage } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envFloat } from "@elpis/config";
 
@@ -335,7 +335,7 @@ export class PoolMcp {
     try {
       this.options.surConnexionIntegree?.(outils, key);
     } catch (e) {
-      log().debug(`category registry ingest skipped: ${messageErreur(e)}`);
+      log().debug(`category registry ingest skipped: ${errorMessage(e)}`);
     }
   }
 
@@ -366,7 +366,7 @@ export class PoolMcp {
             return [entree.client, entree.tools];
           } catch (e) {
             if (signal?.aborted) throw raisonAnnulation(signal);
-            log().warn(`Tool refresh failed '${nomCfg(cfg, "?")}': ${messageErreur(e)}`);
+            log().warn(`Tool refresh failed '${nomCfg(cfg, "?")}': ${errorMessage(e)}`);
             entree.healthy = false;
           } finally {
             borne.liberer();
@@ -443,12 +443,12 @@ export class PoolMcp {
       if (this.pool.get(key) === entree) entree.healthy = true;
       log().info(
         `call_tool '${toolName}' on '${nom}' failed on the SERVER side (${nomErreur(erreurAppel)}: ` +
-          `${messageErreur(erreurAppel)}): reported as a tool error, connection kept.`,
+          `${errorMessage(erreurAppel)}): reported as a tool error, connection kept.`,
       );
       throw erreurAppel;
     }
     log().warn(
-      `call_tool error '${toolName}' on '${nom}': ${messageErreur(erreurAppel)}. Trying to reconnect…`,
+      `call_tool error '${toolName}' on '${nom}': ${errorMessage(erreurAppel)}. Trying to reconnect…`,
     );
     const actuelle = this.pool.get(key);
     if (actuelle !== undefined && actuelle !== entree && actuelle.healthy) {
@@ -655,10 +655,10 @@ export class PoolMcp {
       try {
         await client.fermer();
       } catch (e2) {
-        log().debug(`Error closing an aborted connection: ${messageErreur(e2)}`);
+        log().debug(`Error closing an aborted connection: ${errorMessage(e2)}`);
       }
       if (signal?.aborted) throw raisonAnnulation(signal);
-      const raison = e instanceof DelaiDepasse ? "" : messageErreur(e);
+      const raison = e instanceof DelaiDepasse ? "" : errorMessage(e);
       throw new Error(`MCP connection to '${nomCfg(cfg, "?")}' failed: ${raison}`, { cause: e });
     }
     const t = maintenant();
@@ -746,7 +746,7 @@ export class PoolMcp {
     void fermeture
       .finally(() => this.fermetures.delete(fermeture))
       .catch((e: unknown) => {
-        log().debug(`Detached closing error: ${messageErreur(e)}`);
+        log().debug(`Detached closing error: ${errorMessage(e)}`);
       });
     await course(fermeture, signal);
   }
@@ -760,14 +760,14 @@ export class PoolMcp {
       try {
         await entree.client.fermer();
       } catch (e) {
-        log().debug(`Forced closing error ${entree.libelle}: ${messageErreur(e)}`);
+        log().debug(`Forced closing error ${entree.libelle}: ${errorMessage(e)}`);
       }
       return;
     }
     try {
       await entree.client.fermer();
     } catch (e) {
-      log().debug(`Closing error ${entree.libelle}: ${messageErreur(e)}`);
+      log().debug(`Closing error ${entree.libelle}: ${errorMessage(e)}`);
     } finally {
       this.rendreExclusivite(entree, pris);
     }
@@ -783,7 +783,7 @@ export class PoolMcp {
     const arret = new AbortController();
     this.arretNettoyage = arret;
     void this.boucleNettoyage(arret.signal).catch((e: unknown) => {
-      if (!arret.signal.aborted) log().error(`Clean-up error: ${messageErreur(e)}`);
+      if (!arret.signal.aborted) log().error(`Clean-up error: ${errorMessage(e)}`);
     });
   }
 
@@ -799,7 +799,7 @@ export class PoolMcp {
       try {
         await this.passeNettoyage();
       } catch (e) {
-        log().error(`Clean-up error: ${messageErreur(e)}`);
+        log().error(`Clean-up error: ${errorMessage(e)}`);
       }
     }
   }
@@ -829,7 +829,7 @@ export class PoolMcp {
         try {
           await entree.client.fermer();
         } catch (e) {
-          log().debug(`Closing error ${entree.libelle}: ${messageErreur(e)}`);
+          log().debug(`Closing error ${entree.libelle}: ${errorMessage(e)}`);
         }
       } finally {
         this.rendreExclusivite(entree, pris);
@@ -843,10 +843,4 @@ export class PoolMcp {
 export function nomErreur(e: unknown): string {
   const n = champ(e, "name");
   return typeof n === "string" && n ? n : typeof e;
-}
-
-/** `str(e)` : message de l'erreur (jamais ses en-têtes ni son contexte de requête). */
-export function messageErreur(e: unknown): string {
-  if (e instanceof Error) return e.message;
-  return String(e);
 }

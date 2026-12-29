@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/skills/outils.ts — bodies of skill_get, skill_read_file, skill_save and skill_delete over the library (personal store over the shared skills). */
 import { statSync } from "node:fs";
-import { open, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 
 import { getCloseMatches, isErrno, messageErreurOs, realpathLenient } from "@elpis/common";
@@ -31,12 +31,10 @@ import {
 } from "./bibliotheque";
 import type { FichierSkill, SkillSpec } from "./bibliotheque";
 import { pousserMiroirDuCompte } from "./miroir-distant";
-import { estErreurOs } from "./chemins";
+import { estErreurOs, readCapped } from "./chemins";
 
 /** Octets rendus au modèle par `skill_read_file`. */
 export const SKILL_FILE_READ_CAP = 256 * 1024;
-
-const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /** Ce que les outils savent de l'appel : compte et notification `ctx.info`. */
 export interface AppelSkill {
@@ -347,24 +345,6 @@ function isReadableFile(p: string, rel: string): boolean {
   }
 }
 
-/** Taille réelle puis au plus `SKILL_FILE_READ_CAP` octets, décodés en UTF-8 avec remplacement. */
-async function lirePlafonne(cible: string): Promise<{ taille: number; contenu: string }> {
-  const taille = (await stat(cible)).size;
-  const fh = await open(cible, "r");
-  try {
-    const tampon = Buffer.alloc(SKILL_FILE_READ_CAP);
-    let lus = 0;
-    while (lus < SKILL_FILE_READ_CAP) {
-      const { bytesRead } = await fh.read(tampon, lus, SKILL_FILE_READ_CAP - lus, null);
-      if (bytesRead === 0) break;
-      lus += bytesRead;
-    }
-    return { taille, contenu: UTF8_REMPLACEMENT.decode(tampon.subarray(0, lus)) };
-  } finally {
-    await fh.close();
-  }
-}
-
 export async function skillReadFile(args: { name: string; path: string }, a: AppelSkill): Promise<Dict> {
   const nom = unquote(args.name).trim();
   let spec: SkillSpec | null;
@@ -394,7 +374,10 @@ export async function skillReadFile(args: { name: string; path: string }, a: App
     });
   let lu: { taille: number; contenu: string };
   try {
-    lu = await lirePlafonne(sous.chemin);
+    lu = {
+      taille: (await stat(sous.chemin)).size,
+      contenu: await readCapped(sous.chemin, SKILL_FILE_READ_CAP),
+    };
   } catch (e) {
     if (!estErreurOs(e)) throw e;
     return enveloppe("skill_read_failed", `read failed: ${messageErreurOs(e, rel)}`, { retryable: true });

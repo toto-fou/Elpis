@@ -32,7 +32,7 @@ import {
   mandatairesDuJournal,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
-import { bestEffort, HttpError, isErrno, warnThrottled } from "@elpis/common";
+import { bestEffort, HttpError, isAbsent, isErrno, UTF8, warnThrottled } from "@elpis/common";
 import { schemaCorpsChangementMotDePasse, schemaCorpsConnexion } from "@elpis/contracts";
 import { config, inUserDb } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -111,8 +111,6 @@ function now(deps: AccountsDeps): number {
   return deps.auth.maintenant ? deps.auth.maintenant() : Date.now() / 1000;
 }
 
-/** The user guide is strict UTF-8; a leading BOM is kept as a character of the text. */
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /** Guide clips, one folder per language: only the name comes from the request as it is, without separator or dot outside the extension. */
 const HELP_CLIPS_DIR = "docs/media/help";
 const HELP_CLIP = /^[a-z0-9-]{1,64}\.webm$/;
@@ -121,7 +119,7 @@ const HELP_CLIP = /^[a-z0-9-]{1,64}\.webm$/;
 async function guide(file: string): Promise<string> {
   const lang = currentLanguage();
   const read = async (...path: string[]): Promise<string> =>
-    STRICT_UTF8.decode(await readFile(join(config.PROJECT_ROOT, "docs", ...path)));
+    UTF8.strict.decode(await readFile(join(config.PROJECT_ROOT, "docs", ...path)));
   if (lang !== REFERENCE_LANGUAGE)
     try {
       return await read(lang, file);
@@ -641,7 +639,7 @@ export function createAccountFamily(deps: AccountsDeps): Famille {
         if (!isLanguageCode(lang) || !HELP_CLIP.test(name)) throw new HttpError(404, "Not Found");
         const target = join(config.PROJECT_ROOT, HELP_CLIPS_DIR, lang, name);
         const info = await stat(target, { bigint: true }).catch((e: unknown) => {
-          if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return null;
+          if (isAbsent(e)) return null;
           throw e;
         });
         if (!info?.isFile()) throw new HttpError(404, "Not Found");

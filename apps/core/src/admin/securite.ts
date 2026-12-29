@@ -2,7 +2,7 @@
 /** apps/core/src/admin/securite.ts — HTTPS mode, listening address and restart as the console sees them. */
 import { connect } from "node:net";
 
-import { estDict, warnThrottled } from "@elpis/common";
+import { errorMessage, estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { RestartReason } from "@elpis/contracts";
 import type { FastifyRequest } from "fastify";
@@ -105,16 +105,14 @@ export async function redemarrerApp(dep: DependancesRedemarrage, reason: Restart
   try {
     await dep.diffuser({ type: "restart", reason, started_at: dep.maintenant() });
   } catch (e) {
-    dep.journal.warn(`[security/https] file broadcast failed: ${e instanceof Error ? e.message : String(e)}`);
+    dep.journal.warn(`[security/https] file broadcast failed: ${errorMessage(e)}`);
   }
   let ok: boolean;
   try {
     ok = await dep.cycleVie.redemarrerMain();
   } catch (e) {
     ok = false;
-    dep.journal.warn(
-      `[security/https] restart-self call failed: ${e instanceof Error ? e.message : String(e)}`,
-    );
+    dep.journal.warn(`[security/https] restart-self call failed: ${errorMessage(e)}`);
   }
   dep.cycleVie.programmerRechargement(DELAI_RECHARGEMENT_S);
   return ok;

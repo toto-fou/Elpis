@@ -7,9 +7,9 @@ import {
   reglagesEnJson,
   storedSettingsFromText,
 } from "@elpis/auth";
-import type { DependancesAuth, StoredSettings } from "@elpis/auth";
-import { chargerConfigBac } from "@elpis/sandbox/shared";
-import { estDict, HttpError, parseStoredJson } from "@elpis/common";
+import type { DependancesAuth } from "@elpis/auth";
+import { chargerConfigBac, resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
+import { estDict, HttpError, parseStoredJson, UTF8 } from "@elpis/common";
 import { premierEntete } from "@elpis/http";
 import { creerIdentite, IDENTITY_HEADER, sign, verify } from "@elpis/security";
 import type { Identity } from "@elpis/security";
@@ -21,15 +21,6 @@ import { journal } from "../journal";
 import type { Journal } from "../journal";
 import type { SandboxHost } from "./hotes";
 import { appliedNetworkProfile } from "./host-replies-schema";
-
-export { profilReseauDesReglages as resolveNetworkProfileId };
-
-/** `resolve_network_profile_id` : profil forcé par l'admin, sinon choisi, sinon « isolated ». */
-export function profilReseauDesReglages(
-  reglages: Pick<StoredSettings, "forced_network_profile_id" | "network_profile_id">,
-): string {
-  return reglages.forced_network_profile_id.trim() || reglages.network_profile_id.trim() || "isolated";
-}
 
 /** Only admin operations on a suspended account (stop of its sandbox and jobs, backup and restore of its /work) pass `tolererSuspension`. */
 interface OptionsIdentite {
@@ -54,7 +45,7 @@ export async function identiteRelais(uid: number, options: OptionsIdentite = {})
     user_id: uid,
     username: nom,
     is_admin: ligne?.is_admin === 1,
-    network_profile_id: profilReseauDesReglages(reglages),
+    network_profile_id: resolveNetworkProfileIdFromSettings(reglages),
     forced_network_profile_id: reglages.forced_network_profile_id.trim(),
   });
 }
@@ -92,8 +83,6 @@ function reprErreur(e: unknown): string {
   return `${e.name}(${JSON.stringify(e.message)})`;
 }
 
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
-
 /** Stored settings read to be rewritten, forms of the old core included: text that is not JSON is `{}`, with an error trace. */
 function reglagesAEcrire(uid: number, brut: unknown): Record<string, unknown> {
   if (typeof brut !== "string" || !brut) return {};
@@ -115,7 +104,7 @@ export async function enregistrerChoixBac(
   j: Journal = journal("sandbox-relay"),
 ): Promise<void> {
   try {
-    const profil = appliedNetworkProfile(JSON.parse(STRICT_UTF8.decode(corps)) as unknown);
+    const profil = appliedNetworkProfile(JSON.parse(UTF8.strictNoBom.decode(corps)) as unknown);
     if (profil === null) return;
     const profils = new Set(chargerConfigBac().network_profiles.map((p) => p.id));
     const refus = (): void => j.warn(`host network profile ${JSON.stringify(profil)} not saved (uid=${uid})`);

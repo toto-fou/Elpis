@@ -10,9 +10,11 @@ import {
   bestEffort,
   encodeUtf8Strict,
   HttpError,
+  isAbsent,
   isErrno,
   messageErreurOs,
   realpathLenient,
+  UTF8,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -22,22 +24,18 @@ import { systemPromptsDir, listKnownCategories, promptOverridesDir } from "../pr
 const CATEGORY_RE = /^[a-zA-Z0-9_-]+$/u;
 export const MAX_FILE_BYTES = 50_000;
 const LETTRES_TEMPORAIRES = "abcdefghijklmnopqrstuvwxyz0123456789_";
-/** Prompt files are strict UTF-8; a leading BOM is kept as a character of the text. */
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** File-system error, to tell apart from a decoding error. */
 function estErreurOs(e: unknown): boolean {
   return typeof (e as { code?: unknown } | null)?.code === "string";
 }
 
-const absent = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
-
 function estDossier(p: string): boolean {
-  return bestEffort("[admin] system prompt stat", () => statSync(p).isDirectory(), absent) ?? false;
+  return bestEffort("[admin] system prompt stat", () => statSync(p).isDirectory(), isAbsent) ?? false;
 }
 
 export function estFichier(p: string): boolean {
-  return bestEffort("[admin] system prompt stat", () => statSync(p).isFile(), absent) ?? false;
+  return bestEffort("[admin] system prompt stat", () => statSync(p).isFile(), isAbsent) ?? false;
 }
 
 function estSousRacine(chemin: string, racine: string): boolean {
@@ -60,7 +58,7 @@ function isRegularFileOrAbsent(p: string): boolean {
   try {
     if (lstatSync(p).isFile()) return true;
   } catch (e) {
-    if (absent(e)) return false;
+    if (isAbsent(e)) return false;
     throw e;
   }
   throw new HttpError(400, "path escapes systems/");
@@ -107,7 +105,7 @@ export async function listerPromptsSysteme(): Promise<Dict> {
         modified: override !== null,
       });
     } catch (e) {
-      if (!absent(e)) warnThrottled("[admin] system prompt template unreadable", e);
+      if (!isAbsent(e)) warnThrottled("[admin] system prompt template unreadable", e);
       items.push({ category: cat, size_chars: 0, mtime: 0, exists: false, modified: override !== null });
     }
   }
@@ -123,7 +121,7 @@ export function lirePrompt(chemin: string, categorie: string): Dict {
     if (estErreurOs(e)) throw new HttpError(500, `read failed: ${messageErreurOs(e, chemin)}`);
     throw e;
   }
-  const texte = STRICT_UTF8.decode(bytes).replace(/\r\n?/gu, "\n");
+  const texte = UTF8.strict.decode(bytes).replace(/\r\n?/gu, "\n");
   return { category: categorie, content: texte, size_chars: texte.length };
 }
 
@@ -187,7 +185,7 @@ export async function restoreShippedPrompt(shipped: string): Promise<boolean> {
   try {
     await unlink(p);
   } catch (e) {
-    if (absent(e)) return false;
+    if (isAbsent(e)) return false;
     echecEcriture(e, p);
   }
   return true;

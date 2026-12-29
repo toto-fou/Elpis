@@ -14,6 +14,7 @@ import {
   texteIp,
   urlsplit,
   bestEffort,
+  userInfo,
 } from "@elpis/common";
 import {
   encoderUtf8Py,
@@ -234,15 +235,6 @@ export function checkResource(
   throw new ErreurOAuth("invalid_target", "Resource unknown to this server.");
 }
 
-/** `(username, password)` de `urlsplit` : avant le dernier `@`, mot de passe après le premier `:`. */
-function identifiants(netloc: string): [string | null, string | null] {
-  const a = netloc.lastIndexOf("@");
-  if (a < 0) return [null, null];
-  const info = netloc.slice(0, a);
-  const d = info.indexOf(":");
-  return d < 0 ? [info, null] : [info.slice(0, d), info.slice(d + 1)];
-}
-
 function hote(p: SplitUrl): string {
   return lowerPy(hostname(p) ?? "");
 }
@@ -251,7 +243,7 @@ function hote(p: SplitUrl): string {
 export function redirectionPermise(uri: unknown): boolean {
   const p = decouper(strPy(veritePy(uri) ? uri : ""));
   if (p === null) return false;
-  const [utilisateur, mot] = identifiants(p.netloc);
+  const [utilisateur, mot] = userInfo(p.netloc);
   if (p.fragment || !p.netloc || veritePy(utilisateur) || veritePy(mot)) return false;
   const h = hote(p);
   if (p.scheme === "https") return h !== "";

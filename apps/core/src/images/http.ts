@@ -7,7 +7,7 @@ import { Agent, request } from "undici";
 import { z } from "zod";
 import type { Dispatcher } from "undici";
 
-import { bestEffort, journalDe, parseStoredJson, safeSlice, integerFromText } from "@elpis/common";
+import { bestEffort, journalDe, parseStoredJson, safeSlice, integerFromText, UTF8 } from "@elpis/common";
 import { certificatsPem } from "@elpis/http";
 
 import {
@@ -104,8 +104,6 @@ export async function avecClient<T>(
   }
 }
 
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
-
 /** Réponse lue en entier. */
 export class Reply {
   readonly statusCode: number;
@@ -118,11 +116,11 @@ export class Reply {
 
   /** The body as plain JSON values (an empty body is `null`, a byte order mark is skipped); a bare `NaN` or `Infinity` reads as `null`, invalid UTF-8 or any other malformed text throws. */
   json(): unknown {
-    return parseStoredJson(this.content.length ? STRICT_UTF8.decode(this.content) : "null");
+    return parseStoredJson(this.content.length ? UTF8.strictNoBom.decode(this.content) : "null");
   }
 
   get text(): string {
-    return new TextDecoder("utf-8", { ignoreBOM: true }).decode(this.content);
+    return UTF8.lenient.decode(this.content);
   }
 }
 

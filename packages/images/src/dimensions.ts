@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** packages/images/src/dimensions.ts — largeur et hauteur lues dans l'en-tête PNG, JPEG ou WEBP, avec les refus de `Image.open` (Pillow 12). */
+import { crc32 } from "node:zlib";
+
+import { PNG_MODES } from "./pixels";
 
 export type FormatImage = "PNG" | "JPEG" | "WEBP";
 export type Dimensions = readonly [number, number];
@@ -18,40 +21,6 @@ const commence = (d: Uint8Array, prefixe: readonly number[], depuis = 0): boolea
 const ascii = (d: Uint8Array, debut: number, fin: number): string =>
   String.fromCharCode(...d.subarray(debut, fin));
 
-let tableCrc: Uint32Array | null = null;
-
-function crc32(d: Uint8Array, debut: number, fin: number): number {
-  if (tableCrc === null) {
-    tableCrc = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      tableCrc[n] = c >>> 0;
-    }
-  }
-  let c = 0xffffffff;
-  for (let i = debut; i < fin; i++) c = (tableCrc[(c ^ (d[i] ?? 0)) & 0xff] ?? 0) ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-/** Modes de `_MODES` (profondeur, type de couleur) de PngImagePlugin. */
-const MODES_PNG: Readonly<Record<string, string>> = {
-  "1,0": "1",
-  "2,0": "L",
-  "4,0": "L",
-  "8,0": "L",
-  "16,0": "I;16",
-  "8,2": "RGB",
-  "16,2": "RGB",
-  "1,3": "P",
-  "2,3": "P",
-  "4,3": "P",
-  "8,3": "P",
-  "8,4": "LA",
-  "16,4": "RGBA",
-  "8,6": "RGBA",
-  "16,6": "RGBA",
-};
 const CID = /^[A-Za-z0-9_]{4}/;
 
 /** `PngImageFile._open` : morceaux lus et vérifiés (CRC) jusqu'au premier IDAT. */
@@ -74,10 +43,10 @@ function png(d: Uint8Array): Dimensions | null {
     if (cid === "IHDR") {
       if (longueur < 13) return null;
       taille = [u32be(d, debut), u32be(d, debut + 4)];
-      mode = MODES_PNG[`${d[debut + 8]},${d[debut + 9]}`] ?? null;
+      mode = PNG_MODES[`${d[debut + 8]},${d[debut + 9]}`] ?? null;
       if (d[debut + 11]) return null;
     } else if (!morceauLisible(cid, d.subarray(debut, fin), mode, taille, apng)) return null;
-    if (fin + 4 > d.length || crc32(d, i + 4, fin) !== u32be(d, fin)) return null;
+    if (fin + 4 > d.length || crc32(d.subarray(i + 4, fin)) !== u32be(d, fin)) return null;
     i = fin + 4;
   }
   return mode !== null && taille !== null ? taille : null;

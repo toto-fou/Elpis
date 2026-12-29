@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/recherche.ts — editor multi-file search and replace (`/grep`, `/replace`): the container agent walks and preselects, patterns use the agent's regex dialect, replacements run in a thread. */
 import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import { HttpError } from "@elpis/common";
+import { errorMessage, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsRechercheContenu, schemaCorpsRemplacement } from "@elpis/contracts";
 import { parseBody } from "@elpis/http";
@@ -256,8 +256,7 @@ async function appliquer(
         try {
           res = await fil.un(spec, { kind: e.kind, link: e.link }, lu);
         } catch (ex) {
-          const message =
-            ex instanceof DelaiCalcul ? "timed out" : ex instanceof Error ? ex.message : String(ex);
+          const message = ex instanceof DelaiCalcul ? "timed out" : errorMessage(ex);
           etat.failed = { path: rel, error: `Replacement: ${message}` };
           return "arret" as const;
         }

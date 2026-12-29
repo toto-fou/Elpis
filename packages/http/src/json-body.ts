@@ -2,6 +2,7 @@
 /** packages/http/src/json-body.ts — the request body read as JSON: strict UTF-8, standard JSON, well-formed strings; one 400 for anything unreadable. */
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
+import { UTF8 } from "@elpis/common";
 
 import { HttpError } from "./erreurs";
 import { parseInput } from "./validation-issues";
@@ -11,8 +12,6 @@ type JsonBody = { readonly present: false } | { readonly present: true; readonly
 /** The only text of an unreadable body (invalid JSON, not UTF-8, UTF-16 or UTF-32, NaN or Infinity, lone surrogate). */
 const UNREADABLE_BODY = "Invalid JSON body.";
 
-/** Fatal on any byte sequence that is not UTF-8; a leading byte order mark is dropped. */
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
 /** A `\uD800`-`\uDFFF` escape: only then can a parsed string hold a lone surrogate. */
 const SURROGATE_ESCAPE = /\\u[dD][89a-fA-F]/;
 
@@ -37,7 +36,7 @@ function isWellFormedValue(root: unknown): boolean {
 
 function decode(bytes: Uint8Array): string {
   try {
-    return STRICT_UTF8.decode(bytes);
+    return UTF8.strictNoBom.decode(bytes);
   } catch (e) {
     if (e instanceof TypeError) throw new HttpError(400, UNREADABLE_BODY);
     throw e;

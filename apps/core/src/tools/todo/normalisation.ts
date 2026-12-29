@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/todo/normalisation.ts — normalisation of the model's task list (statuses, labels, what the previous list hands down). */
-import { caseFold, estDict, ratio, safeSlice, trimEndChars } from "@elpis/common";
+import { caseFold, estDict, ratio, safeSlice, textOf, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 const VALID_STATUS: readonly string[] = ["pending", "in_progress", "completed", "cancelled"];
@@ -34,11 +34,6 @@ const STATUS_SYNONYMS: ReadonlyMap<string, string> = new Map([
 ]);
 
 const SUITES_DE_BLANCS = /\p{White_Space}+/gu;
-
-/** A text field of an item, `""` when it is not text. */
-function textOf(v: unknown): string {
-  return typeof v === "string" ? v : "";
-}
 
 /** `_norm_text` : NFC, repli de casse, blancs réduits à un espace, ponctuation finale ` .;:` retirée ; ce qui n'est pas du texte vaut "". */
 export function normText(s: unknown): string {

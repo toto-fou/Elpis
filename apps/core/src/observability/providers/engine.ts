@@ -2,7 +2,7 @@
 /** apps/core/src/observability/providers/engine.ts — legacy dashboard widgets: activity, volume, performance, system and charts. */
 import { dirname } from "node:path";
 
-import { bestEffort, estDict, fixedText, warnThrottled } from "@elpis/common";
+import { bestEffort, estDict, fixedText, nowSeconds, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { jsonGet, localStrftime, round as roundSql } from "@elpis/db";
@@ -21,7 +21,6 @@ import {
   distinctUsers,
   fillState,
   fournisseur,
-  maintenant,
   nomCourt,
   percent,
   percentileMetric,
@@ -108,7 +107,7 @@ async function procTrendChart(
   const bucket = localStrftime("%Y-%m-%d %H", "created_at", x.dialecte);
   const datasets: Dict[] = [];
   let labels: unknown[] = [];
-  const since = maintenant() - 7 * 86400;
+  const since = nowSeconds() - 7 * 86400;
   for (const [metric, label, color, fill] of series) {
     const rows = await x.valeurs(
       `SELECT h, ${roundSql("MAX(v)", 1, x.dialecte)} AS v FROM (${gaugeUnionSql(bucket, x.dialecte)}) AS g
@@ -144,7 +143,7 @@ async function dailyChart(
   color: string,
   chartType: "bar" | "line" = "bar",
 ): Promise<Dict> {
-  const rows = await dailyCounts(x, eventType, maintenant() - 7 * 86400);
+  const rows = await dailyCounts(x, eventType, nowSeconds() - 7 * 86400);
   const data = rows.map(([, n]) => n);
   const series =
     chartType === "bar"
@@ -164,7 +163,7 @@ async function hourlyChart(
   const rows = await x.valeurs(
     `SELECT ${localStrftime("%H:00", "created_at", x.dialecte)} as h, ${roundSql("AVG(value)", digits, x.dialecte)} as v
                 FROM metric_events WHERE event_type='${eventType}' AND created_at>?${positiveOnly ? " AND value>0" : ""} GROUP BY h ORDER BY h ASC`,
-    [maintenant() - 86400],
+    [nowSeconds() - 86400],
   );
   return { labels: rows.map((r) => r[0]), datasets: [series(rows.map((r) => floatOrNull(r[1])))] };
 }
@@ -450,7 +449,7 @@ export function engineProviders(): Fournisseur[] {
       read: async (c, hours) => {
         const [row] = await c.base.valeurs(
           "SELECT COALESCE(SUM(cache_reported_calls), 0), COALESCE(SUM(cache_hit_calls), 0) FROM usage_events WHERE ts > ?",
-          [maintenant() - hours * 3600],
+          [nowSeconds() - hours * 3600],
         );
         const [requests, hits] = [
           storedCount(row?.[0], "cache requests"),
@@ -482,7 +481,7 @@ export function engineProviders(): Fournisseur[] {
           `SELECT model, COUNT(*) AS c FROM usage_events
                    WHERE ts > ? AND model <> ''
                    GROUP BY model ORDER BY c DESC, model LIMIT 1`,
-          [maintenant() - hours * 3600],
+          [nowSeconds() - hours * 3600],
         );
         const raw = storedLabel(row?.[0], "");
         const name = raw ? (raw.split("/").pop() ?? "") : "—";
@@ -585,7 +584,7 @@ export function engineProviders(): Fournisseur[] {
       category: "system",
       read: async (c) => {
         try {
-          const secs = Math.trunc(maintenant() - c.systeme.createTime());
+          const secs = Math.trunc(nowSeconds() - c.systeme.createTime());
           const d = Math.floor(secs / 86400);
           const h = Math.floor((secs - d * 86400) / 3600);
           const m = Math.floor((secs - d * 86400 - h * 3600) / 60);
@@ -789,7 +788,7 @@ export function engineProviders(): Fournisseur[] {
           `SELECT ${ext} as e, COUNT(*) as c
                 FROM metric_events WHERE event_type='sandbox_write' AND created_at>?
                 AND ${ext} IS NOT NULL GROUP BY e ORDER BY c DESC LIMIT 8`,
-          [maintenant() - 604800],
+          [nowSeconds() - 604800],
         );
         return {
           labels: rows.map((r) =>
@@ -816,7 +815,7 @@ export function engineProviders(): Fournisseur[] {
           `SELECT ${user} as u, COUNT(*) as c
                 FROM metric_events WHERE event_type='sandbox_write' AND created_at>?
                 AND ${user} IS NOT NULL GROUP BY u ORDER BY c DESC LIMIT 10`,
-          [maintenant() - 604800],
+          [nowSeconds() - 604800],
         );
         return {
           labels: rows.map((r) => r[0]),
@@ -852,7 +851,7 @@ export function engineProviders(): Fournisseur[] {
                 COUNT(DISTINCT ${user}) as c
                 FROM metric_events WHERE event_type='message_sent' AND created_at>?
                 AND ${user} IS NOT NULL GROUP BY d ORDER BY MIN(created_at) ASC`,
-          [maintenant() - 604800],
+          [nowSeconds() - 604800],
         );
         return {
           labels: rows.map((r) => bucketLabel(storedLabel(r[0], ""))),
@@ -878,7 +877,7 @@ export function engineProviders(): Fournisseur[] {
         const rows = await c.base.valeurs(
           `SELECT ${jsonGet("tags_json", "tool", c.base.dialecte)} as t, COUNT(*) as c
                 FROM metric_events WHERE event_type='tool_call' AND created_at>? GROUP BY t ORDER BY c DESC LIMIT 6`,
-          [maintenant() - 604800],
+          [nowSeconds() - 604800],
         );
         return {
           labels: rows.map((r) => storedLabel(r[0], "?")),
@@ -898,7 +897,7 @@ export function engineProviders(): Fournisseur[] {
       width: "1/2",
       eventTypes: ["message_sent"],
       getData: async (c) => {
-        const rows = await dailyCounts(c.base, "message_sent", maintenant() - 30 * 86400);
+        const rows = await dailyCounts(c.base, "message_sent", nowSeconds() - 30 * 86400);
         return {
           labels: rows.map(([day]) => bucketLabel(day)),
           datasets: [
@@ -920,7 +919,7 @@ export function engineProviders(): Fournisseur[] {
       width: "1/2",
       eventTypes: ["new_chat"],
       getData: async (c) => {
-        const cutoff = maintenant() - 30 * 86400;
+        const cutoff = nowSeconds() - 30 * 86400;
         const created = new Map(await dailyCounts(c.base, "new_chat", cutoff));
         const archived = new Map<string, unknown>();
         try {

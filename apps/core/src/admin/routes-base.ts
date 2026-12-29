@@ -2,7 +2,7 @@
 /** apps/core/src/admin/routes-base.ts — admin page « Base de données »: state, test, save, simulation, switch and return to SQLite. */
 import { existsSync } from "node:fs";
 
-import { HttpError } from "@elpis/common";
+import { errorMessage, HttpError } from "@elpis/common";
 import { besideDatabase, config, configFile, DB_BACKENDS_RETIRED, dbPassword } from "@elpis/config";
 import { schemaCorpsCibleBase } from "@elpis/contracts";
 import type { CorpsCibleBase } from "@elpis/contracts";
@@ -81,10 +81,6 @@ function targetOfRequest(req: FastifyRequest): Cible & Dict {
   return cibleDuFormulaire(parseBody(req, schemaCorpsCibleBase));
 }
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 interface DependancesAdminBase {
   readonly base: Base;
   readonly journal: Journal;
@@ -118,7 +114,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
             })),
           };
         } catch (e) {
-          info = { error: message(e) };
+          info = { error: errorMessage(e) };
         }
         return {
           active: info,
@@ -132,7 +128,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
         try {
           return await checkTarget(cible);
         } catch (e) {
-          return { ok: false, error: message(e).slice(0, 500) };
+          return { ok: false, error: errorMessage(e).slice(0, 500) };
         }
       }),
       route("POST", "/api/admin/database/save", async (req) => {
@@ -147,7 +143,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
           return await transferer(cibleActive(), cible, { dryRun: true, journal: dep.journal });
         } catch (e) {
           if (e instanceof ErreurTransfert) return { ok: false, error: e.message };
-          return { ok: false, error: message(e).slice(0, 500) };
+          return { ok: false, error: errorMessage(e).slice(0, 500) };
         }
       }),
       route("POST", "/api/admin/database/migrate", async (req) => {

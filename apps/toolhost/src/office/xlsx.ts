@@ -534,9 +534,7 @@ export function fmtDate(serial: number, fmt: Format, date1904: boolean): string 
   if (ordinal < 1 || ordinal > ORDINAL_MAX) return fmtNumber(serial, GENERAL);
   const secondes = Number((us - jourUs * US_JOUR) / 1_000_000n);
   const d = new Date((ordinal - ORDINAL_1970) * 86_400_000 + secondes * 1000);
-  const p2 = (n: number): string => String(n).padStart(2, "0");
-  const dateTexte = `${String(d.getUTCFullYear()).padStart(4, "0")}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
-  const heure = `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`;
+  const [dateTexte = "", heure = ""] = d.toISOString().slice(0, 19).split("T");
   if (fmt.hasDay && fmt.hasClock) return `${dateTexte} ${heure}`;
   if (fmt.hasClock) return heure;
   return dateTexte;

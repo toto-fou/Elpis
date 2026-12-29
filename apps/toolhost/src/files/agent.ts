@@ -23,6 +23,7 @@ import type {
 } from "@elpis/sandbox";
 import {
   base64Strict,
+  errorMessage,
   estDict,
   fixedText,
   journalDe,
@@ -30,6 +31,7 @@ import {
   readOne,
   safeSlice,
   trimEndChars,
+  UTF8,
   warnNameOnly,
   warnThrottled,
 } from "@elpis/common";
@@ -254,14 +256,13 @@ export function isUnder(p: unknown, base: string): boolean {
   return !base || p.startsWith(trimEndChars(base, "/") + "/");
 }
 
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
 /** Nesting no frame of the agent reaches (it writes a few levels); deeper, `JSON.stringify` could not write the value back. */
 const FRAME_MAX_DEPTH = 1000;
 
 /** `_objet`: a JSON object of UTF-8 bytes, nested at most `FRAME_MAX_DEPTH` levels, else `null`. */
 export function jsonObject(raw: Uint8Array): Dict | null {
   try {
-    const text = STRICT_UTF8.decode(raw);
+    const text = UTF8.strictNoBom.decode(raw);
     const d: unknown = JSON.parse(text);
     if (text.length > 2 * FRAME_MAX_DEPTH && nestedDeeperThan(d, FRAME_MAX_DEPTH))
       throw new RangeError("nesting too deep");
@@ -572,10 +573,6 @@ function transportName(e: unknown): string {
   return "RemoteProtocolError";
 }
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** Drops a response body without raising an uncaught error. */
 export function discardBody(body: { on(e: "error", f: () => void): unknown; destroy(): unknown }): void {
   body.on("error", () => undefined);
@@ -828,7 +825,7 @@ export class AgentClient implements AgentBac {
           socket.destroy();
           reject(new AgentError(res.statusCode === 502 ? "no_server" : "busy", `port ${port}`));
         });
-        req.once("error", (e) => reject(new AgentError("agent_unavailable", message(e))));
+        req.once("error", (e) => reject(new AgentError("agent_unavailable", errorMessage(e))));
         req.end();
       });
     } finally {
@@ -1416,7 +1413,7 @@ export class AgentClient implements AgentBac {
       try {
         await this.bac.ensureRunning();
       } catch (e) {
-        throw new AgentError("container_down", safeSlice(message(e), 0, 300));
+        throw new AgentError("container_down", safeSlice(errorMessage(e), 0, 300));
       }
     if (!this.versionOk && route !== "/v1/hello") await this.checkVersion(passive);
     const headers: Record<string, string> = { ...HEADERS };
@@ -1442,7 +1439,7 @@ export class AgentClient implements AgentBac {
         return new AgentError("timeout", `silent agent: ${name}`);
       }
       if (isConnectError(e) && !result) return "connexion";
-      return new AgentError("transport", `${transportName(e)}: ${message(e)}`);
+      return new AgentError("transport", `${transportName(e)}: ${errorMessage(e)}`);
     };
     try {
       for (const attempt of [1, 2]) {
@@ -1467,7 +1464,7 @@ export class AgentClient implements AgentBac {
           await cx.close();
           const t = translate(e, false);
           if (t !== "connexion") throw t;
-          if (attempt === 2) throw new AgentError("transport", `ConnectError: ${message(e)}`);
+          if (attempt === 2) throw new AgentError("transport", `ConnectError: ${errorMessage(e)}`);
           await raceAbort(this.startAgentProcess(passive), stop.signal);
           continue;
         }
@@ -1493,7 +1490,7 @@ export class AgentClient implements AgentBac {
           body: () =>
             translatedRead(r.body, (e) => {
               const t = translate(e, true);
-              return t === "connexion" ? new AgentError("transport", `ConnectError: ${message(e)}`) : t;
+              return t === "connexion" ? new AgentError("transport", `ConnectError: ${errorMessage(e)}`) : t;
             }),
           close,
         };
@@ -1547,14 +1544,14 @@ export class AgentClient implements AgentBac {
       try {
         st = await (passive ? this.bac.status() : this.bac.ensureRunning());
       } catch (e) {
-        throw new AgentError("container_down", safeSlice(message(e), 0, 300));
+        throw new AgentError("container_down", safeSlice(errorMessage(e), 0, 300));
       }
       if (!st.running) throw new AgentError("container_down", "the sandbox container is not running");
       try {
         await this.bac.startAgent(stuck);
       } catch (e) {
         this.failedUntil = performance.now() / 1000 + agentSettings.failureMemoryS;
-        this.failureCause = safeSlice(message(e), 0, 400) || "agent not started";
+        this.failureCause = safeSlice(errorMessage(e), 0, 400) || "agent not started";
         throw new AgentError("agent_unavailable", this.failureCause);
       }
       const deadline = performance.now() / 1000 + agentSettings.startupS;

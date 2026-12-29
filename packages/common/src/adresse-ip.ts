@@ -77,6 +77,11 @@ export function parseNetwork(s: string): Reseau | null {
   return { version: a.version, adresse: a.valeur & mask, masque: mask };
 }
 
+/** Networks of a list, in order; an entry that reads as none is left out. */
+export function parseNetworks(entries: readonly unknown[]): Reseau[] {
+  return entries.flatMap((x) => (typeof x === "string" ? (parseNetwork(x) ?? []) : []));
+}
+
 export function dansReseau(a: AdresseIp, r: Reseau): boolean {
   return a.version === r.version && (a.valeur & r.masque) === r.adresse;
 }
@@ -159,6 +164,12 @@ const dansUn = (a: AdresseIp, liste: readonly Reseau[]): boolean => liste.some((
 export function ipv4Mappee(a: AdresseIp): AdresseIp | null {
   if (a.version !== 6 || a.valeur >> 32n !== 0xffffn) return null;
   return { version: 4, valeur: a.valeur & 0xffffffffn, zone: null };
+}
+
+/** Address of a text without its brackets and zone, a mapped IPv4 given as IPv4. */
+export function bareIp(text: string): AdresseIp | null {
+  const a = adresseIpOuNul((text || "").replace(/^[[\]]+|[[\]]+$/gu, "").split("%")[0] ?? "");
+  return a === null ? null : (ipv4Mappee(a) ?? a);
 }
 
 /** IPv6 predicate answered by the encapsulated IPv4 when there is one. */

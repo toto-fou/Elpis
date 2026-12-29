@@ -15,6 +15,7 @@ import {
   validerCleCoffre,
 } from "@elpis/security";
 import type { CleCoffre, ReglagesCoffre } from "@elpis/security";
+import { errorMessage } from "@elpis/common";
 
 import { rechiffrerCoffre, secretsParCle } from "../secrets/cle";
 import { COLONNES_SECRET, porteeDe } from "../secrets/stockage";
@@ -35,10 +36,6 @@ interface OptionsCoffre {
   retenir?: RetainAudit;
   /** Texte lu par `check-key` (défaut : l'entrée standard). */
   entree?: () => string;
-}
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
 }
 
 /** Réglages de la clé (donnés, sinon lus dans l'environnement), posés pour ce process. */
@@ -95,7 +92,7 @@ async function statut(s: Sorties, base: Base, r: ReglagesCoffre): Promise<number
   try {
     c = await compter(base);
   } catch (err) {
-    s.erreur(`database unreachable: ${message(err)}\n`);
+    s.erreur(`database unreachable: ${errorMessage(err)}\n`);
     return 1;
   }
   s.sortie(`Secrets: ${c.total} (${c.total - c.instance} of accounts, ${c.instance} of the instance)\n`);
@@ -128,7 +125,7 @@ async function diagnostic(s: Sorties, base: Base, r: ReglagesCoffre): Promise<nu
   try {
     c = await compter(base);
   } catch (err) {
-    ligne("info", `secrets not counted (database unreachable: ${message(err)})`);
+    ligne("info", `secrets not counted (database unreachable: ${errorMessage(err)})`);
     return 0;
   }
   if (e.erreur === null && e.source === "absente") {
@@ -176,7 +173,7 @@ async function rechiffrer(
     ancienne = lireCleCoffre(fichier);
     courante = cleCoffre();
   } catch (e) {
-    s.erreur(`${message(e)}\n`);
+    s.erreur(`${errorMessage(e)}\n`);
     return 2;
   }
   if (courante === null) {

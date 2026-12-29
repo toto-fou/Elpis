@@ -142,57 +142,31 @@ export const systemeSync = {
 
 type OpES = Exclude<Op, { f: "dormir" } | { f: "bloc" }>;
 
-function appliquer(op: OpES): Promise<unknown> {
+/** System call of `op`, taken in the table given. */
+function appliquer(op: OpES, calls: typeof systeme | typeof systemeSync): unknown {
   switch (op.f) {
     case "open":
-      return systeme.open(op.chemin, op.drapeaux, op.mode);
+      return calls.open(op.chemin, op.drapeaux, op.mode);
     case "fstat":
-      return systeme.fstat(op.fd);
+      return calls.fstat(op.fd);
     case "read":
-      return systeme.read(op.fd);
+      return calls.read(op.fd);
     case "write":
-      return systeme.write(op.fd, op.donnees);
+      return calls.write(op.fd, op.donnees);
     case "fsync":
-      return systeme.fsync(op.fd);
+      return calls.fsync(op.fd);
     case "close":
-      return systeme.close(op.fd);
+      return calls.close(op.fd);
     case "lstat":
-      return systeme.lstat(op.chemin);
+      return calls.lstat(op.chemin);
     case "mkdir":
-      return systeme.mkdir(op.chemin);
+      return calls.mkdir(op.chemin);
     case "unlink":
-      return systeme.unlink(op.chemin);
+      return calls.unlink(op.chemin);
     case "rename":
-      return systeme.rename(op.de, op.vers);
+      return calls.rename(op.de, op.vers);
     case "link":
-      return systeme.link(op.de, op.vers);
-  }
-}
-
-function appliquerSync(op: OpES): unknown {
-  switch (op.f) {
-    case "open":
-      return systemeSync.open(op.chemin, op.drapeaux, op.mode);
-    case "fstat":
-      return systemeSync.fstat(op.fd);
-    case "read":
-      return systemeSync.read(op.fd);
-    case "write":
-      return systemeSync.write(op.fd, op.donnees);
-    case "fsync":
-      return systemeSync.fsync(op.fd);
-    case "close":
-      return systemeSync.close(op.fd);
-    case "lstat":
-      return systemeSync.lstat(op.chemin);
-    case "mkdir":
-      return systemeSync.mkdir(op.chemin);
-    case "unlink":
-      return systemeSync.unlink(op.chemin);
-    case "rename":
-      return systemeSync.rename(op.de, op.vers);
-    case "link":
-      return systemeSync.link(op.de, op.vers);
+      return calls.link(op.de, op.vers);
   }
 }
 
@@ -205,7 +179,7 @@ export async function executer<T>(proc: Proc<T>): Promise<T> {
     try {
       if (op.f === "dormir") resultat = await dormirAsync(op.ms);
       else if (op.f === "bloc") resultat = executerSync(op.proc);
-      else resultat = await appliquer(op);
+      else resultat = await appliquer(op, systeme);
     } catch (e) {
       suite = proc.throw(e);
       continue;
@@ -224,7 +198,7 @@ export function executerSync<T>(proc: Proc<T>): T {
     try {
       if (op.f === "dormir") Atomics.wait(ATTENTE, 0, 0, op.ms);
       else if (op.f === "bloc") resultat = executerSync(op.proc);
-      else resultat = appliquerSync(op);
+      else resultat = appliquer(op, systemeSync);
     } catch (e) {
       suite = proc.throw(e);
       continue;

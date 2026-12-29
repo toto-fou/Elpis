@@ -4,9 +4,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statfsSync, statSync 
 import { endianness, loadavg } from "node:os";
 import path from "node:path";
 
-import { bestEffort, fixedText, integerFromText } from "@elpis/common";
-
-import { isFsAbsent } from "./expected-errors";
+import { bestEffort, fixedText, integerFromText, isAbsent } from "@elpis/common";
 
 export interface Racines {
   readonly proc: string;
@@ -129,7 +127,7 @@ function pageAuxv(r: Racines): number | null {
         }
         return null;
       },
-      isFsAbsent,
+      isAbsent,
     ) ?? null
   );
 }
@@ -182,7 +180,7 @@ function memoireDisponibleEstimee(mems: Map<string, number>, r: Racines): number
   const zoneinfo = bestEffort(
     "[observability] read zoneinfo",
     () => lireTexte(path.join(r.proc, "zoneinfo")),
-    isFsAbsent,
+    isAbsent,
   );
   if (zoneinfo === undefined) return repli;
   let bas = 0;
@@ -232,12 +230,12 @@ function* lignesDiskstats(texte: string): Generator<[string, ...CompteursDisque]
 
 /** `DirEntry.is_dir()` de `os.walk` : un lien vers un dossier compte comme dossier. */
 function estDossier(p: string): boolean {
-  return bestEffort("[observability] stat entry", () => statSync(p).isDirectory(), isFsAbsent) ?? false;
+  return bestEffort("[observability] stat entry", () => statSync(p).isDirectory(), isAbsent) ?? false;
 }
 
 function* lignesSysBlock(r: Racines): Generator<[string, ...CompteursDisque]> {
   const parcourir = function* (dossier: string): Generator<string> {
-    const entrees = bestEffort("[observability] list block folder", () => readdirSync(dossier), isFsAbsent);
+    const entrees = bestEffort("[observability] list block folder", () => readdirSync(dossier), isAbsent);
     if (entrees === undefined) return;
     if (entrees.some((e) => e === "stat" && !estDossier(path.join(dossier, e)))) yield dossier;
     for (const e of entrees) {
@@ -245,7 +243,7 @@ function* lignesSysBlock(r: Racines): Generator<[string, ...CompteursDisque]> {
       const estDir = bestEffort(
         "[observability] lstat block entry",
         () => lstatSync(p).isDirectory(),
-        isFsAbsent,
+        isAbsent,
       );
       if (estDir === true) yield* parcourir(p);
     }
@@ -390,14 +388,14 @@ export function cpuCountLogical(r: Racines = RACINES_SYSTEME): number | null {
     () =>
       textLines(lireTexte(path.join(r.proc, "stat"))).filter((l) => /^cpu\d/u.test(l.split(" ")[0] ?? ""))
         .length,
-    isFsAbsent,
+    isAbsent,
   );
   return n !== undefined && n >= 1 ? n : null;
 }
 
 function dossiersCpu(r: Racines, suffixe: string[]): string[] {
   const base = path.join(r.sys, "devices", "system", "cpu");
-  const entrees = bestEffort("[observability] list cpu folders", () => readdirSync(base), isFsAbsent) ?? [];
+  const entrees = bestEffort("[observability] list cpu folders", () => readdirSync(base), isAbsent) ?? [];
   return entrees
     .filter((e) => /^cpu[0-9]/u.test(e))
     .sort()
@@ -440,7 +438,7 @@ function frequencesCpuinfo(r: Racines): number[] {
 
 /** `bcat(chemin, fallback=None)` / `cat(...)` : contenu brut, `null` s'il est illisible. */
 function lireBrut(chemin: string): string | null {
-  return bestEffort("[observability] read system file", () => lireTexte(chemin), isFsAbsent) ?? null;
+  return bestEffort("[observability] read system file", () => lireTexte(chemin), isAbsent) ?? null;
 }
 
 export interface FrequenceCpu {

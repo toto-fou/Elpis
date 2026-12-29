@@ -2,7 +2,7 @@
 /** apps/core/src/ops/entretien.ts — daily maintenance pass of main (purges, sweeps, WAL checkpoint), resilient background loop. */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { estErreurAnnulation } from "@elpis/common";
+import { estErreurAnnulation, localDay } from "@elpis/common";
 import { config } from "@elpis/config";
 import { walCheckpoint } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -121,11 +121,6 @@ export async function runMaintenanceOnce(
   return out;
 }
 
-function jourLocal(d: Date): string {
-  const p = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
 interface DependancesBoucleEntretien {
   readonly base: Base;
   readonly journal: Journal;
@@ -149,7 +144,7 @@ export async function boucleEntretien(dep: DependancesBoucleEntretien): Promise<
     try {
       if (dep.leader && !(await dep.leader())) continue;
       const maintenant = dep.maintenant ? dep.maintenant() : new Date();
-      const jour = jourLocal(maintenant);
+      const jour = localDay(maintenant);
       if (dernierJour === jour || maintenant.getHours() < config.MAINTENANCE_HOUR) continue;
       dernierJour = jour;
       await runMaintenanceOnce(dep.base, { journal: dep.journal });

@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/code-points.ts — key-text trimming, the exact semantics persisted data depends on. */
+/** packages/common/src/code-points.ts — the ASCII test and key-text trimming, the exact semantics persisted data depends on. */
 
-function isStrippedWhitespace(code: number): boolean {
+/** True when every unit of `text` is below U+0080. */
+export function isAscii(text: string): boolean {
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > 0x7f) return false;
+  return true;
+}
+
+/** The whitespace `trimKeyText` strips. */
+export function isStrippedWhitespace(code: number): boolean {
   return (
     (code >= 0x09 && code <= 0x0d) ||
     (code >= 0x1c && code <= 0x20) ||

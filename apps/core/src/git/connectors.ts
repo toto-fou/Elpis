@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/connectors.ts — git accounts (connectors) per user: token write-only in the "Secrets" vault (kind `git`, scope: the host, with an optional organization or repository path), read server-side only, never rendered by public views; the most specific account covering a repository serves it. */
-import { bestEffort, warnThrottled } from "@elpis/common";
+import { bestEffort, nowSeconds, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   coveringAccount,
@@ -117,10 +117,6 @@ function publicView(l: ConnectorRow, secrets: ReadonlyMap<number, LigneSecret>):
     to_verify: s?.state === "unverified",
     token_unreadable: state === "unreadable",
   };
-}
-
-function now(): number {
-  return Date.now() / 1000;
 }
 
 export async function listConnectors(x: Executeur, uid: number): Promise<Dict[]> {
@@ -261,7 +257,7 @@ export async function createConnector(
   },
   actor: Acteur,
 ): Promise<number> {
-  const t = now();
+  const t = nowSeconds();
   const lowerHost = (host || "").toLowerCase();
   const path = pathForType(fields.path ?? "", providerType);
   return base.ecriture(async () => {
@@ -345,7 +341,7 @@ export async function updateConnector(
     const { provider_type, host, api_base, label, username } = after;
     await base.run(
       "UPDATE git_connectors SET provider_type=?, host=?, path=?, api_base=?, label=?, username=?, updated_at=? WHERE id=? AND owner_user_id=?",
-      [provider_type, host, after.path, api_base, label, username, now(), cid, uid],
+      [provider_type, host, after.path, api_base, label, username, nowSeconds(), cid, uid],
     );
     if (token) await writeToken(base, after, token, actor);
     else if (secret !== null) {
@@ -448,7 +444,7 @@ export async function listConnectorScopes(
 /** Best effort: a missed write never hinders the resolution. */
 export async function bumpLastUsed(x: Executeur, cid: number): Promise<void> {
   await bestEffort("[git] connector last_used update", () =>
-    x.run("UPDATE git_connectors SET last_used=? WHERE id=?", [now(), cid]),
+    x.run("UPDATE git_connectors SET last_used=? WHERE id=?", [nowSeconds(), cid]),
   );
 }
 

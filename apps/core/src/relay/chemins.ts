@@ -56,11 +56,6 @@ export function isPreviewPath(chemin: string): boolean {
   return PREVIEW_PREFIXES.some((p) => chemin.startsWith(p));
 }
 
-export function estAscii(texte: string): boolean {
-  for (let i = 0; i < texte.length; i++) if (texte.charCodeAt(i) > 0x7f) return false;
-  return true;
-}
-
 /** `upstream_path` : chemin brut à relayer (sans requête), ou `null` s'il pourrait sortir des préfixes (`.`/`..` décodés, séparateur encodé). */
 export function upstreamPath(entree: string): string | null {
   const brut = entree.split("?")[0] ?? "";

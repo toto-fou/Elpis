@@ -1,9 +1,4 @@
 {
-  "apps/core/src/accounts/etat.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    }
-  },
   "apps/core/src/accounts/routes.ts": {
     "elpis/feature-door": {
       "count": 1
@@ -27,14 +22,9 @@
       "count": 5
     }
   },
-  "apps/core/src/admin/routes-comptes.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    }
-  },
   "apps/core/src/admin/routes-executeurs.ts": {
     "elpis/feature-door": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/admin/routes-identite.ts": {
@@ -44,7 +34,7 @@
   },
   "apps/core/src/admin/routes-images.ts": {
     "elpis/feature-door": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/admin/routes-integrations.ts": {
@@ -112,7 +102,7 @@
   },
   "apps/core/src/context/branchements.ts": {
     "elpis/feature-door": {
-      "count": 3
+      "count": 2
     },
     "elpis/layer-order": {
       "count": 1
@@ -134,11 +124,6 @@
     }
   },
   "apps/core/src/git/routes.ts": {
-    "elpis/feature-door": {
-      "count": 2
-    }
-  },
-  "apps/core/src/git/rule.ts": {
     "elpis/feature-door": {
       "count": 1
     }
@@ -239,11 +224,6 @@
       "count": 6
     }
   },
-  "apps/core/src/notifications/stockage.ts": {
-    "elpis/layer-order": {
-      "count": 1
-    }
-  },
   "apps/core/src/observability/access-log.ts": {
     "elpis/feature-door": {
       "count": 3
@@ -310,11 +290,8 @@
     }
   },
   "apps/core/src/prompts/system.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    },
     "elpis/layer-order": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/relay/http-routes.ts": {
@@ -436,11 +413,6 @@
     },
     "elpis/layer-order": {
       "count": 2
-    }
-  },
-  "apps/core/src/tools/routes-openapi.ts": {
-    "elpis/feature-door": {
-      "count": 1
     }
   },
   "apps/core/src/tools/todo/ecriture.ts": {

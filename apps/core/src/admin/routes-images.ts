@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-images.ts — console of the image and video engines: test and models on the values of the form, state and saving of the image engine's key, kept in the vault for the origin of the engine. */
-import { HttpError, safeSlice, trimEndChars } from "@elpis/common";
+import { errorMessage, HttpError, safeSlice, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsCleImages, schemaCorpsEssaiImages } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
@@ -28,8 +28,8 @@ import type { Famille } from "../routes";
 import { refusEcritureCle } from "../llm/cle-coffre";
 import { exactHttpOrigin } from "../secrets/scope";
 import type { Acteur } from "../secrets/stockage";
-import { acteurDe } from "../secrets/routes";
 import type { CoreModule } from "../core-module";
+import { requestActor } from "../audit-log/auditer";
 
 interface DependancesAdminImages {
   readonly base: Base;
@@ -147,9 +147,7 @@ async function removeFormerKey(): Promise<void> {
   try {
     await retirerCleHeritee();
   } catch (e) {
-    log.warn(
-      `[admin/image/key] former key of config.json not removed: ${e instanceof Error ? e.message : String(e)}`,
-    );
+    log.warn(`[admin/image/key] former key of config.json not removed: ${errorMessage(e)}`);
   }
 }
 
@@ -196,7 +194,7 @@ export function creerFamilleAdminImages(dep: DependancesAdminImages): Famille {
       ),
       route("GET", "/api/admin/image/key", () => etatCleImages(getImageConfig(), base)),
       route("PUT", "/api/admin/image/key", (req) =>
-        saveKey(parseBody(req, schemaCorpsCleImages), base, acteurDe(req)),
+        saveKey(parseBody(req, schemaCorpsCleImages), base, requestActor(req)),
       ),
     ],
   };

@@ -13,7 +13,7 @@ import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/
 import { base64Strict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readRepoUrl } from "@elpis/common/repo-url";
-import { ruleCovers } from "@elpis/sandbox/shared";
+import { resolveNetworkProfileIdFromSettings, ruleCovers } from "@elpis/sandbox/shared";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { Identity } from "@elpis/security";
 
@@ -27,7 +27,7 @@ import { accountGitRule, serverAllowed } from "../git/rule";
 import { importLegacyGitCredentials, saveGitCredential } from "../git/resolver";
 import type { Journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
-import { resolveNetworkProfileId, signedAccount } from "./identite";
+import { signedAccount } from "./identite";
 import {
   anchorRequestSchema,
   introspectRequestSchema,
@@ -67,7 +67,7 @@ async function identityOf(dep: InternalDeps, uid: number): Promise<Dict | null> 
   return {
     user_id: uid,
     username: row.username,
-    network_profile_id: resolveNetworkProfileId(settings),
+    network_profile_id: resolveNetworkProfileIdFromSettings(settings),
     is_admin: admin === 1 || admin === true || admin === 1n,
   };
 }

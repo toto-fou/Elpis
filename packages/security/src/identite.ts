@@ -3,21 +3,13 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 
-import {
-  canonicalJson,
-  encodeUtf8Strict,
-  estDict,
-  estErreurAnnulation,
-  readOne,
-  Utf8EncodeError,
-} from "@elpis/common";
+import { canonicalJson, encodeUtf8Strict, estDict, journalDe, readOne, Utf8EncodeError } from "@elpis/common";
 import type { z } from "zod";
 
 import { Base64DecodeError, urlsafeB64Decode, urlsafeB64EncodeSansRembourrage } from "./base64";
 import { callMetaSchema, identityPayloadSchema } from "./identity-schema";
 import { compareDigest } from "./mots-de-passe";
 import { decodeUtf8Strict } from "./outils";
-import { comptesBranches, journalDe } from "./ports";
 import { sousAgentEnDict } from "./sous-agent";
 import type { SousAgentHote } from "./sous-agent";
 import { traceFailure } from "./trace";
@@ -118,7 +110,7 @@ export function forgetAll(): void {
   parNom.clear();
 }
 
-/** Username d'un id : contexte courant, puis registre ; `null` = inconnu (l'appelant retombe sur la base). */
+/** Username d'un id : contexte courant, puis registre ; `null` = inconnu. */
 export function resolveUsername(userId: number): string | null {
   const courant = current();
   if (courant !== null && courant.user_id === userId) return courant.username;
@@ -148,44 +140,19 @@ export function resolveForcedNetworkProfileId(userId: number): string | null {
   return identiteDuCompte(userId)?.forced_network_profile_id ?? null;
 }
 
-/** Account lookup that falls back to `undefined` on failure; the trace carries the error name only (a database message may hold user data). */
-async function lookup<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
-  try {
-    return await fn();
-  } catch (e) {
-    if (estErreurAnnulation(e)) throw e;
-    traceFailure(label, e, false);
-    return undefined;
-  }
-}
-
-/** `_username_for` des routes : identité, base, puis `user_<id>` (journaux, comparaisons de propriété). */
+/** Username of an id: identity, else `user_<id>` (logs, ownership checks). */
 export async function usernameFor(userId: number): Promise<string> {
-  const found = await lookup(
-    "identity: username lookup",
-    async () => resolveUsername(userId) || (await comptesBranches()?.getUsernameById(userId)),
-  );
-  return found || `user_${userId}`;
+  return resolveUsername(userId) || `user_${userId}`;
 }
 
-/** `user_id_for` : id de l'identité (non nul), sinon de la base ; 0 si inconnu ou si la base échoue. */
+/** Non-zero id of the identity of that name, 0 when unknown. */
 export async function userIdFor(username: string): Promise<number> {
-  const identite = resolveUser(username);
-  if (identite !== null && identite.user_id) return identite.user_id;
-  return (
-    (await lookup("identity: user id lookup", async () =>
-      comptesBranches()?.getUserIdByUsername(username),
-    )) || 0
-  );
+  return resolveUser(username)?.user_id || 0;
 }
 
-/** `user_network_profile_id` : profil de l'identité, sinon de la base ; « isolated » en cas d'échec. */
+/** Network profile of the identity, `isolated` when unknown. */
 export async function userNetworkProfileId(userId: number): Promise<string> {
-  const found = await lookup(
-    "identity: network profile lookup",
-    async () => resolveNetworkProfileId(userId) || (await comptesBranches()?.getNetworkProfileId(userId)),
-  );
-  return found || "isolated";
+  return resolveNetworkProfileId(userId) || "isolated";
 }
 
 /** Type de l'enveloppe d'identité : l'absence de type reste acceptée (hôte d'outils distant plus ancien). */

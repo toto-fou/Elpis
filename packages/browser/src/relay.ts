@@ -23,7 +23,7 @@ import type { ConnectionOptions, SecureContext } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 import { isErrno } from "@elpis/common";
-import { grabSocket } from "@elpis/security";
+import { grabSocket, secretForms } from "@elpis/security";
 
 import { LeafCertificates } from "./authority";
 import { traceStreamAbort, warnNameOnly } from "./trace";
@@ -111,63 +111,6 @@ const SUBSTITUTION_METHODS = new Set(["POST", "PUT", "PATCH"]);
 /** Request headers that never go upstream. */
 const NON_RELAYES = new Set([...HOP_BY_HOP, BINDING_HEADER]);
 const MASK = "[secret]";
-
-/** Forms under which a value can come back, same list as `secretForms` of the service (services/browser/src/secret_util.ts): raw, URL and form (%xx in upper and lower case, every byte encoded), HTML (named, decimal, hexadecimal entities), JSON (`\/`, `\uXXXX` of the non-ASCII, of the HTML characters or of all), base64, hexadecimal. */
-export function valueForms(v: string): string[] {
-  if (v.length < 3) return [];
-  const o = Buffer.from(v, "utf8");
-  const b64 = o.toString("base64");
-  const f = new Set([v, b64, b64.replace(/={1,2}$/u, ""), o.toString("base64url"), o.toString("hex")]);
-  const percents = [[...o].map((x) => `%${x.toString(16).padStart(2, "0").toUpperCase()}`).join("")];
-  try {
-    const u = encodeURIComponent(v);
-    percents.push(
-      u,
-      u.replaceAll("%20", "+"),
-      new URLSearchParams({ x: v }).toString().slice(2),
-      encodeURI(v),
-    );
-  } catch (e) {
-    if (!(e instanceof URIError)) throw e;
-  }
-  for (const p of percents) {
-    f.add(p);
-    f.add(p.replace(/%[0-9A-F]{2}/gu, (m) => m.toLowerCase()));
-  }
-  f.add(
-    v
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#39;"),
-  );
-  f.add(
-    v.replaceAll("&", "&amp;").replaceAll("\u00a0", "&nbsp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"),
-  );
-  f.add(v.replaceAll("&", "&amp;").replaceAll("\u00a0", "&nbsp;").replaceAll('"', "&quot;"));
-  const car = [...v];
-  const html = (c: string): boolean => /[&<>"']/u.test(c);
-  const dec = (c: string): string => `&#${c.codePointAt(0) ?? 0};`;
-  const hex = (c: string): string => `&#x${(c.codePointAt(0) ?? 0).toString(16)};`;
-  f.add(car.map((c) => (html(c) ? dec(c) : c)).join(""));
-  f.add(car.map((c) => (html(c) ? hex(c) : c)).join(""));
-  f.add(car.map(dec).join(""));
-  f.add(car.map(hex).join(""));
-  f.add(car.map((c) => hex(c).toUpperCase().replace("&#X", "&#x")).join(""));
-  const u4 = (c: string): string => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`;
-  const uppercase = (j: string): string =>
-    j.replace(/\\u([0-9a-f]{4})/gu, (_m, h: string) => `\\u${h.toUpperCase()}`);
-  const json = JSON.stringify(v).slice(1, -1);
-  const ascii = json.replace(/[^\p{ASCII}]/gu, (c) => c.split("").map(u4).join(""));
-  const safe = (j: string): string => j.replace(/[<>&']/gu, u4);
-  for (const j of [json, ascii, safe(json), safe(ascii), v.split("").map(u4).join("")]) {
-    f.add(j);
-    f.add(j.replaceAll("/", "\\/"));
-    f.add(uppercase(j));
-  }
-  return [...f].filter((x) => x.length >= 3).sort((a, b) => b.length - a.length);
-}
 
 /** Forms of an `Authorization: Basic` header (user name and value) that the upstream can send back: raw, base64 (three variants). */
 function basicForms(username: string, secret: string): string[] {
@@ -767,7 +710,7 @@ export class BrowserRelay {
     if (v === null || !v.secret) return null;
     e.valeur = v;
     const forms = new Set([
-      ...valueForms(v.secret),
+      ...secretForms(v.secret),
       ...(e.l.kind === "http-auth" ? basicForms(v.username, v.secret) : []),
     ]);
     e.forms = [...forms].sort((a, b) => b.length - a.length).map((f) => Buffer.from(f, "utf8"));

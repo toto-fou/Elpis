@@ -3,9 +3,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { bestEffort, integerFromText } from "@elpis/common";
-
-import { isFsAbsent } from "./expected-errors";
+import { bestEffort, integerFromText, isAbsent, isLeapYear } from "@elpis/common";
 
 const TZPATH = ["/usr/share/zoneinfo", "/usr/lib/zoneinfo", "/usr/share/lib/zoneinfo", "/etc/zoneinfo"];
 
@@ -34,10 +32,6 @@ interface Instant {
 }
 
 const EPOCH_ORDINAL = 719163;
-
-function bissextile(a: number): boolean {
-  return (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0;
-}
 
 function joursAvantAnnee(a: number): number {
   const y = a - 1;
@@ -78,7 +72,7 @@ function dateTransition(texte: string, glibc: boolean): (annee: number) => numbe
       const ordinal =
         joursAvantAnnee(annee) +
         (JOURS_AVANT_MOIS[mois] ?? 0) +
-        (mois > 2 && bissextile(annee) ? 1 : 0) +
+        (mois > 2 && isLeapYear(annee) ? 1 : 0) +
         jourMois;
       return ordinal * 86400 + secondes;
     };
@@ -90,11 +84,11 @@ function dateTransition(texte: string, glibc: boolean): (annee: number) => numbe
   if (n < (julien ? 1 : 0) || n > 365) throw new Error(`d out of range: ${texte}`);
   if (glibc)
     return (annee) => {
-      const d = julien ? n - 1 + (n >= 60 && bissextile(annee) ? 1 : 0) : n;
+      const d = julien ? n - 1 + (n >= 60 && isLeapYear(annee) ? 1 : 0) : n;
       return (joursAvantAnnee(annee) + 1 + d) * 86400 + secondes;
     };
   return (annee) => {
-    const d = julien && n >= 59 && bissextile(annee) ? n + 1 : n;
+    const d = julien && n >= 59 && isLeapYear(annee) ? n + 1 : n;
     return (joursAvantAnnee(annee) + d) * 86400 + secondes;
   };
 }
@@ -361,7 +355,7 @@ function zoneDuFichier(nom: string): Zone | null {
         const fichier = path.isAbsolute(nom) ? (existsSync(nom) ? nom : null) : fichierZone(nom);
         return fichier === null ? null : new Zone(readFileSync(fichier));
       },
-      isFsAbsent,
+      isAbsent,
     ) ?? null
   );
 }
@@ -375,7 +369,7 @@ function zoneDuProcess(env: NodeJS.ProcessEnv = process.env): Zone | Regle {
       bestEffort(
         "[observability] read /etc/localtime",
         () => new Zone(readFileSync("/etc/localtime")),
-        isFsAbsent,
+        isAbsent,
       ) ?? utc
     );
   }

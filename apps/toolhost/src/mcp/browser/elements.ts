@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/elements.ts — `pw_find`, `pw_act` (AX memory before and after the gesture) and `pw_chain`: DSL targets translated for the service. */
-import { estDict } from "@elpis/common";
+import { errorMessage, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
-import { messageErreur } from "@elpis/mcp";
 import {
   buildLocatorPayload,
   clampItems,
@@ -274,7 +273,7 @@ export const pwAct = (s: ServicesBrowser) =>
             ancestors: estDict(r) && Array.isArray(r["ancestors"]) ? r["ancestors"] : [],
           });
       } catch (e) {
-        s.journal.warn(`[ax-hook] hook exception: ${messageErreur(e)}`);
+        s.journal.warn(`[ax-hook] hook exception: ${errorMessage(e)}`);
       }
     }
     return client.finishAct(r, sid, observe, a.max_items);
@@ -346,7 +345,7 @@ async function learnSteps(s: ServicesBrowser, ax: Base, actions: Dict[], r: unkn
           urlBefore: String(res["url_before"] ?? ""),
         });
     } catch (e) {
-      s.journal.warn(`[ax-hook] chain step hook exception: ${messageErreur(e)}`);
+      s.journal.warn(`[ax-hook] chain step hook exception: ${errorMessage(e)}`);
     }
   }
 }

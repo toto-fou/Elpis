@@ -3,7 +3,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { DecimalJson, estDict, isErrno, journalDe, messageErreurOs, warnThrottled } from "@elpis/common";
+import {
+  DecimalJson,
+  errorMessage,
+  estDict,
+  isErrno,
+  journalDe,
+  messageErreurOs,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt, racineDepot } from "@elpis/config";
 import { compilerSchema, FAMILY_NAMES, meilleureErreur, metaText } from "@elpis/mcp";
@@ -348,13 +356,8 @@ async function runHandler(name: string, handler: () => unknown): Promise<unknown
   } catch (e) {
     if (e instanceof ErreurOutil) throw e;
     log().error(`Error calling tool '${name}'`, e);
-    throw new ErreurOutil(`Error calling tool '${name}': ${messageErreur(e)}`);
+    throw new ErreurOutil(`Error calling tool '${name}': ${errorMessage(e)}`);
   }
-}
-
-function messageErreur(e: unknown): string {
-  if (e instanceof Error) return e.message;
-  return String(e);
 }
 
 const ScUniversel = (methode: string): z.ZodType => z.looseObject({ method: z.literal(methode) });
@@ -542,7 +545,7 @@ export class ServeurOutils {
         const compile = compilerSchema(schema);
         f = (sc) => meilleureErreur(compile, schema, sc)?.message ?? null;
       } catch (e) {
-        const m = messageErreur(e);
+        const m = errorMessage(e);
         f = () => m;
       }
       v = f;
@@ -614,7 +617,7 @@ export class ServeurOutils {
         } catch (e) {
           if (e instanceof ErreurOutil) return erreurResultat(e.message);
           log().error(`Error calling tool '${nom}'`, e);
-          return erreurResultat(messageErreur(e));
+          return erreurResultat(errorMessage(e));
         }
       };
       return avecIdentite(ident, suite);
@@ -736,7 +739,7 @@ async function lireOuErreur(
     const message =
       e instanceof Error && typeof code === "string" && /^E[A-Z0-9]+$/u.test(code)
         ? messageErreurOs(e, typeof path === "string" ? path : "")
-        : messageErreur(e);
+        : errorMessage(e);
     throw new ErreurProtocole(0, `Error reading resource '${href}': ${message}`);
   }
 }

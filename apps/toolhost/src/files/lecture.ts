@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/lecture.ts — routes de lecture de l'éditeur (routes_files.py) : arbre, quota, service et téléchargement des fichiers, recherche par nom ou contenu, archives, état des onglets, historique de session, texte d'un .docx. */
 import { estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import { contentTypeOf, fixedText, HttpError } from "@elpis/common";
+import { contentTypeOf, fixedText, HttpError, UTF8 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from ".";
 import type { AgentClient, GrepFound, GrepSummary, ReadStat } from ".";
@@ -521,7 +521,7 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       if (donnees === null) throw new HttpError(404, "Version not found");
       let mt = "text/plain; charset=utf-8";
       try {
-        new TextDecoder("utf-8", { fatal: true }).decode(donnees);
+        UTF8.strictNoBom.decode(donnees);
       } catch (e) {
         if (!(e instanceof TypeError)) throw e;
         mt = "application/octet-stream";

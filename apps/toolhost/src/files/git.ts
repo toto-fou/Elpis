@@ -6,7 +6,7 @@ import {
   hostname,
   ipv4Mappee,
   journalDe,
-  parseNetwork,
+  parseNetworks,
   port,
   texteIp,
   trimEndChars,
@@ -107,10 +107,8 @@ const NO_PROTECTION: GitProtections = {
   metadata: false,
   allowed: new Set(),
 };
-const networks = (l: readonly string[]): Reseau[] =>
-  l.map((n) => parseNetwork(n)).filter((r): r is Reseau => r !== null);
-const LOCAL_PROFILE_NETWORKS = networks(PLAGES_LOCALES);
-const METADATA_NETWORKS = networks(PLAGES_METADONNEES);
+const LOCAL_PROFILE_NETWORKS = parseNetworks(PLAGES_LOCALES);
+const METADATA_NETWORKS = parseNetworks(PLAGES_METADONNEES);
 
 /** Protections of an open profile for the Git relay; only the servers chosen by the administrator escape the "local network" and "host machine" protections. */
 export function profileProtections(

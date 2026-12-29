@@ -5,7 +5,7 @@ import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 
 import { which } from "@elpis/sandbox";
-import { encodeUtf8Strict, HttpError, isErrno } from "@elpis/common";
+import { encodeUtf8Strict, HttpError, isErrno, UTF8 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsDiagnostics } from "@elpis/contracts";
 import { parseBody } from "@elpis/http";
@@ -137,7 +137,7 @@ async function formater(q: FastifyRequest): Promise<Dict> {
     const premiere = msg.split(/\r\n|\r|\n/u, 1)[0] || "Formatting impossible";
     throw new HttpError(422, Array.from(premiere).slice(0, 300).join(""));
   }
-  return { content: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(p.stdout) };
+  return { content: UTF8.strict.decode(p.stdout) };
 }
 
 export function routesOutils(): DefinitionRoute[] {

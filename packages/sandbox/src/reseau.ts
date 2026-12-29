@@ -2,8 +2,8 @@
 /** packages/sandbox/src/reseau.ts — réseau Docker des bacs en mode ouvert ou liste blanche : pont dédié, trafic entre conteneurs coupé ; les relais de l'hôte reconnaissent son pont à son nom (`br-`) ; plages refusées par les protections d'un profil ouvert. */
 import { lookup } from "node:dns/promises";
 
-import { adresseIpOuNul, dansReseau, parseNetwork, texteIp } from "@elpis/common";
-import type { AdresseIp, Reseau } from "@elpis/common";
+import { adresseIpOuNul, dansReseau, parseNetworks, texteIp } from "@elpis/common";
+import type { AdresseIp } from "@elpis/common";
 import { criticalAddress, hostAddresses, surLaMachine } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
 
@@ -54,9 +54,7 @@ export const PLAGES_LOCALES: readonly string[] = [
   "224.0.0.0/4",
   "240.0.0.0/4",
 ];
-const RESEAUX_METADONNEES: readonly Reseau[] = PLAGES_METADONNEES.map((p) => parseNetwork(p)).filter(
-  (r): r is Reseau => r !== null,
-);
+const RESEAUX_METADONNEES = parseNetworks(PLAGES_METADONNEES);
 
 /** Sûre à épingler sans être listée : ni boucle, lien local, non spécifiée, multidiffusion ou métadonnées du cloud, ni la machine ou ses réseaux de conteneurs. */
 function epinglableSansListe(a: AdresseIp, h: HoteMachine): boolean {
@@ -72,9 +70,7 @@ export function adressesEpinglables(
   listees: readonly unknown[],
   h: HoteMachine | null,
 ): { gardees: string[]; ecartees: string[] } {
-  const couvertes = listees
-    .map((x) => (typeof x === "string" ? parseNetwork(x) : null))
-    .filter((r): r is Reseau => r !== null);
+  const couvertes = parseNetworks(listees);
   const gardees: string[] = [];
   const ecartees: string[] = [];
   for (const texte of ips) {

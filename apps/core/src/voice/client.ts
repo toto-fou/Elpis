@@ -8,6 +8,8 @@ import {
   safeSlice,
   trimEndChars,
   fixedText,
+  UTF8,
+  isDecodeError,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
@@ -111,17 +113,12 @@ function texteHttpx(r: ReponseHttp): string {
 
 /** A body that is not JSON: malformed text, or bytes that are not UTF-8. */
 function estErreurJson(e: unknown): boolean {
-  return (
-    e instanceof SyntaxError ||
-    (e instanceof TypeError && "code" in e && e.code === "ERR_ENCODING_INVALID_ENCODED_DATA")
-  );
+  return e instanceof SyntaxError || isDecodeError(e);
 }
-
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 /** The body as plain JSON values (a byte order mark is skipped); a bare `NaN` or `Infinity` reads as `null`, other malformed text throws. */
 function jsonReponse(r: ReponseHttp): unknown {
-  return parseStoredJson(STRICT_UTF8.decode(r.content));
+  return parseStoredJson(UTF8.strictNoBom.decode(r.content));
 }
 
 /** Readable error message (`error.message`, `error`, `detail`, else the text), 200 characters at most. */

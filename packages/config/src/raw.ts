@@ -6,9 +6,11 @@ import {
   bestEffort,
   UnresolvablePathError,
   estDict,
-  isErrno,
   parseJsonNonFinite,
   realpathLenient,
+  UTF8,
+  isAbsent,
+  isDecodeError,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -32,16 +34,6 @@ export function writeAll(fd: number, data: Buffer): void {
 export function isExpectedReadError(e: unknown): boolean {
   if (isDecodeError(e) || e instanceof UnresolvablePathError || e instanceof SyntaxError) return true;
   return isSystemError(e);
-}
-
-/** Refusal of `STRICT_UTF8`: the bytes are not UTF-8. */
-export function isDecodeError(e: unknown): boolean {
-  return isErrno(e, "ERR_ENCODING_INVALID_ENCODED_DATA");
-}
-
-/** A missing file or folder: the normal "nothing there yet", traced at debug only. */
-export function isAbsence(e: unknown): boolean {
-  return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
 }
 
 /** `fn()`, or `fallback` when it throws: an expected failure is traced at debug, an unexpected one is warned. */
@@ -74,20 +66,17 @@ export function resolveRel(p: string, root: string): string {
     .join("/")}`;
 }
 
-/** Strict UTF-8 of the config files: an invalid byte throws (`isDecodeError`), a BOM is kept. */
-export const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
 /** `{}` when the file is missing, unreadable, not JSON or not an object; a refused stat or a link loop throws. */
 export function readJsonFile(filePath: string): Dict {
   if (statSync(filePath, { throwIfNoEntry: false }) === undefined) return {};
   return withFallback(
     "[config] read json file",
     () => {
-      const data = parseJsonNonFinite(STRICT_UTF8.decode(readFileSync(filePath)));
+      const data = parseJsonNonFinite(UTF8.strict.decode(readFileSync(filePath)));
       return estDict(data) ? data : {};
     },
     {},
-    isAbsence,
+    isAbsent,
   );
 }
 

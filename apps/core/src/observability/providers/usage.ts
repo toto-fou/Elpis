@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/usage.ts — widgets fed by the usage registry: consumption, attribution, office hours, routine runs, health of the scheduler. */
-import { bestEffort, fixedText, integerFromText } from "@elpis/common";
+import { bestEffort, fixedText, integerFromText, nowSeconds } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { greatest, localPartInt } from "@elpis/db";
@@ -15,7 +15,7 @@ import { aggregateSeries, couleur, granularityFor, planBuckets, resolveTz, toCha
 import type { Agregat } from "../series";
 import { tokenBreakdown, usageCacheTotals, usageGroup, usageTotals } from "../usage-registre";
 import type { Decoupe } from "../usage-registre";
-import { bucketLabel, fournisseur, maintenant, percent, scopeHours, tightScopeLabel, tile } from "./base";
+import { bucketLabel, fournisseur, percent, scopeHours, tightScopeLabel, tile } from "./base";
 import type { Fournisseur } from "./base";
 
 /** Libellés des sources : l'identifiant technique n'atteint jamais l'écran. */
@@ -46,7 +46,7 @@ const PURGE_USAGE: Dict = { target: "usage_events" };
 const PURGE_RUNS: Dict = { target: "editor_routine_runs", destructive: true };
 
 function since(hours: number): number {
-  return maintenant() - hours * 3600;
+  return nowSeconds() - hours * 3600;
 }
 
 /** `845`, `12.3 k`, `245 k`, `1.2 M`, with the decimal mark of the language (same format as the interface). */
@@ -350,7 +350,7 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "system",
       eventTypes: ["scheduler_skip", "maintenance_pass"],
       read: async (c) => {
-        const now = maintenant();
+        const now = nowSeconds();
         const dernierBattement = await lastHeartbeatAt(c.base);
         const [entretien] = await c.base.valeurs(
           "SELECT MAX(created_at) FROM metric_events WHERE event_type='maintenance_pass'",

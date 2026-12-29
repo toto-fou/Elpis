@@ -8,6 +8,7 @@ import { pipeline } from "node:stream/promises";
 
 import multipart from "@fastify/multipart";
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { UTF8 } from "@elpis/common";
 
 import { HttpError } from "./erreurs";
 
@@ -145,7 +146,7 @@ function typeDeContenu(entete: string | undefined): { type: string; params: Map<
 function decodageSur(s: string): string {
   for (const c of s) if (c.charCodeAt(0) > 0xff) return s;
   try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.from(s, "latin1"));
+    return UTF8.strict.decode(Buffer.from(s, "latin1"));
   } catch (e) {
     if (e instanceof TypeError) return s;
     throw e;

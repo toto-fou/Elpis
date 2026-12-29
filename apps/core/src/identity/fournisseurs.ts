@@ -12,11 +12,10 @@ import { journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
 import { scopeAuthority, authorityFingerprint, scopeHost, exactHost } from "../secrets/scope";
 import {
-  creerSecret,
   dechiffrerLigne,
   lireLigneParNom,
-  modifierSecret,
   porteeDe,
+  storeInstanceToken,
   supprimerSecret,
 } from "../secrets/stockage";
 import type { Acteur } from "../secrets/stockage";
@@ -162,25 +161,11 @@ export async function enregistrerSecret(
   valeur: string,
   acteur: Acteur,
 ): Promise<void> {
-  const nom = nomSecret(f.id);
-  const portee = porteeDuFournisseur(f);
-  await base.ecriture(async () => {
-    const l = await lireLigneParNom(base, null, nom);
-    if (l !== null && l.kind !== "token")
-      throw new ErreurSecret(
-        409,
-        "secret_name_taken",
-        `The instance secret '${nom}' already exists with another kind.`,
-      );
-    if (l !== null) await modifierSecret(base, null, Number(l.id), { value: valeur, scope: portee }, acteur);
-    else
-      await creerSecret(
-        base,
-        null,
-        { name: nom, kind: "token", scope: portee, value: valeur, policy: { ...POLITIQUE_SECRET } },
-        acteur,
-      );
-  });
+  await storeInstanceToken(
+    base,
+    { name: nomSecret(f.id), scope: porteeDuFournisseur(f), value: valeur, policy: POLITIQUE_SECRET },
+    acteur,
+  );
 }
 
 /** Secret du fournisseur supprimé (sans effet s'il n'existe pas). */

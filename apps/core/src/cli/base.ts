@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
-import { bestEffort, ecrireSecret, modePartage } from "@elpis/common";
+import { bestEffort, ecrireSecret, errorMessage, modePartage } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   besideDatabase,
@@ -185,10 +185,6 @@ function json(d: Dict, indent?: number): string {
   return JSON.stringify(d, null, indent);
 }
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** Entry point of `./elpis db`; unexpected error: message on stderr and exit code 1 (no stack). */
 export async function commandeBase(argv: readonly string[], dep: DependancesBase = {}): Promise<number> {
   const s = dep.sorties ?? sortiesProcessus;
@@ -223,7 +219,7 @@ export async function commandeBase(argv: readonly string[], dep: DependancesBase
           return 0;
         } catch (e) {
           if (e instanceof SaisieInterrompue) throw e;
-          s.sortie(`${json({ ok: false, error: message(e) })}\n`);
+          s.sortie(`${json({ ok: false, error: errorMessage(e) })}\n`);
           return 1;
         }
       case "transfer":

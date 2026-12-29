@@ -10,7 +10,6 @@ export type { Base, Executeur, Ligne, Valeur } from "./base";
 export * from "./dialecte";
 export * from "./erreurs";
 export {
-  BASELINE_COVERS,
   createAll,
   ensureTables,
   pgFtsDocument,

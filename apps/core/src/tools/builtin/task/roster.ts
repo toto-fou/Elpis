@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/roster.ts — types d'agents livrés, agents du compte (validation, roster effectif, gabarits) et outils refusés à un enfant. */
-import { estDict, safeSlice } from "@elpis/common";
+import { estDict, safeSlice, textOf } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../../journal";
@@ -141,11 +141,6 @@ export const AGENTS: ReadonlyMap<string, AgentSpec> = new Map([
     }),
   ],
 ]);
-
-/** A text field of a posted agent entry, `""` when it is not text. */
-function textOf(v: unknown): string {
-  return typeof v === "string" ? v : "";
-}
 
 /** Trimmed prompts of the agents already stored for the account. */
 function storedPrompts(stored: unknown): Set<string> {

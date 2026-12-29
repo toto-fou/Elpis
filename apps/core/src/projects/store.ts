@@ -4,10 +4,11 @@ import type { Project, projectUpdateSchema } from "@elpis/contracts";
 import { newProjectId } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { neutraliserMarqueursTour } from "@elpis/security";
+import { nowSeconds } from "@elpis/common";
 import type { z } from "zod";
 
 import { PROJECT_NOTES_GUIDE } from "../memory/notes-guide";
-import { apresSuppression, archiveChatsBeyondCap, maintenant } from "../chat/stockage";
+import { apresSuppression, archiveChatsBeyondCap } from "../chat/stockage";
 
 /** A project with its number: the key of its chats and of its memory, never sent to the interface. */
 export type StoredProject = Project & { readonly key: number };
@@ -35,7 +36,7 @@ export async function getProject(
 }
 
 export async function createProject(x: Executeur, uid: number, name: string): Promise<StoredProject> {
-  const now = maintenant();
+  const now = nowSeconds();
   const id = newProjectId();
   const key = await x.insertId(
     "INSERT INTO projects(user_id, name, created_at, updated_at, public_id) VALUES(?,?,?,?,?)",
@@ -58,7 +59,7 @@ export async function updateProject(
       edit.name ?? null,
       edit.instructions ?? null,
       edit.folder ?? null,
-      maintenant(),
+      nowSeconds(),
       id,
       uid,
       edit.updated_at,

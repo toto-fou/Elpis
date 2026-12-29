@@ -14,6 +14,7 @@ export {
   PROFILE_ID_RE,
   profilParId,
   protectionsDe,
+  resolveNetworkProfileIdFromSettings,
   resolveurValide,
   serveurGitCanonique,
 } from "./profils";

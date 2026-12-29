@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from "node:http";
 
-import { estDict, journalDe, parseJsonExactInts, trimEndChars, trimStartChars } from "@elpis/common";
+import { estDict, journalDe, parseJsonExactInts, trimEndChars, trimStartChars, UTF8 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { analyserRequete, decouperCible, desechapper } from "@elpis/http";
 import { FAMILY_NAMES, originAllowed } from "@elpis/mcp";
@@ -287,7 +287,7 @@ function decodeBody(bytes: Uint8Array): { readonly value: unknown } | null {
   let text: string;
   let value: unknown;
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    text = UTF8.strictNoBom.decode(bytes);
     value = JSON.parse(text);
   } catch (e) {
     if (!(e instanceof TypeError || e instanceof SyntaxError)) throw e;

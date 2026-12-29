@@ -9,7 +9,7 @@ import type { Base, Executeur } from "./base";
 import { ErreurBase } from "./erreurs";
 import { MigrationDifferee, MIGRATIONS_TS } from "./migration";
 import type { ContexteMigration, Migration, NotesMigration, PortsMigration } from "./migration";
-import { BASELINE_COVERS, createAll, hasTable, isFresh, MIGRATIONS_PYTHON } from "./schema";
+import { createAll, hasTable, isFresh, MIGRATIONS_PYTHON } from "./schema";
 
 export class OutdatedDbError extends ErreurBase {
   override name = "ErreurBaseNonAJour";
@@ -103,7 +103,7 @@ export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitRep
   const implementations = new Map((o.migrations ?? []).map((m) => [m.name, m]));
   for (const name of implementations.keys())
     if (!MIGRATIONS_TS.includes(name)) throw new Error(`migration outside the registry: ${name}`);
-  migrationRegistry();
+  const registry = migrationRegistry();
   return base.ecriture(async (x) => {
     const isNew = await isFresh(x);
     if (!isNew) {
@@ -125,11 +125,10 @@ export async function initDb(base: Base, o: InitDbOptions = {}): Promise<InitRep
     }
     const schema = await createAll(base);
     const previous = await appliedMigrations(x);
-    const covered = [...BASELINE_COVERS, ...MIGRATIONS_TS];
-    if (isNew) for (const n of covered) await stamp(x, n);
+    if (isNew) for (const n of registry) await stamp(x, n);
     const report: InitReport = {
       neuve: isNew,
-      tamponnees: isNew ? covered.filter((n) => !previous.has(n)).length : 0,
+      tamponnees: isNew ? registry.filter((n) => !previous.has(n)).length : 0,
       appliquees: [],
       echec: null,
       differees: [],

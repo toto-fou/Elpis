@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/ax.ts — mémoire AX des sites vue par les routes : URL normalisées, arbre DOM, rendu ASCII, statistiques (identifiants fournis par l'appelant, depuis le coffre) et purges, anciens identifiants `ax_credentials` compris (port de shared_infra/memory/ax/). */
-import { journalDe, readEach, safeSlice, urlsplit, warnThrottled } from "@elpis/common";
+import { errorMessage, journalDe, readEach, safeSlice, urlsplit, warnThrottled } from "@elpis/common";
 import { configFile, envInt } from "@elpis/config";
 import { castFloat, greatest } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
@@ -13,7 +13,6 @@ import { parseChatMessageText } from "./tool-call-schema";
 import { warnNameOnly } from "./trace";
 
 export const log = (): ReturnType<typeof journalDe> => journalDe("ax");
-export const texte = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** `_DB_LOCK` : les écritures AX de ce processus passent une à une. */
 export const axLock = new Verrou();
@@ -228,7 +227,7 @@ export async function loadDomTree(
       }
     }
   } catch (e) {
-    log().warn(`[ax] load_dom_tree failed: ${texte(e)}`);
+    log().warn(`[ax] load_dom_tree failed: ${errorMessage(e)}`);
   }
   return out;
 }
@@ -589,7 +588,7 @@ export async function listSitesWithStats(
     }
     return out;
   } catch (e) {
-    log().warn(`[ax] list_sites_with_stats failed: ${texte(e)}`);
+    log().warn(`[ax] list_sites_with_stats failed: ${errorMessage(e)}`);
     return [];
   }
 }
@@ -600,7 +599,7 @@ export async function siteKnown(x: Executeur, site: string): Promise<boolean> {
   try {
     return (await x.get("SELECT 1 AS n FROM ax_nodes WHERE site = ? LIMIT 1", [site])) !== undefined;
   } catch (e) {
-    log().warn(`[ax] get_site_stats failed: ${texte(e)}`);
+    log().warn(`[ax] site_known failed: ${errorMessage(e)}`);
     return false;
   }
 }
@@ -640,8 +639,8 @@ export async function deleteSite(
     );
     return { deleted: d };
   } catch (e) {
-    log().warn(`[ax] delete_site failed: ${texte(e)}`);
-    return { error: texte(e) };
+    log().warn(`[ax] delete_site failed: ${errorMessage(e)}`);
+    return { error: errorMessage(e) };
   }
 }
 
@@ -684,8 +683,8 @@ export async function markSiteStale(
     log().info(`[ax] mark_site_stale ${site}: ${n} elements marked`);
     return { marked: n };
   } catch (e) {
-    log().warn(`[ax] mark_site_stale failed: ${texte(e)}`);
-    return { error: texte(e) };
+    log().warn(`[ax] mark_site_stale failed: ${errorMessage(e)}`);
+    return { error: errorMessage(e) };
   }
 }
 
@@ -724,7 +723,7 @@ export async function wipeAll(x: Executeur): Promise<{ deleted: Removals } | { e
     );
     return { deleted: d };
   } catch (e) {
-    log().warn(`[ax] wipe_all failed: ${texte(e)}`);
-    return { error: texte(e) };
+    log().warn(`[ax] wipe_all failed: ${errorMessage(e)}`);
+    return { error: errorMessage(e) };
   }
 }

@@ -3,7 +3,7 @@
 import { statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 
-import { dormirMs, estErreurAnnulation, HttpError, integerFromText } from "@elpis/common";
+import { HttpError, integerFromText, pauseSeconds } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { verrousChat } from "./etat";
@@ -24,10 +24,7 @@ interface ReglagesSuivi {
 
 const DEFAUTS: ReglagesSuivi = {
   maintenant: () => performance.now() / 1000,
-  dormir: (s, signal) =>
-    dormirMs(s * 1000, signal).catch((e: unknown) => {
-      if (!estErreurAnnulation(e)) throw e;
-    }),
+  dormir: pauseSeconds,
 };
 let reglages: ReglagesSuivi = { ...DEFAUTS };
 

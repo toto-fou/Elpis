@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/gestionnaire.ts — orchestrator of the memory providers (system block, turns, session index). */
 import { config } from "@elpis/config";
+import { errorMessage } from "@elpis/common";
 
 import { journal } from "../journal";
 import { MarkdownMemoryProvider } from "./fournisseur";
@@ -9,7 +10,6 @@ import { DEFAULT_MEMORY_LIMIT, DEFAULT_USER_LIMIT } from "./portee";
 import { comptesMemoire, indexSessions } from "./ports";
 
 const log = (): ReturnType<typeof journal> => journal("memory");
-const texte = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export interface OptionsGestionnaire {
   scopeKey?: string | null;
@@ -46,7 +46,7 @@ export class MemoryManager {
       try {
         await p.initialize(this.sessionId);
       } catch (e) {
-        log().warn(`initialize(${p.name}) failed: ${texte(e)}`);
+        log().warn(`initialize(${p.name}) failed: ${errorMessage(e)}`);
       }
     }
     return this;
@@ -60,7 +60,7 @@ export class MemoryManager {
         const b = ((await p.systemPromptBlock()) || "").trim();
         if (b) blocs.push(b);
       } catch (e) {
-        log().warn(`system_prompt_block(${p.name}) failed: ${texte(e)}`);
+        log().warn(`system_prompt_block(${p.name}) failed: ${errorMessage(e)}`);
       }
     }
     return blocs.join("\n\n");
@@ -73,7 +73,7 @@ export class MemoryManager {
     try {
       this.idUtilisateur = this.username ? await comptesMemoire().idUtilisateur(this.username) : null;
     } catch (e) {
-      log().debug(`user id unavailable: ${texte(e)}`);
+      log().debug(`user id unavailable: ${errorMessage(e)}`);
       this.idUtilisateur = null;
     }
     return this.idUtilisateur;
@@ -95,7 +95,7 @@ export class MemoryManager {
         ts: Date.now() / 1000,
       });
     } catch (e) {
-      log().debug(`session index failed: ${texte(e)}`);
+      log().debug(`session index failed: ${errorMessage(e)}`);
     }
   }
 
@@ -107,7 +107,7 @@ export class MemoryManager {
       try {
         await p.syncTurn(userContent, assistantContent, this.sessionId);
       } catch (e) {
-        log().warn(`sync_turn(${p.name}) failed: ${texte(e)}`);
+        log().warn(`sync_turn(${p.name}) failed: ${errorMessage(e)}`);
       }
     }
   }

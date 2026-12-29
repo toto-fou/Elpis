@@ -248,7 +248,8 @@ function orientation(o: Ouverte): number {
   return m ? Number(m[2]) : 1;
 }
 
-const MODES_PNG: Readonly<Record<string, string>> = {
+/** Pillow's `_MODES` of PngImagePlugin, by bit depth and colour type. */
+export const PNG_MODES: Readonly<Record<string, string>> = {
   "1,0": "1",
   "2,0": "L",
   "4,0": "L",
@@ -374,7 +375,7 @@ function controlerPng(o: Uint8Array): void {
 
 function ouvrirPng(o: Uint8Array): Ouverte {
   const [profondeur, type] = [o[24] ?? 0, o[25] ?? 0];
-  const mode = MODES_PNG[`${profondeur},${type}`];
+  const mode = PNG_MODES[`${profondeur},${type}`];
   if (mode === undefined) throw new Error(`unknown PNG mode (${profondeur}, ${type})`);
   controlerPng(o);
   const png = pngjs.PNG.sync.read(Buffer.from(o.buffer, o.byteOffset, o.byteLength), {

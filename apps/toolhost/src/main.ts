@@ -2,21 +2,20 @@
 /** apps/toolhost/src/main.ts — entry point of the tool host (`node apps/toolhost/dist/main.mjs`): configuration, gate, routes, MCP facade, graceful shutdown; `--stdio` for a third-party application; `--natif`, `--empreinte` and `--familles-natives` for the launcher; `--familles-relayees` (none) and `--elpis-tools` (no effect) for the `./elpis` and systemd units of before an update. */
 import path from "node:path";
 
-import { brancherJournal as brancherJournalCommun } from "@elpis/common";
+import { brancherJournal } from "@elpis/common";
 import { verifierEmpreinteBundle } from "@elpis/common/empreinte";
 import { journalRacine } from "@elpis/http";
 import { parseFamilies } from "@elpis/mcp";
 import {
   stopAudit,
   viderRafalesAudit,
-  brancherJournal as brancherJournalSecurite,
   configureAudit,
   defaultAuditDir,
   auditKeyRequired,
   defaultAuditKeyPath,
   startAudit,
 } from "@elpis/security";
-import { brancherJournal as brancherJournalVerrous, definirProcessus } from "@elpis/locks";
+import { definirProcessus } from "@elpis/locks";
 import { reloadConfig } from "@elpis/config";
 
 import { creerAppToolhost } from "./app";
@@ -58,9 +57,7 @@ async function main(argv: readonly string[]): Promise<number | null> {
   const level = niveauDuJournal(process.env["TOOLHOST_LOG_LEVEL"]);
   if (level !== null) journalRacine.level = level;
   definirProcessus("toolhost");
-  brancherJournalCommun(journal);
-  brancherJournalSecurite(journal);
-  brancherJournalVerrous(journal);
+  brancherJournal(journal);
   const log = journal("toolhost");
   const tc = loadConfig();
   const fams = parseFamiliesArgv(argv);

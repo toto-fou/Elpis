@@ -7,7 +7,18 @@ import path from "node:path";
 import { setTimeout as dormirAsync } from "node:timers/promises";
 import { isMainThread } from "node:worker_threads";
 
-import { bestEffort, fixedText, isErrno, modePartage, parseStoredJson, warnThrottled } from "@elpis/common";
+import {
+  bestEffort,
+  finiteNumber,
+  fixedText,
+  isAbsent,
+  isErrno,
+  journalDe,
+  modePartage,
+  parseStoredJson,
+  UTF8,
+  warnThrottled,
+} from "@elpis/common";
 
 import { demarrerBattement } from "./battement";
 import {
@@ -28,7 +39,6 @@ import {
   synchroniserFd,
 } from "./es";
 import type { Proc } from "./es";
-import { journalDe } from "./ports";
 
 export const VERSION = 1;
 export const PEREMPTION_DEFAUT_MS = 120_000;
@@ -43,7 +53,6 @@ const ILLISIBLES_MAX = 256;
 const DRAPEAUX_LECTURE = constants.O_RDONLY | constants.O_NOFOLLOW;
 const DRAPEAUX_CREATION = constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW;
 const VIDE = Buffer.alloc(0);
-const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** Durations that tests shorten (`ILLISIBLE_S`, `ATTENTE_SIGNALEE_S`, `REPRISE_PEREMPTION_S`). */
 interface Reglages {
@@ -202,21 +211,11 @@ export interface EtatFichier {
   interdit: boolean;
 }
 
-/** A whole JSON number. */
-function isWholeNumber(x: unknown): boolean {
-  return typeof x === "number" && Number.isInteger(x);
-}
-
-/** A finite JSON number (never a boolean), else `null`. */
-function nombreFini(x: unknown): number | null {
-  return typeof x === "number" && Number.isFinite(x) ? x : null;
-}
-
 /** Content of a lock line, or `null` if a required field is invalid. */
 export function decoderContenu(brut: Uint8Array): Contenu | null {
   let d: unknown;
   try {
-    d = parseStoredJson(DECODEUR.decode(brut));
+    d = parseStoredJson(UTF8.strict.decode(brut));
   } catch (e) {
     if (!(e instanceof SyntaxError || e instanceof TypeError))
       warnThrottled("locks: lock content not decoded", e);
@@ -225,13 +224,12 @@ export function decoderContenu(brut: Uint8Array): Contenu | null {
   if (typeof d !== "object" || d === null || Object.getPrototypeOf(d) !== Object.prototype) return null;
   const o = d as Record<string, unknown>;
   const lire = (cle: string): unknown => (Object.hasOwn(o, cle) ? o[cle] : undefined);
-  const v = lire("v");
-  if (!isWholeNumber(v) || Number(v) !== VERSION) return null;
+  if (lire("v") !== VERSION) return null;
   const pid = lire("pid");
   if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0 || pid >= 2 ** 31) return null;
   const hote = lire("hote");
   const proc = lire("proc");
-  const debut = nombreFini(lire("debut"));
+  const debut = finiteNumber(lire("debut"));
   if (typeof hote !== "string" || debut === null) return null;
   const texte = (cle: string): string | undefined => {
     const x = lire(cle);
@@ -244,7 +242,7 @@ export function decoderContenu(brut: Uint8Array): Contenu | null {
     proc: typeof proc === "string" ? proc : undefined,
     boot: texte("boot"),
     nspid: texte("nspid"),
-    peremption: nombreFini(lire("peremption")) ?? undefined,
+    peremption: finiteNumber(lire("peremption")) ?? undefined,
   };
 }
 
@@ -336,7 +334,7 @@ export function* existeLienP(chemin: string): Proc<boolean> {
     yield* etatLien(chemin);
     return true;
   } catch (e) {
-    if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return false;
+    if (isAbsent(e)) return false;
     if (!estErreurSysteme(e)) throw e;
     warnThrottled("locks: lstat of the lock path failed, taken as present", e);
     return true;

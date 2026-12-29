@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/ax-actions.ts — AX memory written by the pw_* tools: actions, selectors, node search, path between two pages; no site credential any more (« Secrets » vault). */
-import { estDict, readEach, safeSlice } from "@elpis/common";
+import { errorMessage, estDict, readEach, safeSlice, textOf } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
 import { axEdgeRowSchema, axSearchRowSchema } from "./ax-rows-schema";
-import { log, normalizeUrl, texte, topSelecteurs, axLock } from "./ax";
+import { log, normalizeUrl, topSelecteurs, axLock } from "./ax";
 import type { Selector } from "./ax";
 import { escapeDsl } from "./client";
 import type { InspectedNodes } from "./client";
@@ -38,11 +38,6 @@ const STRATEGIES: readonly (readonly [string, string])[] = [
   ["text", "text"],
 ];
 
-/** A locator value: its text; any other value gives none. */
-function chaine(v: unknown): string {
-  return typeof v === "string" ? v : "";
-}
-
 /** `node_key` : `rôle:nom` en minuscules, blancs réduits, nom borné à 80 caractères. */
 export function nodeKey(role: string, name: string): string {
   const r = (role || "generic").trim().toLowerCase();
@@ -53,11 +48,11 @@ export function nodeKey(role: string, name: string): string {
 /** `extract_selectors_from_kwargs` : `[stratégie, valeur]` des sélecteurs non vides (rôle et nom d'abord). */
 export function extractSelectorsFromKwargs(kw: Dict): [string, string][] {
   const out: [string, string][] = [];
-  const role = chaine(kw["role"]).trim();
-  const name = chaine(kw["name"]).trim();
+  const role = textOf(kw["role"]).trim();
+  const name = textOf(kw["name"]).trim();
   if (role) out.push(["role_name", `${role}|${name}`]);
   for (const [strategie, cle] of STRATEGIES) {
-    const v = chaine(kw[cle]).trim();
+    const v = textOf(kw[cle]).trim();
     if (v) out.push([strategie, v]);
   }
   return out;
@@ -211,7 +206,7 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
       }),
     );
   } catch (e) {
-    log().warn(`[ax] record_action failed: ${texte(e)}`);
+    log().warn(`[ax] record_action failed: ${errorMessage(e)}`);
     return null;
   }
 }
@@ -255,7 +250,7 @@ export async function recordInspection(
       }),
     );
   } catch (e) {
-    log().warn(`[ax] record_inspection failed: ${texte(e)}`);
+    log().warn(`[ax] record_inspection failed: ${errorMessage(e)}`);
     return rien;
   }
 }
@@ -284,7 +279,7 @@ export async function searchNodes(x: Executeur, site: string, query: string, lim
       });
     }
   } catch (e) {
-    log().warn(`[ax] search_nodes failed: ${texte(e)}`);
+    log().warn(`[ax] search_nodes failed: ${errorMessage(e)}`);
   }
   return out;
 }
@@ -391,7 +386,7 @@ export async function findPath(
       steps,
     };
   } catch (e) {
-    log().warn(`[ax] find_path failed: ${texte(e)}`);
-    return { ...vide, error: texte(e) };
+    log().warn(`[ax] find_path failed: ${errorMessage(e)}`);
+    return { ...vide, error: errorMessage(e) };
   }
 }

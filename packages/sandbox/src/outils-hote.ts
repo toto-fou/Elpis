@@ -3,7 +3,7 @@
 import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 
-const DECODEUR_REMPLACE = new TextDecoder("utf-8", { ignoreBOM: true });
+import { UTF8 } from "@elpis/common";
 
 /** `shutil.which(nom)` : premier exécutable (fichier, droit d'exécution) du PATH, sinon `null`. */
 export function which(nom: string, chemins = process.env["PATH"] ?? ""): string | null {
@@ -22,5 +22,5 @@ export function which(nom: string, chemins = process.env["PATH"] ?? ""): string 
 
 /** `bytes.decode("utf-8", errors="replace")`. */
 export function decoderRemplace(octets: Buffer): string {
-  return DECODEUR_REMPLACE.decode(octets);
+  return UTF8.lenient.decode(octets);
 }

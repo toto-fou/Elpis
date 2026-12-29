@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/entretien.ts — entretien des bacs servis par cet hôte (toolhost/app.py `_sweep_loop`) : tmp d'envoi abandonnés, verrous d'écriture périmés et cache des aperçus Office élagués toutes les 6 h, bacs lancés avec d'anciennes options arrêtés au démarrage, sans jamais bloquer. */
 import { arreterBacsPerimes, balayerPartsOrphelines } from "@elpis/sandbox";
-import { dormirMs, estErreurAnnulation } from "@elpis/common";
+import { dormirMs, errorMessage, estErreurAnnulation } from "@elpis/common";
 import { locksBase } from ".";
 import { balayerVerrousPerimes } from "@elpis/locks";
 
@@ -44,7 +44,7 @@ export async function boucleBalayage(
         const n = await b.balayer();
         if (n) journal.info(`[toolhost] ${n} ${b.quoi} deleted`);
       } catch (e) {
-        journal.debug(`[toolhost] sweep of ${b.quoi} failed: ${e instanceof Error ? e.message : String(e)}`);
+        journal.debug(`[toolhost] sweep of ${b.quoi} failed: ${errorMessage(e)}`);
       }
     }
     try {
@@ -67,8 +67,6 @@ export async function arreterPerimesAuDemarrage(
     if (noms.length)
       journal.info(`[toolhost] ${noms.length} sandbox(es) to restart stopped: ${noms.join(", ")}`);
   } catch (e) {
-    journal.warn(
-      `[toolhost] stop of the sandboxes to restart failed: ${e instanceof Error ? e.message : String(e)}`,
-    );
+    journal.warn(`[toolhost] stop of the sandboxes to restart failed: ${errorMessage(e)}`);
   }
 }

@@ -40,10 +40,10 @@ import { configFileOf, UNREADABLE } from "@elpis/config";
 import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
 import { hostAddressesRecent } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
+import type { ReglagesJobs } from "@elpis/contracts";
 
 import { t } from "../language";
 import { assainirReglagesJobs, reglagesJobsDepuis } from "../jobs/reglages";
-import type { ReglagesJobs } from "../jobs/reglages";
 import {
   readExecutorSettings,
   readProfileBody,

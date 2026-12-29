@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/moniteur.ts — moniteur de fond : CPU, RAM, débit disque, charge et ressources du process toutes les 2 s, 300 points gardés (BackgroundMonitor). */
-import { bestEffort, fixedText } from "@elpis/common";
-
-import { isFsAbsent } from "./expected-errors";
+import { bestEffort, fixedText, isAbsent, localTime } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import {
@@ -32,22 +30,13 @@ export const HISTORIQUE_MAX = 300;
 const INTERVALLE_MS = 2000;
 const MIO = 1024 * 1024;
 
-function deux(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-/** `time.strftime('%H:%M:%S')` à l'heure locale. */
-function heureLocale(d: Date): string {
-  return `${deux(d.getHours())}:${deux(d.getMinutes())}:${deux(d.getSeconds())}`;
-}
-
 function monotone(): number {
   return performance.now() / 1000;
 }
 
 /** Une mesure en échec ne casse pas le tour : la valeur par défaut est gardée. */
 function auMieux<T>(sonde: string, f: () => T, defaut: T): T {
-  return bestEffort(`[observability] system metric ${sonde}`, f, isFsAbsent) ?? defaut;
+  return bestEffort(`[observability] system metric ${sonde}`, f, isAbsent) ?? defaut;
 }
 
 export class MoniteurFond {
@@ -126,7 +115,7 @@ export class MoniteurFond {
     const charge = Number(fixedText((chargeUneMinute() / this.nbCpu) * 100, 1));
     const p = this.proc;
     this.history.push({
-      time: heureLocale(quand),
+      time: localTime(quand),
       cpu,
       ram,
       disk_read: lecture,

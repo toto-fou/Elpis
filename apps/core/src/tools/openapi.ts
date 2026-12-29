@@ -2,7 +2,7 @@
 /** apps/core/src/tools/openapi.ts — OpenAPI facade of the shared service's tools: spec drawn from tools/list, call on behalf of the token's owner. */
 import { randomBytes } from "node:crypto";
 
-import { estDict, safeSlice } from "@elpis/common";
+import { estDict, hasKeys, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   compilerSchema,
@@ -124,14 +124,13 @@ function remonterDefs(schema: Dict, outil: string, genre: string, composants: Di
     delete copie[cle];
     return v;
   };
-  const hasEntries = (v: unknown): v is Dict => estDict(v) && Object.keys(v).length > 0;
   // `$defs` when it holds definitions, else the legacy `definitions` (an empty `$defs` stands for none)
   const own = retirer("$defs");
-  const defs: Dict = hasEntries(own)
+  const defs: Dict = hasKeys(own)
     ? own
     : (() => {
         const legacy = retirer("definitions");
-        return hasEntries(legacy) ? legacy : {};
+        return hasKeys(legacy) ? legacy : {};
       })();
   const table = new Map(Object.keys(defs).map((n) => [n, nomComposant(outil, genre, n)]));
   const reecrire = (noeud: unknown): unknown => {

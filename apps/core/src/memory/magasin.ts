@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/magasin.ts — self-curated Markdown store (« § » entries, character limit, short ids, guided targets). */
 import { createHash, randomInt } from "node:crypto";
-import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
+import { mkdir, open, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 
 import {
@@ -10,11 +10,12 @@ import {
   formatGabarit,
   trimKeyText,
   bestEffort,
-  isErrno,
   warnThrottled,
   fixedText,
   realpathLenient,
   modePartage,
+  isAbsent,
+  readTextLf,
 } from "@elpis/common";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
@@ -34,7 +35,6 @@ const ID_NU = /^[0-9a-fA-F]{4,12}$/u;
 const CLOSEST_CHARS = 200;
 const BLANCS = /\p{White_Space}+/gu;
 const ELLIPSES = ["…", "..."] as const;
-const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const ALPHABET_TEMPORAIRE = "abcdefghijklmnopqrstuvwxyz0123456789_";
 const log = (): ReturnType<typeof journal> => journal("memory");
 
@@ -260,11 +260,6 @@ export async function storeTransaction<T>(chemin: string, delaiS: number, f: () 
   }
 }
 
-/** Text of a memory, skill or prompt file: strict UTF-8, BOM kept, CR LF and CR read as LF (the store's entry separator matches LF only; prompt and skill text reaches the model with LF). */
-export async function readTextLf(chemin: string): Promise<string> {
-  return DECODEUR.decode(await readFile(chemin)).replace(/\r\n?/g, "\n");
-}
-
 function temporaire(dossier: string): string {
   let nom = "tmp";
   for (let i = 0; i < 8; i++) nom += ALPHABET_TEMPORAIRE.charAt(randomInt(ALPHABET_TEMPORAIRE.length));
@@ -311,11 +306,7 @@ export class MarkdownStore {
 
   /** Lecture indulgente (affichage, rendu) : absent ou illisible → vide. */
   async entries(): Promise<string[]> {
-    const texte = await bestEffort(
-      "[memory] store read",
-      () => readTextLf(this.path),
-      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR"),
-    );
+    const texte = await bestEffort("[memory] store read", () => readTextLf(this.path), isAbsent);
     return texte === undefined ? [] : parseEntries(texte);
   }
 

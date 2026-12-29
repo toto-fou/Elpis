@@ -2,10 +2,8 @@
 /** packages/security/src/mots-de-passe.ts — PBKDF2 des mots de passe, empreintes de jetons, compare_digest. */
 import { createHash, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { encodeUtf8Strict, warnThrottled } from "@elpis/common";
+import { encodeUtf8Strict, isAscii, warnThrottled } from "@elpis/common";
 import { envInt } from "@elpis/config";
-
-import { estAscii } from "./outils";
 
 /** Itérations des nouveaux hachages : ne pas les baisser pour gagner du temps. */
 export const PASSWORD_ITERATIONS = 600_000;
@@ -26,7 +24,7 @@ export function hexBytes(text: string): Buffer | null {
 /** `hmac.compare_digest` : textes ASCII ou octets, jamais mélangés ; longueurs différentes → faux. */
 export function compareDigest(a: string | Uint8Array, b: string | Uint8Array): boolean {
   if (typeof a === "string" && typeof b === "string") {
-    if (!estAscii(a) || !estAscii(b)) {
+    if (!isAscii(a) || !isAscii(b)) {
       throw new TypeError("comparing strings with non-ASCII characters is not supported");
     }
     return egauxEnTempsConstant(Buffer.from(a, "latin1"), Buffer.from(b, "latin1"));
@@ -161,7 +159,7 @@ function unreadablePart(
 ): string | null {
   if (h === null && storedHash.startsWith(`${PREFIXE_HACHAGE}$`)) return "versioned hash shape";
   if (salt === null) return "salt";
-  return estAscii(h?.empreinte ?? storedHash) ? null : "digest";
+  return isAscii(h?.empreinte ?? storedHash) ? null : "digest";
 }
 
 /** `verify_user`'s check: versioned or legacy format (150 000 iterations, salt of `pass_salt`), compared in constant time; a stored part that cannot be read refuses at the cost of a check, with a warning that never quotes it. */

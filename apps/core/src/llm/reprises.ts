@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/reprises.ts — pannes LLM : fatale ou transitoire, famille et message actionnable, `Retry-After`, attente du chargement, backoff à gigue complète. */
-import { estDict, warnThrottled, safeSlice } from "@elpis/common";
+import { estDict, warnThrottled, safeSlice, errorMessage } from "@elpis/common";
 import type { TextKey } from "@elpis/i18n";
 import { config } from "@elpis/config";
 import { z } from "zod";
@@ -231,14 +231,10 @@ function nomType(e: unknown): string {
   return typeof e;
 }
 
-function texteErreur(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** Motif TECHNIQUE (journaux, repli « Détails »), jamais la seule chose montrée. */
 export function llmErrorDetail(e: unknown, attempts: number | null = null): string {
   if (e === null || e === undefined) return "";
-  const parties = [`${nomType(e)}: ${safeSlice(texteErreur(e), 0, 300)}`];
+  const parties = [`${nomType(e)}: ${safeSlice(errorMessage(e), 0, 300)}`];
   const corps = errorBodyText(e, 400).trim();
   if (corps) parties.push(`server reply: ${corps}`);
   if (attempts) parties.push(`${attempts} attempt(s)`);

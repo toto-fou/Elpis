@@ -4,15 +4,15 @@ import { lookup } from "node:dns/promises";
 import { domainToASCII } from "node:url";
 
 import {
-  adresseIpOuNul,
+  bareIp,
   dansReseau,
   estBoucleIp,
   estLienLocalIp,
   estMulticastIp,
   estNonSpecifieeIp,
   estReserveeIp,
-  ipv4Mappee,
   parseNetwork,
+  parseNetworks,
   texteIp,
 } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
@@ -25,21 +25,17 @@ import type { HoteMachine, Resolver } from "@elpis/security";
 import { warnNameOnly } from "./trace";
 
 // Réseaux « locaux » : joignables, sauf liste blanche qui ne les nomme pas.
-const RESEAUX_LOCAUX: readonly Reseau[] = [
+const RESEAUX_LOCAUX = parseNetworks([
   "10.0.0.0/8",
   "172.16.0.0/12",
   "192.168.0.0/16",
   "100.64.0.0/10",
   "fc00::/7",
-]
-  .map((n) => parseNetwork(n))
-  .filter((r): r is Reseau => r !== null);
+]);
 const RESERVEE = "address reserved to the host or its local network";
-const reseaux = (l: readonly string[]): Reseau[] =>
-  l.map((n) => parseNetwork(n)).filter((r): r is Reseau => r !== null);
 /** Protections d'un profil ouvert, comme dans le conteneur : métadonnées du cloud, réseau local (un profil protégé n'a pas d'IPv6). */
-const METADONNEES_PROFIL = reseaux(PLAGES_METADONNEES);
-const LOCAUX_PROFIL = reseaux(PLAGES_LOCALES);
+const METADONNEES_PROFIL = parseNetworks(PLAGES_METADONNEES);
+const LOCAUX_PROFIL = parseNetworks(PLAGES_LOCALES);
 
 /** Adresses de l'hôte et sous-réseaux de ses interfaces de conteneurs (relevé de `@elpis/security`). */
 export type HoteNavigateur = HoteMachine;
@@ -58,12 +54,6 @@ interface ListeBlanche {
   reseaux: readonly Reseau[];
   /** Setting unreadable: local networks are gated as with a non-empty list that matches nothing. */
   fermee?: boolean;
-}
-
-/** `_ip` : crochets et zone retirés, IPv4 encapsulée rendue en IPv4. */
-function ipNav(v: string): AdresseIp | null {
-  const a = adresseIpOuNul((v || "").replace(/^[[\]]+|[[\]]+$/gu, "").split("%")[0] ?? "");
-  return a === null ? null : (ipv4Mappee(a) ?? a);
 }
 
 const memeIp = (a: AdresseIp, b: AdresseIp): boolean => a.version === b.version && a.valeur === b.valeur;
@@ -170,7 +160,7 @@ export function jugeRelaisBac(
 ): (hote: string, port: number) => Promise<VerdictBac> {
   const cache = new Map<string, { expire: number; v: Promise<VerdictBac> }>();
   const juger = async (p: ProfilRelais, nom: string): Promise<VerdictBac> => {
-    const litterale = ipNav(nom);
+    const litterale = bareIp(nom);
     let adresses: string[];
     if (litterale !== null) adresses = [texteIp(litterale)];
     else
@@ -184,7 +174,7 @@ export function jugeRelaisBac(
     const prot = protectionsRelais(p);
     // Profil protégé : pas d'IPv6 (le bac n'en a pas) ; un nom qui n'a que de l'IPv6 est refusé.
     if (!prot.aucune) {
-      adresses = adresses.filter((a) => ipNav(a)?.version !== 6);
+      adresses = adresses.filter((a) => bareIp(a)?.version !== 6);
       if (adresses.length === 0)
         return refusDuProfil(
           `${nom} has IPv6 addresses only, refused by the sandbox network`,
@@ -205,11 +195,9 @@ export function jugeRelaisBac(
         ? { hotes: new Set<string>(), suffixes: [], reseaux: [], fermee: true }
         : listeBlanche(allowlist);
     const h = options.hote ?? (await hoteRecent());
-    const reseauxProfil = p.ips
-      .map((x) => (typeof x === "string" ? parseNetwork(x) : null))
-      .filter((r): r is Reseau => r !== null);
+    const reseauxProfil = parseNetworks(p.ips);
     for (const a of adresses) {
-      const ip = ipNav(a);
+      const ip = bareIp(a);
       if (ip === null) return { ok: false, motif: `invalid address (${a})` };
       const m = motifIp(ip, nom, h, liste);
       if (m) return { ok: false, motif: m };
@@ -234,7 +222,7 @@ export function jugeRelaisBac(
           `${nom} is not allowed by the sandbox network profile '${p.id}'`,
         );
     }
-    const jugees = adresses.map((a) => texteIp(ipNav(a) as AdresseIp));
+    const jugees = adresses.map((a) => texteIp(bareIp(a) as AdresseIp));
     return { ok: true, adresse: jugees[0] ?? "", adresses: jugees };
   };
   return async (hote, portVoulu) => {

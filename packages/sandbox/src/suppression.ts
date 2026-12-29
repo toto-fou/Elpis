@@ -3,7 +3,7 @@
 import { lstat, readdir, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { bestEffort, isErrno, journalDe, messageErreurOs } from "@elpis/common";
+import { bestEffort, isAbsent, journalDe, messageErreurOs } from "@elpis/common";
 import { deleteTreeUnder } from "@elpis/security";
 
 import { warnUnlessAbsent } from "./absence";
@@ -39,7 +39,7 @@ export async function supprimerDossierBac(
     try {
       await stat(dossier);
     } catch (e) {
-      if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) throw e;
+      if (!isAbsent(e)) throw e;
       return [false, null];
     }
     const travail = join(dossier, WORK_SUBDIR);

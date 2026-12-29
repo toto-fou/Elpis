@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/legacy/python.ts — Python's int(), float(), bool(), str(), repr(), strip(), max() and min() on JSON values. */
 import { floatLiteral } from "../canonical-json";
+import { isStrippedWhitespace } from "../code-points";
+import { plages, rangeStart } from "../unicode";
 import { FlottantPy, pyJsonDumps } from "./json";
 import { clesOrdonnees } from "./ordre";
+import { UTF8 } from "../utf8-strict";
 
 type TypeErreurPython = "TypeError" | "ValueError" | "OverflowError" | "AttributeError" | "IndexError";
 
@@ -17,46 +20,16 @@ export class ErreurPython extends Error {
   }
 }
 
-/** `str.isspace()` (Unicode 15) : U+001C à U+001F et U+0085 compris, U+FEFF exclu. */
-function estBlancPy(code: number): boolean {
-  return (
-    (code >= 0x09 && code <= 0x0d) ||
-    (code >= 0x1c && code <= 0x20) ||
-    code === 0x85 ||
-    code === 0xa0 ||
-    code === 0x1680 ||
-    (code >= 0x2000 && code <= 0x200a) ||
-    code === 0x2028 ||
-    code === 0x2029 ||
-    code === 0x202f ||
-    code === 0x205f ||
-    code === 0x3000
-  );
-}
-
-/** `s.strip()`. */
-export function stripPy(s: string): string {
-  let debut = 0;
-  let fin = s.length;
-  while (debut < fin && estBlancPy(s.charCodeAt(debut))) debut++;
-  while (fin > debut && estBlancPy(s.charCodeAt(fin - 1))) fin--;
-  return s.slice(debut, fin);
-}
-
 /** `str.isspace()` en classe de regex (le `\s` de `re`, qui n'est pas celui de JS). */
 export const BLANC_PY =
   "[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
-const UN_BLANC = new RegExp(`^${BLANC_PY}$`);
 const BLANCS = new RegExp(`${BLANC_PY}+`);
-
-function estBlanc(c: string): boolean {
-  return UN_BLANC.test(c);
-}
 
 /** `s.lstrip()` ou `s.lstrip(caracteres)`. */
 export function lstripPy(s: string, caracteres?: string): string {
   let debut = 0;
-  const retirer = (c: string): boolean => (caracteres === undefined ? estBlanc(c) : caracteres.includes(c));
+  const retirer = (c: string): boolean =>
+    caracteres === undefined ? isStrippedWhitespace(c.charCodeAt(0)) : caracteres.includes(c);
   while (debut < s.length && retirer(s.charAt(debut))) debut++;
   return s.slice(debut);
 }
@@ -64,7 +37,8 @@ export function lstripPy(s: string, caracteres?: string): string {
 /** `s.rstrip()` ou `s.rstrip(caracteres)`. */
 export function rstripPy(s: string, caracteres?: string): string {
   let fin = s.length;
-  const retirer = (c: string): boolean => (caracteres === undefined ? estBlanc(c) : caracteres.includes(c));
+  const retirer = (c: string): boolean =>
+    caracteres === undefined ? isStrippedWhitespace(c.charCodeAt(0)) : caracteres.includes(c);
   while (fin > 0 && retirer(s.charAt(fin - 1))) fin--;
   return s.slice(0, fin);
 }
@@ -96,29 +70,6 @@ export function prefixePy(s: string, n: number): string {
     compte++;
   }
   return s.slice(0, fin);
-}
-
-type Plages = readonly (readonly [number, number])[];
-
-function plages(table: string): Plages {
-  return table.split(" ").map((p) => {
-    const [debut = "", fin = debut] = p.split("-");
-    return [Number.parseInt(debut, 16), Number.parseInt(fin, 16)] as const;
-  });
-}
-
-/** Début de la plage de `table` qui contient `code`, ou `null`. */
-function debutDePlage(table: Plages, code: number): number | null {
-  let bas = 0;
-  let haut = table.length - 1;
-  while (bas <= haut) {
-    const milieu = (bas + haut) >> 1;
-    const [debut, fin] = table[milieu] ?? [0, -1];
-    if (code < debut) haut = milieu - 1;
-    else if (code > fin) bas = milieu + 1;
-    else return debut;
-  }
-  return null;
 }
 
 /** `str.isdecimal()` d'Unicode 15.1 (Python 3.13), généré par unicodedata : seuls chiffres de `int()` et `float()`. */
@@ -168,9 +119,9 @@ function versAscii(s: string): string | null {
   let sortie = "";
   for (const c of s) {
     const code = c.codePointAt(0) ?? 0;
-    const zero = code < 127 || estBlancPy(code) ? null : debutDePlage(DECIMAUX_15, code);
+    const zero = code < 127 || isStrippedWhitespace(code) ? null : rangeStart(DECIMAUX_15, code);
     if (code < 127) sortie += c;
-    else if (estBlancPy(code)) sortie += " ";
+    else if (isStrippedWhitespace(code)) sortie += " ";
     else if (zero !== null) sortie += String((code - zero) % 10);
     else return null;
   }
@@ -302,12 +253,10 @@ export function strPy(v: unknown): string {
   return typeof v === "string" ? v : reprPy(v);
 }
 
-const decodeurStrict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
 /** `octets.decode()` strict ; `undefined` si l'UTF-8 est invalide. */
 export function texteUtf8(octets: Uint8Array): string | undefined {
   try {
-    return decodeurStrict.decode(octets);
+    return UTF8.strict.decode(octets);
   } catch {
     return undefined;
   }

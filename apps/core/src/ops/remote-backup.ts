@@ -36,6 +36,7 @@ import {
   safeSlice,
   trimEndChars,
   trimWhiteSpace,
+  UTF8,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -527,7 +528,7 @@ export function buildRsyncSendArgv(cfg: RemoteConfig, local: string, name: strin
 function readText(filePath: string): string {
   let text: string;
   try {
-    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(filePath));
+    text = UTF8.strict.decode(readFileSync(filePath));
   } catch (e) {
     if (estErreurOs(e)) throw e;
     throw new Error(`invalid UTF-8 in ${filePath}`, { cause: e });

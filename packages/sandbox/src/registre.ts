@@ -92,7 +92,7 @@ export interface PortProfilRappel {
   identityForUsername(username: string): Promise<{ readonly network_profile_id: string } | null>;
 }
 
-/** Profil effectif d'un appel d'outil : imposition de l'enveloppe, profil de l'identité, celui de main par rappel, puis la base ; « isolated » sinon. */
+/** Effective profile of a tool call: enforced by the envelope, else the one of the identity, else the one main gives through the callback, else `isolated`. */
 export async function profilReseauEffectif(
   uid: number,
   username: string,

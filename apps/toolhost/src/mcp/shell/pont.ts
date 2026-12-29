@@ -8,7 +8,7 @@ import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
 import type { AgentBac, DonneesEnvoi, ExecResult, ExecOptions } from "@elpis/sandbox";
 import { decoderRemplace, ACCOUNT_PATH, NPM_PREFIX } from "@elpis/sandbox";
-import { fixedText, journalDe, safeSlice, warnThrottled } from "@elpis/common";
+import { fixedText, journalDe, safeSlice, UTF8, warnThrottled } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import {
   err,
@@ -424,13 +424,12 @@ const APERCU_BINAIRE = 512;
 const ECHANTILLON_BINAIRE = 8192;
 /** Contrôles admis dans un texte : bip, retour arrière, tabulations, fins de ligne, saut de page, ESC (couleurs ANSI). */
 const CONTROLES_TEXTE = new Set([7, 8, 9, 10, 11, 12, 13, 27]);
-const DECODEUR_ECHANTILLON = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /** Part des caractères suspects (NUL et autres contrôles hors texte, DEL, octets UTF-8 invalides) dans `octets`. */
 export function partNonTexte(octets: Uint8Array): number {
   let n = 0;
   let suspects = 0;
-  for (const c of DECODEUR_ECHANTILLON.decode(octets)) {
+  for (const c of UTF8.lenient.decode(octets)) {
     const u = c.codePointAt(0) ?? 0;
     n++;
     if (u === 0xfffd || u === 127 || (u < 32 && !CONTROLES_TEXTE.has(u))) suspects++;

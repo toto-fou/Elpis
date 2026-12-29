@@ -2,7 +2,7 @@
 /** apps/core/src/secrets/reprise.ts — ports des migrations du coffre passés par main (secret rangé comme `creerSecret` ou chiffré hors liste, Fernet relu sans jamais créer de clé, journal de sécurité après validation), puis suite de 0028 au démarrage de main (clés illisibles réessayées, clés réécrites par une version antérieure confrontées au coffre, clé du moteur d'images semée et retirée de config.json et config.json.bak). */
 import { basename } from "node:path";
 
-import { groupeDonnees } from "@elpis/common";
+import { errorMessage, groupeDonnees, nowSeconds } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { POLITIQUE_SECRET_DEFAUT, schemaPolitiqueSecret } from "@elpis/contracts";
 import type { GenreSecret } from "@elpis/contracts";
@@ -57,14 +57,7 @@ import {
   validateValue,
 } from "./scope";
 import type { BoundColumns } from "./scope";
-import {
-  chiffresExistants,
-  dechiffrerLigne,
-  journaliser,
-  lireLigneParNom,
-  maintenant,
-  porteeDe,
-} from "./stockage";
+import { chiffresExistants, dechiffrerLigne, journaliser, lireLigneParNom, porteeDe } from "./stockage";
 
 const MIGRATION = "0028_vault_llm_images";
 
@@ -123,7 +116,7 @@ async function insererSecretRepris(x: Executeur, s: SecretARanger): Promise<numb
     username: c.username,
   };
   const enc = chiffrerSecret(c.valeur, secretAad(s.proprietaire, genre, c.nom, liees), await cleExigee(x));
-  const t = maintenant();
+  const t = nowSeconds();
   const id = await x.insertId(
     "INSERT INTO vault_secrets (user_id, kind, name, scope_json, username, secret_enc, kid, version, state, " +
       "policy_json, meta_json, created_at, updated_at, use_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
@@ -282,9 +275,7 @@ export async function reprendreAuDemarrage(base: Base, rapport: InitReport, log:
     }
     if (groupeDonnees() === null) await retirerCleImagesHeritee(base, log);
   } catch (e) {
-    log.warn(
-      `vault: migration of the legacy keys postponed to the next startup (${e instanceof Error ? e.message : String(e)})`,
-    );
+    log.warn(`vault: migration of the legacy keys postponed to the next startup (${errorMessage(e)})`);
   }
   return effacees;
 }
@@ -297,7 +288,7 @@ export async function retirerCleImagesParLaConsole(base: Base, log: Journal): Pr
       await retirerCleImagesHeritee(base, log);
   } catch (e) {
     log.warn(
-      `vault: legacy image engine key removal postponed to the console's next startup (${e instanceof Error ? e.message : String(e)})`,
+      `vault: legacy image engine key removal postponed to the console's next startup (${errorMessage(e)})`,
     );
   }
 }

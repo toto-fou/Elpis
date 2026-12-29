@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/since.ts — the `since=` forms of list_files: an epoch in seconds, a relative duration, a local date. */
+import { isLeapYear } from "@elpis/common";
+
 /** What `since=` accepts, as the correction to the model names it. */
 export const SINCE_FORMS =
   "a relative duration (30m, 1h, 7d, 2w), a date (2025-01-01 or 2025-01-01 12:30:00) or an epoch in seconds";
@@ -17,14 +19,10 @@ const FORMATS_ISO = [
   new RegExp(`^${DATE}\\p{White_Space}+${HEURE}`, "iu"),
 ];
 
-function bissextile(a: number): boolean {
-  return (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0;
-}
-
 /** `datetime(...).timestamp()` d'une date locale ; `null` hors bornes de `datetime`. */
 function horodatageLocal(c: readonly number[]): number | null {
   const [a, mo, j, h = 0, mi = 0, s = 0] = c as [number, number, number, number?, number?, number?];
-  const jours = [31, bissextile(a) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1] ?? 0;
+  const jours = [31, isLeapYear(a) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1] ?? 0;
   if (a < 1 || j > jours || s > 59) return null;
   const d = new Date(2000, 0, 1, 0, 0, 0, 0);
   d.setFullYear(a, mo - 1, j);

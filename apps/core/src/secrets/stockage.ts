@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/stockage.ts — table `vault_secrets` : création, modification (« vide = inchangé »), rotation, vérification, suppression et liste, valeur chiffrée jamais relue par l'API et liée aux colonnes qui décident de son usage ; chaque écriture au journal de sécurité, sans valeur. */
-import { warnThrottled } from "@elpis/common";
+import { nowSeconds, warnThrottled } from "@elpis/common";
 import { POLITIQUE_SECRET_DEFAUT, SECRETS_PAR_PROPRIETAIRE_MAX } from "@elpis/contracts";
 import type { EtatSecret, GenreSecret, PolitiqueSecret, PorteeSecret, Secret } from "@elpis/contracts";
 import { apresValidation, ErreurIntegrite, NOM_CLE_IMAGES, tableColumns } from "@elpis/db";
@@ -66,10 +66,6 @@ export interface LigneSecret {
 
 export const COLONNES_SECRET =
   "id, user_id, kind, name, scope_json, username, secret_enc, kid, version, state, policy_json, meta_json, created_at, updated_at, rotated_at, last_used_at, use_count";
-
-export function maintenant(): number {
-  return Date.now() / 1000;
-}
 
 /** Clause SQL du propriétaire. */
 function clauseProprietaire(p: Proprietaire): { sql: string; params: Valeur[] } {
@@ -342,7 +338,7 @@ export async function creerSecret(
     version: 1,
     username: identifiant,
   };
-  const t = maintenant();
+  const t = nowSeconds();
   const ligne = await ecrire(base, nom, async (x) => {
     const c = clauseProprietaire(p);
     const n = await x.get<{ n: number }>(`SELECT COUNT(*) AS n FROM vault_secrets WHERE ${c.sql}`, c.params);
@@ -406,7 +402,7 @@ export async function modifierSecret(
   const valeur = m.value === undefined || m.value === "" ? null : validateValue(m.value);
   const meta = m.meta === undefined ? null : validateMeta(m.meta);
   requireApplicablePolicy(m.policy);
-  const t = maintenant();
+  const t = nowSeconds();
   const r = await ecrire(base, nom ?? "", async (x) => {
     const l = await lireLigne(x, p, id);
     if (l === null) throw introuvable();
@@ -494,6 +490,26 @@ export async function modifierSecret(
   return vueSecret(r.ligne);
 }
 
+/** Secret of kind `token` held by the instance: created, or given a new value and scope, in one write transaction; a name held by another kind is refused and nothing is touched. */
+export async function storeInstanceToken(
+  base: Base,
+  s: { name: string; scope: unknown; value: string; policy: PolitiqueSecret },
+  acteur: Acteur,
+): Promise<void> {
+  await base.ecriture(async () => {
+    const l = await lireLigneParNom(base, null, s.name);
+    if (l !== null && l.kind !== "token")
+      throw new ErreurSecret(
+        409,
+        "secret_name_taken",
+        `The instance secret '${s.name}' already exists with another kind.`,
+      );
+    if (l !== null)
+      await modifierSecret(base, null, Number(l.id), { value: s.value, scope: s.scope }, acteur);
+    else await creerSecret(base, null, { ...s, kind: "token" }, acteur);
+  });
+}
+
 /** Secret tenu par un connecteur (clé LLM, jeton Git, serveur MCP, clé du moteur d'images) : où le gérer, en anglais ; `null` pour un secret libre. */
 function gereParConnecteur(l: Pick<LigneSecret, "kind" | "user_id" | "name">): string | null {
   if (l.kind === "llm")
@@ -522,7 +538,7 @@ export async function rotation(
   o: OptionsRoute = {},
 ): Promise<Secret> {
   const v = validateValue(valeur);
-  const t = maintenant();
+  const t = nowSeconds();
   const ligne = await base.ecriture(async (x) => {
     const l = await lireLigne(x, p, id);
     if (l === null || (o.refuserGeres && estSecretAuth(l))) throw introuvable();
@@ -565,7 +581,7 @@ export async function verifierSecret(
     const enc = chiffrer(clair, await cleDeChiffrement(x), p, genreDe(l), l.name, { ...l, state: "active" });
     await x.run(
       "UPDATE vault_secrets SET state = 'active', secret_enc = ?, kid = ?, updated_at = ? WHERE id = ?",
-      [enc, kidDe(enc) ?? "", maintenant(), id],
+      [enc, kidDe(enc) ?? "", nowSeconds(), id],
     );
     return { ligne: (await lireLigne(x, p, id)) as LigneSecret, change: true };
   });

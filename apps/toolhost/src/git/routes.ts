@@ -2,7 +2,7 @@
 /** apps/toolhost/src/git/routes.ts — the editor's Git routes: git through the container's agent, network through the authenticating relay (token for the exact host), repositories of the sandbox. */
 import { posix } from "node:path";
 
-import { HttpError, urlsplit, warnThrottled, safeSlice } from "@elpis/common";
+import { HttpError, urlsplit, warnThrottled, safeSlice, UTF8 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { GitOperation } from "@elpis/contracts";
 import {
@@ -311,8 +311,6 @@ async function pullMode(d: Repo, branch: string, rebase: boolean): Promise<PullM
   return [value, ff].some((v) => NO.includes(v)) || YES.includes(ff) ? "--no-rebase" : "--ff-only";
 }
 
-const DECODER = new TextDecoder("utf-8", { ignoreBOM: true });
-
 /** The `.git/HEAD` files read in one request, `git branch --show-current` when HEAD is not a file of the repository. */
 async function currentBranches(agent: AgentClient, repos: readonly string[]): Promise<Map<string, string>> {
   const heads = new Map(repos.map((p) => [p, p ? `${p}/.git/HEAD` : ".git/HEAD"] as const));
@@ -325,7 +323,7 @@ async function currentBranches(agent: AgentClient, repos: readonly string[]): Pr
   for (const [p, f] of heads) {
     const raw = contents.get(f) ?? null;
     if (raw !== null) {
-      const t = DECODER.decode(raw).trim();
+      const t = UTF8.lenient.decode(raw).trim();
       result.set(p, t.startsWith("ref: refs/heads/") ? t.slice("ref: refs/heads/".length) : "");
     } else {
       const r = await run(agent, p, ["branch", "--show-current"], {

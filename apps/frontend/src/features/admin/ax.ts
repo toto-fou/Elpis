@@ -4,20 +4,17 @@ import type { Ref } from "vue";
 
 import { asNumber, asObject } from "../../utils/json-read";
 import { createAxMemory } from "../chat/modals/ax-memory";
-import { objectSchema, reportFailure } from "./failure";
+import { objectSchema, send } from "./failure";
 import type { BaseAdmin } from "./state";
 import { t } from "../../platform/i18n";
 
-const ambiguous = () => ({ ambigu: t("admin:connections.ax.unconfirmed") });
+const UNCONFIRMED = { unconfirmed: "admin:connections.ax.unconfirmed" } as const;
+const ANSWERED = { ...UNCONFIRMED, schema: objectSchema };
 
 export function createAx(b: BaseAdmin) {
-  const { vue, ctx, http } = b;
+  const { vue, ctx } = b;
   const { ref } = vue;
   const { showToast, openConfirm } = ctx;
-  const confirmTyped = (title: string, message: string, word: string, label: string): Promise<boolean> =>
-    ctx.openTypedConfirm
-      ? ctx.openTypedConfirm(title, message, word, label)
-      : openConfirm(title, message, true, label);
   const memory = createAxMemory(b);
   const { axSites, axExpanded, axTrees, toggleAxSite } = memory;
   const axSelected: Ref<string[]> = ref([]);
@@ -39,11 +36,8 @@ export function createAx(b: BaseAdmin) {
     if (!ok) return;
     const url =
       "/api/ax/sites/" + encodeURIComponent(site) + (withCredentials ? "?include_credentials=true" : "");
-    const r = await http.request(url, { method: "DELETE" }, { schema: objectSchema });
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:connections.ax.delete_failed"), ambiguous());
-      return;
-    }
+    const r = await send(b, "DELETE", url, "admin:connections.ax.delete_failed", ANSWERED);
+    if (!r) return;
     const d = asObject(r.value["deleted"]);
     const siteDeleted = t("admin:connections.ax.site_deleted", {
       nodes: asNumber(d["nodes"]),
@@ -66,24 +60,15 @@ export function createAx(b: BaseAdmin) {
       t("common:actions.delete"),
     );
     if (!ok) return;
-    const r = await http.request("/api/ax/sites/" + encodeURIComponent(site) + "/credentials", {
-      method: "DELETE",
-    });
-    if (r.type === "ok") {
-      showToast(t("admin:connections.ax.credentials_deleted"), "success");
-      await loadAxSites();
-    } else reportFailure(ctx, r, t("admin:connections.ax.delete_failed"), ambiguous());
+    const url = "/api/ax/sites/" + encodeURIComponent(site) + "/credentials";
+    if (!(await send(b, "DELETE", url, "admin:connections.ax.delete_failed", UNCONFIRMED))) return;
+    showToast(t("admin:connections.ax.credentials_deleted"), "success");
+    await loadAxSites();
   }
   async function markStale(site: string): Promise<void> {
-    const r = await http.request(
-      "/api/ax/sites/" + encodeURIComponent(site) + "/mark-stale",
-      { method: "POST" },
-      { schema: objectSchema },
-    );
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:connections.ax.mark_failed"), ambiguous());
-      return;
-    }
+    const url = "/api/ax/sites/" + encodeURIComponent(site) + "/mark-stale";
+    const r = await send(b, "POST", url, "admin:connections.ax.mark_failed", ANSWERED);
+    if (!r) return;
     const marked = t("admin:connections.ax.marked", { value: asNumber(r.value["marked"]), site });
     showToast(marked, "success");
     const trees = { ...axTrees.value };
@@ -101,15 +86,11 @@ export function createAx(b: BaseAdmin) {
       (withCredentials ? t("admin:connections.ax.bulk_delete_credentials") : "");
     const ok = await openConfirm(msg, "", false, t("common:actions.delete"));
     if (!ok) return;
-    const r = await http.request(
-      "/api/ax/bulk-delete",
-      { method: "POST" },
-      { json: { sites: axSelected.value, include_credentials: withCredentials }, schema: objectSchema },
-    );
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:connections.ax.delete_failed"), ambiguous());
-      return;
-    }
+    const r = await send(b, "POST", "/api/ax/bulk-delete", "admin:connections.ax.delete_failed", {
+      json: { sites: axSelected.value, include_credentials: withCredentials },
+      ...ANSWERED,
+    });
+    if (!r) return;
     const d = asObject(r.value["deleted"]);
     const bulkDeleted = t("admin:connections.ax.bulk_deleted", {
       sites: asNumber(d["sites_processed"]),
@@ -129,33 +110,27 @@ export function createAx(b: BaseAdmin) {
       t("common:actions.confirm"),
     );
     if (!ok) return;
-    const r = await http.request(
-      "/api/ax/bulk-mark-stale",
-      { method: "POST" },
-      { json: { sites: axSelected.value, include_credentials: false }, schema: objectSchema },
-    );
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:connections.ax.mark_failed"), ambiguous());
-      return;
-    }
+    const r = await send(b, "POST", "/api/ax/bulk-mark-stale", "admin:connections.ax.mark_failed", {
+      json: { sites: axSelected.value, include_credentials: false },
+      ...ANSWERED,
+    });
+    if (!r) return;
     const bulkMarked = t("admin:connections.ax.bulk_marked", { value: asNumber(r.value["marked"]) });
     showToast(bulkMarked, "success");
     axTrees.value = {};
     await loadAxSites();
   }
   async function confirmWipeAll(): Promise<void> {
-    const ok = await confirmTyped(
+    const ok = await ctx.openTypedConfirm(
       t("admin:connections.ax.wipe_title"),
       t("admin:connections.ax.wipe_body"),
       t("admin:connections.ax.wipe_word"),
       t("admin:connections.ax.wipe"),
     );
     if (!ok) return;
-    const r = await http.request("/api/ax/all?confirm=WIPE", { method: "DELETE" }, { schema: objectSchema });
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:connections.ax.wipe_failed"), ambiguous());
-      return;
-    }
+    const url = "/api/ax/all?confirm=WIPE";
+    const r = await send(b, "DELETE", url, "admin:connections.ax.wipe_failed", ANSWERED);
+    if (!r) return;
     const d = asObject(r.value["deleted"]);
     const wiped = t("admin:connections.ax.wiped", {
       nodes: asNumber(d["nodes"]),

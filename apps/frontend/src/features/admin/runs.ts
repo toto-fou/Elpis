@@ -16,15 +16,15 @@ import { t } from "../../platform/i18n";
 
 type AccountRuns = (typeof schemaReponseExecutionsParCompte)["_output"]["items"][number];
 
-interface RunFilter {
-  userId: number | null;
-  username: string;
-  kind: string;
-  status: string;
-  q: string;
+const NO_FILTER = {
+  userId: null as number | null,
+  username: "",
+  kind: "",
+  status: "",
+  q: "",
   /** A specific run (arrival from a tool call). */
-  runId: string;
-}
+  runId: "",
+};
 
 const DEFAULT_SORT: Sort = { col: "started_at", dir: "desc" };
 const SEARCH_DELAY_MS = 300;
@@ -44,14 +44,7 @@ export function setupAdminRuns(http: HttpClient) {
   const admRunsFailure = ref(false);
   const admRunsAccounts: Ref<AccountRuns[]> = ref([]);
   const admRunsItems: Ref<ExecutionListee[]> = ref([]);
-  const admRunsFilter: Ref<RunFilter> = ref({
-    userId: null,
-    username: "",
-    kind: "",
-    status: "",
-    q: "",
-    runId: "",
-  });
+  const admRunsFilter = ref({ ...NO_FILTER });
   const admRunsSort: Ref<Sort> = ref({ ...DEFAULT_SORT });
   const admRunsPage = ref(1);
   const admRunsPerPage = PER_PAGE;
@@ -164,7 +157,7 @@ export function setupAdminRuns(http: HttpClient) {
     void loadAdminRuns();
   }
 
-  function setAdmRunsFilter(patch?: Partial<RunFilter>): void {
+  function setAdmRunsFilter(patch?: Partial<typeof NO_FILTER>): void {
     admRunsFilter.value = { ...admRunsFilter.value, ...patch };
     admRunsPage.value = 1;
     void loadRunList();
@@ -185,7 +178,7 @@ export function setupAdminRuns(http: HttpClient) {
     if (timer !== null) clearTimeout(timer);
     timer = null;
     admRunsHighlighted.value = "";
-    setAdmRunsFilter({ userId: null, username: "", kind: "", status: "", q: "", runId: "" });
+    setAdmRunsFilter(NO_FILTER);
   }
 
   function sortRuns(col: string): void {
@@ -201,7 +194,7 @@ export function setupAdminRuns(http: HttpClient) {
 
   /** Prepares the list to show a run (arrival from a tool call); the displayed tab loads it. */
   function showRun(runId: string): void {
-    admRunsFilter.value = { userId: null, username: "", kind: "", status: "", q: "", runId };
+    admRunsFilter.value = { ...NO_FILTER, runId };
     admRunsPage.value = 1;
     admRunsHighlighted.value = runId;
   }

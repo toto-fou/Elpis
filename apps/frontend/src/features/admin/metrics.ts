@@ -12,7 +12,7 @@ import type { TextKey } from "../../platform/i18n";
 import { ensureVendor } from "../../platform/vendor";
 import { reducedMotion } from "../../utils/dom";
 import { isObject, asObjectArray, asObject } from "../../utils/json-read";
-import { objectSchema, reportFailure, reportReadFailure } from "./failure";
+import { objectSchema, reportReadFailure, send } from "./failure";
 import type { BaseAdmin } from "./state";
 import { writePeriod, readPeriod, validPeriod } from "./period";
 import { loadFailed, loadSucceeded } from "./load-tracking";
@@ -60,8 +60,6 @@ interface DashboardData {
 interface CategoryKpi {
   id: string;
   labelKey: TextKey;
-  icon: string;
-  color: string;
 }
 
 const AUTO_OPEN_KEY = "elpis_admin_auto_open";
@@ -76,11 +74,11 @@ const MASKS_KEY = "elpis_hidden_widgets";
 const WIDGETS_LIVE: readonly string[] = ["system_load", "disk_io", "proc_live"];
 
 const KPI_CATEGORIES: readonly CategoryKpi[] = Object.freeze([
-  { id: "activity", labelKey: "admin:metrics.category.activity", icon: "ph-users-three", color: "blue" },
-  { id: "volume", labelKey: "admin:metrics.category.volume", icon: "ph-stack", color: "emerald" },
-  { id: "performance", labelKey: "admin:metrics.category.performance", icon: "ph-gauge", color: "rose" },
-  { id: "system", labelKey: "admin:metrics.category.system", icon: "ph-cpu", color: "amber" },
-  { id: "general", labelKey: "admin:metrics.category.other", icon: "ph-circle", color: "slate" },
+  { id: "activity", labelKey: "admin:metrics.category.activity" },
+  { id: "volume", labelKey: "admin:metrics.category.volume" },
+  { id: "performance", labelKey: "admin:metrics.category.performance" },
+  { id: "system", labelKey: "admin:metrics.category.system" },
+  { id: "general", labelKey: "admin:metrics.category.other" },
 ]);
 
 const PURGE_LABELS: Readonly<Record<string, TextKey>> = Object.freeze({
@@ -413,7 +411,6 @@ export function createMetrics(b: BaseAdmin) {
       (g) => g.items.length,
     ),
   );
-  writeLocal("elpis_metrics_subtab", null);
 
   /** State of an indicator: the server sets `state` only on an abnormal value. */
   function kpiState(id: string): "" | "warn" | "danger" {
@@ -470,22 +467,16 @@ export function createMetrics(b: BaseAdmin) {
       .map(([k, n]) => `${String(n)} ${PURGE_LABELS[k] ? t(PURGE_LABELS[k]) : k}`)
       .join(" · ");
     const message = t("admin:metrics.purge.message", { detail }) + (warning ? " " + warning : "");
-    const ok =
-      typedWord && ctx.openTypedConfirm
-        ? await ctx.openTypedConfirm(title, message, typedWord, t("common:actions.delete"))
-        : await openConfirm(title, message, true, t("common:actions.delete"));
+    const ok = typedWord
+      ? await ctx.openTypedConfirm(title, message, typedWord, t("common:actions.delete"))
+      : await openConfirm(title, message, true, t("common:actions.delete"));
     if (!ok) return false;
-    const res = await http.request(
-      "/api/admin/metrics/purge",
-      { method: "POST" },
-      { json: { ...body, dry_run: false }, schema: objectSchema },
-    );
-    if (res.type !== "ok") {
-      reportFailure(ctx, res, t("admin:metrics.purge.failed"), {
-        ambigu: t("admin:metrics.purge.unconfirmed"),
-      });
-      return false;
-    }
+    const res = await send(b, "POST", "/api/admin/metrics/purge", "admin:metrics.purge.failed", {
+      json: { ...body, dry_run: false },
+      schema: objectSchema,
+      unconfirmed: "admin:metrics.purge.unconfirmed",
+    });
+    if (!res) return false;
     const done = asObject(res.value["deleted"]);
     const n = Object.values(done).reduce<number>((a, v) => a + (Number(v) || 0), 0);
     showToast(t("admin:metrics.purge.done", { count: n, n: formatNumber(n) }), "success");
@@ -761,17 +752,12 @@ export function createMetrics(b: BaseAdmin) {
     toggleRefreshAuto,
     dashboardScope,
     setDashboardScope,
-    widgetPrefs,
-    isWidgetVisible,
     toggleWidgetVisibility,
     allWidgetsList,
     resetWidgetPrefs,
     resetWidget,
     resetAllMetrics,
     exportUsage,
-    kpiCategories: KPI_CATEGORIES,
-    kpisInCategory,
-    chartsInCategory,
     kpiGroups,
     chartGroups,
     kpiState,

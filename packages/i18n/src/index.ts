@@ -14,7 +14,7 @@ export {
   REFERENCE_LANGUAGE,
   resolveLanguage,
 } from "./languages";
-export type { Language, LanguageConfig, LanguageStatus } from "./languages";
+export type { Language, LanguageConfig } from "./languages";
 export {
   APP_NAMESPACES,
   CONSOLE_NAMESPACES,
@@ -28,4 +28,4 @@ export { formatsFor, formatsIn } from "./format";
 export type { DateInput, Formats } from "./format";
 export { PSEUDO_CLOSE, PSEUDO_OPEN, pseudoCatalogue, pseudoText } from "./pseudo";
 export { baseKey, checkCatalogues } from "./check";
-export type { Catalogues, CatalogueReport, KeysInCode } from "./check";
+export type { Catalogues, KeysInCode } from "./check";

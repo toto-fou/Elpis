@@ -14,7 +14,6 @@ import { diffLeaves, readPath, writePath } from "./state";
 import { log } from "../../platform/log";
 import { PRODUCT_VERSION } from "../../platform/version";
 import { followHostPort } from "../../utils/llama-url";
-import type { ConfigAdmin } from "./types";
 import { loadFailed, loadSucceeded } from "./load-tracking";
 import { trimEndChars } from "@elpis/common/text-slicing";
 import { t } from "../../platform/i18n";
@@ -51,183 +50,89 @@ const ALL_MASCOTS = SHIPPED_MASCOTS.map((m) => m.id);
 // Beyond that, opening a settings page re-reads config.json (changed elsewhere).
 const CONFIG_FRESH_MS = 30_000;
 
-/** Object section `parent[key]`, created if needed. */
-function section(parent: Tree, key: string): Tree {
-  const v = parent[key];
-  if (isObject(v)) return v;
-  const fresh: Tree = {};
-  parent[key] = fresh;
-  return fresh;
-}
-/** Fills the missing (`undefined`) keys of a section. */
-function fillMissing(target: Tree, defaults: Tree): void {
-  for (const [k, v] of Object.entries(defaults))
-    if (target[k] === undefined) target[k] = Array.isArray(v) ? [...v] : v;
-}
-/** Fills the empty (falsy) values of a section. */
-function fillEmpty(target: Tree, defaults: Tree): void {
-  for (const [k, v] of Object.entries(defaults)) if (!target[k]) target[k] = v;
+interface DesktopTargetConfig {
+  name: string;
+  os: string;
+  agent_url: string;
+  agent_token?: string;
+  default: boolean;
+  access: string;
+  allowed_users: string[];
+  [key: string]: unknown;
 }
 
-/** Defaults mirroring the server's: a divergent default would be written on the first "Save". */
-function completeConfig(raw: Tree): ConfigAdmin {
-  const c = raw;
-  const w = c["welcome"];
-  if (!isObject(w)) {
-    c["welcome"] = { type: "icon", icon: "ph-sparkle", width: 96, height: 96, image_b64: "" };
-  } else {
-    if (!w["width"]) w["width"] = 96;
-    if (!w["height"]) w["height"] = 96;
-    for (const k of ["gap_text", "gap_bottom", "bg_color", "icon_bg", "text_color"]) delete w[k];
-    if (typeof w["icon"] === "string" && w["icon"].includes(" "))
-      w["icon"] = w["icon"].split(" ")[0] || "ph-sparkle";
-  }
-  const welcome = section(c, "welcome");
-  const sc = asObject(welcome["scene"]);
-  const active = (Array.isArray(sc["mascottes_actives"]) ? sc["mascottes_actives"] : []).filter(
-    (m): m is string => typeof m === "string" && ALL_MASCOTS.includes(m),
-  );
-  welcome["scene"] = {
-    mascottes_on: sc["mascottes_on"] !== false,
-    motif: asString(sc["motif"]) || "or",
-    word_scale: Number(sc["word_scale"]) || 1,
-    mascot_scale: Number(sc["mascot_scale"]) || 0.78,
-    mascottes_actives: active.length ? active : ALL_MASCOTS,
-    mascotte_defaut: asString(sc["mascotte_defaut"]) || active[0] || "olivia",
-  };
-
-  const maintenance = section(c, "maintenance");
-  const maintenanceDefaults: Tree = {
+/** The server's defaults, shown for each key config.json does not give: a divergent one would be written on the first "Save". The form takes its type from them. */
+const FORM_DEFAULTS = {
+  welcome: { type: "icon", icon: "ph-sparkle", width: 96, height: 96, image_b64: "" },
+  maintenance: {
     hour: 6,
     metrics_retention_days: 90,
     usage_events_retention_days: 180,
     session_messages_retention_days: 180,
     tool_metrics_retention_days: 90,
     routine_runs_retention_days: 180,
-  };
-  for (const [k, v] of Object.entries(maintenanceDefaults))
-    if (maintenance[k] === undefined || maintenance[k] === null) maintenance[k] = v;
-
-  const security = section(c, "security");
-  if (!security["password_policy"]) {
-    security["password_policy"] = {
+  },
+  security: {
+    password_policy: {
       min_length: 0,
       require_uppercase: false,
       require_lowercase: false,
       require_numbers: false,
       require_special: false,
-    };
-  }
-
-  if (!c["login_page"]) {
-    c["login_page"] = {
-      title: "",
-      subtitle: "",
-      icon_type: "phosphor",
-      icon: "ph-robot",
-      icon_color: "#ffffff",
-      icon_bg: "#2563eb",
-      logo_b64: "",
-      bg_color: "",
-      card_color: "",
-      text_color: "",
-      btn_color: "",
-    };
-  } else {
-    const page = section(c, "login_page");
-    fillEmpty(page, { icon: "ph-robot", icon_color: "#ffffff", icon_bg: "#2563eb" });
-    Object.assign(page, chosenLoginColors(page));
-  }
-
-  if (!c["app_info"]) {
-    c["app_info"] = {
-      name: "Elpis",
-      version: PRODUCT_VERSION,
-      team_name: "",
-      engine: "llama.cpp",
-      description: "",
-      icon_type: "phosphor",
-      icon: "ph-robot",
-      icon_color: "#ffffff",
-      icon_bg: "#0f172a",
-      logo_b64: "",
-      use_welcome_image: false,
-    };
-  } else {
-    const ai = section(c, "app_info");
-    fillEmpty(ai, { icon: "ph-robot", icon_color: "#ffffff", icon_bg: "#0f172a", engine: "llama.cpp" });
-    if (ai["description"] === undefined) ai["description"] = "";
-  }
-
-  if (c["llama"]) {
-    fillMissing(section(c, "llama"), {
-      engine: "llamacpp",
-      url: "",
-      model: "local-model",
-      retries: 1,
-      retry_backoff_sec: 0.6,
-      n_ctx: 4096,
-    });
-  }
-  fillMissing(section(c, "llm"), { max_requests_per_user: 0 });
-
-  const mcp = section(c, "mcp");
-  fillMissing(mcp, { tools_cache_ttl_sec: 0 });
-  fillMissing(section(mcp, "tokens"), {
-    tools_enabled: true,
-    tools_families: "fs,shell,git,desktop,browser,skill_run",
-    max_days: 90,
-    max_per_user: 20,
-  });
-  fillMissing(section(mcp, "oauth"), {
-    enabled: true,
-    dcr_enabled: true,
-    access_ttl_s: 3600,
-    refresh_days: 30,
-  });
-
-  fillMissing(section(c, "features"), {
-    office_preview: true,
-    ...Object.fromEntries(BETA_FEATURE_IDS.map((f) => [f, true])),
-  });
-  fillMissing(section(c, "skins"), { user_custom: true, user_max: 10 });
-  fillMissing(section(c, "i18n"), { default_language: DEFAULT_INSTANCE_LANGUAGE, preview: false });
-
-  const session = security["session"];
-  if (!session) {
-    security["session"] = {
+    },
+    session: {
       max_age_sec: 86400,
       idle_timeout_sec: 0,
       cookie_name: "mcpwebui_session",
       same_site: "lax",
       https_only: false,
       global_min_ts: 0,
-    };
-  } else {
-    fillMissing(section(security, "session"), {
-      max_age_sec: 86400,
-      idle_timeout_sec: 0,
-      cookie_name: "mcpwebui_session",
-      same_site: "lax",
-      https_only: false,
-      global_min_ts: 0,
-    });
-  }
-
-  if (!c["vision"])
-    c["vision"] = { endpoint_url: "", format: "omniparser", prompt: "", model: "", passes: 2 };
-  else
-    fillMissing(section(c, "vision"), {
-      endpoint_url: "",
-      format: "omniparser",
-      prompt: "",
-      model: "",
-      passes: 2,
-    });
-
-  const voice = section(c, "voice");
-  if (voice["enabled"] === undefined) voice["enabled"] = false;
-  const voiceDefaults: Record<"stt" | "tts", Tree> = {
+    },
+  },
+  login_page: {
+    title: "",
+    subtitle: "",
+    icon_type: "phosphor",
+    icon: "ph-robot",
+    icon_color: "#ffffff",
+    icon_bg: "#2563eb",
+    logo_b64: "",
+    bg_color: "",
+    card_color: "",
+    text_color: "",
+    btn_color: "",
+  },
+  app_info: {
+    name: "Elpis",
+    version: PRODUCT_VERSION,
+    team_name: "",
+    engine: "llama.cpp",
+    description: "",
+    icon_type: "phosphor",
+    icon: "ph-robot",
+    icon_color: "#ffffff",
+    icon_bg: "#0f172a",
+    logo_b64: "",
+    use_welcome_image: false,
+  },
+  llm: { max_requests_per_user: 0 },
+  mcp: {
+    tools_cache_ttl_sec: 0,
+    tokens: {
+      tools_enabled: true,
+      tools_families: "fs,shell,git,desktop,browser,skill_run",
+      max_days: 90,
+      max_per_user: 20,
+    },
+    oauth: { enabled: true, dcr_enabled: true, access_ttl_s: 3600, refresh_days: 30 },
+  },
+  features: { office_preview: true, ...Object.fromEntries(BETA_FEATURE_IDS.map((f) => [f, true])) },
+  skins: { user_custom: true, user_max: 10 },
+  /** Interface language of the instance and whether languages in progress are offered. */
+  i18n: { default_language: DEFAULT_INSTANCE_LANGUAGE, preview: false },
+  vision: { endpoint_url: "", format: "omniparser", prompt: "", model: "", passes: 2 },
+  voice: {
+    enabled: false,
     stt: {
       endpoint_url: "",
       format: "whisper.cpp",
@@ -254,11 +159,8 @@ function completeConfig(raw: Tree): ConfigAdmin {
       max_concurrent: 2,
       verify: true,
     },
-  };
-  for (const sect of ["stt", "tts"] as const) fillMissing(section(voice, sect), voiceDefaults[sect]);
-
-  const image = section(c, "image");
-  fillMissing(image, {
+  },
+  image: {
     enabled: false,
     provider: "sdcpp",
     url: "",
@@ -271,15 +173,14 @@ function completeConfig(raw: Tree): ConfigAdmin {
     max_side: 2048,
     default_side: 1024,
     size_policy: "free",
-    sizes: [],
+    sizes: [] as string[],
     edit_mode: "init",
     keep_per_user: 50,
-    groups: [],
+    groups: [] as number[],
     tool_max_calls: 4,
     enhance_enabled: true,
-  });
-
-  fillMissing(section(c, "video"), {
+  },
+  video: {
     enabled: false,
     url: "",
     verify: true,
@@ -287,14 +188,79 @@ function completeConfig(raw: Tree): ConfigAdmin {
     timeout_sec: 3600,
     max_side: 1280,
     max_seconds: 5,
-  });
+  },
+  desktop: { targets: [] as DesktopTargetConfig[], screenshot_format: "png", screenshot_quality: 85 },
+};
+/** The local engine, completed only when config.json has one. */
+const ENGINE_DEFAULTS = {
+  engine: "llamacpp",
+  url: "",
+  model: "local-model",
+  retries: 1,
+  retry_backoff_sec: 0.6,
+  n_ctx: 4096,
+};
+/** Sections shown as config.json writes them, even incomplete, and their keys that are never left empty. */
+const TAKEN_AS_IS: Partial<Record<string, readonly string[]>> = {
+  welcome: ["width", "height"],
+  password_policy: [],
+  login_page: ["icon", "icon_color", "icon_bg"],
+  app_info: ["icon", "icon_color", "icon_bg", "engine"],
+};
 
-  const desktop = section(c, "desktop");
+export type ConfigAdmin = typeof FORM_DEFAULTS & {
+  welcome: { scene: ReturnType<typeof welcomeScene> };
+  security: { https?: { enabled?: boolean } };
+  /** `api_key`: `********` when a key is saved (never the value), empty otherwise. */
+  llama: typeof ENGINE_DEFAULTS & { ip: string; port: number; timeout_sec: number; api_key?: string };
+  app: { enable_model_selector?: boolean; max_recent_chats?: number };
+};
+
+/** Object section `parent[key]`, created if needed. */
+const section = (parent: Tree, key: string): Tree =>
+  isObject(parent[key]) ? parent[key] : (parent[key] = {} as Tree);
+
+/** Fills the missing (`undefined`) keys, section by section. */
+function fillMissing(target: Tree, defaults: Tree): void {
+  for (const [k, v] of Object.entries(defaults)) {
+    const neverEmpty = target[k] ? TAKEN_AS_IS[k] : undefined;
+    if (neverEmpty) for (const key of neverEmpty) section(target, k)[key] ||= asObject(v)[key];
+    else if (isObject(v)) fillMissing(section(target, k), v);
+    else if (target[k] === undefined) target[k] = structuredClone(v);
+  }
+}
+
+function welcomeScene(sc: Tree) {
+  const active = (Array.isArray(sc["mascottes_actives"]) ? sc["mascottes_actives"] : []).filter(
+    (m): m is string => typeof m === "string" && ALL_MASCOTS.includes(m),
+  );
+  return {
+    mascottes_on: sc["mascottes_on"] !== false,
+    motif: asString(sc["motif"]) || "or",
+    word_scale: Number(sc["word_scale"]) || 1,
+    mascot_scale: Number(sc["mascot_scale"]) || 0.78,
+    mascottes_actives: active.length ? active : ALL_MASCOTS,
+    mascotte_defaut: asString(sc["mascotte_defaut"]) || active[0] || "olivia",
+  };
+}
+
+/** config.json as the form edits it. */
+function completeConfig(c: Tree): ConfigAdmin {
+  if (!isObject(c["welcome"])) c["welcome"] = undefined;
+  fillMissing(c, FORM_DEFAULTS);
+  if (c["llama"]) fillMissing(section(c, "llama"), ENGINE_DEFAULTS);
+  const form = c as ConfigAdmin;
+  const { welcome, app_info, desktop } = form;
+  if (typeof welcome.icon === "string" && welcome.icon.includes(" "))
+    welcome.icon = welcome.icon.split(" ")[0] || "ph-sparkle";
+  welcome.scene = welcomeScene(asObject(welcome.scene));
+  const maintenance = section(c, "maintenance");
+  for (const [k, v] of Object.entries(FORM_DEFAULTS.maintenance)) maintenance[k] ??= v;
+  Object.assign(form.login_page, chosenLoginColors(form.login_page));
+  if (app_info.description === undefined) app_info.description = "";
   // One machine written alone is a list of one, as the server reads it.
-  const targets = desktop["targets"];
-  if (!Array.isArray(targets)) desktop["targets"] = isObject(targets) ? [targets] : [];
-  fillMissing(desktop, { screenshot_format: "png", screenshot_quality: 85 });
-  return c as ConfigAdmin;
+  if (!Array.isArray(desktop.targets)) desktop.targets = isObject(desktop.targets) ? [desktop.targets] : [];
+  return form;
 }
 
 export function createConfig(b: BaseAdmin) {
@@ -523,15 +489,6 @@ export function createConfig(b: BaseAdmin) {
     readAsData(f, (data) => {
       const form = configForm.value;
       if (!form) return;
-      if (!form.welcome) {
-        form.welcome = {
-          type: "image",
-          icon: "ph-sparkle text-blue-500",
-          width: 96,
-          height: 96,
-          image_b64: "",
-        } as ConfigAdmin["welcome"];
-      }
       form.welcome.image_b64 = data;
       form.welcome.type = "image";
     });
@@ -541,7 +498,6 @@ export function createConfig(b: BaseAdmin) {
   function addDesktopTarget(): void {
     const form = configForm.value;
     if (!form) return;
-    if (!form.desktop) form.desktop = { targets: [], screenshot_format: "png", screenshot_quality: 85 };
     if (!Array.isArray(form.desktop.targets)) form.desktop.targets = [];
     form.desktop.targets.push({
       name: "",

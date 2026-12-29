@@ -2,7 +2,9 @@
 <!-- apps/frontend/src/components/admin/ModelsPage.vue — the Compression page and the default LLM access rights. -->
 <script setup lang="ts">
 import { useAdminDomain } from "../../features/admin/domain";
-import ConsoleSwitch from "./ConsoleSwitch.vue";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleRow from "./ConsoleRow.vue";
+import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
 import { t } from "../../platform/i18n";
 
 const adm = useAdminDomain();
@@ -15,42 +17,24 @@ const TOKENS_PLACEHOLDER = "80000";
   <div v-if="['compression', 'rights'].includes(adm.adminTab)" class="animate-[fadeIn_0.2s]">
     <div class="space-y-6 min-w-0">
       <section v-if="adm.adminTab === 'compression'" id="compression-rules" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-arrows-in-line-vertical adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:models.compression.rules") }}</h3>
-          </div>
-        </header>
+        <ConsoleCardHead icon="ph-arrows-in-line-vertical" :title="t('admin:models.compression.rules')" />
         <div v-if="adm.compressionCfg" class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:models.compression.allowed_help')"
-                for="llm-comp-enabled"
-                >{{ t("admin:models.compression.allowed") }}</label
-              >
-              <span class="sr-only">{{ t("admin:models.compression.allowed_help") }}</span>
-            </div>
-            <ConsoleSwitch
-              id="llm-comp-enabled"
-              v-model="adm.compressionCfg.enabled"
-              data-field="compression:enabled"
-              :on-label="t('admin:models.compression.allowed')"
-              :off-label="t('admin:models.compression.forbidden')"
-            />
-          </div>
+          <ConsoleSwitchRow
+            id="llm-comp-enabled"
+            v-model="adm.compressionCfg.enabled"
+            data-field="compression:enabled"
+            :label="t('admin:models.compression.allowed')"
+            :hint="t('admin:models.compression.allowed_help')"
+            :on-label="t('admin:models.compression.allowed')"
+            :off-label="t('admin:models.compression.forbidden')"
+          />
 
-          <div v-if="adm.compressionCfg.enabled" class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:models.compression.max_help')"
-                for="llm-comp-max"
-                >{{ t("admin:models.compression.max") }}</label
-              >
-              <span class="sr-only">{{ t("admin:models.compression.max_help") }}</span>
-            </div>
+          <ConsoleRow
+            v-if="adm.compressionCfg.enabled"
+            :label="t('admin:models.compression.max')"
+            :hint="t('admin:models.compression.max_help')"
+            for="llm-comp-max"
+          >
             <input
               id="llm-comp-max"
               v-model.number="adm.compressionCfg.max_per_chat"
@@ -60,18 +44,14 @@ const TOKENS_PLACEHOLDER = "80000";
               max="10"
               class="set-input adm-num"
             />
-          </div>
+          </ConsoleRow>
 
-          <div v-if="adm.compressionCfg.enabled" class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:models.compression.threshold_pct_help')"
-                for="llm-comp-threshold"
-                >{{ t("admin:models.compression.threshold_pct") }}</label
-              >
-              <span class="sr-only">{{ t("admin:models.compression.threshold_pct_help") }}</span>
-            </div>
+          <ConsoleRow
+            v-if="adm.compressionCfg.enabled"
+            :label="t('admin:models.compression.threshold_pct')"
+            :hint="t('admin:models.compression.threshold_pct_help')"
+            for="llm-comp-threshold"
+          >
             <input
               id="llm-comp-threshold"
               v-model.number="adm.compressionCfg.threshold_pct"
@@ -82,18 +62,14 @@ const TOKENS_PLACEHOLDER = "80000";
               step="5"
               class="set-input adm-num"
             />
-          </div>
+          </ConsoleRow>
 
-          <div v-if="adm.compressionCfg.enabled" class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:models.compression.threshold_tokens_help')"
-                for="llm-comp-threshold-tk"
-                >{{ t("admin:models.compression.threshold_tokens") }}</label
-              >
-              <span class="sr-only">{{ t("admin:models.compression.threshold_tokens_help") }}</span>
-            </div>
+          <ConsoleRow
+            v-if="adm.compressionCfg.enabled"
+            :label="t('admin:models.compression.threshold_tokens')"
+            :hint="t('admin:models.compression.threshold_tokens_help')"
+            for="llm-comp-threshold-tk"
+          >
             <input
               id="llm-comp-threshold-tk"
               v-model.number="adm.compressionCfg.threshold_tokens"
@@ -105,7 +81,7 @@ const TOKENS_PLACEHOLDER = "80000";
               :placeholder="TOKENS_PLACEHOLDER"
               class="set-input adm-num"
             />
-          </div>
+          </ConsoleRow>
 
           <details v-if="adm.compressionCfg.enabled" class="adm-details">
             <summary>{{ t("admin:models.compression.when") }}</summary>
@@ -122,21 +98,17 @@ const TOKENS_PLACEHOLDER = "80000";
       </section>
 
       <section v-if="adm.adminTab === 'rights'" id="llm-access" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-users adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:models.access.title") }}</h3>
-            <span class="sr-only">{{ t("admin:models.access.help") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-users"
+          :title="t('admin:models.access.title')"
+          :hint="t('admin:models.access.help')"
+        />
         <div class="adm-rows">
-          <div class="adm-row adm-row--top">
-            <div>
-              <span class="adm-row__label" :title="t('admin:models.access.providers_help')">{{
-                t("admin:models.access.providers")
-              }}</span>
-              <span class="sr-only">{{ t("admin:models.access.providers_help") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:models.access.providers')"
+            :hint="t('admin:models.access.providers_help')"
+            class="adm-row--top"
+          >
             <div>
               <div class="flex flex-wrap gap-2">
                 <button
@@ -161,26 +133,18 @@ const TOKENS_PLACEHOLDER = "80000";
                 {{ t("admin:models.access.none_open") }}
               </p>
             </div>
-          </div>
+          </ConsoleRow>
 
-          <div v-if="adm.configForm && adm.configForm.app" class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:models.access.selector_help')"
-                for="llm-model-selector"
-                >{{ t("admin:models.access.selector") }}</label
-              >
-              <span class="sr-only">{{ t("admin:models.access.selector_help") }}</span>
-            </div>
-            <ConsoleSwitch
-              id="llm-model-selector"
-              v-model="adm.configForm.app.enable_model_selector"
-              data-field="config:app.enable_model_selector"
-              :on-label="t('admin:models.access.shown')"
-              :off-label="t('admin:models.access.hidden')"
-            />
-          </div>
+          <ConsoleSwitchRow
+            v-if="adm.configForm && adm.configForm.app"
+            id="llm-model-selector"
+            v-model="adm.configForm.app.enable_model_selector"
+            data-field="config:app.enable_model_selector"
+            :label="t('admin:models.access.selector')"
+            :hint="t('admin:models.access.selector_help')"
+            :on-label="t('admin:models.access.shown')"
+            :off-label="t('admin:models.access.hidden')"
+          />
         </div>
       </section>
     </div>

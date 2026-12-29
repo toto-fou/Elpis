@@ -5,6 +5,8 @@ import { databaseStepText } from "../../features/admin/data";
 import { useAdminDomain } from "../../features/admin/domain";
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleRow from "./ConsoleRow.vue";
 
 const adm = useAdminDomain();
 const rowsOf = (tables: Record<string, { source?: number }>): number =>
@@ -32,65 +34,43 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
             ✗ {{ adm.dbState.active.error }}
           </div>
           <template v-else>
-            <div class="adm-row">
-              <span class="adm-row__label">{{ t("admin:data.state.engine") }}</span><span
-                class="font-mono text-xs"
-                >{{ adm.dbState.active.backend }}</span
-              >
-            </div>
-            <div class="adm-row">
-              <span class="adm-row__label">{{ t("admin:data.state.version") }}</span><span
-                class="font-mono text-xs"
-                >{{ adm.dbState.active.version || "—" }}</span
-              >
-            </div>
-            <div class="adm-row">
-              <span class="adm-row__label">{{ t("admin:data.state.location") }}</span><span
-                class="font-mono text-xs break-all"
-                >{{ adm.dbState.active.location || "—" }}</span
-              >
-            </div>
-            <div class="adm-row">
-              <span class="adm-row__label">{{ t("admin:data.state.size") }}</span><span
-                class="font-mono text-xs"
-                >{{ adm.fmtBytes(adm.dbState.active.size_bytes) }}</span
-              >
-            </div>
-            <div class="adm-row">
-              <span class="adm-row__label">{{ t("admin:data.state.schema") }}</span>
+            <ConsoleRow bare :label="t('admin:data.state.engine')">
+              <span class="font-mono text-xs">{{ adm.dbState.active.backend }}</span>
+            </ConsoleRow>
+            <ConsoleRow bare :label="t('admin:data.state.version')">
+              <span class="font-mono text-xs">{{ adm.dbState.active.version || "—" }}</span>
+            </ConsoleRow>
+            <ConsoleRow bare :label="t('admin:data.state.location')">
+              <span class="font-mono text-xs break-all">{{ adm.dbState.active.location || "—" }}</span>
+            </ConsoleRow>
+            <ConsoleRow bare :label="t('admin:data.state.size')">
+              <span class="font-mono text-xs">{{ adm.fmtBytes(adm.dbState.active.size_bytes) }}</span>
+            </ConsoleRow>
+            <ConsoleRow bare :label="t('admin:data.state.schema')">
               <span class="font-mono text-xs" :title="adm.dbState.active.last_migration || ''">{{
                 t("admin:data.migrations", {
                   count: adm.dbState.active.migrations ?? 0,
                   n: formatNumber(adm.dbState.active.migrations ?? 0),
                 })
               }}</span>
-            </div>
-            <div v-if="adm.dbState.active.pool" class="adm-row">
-              <span class="adm-row__label">{{ t("admin:data.state.pool") }}</span>
+            </ConsoleRow>
+            <ConsoleRow v-if="adm.dbState.active.pool" bare :label="t('admin:data.state.pool')">
               <span class="font-mono text-xs"
                 >{{ adm.dbState.active.pool.in_use }} / {{ adm.dbState.active.pool.max }}</span
               >
-            </div>
+            </ConsoleRow>
           </template>
         </div>
         <div v-else class="px-5 py-6"><div class="adm-skeleton w-48"></div></div>
       </section>
 
       <section v-if="adm.adminTab === 'data'" id="db-connection" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-plugs-connected adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:data.connection.title") }}</h3>
-          </div>
-        </header>
+        <ConsoleCardHead icon="ph-plugs-connected" :title="t('admin:data.connection.title')" />
         <div class="adm-rows">
-          <div class="adm-row">
-            <span class="adm-row__label">{{ t("admin:data.state.engine") }}</span><span class="text-sm">{{
-              t("admin:data.connection.postgresql")
-            }}</span>
-          </div>
-          <div class="adm-row">
-            <label class="adm-row__label" for="db-host">{{ t("admin:data.connection.host") }}</label>
+          <ConsoleRow bare :label="t('admin:data.state.engine')">
+            <span class="text-sm">{{ t("admin:data.connection.postgresql") }}</span>
+          </ConsoleRow>
+          <ConsoleRow bare :label="t('admin:data.connection.host')" for="db-host">
             <div class="flex items-center gap-2">
               <input
                 id="db-host"
@@ -108,18 +88,16 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
                 class="set-input adm-num"
               />
             </div>
-          </div>
-          <div class="adm-row">
-            <label class="adm-row__label" for="db-name">{{ t("admin:data.connection.database") }}</label>
+          </ConsoleRow>
+          <ConsoleRow bare :label="t('admin:data.connection.database')" for="db-name">
             <input
               id="db-name"
               v-model="adm.dbForm.name"
               :placeholder="t('admin:data.connection.database_placeholder')"
               class="set-input font-mono text-xs"
             />
-          </div>
-          <div class="adm-row">
-            <label class="adm-row__label" for="db-user">{{ t("admin:data.connection.user") }}</label>
+          </ConsoleRow>
+          <ConsoleRow bare :label="t('admin:data.connection.user')" for="db-user">
             <input
               id="db-user"
               v-model="adm.dbForm.user"
@@ -127,9 +105,8 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
               autocomplete="off"
               class="set-input font-mono text-xs"
             />
-          </div>
-          <div class="adm-row">
-            <label class="adm-row__label" for="db-password">{{ t("admin:data.connection.password") }}</label>
+          </ConsoleRow>
+          <ConsoleRow bare :label="t('admin:data.connection.password')" for="db-password">
             <input
               id="db-password"
               v-model="adm.dbForm.password"
@@ -142,17 +119,15 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
               "
               class="set-input font-mono text-xs"
             />
-          </div>
-          <div class="adm-row">
-            <label class="adm-row__label" for="db-tls">{{ t("admin:data.connection.tls") }}</label>
+          </ConsoleRow>
+          <ConsoleRow bare :label="t('admin:data.connection.tls')" for="db-tls">
             <select id="db-tls" v-model="adm.dbForm.tls" class="set-select w-auto min-w-[10rem]">
               <option value="off">{{ t("admin:data.connection.tls_off") }}</option>
               <option value="require">{{ t("admin:data.connection.tls_require") }}</option>
               <option value="verify">{{ t("admin:data.connection.tls_verify") }}</option>
             </select>
-          </div>
-          <div class="adm-row adm-row--top">
-            <span class="adm-row__label">{{ t("admin:data.connection.actions") }}</span>
+          </ConsoleRow>
+          <ConsoleRow bare :label="t('admin:data.connection.actions')" class="adm-row--top">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <button
@@ -214,20 +189,14 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
                 ✗ {{ adm.dbTest.detail }}
               </div>
             </div>
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 
       <section v-if="adm.adminTab === 'data'" id="db-transfer" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-arrows-left-right adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:data.migrate.title") }}</h3>
-          </div>
-        </header>
+        <ConsoleCardHead icon="ph-arrows-left-right" :title="t('admin:data.migrate.title')" />
         <div class="adm-rows">
-          <div class="adm-row adm-row--top">
-            <span class="adm-row__label">{{ t("admin:data.migrate.to_server") }}</span>
+          <ConsoleRow bare :label="t('admin:data.migrate.to_server')" class="adm-row--top">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <button
@@ -296,17 +265,17 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
                 ✗ {{ adm.dbSim.detail }}
               </div>
             </div>
-          </div>
-          <div
+          </ConsoleRow>
+          <ConsoleRow
             v-if="
               adm.dbState &&
               adm.dbState.active &&
               adm.dbState.active.backend &&
               adm.dbState.active.backend !== 'sqlite'
             "
-            class="adm-row"
+            bare
+            :label="t('admin:data.migrate.back')"
           >
-            <span class="adm-row__label">{{ t("admin:data.migrate.back") }}</span>
             <button
               type="button"
               :disabled="adm.dbJob.state === 'running'"
@@ -317,9 +286,13 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
               <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>
               {{ t("admin:data.migrate.back_action") }}
             </button>
-          </div>
-          <div v-if="adm.dbJob.state && adm.dbJob.state !== 'idle'" class="adm-row" aria-live="polite">
-            <span class="adm-row__label">{{ t("admin:data.migrate.task") }}</span>
+          </ConsoleRow>
+          <ConsoleRow
+            v-if="adm.dbJob.state && adm.dbJob.state !== 'idle'"
+            bare
+            :label="t('admin:data.migrate.task')"
+            aria-live="polite"
+          >
             <span class="text-xs" :class="adm.dbJob.state === 'error' ? 'text-red-700' : 'text-slate-700'">
               <template v-if="adm.dbJob.state === 'running'"
                 ><i class="ph ph-circle-notch animate-spin" aria-hidden="true"></i>
@@ -331,7 +304,7 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
               <template v-else-if="adm.dbJob.state === 'done'">✓ {{ t("admin:data.migrate.done") }}</template>
               <template v-else-if="adm.dbJob.state === 'error'">✗ {{ adm.dbJob.error }}</template>
             </span>
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 

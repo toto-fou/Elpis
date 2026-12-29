@@ -229,11 +229,6 @@ export async function assembleSystemMessages(e: SystemInputs): Promise<SystemMes
   return [{ role: "system", content: parts.join(override("assembly.separator", "\n\n---\n\n")) }];
 }
 
-/** The assembled prompt as one text (inspection). */
-export async function preview(e: SystemInputs): Promise<string> {
-  return (await assembleSystemMessages(e)).map((m) => m.content).join(`\n\n${"=".repeat(60)}\n\n`);
-}
-
 // ── Capability fragments ─────────────────────────────────────────────────
 
 const ACTION_CATEGORIES: ReadonlySet<string> = new Set(["fs", "shell", "git", "desktop", "browser"]);

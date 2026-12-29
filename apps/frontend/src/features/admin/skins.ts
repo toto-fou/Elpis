@@ -95,16 +95,6 @@ interface CtxSkinsAdmin {
   reloadAppSkins?(): unknown;
 }
 
-interface SkinsState {
-  loading: boolean;
-  loaded: boolean;
-  error: string;
-  list: SkinConsole[];
-  default: string;
-  /** Every account gets the default skin. */
-  enforced: boolean;
-}
-
 /** Text of a failed call: the server's detail for a refusal, `unconfirmed` for a write of unknown outcome; `null` once the session guard has spoken. */
 function failureText(r: ApiResult<unknown>, fallback: string, unconfirmed?: string): string | null {
   return failureMessage(r, fallback, { detail: true, network: t("admin:fields.network_error"), unconfirmed });
@@ -189,19 +179,19 @@ export function skinHex(v: unknown): string {
 
 export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
-  const skinAdm: Ref<SkinsState> = ref({
+  const skinAdm = ref({
     loading: false,
     loaded: false,
     error: "",
-    list: [],
+    list: [] as SkinConsole[],
     default: "",
+    /** Every account gets the default skin. */
     enforced: false,
   });
   const skinAdmBusy = ref("");
   const skinImportInput: Ref<HTMLInputElement | null> = ref(null);
   const skinImportErr = ref("");
   const skinEd: Ref<SkinEditor | null> = ref(null);
-  const skinAdmPlugins = computed(() => skinAdm.value.list.filter((s) => s.source === "plugin").length);
   const json = (method: string, body: unknown): RequestInit => ({
     method,
     headers: { "Content-Type": "application/json" },
@@ -581,7 +571,6 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     SKIN_TOKENS,
     skinAdm,
     skinAdmBusy,
-    skinAdmPlugins,
     skinImportInput,
     skinImportErr,
     skinEd,

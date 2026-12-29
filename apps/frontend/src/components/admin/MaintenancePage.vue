@@ -4,6 +4,9 @@
 import { useAdminDomain } from "../../features/admin/domain";
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
+import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleRow from "./ConsoleRow.vue";
+import ConsoleTextRow from "./ConsoleTextRow.vue";
 
 const adm = useAdminDomain();
 const RSYNC = "rsync";
@@ -168,51 +171,38 @@ const RSYNC = "rsync";
           </div>
         </header>
         <div class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <span class="adm-row__label" :title="t('admin:maintenance.server_hint')">{{
-                t("admin:maintenance.server")
-              }}</span>
-              <span class="sr-only">{{ t("admin:maintenance.server_hint") }}</span>
-            </div>
+          <ConsoleRow :label="t('admin:maintenance.server')" :hint="t('admin:maintenance.server_hint')">
             <div>
               <button type="button" class="adm-btn adm-btn--danger" @click="adm.restartServer()">
                 <i class="ph ph-power" aria-hidden="true"></i> {{ t("admin:shell.restart.restart") }}
               </button>
             </div>
-          </div>
-          <div class="adm-row">
-            <div>
-              <span class="adm-row__label" :title="t('admin:maintenance.metrics_reset_hint')">{{
-                t("admin:maintenance.metrics_reset")
-              }}</span>
-              <span class="sr-only">{{ t("admin:maintenance.metrics_reset_hint") }}</span>
-            </div>
+          </ConsoleRow>
+          <ConsoleRow
+            :label="t('admin:maintenance.metrics_reset')"
+            :hint="t('admin:maintenance.metrics_reset_hint')"
+          >
             <div>
               <button type="button" class="adm-btn adm-btn--danger" @click="adm.resetAllMetrics()">
                 <i class="ph ph-eraser" aria-hidden="true"></i> {{ t("admin:maintenance.reset_metrics") }}
               </button>
             </div>
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 
       <section v-if="adm.adminTab === 'data'" id="backup" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-download-simple adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:maintenance.backup") }}</h3>
-            <span class="sr-only">{{ t("admin:maintenance.backup_hint") }}</span>
-          </div>
-        </header>
+        <ConsoleCardHead
+          icon="ph-download-simple"
+          :title="t('admin:maintenance.backup')"
+          :hint="t('admin:maintenance.backup_hint')"
+        />
         <div class="adm-rows">
-          <div class="adm-row adm-row--top">
-            <div>
-              <span class="adm-row__label" :title="t('admin:maintenance.scope_hint')">{{
-                t("admin:maintenance.scope")
-              }}</span>
-              <span class="sr-only">{{ t("admin:maintenance.scope_hint") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:maintenance.scope')"
+            :hint="t('admin:maintenance.scope_hint')"
+            class="adm-row--top"
+          >
             <div class="flex flex-wrap gap-2">
               <button class="adm-btn adm-tool" @click="adm.downloadBackup('full')">
                 <i class="ph ph-archive" aria-hidden="true"></i> {{ t("admin:maintenance.scope_full") }}
@@ -224,7 +214,7 @@ const RSYNC = "rsync";
                 <i class="ph ph-folder" aria-hidden="true"></i> {{ t("admin:maintenance.scope_sandboxes") }}
               </button>
             </div>
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 
@@ -248,16 +238,11 @@ const RSYNC = "rsync";
           </div>
         </header>
         <div class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:data.remote.destination_hint')"
-                for="mnt-remote-conn"
-                >{{ t("admin:data.remote.destination") }}</label
-              >
-              <span class="sr-only">{{ t("admin:data.remote.destination_hint") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:data.remote.destination')"
+            :hint="t('admin:data.remote.destination_hint')"
+            for="mnt-remote-conn"
+          >
             <div class="flex items-center gap-2 flex-wrap">
               <select
                 id="mnt-remote-conn"
@@ -278,19 +263,15 @@ const RSYNC = "rsync";
                 <option value="sandboxes">{{ t("admin:maintenance.scope_sandboxes") }}</option>
               </select>
             </div>
-          </div>
+          </ConsoleRow>
 
           <template v-if="adm.remoteBackup.connector === 'sftp' || adm.remoteBackup.connector === RSYNC">
-            <div class="adm-row" data-remote-server>
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:data.remote.host_hint')"
-                  for="mnt-remote-host"
-                  >{{ t("admin:maintenance.server") }}</label
-                >
-                <span class="sr-only">{{ t("admin:data.remote.host_hint") }}</span>
-              </div>
+            <ConsoleRow
+              :label="t('admin:maintenance.server')"
+              :hint="t('admin:data.remote.host_hint')"
+              for="mnt-remote-host"
+              data-remote-server
+            >
               <div class="flex items-center gap-2 flex-wrap">
                 <input
                   id="mnt-remote-host"
@@ -313,38 +294,26 @@ const RSYNC = "rsync";
                   class="set-input w-32"
                 />
               </div>
-            </div>
-            <div class="adm-row">
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:data.remote.path_hint')"
-                  for="mnt-remote-path"
-                  >{{
-                    adm.remoteBackup.connector === RSYNC
-                      ? t("admin:data.remote.target_path")
-                      : t("admin:data.remote.remote_folder")
-                  }}</label
-                >
-                <span class="sr-only">{{ t("admin:data.remote.path_hint") }}</span>
-              </div>
-              <input
-                id="mnt-remote-path"
-                v-model="adm.remoteBackup.remote_path"
-                :placeholder="t('admin:data.remote.path_placeholder')"
-                class="set-input font-mono text-xs"
-              />
-            </div>
-            <div v-if="adm.remoteBackup.connector === RSYNC" class="adm-row" data-remote-rsync-password>
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:data.remote.password_hint')"
-                  for="mnt-remote-rsync-pwd"
-                  >{{ t("admin:data.remote.password_label") }}</label
-                >
-                <span class="sr-only">{{ t("admin:data.remote.password_hint") }}</span>
-              </div>
+            </ConsoleRow>
+            <ConsoleTextRow
+              id="mnt-remote-path"
+              v-model="adm.remoteBackup.remote_path"
+              :label="
+                adm.remoteBackup.connector === RSYNC
+                  ? t('admin:data.remote.target_path')
+                  : t('admin:data.remote.remote_folder')
+              "
+              :hint="t('admin:data.remote.path_hint')"
+              :placeholder="t('admin:data.remote.path_placeholder')"
+              class="set-input font-mono text-xs"
+            />
+            <ConsoleRow
+              v-if="adm.remoteBackup.connector === RSYNC"
+              :label="t('admin:data.remote.password_label')"
+              :hint="t('admin:data.remote.password_hint')"
+              for="mnt-remote-rsync-pwd"
+              data-remote-rsync-password
+            >
               <div class="flex items-center gap-3 flex-wrap">
                 <input
                   id="mnt-remote-rsync-pwd"
@@ -383,14 +352,12 @@ const RSYNC = "rsync";
                   {{ t("admin:data.remote.remove") }}
                 </button>
               </div>
-            </div>
-            <div v-if="adm.remoteBackup.connector === 'sftp'" class="adm-row">
-              <div>
-                <span class="adm-row__label" :title="t('admin:data.remote.key_hint')">{{
-                  t("admin:data.remote.private_key")
-                }}</span>
-                <span class="sr-only">{{ t("admin:data.remote.key_hint") }}</span>
-              </div>
+            </ConsoleRow>
+            <ConsoleRow
+              v-if="adm.remoteBackup.connector === 'sftp'"
+              :label="t('admin:data.remote.private_key')"
+              :hint="t('admin:data.remote.key_hint')"
+            >
               <div class="flex items-center gap-3 flex-wrap">
                 <label
                   class="inline-flex items-center gap-2 text-sm text-slate-700 border border-slate-200 rounded-lg px-3 py-1.5 cursor-pointer hover:bg-slate-50 transition-colors"
@@ -422,26 +389,18 @@ const RSYNC = "rsync";
                   }}
                 </span>
               </div>
-            </div>
+            </ConsoleRow>
           </template>
 
-          <div v-if="adm.remoteBackup.connector === 'mounted'" class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                :title="t('admin:data.remote.mounted_hint')"
-                for="mnt-remote-dest"
-                >{{ t("admin:data.remote.dest_folder") }}</label
-              >
-              <span class="sr-only">{{ t("admin:data.remote.mounted_hint") }}</span>
-            </div>
-            <input
-              id="mnt-remote-dest"
-              v-model="adm.remoteBackup.dest_path"
-              :placeholder="t('admin:data.remote.mounted_placeholder')"
-              class="set-input font-mono text-xs"
-            />
-          </div>
+          <ConsoleTextRow
+            v-if="adm.remoteBackup.connector === 'mounted'"
+            id="mnt-remote-dest"
+            v-model="adm.remoteBackup.dest_path"
+            :label="t('admin:data.remote.dest_folder')"
+            :hint="t('admin:data.remote.mounted_hint')"
+            :placeholder="t('admin:data.remote.mounted_placeholder')"
+            class="set-input font-mono text-xs"
+          />
 
           <div class="adm-row" data-remote-schedule>
             <div>
@@ -486,13 +445,11 @@ const RSYNC = "rsync";
             </div>
           </div>
 
-          <div class="adm-row adm-row--top">
-            <div>
-              <span class="adm-row__label" :title="t('admin:data.remote.actions_hint')">{{
-                t("admin:data.remote.actions")
-              }}</span>
-              <span class="sr-only">{{ t("admin:data.remote.actions_hint") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:data.remote.actions')"
+            :hint="t('admin:data.remote.actions_hint')"
+            class="adm-row--top"
+          >
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <button
@@ -545,7 +502,7 @@ const RSYNC = "rsync";
                 }}
               </p>
             </div>
-          </div>
+          </ConsoleRow>
         </div>
       </section>
 

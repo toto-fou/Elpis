@@ -4,6 +4,7 @@ import { schemaReponseRattachementsPrepares } from "@elpis/contracts";
 import type { CompteConsole, RattachementPrepare } from "@elpis/contracts";
 import type { Ref } from "vue";
 
+import { whileBusy } from "./failure";
 import type { BaseAdmin } from "./state";
 import { serverError } from "./identity";
 import type { createIdentity } from "./identity";
@@ -11,13 +12,7 @@ import { t } from "../../platform/i18n";
 
 const BASE = "/api/admin/auth/providers";
 
-interface PrelinkForm {
-  user_id: number;
-  expected: string;
-  waiver: boolean;
-}
-
-const emptyPrelinkForm = (): PrelinkForm => ({ user_id: 0, expected: "", waiver: false });
+const emptyPrelinkForm = () => ({ user_id: 0, expected: "", waiver: false });
 
 export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof createIdentity>) {
   const { vue, ctx, e, links, http } = b;
@@ -29,7 +24,7 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
   const prelinks: Ref<RattachementPrepare[]> = ref([]);
   const prelinksError = ref("");
   const prelinksBusy = ref(false);
-  const prelinkForm: Ref<PrelinkForm> = ref(emptyPrelinkForm());
+  const prelinkForm = ref(emptyPrelinkForm());
   const prelinkChoice = ref("");
   let prelinkSequence = 0;
 
@@ -115,9 +110,8 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
       ))
     )
       return;
-    prelinksBusy.value = true;
-    prelinksError.value = "";
-    try {
+    await whileBusy(prelinksBusy, async () => {
+      prelinksError.value = "";
       const r = await http.request(
         `${BASE}/${encodeURIComponent(id)}/prelinks`,
         { method: "POST" },
@@ -137,9 +131,7 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
       prelinkForm.value = emptyPrelinkForm();
       showToast(t("admin:sso.attach.link_prepared"), "success");
       await prelinksLoad();
-    } finally {
-      prelinksBusy.value = false;
-    }
+    });
   }
 
   async function prelinkDelete(p: RattachementPrepare): Promise<void> {
@@ -154,17 +146,14 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
       t("common:actions.delete"),
     );
     if (!ok) return;
-    prelinksBusy.value = true;
-    prelinksError.value = "";
-    try {
+    await whileBusy(prelinksBusy, async () => {
+      prelinksError.value = "";
       const r = await http.request(`${BASE}/${encodeURIComponent(id)}/prelinks/${p.id}`, {
         method: "DELETE",
       });
       if (r.type !== "ok") prelinksError.value = serverError(r) ?? "";
       else await prelinksLoad();
-    } finally {
-      prelinksBusy.value = false;
-    }
+    });
   }
 
   // ── Detaching an account ──────────────────────────────────────────
@@ -187,9 +176,8 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
   async function detachConfirm(): Promise<void> {
     const u = detachTarget.value;
     if (!u || detachBusy.value || detachPassword.value === "") return;
-    detachBusy.value = true;
-    detachError.value = "";
-    try {
+    await whileBusy(detachBusy, async () => {
+      detachError.value = "";
       const r = await http.request(
         `/api/admin/users/${u.id}/identity/detach`,
         { method: "POST" },
@@ -202,9 +190,7 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
       detachClose();
       showToast(t("admin:sso.attach.detached", { username: u.username }), "success");
       await links.loadUsers();
-    } finally {
-      detachBusy.value = false;
-    }
+    });
   }
 
   return {

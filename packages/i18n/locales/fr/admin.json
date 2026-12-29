@@ -572,7 +572,6 @@
     "restore_failed": "Retour au texte livré impossible : demandez à votre administrateur.",
     "restore_unconfirmed": "Retour au texte livré non confirmé : relisez le prompt ou demandez à votre administrateur.",
     "restored": "{{cat}}.md : texte livré rétabli",
-    "preview_failed": "Aperçu indisponible : demandez à votre administrateur.",
     "size": {
       "bytes": "{{value}} o",
       "kilobytes": "{{value}} Ko",
@@ -2380,17 +2379,10 @@
       "deleted_one": "{{n}} compte supprimé",
       "deleted_other": "{{n}} comptes supprimés",
       "deleted_many": "{{n}} comptes supprimés",
-      "quota": "Quota de {{name}} : {{mb}} Mo",
-      "profile_forced": "{{name}} : profil imposé",
-      "profile_released": "{{name}} : choix rendu",
       "user_deleted_sandbox_kept": "Utilisateur supprimé, sandbox NON supprimée : {{error}}",
       "user_deleted_no_sandbox": "Utilisateur supprimé (sandbox introuvable)",
       "user_deleted": "Utilisateur supprimé",
-      "passwords_changed_one": "Mot de passe changé pour {{count}} compte",
-      "passwords_changed_other": "Mot de passe changé pour {{count}} comptes",
-      "passwords_changed_many": "Mot de passe changé pour {{count}} comptes",
       "ok": "Ok",
-      "reset_failed": "{{failed}} échec(s) : {{detail}}",
       "disabled": "{{name}} : compte désactivé",
       "enabled": "{{name}} : compte réactivé",
       "disabled_pending": "{{name}} : compte désactivé ; ses tâches en cours s'arrêteront à leur prochaine étape.",
@@ -2434,7 +2426,6 @@
     },
     "network": {
       "force_title": "Imposer « {{profile}} » à {{name}} ?",
-      "force_text": "L'utilisateur ne pourra plus changer de profil réseau, et son conteneur sera recréé.",
       "force_locked_text": "Son profil réseau sera verrouillé et son conteneur recréé.",
       "force": "Imposer",
       "forced": "Profil réseau imposé",
@@ -2484,8 +2475,6 @@
     "access_not_saved": "Accès aux serveurs non enregistré",
     "delete_failed": "Suppression impossible : demandez à votre administrateur.",
     "delete_user_unconfirmed": "Suppression non confirmée : vérifiez la liste des utilisateurs.",
-    "quota_not_saved": "Quota non enregistré : demandez à votre administrateur.",
-    "network_profile_failed": "Profil réseau non modifié : demandez à votre administrateur.",
     "reset_failed": "Réinitialisation impossible : demandez à votre administrateur.",
     "group_not_saved": "Groupe non enregistré",
     "group_unconfirmed": "Groupe non confirmé : vérifiez la liste des groupes.",
@@ -2616,10 +2605,7 @@
     "empty_filtered": "Aucun compte ne correspond au filtre.",
     "empty": "Aucun compte enregistré.",
     "select_of": "Sélectionner {{name}}",
-    "selected": "{{count}} sélectionné(s)",
-    "reset_accounts_one": "{{count}} compte",
-    "reset_accounts_many": "{{count}} comptes",
-    "reset_accounts_other": "{{count}} comptes"
+    "selected": "{{count}} sélectionné(s)"
   },
   "security_log": {
     "actions": {

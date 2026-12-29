@@ -11,7 +11,7 @@ import {
 } from "@elpis/contracts";
 import type { AdminRoutine, RoutinesSettings } from "@elpis/contracts";
 
-import { reportFailure } from "./failure";
+import { reportFailure, send, whileBusy } from "./failure";
 import { trackLoading } from "./load-tracking";
 import type { BaseAdmin } from "./state";
 import { t } from "../../platform/i18n";
@@ -56,8 +56,7 @@ export function createRoutinesAdmin(b: BaseAdmin) {
   /** Whole section sent; a value out of bounds or an unknown group is refused by the core (400). */
   async function saveRoutinesConfig(): Promise<boolean> {
     if (routinesSaving.value) return false;
-    routinesSaving.value = true;
-    try {
+    return whileBusy(routinesSaving, async () => {
       const r = await http.request(
         "/api/admin/routines/settings",
         { method: "POST" },
@@ -72,9 +71,7 @@ export function createRoutinesAdmin(b: BaseAdmin) {
       if (detail !== null) ctx.showToast(t("admin:routines.save_refused", { detail }), "error");
       else reportFailure(ctx, r, t("admin:routines.save_failed"));
       return false;
-    } finally {
-      routinesSaving.value = false;
-    }
+    });
   }
 
   async function loadAdminRoutines(): Promise<void> {
@@ -87,15 +84,11 @@ export function createRoutinesAdmin(b: BaseAdmin) {
 
   async function setAdminRoutineEnabled(routine: AdminRoutine, enabled: boolean): Promise<void> {
     const action = enabled ? "enable" : "disable";
-    const r = await http.request(
-      `/api/admin/routines/${encodeURIComponent(String(routine.id))}/${action}`,
-      { method: "POST" },
-      { schema: adminRoutineEnabledSchema },
-    );
-    if (r.type !== "ok") {
-      reportFailure(ctx, r, t("admin:routines.list.toggle_failed"));
-      return;
-    }
+    const url = `/api/admin/routines/${encodeURIComponent(String(routine.id))}/${action}`;
+    const r = await send(b, "POST", url, "admin:routines.list.toggle_failed", {
+      schema: adminRoutineEnabledSchema,
+    });
+    if (!r) return;
     routine.enabled = r.value.enabled;
     if (!enabled && routine.running_count + routine.waiting_count > 0)
       setTimeout(() => void loadAdminRoutines(), STOP_SETTLE_MS);
@@ -119,7 +112,6 @@ export function createRoutinesAdmin(b: BaseAdmin) {
     routinesConfig: e.routinesConfig,
     routinesSlotsBounds: ROUTINE_SLOTS_BOUNDS,
     routinesWaitBounds: ROUTINE_WAIT_MINUTES_BOUNDS,
-    routinesSaving,
     toolCategories,
     adminRoutines,
     adminRoutinesLoading,

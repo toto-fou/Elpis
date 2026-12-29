@@ -10,13 +10,13 @@ import type {
   SeuilsDisque,
   RoutinesSettings,
 } from "@elpis/contracts";
-import type { Ref } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
+import type { ConfigAdmin } from "./config";
 import type { NavAdmin } from "./registry";
 import { defaultRoutinesSettings } from "./routines";
 import type { DownloadOptions } from "./transfers";
-import type { ConfigAdmin, CtxAdmin, RefsAdmin, VueApi } from "./types";
+import type { CtxAdmin, RefsAdmin, VueApi } from "./types";
 
 export type BlockId = "config" | "compression" | "allowed" | "exec" | "agents" | "routines" | "audit";
 export const BLOCK_IDS: readonly BlockId[] = [
@@ -30,12 +30,6 @@ export const BLOCK_IDS: readonly BlockId[] = [
 ];
 
 type OwnSnapshots = Record<BlockId, string | null>;
-
-/** Security log fields saved by the Logging page bar. */
-interface LoggingForm {
-  retention_days: number;
-  forwarding_expected: boolean;
-}
 
 export interface EditedNetworkProfile {
   id: string;
@@ -71,20 +65,6 @@ export const DEFAULT_JOBS: Readonly<ConfigJobs> = DEFAUTS_REGLAGES_JOBS;
 /** Disk space thresholds of the sandboxes (alert, refusal): the type and the defaults come from the contract. */
 export const DEFAULT_DISK: Readonly<SeuilsDisque> = DEFAUTS_SEUILS_DISQUE;
 
-export interface EditedExecConfig {
-  image: string;
-  limits: Record<string, unknown>;
-  force_user_docker: boolean;
-  idle_kill_hours: number;
-  network_profiles: EditedNetworkProfile[];
-  exec_user: string;
-  runtime: string;
-  extra_run_args: string[];
-  allow_sudo: boolean;
-  jobs: ConfigJobs;
-  disk: SeuilsDisque;
-}
-
 export interface SystemPrompt {
   category: string;
   size_chars?: number;
@@ -107,7 +87,6 @@ export interface AdminLinks {
   restartServer(): Promise<void>;
   downloadBackup(scope?: string): Promise<void>;
   revokeAllSessions(): Promise<void>;
-  focusAdminTitle(): void;
   loadRestartStatus(): Promise<void>;
   loadAdminConfig(type: string): Promise<void>;
   saveConfigStore(force?: boolean): Promise<boolean>;
@@ -127,16 +106,11 @@ export interface AdminLinks {
   saveAuditSettings(): Promise<boolean>;
   savePrompt(): Promise<boolean | undefined>;
   reloadPrompt(): Promise<void>;
-  loadSecurityOverview(): Promise<void>;
-  loadHttpsStatus(): Promise<void>;
   loadVoiceModels(section: "stt" | "tts"): Promise<void>;
   loadImageModels(): Promise<void>;
   loadAdminStats(): Promise<void>;
   loadUsers(notify?: boolean): Promise<void>;
-  loadAdmLlmAccessOptions(force?: boolean): Promise<void>;
-  loadRecentLogs(): Promise<void>;
   onEngineSelect(): void;
-  destroyAllCharts(): void;
   downloadWithModal(
     url: string,
     title: string,
@@ -153,40 +127,9 @@ export interface BaseAdmin {
   readonly refs: RefsAdmin;
   readonly ctx: CtxAdmin;
   readonly nav: NavAdmin;
-  readonly e: AdminState;
+  readonly e: ReturnType<typeof createAdminState>;
   readonly links: AdminLinks;
   readonly isAdmin: () => boolean;
-}
-
-interface AdminState {
-  adminTab: Ref<string>;
-  /** Tab chosen per tabbed page (absent = landing tab). */
-  adminTabs: Ref<Record<string, string>>;
-  adminMeOpen: Ref<boolean>;
-  adminChangesOpen: Ref<boolean>;
-  dashMenu: Ref<string | null>;
-  restartPaths: Ref<Set<string>>;
-  restartPending: Ref<string[]>;
-  configForm: Ref<ConfigAdmin | null>;
-  adminPristine: Ref<OwnSnapshots>;
-  compressionCfg: Ref<CompressionConfig | null>;
-  admLlmAllowed: Ref<string[]>;
-  execConfig: Ref<EditedExecConfig>;
-  /** Subagent settings (`/api/admin/agents`); contract defaults until the core has answered. */
-  agentsConfig: Ref<ReglagesAgents>;
-  routinesConfig: Ref<RoutinesSettings>;
-  /** Security log retention edited by the bar (the freeze and the test go outside the bar). */
-  auditForm: Ref<LoggingForm | null>;
-  promptsEditorDirty: Ref<boolean>;
-  promptsSelected: Ref<string>;
-  usersList: Ref<CompteConsole[]>;
-  usersNetProfiles: Ref<ConfigExecuteurs["network_profiles"]>;
-  usersDesktopTargets: Ref<{ name: string; os: string; access: string; allowed_users: string[] }[]>;
-  groupsList: Ref<DisplayedGroup[]>;
-  isSavingAdminConfig: Ref<boolean>;
-  engineSel: Ref<string>;
-  /** Copy of what is on disk, base of the field-by-field PATCH (outside reactivity). */
-  configRaw: Record<string, unknown>;
 }
 
 export interface DisplayedGroup {
@@ -199,10 +142,26 @@ export interface DisplayedGroup {
   llm_can_manage_models: boolean | null;
 }
 
-export function createAdminState(vue: VueApi): AdminState {
+const defaultExecConfig = () => ({
+  image: "elpis/sandbox:1.0.0",
+  limits: { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 } as Record<string, unknown>,
+  force_user_docker: false,
+  idle_kill_hours: 24,
+  network_profiles: [] as EditedNetworkProfile[],
+  exec_user: "10001:10001",
+  runtime: "",
+  extra_run_args: [] as string[],
+  allow_sudo: true,
+  jobs: { ...DEFAULT_JOBS },
+  disk: { ...DEFAULT_DISK },
+});
+export type EditedExecConfig = ReturnType<typeof defaultExecConfig>;
+
+export function createAdminState(vue: VueApi) {
   const { ref } = vue;
   return {
     adminTab: ref("overview"),
+    /** Tab chosen per tabbed page (absent = landing tab). */
     adminTabs: ref<Record<string, string>>({}),
     adminMeOpen: ref(false),
     adminChangesOpen: ref(false),
@@ -221,31 +180,22 @@ export function createAdminState(vue: VueApi): AdminState {
     }),
     compressionCfg: ref<CompressionConfig | null>(null),
     admLlmAllowed: ref<string[]>([]),
-    execConfig: ref<EditedExecConfig>({
-      image: "elpis/sandbox:1.0.0",
-      limits: { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 },
-      force_user_docker: false,
-      idle_kill_hours: 24,
-      network_profiles: [],
-      exec_user: "10001:10001",
-      runtime: "",
-      extra_run_args: [],
-      allow_sudo: true,
-      jobs: { ...DEFAULT_JOBS },
-      disk: { ...DEFAULT_DISK },
-    }),
+    execConfig: ref(defaultExecConfig()),
+    /** Subagent settings (`/api/admin/agents`); contract defaults until the core has answered. */
     agentsConfig: ref<ReglagesAgents>(JSON.parse(JSON.stringify(DEFAUTS_REGLAGES_AGENTS)) as ReglagesAgents),
     routinesConfig: ref<RoutinesSettings>(defaultRoutinesSettings()),
-    auditForm: ref<LoggingForm | null>(null),
+    /** Security log retention edited by the bar (the freeze and the test go outside the bar). */
+    auditForm: ref<{ retention_days: number; forwarding_expected: boolean } | null>(null),
     promptsEditorDirty: ref(false),
     promptsSelected: ref(""),
     usersList: ref<CompteConsole[]>([]),
     usersNetProfiles: ref<ConfigExecuteurs["network_profiles"]>([]),
-    usersDesktopTargets: ref([]),
+    usersDesktopTargets: ref<{ name: string; os: string; access: string; allowed_users: string[] }[]>([]),
     groupsList: ref<DisplayedGroup[]>([]),
     isSavingAdminConfig: ref(false),
     engineSel: ref("__local__"),
-    configRaw: {},
+    /** Copy of what is on disk, base of the field-by-field PATCH (outside reactivity). */
+    configRaw: {} as Record<string, unknown>,
   };
 }
 

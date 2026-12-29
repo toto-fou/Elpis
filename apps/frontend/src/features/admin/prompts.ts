@@ -1,19 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/prompts.ts — console › Models & services › Prompts: system prompt files by category (grouped list, editor, assembled preview), taken into account without a restart. */
-import {
-  schemaReponseApercuPrompt,
-  schemaReponsePromptSysteme,
-  schemaReponsePromptsSysteme,
-} from "@elpis/contracts";
+/** apps/frontend/src/features/admin/prompts.ts — console › Models & services › Prompts: system prompt files by category (grouped list, editor), taken into account without a restart. */
+import { schemaReponsePromptSysteme, schemaReponsePromptsSysteme } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { reportFailure, reportReadFailure } from "./failure";
+import { reportReadFailure, send, whileBusy } from "./failure";
 import type { BaseAdmin, SystemPrompt } from "./state";
 import { formatDecimals } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-
-type PromptPreview = typeof schemaReponseApercuPrompt._output;
 
 interface PromptGroup {
   id: string;
@@ -111,8 +105,6 @@ export function createPrompts(b: BaseAdmin) {
   const promptsList: Ref<SystemPrompt[]> = ref([]);
   const promptsEditorText = ref("");
   const promptsLoading = ref(false);
-  const promptsPreview: Ref<PromptPreview | null> = ref(null);
-  const promptsPreviewCats: Ref<string[]> = ref([]);
   const promptsCollapsed: Ref<Set<string>> = ref(new Set());
 
   const promptMeta = (cat: string): MetaPrompt => {
@@ -135,24 +127,18 @@ export function createPrompts(b: BaseAdmin) {
     promptsCollapsed.value = s;
   }
 
-  /** List of the prompts folder; primes the preview with all the categories the first time. */
+  /** List of the prompts folder; the first one opens when none is selected. */
   async function loadSystemPrompts(): Promise<void> {
-    promptsLoading.value = true;
-    try {
+    await whileBusy(promptsLoading, async () => {
       const r = await http.request("/api/admin/system-prompts", {}, { schema: schemaReponsePromptsSysteme });
       if (r.type !== "ok") {
         reportReadFailure(ctx, r, t("admin:prompts.load_failed"));
         return;
       }
       promptsList.value = r.value.items;
-      if (promptsPreviewCats.value.length === 0)
-        promptsPreviewCats.value = promptsList.value.map((it) => it.category);
       const first = promptsList.value[0];
       if (!promptsSelected.value && first) await selectPrompt(first.category);
-      else await refreshPreview();
-    } finally {
-      promptsLoading.value = false;
-    }
+    });
   }
 
   /** Loads a category into the editor (`_TEMPLATE` read-only); confirms dropping the local changes. */
@@ -166,8 +152,7 @@ export function createPrompts(b: BaseAdmin) {
       );
       if (!ok) return;
     }
-    promptsLoading.value = true;
-    try {
+    await whileBusy(promptsLoading, async () => {
       const url =
         category === "_TEMPLATE"
           ? "/api/admin/system-prompts/_template"
@@ -180,38 +165,27 @@ export function createPrompts(b: BaseAdmin) {
       promptsSelected.value = category;
       promptsEditorText.value = r.value.content || "";
       promptsEditorDirty.value = false;
-    } finally {
-      promptsLoading.value = false;
-    }
+    });
   }
 
-  /** Saves the editor content then refreshes the list and the preview. */
+  /** Saves the editor content then refreshes the list. */
   async function savePrompt(): Promise<boolean | undefined> {
     const cat = promptsSelected.value;
     if (!cat || cat === "_TEMPLATE") return undefined;
     if (!promptsEditorDirty.value) return undefined;
-    promptsLoading.value = true;
-    try {
-      const r = await http.request(
-        `/api/admin/system-prompts/${encodeURIComponent(cat)}`,
-        { method: "PUT" },
-        { json: { content: promptsEditorText.value } },
-      );
-      if (r.type !== "ok") {
-        reportFailure(ctx, r, t("admin:prompts.save_failed"), {
-          detail: true,
-          ambigu: t("admin:prompts.save_unconfirmed"),
-        });
-        return false;
-      }
+    return whileBusy(promptsLoading, async () => {
+      const url = `/api/admin/system-prompts/${encodeURIComponent(cat)}`;
+      const r = await send(b, "PUT", url, "admin:prompts.save_failed", {
+        json: { content: promptsEditorText.value },
+        detail: true,
+        unconfirmed: "admin:prompts.save_unconfirmed",
+      });
+      if (!r) return false;
       promptsEditorDirty.value = false;
       showToast(t("admin:prompts.saved", { cat }), "success");
       await loadSystemPrompts();
-      await refreshPreview();
       return true;
-    } finally {
-      promptsLoading.value = false;
-    }
+    });
   }
 
   /** Removes the console version of the selected prompt after confirmation: the shipped text applies again. */
@@ -225,25 +199,18 @@ export function createPrompts(b: BaseAdmin) {
       t("admin:prompts.restore"),
     );
     if (!ok) return;
-    promptsLoading.value = true;
-    try {
-      const r = await http.request(`/api/admin/system-prompts/${encodeURIComponent(cat)}`, {
-        method: "DELETE",
+    await whileBusy(promptsLoading, async () => {
+      const url = `/api/admin/system-prompts/${encodeURIComponent(cat)}`;
+      const r = await send(b, "DELETE", url, "admin:prompts.restore_failed", {
+        detail: true,
+        unconfirmed: "admin:prompts.restore_unconfirmed",
       });
-      if (r.type !== "ok") {
-        reportFailure(ctx, r, t("admin:prompts.restore_failed"), {
-          detail: true,
-          ambigu: t("admin:prompts.restore_unconfirmed"),
-        });
-        return;
-      }
+      if (!r) return;
       promptsEditorDirty.value = false;
       showToast(t("admin:prompts.restored", { cat }), "success");
       await selectPrompt(cat);
       await loadSystemPrompts();
-    } finally {
-      promptsLoading.value = false;
-    }
+    });
   }
 
   /** Whether the console version of a prompt replaces its shipped text. */
@@ -257,34 +224,17 @@ export function createPrompts(b: BaseAdmin) {
     await selectPrompt(promptsSelected.value);
   }
 
-  /** Assembled preview of the ticked categories; not critical, errors are swallowed. */
-  async function refreshPreview(): Promise<void> {
-    const cats = promptsPreviewCats.value || [];
-    const qs = cats.length ? `?categories=${encodeURIComponent(cats.join(","))}` : "";
-    const r = await http.request(
-      `/api/admin/system-prompts/_preview${qs}`,
-      {},
-      { schema: schemaReponseApercuPrompt },
-    );
-    if (r.type === "ok") promptsPreview.value = r.value;
-    else reportReadFailure(ctx, r, t("admin:prompts.preview_failed"));
-  }
-
   return {
-    promptsList,
     promptsSelected,
     promptsEditorText,
     promptsEditorDirty,
     promptsLoading,
-    promptsPreview,
-    promptsPreviewCats,
     loadSystemPrompts,
     selectPrompt,
     savePrompt,
     reloadPrompt,
     restorePrompt,
     isPromptModified,
-    refreshPreview,
     promptsGrouped,
     isPromptGroupCollapsed,
     togglePromptGroup,

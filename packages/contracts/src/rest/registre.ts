@@ -44,7 +44,6 @@ import { routes as adminAgents } from "./routes/admin-agents";
 import { routes as adminRoutines } from "./routes/admin-routines";
 import { routes as adminSauvegarde } from "./routes/admin-sauvegarde";
 import { routes as ax } from "./routes/ax";
-import { routes as outils } from "./routes/outils";
 import { routes as webhooks } from "./routes/webhooks";
 import { routes as desktop } from "./routes/desktop";
 import { routes as routines } from "./routes/routines";
@@ -93,7 +92,6 @@ export const CONTRATS_REST: readonly ContratRoute[] = [
   adminRoutines,
   adminSauvegarde,
   ax,
-  outils,
   webhooks,
   desktop,
   routines,

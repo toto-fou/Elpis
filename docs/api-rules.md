@@ -99,8 +99,7 @@ has already served is refused.
 > with a notice — so the "Continue" merge goes through `splitForContinue`,
 > not through the last message.
 
-Other rules: `POST /api/chat/compress` (without an ID) is obsolete and has no effect;
-`GET /api/chat/{id}/generation-status` counts a closed journal (`final` emitted) as "finished"
+Other rules: `GET /api/chat/{id}/generation-status` counts a closed journal (`final` emitted) as "finished"
 even if the turn still holds the lock; `session_expired` can arrive during a stream.
 
 ## Background runs and display resume
@@ -128,10 +127,9 @@ editor (the writes are already done). Fallback without a journal: polling
 
 ⚠ The old in-memory parking (`_bgStream`, `_saveBgPartial`) is gone: it
 lost events that arrived while the destination chat was loading,
-could write one chat's messages into another, and its partial save
-(`PUT /save-messages`) made the run's final persistence fail (optimistic
-conflict). `save-messages` is now ignored while a run holds the chat,
-and a conflict caused by a mere rename is recovered (`_persist_turn`).
+could write one chat's messages into another, and its partial save made the
+run's final persistence fail (optimistic conflict). A conflict caused by a
+mere rename is recovered (`_persist_turn`).
 
 ## Multiple inference servers
 

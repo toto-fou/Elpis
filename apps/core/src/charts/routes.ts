@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/routes.ts — config d'un graphique : cache du compte d'abord, puis copie durable incrustée dans la conversation (shared_infra/charts/routes.py). */
+/** apps/core/src/charts/routes.ts — config of a chart: the account's cache first, then the durable copy embedded in the conversation. */
 import { getUsernameById } from "@elpis/auth";
 import { estDict, HttpError } from "@elpis/common";
 import type { Base } from "@elpis/db";

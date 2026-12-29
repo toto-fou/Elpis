@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/routes.ts — mémoire long terme du compte : état, édition, audit, effacement, détail et annulation des écritures (shared_infra/memory/routes.py). */
+/** apps/core/src/memory/routes.ts — long-term memory of the account: state, editing, erasing, detail and undo of the writes. */
 import { appendFile, mkdir, readdir, stat, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
@@ -9,7 +9,6 @@ import {
   messageRmtree,
   bestEffort,
   isErrno,
-  readEach,
   statIfPresent,
   warnThrottled,
   trimKeyText,
@@ -35,7 +34,6 @@ import {
   StoreBusyError,
 } from ".";
 import type { MarkdownStore, StoreOpResult } from ".";
-import { auditLineSchema } from "./audit-schema";
 import type { JournalRecord } from "./journal-schema";
 import type { Origin } from "./journal";
 import { readTextLf } from "./magasin";
@@ -43,9 +41,10 @@ import { appendOrReport } from "./write-trace";
 import { getProject } from "../projects/store";
 import { rmtree } from "../skills/chemins";
 import { journal } from "../journal";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
-import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
+import { parseBody, parseParams, textParam } from "@elpis/http";
 import { deleteEntryUnder } from "@elpis/security";
 import type { CoreModule } from "../core-module";
 import { getUser } from "@elpis/auth";
@@ -70,7 +69,7 @@ function resetFailure(name: string, e: unknown): string {
   return "removal failed";
 }
 
-/** `_limits` : `(memory, user)` relues sur disque comme l'outil `memory` (config illisible : limites courantes). */
+/** `(memory, user)` limits read again from disk like the `memory` tool (unreadable config: current limits). */
 function limites(): [number, number] {
   bestEffort("[memory] config reload", reloadMemoryConfigFromDisk);
   return [Math.trunc(config.MEMORY_MD_CHAR_LIMIT), Math.trunc(config.USER_MD_CHAR_LIMIT)];
@@ -118,7 +117,7 @@ export async function eraseProjectMemory(base: Base, uid: number, projectId: num
   });
 }
 
-/** `_resolve_username` : compte supprimé sous une session valide = état serveur incohérent (500). */
+/** An account deleted under a valid session is an inconsistent server state (500). */
 async function nomDuCompte(base: Base, uid: number): Promise<string> {
   const nom = await getUsernameById(base, uid);
   if (!nom) throw new HttpError(500, "user record missing for authenticated session");
@@ -129,7 +128,7 @@ function dossierMemoire(username: string): Promise<string> {
   return migrateLegacyMemory(config.MEMORY_DIR, username);
 }
 
-/** `_file_stat` : entrées, compteurs et date d'un USER.md / MEMORY.md (illisible = vide). */
+/** Entries, counters and date of a USER.md / MEMORY.md (unreadable = empty). */
 async function etatFichier(p: string): Promise<Dict> {
   const limit = editableStore(dirname(p), basename(p) === "USER.md" ? "user" : "memory").charLimit;
   if (statIfPresent(p) === undefined)
@@ -164,7 +163,7 @@ async function etatFichier(p: string): Promise<Dict> {
   };
 }
 
-/** `_chat_titles` : titres des chats du compte (best-effort, `{}` en échec). */
+/** Titles of the account's chats (best effort, `{}` on failure). */
 async function titresDesChats(base: Base, uid: number, ids: readonly string[]): Promise<Map<string, string>> {
   const uniques = [...new Set(ids.filter((c) => c))].sort();
   if (uniques.length === 0) return new Map();
@@ -180,7 +179,7 @@ async function titresDesChats(base: Base, uid: number, ids: readonly string[]): 
   }
 }
 
-/** `_add_origins`: date, source and chat of each note; a chat adds its title and whether it still exists. */
+/** Date, source and chat of each note; a chat adds its title and whether it still exists. */
 async function ajouterOrigines(
   base: Base,
   uid: number,
@@ -211,7 +210,7 @@ async function ajouterOrigines(
   }
 }
 
-/** `api_memory_state` : USER.md, MEMORY.md (avec l'origine de chaque note) et les portées matérialisées. */
+/** USER.md, MEMORY.md (with the origin of each note) and the scopes that exist. */
 async function etatMemoire(base: Base, uid: number, username: string, scope: string): Promise<Dict> {
   const dossier = await dossierMemoire(username);
   const folder = scopeFolder(dossier, scope);
@@ -230,7 +229,7 @@ async function etatMemoire(base: Base, uid: number, username: string, scope: str
   return out;
 }
 
-/** `_unlink_store_file_capture` : supprime sous le verrou du magasin et rend `(supprimé, erreur, contenu lu sous verrou)`. */
+/** Deletes under the store's lock and returns `(deleted, error, content read under the lock)`. */
 async function supprimerSousVerrou(p: string): Promise<[boolean, string | null, string | null]> {
   let contenu: string | null = null;
   const lireEtSupprimer = async (): Promise<void> => {
@@ -255,7 +254,7 @@ async function supprimerSousVerrou(p: string): Promise<[boolean, string | null, 
   }
 }
 
-/** `_audit` : ligne du journal lu par GET /api/memory/audit (best-effort). */
+/** A line of `.audit.jsonl`, the trace of the writes kept in the memory folder (best effort). */
 async function auditer(dossier: string, ligne: Dict): Promise<void> {
   const ecrire = async (): Promise<void> => {
     const texte = JSON.stringify(ligne) + "\n";
@@ -281,7 +280,7 @@ function ligneResultat(res: StoreOpResult): Dict {
   };
 }
 
-/** `_op_view` : entrées ajoutées et retirées, annulée ou non, annulable si le magasin est resté dans l'état « après ». */
+/** Entries added and removed, undone or not, undoable when the store is still in the « after » state. */
 async function vueOp(dossier: string, rec: JournalRecord): Promise<Dict> {
   const d = memoryJournal.diff(rec);
   const undone = await memoryJournal.isUndone(dossier, rec.op);
@@ -308,73 +307,14 @@ async function vueOp(dossier: string, rec: JournalRecord): Promise<Dict> {
   };
 }
 
-/** `_valid_op` : 4 à 16 chiffres hexadécimaux, sinon 404. */
+/** 4 to 16 hexadecimal digits, else 404. */
 function opValide(brut: string): string {
   const op = brut.trim().toLowerCase();
   if (!/^[0-9a-f]{4,16}$/u.test(op)) throw new HttpError(404, "unknown write");
   return op;
 }
 
-/** Totaux de l'audit : actions, réussites, échecs par `error_code` (repli sur les messages anglais des lignes anciennes). */
-function resumeAudit(entries: readonly unknown[]): Dict {
-  const counts: Record<string, number> = {
-    add: 0,
-    replace: 0,
-    remove: 0,
-    rewrite: 0,
-    ok: 0,
-    failed: 0,
-    over_limit: 0,
-    ambiguous: 0,
-    no_match: 0,
-    store_busy: 0,
-  };
-  const compter = (cle: string | null | undefined): void => {
-    if (typeof cle === "string" && Object.hasOwn(counts, cle)) counts[cle] = (counts[cle] ?? 0) + 1;
-  };
-  for (const e of readEach(auditLineSchema, entries, "[memory] audit line")) {
-    compter(e.action);
-    if (e.ok) {
-      counts["ok"] = (counts["ok"] ?? 0) + 1;
-      continue;
-    }
-    counts["failed"] = (counts["failed"] ?? 0) + 1;
-    let c = e.error_code || null;
-    if (c === null) {
-      const err = (e.error ?? "").toLowerCase();
-      if (err.includes("over char limit")) c = "over_limit";
-      else if (err.includes("ambiguous")) c = "ambiguous";
-      else if (err.includes("no entry")) c = "no_match";
-    }
-    compter(c);
-  }
-  return counts;
-}
-
-/** Les `limite` dernières lignes JSON lisibles de `.audit.jsonl` ; une ligne non JSON est sautée, une erreur arrête la lecture. */
-export async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
-  const sortie: unknown[] = [];
-  if (statIfPresent(chemin) === undefined) return sortie;
-  let lignes: string[];
-  try {
-    lignes = (await readTextLf(chemin)).split("\n");
-  } catch (e) {
-    warnThrottled("[memory] audit read", e);
-    return sortie;
-  }
-  if (lignes.at(-1) === "") lignes.pop();
-  for (const brute of lignes.slice(-limite)) {
-    const ligne = brute.trim();
-    if (!ligne) continue;
-    try {
-      sortie.push(JSON.parse(ligne));
-    } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
-      warnThrottled("[memory] audit line skipped", new Error("not valid JSON"));
-    }
-  }
-  return sortie;
-}
+const mainSession = routesOf(["main"], "session");
 
 export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
   const base = dep.base;
@@ -384,212 +324,168 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
   return {
     nom: "memoire",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/api/memory/state",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          return etatMemoire(base, uid, await nomDuCompte(base, uid), await scopeOf(base, uid, req));
-        },
-      },
-      {
-        methode: "PUT",
-        chemin: "/api/memory/state/:kind",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const kind = pathKind(req);
-          if (kind !== "user" && kind !== "memory") throw new HttpError(404, "unknown store");
-          const username = await nomDuCompte(base, uid);
-          const { entries: brut, before } = parseBody(req, schemaCorpsEcritureMemoire);
-          const scope = kind === "user" ? "user" : await scopeOf(base, uid, req);
-          const max = scope === "user" ? MAX_ENTREES : MAX_PROJECT_NOTES;
-          if (brut.length > max) throw new HttpError(400, `too many entries (max ${max})`);
-          const entries = brut.map((e) => trimKeyText(e)).filter((e) => e !== "");
-          if (entries.reduce((n, e) => n + e.length, 0) > MAX_CARACTERES)
-            throw new HttpError(400, "content too large");
-          const dossier = scopeFolder(await dossierMemoire(username), scope);
-          const chemin = join(dossier, kind === "user" ? "USER.md" : "MEMORY.md");
-          if (entries.length === 0 && !before?.length) {
-            const [supprime, erreur, avantTexte] = await supprimerSousVerrou(chemin);
-            if (erreur) throw new HttpError(409, erreur);
-            if (supprime)
-              await appendOrReport("[memory] journal append", async () =>
-                memoryJournal.append(dossier, {
-                  action: "rewrite",
-                  store: kind,
-                  before: avantTexte ? parseEntries(avantTexte) : [],
-                  after: [],
-                  source: "settings",
-                }),
-              );
-            await auditer(dossier, {
-              ts: horodatage(),
-              action: "rewrite",
-              store: kind,
-              scope,
-              source: "settings",
-              ok: true,
-              error: null,
-              error_code: null,
-              chars: 0,
-              n_entries: 0,
-              cleared: supprime,
-            });
-            return { ok: true, state: await etatFichier(chemin) };
-          }
-          let res: StoreOpResult;
-          try {
-            const store = editableStore(dossier, kind);
-            res = before ? await store.restore(before, entries) : await store.setEntries(entries);
-            // An unreadable file shows as empty: the edit repairs it.
-            if (res.error_code === "read_failed") res = await store.setEntries(entries);
-          } catch (e) {
-            if (e instanceof StoreBusyError) throw new HttpError(409, OCCUPE_ECRITURE);
-            throw e;
-          }
+      mainSession("GET", "/api/memory/state", async (req) => {
+        const uid = requestAccountId(req);
+        return etatMemoire(base, uid, await nomDuCompte(base, uid), await scopeOf(base, uid, req));
+      }),
+      mainSession("PUT", "/api/memory/state/:kind", async (req) => {
+        const uid = requestAccountId(req);
+        const kind = pathKind(req);
+        if (kind !== "user" && kind !== "memory") throw new HttpError(404, "unknown store");
+        const username = await nomDuCompte(base, uid);
+        const { entries: brut, before } = parseBody(req, schemaCorpsEcritureMemoire);
+        const scope = kind === "user" ? "user" : await scopeOf(base, uid, req);
+        const max = scope === "user" ? MAX_ENTREES : MAX_PROJECT_NOTES;
+        if (brut.length > max) throw new HttpError(400, `too many entries (max ${max})`);
+        const entries = brut.map((e) => trimKeyText(e)).filter((e) => e !== "");
+        if (entries.reduce((n, e) => n + e.length, 0) > MAX_CARACTERES)
+          throw new HttpError(400, "content too large");
+        const dossier = scopeFolder(await dossierMemoire(username), scope);
+        const chemin = join(dossier, kind === "user" ? "USER.md" : "MEMORY.md");
+        if (entries.length === 0 && !before?.length) {
+          const [supprime, erreur, avantTexte] = await supprimerSousVerrou(chemin);
+          if (erreur) throw new HttpError(409, erreur);
+          if (supprime)
+            await appendOrReport("[memory] journal append", async () =>
+              memoryJournal.append(dossier, {
+                action: "rewrite",
+                store: kind,
+                before: avantTexte ? parseEntries(avantTexte) : [],
+                after: [],
+                source: "settings",
+              }),
+            );
           await auditer(dossier, {
             ts: horodatage(),
             action: "rewrite",
             store: kind,
             scope,
             source: "settings",
-            ...ligneResultat(res),
-          });
-          if (res.error_code === "changed") throw new HttpError(409, "memory_changed");
-          if (!res.ok) throw new HttpError(400, res.error || "write refused");
-          await appendOrReport("[memory] journal append", async () =>
-            memoryJournal.append(dossier, {
-              action: "rewrite",
-              store: kind,
-              before: res.before,
-              after: res.entries,
-              source: "settings",
-            }),
-          );
-          return { ok: true, state: await etatFichier(chemin) };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/memory/audit",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const { limit } = parseParams(req, { query: { limit: intParam().default(50) } }).query;
-          const username = await nomDuCompte(base, uid);
-          const lim = Math.max(1, Math.min(1000, limit));
-          const entries = await lignesAudit(join(await dossierMemoire(username), ".audit.jsonl"), lim);
-          return { username, count: entries.length, summary: resumeAudit(entries), entries };
-        },
-      },
-      {
-        methode: "DELETE",
-        chemin: "/api/memory/state",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const scope = await scopeOf(base, uid, req);
-          const dossier = scopeFolder(await dossierMemoire(await nomDuCompte(base, uid)), scope);
-          const removed: string[] = [];
-          const errors: string[] = [];
-          for (const nom of ["USER.md", "MEMORY.md", ".audit.jsonl"]) {
-            const [ok, erreur] = await supprimerSousVerrou(join(dossier, nom));
-            if (ok) removed.push(nom);
-            else if (erreur) errors.push(`${nom}: ${erreur}`);
-          }
-          try {
-            if (await memoryJournal.purge(dossier)) removed.push(memoryJournal.JOURNAL_NAME);
-          } catch (e) {
-            errors.push(`${memoryJournal.JOURNAL_NAME}: ${resetFailure(memoryJournal.JOURNAL_NAME, e)}`);
-          }
-          const scopes = join(dossier, "scopes");
-          try {
-            if (statIfPresent(scopes) !== undefined) {
-              await rmtree(scopes);
-              removed.push("scopes/");
-            }
-          } catch (e) {
-            errors.push(`scopes: ${messageRmtree(e, scopes)}`);
-          }
-          return { ok: errors.length === 0, removed, errors };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/memory/ops/:op",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const op = opValide(pathOp(req));
-          const username = await nomDuCompte(base, uid);
-          const { folder, rec } = await findWrite(await dossierMemoire(username), op);
-          return vueOp(folder, rec);
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/memory/ops/:op/undo",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const op = opValide(pathOp(req));
-          const username = await nomDuCompte(base, uid);
-          const { folder: dossier, rec } = await findWrite(await dossierMemoire(username), op);
-          if (rec.source === "undo") throw new HttpError(409, "an undo cannot be undone");
-          if (await memoryJournal.isUndone(dossier, op)) throw new HttpError(409, "write already undone");
-          const kind = rec.store === "user" || rec.store === "memory" ? rec.store : "memory";
-          let res: StoreOpResult;
-          try {
-            const store = editableStore(dossier, kind);
-            const current = await store.entries();
-            const before = memoryJournal.reverted(rec, current);
-            if (before === null) throw new HttpError(409, "memory changed since this write");
-            res = await store.restore(current, before);
-          } catch (e) {
-            if (e instanceof StoreBusyError) throw new HttpError(409, OCCUPE_ECRITURE);
-            throw e;
-          }
-          if (!res.ok) {
-            if (res.error_code === "changed") throw new HttpError(409, "memory changed since this write");
-            throw new HttpError(409, res.error || "undo refused");
-          }
-          await appendOrReport("[memory] journal append", async () =>
-            memoryJournal.append(dossier, {
-              action: "undo",
-              store: kind,
-              before: res.before,
-              after: res.entries,
-              source: "undo",
-              undo_of: op,
-              chat_id: rec.chat_id,
-            }),
-          );
-          await auditer(dossier, {
-            ts: horodatage(),
-            action: "undo",
-            store: kind,
-            scope: isProjectFolder(dossier) ? basename(dossier) : "user",
-            source: "undo",
             ok: true,
             error: null,
             error_code: null,
-            chars: res.chars,
-            limit: res.limit,
-            usage_pct: res.usage_pct,
-            n_entries: res.n_entries,
-            undo_of: op,
+            chars: 0,
+            n_entries: 0,
+            cleared: supprime,
           });
-          return { ok: true, op: await vueOp(dossier, rec) };
-        },
-      },
+          return { ok: true, state: await etatFichier(chemin) };
+        }
+        let res: StoreOpResult;
+        try {
+          const store = editableStore(dossier, kind);
+          res = before ? await store.restore(before, entries) : await store.setEntries(entries);
+          // An unreadable file shows as empty: the edit repairs it.
+          if (res.error_code === "read_failed") res = await store.setEntries(entries);
+        } catch (e) {
+          if (e instanceof StoreBusyError) throw new HttpError(409, OCCUPE_ECRITURE);
+          throw e;
+        }
+        await auditer(dossier, {
+          ts: horodatage(),
+          action: "rewrite",
+          store: kind,
+          scope,
+          source: "settings",
+          ...ligneResultat(res),
+        });
+        if (res.error_code === "changed") throw new HttpError(409, "memory_changed");
+        if (!res.ok) throw new HttpError(400, res.error || "write refused");
+        await appendOrReport("[memory] journal append", async () =>
+          memoryJournal.append(dossier, {
+            action: "rewrite",
+            store: kind,
+            before: res.before,
+            after: res.entries,
+            source: "settings",
+          }),
+        );
+        return { ok: true, state: await etatFichier(chemin) };
+      }),
+      mainSession("DELETE", "/api/memory/state", async (req) => {
+        const uid = requestAccountId(req);
+        const scope = await scopeOf(base, uid, req);
+        const dossier = scopeFolder(await dossierMemoire(await nomDuCompte(base, uid)), scope);
+        const removed: string[] = [];
+        const errors: string[] = [];
+        for (const nom of ["USER.md", "MEMORY.md", ".audit.jsonl"]) {
+          const [ok, erreur] = await supprimerSousVerrou(join(dossier, nom));
+          if (ok) removed.push(nom);
+          else if (erreur) errors.push(`${nom}: ${erreur}`);
+        }
+        try {
+          if (await memoryJournal.purge(dossier)) removed.push(memoryJournal.JOURNAL_NAME);
+        } catch (e) {
+          errors.push(`${memoryJournal.JOURNAL_NAME}: ${resetFailure(memoryJournal.JOURNAL_NAME, e)}`);
+        }
+        const scopes = join(dossier, "scopes");
+        try {
+          if (statIfPresent(scopes) !== undefined) {
+            await rmtree(scopes);
+            removed.push("scopes/");
+          }
+        } catch (e) {
+          errors.push(`scopes: ${messageRmtree(e, scopes)}`);
+        }
+        return { ok: errors.length === 0, removed, errors };
+      }),
+      mainSession("GET", "/api/memory/ops/:op", async (req) => {
+        const uid = requestAccountId(req);
+        const op = opValide(pathOp(req));
+        const username = await nomDuCompte(base, uid);
+        const { folder, rec } = await findWrite(await dossierMemoire(username), op);
+        return vueOp(folder, rec);
+      }),
+      mainSession("POST", "/api/memory/ops/:op/undo", async (req) => {
+        const uid = requestAccountId(req);
+        const op = opValide(pathOp(req));
+        const username = await nomDuCompte(base, uid);
+        const { folder: dossier, rec } = await findWrite(await dossierMemoire(username), op);
+        if (rec.source === "undo") throw new HttpError(409, "an undo cannot be undone");
+        if (await memoryJournal.isUndone(dossier, op)) throw new HttpError(409, "write already undone");
+        const kind = rec.store === "user" || rec.store === "memory" ? rec.store : "memory";
+        let res: StoreOpResult;
+        try {
+          const store = editableStore(dossier, kind);
+          const current = await store.entries();
+          const before = memoryJournal.reverted(rec, current);
+          if (before === null) throw new HttpError(409, "memory changed since this write");
+          res = await store.restore(current, before);
+        } catch (e) {
+          if (e instanceof StoreBusyError) throw new HttpError(409, OCCUPE_ECRITURE);
+          throw e;
+        }
+        if (!res.ok) {
+          if (res.error_code === "changed") throw new HttpError(409, "memory changed since this write");
+          throw new HttpError(409, res.error || "undo refused");
+        }
+        await appendOrReport("[memory] journal append", async () =>
+          memoryJournal.append(dossier, {
+            action: "undo",
+            store: kind,
+            before: res.before,
+            after: res.entries,
+            source: "undo",
+            undo_of: op,
+            chat_id: rec.chat_id,
+          }),
+        );
+        await auditer(dossier, {
+          ts: horodatage(),
+          action: "undo",
+          store: kind,
+          scope: isProjectFolder(dossier) ? basename(dossier) : "user",
+          source: "undo",
+          ok: true,
+          error: null,
+          error_code: null,
+          chars: res.chars,
+          limit: res.limit,
+          usage_pct: res.usage_pct,
+          n_entries: res.n_entries,
+          undo_of: op,
+        });
+        return { ok: true, op: await vueOp(dossier, rec) };
+      }),
     ],
   };
 }

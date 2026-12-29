@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-llm.ts — `/api/admin` of the LLM engine: shared connectors and allow-list, the built-in engine's report, captured traffic (shared_infra/routes/admin/llm_connectors.py, llm_traffic.py). */
+/** apps/core/src/admin/routes-llm.ts — `/api/admin` of the LLM engine: shared connectors and allow-list, the built-in engine's report, captured traffic. */
 import { HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -40,7 +40,8 @@ import { invalidateStatuses } from "../llm/providers/llama-modeles";
 import { builtinEngine } from "../llm/moteurs";
 import { dernierRapportIntegre, sonderMoteur } from "../llm/sonde-moteur";
 import { relireMoteurIntegre } from "../llm/relecture-moteur";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { exigerLectureConsole } from "./garde-console";
 import { acteurDe } from "../secrets/routes";
 import type { CoreModule } from "../core-module";
@@ -51,9 +52,7 @@ interface DependancesAdminLlm {
 
 const SANS_CACHE = { "cache-control": "no-cache" } as const;
 
-function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 export function auditer(req: FastifyRequest, action: string, details: Dict, reussi = true): void {
   auditerRequete(req, action, details, reussi ? {} : { issue: "failure" });
@@ -77,7 +76,7 @@ function oublierMoteur(): void {
   invalidateStatuses();
 }
 
-// ── Connecteurs partagés (llm_connectors.py) ────────────────────────────────
+// ── Shared connectors ───────────────────────────────────────────────────────
 
 async function listerConnecteurs(dep: DependancesAdminLlm): Promise<Dict> {
   return {
@@ -197,7 +196,7 @@ async function testerIntegre(req: FastifyRequest, rep: FastifyReply): Promise<Di
   return { rapport };
 }
 
-// ── Trafic LLM (llm_traffic.py) ──────────────────────────────────────────────
+// ── LLM traffic ──────────────────────────────────────────────────────────────
 
 async function trafic(dep: DependancesAdminLlm, req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
   const { query } = parseParams(req, {

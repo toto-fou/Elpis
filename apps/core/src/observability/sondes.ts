@@ -107,16 +107,8 @@ export class MesureCpu {
 
 export interface MemoireVirtuelle {
   total: number;
-  available: number;
   percent: number;
   used: number;
-  free: number;
-  active: number;
-  inactive: number;
-  buffers: number;
-  cached: number;
-  shared: number;
-  slab: number;
 }
 
 const pages = new Map<string, number>();
@@ -212,36 +204,11 @@ export function virtualMemory(r: Racines = RACINES_SYSTEME): MemoireVirtuelle {
   const mems = lireMeminfo(r);
   const total = exiger(mems, "MemTotal:");
   const free = exiger(mems, "MemFree:");
-  const buffers = mems.get("Buffers:") ?? 0;
-  let cached = mems.get("Cached:") ?? 0;
-  if (mems.has("Cached:")) cached += mems.get("SReclaimable:") ?? 0;
-  const shared = mems.get("Shmem:") ?? mems.get("MemShared:") ?? 0;
-  const active = mems.get("Active:") ?? 0;
-  let inactive = mems.get("Inactive:");
-  if (inactive === undefined) {
-    const morceaux = ["Inact_dirty:", "Inact_clean:", "Inact_laundry:"].map((c) => mems.get(c));
-    inactive = morceaux.every((m) => m !== undefined)
-      ? morceaux.reduce<number>((a, b) => a + (b as number), 0)
-      : 0;
-  }
-  const slab = mems.get("Slab:") ?? 0;
   let avail = mems.get("MemAvailable:");
   if (avail === undefined || avail === 0) avail = memoireDisponibleEstimee(mems, r);
   if (avail < 0) avail = 0;
   else if (avail > total) avail = free;
-  return {
-    total,
-    available: avail,
-    percent: usagePercent(total - avail, total, 1),
-    used: total - avail,
-    free,
-    active,
-    inactive,
-    buffers,
-    cached,
-    shared,
-    slab,
-  };
+  return { total, percent: usagePercent(total - avail, total, 1), used: total - avail };
 }
 
 /** `is_storage_device` : disque entier (ou virtuel) présent dans /sys/block, pas une partition. */
@@ -249,46 +216,17 @@ function estPeripheriqueStockage(nom: string, r: Racines = RACINES_SYSTEME): boo
   return existsSync(path.join(r.sys, "block", nom.replaceAll("/", "!")));
 }
 
-type CompteursDisque = [number, number, number, number, number, number, number, number, number];
+/** Sectors, then bytes, read and written. */
+type CompteursDisque = [number, number];
 
 function* lignesDiskstats(texte: string): Generator<[string, ...CompteursDisque]> {
   for (const ligne of textLines(texte.replace(/\r\n?/gu, "\n"))) {
     const f = mots(ligne);
     const n = f.length;
-    if (n === 15) {
-      const [rm, rb, rt, w, wm, wb, wt, , busy] = f.slice(4, 14).map(entierProc) as number[];
-      yield [
-        f[3] as string,
-        entierProc(f[2]),
-        w as number,
-        rb as number,
-        wb as number,
-        rt as number,
-        wt as number,
-        rm as number,
-        wm as number,
-        busy as number,
-      ];
-    } else if (n === 14 || n >= 18) {
-      const [rd, rm, rb, rt, w, wm, wb, wt, , busy] = f.slice(3, 14).map(entierProc) as number[];
-      yield [
-        f[2] as string,
-        rd as number,
-        w as number,
-        rb as number,
-        wb as number,
-        rt as number,
-        wt as number,
-        rm as number,
-        wm as number,
-        busy as number,
-      ];
-    } else if (n === 7) {
-      const [rd, rb, w, wb] = f.slice(3).map(entierProc) as number[];
-      yield [f[2] as string, rd as number, w as number, rb as number, wb as number, 0, 0, 0, 0, 0];
-    } else {
-      throw new Error(`not sure how to interpret line ${JSON.stringify(ligne)}`);
-    }
+    if (n === 7) yield [f[2] as string, entierProc(f[4]), entierProc(f[6])];
+    else if (n === 14 || n === 15 || n >= 18)
+      yield [f[n === 15 ? 3 : 2] as string, entierProc(f[5]), entierProc(f[9])];
+    else throw new Error(`not sure how to interpret line ${JSON.stringify(ligne)}`);
   }
 }
 
@@ -314,23 +252,9 @@ function* lignesSysBlock(r: Racines): Generator<[string, ...CompteursDisque]> {
   };
   for (const bloc of readdirSync(path.join(r.sys, "block"))) {
     for (const racine of parcourir(path.join(r.sys, "block", bloc))) {
-      const f = mots(lireTexte(path.join(racine, "stat")).trim())
-        .slice(0, 10)
-        .map(entierProc);
+      const f = mots(lireTexte(path.join(racine, "stat")).trim());
       if (f.length < 10) throw new Error(`a block device stat line holds ${f.length} values, 10 expected`);
-      const [rd, rm, rb, rt, w, wm, wb, wt, , busy] = f as number[];
-      yield [
-        path.basename(racine),
-        rd as number,
-        w as number,
-        rb as number,
-        wb as number,
-        rt as number,
-        wt as number,
-        rm as number,
-        wm as number,
-        busy as number,
-      ];
+      yield [path.basename(racine), entierProc(f[2]), entierProc(f[6])];
     }
   }
 }
@@ -371,15 +295,8 @@ export class Enrouleur {
 }
 
 export interface CompteursEs {
-  read_count: number;
-  write_count: number;
   read_bytes: number;
   write_bytes: number;
-  read_time: number;
-  write_time: number;
-  read_merged_count: number;
-  write_merged_count: number;
-  busy_time: number;
 }
 
 const enrouleurDisques = new Enrouleur();
@@ -395,36 +312,15 @@ export function diskIoCounters(
   else if (existsSync(path.join(r.sys, "block"))) source = lignesSysBlock(r);
   else throw new Error(`${fichier} nor /sys/block are available on this system`);
   const brut = new Map<string, CompteursDisque>();
-  for (const [nom, reads, writes, rbytes, wbytes, rtime, wtime, rmerged, wmerged, busy] of source) {
-    if (!estPeripheriqueStockage(nom, r)) continue;
-    brut.set(nom, [
-      reads,
-      writes,
-      rbytes * DISK_SECTOR_SIZE,
-      wbytes * DISK_SECTOR_SIZE,
-      rtime,
-      wtime,
-      rmerged,
-      wmerged,
-      busy,
-    ]);
-  }
+  for (const [nom, read, written] of source)
+    if (estPeripheriqueStockage(nom, r)) brut.set(nom, [read * DISK_SECTOR_SIZE, written * DISK_SECTOR_SIZE]);
   if (brut.size === 0) return null;
-  const somme = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-  for (const valeurs of enrouleur.appliquer(brut).values())
-    valeurs.forEach((v, i) => (somme[i] = (somme[i] ?? 0) + v));
-  const [rc, wc, rb, wb, rt, wt, rm, wm, busy] = somme as CompteursDisque;
-  return {
-    read_count: rc,
-    write_count: wc,
-    read_bytes: rb,
-    write_bytes: wb,
-    read_time: rt,
-    write_time: wt,
-    read_merged_count: rm,
-    write_merged_count: wm,
-    busy_time: busy,
-  };
+  const total: CompteursEs = { read_bytes: 0, write_bytes: 0 };
+  for (const [read, written] of enrouleur.appliquer(brut).values()) {
+    total.read_bytes += read;
+    total.write_bytes += written;
+  }
+  return total;
 }
 
 /** `boot_time()` : ligne `btime` de `stat`. */
@@ -627,7 +523,6 @@ export function cpuFreq(r: Racines = RACINES_SYSTEME): FrequenceCpu | null {
 export interface UsageDisque {
   total: number;
   used: number;
-  free: number;
   percent: number;
 }
 
@@ -642,7 +537,7 @@ export function usageDisqueDepuis(
   const libresRoot = libres * taille;
   const libresUtilisateur = disponibles * taille;
   const used = total - libresRoot;
-  return { total, used, free: libresUtilisateur, percent: usagePercent(used, used + libresUtilisateur, 1) };
+  return { total, used, percent: usagePercent(used, used + libresUtilisateur, 1) };
 }
 
 /** `disk_usage(chemin)` : espace vu par un utilisateur ordinaire ; blocs comptés en `f_bsize` (Node n'expose pas `f_frsize`, égal sur ext4/xfs/btrfs). */

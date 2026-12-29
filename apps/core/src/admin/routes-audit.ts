@@ -33,16 +33,15 @@ import {
 } from "../audit-log/reglages";
 import type { ReglagesJournal, ReglagesJournalLus } from "../audit-log/reglages";
 import type { Journal } from "../journal";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { exigerLectureConsole } from "./garde-console";
 
 interface DependancesAdminAudit {
   readonly journal: Journal;
 }
 
-function route(methode: "GET" | "PUT" | "POST", chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 const PERIODE_MAX_JOURS = 1100;
 const EXPORT_MAX_JOURS = 366;
@@ -127,8 +126,8 @@ function filtresActifs(f: FiltresJournal): Record<string, string> {
   return actifs;
 }
 
-/** Lecture du journal sous le plafond de deux recherches à la fois (page Audit et `audit-recent`) : 429 au-delà. */
-export async function rechercheSousPlafond<T>(lire: () => Promise<T>): Promise<T> {
+/** Reading of the journal under the cap of two searches at a time: 429 beyond. */
+async function rechercheSousPlafond<T>(lire: () => Promise<T>): Promise<T> {
   if (recherches >= RECHERCHES_MAX)
     throw new HttpError(429, "Two searches are already running, try again in a moment.", {
       "Retry-After": "1",

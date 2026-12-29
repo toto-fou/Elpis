@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/routes-webhooks.ts — public delivery of a routine webhook (scheduling/routes_webhooks.py): HMAC signature of the raw body or token, undifferentiated replies, filters, dedup, per-IP rate. */
+/** apps/core/src/routines/routes-webhooks.ts — public delivery of a routine webhook: HMAC signature of the raw body or token, undifferentiated replies, filters, dedup, per-IP rate. */
 import { createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 

@@ -18,14 +18,7 @@ import { defaultSkin, ID_RE, resolveUserSkin, skinEnforced, skinsDir } from "./s
 
 const DOSSIER_COMPTES = "_comptes";
 
-export interface SkinPerso {
-  id: string;
-  label: string;
-  desc: string;
-  darkBase: boolean;
-  sw: string[];
-  rev: string;
-}
+export type SkinPerso = ReturnType<typeof vue>;
 
 /** `skins.user_custom`: personal skins are on unless the administrator turned them off or enforces a skin; an unreadable value turns them off. */
 export function persoActif(): boolean {
@@ -68,7 +61,7 @@ function lire(uid: number, id: string): Lu | null {
   }
 }
 
-function vue({ manifeste, rev }: Lu): SkinPerso {
+function vue({ manifeste, rev }: Lu) {
   const m = manifeste as Dict;
   return {
     id: String(m["id"]),

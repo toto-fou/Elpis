@@ -12,10 +12,6 @@ export const routes = contracts("chats", {
   "PATCH /api/saved/chats/:chat_id": [schemaOk, chats.schemaCorpsRenommage],
   "PUT /api/saved/chats/:chat_id/tools": [schemaOk, chats.schemaCorpsOutilsChat],
   "PUT /api/saved/chats/:chat_id/plan-mode": [chats.schemaReponseModePlan, chats.schemaCorpsModePlan],
-  "PUT /api/saved/chats/:chat_id/save-messages": [
-    chats.schemaReponseSauvegardeMessages,
-    chats.schemaCorpsSauvegardeMessages,
-  ],
   "DELETE /api/saved/chats/:chat_id": schemaOk,
   "POST /api/saved/chats/clear-all": chats.schemaReponseSuppressions,
   "POST /api/saved/chats/delete-batch": [chats.schemaReponseSuppressions, chats.schemaCorpsIdsChats],

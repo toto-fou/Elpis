@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-config.ts — console : compression, fichier config.json et écritures champ par champ (admin/config.py). */
+/** apps/core/src/admin/routes-config.ts — console: compression, config.json file and field-by-field writes. */
 import { readFileSync } from "node:fs";
 
 import {
@@ -68,7 +68,8 @@ import { closeEndpointClient } from "../context/compresseur";
 import type { Journal } from "../journal";
 import { estErreurOs } from "../ops/erreurs-os";
 import { cheminLisible, diffConfig } from "./config-diff";
-import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
 
 interface DependancesAdminConfig {
@@ -82,14 +83,7 @@ const UNREADABLE_FILE_MASK_REFUSAL =
   "config.json is unreadable: fix it before saving, or enter each masked secret.";
 const MORTES = ["trigger_after_turns", "compress_every", "pct_of_ctx", "cooldown_iters", "min_growth_tokens"];
 
-function route(
-  methode: "GET" | "POST" | "PATCH",
-  chemin: string,
-  acces: Acces,
-  traiter: Traitement,
-): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces, traiter };
-}
+const adminOnly = routesOf(["admin"], "admin");
 
 /** A number field clamped to `[low, high]`; absent, `null` or cleared keeps `current`. */
 function bounded(v: number | "" | null | undefined, low: number, high: number, current: number): number {
@@ -282,7 +276,6 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     if (tropProfond(entrant)) throw new HttpError(400, MESSAGE_TROP_PROFOND);
     const chemin = config.CONFIG_JSON_PATH;
     let avantDisque: Dict = {};
-    let ecrit: unknown = {};
     await sousVerrouConfigJson(() => {
       let disque: unknown = {};
       if (statIfPresent(chemin) !== undefined) {
@@ -332,10 +325,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       } catch (e) {
         throw new HttpError(500, `Error writing file: ${messageDe(e, chemin)}`);
       }
-      ecrit = entrant;
     });
     invalidateConfigCache();
-    auditer(req, "admin.config.file_save", { ...diffConfig(avantDisque, estDict(ecrit) ? ecrit : {}) });
+    auditer(req, "admin.config.file_save", { ...diffConfig(avantDisque, entrant) });
     return { ok: true };
   }
 
@@ -448,11 +440,11 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
   return {
     nom: "admin-config",
     routes: [
-      route("GET", "/api/admin/compression-config", "staff", lireCompression),
-      route("POST", "/api/admin/compression-config", "admin", ecrireCompression),
-      route("GET", "/api/admin/config-file", "admin", lireFichier),
-      route("POST", "/api/admin/config-file", "admin", ecrireFichier),
-      route("PATCH", "/api/admin/config", "admin", modifierChamps),
+      routesOf(["admin"], "staff")("GET", "/api/admin/compression-config", lireCompression),
+      adminOnly("POST", "/api/admin/compression-config", ecrireCompression),
+      adminOnly("GET", "/api/admin/config-file", lireFichier),
+      adminOnly("POST", "/api/admin/config-file", ecrireFichier),
+      adminOnly("PATCH", "/api/admin/config", modifierChamps),
     ],
   };
 }

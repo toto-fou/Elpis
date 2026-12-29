@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-skins.ts — console › System › Appearance: list, state, import, form, export and deletion of skins (routes/admin/skins.py). */
+/** apps/core/src/admin/routes-skins.ts — console › System › Appearance: list, state, import, form, export and deletion of skins. */
 import { open } from "node:fs/promises";
 
 import { schemaCorpsEtatSkins, schemaCorpsSkinEditeur } from "@elpis/contracts";
@@ -17,7 +17,8 @@ import {
   skinDetail,
   skinEnforced,
 } from "../appearance/skins";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { HttpError } from "@elpis/common";
 import {
   boolParam,
@@ -51,13 +52,7 @@ async function moteur<T>(f: () => T | Promise<T>): Promise<T> {
   }
 }
 
-function route(
-  methode: "GET" | "POST" | "PUT" | "DELETE",
-  chemin: string,
-  traiter: Traitement,
-): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 function idDe(req: FastifyRequest): string {
   return parseParams(req, { path: { skin_id: textParam() } }).path.skin_id;

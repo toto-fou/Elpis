@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-runs.ts — console › Supervision › Exécutions : coût par compte, liste, chronologie et export d'une exécution (routes/admin/runs.py). */
+/** apps/core/src/admin/routes-runs.ts — console › Supervision › Runs: cost per account, list, timeline and export of a run. */
 import { estDict, HttpError } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
@@ -9,6 +9,7 @@ import { getRun, KINDS, numberColumns } from "../executions/registre";
 import { CacheLecture } from "../observability/cache-lecture";
 import { clauseTri, conditionRecherche, decalage } from "./liste-paginee";
 import { auditerRequete } from "../audit-log/auditer";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import { exigerLectureConsole } from "./garde-console";
@@ -212,6 +213,9 @@ interface DependancesAdminRuns {
 /** Durée de vie du cache des comptes (agrégat lourd, relancé à chaque entrée sur l'onglet). */
 const TTL_COMPTES_MS = 30_000;
 
+const adminStaff = routesOf(["admin"], "staff");
+const adminOnly = routesOf(["admin"], "admin");
+
 export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
   const maintenant = (): number => (dep.maintenant ? dep.maintenant() : Date.now() / 1000);
   const comptes = new CacheLecture<Dict[]>(TTL_COMPTES_MS, dep.horlogeCache);
@@ -227,96 +231,74 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
   return {
     nom: "admin-runs",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/api/admin/runs/accounts",
-        processus: ["admin"],
-        acces: "staff",
-        traiter: async (req) => {
-          const { query } = parseParams(req, {
-            query: { hours: intParam().default(24), fresh: intParam().default(0) },
-          });
-          const h = heures(query.hours);
-          const items = await comptes.lire(
-            String(h),
-            () => parCompte(dep.base, h, maintenant()),
-            query.fresh === 1,
-          );
-          return { hours: h, items };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/runs",
-        processus: ["admin"],
-        acces: "staff",
-        traiter: async (req) => {
-          const { query } = parseParams(req, {
-            query: {
-              hours: intParam().default(24),
-              user_id: intParam().optional(),
-              kind: textParam().default(""),
-              status: textParam().default(""),
-              limit: intParam().default(200),
-              offset: intParam().default(0),
-              q: textParam().default(""),
-              run_id: textParam().default(""),
-              sort: textParam().default(""),
-              dir: textParam().default(""),
-              count: intParam().default(1),
-            },
-          });
-          if (query.kind && !(KINDS as readonly string[]).includes(query.kind))
-            throw new HttpError(400, "Unknown run kind");
-          if (query.status && !STATUT.test(query.status)) throw new HttpError(400, "Unknown status");
-          if (query.run_id && !ID.test(query.run_id)) throw new HttpError(400, "Invalid run id");
-          const filtre: FiltreListe = {
-            hours: heures(query.hours),
-            userId: query.user_id ?? null,
-            kind: query.kind,
-            status: query.status,
-            limit: Math.max(1, Math.min(1000, query.limit)),
-            offset: decalage(query.offset),
-            q: query.q,
-            runId: query.run_id,
-            sort: query.sort,
-            dir: query.dir,
-          };
-          const now = maintenant();
-          // `count=0` : page ou tri seuls changent, le client garde son total (`total: null`) et le COUNT n'est pas refait.
-          const [items, nb] = await Promise.all([
-            liste(dep.base, filtre, now),
-            query.count === 0 ? Promise.resolve(null) : total(dep.base, filtre, now),
-          ]);
-          return { items, total: nb, offset: filtre.offset, limit: filtre.limit };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/runs/:run_id/timeline",
-        processus: ["admin"],
-        acces: "admin",
-        traiter: async (req) => masquerObjet(await timeline(dep.base, await runAdmin(req))),
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/runs/:run_id/export",
-        processus: ["admin"],
-        acces: "admin",
-        traiter: async (req, rep) => {
-          exigerLectureConsole(req);
-          const run = await runAdmin(req);
-          const corps = await exporter(dep.base, run);
-          auditerRequete(req, "admin.runs.export", { run_id: run["id"] });
-          return rep
-            .type("application/json")
-            .headers({
-              "content-disposition": `attachment; filename="execution-${String(run["id"])}.json"`,
-              "cache-control": "no-store",
-            })
-            .send(JSON.stringify(corps, null, 2));
-        },
-      },
+      adminStaff("GET", "/api/admin/runs/accounts", async (req) => {
+        const { query } = parseParams(req, {
+          query: { hours: intParam().default(24), fresh: intParam().default(0) },
+        });
+        const h = heures(query.hours);
+        const items = await comptes.lire(
+          String(h),
+          () => parCompte(dep.base, h, maintenant()),
+          query.fresh === 1,
+        );
+        return { hours: h, items };
+      }),
+      adminStaff("GET", "/api/admin/runs", async (req) => {
+        const { query } = parseParams(req, {
+          query: {
+            hours: intParam().default(24),
+            user_id: intParam().optional(),
+            kind: textParam().default(""),
+            status: textParam().default(""),
+            limit: intParam().default(200),
+            offset: intParam().default(0),
+            q: textParam().default(""),
+            run_id: textParam().default(""),
+            sort: textParam().default(""),
+            dir: textParam().default(""),
+            count: intParam().default(1),
+          },
+        });
+        if (query.kind && !(KINDS as readonly string[]).includes(query.kind))
+          throw new HttpError(400, "Unknown run kind");
+        if (query.status && !STATUT.test(query.status)) throw new HttpError(400, "Unknown status");
+        if (query.run_id && !ID.test(query.run_id)) throw new HttpError(400, "Invalid run id");
+        const filtre: FiltreListe = {
+          hours: heures(query.hours),
+          userId: query.user_id ?? null,
+          kind: query.kind,
+          status: query.status,
+          limit: Math.max(1, Math.min(1000, query.limit)),
+          offset: decalage(query.offset),
+          q: query.q,
+          runId: query.run_id,
+          sort: query.sort,
+          dir: query.dir,
+        };
+        const now = maintenant();
+        // `count=0` : page ou tri seuls changent, le client garde son total (`total: null`) et le COUNT n'est pas refait.
+        const [items, nb] = await Promise.all([
+          liste(dep.base, filtre, now),
+          query.count === 0 ? Promise.resolve(null) : total(dep.base, filtre, now),
+        ]);
+        return { items, total: nb, offset: filtre.offset, limit: filtre.limit };
+      }),
+      adminOnly("GET", "/api/admin/runs/:run_id/timeline", async (req) =>
+        masquerObjet(await timeline(dep.base, await runAdmin(req))),
+      ),
+      adminOnly("GET", "/api/admin/runs/:run_id/export", async (req, rep) => {
+        exigerLectureConsole(req);
+        const run = await runAdmin(req);
+        const corps = await exporter(dep.base, run);
+        auditerRequete(req, "admin.runs.export", { run_id: run["id"] });
+        return rep
+          .type("application/json")
+          .headers({
+            "content-disposition": `attachment; filename="execution-${String(run["id"])}.json"`,
+            "cache-control": "no-store",
+          })
+          .send(JSON.stringify(corps, null, 2));
+      }),
     ],
   };
 }

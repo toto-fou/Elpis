@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/trafic-llm.ts — lecture et purge des échanges capturés dans `llm_calls` pour la console « Trafic LLM » (shared_infra/llm/debug.py). */
+/** apps/core/src/admin/trafic-llm.ts — reading and purge of the exchanges captured in `llm_calls`, for the LLM traffic page of the console. */
 import { parseStoredJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";

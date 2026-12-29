@@ -12,7 +12,6 @@ import type { ModeApp } from "./mode";
 import { verificationDuMode } from "./routes";
 import type { Famille, Gardes } from "./routes";
 
-export { MANDATAIRES_DE_CONFIANCE } from "@elpis/http";
 export type { Extension } from "@elpis/http";
 
 export interface OptionsApp {

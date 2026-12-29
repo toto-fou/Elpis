@@ -145,7 +145,6 @@ the server write lines in the admin's name with parameters of its choosing. The 
 | Route                                       | Action written                        |
 | ------------------------------------------- | ------------------------------------- |
 | `GET /api/admin/audit/events`               | `admin.audit.search`                  |
-| `GET /api/admin/observability/audit-recent` | `admin.audit.search` (`audit-recent`) |
 | `GET /api/admin/export-metrics`             | `admin.metrics.export`                |
 | `GET /api/admin/runs/:run_id/export`        | `admin.runs.export`                   |
 | `GET /api/admin/llm-traffic/:call_id`       | `admin.llm_traffic.read`              |
@@ -153,9 +152,8 @@ the server write lines in the admin's name with parameters of its choosing. The 
 
 The console sets the header on its own `fetch` calls (the run export is a download button, not a link).
 Administration routes are authenticated by the browser session only, so no script is affected.
-`action_prefix` of `audit-recent` is cut to 120 characters. The `ip` filter is an exact match when the value is a
-complete IPv4 or IPv6 address, a prefix otherwise. Signed lines carry their `kid` in the results
-(never the `hmac`).
+The `ip` filter is an exact match when the value is a complete IPv4 or IPv6 address, a prefix
+otherwise. Signed lines carry their `kid` in the results (never the `hmac`).
 
 ### Outcome
 
@@ -424,7 +422,7 @@ Written by the console process for Administration › Users & access › SSO Ope
 | Action                    | Outcome | When                                                              | `details`                                                                                                                                                                               |
 | ------------------------- | ------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `admin.audit.settings`    | success | Retention, hold or expected forwarding changed.                   | `changes`: `[{field, before, after}]` (`before` keeps a hand-written value that the change normalized)                                                                                  |
-| `admin.audit.search`      | success | Every page of a search, and each `audit-recent` read (see below). | `from`, `to`, `filters`, `source` (`audit-recent` only)                                                                                                                                 |
+| `admin.audit.search`      | success | Every page of a search (see below).                               | `from`, `to`, `filters`                                                                                                                                                                 |
 | `admin.audit.export`      | success | Export started (written before the file is sent).                 | `from`, `to`, `format` (`csv`, `jsonl`), `filters`                                                                                                                                      |
 | `admin.audit.export_done` | success | Export finished (not written when the client leaves early).       | `from`, `to`, `format`, `lines`, `skipped` (files that could not be read)                                                                                                               |
 | `admin.audit.verify`      | success | Verification run from the console.                                | `from`, `to`, `status`, `intact`, `lines`                                                                                                                                               |
@@ -433,9 +431,8 @@ Written by the console process for Administration › Users & access › SSO Ope
 | `audit.purge.skipped`     | success | Files beyond retention kept.                                      | Same summary plus `reason`: `hold` (with `hold_reason`) or `forwarding_missing` (with `agent`, `active`, `rule`)                                                                        |
 | `audit.purge.failed`      | failure | Some files could not be deleted.                                  | `files`, `count`                                                                                                                                                                        |
 
-Search: refused to a request coming from another site; every page is traced, with or without a cursor, and so is each
-`GET /api/admin/observability/audit-recent` (`source: "audit-recent"`); the same search within a
-minute is counted (see Burst aggregation). Two searches at a time, `audit-recent` included
+Search: refused to a request coming from another site; every page is traced, with or without a cursor;
+the same search within a minute is counted (see Burst aggregation). Two searches at a time
 (otherwise 429).
 
 Export (POST, under the CSRF guard): the file is sent only once `admin.audit.export` is written

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/appearance/routes.ts — skins de l'instance servis à main et à la console, habillages personnels à main seul (shared_infra/appearance/routes.py). */
+/** apps/core/src/appearance/routes.ts — skins of the instance served to main and to the console, personal skins to main only. */
 import { createHash } from "node:crypto";
 import { closeSync, fstatSync, readFileSync } from "node:fs";
 
@@ -39,7 +39,8 @@ import {
 import type { SkinPerso } from "./comptes-perso";
 import { evaluerSkinPerso } from "./perso";
 import type { ModeApp } from "../mode";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
@@ -49,18 +50,9 @@ interface DependancesApparence {
 }
 
 /** Route commune : la console lit les skins de l'instance pour son propre thème. */
-function route(chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode: "GET", chemin, processus: ["main", "admin"], acces: "session", traiter };
-}
-
+const bothSession = routesOf(["main", "admin"], "session");
 /** Route du compte : jamais montée dans la console. */
-function routeCompte(
-  chemin: string,
-  traiter: Traitement,
-  methode: DefinitionRoute["methode"] = "GET",
-): DefinitionRoute {
-  return { methode, chemin, processus: ["main"], acces: "session", traiter };
-}
+const mainSession = routesOf(["main"], "session");
 
 const ENTETES_CSS = { "cache-control": "private, max-age=60", "x-content-type-options": "nosniff" };
 
@@ -146,7 +138,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
   return {
     nom: "apparence",
     routes: [
-      route("/api/skins", (req, rep) => {
+      bothSession("GET", "/api/skins", (req, rep) => {
         const uid = requestAccountId(req);
         return rep.header("cache-control", "no-cache").send({
           skins: [
@@ -159,7 +151,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
           mascottes: mascotsCatalogue(),
         });
       }),
-      route("/api/skins/:skin_id/skin.css", async (req, rep) => {
+      bothSession("GET", "/api/skins/:skin_id/skin.css", async (req, rep) => {
         const skinId = pathSkinId(req);
         if (skinId && !ID_RE.test(skinId)) throw new HttpError(404, "Unknown skin");
         await peutLire(req, skinId);
@@ -167,7 +159,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
         if (css === null) throw new HttpError(404, "Unknown skin");
         return servirCss(req, rep, css);
       }),
-      route("/api/skins/:skin_id/editeur.css", async (req, rep) => {
+      bothSession("GET", "/api/skins/:skin_id/editeur.css", async (req, rep) => {
         const skinId = pathSkinId(req);
         if (!ID_RE.test(skinId)) throw new HttpError(404, "Unknown skin");
         await peutLire(req, skinId);
@@ -175,64 +167,52 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
         if (css === null) throw new HttpError(404, "Unknown skin");
         return servirCss(req, rep, css);
       }),
-      routeCompte("/api/skins/perso", (req, rep) => {
+      mainSession("GET", "/api/skins/perso", (req, rep) => {
         const uid = requestAccountId(req);
         exigerPerso();
         return rep
           .header("cache-control", "no-cache")
           .send({ skins: listerPerso(uid).map(entreePerso), max: persoMax() });
       }),
-      routeCompte(
-        "/api/skins/perso/verifier",
-        (req) => {
-          requestAccountId(req);
-          exigerPerso();
-          return evaluerSkinPerso(separer(req).habillage).rapport;
-        },
-        "POST",
-      ),
-      routeCompte(
-        "/api/skins/perso",
-        async (req) => {
-          const uid = requestAccountId(req);
-          exigerPerso();
-          const { habillage, ecraser } = separer(req);
-          const { rapport, manifeste } = evaluerSkinPerso(habillage);
-          if (manifeste === null) throw new HttpError(400, rapport);
-          const id = String(manifeste["id"]);
-          let remplace: boolean | null;
-          try {
-            remplace = await enregistrerPerso(uid, manifeste, ecraser);
-          } catch (e) {
-            if (e instanceof SkinExistsError)
-              throw new HttpError(409, { code: "skin_exists", message: e.message });
-            throw e;
-          }
-          if (remplace === null) throw new HttpError(409, `Cap reached: ${persoMax()} skins per account.`);
-          const cree = listerPerso(uid).find((p) => p.id === id);
-          if (cree === undefined) throw new HttpError(500, "Skin unreadable after writing.");
-          return { ok: true, remplace, skin: entreePerso(cree), rapport };
-        },
-        "POST",
-      ),
-      routeCompte(
-        "/api/skins/perso/:skin_id",
-        async (req) => {
-          const uid = requestAccountId(req);
-          exigerPerso();
-          if (!(await supprimerPerso(uid, pathSkinId(req)))) throw new HttpError(404, "Unknown skin");
-          return { ok: true };
-        },
-        "DELETE",
-      ),
-      routeCompte("/api/skins/perso/:skin_id/skin.css", (req, rep) => {
+      mainSession("POST", "/api/skins/perso/verifier", (req) => {
+        requestAccountId(req);
+        exigerPerso();
+        return evaluerSkinPerso(separer(req).habillage).rapport;
+      }),
+      mainSession("POST", "/api/skins/perso", async (req) => {
+        const uid = requestAccountId(req);
+        exigerPerso();
+        const { habillage, ecraser } = separer(req);
+        const { rapport, manifeste } = evaluerSkinPerso(habillage);
+        if (manifeste === null) throw new HttpError(400, rapport);
+        const id = String(manifeste["id"]);
+        let remplace: boolean | null;
+        try {
+          remplace = await enregistrerPerso(uid, manifeste, ecraser);
+        } catch (e) {
+          if (e instanceof SkinExistsError)
+            throw new HttpError(409, { code: "skin_exists", message: e.message });
+          throw e;
+        }
+        if (remplace === null) throw new HttpError(409, `Cap reached: ${persoMax()} skins per account.`);
+        const cree = listerPerso(uid).find((p) => p.id === id);
+        if (cree === undefined) throw new HttpError(500, "Skin unreadable after writing.");
+        return { ok: true, remplace, skin: entreePerso(cree), rapport };
+      }),
+      mainSession("DELETE", "/api/skins/perso/:skin_id", async (req) => {
+        const uid = requestAccountId(req);
+        exigerPerso();
+        if (!(await supprimerPerso(uid, pathSkinId(req)))) throw new HttpError(404, "Unknown skin");
+        return { ok: true };
+      }),
+      mainSession("GET", "/api/skins/perso/:skin_id/skin.css", (req, rep) => {
         const uid = requestAccountId(req);
         exigerPerso();
         const f = feuillePerso(uid, pathSkinId(req));
         if (f === null) throw new HttpError(404, "Unknown skin");
         return servirCss(req, rep, f.css);
       }),
-      route("/api/skins/:skin_id/assets/:name", async (req, rep) => {
+      bothSession("GET", "/api/skins/:skin_id/assets/:name", async (req, rep) => {
         const { skin_id: skinId, name } = parseParams(req, {
           path: { skin_id: textParam(), name: textParam() },
         }).path;

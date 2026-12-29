@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/usage-contexte.ts — qui consomme, pour le compte de quoi : contexte d'usage porté par l'appel et enregistrement d'un tour (shared_infra/observability/usage_ctx.py). */
+/** apps/core/src/observability/usage-contexte.ts — who consumes, and on behalf of what: usage context carried by the call and recording of a turn. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { bestEffort } from "@elpis/common";
@@ -51,24 +51,6 @@ function contexteImbrique(source: string, o: OptionsPorteeUsage = {}): UsageCont
 /** `usage_scope` : l'appelant déclaré pour la durée de `fn` et des tâches qu'il lance, rétabli ensuite. */
 export function usageScope<T>(source: string, options: OptionsPorteeUsage, fn: () => T): T {
   return stockage.run(contexteImbrique(source, options), fn);
-}
-
-/** Exécute `fn` dans un contexte vierge (« unknown ») : point d'entrée d'une tâche dont `setUsageContext` ne doit pas déborder. */
-export function isolerUsage<T>(fn: () => T): T {
-  return stockage.run(INCONNU, fn);
-}
-
-/** `set_usage_context` : pose le contexte pour la suite de la tâche courante, sans héritage (à réserver à une tâche déjà isolée). */
-export function setUsageContext(
-  source: string,
-  o: { userId?: number | null; originId?: string; parentId?: string } = {},
-): void {
-  stockage.enterWith({
-    source: nomSource(source),
-    userId: o.userId ?? null,
-    originId: o.originId || "",
-    parentId: o.parentId || "",
-  });
 }
 
 interface UsageNormalise {

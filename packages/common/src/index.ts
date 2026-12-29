@@ -13,7 +13,7 @@ export {
 } from "./json-parse";
 export { DecimalJson } from "./json";
 export { ErreurValidation, HttpError } from "./erreurs-http";
-export type { Emplacement, ErreurPydantic } from "./erreurs-http";
+export type { Emplacement } from "./erreurs-http";
 export { hostname, percentDecode, port, urljoin, urlparse, urlsplit, urlunparse, urlunsplit } from "./url";
 export type { SplitUrl } from "./url";
 export { estDict } from "./dict";
@@ -96,3 +96,4 @@ export { trimWhiteSpace } from "./white-space";
 export { base64Strict } from "./base64-strict";
 export { encodeUtf8Strict, Utf8EncodeError, utf8Lossy } from "./utf8-strict";
 export { fileNote, folderKey, NOTE_FOLDERS, noteParts } from "./note-head";
+export { inParallel } from "./parallel";

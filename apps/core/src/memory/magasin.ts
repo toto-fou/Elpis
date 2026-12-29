@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/magasin.ts — magasin Markdown auto-curé (entrées « § », limite de caractères, ids courts, cibles guidées), port de llm_core/memory/_markdown_store.py. */
+/** apps/core/src/memory/magasin.ts — self-curated Markdown store (« § » entries, character limit, short ids, guided targets). */
 import { createHash, randomInt } from "node:crypto";
 import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import path from "node:path";
@@ -77,10 +77,8 @@ export interface StoreOpResult {
 /** Issue de la résolution d'une cible : index, ou candidats (ambiguë), ou plus proche. */
 export interface ResolutionCible {
   index: number | null;
-  matched_by: string;
   candidates: number[];
   closest_index: number | null;
-  closest_score: number;
 }
 
 /** Strict UTF-8 on write: a lone surrogate half throws. */
@@ -177,20 +175,14 @@ export function resolveTarget(
   entries: readonly string[],
   target: string | null | undefined,
 ): ResolutionCible {
-  const rien = (): ResolutionCible => ({
-    index: null,
-    matched_by: "",
-    candidates: [],
-    closest_index: null,
-    closest_score: 0,
-  });
+  const rien = (): ResolutionCible => ({ index: null, candidates: [], closest_index: null });
   let cible = trimKeyText(target || "");
   if (!cible || entries.length === 0) return rien();
   const ids = entryIds(entries);
   const parId = (jeton: string): ResolutionCible | null => {
     const bas = jeton.toLowerCase();
     const touches = ids.flatMap((id, i) => (id === bas ? [i] : []));
-    if (touches.length === 1) return { ...rien(), index: touches[0] ?? null, matched_by: "id" };
+    if (touches.length === 1) return { ...rien(), index: touches[0] ?? null };
     return touches.length > 1 ? { ...rien(), candidates: touches } : null;
   };
   const crochets = ID_CROCHETS.exec(cible);
@@ -208,7 +200,7 @@ export function resolveTarget(
   if (!aiguille) return rien();
   const normes = entries.map((e) => normalizeForMatch(e));
   const touches = normes.flatMap((n, i) => (n.includes(aiguille) ? [i] : []));
-  if (touches.length === 1) return { ...rien(), index: touches[0] ?? null, matched_by: "substring" };
+  if (touches.length === 1) return { ...rien(), index: touches[0] ?? null };
   if (touches.length > 1) return { ...rien(), candidates: touches };
   const a = Array.from(aiguille).slice(0, CLOSEST_CHARS);
   let meilleur: number | null = null;
@@ -221,9 +213,7 @@ export function resolveTarget(
     const s = couvert / Math.max(1, a.length);
     if (s > score) [meilleur, score] = [i, s];
   });
-  if (meilleur !== null && score >= 0.6)
-    return { ...rien(), closest_index: meilleur, closest_score: Number(fixedText(Math.min(score, 1), 2)) };
-  return rien();
+  return { ...rien(), closest_index: score >= 0.6 ? meilleur : null };
 }
 
 const verrousInternes = new Map<string, Verrou>();
@@ -332,10 +322,6 @@ export class MarkdownStore {
   /** Size of the serialized store in UTF-16 units: the memory character limit (`charLimit`), counted like the memory routes and the settings page. */
   async charCount(): Promise<number> {
     return serialize(await this.entries()).length;
-  }
-
-  async usagePct(): Promise<number> {
-    return this.charLimit <= 0 ? 0 : Number(fixedText((100 * (await this.charCount())) / this.charLimit, 1));
   }
 
   async add(content: string | null | undefined): Promise<StoreOpResult> {

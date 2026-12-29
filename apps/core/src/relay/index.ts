@@ -279,26 +279,10 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
   return relais;
 }
 
-export { checkPreviewToken, familleJetonApercu, makePreviewToken, previewPathUid, TTL_S } from "./apercu";
-export {
-  codeFermeture,
-  isPreviewPath,
-  isRelayedPath,
-  PREVIEW_PREFIXES,
-  RELAY_PREFIXES,
-  SERVIS_PAR_MAIN,
-  upstreamPath,
-} from "./chemins";
-export { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "./hotes";
-export type { SandboxHost } from "./hotes";
-export { entetesRelais, identiteRelais, profilReseauDesReglages, resolveNetworkProfileId } from "./identite";
-export { hostForUser, leastLoaded, placementOf } from "./placement";
-export {
-  FILE_HISTORY_SESSION_PATH,
-  fetchRelayedBytes,
-  ouvrirSessionHistorique,
-  pushSkillsMirror,
-} from "./services";
+export { familleJetonApercu } from "./apercu";
+export { PREVIEW_PREFIXES, RELAY_PREFIXES } from "./chemins";
+export { sandboxHostFor } from "./hotes";
+export { entetesRelais, identiteRelais } from "./identite";
 
 /** Sandbox relay routes, main only; the relay itself is built by the base. */
 export const module: CoreModule = {

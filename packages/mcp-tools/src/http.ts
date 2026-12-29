@@ -17,7 +17,7 @@ import { VERSION_PROTOCOLE_DEFAUT, VERSIONS_PROTOCOLE } from "./serveur";
 import type { ServeurOutils, SessionOutils } from "./serveur";
 
 export const HTTP_MOUNT_PATH = "/mcp";
-export const MESSAGES_PATH = "/messages/";
+const MESSAGES_PATH = "/messages/";
 const PING_MS = 15_000;
 const TERMINEES_MAX = 4096;
 /** Tampon d'écriture d'un flux SSE au-delà duquel le client, trop lent, est coupé. */

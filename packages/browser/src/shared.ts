@@ -6,13 +6,12 @@ export {
   deleteSitesBulk,
   detectSessionUrl,
   detectSitesFromText,
-  getSiteStats,
-  getTreeJson,
   listSitesWithStats,
   markSiteStale,
   normalizeUrl,
   renderFullDomForPrompt,
   renderSiteContextual,
+  siteKnown,
   wipeAll,
 } from "./ax";
 export type { SiteCredential, SiteCredentials, LireUrlSession } from "./ax";

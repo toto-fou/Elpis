@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/portee.ts — portées et chemins du magasin par compte (USER.md par compte, MEMORY.md par portée), port de llm_core/memory/_scope.py. */
+/** apps/core/src/memory/portee.ts — scopes and paths of the store per account (USER.md per account, MEMORY.md per scope). */
 import { createHash } from "node:crypto";
 import path from "node:path";
 

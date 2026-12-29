@@ -2,7 +2,7 @@
 /** apps/core/src/llm/tokens.ts — SEUL compteur de tokens : exact via la tokenisation du moteur de la cible (selon son profil), repli estimé (chars pondérés, ratio mesuré). */
 import { createHash } from "node:crypto";
 
-import { bestEffort, estDict, setBounded } from "@elpis/common";
+import { bestEffort, estDict, inParallel, setBounded } from "@elpis/common";
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -406,24 +406,6 @@ export async function countRenderedPromptTokensExact(
   return countTokensExact(prompt, modelId, { timeout, addSpecial: true, signal: options.signal });
 }
 
-/** Tâches concurrentes bornées (le `asyncio.Semaphore(8)` des comptages). */
-async function enParallele<T, R>(
-  elements: readonly T[],
-  limite: number,
-  fn: (e: T) => Promise<R>,
-): Promise<R[]> {
-  const sorties: R[] = new Array<R>(elements.length);
-  let prochain = 0;
-  const ouvrier = async (): Promise<void> => {
-    while (prochain < elements.length) {
-      const i = prochain++;
-      sorties[i] = await fn(elements[i] as T);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limite, elements.length) }, ouvrier));
-  return sorties;
-}
-
 /** Tokens d'une conversation : rendu exact d'abord, sinon par message (+4 par message) ; `null` dès qu'un message échappe. */
 export async function countTokensForMessages(
   messages: readonly unknown[],
@@ -438,7 +420,7 @@ export async function countTokensForMessages(
   const textes = messages.filter((m) => estDict(m)).map((m) => messageTextForTokenize(m as Dict));
   if (textes.length === 0) return 0;
   if (tokenizeBackoffActive()) return null;
-  const comptes = await enParallele(textes, 8, (t) => countTokensExact(t, modelId, { timeout, signal }));
+  const comptes = await inParallel(textes, 8, (t) => countTokensExact(t, modelId, { timeout, signal }));
   if (comptes.some((c) => c === null)) return null;
   return (comptes as number[]).reduce((s, c) => s + c + 4, 0);
 }
@@ -499,7 +481,7 @@ export async function countMessagesTokensPerMsg(
   const aFaire = textes.flatMap((t, i) => (t ? [i] : []));
   const comptes: (number | null)[] = new Array<number | null>(textes.length).fill(null);
   if (aFaire.length > 0) {
-    const resultats = await enParallele(aFaire, 8, async (i) => {
+    const resultats = await inParallel(aFaire, 8, async (i) => {
       try {
         return await countTokensExact(textes[i] as string, modelId, { timeout: 5.0, signal: options.signal });
       } catch (e) {

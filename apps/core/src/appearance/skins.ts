@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/appearance/skins.ts — registry of built-in and imported skins: validation, instance state, rendered sheet, served images (shared_infra/appearance/skins.py). */
+/** apps/core/src/appearance/skins.ts — registry of built-in and imported skins: validation, instance state, rendered sheet, served images. */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -209,7 +209,7 @@ function borner(t: string, ou: string, maxlen: number): void {
   if (t.length > maxlen) throw new SkinError(`${ou}: ${maxlen} characters at most.`);
 }
 
-/** `_detect_image`: image type from the first bytes. */
+/** Image type from the first bytes. */
 export function detectImage(tete: Uint8Array): string | null {
   const t = Buffer.from(tete.buffer, tete.byteOffset, tete.byteLength);
   const debut = (octets: string): boolean =>
@@ -321,14 +321,8 @@ const INTERDITS_CSS: readonly (readonly [string, string])[] = [
   ["cross-fade(", "cross-fade() not allowed"],
 ];
 
-/** Skin sheet validated and returned as is; `assetNames`: available images (`null`: not checked); `fichier`: name quoted in refusals. */
-export function validateCss(
-  texte: unknown,
-  assetNames: ReadonlySet<string> | null = null,
-  fichier = "skin.css",
-): string {
-  if (texte === null || texte === undefined) return "";
-  if (typeof texte !== "string") throw new SkinError(`${fichier}: text expected.`);
+/** Skin sheet validated and returned as is; `assetNames`: available images; `fichier`: name quoted in refusals. */
+export function validateCss(texte: string, assetNames: ReadonlySet<string>, fichier = "skin.css"): string {
   if (encodeUtf8Strict(texte).length > MAX_CSS_BYTES)
     throw new SkinError(`${fichier}: ${Math.floor(MAX_CSS_BYTES / 1024)} KB at most.`);
   if (texte.includes("\0")) throw new SkinError(`${fichier}: null byte not allowed.`);
@@ -362,7 +356,7 @@ export function validateCss(
     const a = REF_ASSET.exec(arg);
     const nom = a?.[1];
     if (nom !== undefined && ASSET_RE.test(nom)) {
-      if (assetNames !== null && !assetNames.has(nom))
+      if (!assetNames.has(nom))
         throw new SkinError(`${fichier}: image missing from the package: assets/${nom}.`);
       continue;
     }
@@ -388,7 +382,7 @@ function idsIntegres(): Set<string> {
   return new Set([...builtinSkins().map((s) => s.id), ...aliasIntegres().keys()]);
 }
 
-export const MAX_LABEL_SKIN = 40;
+const MAX_LABEL_SKIN = 40;
 export const MAX_DESC_SKIN = 200;
 
 /** The id of a manifest: a valid, free one, or `SkinError`. */
@@ -734,7 +728,7 @@ export function pluginSkins(): SkinEntry[] {
   });
 }
 
-/** `_all_skins`: built-in then imported, by identifier. */
+/** Built-in then imported, by identifier. */
 export function toutesLesSkins(): Map<string, SkinEntry> {
   const out = new Map<string, SkinEntry>();
   for (const e of builtinSkins()) out.set(e.id, e);
@@ -918,7 +912,7 @@ export function skinDetail(skinId: string): Dict {
   return detail;
 }
 
-/** `_token_block`: declarations of one mode, radius scale added if `--radius` is set alone. */
+/** Declarations of one mode, radius scale added if `--radius` is set alone. */
 export function blocJetons(selecteur: string, jetons: Readonly<Record<string, string>>): string {
   const lignes = Object.entries(jetons).map(([k, v]) => `    ${k}: ${v};`);
   if (Object.hasOwn(jetons, "--radius"))

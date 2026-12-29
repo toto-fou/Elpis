@@ -20,6 +20,6 @@ export function dependancesParDefaut(
     attributsCookie: () => attributs,
     secret: () => config.SESSION_SECRET,
     jetonService,
-    revoquerOauth: (uid) => revoquerOauthDuCompte(base, uid, Date.now() / 1000),
+    revokeGrants: (uid) => revoquerOauthDuCompte(base, uid, Date.now() / 1000),
   };
 }

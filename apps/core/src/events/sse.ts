@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/sse.ts — SSE frames (`\r\n`), hand-written stream and client-side parser. */
-import { integerFromText } from "@elpis/common";
 import type { FastifyReply } from "fastify";
 
 import type { Journal } from "../journal";
@@ -25,7 +24,7 @@ function lignes(prefixe: string, valeur: string): string {
     .join("");
 }
 
-/** `data: …` après l'adaptateur de routes_events.py : les `\n` finaux tombent, chaque ligne devient un champ `data`. */
+/** `data: …` : trailing `\n` dropped, each line becomes a `data` field. */
 export function encoderDonneeSse(donnees: string): string {
   let fin = donnees.length;
   while (fin > 0 && donnees.charCodeAt(fin - 1) === 10) fin--;
@@ -169,7 +168,6 @@ export class AnalyseurSse {
   private type = "";
   private idTampon = "";
   private idValide = "";
-  retry: number | undefined;
 
   get dernierId(): string {
     return this.idValide;
@@ -214,9 +212,5 @@ export class AnalyseurSse {
     if (champ === "data") this.donnees.push(valeur);
     else if (champ === "event") this.type = valeur;
     else if (champ === "id" && !valeur.includes("\0")) this.idTampon = valeur;
-    else if (champ === "retry") {
-      const retry = integerFromText(valeur, { trim: false, sign: "none", unbounded: true });
-      if (retry !== undefined) this.retry = retry;
-    }
   }
 }

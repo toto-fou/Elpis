@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/sessions.ts — index plein texte de l'historique des sessions : écriture, recherche (messages entiers, extraits, lecture par référence) en FTS5 et PostgreSQL (shared_infra/memory/store.py). */
+/** apps/core/src/memory/sessions.ts — full-text index of the session history: writing, search (whole messages, snippets, reading by reference) in FTS5 and PostgreSQL. */
 import { caseFold, readEach, readOne, warnThrottled, safeSlice } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Dialecte, Executeur, Valeur } from "@elpis/db";
@@ -81,7 +81,7 @@ const EXCERPT_CHARS = 220;
 export const SEARCH_ROLES: readonly string[] = ["user", "assistant", "tool", "tool_call"];
 export const MESSAGE_MAX_CHARS = 6000;
 
-/** Ponctuation ramenée à des espaces avant l'analyse, côté index (`pgFtsDocument`) et côté requête (`FTS_PUNCT` de _schema.py). */
+/** Punctuation turned into spaces before the analysis, for the index (`pgFtsDocument`) and for the query. */
 export const PONCTUATION_FTS = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~«»‘’“”…–—·•";
 const PONCTUATION: ReadonlySet<string> = new Set(Array.from(PONCTUATION_FTS));
 

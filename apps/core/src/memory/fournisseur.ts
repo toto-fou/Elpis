@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/fournisseur.ts — fournisseurs de mémoire (interface et fournisseur intégré Markdown au bloc figé par tour), port de _provider.py et _builtin_provider.py. */
+/** apps/core/src/memory/fournisseur.ts — memory providers: the interface, and the built-in Markdown provider whose block is frozen for the turn. */
 import path from "node:path";
 
 import { noteParts, safeSlice } from "@elpis/common";
@@ -15,15 +15,6 @@ import { isProjectFolder, storeFor } from "./portee";
 export abstract class MemoryProvider {
   abstract readonly name: string;
 
-  /** Fournisseur tiers (un seul actif à la fois). */
-  get isExternal(): boolean {
-    return false;
-  }
-
-  async isAvailable(): Promise<boolean> {
-    return true;
-  }
-
   async initialize(_sessionId: string): Promise<void> {}
 
   /** Bloc statique du début de session ; `""` = rien. */
@@ -32,20 +23,6 @@ export abstract class MemoryProvider {
   }
 
   async syncTurn(_userContent: string, _assistantContent: string, _sessionId = ""): Promise<void> {}
-
-  async onMemoryWrite(_action: string, _target: string, _content: string): Promise<void> {}
-
-  async onSessionEnd(_messages: readonly Record<string, unknown>[]): Promise<void> {}
-
-  async shutdown(): Promise<void> {}
-
-  getToolSchemas(): Record<string, unknown>[] {
-    return [];
-  }
-
-  async handleToolCall(_toolName: string, _args: Record<string, unknown>): Promise<string> {
-    return "";
-  }
 }
 
 export interface ReglagesFournisseur {

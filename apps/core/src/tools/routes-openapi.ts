@@ -18,6 +18,7 @@ import {
   validationErrors,
 } from "./openapi";
 import type { PoolOutils } from "./openapi";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { urlAppStricte } from "./mcp/routes-oauth";
 import { premiereValeur } from "../relay/routes";
@@ -53,6 +54,8 @@ function urlServeur(requete: FastifyRequest, family: string): string {
   }
   return `${base}${OPENAPI_PREFIX}/${family}`;
 }
+
+const mainPublic = routesOf(["main"], "public");
 
 export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
   const enVol = new Map<number, number>();
@@ -125,25 +128,17 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
       );
     },
     routes: [
-      {
-        methode: "GET",
-        chemin: `${OPENAPI_PREFIX}/:family/openapi.json`,
-        processus: ["main"],
-        acces: "public",
-        traiter: async (req, rep) => {
-          const { family } = parseParams(req, { path: FAMILY_PATH }).path;
-          await autoriser(req, family);
-          const outils = await outilsOu502(family);
-          void rep.headers(NO_STORE);
-          return buildSpec(family, outils, urlServeur(req, family));
-        },
-      },
-      {
-        methode: "POST",
-        chemin: `${OPENAPI_PREFIX}/:family/:tool`,
-        processus: ["main"],
-        acces: "public",
-        traiter: async (req: FastifyRequest, rep: FastifyReply) => {
+      mainPublic("GET", `${OPENAPI_PREFIX}/:family/openapi.json`, async (req, rep) => {
+        const { family } = parseParams(req, { path: FAMILY_PATH }).path;
+        await autoriser(req, family);
+        const outils = await outilsOu502(family);
+        void rep.headers(NO_STORE);
+        return buildSpec(family, outils, urlServeur(req, family));
+      }),
+      mainPublic(
+        "POST",
+        `${OPENAPI_PREFIX}/:family/:tool`,
+        async (req: FastifyRequest, rep: FastifyReply) => {
           const { family } = parseParams(req, { path: FAMILY_PATH }).path;
           if (!appels.has(req)) await preparerAppel(req);
           const { info, outil } = appels.get(req) as { info: JetonResolu; outil: ToolDescriptor };
@@ -181,7 +176,7 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
             .type("application/json; charset=utf-8")
             .send(JSON.stringify(corps ?? null));
         },
-      },
+      ),
     ],
   };
 }

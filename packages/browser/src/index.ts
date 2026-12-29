@@ -14,8 +14,6 @@ export {
   deleteOwnerCredentials,
   detectSessionUrl,
   detectSitesFromText,
-  getSiteStats,
-  getTreeJson,
   listSitesWithStats,
   loadDomTree,
   inertName,

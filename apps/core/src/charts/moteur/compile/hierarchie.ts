@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/compile/hierarchie.ts — treemap, sunburst et arbre (port de _chart/compile_echarts.py). */
+/** apps/core/src/charts/moteur/compile/hierarchie.ts — treemap, sunburst and tree. */
 import { t } from "../../../language";
 import { entier, flottant, item, sommeTermes } from "../numerics";
 import type { Terme } from "../numerics";

@@ -31,6 +31,7 @@ import type { ApiAccount, Http, ListResult, Provider } from "./providers";
 import { httpJson, NOT_TLS, NOT_TRUSTED, TLS_REFUSED } from "./http";
 import type { HttpOptions } from "./http";
 import { t } from "../language";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
 import { acteurDe } from "../secrets/routes";
@@ -168,17 +169,7 @@ export function createGitFamily(dep: GitDeps): Famille {
   const base = dep.base;
   const record = (req: FastifyRequest, action: string, details: Dict): void =>
     (dep.audit ?? auditEvent)({ ...acteurDe(req), action, details });
-  const route = (
-    method: "GET" | "POST" | "PUT" | "DELETE",
-    path: string,
-    handler: Famille["routes"][number]["traiter"],
-  ) => ({
-    methode: method,
-    chemin: path,
-    processus: ["main"] as const,
-    acces: "session" as const,
-    traiter: handler,
-  });
+  const route = routesOf(["main"], "session");
   return {
     nom: "git",
     routes: [

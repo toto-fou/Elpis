@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/usage-compte.ts — métriques d'usage du compte courant, jamais d'un autre : chats, tokens, messages, routines (shared_infra/observability/routes_usage.py). */
+/** apps/core/src/observability/usage-compte.ts — usage metrics of the current account, never of another: chats, tokens, messages, routines. */
 import { fixedText, integerFromText } from "@elpis/common";
 import { getUsernameById } from "@elpis/auth";
 import { jsonGet } from "@elpis/db";

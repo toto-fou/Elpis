@@ -29,6 +29,7 @@ import {
   savePrompt,
   sharePromptToUsers,
 } from "../chat/prompts";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
@@ -50,17 +51,7 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
     parseParams(req, { path: { prompt_id: intParam() } }).path.prompt_id;
   const pathTemplateId = (req: FastifyRequest): number =>
     parseParams(req, { path: { template_id: intParam() } }).path.template_id;
-  const route = (
-    methode: "GET" | "POST" | "PUT" | "DELETE",
-    chemin: string,
-    traiter: Famille["routes"][number]["traiter"],
-  ) => ({
-    methode,
-    chemin,
-    processus: ["main"] as const,
-    acces: "session" as const,
-    traiter,
-  });
+  const route = routesOf(["main"], "session");
   return {
     nom: "prompts",
     routes: [

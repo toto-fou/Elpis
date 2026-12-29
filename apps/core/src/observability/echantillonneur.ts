@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/echantillonneur.ts — échantillon persisté du process toutes les 5 min (une ligne `proc_sample`, dix jauges), lecture des deux formats (shared_infra/observability/metrics/process_sampler.py). */
+/** apps/core/src/observability/echantillonneur.ts — sample of the process stored every 5 min (one `proc_sample` row, ten gauges), both formats read back. */
 import { existsSync, statSync } from "node:fs";
 
 import { fixedText } from "@elpis/common";

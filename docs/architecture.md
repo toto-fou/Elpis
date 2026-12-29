@@ -565,7 +565,6 @@ independent of the state of the Routines feature.
 | Mechanism | Module | Note |
 |---|---|---|
 | **CSRF** | `packages/auth/src/csrf.ts` | On mutating requests; `Sec-Fetch-Site` primary, `Origin` as fallback; no cookie ⇒ tolerated; exemptions `/api/webhooks/` and `/webview/` (web previews, where the page is foreign to Elpis and acts with no session); WebSocket handshakes are checked separately. A session cookie sent for a page of another site is ignored, except when a link opens Elpis (`installer.ts`) |
-| **Swallowed errors** | `apps/core/src/observability/traces.ts` | Deliberately swallowed error: counted and logged with its stack, without changing the flow; never a cancellation |
 | **Sessions** | `packages/config/src/live.ts` › `sessionCookieAttrs()`; signed cookie `packages/auth/src/cookie.ts` | **Single** source of cookie attributes; `max_age` aligned with the logical expiry |
 | **Revocation** | `revoked_sessions` + `security.session.global_min_ts` | Logout really revokes server-side |
 | **Anti-fixation** | `apps/core/src/accounts/routes.ts` | Session cleared before the account is associated |

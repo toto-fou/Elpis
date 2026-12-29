@@ -795,13 +795,6 @@ export async function* runTurn(
         await onEvent({ type: "error", text: texte, detail, kind });
       }
     } finally {
-      if (res.memManager !== null) {
-        try {
-          await res.memManager.shutdown();
-        } catch (e) {
-          warnThrottled("[turn] memory shutdown", e);
-        }
-      }
       fluxOuvert = false;
       let titrePartiel = plan.title;
       const t = titre as { fini: boolean; valeur: string | null } | null;

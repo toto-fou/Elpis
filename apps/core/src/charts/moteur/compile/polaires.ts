@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/compile/polaires.ts — coordonnées parallèles, radar, barres polaires et tableau (port de _chart/compile_echarts.py). */
+/** apps/core/src/charts/moteur/compile/polaires.ts — parallel coordinates, radar, polar bars and table. */
 
 import { t } from "../../../language";
 import { num } from "../normalise";

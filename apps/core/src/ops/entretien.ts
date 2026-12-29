@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/entretien.ts — passe d'entretien quotidienne de main (purges, balayages, checkpoint WAL), boucle de fond résiliente (shared_infra/ops/maintenance.py). */
+/** apps/core/src/ops/entretien.ts — daily maintenance pass of main (purges, sweeps, WAL checkpoint), resilient background loop. */
 import { setTimeout as attendre } from "node:timers/promises";
 
 import { estErreurAnnulation } from "@elpis/common";
@@ -33,7 +33,7 @@ export type Purge = (retentionJours: number) => number | Promise<number>;
 
 const purges = new Map<NomPurge, Purge>();
 
-/** `purge_session_messages` (memory/store.py) : messages de session au-delà de la rétention (`<= 0` : rien), miroir plein texte nettoyé par la base ; ne lève jamais. */
+/** Session messages beyond the retention (`<= 0`: none), their full-text mirror cleaned by the database; never throws. */
 export async function purgeSessionMessages(
   base: Base,
   retentionJours = 180,

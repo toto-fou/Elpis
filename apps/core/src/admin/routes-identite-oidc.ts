@@ -23,7 +23,8 @@ import { lireReglagesAuth } from "../identity/reglages";
 import type { Fournisseur } from "../identity/reglages";
 import type { OutboundOptions } from "../identity/outbound";
 import type { Journal } from "../journal";
-import type { DefinitionRoute, Famille } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
 import { SORTANT_OIDC, oidcConfigurations } from "../identity/oidc/configuration";
 import { accountsDeps } from "../accounts/routes";
@@ -44,13 +45,7 @@ interface DependancesAdminIdentiteOidc {
 const SANS_CACHE = { "cache-control": "no-store" };
 const ESSAIS_MAX = 2;
 
-function route(
-  methode: "GET" | "POST",
-  chemin: string,
-  traiter: DefinitionRoute["traiter"],
-): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 function creerFamilleAdminIdentiteOidc(dep: DependancesAdminIdentiteOidc): Famille {
   const { base } = dep;

@@ -52,7 +52,7 @@ export interface DependancesJetons extends PorteFraicheur {
   config(): unknown;
   maintenant?(): number;
   /** Revokes the OAuth grants of an account with base writes only (called inside a write, it joins it); returns how many were still valid. */
-  revoquerOauth(userId: number): Promise<number>;
+  revokeGrants(userId: number): Promise<number>;
   avertir?(message: string, erreur: unknown): void;
   informer?(message: string): void;
 }
@@ -275,7 +275,7 @@ export async function revoquerTousAcces(
   const tokens = (await dep.base.run("DELETE FROM tool_tokens WHERE user_id=?", [userId])).changes;
   let grants: number;
   try {
-    grants = await dep.revoquerOauth(userId);
+    grants = await dep.revokeGrants(userId);
   } catch (e) {
     throw new AccessRevocationError(userId, tokens, e);
   }

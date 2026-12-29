@@ -13,7 +13,8 @@ import { modifierConfigJson } from "./config-sous-verrou";
 import { auditerRequete } from "../audit-log/auditer";
 import type { CoreModule } from "../core-module";
 import type { Journal } from "../journal";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { routinesPolicy } from "../routines/policy";
 import type { Scheduler } from "../routines/scheduler";
 import { getRoutineInternal, listRoutines, setRoutineEnabled } from "../routines/store";
@@ -26,9 +27,7 @@ interface AdminRoutinesDeps {
   readonly scheduler: Scheduler;
 }
 
-function route(method: DefinitionRoute["methode"], path: string, handle: Traitement): DefinitionRoute {
-  return { methode: method, chemin: path, processus: ["admin"], acces: "admin", traiter: handle };
-}
+const route = routesOf(["admin"], "admin");
 
 /** The section as the policy applies it: numbers within their bounds, `[0]` for administrators only, every category when the denied list does not read. */
 function currentSettings(): RoutinesSettings {

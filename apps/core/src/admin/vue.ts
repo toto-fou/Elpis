@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/vue.ts — vue d'ensemble de la console : sondes bornées, chiffres de 24 h, sauvegardes et alertes « À traiter » (admin/overview.py). */
+/** apps/core/src/admin/vue.ts — overview of the console: bounded probes, figures of the last 24 h, backups and alerts to handle. */
 import { connect } from "node:net";
 
 import { bestEffort, estDict, fixedText, hostname, port, scaledSize, urlsplit } from "@elpis/common";

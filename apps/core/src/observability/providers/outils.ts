@@ -1,21 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/providers/outils.ts — widgets des appels d'outils : taux d'erreur, volume, latence, échecs (shared_infra/observability/metrics/_v17_providers.py). */
+/** apps/core/src/observability/providers/outils.ts — widgets of the tool calls: error rate, volume, latency, failures. */
 import { fixedText } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 
 import { journal } from "../../journal";
 import { t } from "../../language";
 import { storedAmount, storedCount, storedLabel } from "../figures-schema";
-import { fournisseur, maintenant, tightScopeLabel } from "./base";
-import type { Fournisseur } from "./base";
+import { fournisseur, maintenant, SCOPE_HOURS_CHOICES, tightScopeLabel, tile } from "./base";
+import type { ContexteMetriques, Fournisseur } from "./base";
 
 const log = journal("metrics");
 
-const AVAILABLE_SCOPES_HOURS = [24, 168, 720] as const;
-
 /** The period of the figures: the first known one that holds `hours`. */
 function scopeLabelOutils(hours: number): string {
-  return tightScopeLabel(AVAILABLE_SCOPES_HOURS.find((h) => hours <= h) ?? hours);
+  return tightScopeLabel(SCOPE_HOURS_CHOICES.find((h) => hours <= h) ?? hours);
 }
 
 /** `_read_scope_hours` : la fenêtre passée telle quelle (sans liste blanche), 24 h à défaut. */
@@ -37,11 +35,22 @@ function couleurDuree(ms: number): string {
   return "#10B981";
 }
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+/** Rows of a query over the period; a query that fails is logged and leaves the widget empty. */
+async function periodRows(
+  c: ContexteMetriques,
+  widget: string,
+  hours: number,
+  sql: string,
+): Promise<unknown[][]> {
+  try {
+    return await c.base.valeurs(sql, [maintenant() - hours * 3600]);
+  } catch (e) {
+    log.warn(`[v17/${widget}] query failed: ${e instanceof Error ? e.message : String(e)}`);
+    return [];
+  }
 }
 
-/** Widgets de _v17_providers.py, dans l'ordre de `register_all`. */
+/** Widgets of this file, in the registration order of the registry. */
 export function fournisseursOutils(): Fournisseur[] {
   return [
     fournisseur({
@@ -49,17 +58,16 @@ export function fournisseursOutils(): Fournisseur[] {
       title: "server:metrics.title.tool_error_rate",
       type: "bar",
       width: "full",
-      icon: "ph-wrench",
-      color: "rose",
       category: "performance",
       eventTypes: ["tool_call"],
       getData: async (c, s) => {
         const hours = readScopeHours(s);
-        const comptes = new Map<string, { ok: number; error: number; total: number }>();
-        try {
-          const d = c.base.dialecte;
-          const rows = await c.base.valeurs(
-            `
+        const d = c.base.dialecte;
+        const rows = await periodRows(
+          c,
+          "tool_error_rate",
+          hours,
+          `
                     SELECT ${jsonGet("tags_json", "tool", d)}   AS tool,
                            ${jsonGet("tags_json", "status", d)} AS st,
                            COUNT(*) AS n
@@ -68,19 +76,15 @@ export function fournisseursOutils(): Fournisseur[] {
                     GROUP BY tool, st
                     ORDER BY tool, st
                 `,
-            [maintenant() - hours * 3600],
-          );
-          for (const [tool, st, n] of rows) {
-            const nom = storedLabel(tool, "unknown");
-            const nombre = storedCount(n, "tool call count");
-            let seau = comptes.get(nom);
-            if (seau === undefined) comptes.set(nom, (seau = { ok: 0, error: 0, total: 0 }));
-            if (storedLabel(st, "ok") === "error") seau.error += nombre;
-            else seau.ok += nombre;
-            seau.total += nombre;
-          }
-        } catch (e) {
-          log.warn(`[v17/tool_error_rate] query failed: ${message(e)}`);
+        );
+        const comptes = new Map<string, { error: number; total: number }>();
+        for (const [tool, st, n] of rows) {
+          const nom = storedLabel(tool, "unknown");
+          const nombre = storedCount(n, "tool call count");
+          let seau = comptes.get(nom);
+          if (seau === undefined) comptes.set(nom, (seau = { error: 0, total: 0 }));
+          if (storedLabel(st, "ok") === "error") seau.error += nombre;
+          seau.total += nombre;
         }
         const triables: [string, number, number][] = [];
         for (const [outil, b] of comptes) {
@@ -101,7 +105,7 @@ export function fournisseursOutils(): Fournisseur[] {
           ],
           tooltips: top.map(([t, r, n]) => ({ tool: t, rate: Number(fixedText(r, 1)), calls: n })),
           scope_hours: hours,
-          scopes_available: [...AVAILABLE_SCOPES_HOURS],
+          scopes_available: [...SCOPE_HOURS_CHOICES],
         };
       },
     }),
@@ -110,15 +114,14 @@ export function fournisseursOutils(): Fournisseur[] {
       title: "server:metrics.title.tool_call_volume",
       type: "bar",
       width: "full",
-      icon: "ph-stack",
-      color: "blue",
       category: "performance",
       getData: async (c, s) => {
         const hours = readScopeHours(s);
-        let rows: unknown[][] = [];
-        try {
-          rows = await c.base.valeurs(
-            `
+        const rows = await periodRows(
+          c,
+          "tool_call_volume",
+          hours,
+          `
                     SELECT tool_name, COUNT(*) AS n
                     FROM tool_call_metrics
                     WHERE ts > ?
@@ -126,11 +129,7 @@ export function fournisseursOutils(): Fournisseur[] {
                     ORDER BY n DESC
                     LIMIT 10
                 `,
-            [maintenant() - hours * 3600],
-          );
-        } catch (e) {
-          log.warn(`[v17/tool_call_volume] query failed: ${message(e)}`);
-        }
+        );
         return {
           labels: rows.map((r) => r[0]),
           datasets: [
@@ -141,7 +140,7 @@ export function fournisseursOutils(): Fournisseur[] {
             },
           ],
           scope_hours: hours,
-          scopes_available: [...AVAILABLE_SCOPES_HOURS],
+          scopes_available: [...SCOPE_HOURS_CHOICES],
         };
       },
     }),
@@ -150,15 +149,14 @@ export function fournisseursOutils(): Fournisseur[] {
       title: "server:metrics.title.tool_call_latency",
       type: "bar",
       width: "full",
-      icon: "ph-gauge",
-      color: "amber",
       category: "performance",
       getData: async (c, s) => {
         const hours = readScopeHours(s);
-        let rows: unknown[][] = [];
-        try {
-          rows = await c.base.valeurs(
-            `
+        const rows = await periodRows(
+          c,
+          "tool_call_latency",
+          hours,
+          `
                     SELECT tool_name,
                            AVG(duration_ms) AS avg_ms,
                            COUNT(*)         AS n
@@ -169,11 +167,7 @@ export function fournisseursOutils(): Fournisseur[] {
                     ORDER BY avg_ms DESC
                     LIMIT 10
                 `,
-            [maintenant() - hours * 3600],
-          );
-        } catch (e) {
-          log.warn(`[v17/tool_call_latency] query failed: ${message(e)}`);
-        }
+        );
         const moyennes = rows.map((r) => Number(fixedText(storedAmount(r[1], "tool latency"), 1)));
         return {
           labels: rows.map((r) => r[0]),
@@ -190,38 +184,31 @@ export function fournisseursOutils(): Fournisseur[] {
             calls: storedCount(r[2], "tool call count"),
           })),
           scope_hours: hours,
-          scopes_available: [...AVAILABLE_SCOPES_HOURS],
+          scopes_available: [...SCOPE_HOURS_CHOICES],
         };
       },
     }),
-    fournisseur({
+    tile({
       id: "kpi_tool_failures",
       title: "server:metrics.title.kpi_tool_failures",
-      type: "value",
-      width: "1/4",
       icon: "ph-warning-octagon",
       color: "rose",
       category: "performance",
-      getData: async (c, s) => {
-        const hours = readScopeHours(s);
-        let n = 0;
-        try {
-          const [r] = await c.base.valeurs(
-            "SELECT COUNT(*) FROM tool_call_metrics WHERE ts > ? AND status != 'success'",
-            [maintenant() - hours * 3600],
-          );
-          n = storedCount(r?.[0], "tool failure count");
-        } catch (e) {
-          log.warn(`[v17/kpi_tool_failures] query failed: ${message(e)}`);
-        }
+      read: async (c, _hours, asked) => {
+        const hours = readScopeHours(asked);
+        const [r] = await periodRows(
+          c,
+          "kpi_tool_failures",
+          hours,
+          "SELECT COUNT(*) FROM tool_call_metrics WHERE ts > ? AND status != 'success'",
+        );
+        const n = storedCount(r?.[0], "tool failure count");
         return {
           value: n,
           unit: t("server:metrics.unit.failures_over", { period: scopeLabelOutils(hours) }),
-          color: "rose",
-          icon: "ph-warning-octagon",
           state: n ? "warn" : null,
           scope_hours: hours,
-          scopes_available: [...AVAILABLE_SCOPES_HOURS],
+          scopes_available: [...SCOPE_HOURS_CHOICES],
         };
       },
     }),

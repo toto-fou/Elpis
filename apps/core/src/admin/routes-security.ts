@@ -38,7 +38,8 @@ import type { PortCycleVie } from "./securite";
 import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { reglagesAuthDepuis } from "../identity/reglages";
 import type { Journal } from "../journal";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 import { portCycleVie } from "../ops/redemarrage";
@@ -66,9 +67,7 @@ function accountMode(): string | null {
   return (SERVICE_ACCOUNT_MODES as readonly string[]).includes(mode) ? mode : null;
 }
 
-function route(methode: "GET" | "POST", chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 function isLocalClient(request: FastifyRequest): boolean {
   try {

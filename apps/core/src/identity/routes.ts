@@ -68,7 +68,7 @@ interface DependancesIdentite {
   readonly configurations: FabriqueConfigurations;
   readonly demarrerHistoriqueFichiers?: (uid: number) => Promise<void>;
   readonly logMetric?: (nom: string, valeur: number, etiquettes: Record<string, unknown>) => void;
-  readonly publierSuspension?: (uid: number) => Promise<boolean>;
+  readonly publierSuspension: (uid: number) => Promise<boolean>;
   /** Flux ouverts d'un compte rattaché coupés dans tous les process. */
   readonly revoquer: (uid: number, sid?: string) => Promise<unknown>;
   readonly bac?: SandboxPort;
@@ -92,7 +92,7 @@ function creerFamilleIdentite(dep: DependancesIdentite): Famille {
       base,
       acces: dep.auth,
       maintenant,
-      publierSuspension: dep.publierSuspension ?? (async () => false),
+      publierSuspension: dep.publierSuspension,
       revoquer: dep.revoquer,
       bac: dep.bac,
       journal: dep.journal,

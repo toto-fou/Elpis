@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-view.ts — console: overview, settings awaiting a restart, recent logs and terminals. */
+/** apps/core/src/admin/routes-view.ts — console: overview, settings awaiting a restart and recent logs. */
 import { ligneUtilisateur } from "@elpis/auth";
 import { HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -13,7 +13,8 @@ import { sharedLogPath } from "../events/shared-log";
 import type { EntreeHistorique } from "../events/systeme";
 import type { Journal } from "../journal";
 import { currentLanguage } from "../language";
-import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import { intParam, numberParam, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -21,10 +22,6 @@ import type { CoreContext } from "../core-module";
 import { lireStatutMain, restartPaths, SOURCE_REDEMARRAGE } from "../events";
 import { securityLogState } from "../audit-log/state";
 import { faitsParDefaut, sondesParDefaut } from "./vue";
-
-/** Idle timeout of a terminal and maximum number of sessions per account (tool host). */
-const PTY_IDLE_TIMEOUT_SEC = 1800;
-const MAX_SESSIONS_PER_USER = 4;
 
 interface AdminOverviewDependencies {
   readonly base: Base;
@@ -38,9 +35,7 @@ interface AdminOverviewDependencies {
   readonly maintenant?: () => number;
 }
 
-function route(methode: "GET", chemin: string, acces: Acces, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces, traiter };
-}
+const adminStaff = routesOf(["admin"], "staff");
 
 /** Comma-separated values of a parameter, `null` if it is missing or empty. */
 function csvValues(v: string | undefined): string[] | null {
@@ -154,24 +149,12 @@ export function createAdminOverviewFamily(deps: AdminOverviewDependencies): Fami
     };
   }
 
-  /** Terminals of this process: the admin process hosts none (they live in main and the tool host). */
-  function terminals(): Dict {
-    return {
-      worker_pid: process.pid,
-      count: 0,
-      idle_timeout_sec: PTY_IDLE_TIMEOUT_SEC,
-      max_sessions_per_user: MAX_SESSIONS_PER_USER,
-      sessions: [],
-    };
-  }
-
   return {
     nom: "admin-vue",
     routes: [
-      route("GET", "/api/admin/overview", "staff", overview),
-      route("GET", "/api/admin/restart-status", "staff", restartStatus),
-      route("GET", "/api/admin/logs/recent", "staff", recentLogs),
-      route("GET", "/api/admin/terminal/stats", "admin", terminals),
+      adminStaff("GET", "/api/admin/overview", overview),
+      adminStaff("GET", "/api/admin/restart-status", restartStatus),
+      adminStaff("GET", "/api/admin/logs/recent", recentLogs),
     ],
   };
 }

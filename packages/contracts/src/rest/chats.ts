@@ -3,7 +3,6 @@
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
-import { nestedDeeperThan } from "./nesting";
 
 export const schemaResumeChat = z.object({
   id: z.string(),
@@ -66,30 +65,6 @@ export const schemaCorpsOutilsChat = z.object({ tools: z.array(z.string()) });
 export const schemaCorpsModePlan = z.object({ plan_mode: z.boolean() });
 export const schemaReponseModePlan = z.object({ ok: z.literal(true), plan_mode: z.boolean() });
 
-/** Deepest nesting of arrays and objects a saved message may have: every later turn rewrites the stored history, real messages stay far below. */
-const SAVED_MESSAGE_MAX_DEPTH = 128;
-
-/** Each message is stored as sent: an item is never parsed into a copy (key order and values of the history stay as they are); one nested too deep is out of bounds. */
-export const schemaCorpsSauvegardeMessages = z.object({
-  messages: z.array(z.unknown()).superRefine((messages, ctx) => {
-    for (const [i, m] of messages.entries())
-      if (nestedDeeperThan(m, SAVED_MESSAGE_MAX_DEPTH))
-        ctx.addIssue({
-          code: "too_big",
-          origin: "array",
-          maximum: SAVED_MESSAGE_MAX_DEPTH,
-          inclusive: true,
-          path: [i],
-          message: "nesting too deep",
-        });
-  }),
-  title: z.string().optional(),
-});
-/** `skipped` : un run tient le chat, le chat n'existe plus, ou le contenu reçu est plus court que le stocké. */
-export const schemaReponseSauvegardeMessages = z.object({
-  ok: z.literal(true),
-  skipped: z.enum(["generation_running", "absent", "stale"]).optional(),
-});
 export const schemaCorpsIdsChats = z.object({ ids: z.array(z.string()).max(10_000) });
 export const schemaReponseSuppressions = z.object({ ok: z.literal(true), deleted: entier });
 export const schemaReponseArchivages = z.object({ ok: z.literal(true), archived: entier });

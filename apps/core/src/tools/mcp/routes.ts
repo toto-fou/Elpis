@@ -44,6 +44,7 @@ import { ipDeRequete } from "../../audit-log/auditer";
 import { t } from "../../language";
 import { getCategories, toolInfo } from "../categories";
 import { friendlyMcpError, maskAddress, resolveMcpClient } from "./clients";
+import { routesOf } from "../../routes";
 import type { Famille } from "../../routes";
 import { refusMcpEnHttp } from "../../secrets/mcp";
 import { requestAccountId } from "../../accounts/routes";
@@ -349,23 +350,20 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
   return resultat;
 }
 
+const mainSession = routesOf(["main"], "session");
+const mainAdmin = routesOf(["main"], "admin");
+
 function creerFamilleMcp(dep: DependancesMcp): Famille {
-  const route = (
-    methode: "GET" | "POST" | "PUT" | "DELETE",
-    chemin: string,
-    acces: "session" | "admin",
-    traiter: (req: FastifyRequest) => unknown,
-  ) => ({ methode, chemin, processus: ["main"] as const, acces, traiter });
   return {
     nom: "mcp",
     routes: [
-      route("GET", "/api/mcp/categories", "session", (req) => categories(req)),
-      route("GET", "/api/mcp/manifest-servers", "session", (req) => serveursDuManifeste(req)),
-      route("GET", "/api/mcp/shared-servers", "session", (req) => listerPartages(dep, req)),
-      route("POST", "/api/mcp/shared-servers", "admin", (req) => publier(dep, req)),
-      route("PUT", "/api/mcp/shared-servers/:server_id", "admin", (req) => modifierPartage(dep, req)),
-      route("DELETE", "/api/mcp/shared-servers/:server_id", "admin", (req) => retirerPartage(dep, req)),
-      route("POST", "/api/mcp/test", "session", (req) => tester(dep, req)),
+      mainSession("GET", "/api/mcp/categories", (req) => categories(req)),
+      mainSession("GET", "/api/mcp/manifest-servers", (req) => serveursDuManifeste(req)),
+      mainSession("GET", "/api/mcp/shared-servers", (req) => listerPartages(dep, req)),
+      mainAdmin("POST", "/api/mcp/shared-servers", (req) => publier(dep, req)),
+      mainAdmin("PUT", "/api/mcp/shared-servers/:server_id", (req) => modifierPartage(dep, req)),
+      mainAdmin("DELETE", "/api/mcp/shared-servers/:server_id", (req) => retirerPartage(dep, req)),
+      mainSession("POST", "/api/mcp/test", (req) => tester(dep, req)),
     ],
   };
 }

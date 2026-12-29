@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/spec.ts — arguments d'appel (tolérants) → spécification canonique `Spec` (port de _chart/spec.py). */
+/** apps/core/src/charts/moteur/spec.ts — call arguments (tolerant) → canonical specification `Spec`. */
 import { estDict, generalText } from "@elpis/common";
 
 import { AMBIGUOUS, matchColumn, Notes, num, profile, resolveKind, toRecords } from "./normalise";
@@ -150,7 +150,6 @@ export class Spec {
   levels: Column[] = [];
   readonly opts: OptionsSpec;
   readonly tree: unknown[] | null;
-  autoFrom: string | null = null;
 
   constructor(
     kind: string,
@@ -416,7 +415,6 @@ export function buildSpec(rawArgs: unknown): Spec {
   spec.size = matchColumn(arg(args, "size"), cols, notes, "size");
 
   if (spec.kind === "auto") {
-    spec.autoFrom = "auto";
     spec.kind = chooseKind(spec);
     notes.fix(`type auto chose '${spec.kind}'`);
   }

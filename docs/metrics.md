@@ -83,3 +83,6 @@ fournisseur({
   getData: async (ctx, scope) => ({ labels: [], datasets: [] }),
 });
 ```
+
+A figure (`value`, a quarter of the width) is a `tile`: its icon and colour, and a `read` that
+returns the value, its unit and what the state adds or replaces.

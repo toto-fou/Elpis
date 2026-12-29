@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/scheduler.ts — scheduler and executor of the routines (scheduling/routines_scheduler.py): leader loop aligned on the minute, measured catch-up, orphans, admission, run through the agent loop, retries, cancellation, chaining, notifications, drain. */
+/** apps/core/src/routines/scheduler.ts — scheduler and executor of the routines: leader loop aligned on the minute, measured catch-up, orphans, admission, run through the agent loop, retries, cancellation, chaining, notifications, drain. */
 import { AsyncResource } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 
@@ -357,7 +357,7 @@ export interface SchedulerDeps {
   readonly bootId?: string;
   /** The agent loop (replaced by the tests). */
   readonly runner?: (o: OptionsRun) => Promise<SortieRun>;
-  /** `_llm_reachable` (replaced by the tests). */
+  /** Whether the built-in engine answers (replaced by the tests). */
   readonly llmReachable?: () => Promise<boolean>;
   /** Freshness of the active providers; without it, an external account is stale. */
   readonly freshness?: () => Promise<Fraicheurs>;
@@ -420,7 +420,7 @@ export class Scheduler {
     this.localReserved = dep.localReserved ?? (() => false);
   }
 
-  /** `scheduler_alive`: leader AND a loop that ticked recently (a dead loop keeps the lock but stops ticking). */
+  /** Leader AND a loop that ticked recently (a dead loop keeps the lock but stops ticking). */
   schedulerAlive(): boolean {
     if (!this.leader.held || this.lastTick === null) return false;
     return Date.now() / 1000 - this.lastTick < TICK_SECONDS * 2 + 30;
@@ -431,13 +431,13 @@ export class Scheduler {
     return [...this.runs.values()].filter((r) => !r.finished).length;
   }
 
-  /** `start_routines_scheduler`: the loop until the process stops (no timer holds it). */
+  /** The loop until the process stops (no timer holds it). */
   start(signal: AbortSignal): Promise<void> {
     log.info(`[ROUTINES] scheduler started (boot_id=${this.bootId})`);
     return this.loop(signal);
   }
 
-  /** `_routines_loop`: one tick per minute; only the leader reconciles, measures skipped minutes and evaluates. */
+  /** One tick per minute; only the leader reconciles, measures skipped minutes and evaluates. */
   async loop(signal: AbortSignal): Promise<void> {
     let last: string | null = null;
     let lastTickTime: Date | null = null;
@@ -487,7 +487,7 @@ export class Scheduler {
     }
   }
 
-  /** `_evaluate_due_routines`: cron, atomic claim of the minute, built-in engine health (routines without a connector, one probe per tick at most), launch. */
+  /** Cron, atomic claim of the minute, built-in engine health (routines without a connector, one probe per tick at most), launch. */
   async evaluate(routines: readonly Routine[], now: Date, key: string, signal?: AbortSignal): Promise<void> {
     let llmUp: boolean | null = null;
     for (const r of routines) {
@@ -522,7 +522,7 @@ export class Scheduler {
     log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (account to sign in again)`);
   }
 
-  /** `launch_run`: atomic admission (account cap and queue, anti-overlap guard) then run in this process, or held waiting unless the process is stopping; `null` = a logged `skipped` run. */
+  /** Atomic admission (account cap and queue, anti-overlap guard) then run in this process, or held waiting unless the process is stopping; `null` = a logged `skipped` run. */
   async launchRun(routine: Routine, o: LaunchOptions): Promise<number | null> {
     const uid = routine.owner_user_id;
     const rid = routine.id;
@@ -760,7 +760,7 @@ export class Scheduler {
     for (const [k, t] of this.cancellations) if (t < limit) this.cancellations.delete(k);
   }
 
-  /** `drain_running_runs`: cancels and waits for this process's runs (including downstream runs launched during the drain); number cancelled. */
+  /** Cancels and waits for this process's runs (including downstream runs launched during the drain); number cancelled. */
   async drain(timeoutS = DRAIN_TIMEOUT_S): Promise<number> {
     let total = 0;
     const limit = performance.now() + Math.max(0, timeoutS) * 1000;
@@ -800,7 +800,7 @@ export class Scheduler {
     if (n) log.info(`[SHUTDOWN] ${n} routine run(s) canceled`);
   }
 
-  /** `_execute_routine_run_mesure`: the run inside its execution scope, final status read back from the database. */
+  /** The run inside its execution scope, final status read back from the database. */
   private async executeMeasured(
     routine: Routine,
     runId: number,
@@ -839,7 +839,7 @@ export class Scheduler {
     );
   }
 
-  /** `execute_routine_run`: a headless run then its summary; a cancellation surfaces after logging (user stop = `cancelled`). */
+  /** A headless run then its summary; a cancellation surfaces after logging (user stop = `cancelled`). */
   async executeRun(
     requestedRoutine: Routine,
     runId: number,
@@ -1103,7 +1103,7 @@ export class Scheduler {
     }
   }
 
-  /** `_heartbeat_loop`: one heartbeat per minute bounded to 10 s; never given up on failures (a passing contention does not orphan a live run). */
+  /** One heartbeat per minute bounded to 10 s; never given up on failures (a passing contention does not orphan a live run). */
   private async beat(runId: number, signal: AbortSignal): Promise<void> {
     let failures = 0;
     let warned = false;
@@ -1134,7 +1134,7 @@ export class Scheduler {
     }
   }
 
-  /** `_notify_run_end`: per `notify_on`, then the routine's `notify_keep` cap (purge after emission). */
+  /** Per `notify_on`, then the routine's `notify_keep` cap (purge after emission). */
   async notifyRunEnd(routine: Routine, uid: number, ok: boolean, detail: string): Promise<void> {
     if (!notifyWanted(routine, ok)) return;
     const rid = routine.id;
@@ -1149,7 +1149,7 @@ export class Scheduler {
     }
   }
 
-  /** `_emit_run_notification`: persistence and live event; never throws. */
+  /** Persistence and live event; never throws. */
   async emitNotification(
     uid: number,
     routineId: number,
@@ -1174,7 +1174,7 @@ export class Scheduler {
     }
   }
 
-  /** `_fire_chained_routines`: downstream routines per their condition, same owner, bounded depth; best effort. */
+  /** Downstream routines per their condition, same owner, bounded depth; best effort. */
   async fireDownstream(
     routine: Routine,
     runId: number,
@@ -1226,7 +1226,7 @@ export function processScheduler(): Scheduler | null {
   return current;
 }
 
-/** `_llm_reachable`: the engine's `/health`; a failed probe lets the run go (it will log the real error). */
+/** The engine's `/health`; a failed probe lets the run go (it will log the real error). */
 async function llmReachable(): Promise<boolean> {
   try {
     return (await getLlmHealth())["server_reachable"] === true;

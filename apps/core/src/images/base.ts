@@ -6,7 +6,6 @@ import { dimensionsImage, IMAGE_FORMATS, ImageError, sniffMime } from "@elpis/im
 import type { Dimensions } from "@elpis/images";
 
 export { ImageError, sniffMime };
-export type { OptionsErreurImage } from "@elpis/images";
 
 export const HINT_ADMIN = "Check Administration › Models & services › Images.";
 /** Attente maximale en file (sd-server) ou d'un créneau (service OpenAI), en plus du délai de calcul. */

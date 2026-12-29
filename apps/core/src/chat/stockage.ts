@@ -454,7 +454,7 @@ export async function archiveChatsBeyondCap(x: Executeur, uid: number): Promise<
 }
 
 /** A chat title as stored: trimmed, 60 characters at most. */
-export function storedTitle(title: string): string {
+function storedTitle(title: string): string {
   return safeSlice(title.trim(), 0, 60);
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/notifications/routes.ts — centre de notifications du compte : liste, compteur, lu/non lu, suppression (shared_infra/notifications/routes.py). */
+/** apps/core/src/notifications/routes.ts — notification centre of the account: list, counter, read/unread, deletion. */
 import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
@@ -12,7 +12,8 @@ import {
   markRead,
   markUnread,
 } from "./stockage";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import { intParam, parseParams } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -22,9 +23,7 @@ interface DependancesNotifications {
   readonly base: Base;
 }
 
-function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["main"], acces: "session", traiter };
-}
+const route = routesOf(["main"], "session");
 
 const idNotification = (req: FastifyRequest): number =>
   parseParams(req, { path: { notif_id: intParam() } }).path.notif_id;

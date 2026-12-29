@@ -2,7 +2,7 @@
 /** apps/core/src/images/enhance.ts — the main model rewrites an image request before the engine gets it: a new image, a change to an existing one, or a video; strictly best effort: a failure, a timeout or a doubtful answer leaves the request as typed. */
 import { readFileSync, statSync } from "node:fs";
 
-import { errorMessage, isAbsent, safeSlice, trimChars, warnThrottled } from "@elpis/common";
+import { errorMessage, isAbsent, safeSlice, trimChars, warnThrottled, within } from "@elpis/common";
 
 import { journal } from "../journal";
 import { promptFile } from "../prompts/system";
@@ -153,35 +153,27 @@ export async function enhancePrompt(prompt: string, options: EnhanceOptions): Pr
   const messages = messagesFor(safeSlice(prompt, 0, 4000), options);
   const call = options.llmCall ?? appelEnrichissement();
   if (options.signal?.aborted) throw options.signal.reason;
-  const controller = new AbortController();
-  const relay = (): void => controller.abort(options.signal?.reason);
-  options.signal?.addEventListener("abort", relay, { once: true });
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, TIMEOUT_SEC * 1000);
+  const abandon = new AbortController();
   let output: string;
   try {
     if (call === null) throw new Error("main model call not installed");
     const running = call(messages, {
       model: options.model,
       chatId: options.chatId ?? "",
-      signal: controller.signal,
+      signal: abandon.signal,
     });
-    output = await new Promise<string>((ok, ko) => {
-      controller.signal.addEventListener("abort", () => ko(controller.signal.reason), { once: true });
-      running.then(ok, ko);
+    output = await within(running, {
+      ms: TIMEOUT_SEC * 1000,
+      late: () => "",
+      signal: options.signal,
+      abandon,
     });
+    if (abandon.signal.aborted) return { prompt: null, failure: "timeout" };
   } catch (e) {
     if (options.signal?.aborted) throw e;
-    if (timedOut) return { prompt: null, failure: "timeout" };
     const name = e instanceof Error ? e.name : typeof e;
     log.info(`prompt not enhanced: ${name}: ${[...errorMessage(e)].slice(0, 160).join("")}`);
     return { prompt: null, failure: "unavailable" };
-  } finally {
-    clearTimeout(timer);
-    options.signal?.removeEventListener("abort", relay);
   }
   const cleaned = clean(String(output || ""), prompt);
   return cleaned === null ? { prompt: null, failure: "unusable" } : { prompt: cleaned, failure: null };

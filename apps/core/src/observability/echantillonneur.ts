@@ -11,7 +11,7 @@ import { journal } from "../journal";
 import { arreterSuiviBoucle, latenceBoucle, suivreBoucle } from "./boucle";
 import type { LatenceBoucle } from "./boucle";
 import { logMetric } from "./metriques-evenements";
-import { SondeProcessus } from "./sondes";
+import { openFiles, processStatus } from "./sondes";
 
 const log = journal("metrics");
 
@@ -61,20 +61,16 @@ function walMo(chemin: string = config.DB_PATH): number {
 export type Echantillons = readonly (readonly [string, () => number])[];
 
 /** The ten gauges in fixed order, then the loop latency; a throwing accessor is omitted from the sample. */
-export function echantillonsDuProcess(proc: SondeProcessus | null = new SondeProcessus()): Echantillons {
-  const exigerProc = (): SondeProcessus => {
-    if (proc === null) throw new Error("psutil unavailable");
-    return proc;
-  };
+export function echantillonsDuProcess(): Echantillons {
   return [
     ["proc_active_chat_tasks", () => compteur("tachesChat")],
     ["proc_pty_terminals", () => compteur("terminaux")],
     ["proc_sse_clients", () => compteur("clientsSse")],
     ["proc_bg_tasks", () => compteur("tachesFond")],
     ["proc_routine_tasks", () => compteur("routines")],
-    ["proc_rss_mb", () => Number(fixedText(exigerProc().rss() / MIO, 1))],
-    ["proc_num_fds", () => exigerProc().numFds()],
-    ["proc_num_threads", () => exigerProc().numThreads()],
+    ["proc_rss_mb", () => Number(fixedText(processStatus("VmRSS") / 1024, 1))],
+    ["proc_num_fds", openFiles],
+    ["proc_num_threads", () => processStatus("Threads")],
     ["proc_sqlite_wal_mb", () => walMo()],
     ["proc_scheduler_alive", () => compteur("planificateurVivant")],
     // Propres au TS : latence de la boucle d'événements de la dernière minute (garde-fou de performance).

@@ -85,15 +85,7 @@ export {
   PoolMcp,
 } from "./pool";
 export type { ClientMcp, OptionsAppel, OptionsAppelClient, OptionsPool, OutilMcp, SurJournal } from "./pool";
-export {
-  course,
-  DelaiDepasse,
-  delaiMinuterie,
-  raisonAnnulation,
-  Semaphore,
-  signalBorne,
-  Verrou,
-} from "./concurrence";
+export { course, DelaiDepasse, raisonAnnulation, signalBorne } from "./concurrence";
 export * from "./invalidation";
 export { brancherGardeUrl, deConfiance, marquerConfiance } from "./ports";
 export * from "./schema-json";

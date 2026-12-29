@@ -17,7 +17,7 @@ import {
   retenirChoixProfil,
 } from "@elpis/sandbox";
 import type { SandboxConfig, EtatBac, UserSandbox } from "@elpis/sandbox";
-import { decoderUtf8, HttpError, journalDe, warnThrottled, safeSlice } from "@elpis/common";
+import { decoderUtf8, HttpError, journalDe, warnThrottled, safeSlice, within } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { schemaCorpsBacMoi } from "@elpis/contracts";
@@ -97,12 +97,7 @@ async function avecDelai<T>(ms: number, f: (signal: AbortSignal) => Promise<T>):
       `sandbox: late failure after the deadline (${e instanceof Error ? e.name : "error"})`,
     ),
   );
-  return Promise.race([
-    appel,
-    new Promise<never>((_ok, ko) => {
-      signal.addEventListener("abort", () => ko(signal.reason as Error), { once: true });
-    }),
-  ]);
+  return within(appel, { signal });
 }
 
 function estDelai(e: unknown): boolean {

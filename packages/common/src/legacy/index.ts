@@ -17,14 +17,7 @@ export {
 } from "./dict";
 export { decoderUtf8Py } from "./fichiers";
 export { FlottantPy, pyJsonDumps, versFlottantPy } from "./json";
-export {
-  chargerJsonPy,
-  ErreurJsonPy,
-  ErreurLecturePy,
-  pyJsonLoads,
-  pyJsonLoadsOctets,
-  texteJsonPy,
-} from "./json-lecture";
+export { chargerJsonPy, ErreurLecturePy, pyJsonLoads, pyJsonLoadsOctets, texteJsonPy } from "./json-lecture";
 export { arrondiEntierPy, arrondiPy } from "./nombres";
 export { clesOrdonnees, noterOrdreDesCles } from "./ordre";
 export {

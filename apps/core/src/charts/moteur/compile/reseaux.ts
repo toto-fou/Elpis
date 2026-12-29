@@ -16,11 +16,7 @@ type Lien = [string, string, number];
 function edges(spec: Spec): [Lien[], string, string] {
   const cols = spec.cols;
   const d = dims(cols);
-  const src =
-    byName(cols, "source", ["text", "date"]) ??
-    (spec.x !== null && d.includes(spec.x) ? spec.x : null) ??
-    d[0] ??
-    null;
+  const src = byName(cols, "source", ["text", "date"]) ?? d[0] ?? null;
   const tgt = byName(cols, "target", ["text", "date"]) ?? d.find((c) => c !== src) ?? null;
   if (src === null || tgt === null || src === tgt)
     throw new SpecError(
@@ -31,7 +27,7 @@ function edges(spec: Spec): [Lien[], string, string] {
         { source: "Budget", target: "Premises", value: 25 },
       ],
     );
-  const vcol = (spec.ys.length > 0 ? spec.ys : measures(cols))[0] ?? null;
+  const vcol = measures(cols)[0] ?? null;
   const agg = new Map<string, Lien>();
   let selfLoops = 0;
   for (const r of spec.rows) {

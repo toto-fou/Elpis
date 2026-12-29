@@ -90,7 +90,7 @@ export function cRadar(spec: Spec): [Opt, string] {
   } else [axes, series] = cartesian(spec);
   const valeurs = series.flatMap((s) => s.data.filter((v): v is number => v !== null));
   const mx = valeurs.length > 0 ? valeurs.reduce((a, b) => (b > a ? b : a)) : 1;
-  const top = niceCeil(mx).sortie;
+  const top = Number(niceCeil(mx));
   const o = base(spec);
   o["radar"] = {
     indicator: axes.map((a) => ({ name: a, max: top })),

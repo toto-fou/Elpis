@@ -3,29 +3,19 @@
 import { statfsSync } from "node:fs";
 
 import { sandboxUsageBytes, seuilsDisque } from "@elpis/sandbox";
-import { HttpError, warnThrottled } from "@elpis/common";
+import { HttpError, inTurn, warnThrottled, within } from "@elpis/common";
+import type { Places } from "@elpis/common";
 import { configFile, sandboxImportMaxPct } from "@elpis/config";
 
 import type { FilesCallback } from "./common";
 import { redactedCause } from "../redacted-cause";
 
 const MIO = 1024 * 1024;
-const verrous = new Map<number, Promise<void>>();
+const verrous = new Map<number, Places>();
 
 /** `_quota_lock_for` : contrôle de capacité puis écriture sérialisés par compte (un seul process sert le bac : pas de `flock`). */
-export async function sousVerrouQuota<T>(uid: number, f: () => Promise<T>): Promise<T> {
-  const avant = verrous.get(uid) ?? Promise.resolve();
-  let liberer: () => void = () => undefined;
-  const tenu = new Promise<void>((fin) => (liberer = fin));
-  const suite = avant.then(() => tenu);
-  verrous.set(uid, suite);
-  await avant;
-  try {
-    return await f();
-  } finally {
-    liberer();
-    if (verrous.get(uid) === suite) verrous.delete(uid);
-  }
+export function sousVerrouQuota<T>(uid: number, f: () => Promise<T>): Promise<T> {
+  return inTurn(verrous, uid, f);
 }
 
 /** `_user_quota_mb` : surcharge du compte, sinon `app.sandbox_quota_mb` ; 0 = illimité ; surcharge inconnue (core injoignable) : 503. */
@@ -72,21 +62,12 @@ export function remplissageVolume(racine: string): number | null {
 export const reglagesRemplissage = { fraicheurRefusS: 5, attenteQuotaMs: 400 };
 
 /** `p` s'il aboutit dans `ms`, sinon `null` (la mesure finit et remplit le cache) ; une panne donne `null`. */
-export async function bornee<T>(p: Promise<T | null>, ms: number): Promise<T | null> {
-  let minuterie: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      p.catch((e: unknown) => {
-        warnThrottled("files: bounded measurement failed", redactedCause(e));
-        return null;
-      }),
-      new Promise<null>((fin) => {
-        minuterie = setTimeout(() => fin(null), ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(minuterie);
-  }
+export function bornee<T>(p: Promise<T | null>, ms: number): Promise<T | null> {
+  const mesure = p.catch((e: unknown) => {
+    warnThrottled("files: bounded measurement failed", redactedCause(e));
+    return null;
+  });
+  return within(mesure, { ms, late: () => null });
 }
 
 const CONSEIL =

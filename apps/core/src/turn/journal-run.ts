@@ -24,6 +24,7 @@ import {
   estDict,
   isErrno,
   isFolderNameAlnum,
+  pauseSeconds,
   stringifyExactInts,
   textOf,
   warnThrottled,
@@ -74,12 +75,7 @@ const DEFAUTS: ReglagesJournal = {
   flushIntervalS: FLUSH_INTERVAL_S,
   maxBytes: null,
   maintenant: () => Date.now() / 1000,
-  dormir: (s, signal) =>
-    new Promise((ok) => {
-      const t = setTimeout(ok, Math.min(s * 1000, 2 ** 31 - 1));
-      t.unref();
-      signal.addEventListener("abort", () => (clearTimeout(t), ok()), { once: true });
-    }),
+  dormir: pauseSeconds,
   balayage: true,
 };
 let reglages: ReglagesJournal = { ...DEFAUTS };

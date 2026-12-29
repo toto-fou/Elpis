@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/readers.ts — how the engine reads one value a model wrote: rows, cell text and identity, numbers, flags, option text; each reader names the forms it accepts. */
+/** apps/core/src/charts/moteur/readers.ts — how the engine reads one value a model wrote: rows, cell text and identity, numbers, option text; each reader names the forms it accepts. */
 import { DecimalJson, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -64,12 +64,7 @@ export function fold(s: unknown): string {
     .replace(/^_+|_+$/g, "");
 }
 
-/** A yes/no option: a JSON boolean; anything else is no. */
-export function flag(v: unknown): boolean {
-  return v === true;
-}
-
-/** Text of an option (title, subtitle, unit), trimmed: text, or a number as its digits; anything else is empty. */
+/** Text of an option (title, unit), trimmed: text, or a number as its digits; anything else is empty. */
 export function optionText(v: unknown): string {
   return typeof v === "string" || numberOf(v) !== null ? scalarText(v).trim() : "";
 }

@@ -6,6 +6,7 @@ import {
   estDict,
   HttpError,
   parseNetwork,
+  Places,
   safeSlice,
   trimEndChars,
   warnThrottled,
@@ -437,25 +438,11 @@ export function comptesDesProfils(
 /** Résolutions des domaines pour l'état de la console : gardées `ttlMs`, `simultanees` à la fois au plus, une seule par nom en cours. */
 export const reglagesEtatDomaines = { ttlMs: 60_000, simultanees: 2 };
 const resolutions = new Map<string, { t: number; v: Promise<string[] | null> }>();
-let resolutionsEnCours = 0;
-const resolutionsEnAttente: (() => void)[] = [];
+const resolving = new Places();
 
 /** Pour les tests : résolutions gardées oubliées. */
 export function oublierEtatDomaines(): void {
   resolutions.clear();
-}
-
-/** Appel sous le plafond de résolutions simultanées ; un créneau libéré passe directement à la suivante en attente. */
-async function sousPlafond<T>(f: () => Promise<T>): Promise<T> {
-  if (resolutionsEnCours < reglagesEtatDomaines.simultanees) resolutionsEnCours++;
-  else await new Promise<void>((r) => resolutionsEnAttente.push(r));
-  try {
-    return await f();
-  } finally {
-    const suivante = resolutionsEnAttente.shift();
-    if (suivante) suivante();
-    else resolutionsEnCours--;
-  }
 }
 
 /** Adresses du moment d'un domaine : `[]` s'il n'existe pas (ENOTFOUND, ENODATA), `null` sur un échec passager (non gardé). */
@@ -464,10 +451,13 @@ function resolution(dom: string, resoudre: (dom: string) => Promise<string[]>): 
   for (const [k, e] of resolutions) if (t - e.t >= reglagesEtatDomaines.ttlMs) resolutions.delete(k);
   const connue = resolutions.get(dom);
   if (connue !== undefined) return connue.v;
-  const v = sousPlafond(() => resoudre(dom)).catch((e: unknown) => {
-    const code = (e as { code?: unknown } | null)?.code;
-    return code === "ENOTFOUND" || code === "ENODATA" ? [] : null;
-  });
+  resolving.resize(reglagesEtatDomaines.simultanees);
+  const v = resolving
+    .run(() => resoudre(dom))
+    .catch((e: unknown) => {
+      const code = (e as { code?: unknown } | null)?.code;
+      return code === "ENOTFOUND" || code === "ENODATA" ? [] : null;
+    });
   resolutions.set(dom, { t, v });
   void v.then((ips) => {
     if (ips === null && resolutions.get(dom)?.v === v) resolutions.delete(dom);

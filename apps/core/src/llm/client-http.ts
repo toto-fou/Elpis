@@ -11,7 +11,9 @@ import {
   CancelledError,
   estErreurAnnulation,
   bestEffort,
+  DelaiDepasse,
   parseStoredJson,
+  Places,
   stringifyExactInts,
   trimEndChars,
 } from "@elpis/common";
@@ -459,8 +461,7 @@ export class ClientHttp {
   readonly limites: Limites;
   private readonly autorites: readonly string[];
   private readonly agents = new Map<number, Agent>();
-  private enCours = 0;
-  private readonly attente: (() => void)[] = [];
+  private readonly places: Places;
   private ferme = false;
 
   constructor(
@@ -468,6 +469,7 @@ export class ClientHttp {
   ) {
     this.delais = options.delais === undefined ? delais(5) : options.delais;
     this.limites = { maxConnections: 100, keepaliveExpiry: 5, ...options.limites };
+    this.places = new Places(this.limites.maxConnections ?? Infinity);
     this.autorites = options.autorites ?? autoritesTls();
   }
 
@@ -494,45 +496,12 @@ export class ClientHttp {
 
   /** Une connexion du pool (`max_connections`), attendue au plus `pool` secondes ; rendue, elle passe au premier en attente. */
   private async prendre(pool: number | null, signal: AbortSignal | undefined): Promise<() => void> {
-    const max = this.limites.maxConnections;
-    if (max === null || this.enCours < max) this.enCours++;
-    else {
-      await new Promise<void>((ok, ko) => {
-        let minuterie: NodeJS.Timeout | undefined;
-        const reveil = (): void => {
-          clearTimeout(minuterie);
-          signal?.removeEventListener("abort", abandon);
-          ok();
-        };
-        const retirer = (): void => {
-          const i = this.attente.indexOf(reveil);
-          if (i >= 0) this.attente.splice(i, 1);
-        };
-        const abandon = (): void => {
-          clearTimeout(minuterie);
-          retirer();
-          ko(
-            new CancelledError("request canceled while waiting for a connection", { cause: signal?.reason }),
-          );
-        };
-        if (pool !== null)
-          minuterie = setTimeout(() => {
-            signal?.removeEventListener("abort", abandon);
-            retirer();
-            ko(new PoolTimeout(""));
-          }, enMs(pool));
-        signal?.addEventListener("abort", abandon, { once: true });
-        this.attente.push(reveil);
-      });
+    try {
+      return await this.places.take({ signal, ms: pool === null ? null : enMs(pool) });
+    } catch (e) {
+      if (e instanceof DelaiDepasse) throw new PoolTimeout("");
+      throw new CancelledError("request canceled while waiting for a connection", { cause: e });
     }
-    let rendu = false;
-    return () => {
-      if (rendu) return;
-      rendu = true;
-      const suivant = this.attente.shift();
-      if (suivant) suivant();
-      else this.enCours--;
-    };
   }
 
   /** `client.stream(méthode, url, …)` : la réponse arrive avant le corps ; l'appelant DOIT la fermer (`aclose`), un corps coupé sans lecteur ne lève jamais hors de lui. */
@@ -637,7 +606,7 @@ export async function avecFlux<T>(
 
 const LLAMA_TIMEOUT_SEC = config.LLAMA_TIMEOUT_SEC;
 
-/** Pool vers un moteur sans plafond : la file d'Elpis borne llama.cpp à ses slots, vLLM et SGLang règlent eux-mêmes leur parallélisme. */
+/** No cap on the connections to an engine: it rules its own parallel requests. */
 const LIMITES_LLM: Limites = {
   maxConnections: null,
   keepaliveExpiry: 300,

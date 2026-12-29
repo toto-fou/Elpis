@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/canal.ts — outils du parent sur un enfant en fond de sa conversation : `task_status` (lire), `task_wait` (attendre son rapport), `task_send` (lui parler, le faire conclure). */
-import { CancelledError } from "@elpis/common";
+import { CancelledError, within } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { parseToolArguments } from "@elpis/mcp-tools";
 
@@ -22,28 +22,6 @@ import {
 
 /** Messages en attente d'un enfant au plus : au-delà, il ne lit plus assez vite (la conclusion reste permise). */
 const BOITE_MAX = 20;
-
-/** Attend `fin` au plus `ms` : vrai si elle est venue, faux au délai ; l'arrêt du tour (signal) lève. */
-async function attendreBorne(fin: Promise<void>, ms: number, signal?: AbortSignal): Promise<boolean> {
-  if (signal?.aborted) throw new CancelledError("task_wait canceled");
-  let minuterie: ReturnType<typeof setTimeout> | undefined;
-  let surArret: (() => void) | undefined;
-  try {
-    return await Promise.race([
-      fin.then(() => true),
-      new Promise<boolean>((ok) => {
-        minuterie = setTimeout(() => ok(false), ms);
-      }),
-      new Promise<boolean>((_, ko) => {
-        surArret = () => ko(new CancelledError("task_wait canceled"));
-        signal?.addEventListener("abort", surArret, { once: true });
-      }),
-    ]);
-  } finally {
-    clearTimeout(minuterie);
-    if (surArret) signal?.removeEventListener("abort", surArret);
-  }
-}
 
 /** Sous-agent en fond de CETTE conversation désigné par `task_id`, `null` sinon. */
 function enFondDuChat(o: OptionsTache, taskId: string): EnFond | null {
@@ -152,7 +130,11 @@ export async function attendreTache(o: OptionsTache, args: Dict, appel?: AppelIn
   if (e === null) return inconnu(o, taskId);
   const signal = signalDe(o, appel);
   const attenteS = Math.min(ATTENTE_MAX_S, Math.max(1, parsed.value.timeout_s ?? ATTENTE_DEFAUT_S));
-  if (e.actif && !(await attendreBorne(e.fin, attenteS * 1000, signal)))
+  const annule = (): never => {
+    throw new CancelledError("task_wait canceled");
+  };
+  const attente = { ms: attenteS * 1000, late: () => false, signal };
+  if (e.actif && (await within(e.fin, attente).catch(annule)) === false)
     return JSON.stringify({
       ok: true,
       ...etatFond(taskId, e),

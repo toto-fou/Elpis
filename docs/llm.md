@@ -10,17 +10,17 @@ OpenAI-compatible or cloud provider) receives the requests as they come and
 orders them itself (llama.cpp: its request queue, `--parallel` slots and, in
 router mode, loading models on demand). Two things stay on the Elpis side:
 
-| Piece | Role |
-|---|---|
-| Account share (`apps/core/src/llm/part-compte.ts`) | `llm.max_requests_per_user` caps the simultaneous engine requests of one account (0, the default: no cap); interactive calls go before background subagents and routines |
+| Piece                                                  | Role                                                                                                                                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Account share (`apps/core/src/llm/part-compte.ts`)     | `llm.max_requests_per_user` caps the simultaneous engine requests of one account (0, the default: no cap); interactive calls go before background subagents and routines       |
 | Model state (`apps/core/src/llm/scheduler/process.ts`) | before a turn, the router inventory of an engine that loads its models on demand tells the chat that the chosen model is being loaded (`queue_status`, then the load progress) |
 
 Unloading a model waits only for the generations in flight: an unload between two calls of an
 agent turn (while a tool runs) goes ahead, and the turn's next call loads the model again. On a
 router, a request naming another model can switch the loaded model.
 
-Image generation keeps its own slots per image engine
-([apps/core/src/llm/scheduler/README.md](../apps/core/src/llm/scheduler/README.md)).
+Image generation keeps its own slots per OpenAI image service: `max_concurrent` generations at a time,
+the next ones in the order they arrive (`takeSlot`, `apps/core/src/images/service.ts`).
 
 **Error taxonomy** (`llmErrorKind`, `apps/core/src/llm/reprises.ts`): each failure is classified as
 `context_overflow`, `invalid_request`, `rate_limited`, `refused`, `loading`, `unreachable`,

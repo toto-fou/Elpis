@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/cycle.ts — startup and shutdown tasks of a process (core and tool host): order, background tasks, bounded graceful stop. */
+import { within } from "@elpis/common";
+
 import type { Journal } from "./journal";
 
 type Action = () => unknown;
@@ -73,27 +75,17 @@ export class CycleDeVie {
     delaiActionMs = this.defaultActionTimeoutMs,
   ): Promise<void> {
     this.annoncerArret();
-    if (this.enCours.size > 0) await borner(Promise.allSettled([...this.enCours]), delaiTachesFondMs);
+    if (this.enCours.size > 0)
+      await within(Promise.allSettled([...this.enCours]), { ms: delaiTachesFondMs, late: () => undefined });
     for (const a of this.arrets) {
       try {
-        const fini = await borner(Promise.resolve().then(a.executer), delaiActionMs);
-        if (!fini) this.journal.warn(`stop: ${a.nom} exceeds ${delaiActionMs / 1000} s, given up`);
+        await within(Promise.resolve().then(a.executer), {
+          ms: delaiActionMs,
+          late: () => this.journal.warn(`stop: ${a.nom} exceeds ${delaiActionMs / 1000} s, given up`),
+        });
       } catch (e) {
         this.journal.warn({ err: e }, `stop: ${a.nom} failed`);
       }
     }
-  }
-}
-
-/** True if the promise settles before the delay; its errors propagate. */
-async function borner(promesse: Promise<unknown>, delaiMs: number): Promise<boolean> {
-  let minuterie: NodeJS.Timeout | undefined;
-  const delai = new Promise<false>((fin) => {
-    minuterie = setTimeout(() => fin(false), delaiMs);
-  });
-  try {
-    return await Promise.race([promesse.then(() => true as const), delai]);
-  } finally {
-    clearTimeout(minuterie);
   }
 }

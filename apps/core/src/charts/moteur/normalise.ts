@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/normalise.ts — tolerant reading of a chart tool call (types, numbers, dates, rows, columns). */
+/** apps/core/src/charts/moteur/normalise.ts — tolerant reading of the data of a chart (numbers, dates, rows, columns). */
 import { decimalFromText, estDict, getCloseMatches, parseJsonNonFinite, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -9,197 +9,6 @@ import { item, maxListe } from "./numerics";
 import { cellText, estDictOuLigne, fold, lg, nameOr, numberOf, paires, scalarText } from "./readers";
 import type { Ligne } from "./readers";
 import { dateValide } from "./temps";
-
-/** Clé = type canonique ; valeurs = alias déjà « pliés ». */
-export const KINDS: Readonly<Record<string, readonly string[]>> = {
-  auto: ["auto", "chart", "graph_auto", "graphique", "graphe_auto", "default", "any"],
-  bar: [
-    "bar",
-    "bars",
-    "barre",
-    "barres",
-    "column",
-    "columns",
-    "colonne",
-    "colonnes",
-    "baton",
-    "batons",
-    "bar_chart",
-    "barchart",
-    "diagramme_en_barres",
-    "diagramme_barres",
-    "grouped_bar",
-    "histo",
-    "vertical_bar",
-  ],
-  line: [
-    "line",
-    "lines",
-    "ligne",
-    "lignes",
-    "courbe",
-    "courbes",
-    "line_chart",
-    "linechart",
-    "trend",
-    "tendance",
-    "evolution",
-    "time_series",
-    "serie_temporelle",
-  ],
-  area: ["area", "aire", "aires", "surface", "area_chart", "zone"],
-  pie: [
-    "pie",
-    "camembert",
-    "secteur",
-    "secteurs",
-    "circulaire",
-    "diagramme_circulaire",
-    "pie_chart",
-    "piechart",
-    "tarte",
-    "pie_of_pie",
-    "bar_of_pie",
-  ],
-  donut: ["donut", "doughnut", "anneau", "beignet", "ring", "donut_chart"],
-  rose: ["rose", "nightingale", "polar_area", "polararea", "rose_chart", "aire_polaire"],
-  scatter: [
-    "scatter",
-    "nuage",
-    "nuage_de_points",
-    "points",
-    "dispersion",
-    "xy",
-    "correlation",
-    "scatter_plot",
-    "scatterplot",
-  ],
-  bubble: ["bubble", "bulle", "bulles", "bubble_chart"],
-  heatmap: ["heatmap", "heat_map", "carte_de_chaleur", "chaleur", "matrix", "matrice", "carte_thermique"],
-  calendar: ["calendar", "calendrier", "calendar_heatmap", "contributions"],
-  treemap: ["treemap", "tree_map", "carte_proportionnelle", "mosaique", "rectangles"],
-  sunburst: ["sunburst", "soleil", "rayons_de_soleil", "anneaux", "multi_niveaux"],
-  sankey: ["sankey", "flux", "flow", "flows", "alluvial", "diagramme_de_flux"],
-  chord: ["chord", "corde", "cordes", "diagramme_d_accords", "accords"],
-  graph: ["graph", "network", "reseau", "graphe", "force", "noeuds", "relations", "liens", "network_graph"],
-  tree: ["tree", "arbre", "organigramme", "org_chart", "orgchart", "hierarchie", "hierarchy", "arborescence"],
-  funnel: ["funnel", "entonnoir", "tunnel", "conversion", "funnel_chart"],
-  gauge: ["gauge", "jauge", "compteur", "speedometer", "cadran"],
-  progress: ["progress", "progression", "avancement", "barre_de_progression", "progress_bar"],
-  kpi: [
-    "kpi",
-    "stat",
-    "stats",
-    "chiffre_cle",
-    "chiffres_cles",
-    "indicateur",
-    "indicateurs",
-    "tuile",
-    "big_number",
-    "metric",
-    "metrics",
-  ],
-  radar: ["radar", "araignee", "toile", "toile_d_araignee", "spider", "web"],
-  polar_bar: ["polar_bar", "barres_polaires", "radial_bar", "radial", "barre_radiale"],
-  boxplot: ["boxplot", "box_plot", "box", "boite_a_moustaches", "moustaches", "violin", "violon", "boites"],
-  histogram: ["histogram", "distribution", "repartition", "frequences", "frequence"],
-  candlestick: [
-    "candlestick",
-    "candle",
-    "chandelier",
-    "chandeliers",
-    "bougie",
-    "bougies",
-    "ohlc",
-    "boursier",
-    "cours",
-    "japanese_candlestick",
-  ],
-  waterfall: ["waterfall", "cascade", "chute_d_eau", "pont", "bridge", "waterfall_chart"],
-  gantt: [
-    "gantt",
-    "planning",
-    "diagramme_de_gantt",
-    "timeline",
-    "chronologie",
-    "frise",
-    "roadmap",
-    "calendrier_projet",
-  ],
-  parallel: ["parallel", "parallele", "paralleles", "coordonnees_paralleles", "parallel_coordinates"],
-  stream: ["stream", "streamgraph", "theme_river", "themeriver", "riviere", "flot"],
-  table: ["table", "tableau", "grid", "grille", "datatable"],
-};
-
-/** A type alias that carries options besides the type. */
-interface AliasOptions {
-  _kind: string;
-  [option: string]: string | boolean;
-}
-
-/** Alias qui portent une option en plus du type. */
-export const ALIAS_OPTIONS = new Map<string, AliasOptions>([
-  ["stacked_bar", { _kind: "bar", stacked: true }],
-  ["barres_empilees", { _kind: "bar", stacked: true }],
-  ["stacked_column", { _kind: "bar", stacked: true }],
-  ["horizontal_bar", { _kind: "bar", horizontal: true }],
-  ["hbar", { _kind: "bar", horizontal: true }],
-  ["barres_horizontales", { _kind: "bar", horizontal: true }],
-  ["bar_horizontal", { _kind: "bar", horizontal: true }],
-  ["stacked_area", { _kind: "area", stacked: true }],
-  ["aires_empilees", { _kind: "area", stacked: true }],
-  ["stepped", { _kind: "line", step: true }],
-  ["step", { _kind: "line", step: true }],
-  ["escalier", { _kind: "line", step: true }],
-  ["spline", { _kind: "line", smooth: true }],
-  ["lissee", { _kind: "line", smooth: true }],
-  ["percent_bar", { _kind: "bar", stacked: true, percent: true }],
-  ["barres_100", { _kind: "bar", stacked: true, percent: true }],
-]);
-
-/** « histogramme » : barres ou histogramme selon la forme des données. */
-export const AMBIGUOUS = new Map<string, readonly [string, string]>([
-  ["histogramme", ["bar", "histogram"]],
-  ["histogrammes", ["bar", "histogram"]],
-]);
-
-const ALIAS_TO_KIND = new Map<string, string>();
-for (const [k, aliases] of Object.entries(KINDS)) for (const a of aliases) ALIAS_TO_KIND.set(a, k);
-
-/** Type canonique (ou null si ambigu ou inconnu), options implicites et note de lecture. */
-export function resolveKind(raw: unknown): [string | null, Dict, string | null] {
-  const f = fold(raw);
-  if (!f) return ["auto", {}, null];
-  const written = cellText(raw);
-  const direct = ALIAS_TO_KIND.get(f);
-  if (direct !== undefined)
-    return [direct, {}, written === direct ? null : `type '${written}' read as '${direct}'`];
-  const avecOptions = ALIAS_OPTIONS.get(f);
-  if (avecOptions !== undefined) {
-    const { _kind: k, ...o } = avecOptions;
-    const extra = Object.entries(o)
-      .map(([a, b]) => `${a}=${String(b).toLowerCase()}`)
-      .join(", ");
-    return [k, o, `type '${written}' read as '${k}' + ${extra}`];
-  }
-  const ambigu = AMBIGUOUS.get(f);
-  if (ambigu !== undefined) return [null, { _ambiguous: ambigu }, null];
-  for (const suffix of ["_chart", "_graph", "_plot", "_diagram", "_diagramme"]) {
-    const k = f.endsWith(suffix) ? ALIAS_TO_KIND.get(f.slice(0, -suffix.length)) : undefined;
-    if (k !== undefined) return [k, {}, `type '${written}' read as '${k}'`];
-  }
-  const [proche] = getCloseMatches(f, [...ALIAS_TO_KIND.keys(), ...ALIAS_OPTIONS.keys()], 1, 0.78);
-  if (proche !== undefined) {
-    const options = ALIAS_OPTIONS.get(proche);
-    if (options !== undefined) {
-      const { _kind: k, ...o } = options;
-      return [k, o, `type '${written}' read as '${k}' (closest match)`];
-    }
-    const k = ALIAS_TO_KIND.get(proche) ?? "";
-    return [k, {}, `type '${written}' read as '${k}' (closest match)`];
-  }
-  return [null, {}, null];
-}
 
 const NULLS = new Set(["", "-", "–", "—", "n/a", "na", "nan", "null", "none", "nd", "n.d.", "?", "/"]);
 const CURRENCIES: readonly (readonly [string, string])[] = [
@@ -442,98 +251,33 @@ const RE_LIGNE_SEPARATEUR = new RegExp(`^[${BLANC_CLASSE}:|-]+$`, "u");
 /** Maximum length of a CSV field. */
 const CSV_LIMITE_CHAMP = 131_072;
 
-/** `list(csv.reader(io.StringIO("\n".join(lignes)), delimiter=delim))` (dialecte excel). */
+/** Cells of CSV lines, quotes respected: a quoted cell may hold the separator, a line break and `""` for one quote; what follows its closing quote stays in the cell. */
 function lireCsv(lignes: readonly string[], delim: string): string[][] {
-  const enregistrements: string[][] = [];
-  let champs: string[] = [];
-  let champ = "";
-  let longueur = 0;
-  type Etat = "debut_enr" | "debut_champ" | "dans_champ" | "dans_guillemets" | "guillemet_dans" | "fin_ligne";
-  let etat: Etat = "debut_enr";
-  const ajouter = (c: string): void => {
-    if (longueur >= CSV_LIMITE_CHAMP) throw new Error(`field larger than field limit (${CSV_LIMITE_CHAMP})`);
-    champ += c;
-    longueur += 1;
+  const text = lignes.join("\n");
+  const rows: string[][] = [[]];
+  let cell = "";
+  let quoted = false;
+  const push = (): void => {
+    if (cell.length > CSV_LIMITE_CHAMP && Array.from(cell).length > CSV_LIMITE_CHAMP)
+      throw new Error(`field larger than field limit (${CSV_LIMITE_CHAMP})`);
+    rows.at(-1)?.push(cell);
+    cell = "";
   };
-  const sauver = (): void => {
-    champs.push(champ);
-    champ = "";
-    longueur = 0;
-  };
-  const courant = (): Etat => etat;
-  const traiter = (c: string | null): void => {
-    switch (etat) {
-      case "debut_enr":
-        if (c === null) return;
-        if (c === "\n" || c === "\r") {
-          etat = "fin_ligne";
-          return;
-        }
-        etat = "debut_champ";
-        traiter(c);
-        return;
-      case "debut_champ":
-        if (c === "\n" || c === "\r" || c === null) {
-          sauver();
-          etat = c === null ? "debut_enr" : "fin_ligne";
-        } else if (c === '"') etat = "dans_guillemets";
-        else if (c === delim) sauver();
-        else {
-          ajouter(c);
-          etat = "dans_champ";
-        }
-        return;
-      case "dans_champ":
-        if (c === "\n" || c === "\r" || c === null) {
-          sauver();
-          etat = c === null ? "debut_enr" : "fin_ligne";
-        } else if (c === delim) {
-          sauver();
-          etat = "debut_champ";
-        } else ajouter(c);
-        return;
-      case "dans_guillemets":
-        if (c === null) return;
-        if (c === '"') etat = "guillemet_dans";
-        else ajouter(c);
-        return;
-      case "guillemet_dans":
-        if (c === '"') {
-          ajouter(c);
-          etat = "dans_guillemets";
-        } else if (c === delim) {
-          sauver();
-          etat = "debut_champ";
-        } else if (c === "\n" || c === "\r" || c === null) {
-          sauver();
-          etat = c === null ? "debut_enr" : "fin_ligne";
-        } else {
-          ajouter(c);
-          etat = "dans_champ";
-        }
-        return;
-      case "fin_ligne":
-        if (c === null) etat = "debut_enr";
-        else if (c !== "\n" && c !== "\r")
-          throw new Error(
-            "new-line character seen in unquoted field - do you need to open the file with newline=''?",
-          );
-    }
-  };
-  lignes.forEach((ligne, i) => {
-    for (const c of ligne) traiter(c);
-    if (i < lignes.length - 1) traiter("\n");
-    traiter(null);
-    if (courant() === "debut_enr") {
-      enregistrements.push(champs);
-      champs = [];
-    }
-  });
-  if (longueur !== 0 || courant() === "dans_guillemets") {
-    sauver();
-    enregistrements.push(champs);
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text.charAt(i + 1) === '"') cell += text.charAt(++i);
+      else quoted = false;
+    } else if (c === '"' && cell === "") quoted = true;
+    else if (c === delim) push();
+    else if (c === "\n") {
+      push();
+      rows.push([]);
+    } else cell += c;
   }
-  return enregistrements;
+  push();
+  return rows;
 }
 
 function rowsWithHeader(rows: readonly (readonly unknown[])[]): Ligne[] {
@@ -587,34 +331,23 @@ function getCi(d: Dict | Ligne, key: string): unknown {
   return null;
 }
 
-function fromChartjs(labels: unknown, datasets: readonly (Dict | Ligne)[], notes: Notes): Ligne[] {
+/** The datasets of another chart library (`label`, `data`): one column each, rows numbered. */
+function fromDatasets(datasets: readonly Dict[], notes: Notes): Ligne[] {
   notes.fix("legacy labels + datasets converted to rows");
-  const etiquettes: unknown[] = Array.isArray(labels) ? labels : [];
-  const donnees = (d: Dict | Ligne): unknown[] => {
-    const v = getCi(d, "data");
-    return Array.isArray(v) ? v : [];
-  };
-  const n = maxListe([etiquettes.length, ...datasets.map((d) => donnees(d).length)]);
-  if (datasets.some((d) => donnees(d).length !== etiquettes.length) && etiquettes.length > 0)
-    notes.warn("series and labels of different lengths: padded with empty values");
-  const labelColumn = t("server:chart.column.label");
-  const names = datasets.map((d, j) =>
+  const columns = datasets.map((d, j): [string, unknown[]] => [
     nameOr(getCi(d, "label"), t("server:chart.series", { number: j + 1 })),
-  );
-  const rows: Ligne[] = [];
-  for (let i = 0; i < n; i++) {
-    const row: Ligne = new Map([[labelColumn, i < etiquettes.length ? etiquettes[i] : `#${i + 1}`]]);
-    datasets.forEach((d, j) => {
-      const vals = donnees(d);
-      row.set(item(names, j), i < vals.length ? vals[i] : null);
-    });
-    rows.push(row);
-  }
-  return rows;
+    getCi(d, "data") as unknown[],
+  ]);
+  const labelColumn = t("server:chart.column.label");
+  return Array.from({ length: maxListe(columns.map(([, vals]) => vals.length)) }, (_, i) => {
+    const row: Ligne = new Map([[labelColumn, `#${i + 1}`]]);
+    for (const [name, vals] of columns) row.set(name, i < vals.length ? vals[i] : null);
+    return row;
+  });
 }
 
 /** Any reasonable form of data as a list of rows. */
-export function toRecords(data: unknown, notes: Notes, labels: unknown = null): Ligne[] {
+export function toRecords(data: unknown, notes: Notes): Ligne[] {
   if (data === null || data === undefined) return [];
   const labelColumn = t("server:chart.column.label");
   const valueColumn = t("server:chart.column.value");
@@ -631,7 +364,7 @@ export function toRecords(data: unknown, notes: Notes, labels: unknown = null): 
       }
       if (lue) {
         notes.fix("data sent as a JSON string: decoded");
-        return toRecords(analysee, notes, labels);
+        return toRecords(analysee, notes);
       }
     }
     return parseTextTable(s, notes) ?? [];
@@ -674,7 +407,7 @@ export function toRecords(data: unknown, notes: Notes, labels: unknown = null): 
       dicts.every((r) => paires(r).some(([k]) => fold(k) === "data")) &&
       dicts.every((r) => Array.isArray(getCi(r, "data")))
     )
-      return fromChartjs(labels, dicts, notes);
+      return fromDatasets(dicts, notes);
     return dicts.map((r) => new Map(paires(r).map(([k, v]) => [k.trim(), v] as [string, unknown])));
   }
   if (data.every((r) => Array.isArray(r))) {
@@ -700,16 +433,6 @@ export function toRecords(data: unknown, notes: Notes, labels: unknown = null): 
     return listes.map((r) => new Map(r.map((x, i) => [item(names, i), x] as [string, unknown])));
   }
   if (data.every((r) => !Array.isArray(r) && !estDict(r))) {
-    if (Array.isArray(labels) && labels.length > 0) {
-      notes.fix("values + labels converted to rows");
-      return data.map(
-        (v, i) =>
-          new Map<string, unknown>([
-            [labelColumn, i < labels.length ? labels[i] : `#${i + 1}`],
-            [valueColumn, v],
-          ]),
-      );
-    }
     notes.fix("list of values converted to rows");
     return data.map((v) => new Map<string, unknown>([[valueColumn, v]]));
   }

@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 
 import { parseStoredSettings, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
-import { encodeUtf8Strict, HttpError, fixedText } from "@elpis/common";
+import { DelaiDepasse, encodeUtf8Strict, HttpError, fixedText, Places } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { speakBodySchema } from "@elpis/contracts";
 import type { Executeur } from "@elpis/db";
@@ -53,99 +53,25 @@ export const REGLAGES_VOIX = {
   cacheMaxOctets: 16 * 1024 * 1024,
 };
 
-/** Délai d'attente d'un créneau dépassé (`asyncio.TimeoutError`). */
-class AttenteDepassee extends Error {
-  override name = "TimeoutError";
-}
-
-/** Sémaphore dont le plafond change sans perdre ses détenteurs : la baisse crée une dette remboursée par les `rendre()`. */
-export class Jauge {
-  capacite: number;
-  private libres: number;
-  private dette = 0;
-  private readonly attentes: (() => void)[] = [];
-
-  constructor(capacite: number) {
-    this.capacite = capacite;
-    this.libres = capacite;
-  }
-
-  private verrouillee(): boolean {
-    return this.libres <= 0 || this.attentes.length > 0;
-  }
-
-  private liberer(): void {
-    const suivant = this.attentes.shift();
-    if (suivant) suivant();
-    else this.libres++;
-  }
-
-  private ajuster(capacite: number): void {
-    const ecart = capacite - this.capacite;
-    this.capacite = capacite;
-    if (ecart > 0) {
-      const rembourse = Math.min(ecart, this.dette);
-      this.dette -= rembourse;
-      for (let i = 0; i < ecart - rembourse; i++) this.liberer();
-    } else if (ecart < 0) {
-      this.dette += -ecart;
-      while (this.dette && !this.verrouillee()) {
-        this.libres--;
-        this.dette--;
-      }
-    }
-  }
-
-  /** Prend un créneau ; `AttenteDepassee` si aucun ne se libère avant `attenteSec`. */
-  async prendre(capacite: number, attenteSec: number): Promise<void> {
-    if (capacite !== this.capacite) this.ajuster(capacite);
-    if (!this.verrouillee()) {
-      this.libres--;
-      return;
-    }
-    await new Promise<void>((ok, ko) => {
-      const reveil = (): void => {
-        clearTimeout(minuterie);
-        ok();
-      };
-      const minuterie = setTimeout(
-        () => {
-          const i = this.attentes.indexOf(reveil);
-          if (i >= 0) this.attentes.splice(i, 1);
-          ko(new AttenteDepassee());
-        },
-        Math.max(0, attenteSec * 1000),
-      );
-      this.attentes.push(reveil);
-    });
-  }
-
-  rendre(): void {
-    if (this.dette) this.dette--;
-    else this.liberer();
-  }
-}
-
-const jauges = new Map<string, Jauge>();
+const engines = new Map<string, Places>();
 const debits = new Map<string, number[]>();
 const cacheTts = new Map<string, [Uint8Array, string]>();
 let horloge: () => number = () => performance.now() / 1000;
 
 /** Tests : vide créneaux, débits et cache ; horloge monotone remplaçable. */
 export function reinitialiserVoix(h?: () => number): void {
-  jauges.clear();
+  engines.clear();
   debits.clear();
   cacheTts.clear();
   horloge = h ?? (() => performance.now() / 1000);
 }
 
-export function jaugeVoix(nom: string, capacite: number): Jauge {
-  let j = jauges.get(nom);
-  if (j === undefined) {
-    j = new Jauge(capacite);
-    jauges.set(nom, j);
-  }
-  return j;
+/** The places of an engine, at its present cap. */
+export function enginePlaces(nom: string, capacite: number): Places {
+  const places = engines.get(nom) ?? new Places();
+  engines.set(nom, places);
+  places.resize(capacite);
+  return places;
 }
 
 /** Exécute `appel` dans un créneau du moteur, ou 503 si aucun ne se libère à temps (attente ≤ 15 s). */
@@ -156,18 +82,19 @@ async function sousPlafond<T>(
   message: string,
   appel: () => Promise<T>,
 ): Promise<T> {
-  const jauge = jaugeVoix(nom, capacite);
+  const ms = Math.min(attenteSec, REGLAGES_VOIX.attenteCreneauMaxSec) * 1000;
+  let rendre: () => void;
   try {
-    await jauge.prendre(capacite, Math.min(attenteSec, REGLAGES_VOIX.attenteCreneauMaxSec));
+    rendre = await enginePlaces(nom, capacite).take({ ms });
   } catch (e) {
-    if (!(e instanceof AttenteDepassee)) throw e;
+    if (!(e instanceof DelaiDepasse)) throw e;
     log.info(`[voice] ${nom}: no free slot (cap ${capacite})`);
     throw new HttpError(503, message);
   }
   try {
     return await appel();
   } finally {
-    jauge.rendre();
+    rendre();
   }
 }
 

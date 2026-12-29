@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/registre.ts — registry of the dashboard's widgets: layout, results computed in parallel with a bound, kept for a few seconds. */
-import { errorMessage, inParallel } from "@elpis/common";
+import { cpus } from "node:os";
+
+import { errorMessage, inParallel, nowSeconds } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -12,7 +14,7 @@ import { engineProviders } from "./providers/engine";
 import { fournisseursOutils } from "./providers/outils";
 import { fournisseursUsage } from "./providers/usage";
 import type { MoniteurFond } from "./moniteur";
-import { cpuCountCores, cpuCountLogical, cpuFreq, diskUsage, SondeProcessus, virtualMemory } from "./sondes";
+import { cpuCountCores, cpuFreq, diskUsage, virtualMemory } from "./sondes";
 import type { Executeur } from "@elpis/db";
 
 /** Widgets montrés par défaut : ceux qui répondent à une question d'exploitant, avec une valeur juste. */
@@ -159,16 +161,16 @@ export function creerRegistre(): MetricsRegistry {
 export const registry = creerRegistre();
 
 /** Mesures réelles du système : sondes /proc et /sys, statfs, base et dossiers relatifs au répertoire courant. */
-function systemeDuProcess(processus: SondeProcessus = new SondeProcessus()): SystemeMetriques {
+function systemeDuProcess(): SystemeMetriques {
   return {
-    virtualMemory: () => virtualMemory(),
-    diskUsage: (chemin) => diskUsage(chemin),
-    cpuCountLogical: () => cpuCountLogical(),
-    cpuCountCores: () => cpuCountCores(),
-    cpuFreq: () => cpuFreq(),
-    createTime: () => processus.createTime(),
+    virtualMemory,
+    diskUsage,
+    cpuCountLogical: () => cpus().length,
+    cpuCountCores,
+    cpuFreq,
+    createTime: () => nowSeconds() - process.uptime(),
     tailleBase: () => dbSizeBytes(config.DB_PATH),
-    tailleDossier: (chemin) => dirSizeBytes(chemin),
+    tailleDossier: dirSizeBytes,
   };
 }
 

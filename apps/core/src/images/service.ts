@@ -2,15 +2,13 @@
 /** apps/core/src/images/service.ts — orchestration: configured engine, cached capabilities, validation, slots of the image queue, generation, store. */
 import { createHash } from "node:crypto";
 
-import { warnThrottled, safeSlice, fixedText, integerFromText, decimalFromText } from "@elpis/common";
+import { safeSlice, fixedText, integerFromText, decimalFromText, DelaiDepasse } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { prepareSource } from "@elpis/images";
 import type { Dict } from "@elpis/common";
 
 import { base as baseApp } from "../base";
 import { journal } from "../journal";
-import { LLMQueueAborted } from "../llm/scheduler";
-import type { Slot } from "../llm/scheduler";
 import { HORLOGES_SYSTEME, ImageError, imageRequest, QUEUE_MAX_S } from "./base";
 import type { Horloges, ImageProvider, ImageRequest, ImageResult, InfoProgres, SuiviProgres } from "./base";
 import { cleImages } from "./cle";
@@ -20,7 +18,7 @@ import { readEngineLimits } from "./engine-reply-schema";
 import { recentTimings, requestsAfter, saveImages } from "./magasin";
 import type { ImageLineage, RefImage } from "./magasin";
 import { OpenAIProvider } from "./openai";
-import { fileImages, PREFIXE_SERVEUR_IMAGES } from "./ports";
+import { imageQueue } from "./ports";
 import { SdcppProvider } from "./sdcpp";
 
 const log = journal("image");
@@ -174,89 +172,29 @@ export async function buildRequest(
   return req;
 }
 
-/** Slot of an OpenAI service in the image queue; kept after a Stop until the remote computation's estimated end. */
-class QueueSlot {
-  private released = false;
-  private readonly slot: Slot;
-
-  constructor(slot: Slot) {
-    this.slot = slot;
-  }
-
-  release(): void {
-    if (this.released) return;
-    this.released = true;
-    this.slot.release();
-  }
-
-  releaseAfter(seconds: number): void {
-    if (seconds <= 0) {
-      this.release();
-      return;
-    }
-    this.released = true;
-    setTimeout(() => this.slot.release(), seconds * 1000).unref();
-  }
-}
-
 const cancelled = (): ImageError => new ImageError("Generation canceled.", { code: "cancelled" });
 
-/** One of the server's `cap` slots; `onWait` once when they are all taken; Stop → cancelled; beyond `maxWaitS` → busy. */
+/** One of the server's `cap` slots, as what gives it back; `onWait` once when they are all taken; Stop → cancelled; beyond `maxWaitS` → busy. */
 export async function takeSlot(
   url: string,
   cap: number,
   signal: AbortSignal | undefined,
   onWait: () => unknown,
   maxWaitS = QUEUE_MAX_S,
-): Promise<QueueSlot> {
-  const server = PREFIXE_SERVEUR_IMAGES + url;
-  fileImages().setCapacity(server, cap);
-  const controller = new AbortController();
-  let tooLong = false;
-  const timer = setTimeout(() => {
-    tooLong = true;
-    controller.abort();
-  }, maxWaitS * 1000);
-  timer.unref();
-  const relay = (): void => controller.abort(signal?.reason);
-  signal?.addEventListener("abort", relay, { once: true });
-  let waiting: Promise<Slot> | undefined;
-  try {
-    if (signal?.aborted) throw cancelled();
-    waiting = fileImages().acquire({ server, signal: controller.signal });
-    let taken = false;
-    waiting.then(
-      () => (taken = true),
-      (e: unknown) => {
-        if (!(e instanceof LLMQueueAborted)) warnThrottled("[images] queue slot wait failed", e);
-      },
-    );
-    await new Promise<void>((ok) => setImmediate(ok));
-    if (!taken) await onWait();
-    return new QueueSlot(await waiting);
-  } catch (e) {
-    if (waiting !== undefined) {
-      controller.abort();
-      waiting.then(
-        (s) => s.release(),
-        (e2: unknown) => {
-          if (e2 !== e && !(e2 instanceof LLMQueueAborted))
-            warnThrottled("[images] queue slot release failed", e2);
-        },
-      );
-    }
-    if (e instanceof LLMQueueAborted)
-      throw tooLong ? new ImageError("Image engine busy for too long.", { code: "busy" }) : cancelled();
-    throw e;
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener("abort", relay);
-  }
+): Promise<() => void> {
+  const queue = imageQueue(url);
+  queue.resize(cap);
+  if (queue.inUse >= cap && !signal?.aborted) await onWait();
+  return queue.take({ signal, ms: maxWaitS * 1000 }).catch((e: unknown) => {
+    throw e instanceof DelaiDepasse
+      ? new ImageError("Image engine busy for too long.", { code: "busy" })
+      : cancelled();
+  });
 }
 
 type GenerationOptions = { etaS?: number | null; horloges?: Horloges };
 
-/** Generates `req.n` images; an OpenAI service goes through the image queue (sd-server keeps its own queue and publishes the position). */
+/** Generates `req.n` images; an OpenAI service goes through the image queue, where a Stop keeps the slot until the estimated end of the remote work (sd-server keeps its own queue and publishes the position). */
 export async function runGeneration(
   cfg: Readonly<EngineConfig>,
   req: ImageRequest,
@@ -266,18 +204,18 @@ export async function runGeneration(
 ): Promise<ImageResult[]> {
   const provider = getProvider(await withKey(cfg), options.horloges);
   if (cfg.provider !== "openai") return provider.generate(req, onProgress, signal);
-  const slot = await takeSlot(cfg.url, cfg.max_concurrent, signal, () => onProgress("waiting", null));
+  const leave = await takeSlot(cfg.url, cfg.max_concurrent, signal, () => onProgress("waiting", null));
   const t0 = sec();
+  let keptS = 0;
   try {
     return await provider.generate(req, onProgress, signal);
   } catch (e) {
-    if (e instanceof ImageError && e.code === "cancelled") {
-      const left = (options.etaS ? options.etaS : 30.0) - (sec() - t0);
-      slot.releaseAfter(Math.min(Math.max(0.0, left), cfg.timeout_sec));
-    }
+    if (e instanceof ImageError && e.code === "cancelled")
+      keptS = Math.min((options.etaS || 30) - (sec() - t0), cfg.timeout_sec);
     throw e;
   } finally {
-    slot.release();
+    if (keptS > 0) setTimeout(leave, keptS * 1000).unref();
+    else leave();
   }
 }
 

@@ -1,24 +1,22 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/ports.ts — what the images take from the rest of the core (LLM call, usage scope) and the image engines' slot queue: interfaces and installation. */
+/** apps/core/src/images/ports.ts — what the images take from the rest of the core (LLM call, usage scope) and the queue of each image engine: interfaces and installation. */
+import { Places } from "@elpis/common";
 import { reduireCapture } from "@elpis/images";
 
-import { LLMQueue } from "../llm/scheduler";
 import type { PortImages } from "../llm/ports";
 
-/** Prefix of the image servers in the slot queue (one server per engine address). */
-export const PREFIXE_SERVEUR_IMAGES = "image:";
+const queues = new Map<string, Places>();
 
-let file: LLMQueue | null = null;
-
-/** Tests: replaces the slot queue; `null` starts over with an empty one. */
-export function installerFileImages(q: LLMQueue | null): void {
-  file = q;
+/** Tests: forgets the queues. */
+export function forgetImageQueues(): void {
+  queues.clear();
 }
 
-/** The image slot queue, created at the first use. */
-export function fileImages(): LLMQueue {
-  file ??= new LLMQueue();
-  return file;
+/** The queue of an image engine, by address. */
+export function imageQueue(url: string): Places {
+  const queue = queues.get(url) ?? new Places();
+  queues.set(url, queue);
+  return queue;
 }
 
 export type MessageLlm = { role: string; content: string };

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/tour-llm.ts — un tour LLM de la boucle : rappels de flux, compaction, élagage, ajustement au contexte, appel dans le slot, récupérations, décodage. */
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
-import { CancelledError, estDict, estErreurAnnulation } from "@elpis/common";
+import { CancelledError, estDict, estErreurAnnulation, signalBorne } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -258,22 +258,11 @@ function coupureAEcheance(
   resteS: number | null,
   iteration: number,
   conclure: AbortSignal | null,
-): { ctrl: AbortController; liberer: () => void } | null {
+): ReturnType<typeof signalBorne> | null {
   const minute = resteS !== null && !(resteS <= 0 && iteration === 0);
   if (!minute && conclure === null) return null;
-  const ctrl = new AbortController();
-  const couper = (): void => ctrl.abort(new CancelledError("run deadline reached"));
-  const minuterie = minute ? setTimeout(couper, Math.max(0, (resteS ?? 0) * 1000)) : null;
-  minuterie?.unref();
-  if (conclure?.aborted) couper();
-  else conclure?.addEventListener("abort", couper, { once: true });
-  return {
-    ctrl,
-    liberer: () => {
-      if (minuterie) clearTimeout(minuterie);
-      conclure?.removeEventListener("abort", couper);
-    },
-  };
+  const delaiMs = minute ? resteS * 1000 : null;
+  return signalBorne(conclure ?? undefined, delaiMs, new CancelledError("run deadline reached"));
 }
 
 /** The half-written call already shown is taken back. */
@@ -610,8 +599,8 @@ export async function callLlm(
     coupure = coupureAEcheance(o.murRestantS?.() ?? null, iteration, ctx.c.conclure ?? null);
     const signalFlux = coupure
       ? signal
-        ? AbortSignal.any([signal, coupure.ctrl.signal])
-        : coupure.ctrl.signal
+        ? AbortSignal.any([signal, coupure.signal])
+        : coupure.signal
       : signal;
     try {
       raw = await ctx.appelLLM(async () => {
@@ -642,7 +631,7 @@ export async function callLlm(
       coupure?.liberer();
     }
   } catch (llmErr) {
-    if (coupure?.ctrl.signal.aborted && !ctx.cancelled()) {
+    if (coupure?.signal.aborted && !ctx.cancelled()) {
       log.warn(
         `[run_chat_multi_mcp] run deadline reached while generating (iter ${iteration}): stream cut, ` +
           "partial kept, half-emitted calls dropped",

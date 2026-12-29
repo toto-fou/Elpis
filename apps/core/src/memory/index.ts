@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/index.ts — API de la mémoire unifiée (magasins Markdown, portées, journal, gestionnaire) pour l'outil `memory` et les routes. */
-export { MarkdownMemoryProvider, MemoryProvider } from "./fournisseur";
-export { buildDefaultManager, MemoryManager } from "./gestionnaire";
+/** apps/core/src/memory/index.ts — API of the memory (Markdown stores, scopes, journal, notes of a turn) for the `memory` tool and the routes. */
 export * as memoryJournal from "./journal";
 export {
   computeEntryId,
@@ -28,3 +26,4 @@ export {
 } from "./portee";
 export { comptesMemoire, indexSessions, installerComptesMemoire, installerIndexSessions } from "./ports";
 export type { MessageIndexe } from "./ports";
+export { indexTurn, turnMemoryBlock } from "./turn-memory";

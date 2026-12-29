@@ -2,7 +2,7 @@
 /** packages/sandbox/src/image-loader.ts — loading of the sandbox image from its offline archive: process state, background `docker load`, bounded wait. */
 import { statSync } from "node:fs";
 
-import { fixedText, journalDe, nowSeconds, safeSlice } from "@elpis/common";
+import { fixedText, journalDe, nowSeconds, Places, safeSlice, within } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { callDocker, decoderRemplace } from "./docker";
@@ -46,7 +46,7 @@ function loadState(fields: Partial<ImageLoadState>): ImageLoadState {
 
 let current: ImageLoadState = emptyState();
 let pending: Promise<void> | null = null;
-let lockQueue: Promise<unknown> = Promise.resolve();
+const lock = new Places();
 
 /** `ImageLoadState.to_dict()`: durations rounded like `round(x, 1)`, as plain numbers. */
 export function imageStateDict(s: ImageLoadState): Dict {
@@ -116,40 +116,8 @@ async function loadInBackground(archive: string, image: string): Promise<void> {
   else journalDe("sandbox").error(`[image-loader] ✗ ${image}: ${message}`);
 }
 
-/** Process-wide exclusion queue. */
-async function underLock<T>(f: () => Promise<T>): Promise<T> {
-  const previous = lockQueue;
-  let release = (): void => undefined;
-  lockQueue = new Promise<void>((ok) => {
-    release = ok;
-  });
-  await previous;
-  try {
-    return await f();
-  } finally {
-    release();
-  }
-}
-
 async function awaitPending(signal?: AbortSignal): Promise<void> {
-  if (pending === null) return;
-  let timer: NodeJS.Timeout | undefined;
-  let abort: (() => void) | undefined;
-  try {
-    await Promise.race([
-      pending,
-      new Promise<void>((ok, fail) => {
-        timer = setTimeout(ok, loadSettings.waitMs);
-        if (!signal) return;
-        abort = () => fail(signal.reason as Error);
-        if (signal.aborted) abort();
-        else signal.addEventListener("abort", abort, { once: true });
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-    if (abort) signal?.removeEventListener("abort", abort);
-  }
+  if (pending !== null) await within(pending, { ms: loadSettings.waitMs, late: () => undefined, signal });
 }
 
 /** `ensure_image_loaded`: image present, else background `docker load` of its archive (`blocking`: waited for 330 s at most). */
@@ -176,7 +144,7 @@ export async function ensureImageLoaded(
       return current;
     }
   }
-  const launched = await underLock(async () => {
+  const launched = await lock.run(async () => {
     if (current.status === "loaded" && current.image === image) return false;
     if (current.status === "loading" && current.image === image) return false;
     if (await isImageLoaded(image)) {

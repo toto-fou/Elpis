@@ -16,6 +16,7 @@ import {
   safeSlice,
   stringifyExactInts,
   trimChars,
+  within,
 } from "@elpis/common";
 import type { McpConfig } from "@elpis/mcp";
 import { parseToolArguments } from "@elpis/mcp-tools";
@@ -344,43 +345,6 @@ export class CycleGuard {
 
 // ── Appel isolé ──────────────────────────────────────────────────────────────
 
-/** Attente bornée et annulable ; `null` à l'échéance ; `abandon` est levé dès que l'attente cesse sans résultat. */
-async function borne<T>(
-  p: Promise<T>,
-  s: number,
-  signal?: AbortSignal,
-  abandon?: AbortController,
-): Promise<{ v: T } | null> {
-  let minuterie: NodeJS.Timeout | undefined;
-  let surAbandon: (() => void) | undefined;
-  try {
-    return await Promise.race([
-      p.then((v) => ({ v })),
-      new Promise<null>((ok) => {
-        minuterie = setTimeout(
-          () => {
-            ok(null);
-            abandon?.abort();
-          },
-          Math.max(0, s * 1000),
-        );
-      }),
-      new Promise<never>((_ok, ko) => {
-        if (!signal) return;
-        surAbandon = () => {
-          ko(signal.reason ?? new CancelledError("User canceled"));
-          abandon?.abort(signal.reason);
-        };
-        if (signal.aborted) surAbandon();
-        else signal.addEventListener("abort", surAbandon, { once: true });
-      }),
-    ]);
-  } finally {
-    clearTimeout(minuterie);
-    if (surAbandon) signal?.removeEventListener("abort", surAbandon);
-  }
-}
-
 /** Marge (s) laissée à l'hôte d'outils pour rendre son propre délai (commande tuée, sortie gardée) avant que le core ne coupe l'appel à l'échéance. */
 export const GRACE_ECHEANCE_S = 3;
 
@@ -424,8 +388,8 @@ async function appelerOutil(
       });
       if (bh instanceof Promise) {
         const reste = Math.max(0.5, bto - (performance.now() - t0) / 1000);
-        const r = await borne(bh, reste, o.signal, abandon);
-        return r === null ? toolTimeoutJson(toolName, bto) : r.v;
+        const late = (): string => toolTimeoutJson(toolName, bto);
+        return await within(bh, { ms: reste * 1000, late, signal: o.signal, abandon });
       }
       return bh;
     } catch (e) {

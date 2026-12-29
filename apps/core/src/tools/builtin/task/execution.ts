@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/execution.ts — a child's run, from its loop (hard deadline) to its envelope: outcome read on its metrics or its exception, private browser closed, turn usage, resumed state. */
-import { CancelledError, estErreurAnnulation, safeSlice } from "@elpis/common";
+import { CancelledError, estErreurAnnulation, safeSlice, within } from "@elpis/common";
 import { masquerSecretsTexte } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -203,15 +203,8 @@ function recordRun(r: RunEnfant, bilan: Bilan): void {
 async function fermerNavigateur(r: RunEnfant): Promise<void> {
   if (r.sessionNavigateur !== "isolated" || !r.navigateurUtilise || !estLeDernier(r.k, r.arret)) return;
   try {
-    const delai = new Promise<false>((fin) =>
-      setTimeout(() => fin(false), DELAI_FERMETURE_NAVIGATEUR_S * 1000).unref(),
-    );
-    if (
-      !(await Promise.race([
-        r.t.hote.fermerNavigateur({ ...r.compte, signal: undefined, enfant: r.saRun }),
-        delai,
-      ]))
-    )
+    const ferme = r.t.hote.fermerNavigateur({ ...r.compte, signal: undefined, enfant: r.saRun });
+    if (!(await within(ferme, { ms: DELAI_FERMETURE_NAVIGATEUR_S * 1000, late: () => false })))
       log.warn(
         `[task_tool] private browser of ${r.childId} not confirmed closed (the service will collect it)`,
       );

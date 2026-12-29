@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/preparation.ts — préparation d'un tour : payload client → plan (cible, serveurs MCP résolus côté serveur, interrupteurs du compte, historique, titre, secrets attachés avant le flux), ressources et base de l'enregistrement optimiste (chatbot_app/turn/preparation.py). */
+/** apps/core/src/turn/preparation.ts — preparation of a turn: client payload → plan (target, MCP servers resolved on the server, switches of the account, history, title, secrets attached before the stream), resources and base of the optimistic save. */
 import { getUsernameById, ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
 import { bestEffort, bestEffortDetached, estDict, HttpError, safeSlice } from "@elpis/common";
@@ -115,8 +115,6 @@ export interface TurnPlan {
   /** Tour de réveil ouvert par le serveur (`job_wake`), absent pour un message de l'utilisateur. */
   readonly origin?: "user" | "job_wake";
   readonly wake?: Readonly<Record<string, unknown>> | null;
-  /** Profondeur de la chaîne de réveils : 0 pour un message de l'utilisateur. */
-  readonly depth?: number;
   /** Événements de jobs joints à la question (suffixe persisté, rejoué octet pour octet). */
   readonly jobSuffix?: string | null;
   /** Runs interrompus annoncés par ce tour (suffixe, ou consigne de « Continuer ») : marqués une fois le tour enregistré. */
@@ -707,7 +705,6 @@ export async function prepareTurn(
     questionToolOn: mcpOn,
     origin: reveil === null ? "user" : "job_wake",
     wake: reveil?.wake ?? null,
-    depth: reveil?.depth ?? 0,
     jobSuffix,
     runsAnnonces,
     secretsSuffix,

@@ -54,7 +54,6 @@ import {
   poserDetail,
   poserLancement,
   prendre,
-  prendreDuJob,
   relacherEnVol,
   supprimerJobs,
   detacherJobsDesChats,
@@ -123,7 +122,6 @@ export interface CorpsEnregistrement {
 
 interface Lot {
   premier: number;
-  dernier: number;
   annuler: () => void;
 }
 
@@ -735,7 +733,6 @@ export class ServiceJobs {
     const echeance = Math.min(t + CALME_S, premier + PLAFOND_LOT_S);
     const lot: Lot = {
       premier,
-      dernier: t,
       annuler: this.horloge.programmer(Math.max(0, (echeance - t) * 1000), () => {
         this.lots.delete(k);
         this.verifier(uid, chatId);
@@ -1157,7 +1154,7 @@ export class ServiceJobs {
   ): Promise<string | null> {
     const runId = String(instantaneTour(uid, chatId)?.["run_id"] ?? "");
     if (!runId || signal?.aborted) return null;
-    const evts = await prendreDuJob(this.base, uid, chatId, jobId, marque("tool", runId), this.maintenant());
+    const evts = await prendre(this.base, uid, chatId, marque("tool", runId), this.maintenant(), jobId);
     if (!evts.length) return null;
     if (signal?.aborted) {
       await liberer(
@@ -1222,17 +1219,11 @@ export class ServiceJobs {
     return Array.from(ligne).slice(0, 2000).join("");
   }
 
-  /** `wake_disabled` effectif de `GET /api/saved/chats/:chat_id`. */
   /** Réglage « Ne pas me réveiller » posé sur la conversation elle-même, `null` s'il ne l'est pas. */
   async reveilPoseSurLeChat(uid: number, chatId: string): Promise<boolean | null> {
     const conv = await lireConversation(this.base, uid, chatId);
     const v = conv === null ? null : conv.meta["wake_disabled"];
     return typeof v === "boolean" ? v : null;
-  }
-
-  async reveilCoupeDuChat(uid: number, chatId: string): Promise<boolean> {
-    const conv = await lireConversation(this.base, uid, chatId);
-    return conv === null ? false : this.reveilCoupe(uid, conv.meta);
   }
 
   // ── Suppression, plafond, rétention ───────────────────────────────────────

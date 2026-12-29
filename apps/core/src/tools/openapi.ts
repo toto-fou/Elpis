@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/openapi.ts — façade OpenAPI des outils du service partagé (mcp/openapi.py) : spec tirée de tools/list, appel au nom du propriétaire du jeton. */
+/** apps/core/src/tools/openapi.ts — OpenAPI facade of the shared service's tools: spec drawn from tools/list, call on behalf of the token's owner. */
 import { randomBytes } from "node:crypto";
 
 import { estDict, safeSlice } from "@elpis/common";

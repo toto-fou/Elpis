@@ -113,32 +113,13 @@ const PAIRES: readonly [Map<string, unknown>, Map<string, number>][] = [
   [continueFinalCache, continueFinalCacheTs],
 ];
 
-/** Tout (`undefined`/`null`), ou un modèle : sa clé brute, la clé `""` et ses entrées `<serveur>|<modèle>`. */
-export function invalidateParamsCache(modelId?: string | null): void {
-  if (modelId === undefined || modelId === null) {
-    for (const [c, ts] of PAIRES) {
-      c.clear();
-      ts.clear();
-    }
-    rawPropsShared.clear();
-    log.info("Global cache invalidated.");
-    return;
-  }
+export function invalidateParamsCache(): void {
   for (const [c, ts] of PAIRES) {
-    for (const cle of [modelId, ""]) {
-      c.delete(cle);
-      ts.delete(cle);
-    }
-    for (const cle of [...c.keys()].filter((k) => k.endsWith("|" + modelId))) {
-      c.delete(cle);
-      ts.delete(cle);
-    }
+    c.clear();
+    ts.clear();
   }
-  for (const cle of [...rawPropsShared.keys()]) {
-    const [k] = JSON.parse(cle) as [string, boolean];
-    if (k === "" || k === modelId || k.endsWith("|" + modelId)) rawPropsShared.delete(cle);
-  }
-  log.info(`Cache invalidated for model_id=${modelId}`);
+  rawPropsShared.clear();
+  log.info("Global cache invalidated.");
 }
 
 /** Sampling values an engine reports: numbers only; any other form of a key reads as absent. */
@@ -517,16 +498,11 @@ export function describeEffectiveParamsDegraded(
 }
 
 /** Décomposition source par source (panneau Sampling) ; lecture d'information, ne charge jamais le modèle. */
-export async function describeEffectiveParams(
-  modelId: string | null = null,
-  task = "chat",
-  requestOverride: unknown = null,
-): Promise<Dict> {
+export async function describeEffectiveParams(modelId: string | null = null, task = "chat"): Promise<Dict> {
   const reels = await getCachedProps(modelId, { autoload: false });
   const degrade = Object.keys(reels).length === 0;
   const props = degrade ? { ...HARDCODED_FALLBACK } : reels;
   const tache = profil(task);
-  const surcharge = sanitizeOverride(requestOverride);
   const dialecte = effortsDuDialecte(currentEngine().providerType);
   const pense = dialecte ? true : await getThinkingSupport(modelId, { autoload: false });
   const efforts = dialecte ?? (await getReasoningEffortValues(modelId, { autoload: false }));
@@ -540,10 +516,6 @@ export async function describeEffectiveParams(
     effectif[k] = v;
     sources[k] = "task_profile";
   }
-  for (const [k, v] of Object.entries(surcharge)) {
-    effectif[k] = v;
-    sources[k] = "user_override";
-  }
   normalizeLastNSentinels(effectif);
   return {
     model_id: modelId,
@@ -553,7 +525,7 @@ export async function describeEffectiveParams(
     reasoning_effort_values: efforts,
     supports_continue_final_message: continueFinalSupport(modelId),
     props_unavailable: degrade,
-    sources: { props, task_profile: { ...tache }, user_override: surcharge },
+    sources: { props, task_profile: { ...tache }, user_override: {} },
     effective: effectif,
     param_sources: sources,
     agent_defaults: agentDefaults(),

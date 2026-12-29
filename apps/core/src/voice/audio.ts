@@ -18,12 +18,7 @@ export class AudioInvalide extends Error {
   override name = "AudioInvalide";
 }
 
-export interface EnTeteWav {
-  readonly taux: number;
-  readonly canaux: number;
-  readonly bits: number;
-  readonly octets_donnees: number;
-}
+export type EnTeteWav = Readonly<ReturnType<typeof litEnteteWav>>;
 
 export function dureeMs(e: EnTeteWav): number {
   const largeur = Math.max(1, Math.floor(e.bits / 8)) * Math.max(1, e.canaux);
@@ -36,7 +31,7 @@ function egal(d: Uint8Array, debut: number, texte: string): boolean {
 }
 
 /** `lit_entete_wav` : parcours des blocs RIFF (un `LIST` entre `fmt ` et `data` est sauté), taille de `data` bornée à ce qui est reçu. */
-export function litEnteteWav(donnees: Uint8Array): EnTeteWav {
+export function litEnteteWav(donnees: Uint8Array) {
   if (donnees.length < 44) throw new AudioInvalide("Audio file too short to be a WAV.");
   if (!egal(donnees, 0, "RIFF") || !egal(donnees, 8, "WAVE"))
     throw new AudioInvalide("The file is not a WAV (RIFF header missing).");

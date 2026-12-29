@@ -151,18 +151,7 @@ export function assainirReglagesAgents(brut: unknown, courant: ReglagesAgents): 
   if (ro !== undefined && ro !== null && !estDict(ro))
     throw new HttpError(400, "agents.read_only must be an object");
   const roD: Dict = estDict(ro) ? ro : {};
-  let taches = courant.max_tasks_per_turn;
-  if (brut["max_tasks_per_turn"] !== undefined) {
-    const v = brut["max_tasks_per_turn"];
-    if (typeof v !== "number" || !Number.isInteger(v))
-      throw new HttpError(400, "agents.max_tasks_per_turn must be an integer");
-    if (v < BORNES_TACHES_PAR_TOUR[0] || v > BORNES_TACHES_PAR_TOUR[1])
-      throw new HttpError(
-        400,
-        `agents.max_tasks_per_turn must be between ${BORNES_TACHES_PAR_TOUR[0]} and ${BORNES_TACHES_PAR_TOUR[1]}`,
-      );
-    taches = v;
-  }
+  const taches = entierEcrit(brut, "max_tasks_per_turn", BORNES_TACHES_PAR_TOUR, courant.max_tasks_per_turn);
   let jetons = courant.max_child_tokens_per_turn;
   if (brut["max_child_tokens_per_turn"] !== undefined) {
     const v = brut["max_child_tokens_per_turn"];
@@ -180,18 +169,12 @@ export function assainirReglagesAgents(brut: unknown, courant: ReglagesAgents): 
   if (th !== undefined && th !== null && !estDict(th))
     throw new HttpError(400, "agents.thinking must be an object");
   const thD: Dict = estDict(th) ? th : {};
-  let budget = courant.thinking_budget_tokens;
-  if (brut["thinking_budget_tokens"] !== undefined) {
-    const v = brut["thinking_budget_tokens"];
-    if (typeof v !== "number" || !Number.isInteger(v))
-      throw new HttpError(400, "agents.thinking_budget_tokens must be an integer");
-    if (v < BORNES_BUDGET_REFLEXION[0] || v > BORNES_BUDGET_REFLEXION[1])
-      throw new HttpError(
-        400,
-        `agents.thinking_budget_tokens must be between ${BORNES_BUDGET_REFLEXION[0]} and ${BORNES_BUDGET_REFLEXION[1]}`,
-      );
-    budget = v;
-  }
+  const budget = entierEcrit(
+    brut,
+    "thinking_budget_tokens",
+    BORNES_BUDGET_REFLEXION,
+    courant.thinking_budget_tokens,
+  );
   const ub = brut["user_browser_session_allowed"];
   if (ub !== undefined && typeof ub !== "boolean")
     throw new HttpError(400, "agents.user_browser_session_allowed must be a boolean");

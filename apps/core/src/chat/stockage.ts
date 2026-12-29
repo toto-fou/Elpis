@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/chat/stockage.ts — conversations d'un compte (shared_infra/chat/store.py) : lecture, écriture, meta_json, rétention. */
+/** apps/core/src/chat/stockage.ts — conversations of an account: reading, writing, meta_json, retention. */
 import {
   estDict,
   parseStoredJson,
@@ -52,7 +52,7 @@ export function valeurSql(v: unknown): Valeur {
   return v as Valeur;
 }
 
-/** `_purge_images` : après le commit ; une panne ici ne défait pas la suppression (l'entretien rattrape). */
+/** Images of the deleted chats, erased after the commit: a failure here does not undo the deletion (the upkeep catches up). */
 async function purgerImages(base: Base, uid: number, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return;
   try {
@@ -88,7 +88,7 @@ export async function apresSuppression(base: Base, uid: number, ids: readonly st
   }
 }
 
-/** `_chat_meta`: `meta_json` decoded as stored (writers rewrite this object); blank, not JSON or not an object reads as `{}`. */
+/** `meta_json` decoded as stored (writers rewrite this object); blank, not JSON or not an object reads as `{}`. */
 export function metaDe(brut: unknown): Dict {
   if (typeof brut !== "string" || brut === "") return {};
   try {
@@ -223,7 +223,7 @@ export async function upsertChat(
   throw new ChatIdCollisionError(chatId);
 }
 
-/** `_merge_meta_json` : lecture, `muter` en place et réécriture sous un même verrou d'écriture ; faux si le chat n'est pas à ce compte. */
+/** `meta_json` read, changed in place by `muter` and written back under one write lock; false when the chat is not this account's. */
 export async function mergeMetaJson(
   base: Base,
   uid: number,
@@ -291,17 +291,6 @@ function fusionnerClesElaguees(meta: Dict, cles: readonly unknown[], cap: number
   }
   if (merged.length > cap) merged = merged.slice(-cap);
   meta["ctx_pruned_keys"] = merged;
-}
-
-export async function addChatPrunedKeys(
-  base: Base,
-  uid: number,
-  chatId: string,
-  cles: readonly unknown[],
-  cap = 500,
-): Promise<boolean> {
-  if (cles.length === 0) return true;
-  return mergeMetaJson(base, uid, chatId, (meta) => fusionnerClesElaguees(meta, cles, cap));
 }
 
 /** `clean_ctx_usage`: `{used, total, pct, model, ts}` of a context usage report (real occupancy, only `pct` bounded), `null` when it cannot be used; an absent, zero or non-finite instant becomes now. */

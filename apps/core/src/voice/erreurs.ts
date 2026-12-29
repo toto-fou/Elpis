@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/voice/erreurs.ts — échecs du moteur vocal traduits en messages actionnables, avec le code HTTP à renvoyer (shared_infra/voice/errors.py). */
+/** apps/core/src/voice/erreurs.ts — failures of the voice engine turned into actionable messages, with the HTTP code to return. */
 
 /** Base des échecs vocaux : `statut` = code HTTP rendu, `code` = celui du moteur distant (0 sans réponse). */
 export class VoiceError extends Error {

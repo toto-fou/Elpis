@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/executions/registre.ts — exécutions (table `runs`) : une ligne par tour de chat, routine, sous-agent, compaction ou tour « Images », portée courante et mesures (port de shared_infra/observability/runs.py). */
+/** apps/core/src/executions/registre.ts — runs (table `runs`): a row per chat turn, routine, sub-agent, compaction or "Images" turn, the current scope and its metrics. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 
@@ -57,8 +57,8 @@ export function reglerExecutionsPourTests(o: {
   if (o.dormir !== undefined && o.dormir !== null) dormir = o.dormir;
 }
 
-function newRunId(kind: string, suffix = ""): string {
-  return `${kind}-${suffix || randomBytes(8).toString("hex")}`;
+function newRunId(kind: string): string {
+  return `${kind}-${randomBytes(8).toString("hex")}`;
 }
 
 /** A count to add: whole and never negative; a value that is not finite adds nothing. */

@@ -9,7 +9,7 @@ import {
   indexPrunedToolOutputs,
   maybeCompressConversation,
 } from "../context/compresseur";
-import type { CompactionStats } from "../context/compresseur";
+import type { CompactionStats, OptionsMaybeCompress } from "../context/compresseur";
 import { fitContext, pruneDue, selectPruneKeys, truncateHeadTail } from "../context/elagage";
 import type { FitStats } from "../context/elagage";
 import {
@@ -21,7 +21,7 @@ import {
 import type { CompactionGate, CompactionThreshold } from "../context/porte-compaction";
 import {
   countImageBlocks,
-  countToolsTokensEx,
+  countToolsTokens,
   measuredPromptTokens,
   noteRealUsage,
   payloadChars,
@@ -212,7 +212,7 @@ export class LLMTurnState {
 type TurnOutcome = "ok" | "retry" | "retry_counted" | "stop_empty" | "fatal" | "echeance";
 
 /** Issue d'un tour LLM ; `messages` est TOUJOURS la liste de travail courante (compaction, aplatissement). */
-interface LLMTurn {
+export interface LLMTurn {
   outcome: TurnOutcome;
   messages: Dict[];
   live: LiveText;
@@ -276,6 +276,14 @@ function coupureAEcheance(
   };
 }
 
+/** The half-written call already shown is taken back. */
+async function dropPendingCall(ctx: RunContext, rec: RunRecord): Promise<void> {
+  if (rec.deltaPendingIter === null) return;
+  const { onEvent } = ctx.c;
+  await emit(onEvent, { type: "tool_call_delta", reset: true, index: -1, iter: rec.deltaPendingIter });
+  rec.deltaPendingIter = null;
+}
+
 /** Génération coupée à l'échéance : deltas d'appel effacés, texte et réflexion reçus gardés (assistant sans appel d'outil), rien n'est exécuté. */
 export async function garderGenerationCoupee(
   ctx: RunContext,
@@ -283,15 +291,7 @@ export async function garderGenerationCoupee(
   workingMessages: Dict[],
   turn: LLMTurn,
 ): Promise<void> {
-  if (rec.deltaPendingIter !== null) {
-    await emit(ctx.c.onEvent, {
-      type: "tool_call_delta",
-      reset: true,
-      index: -1,
-      iter: rec.deltaPendingIter,
-    });
-    rec.deltaPendingIter = null;
-  }
+  await dropPendingCall(ctx, rec);
   const nouveau = stripToolCallMarkup(turn.live.parts.join(""));
   if (nouveau) await turn.live.emitRest(nouveau, { replaceOnDivergence: false });
   const pensee = stripToolCallMarkup(turn.iterThinking).trim();
@@ -318,7 +318,6 @@ export async function callLlm(
     iteration: number;
     effectiveIter: number;
     murRestantS?: (() => number | null) | null;
-    conclure?: AbortSignal | null;
   },
 ): Promise<LLMTurn> {
   const { onEvent, model, username, chatId, samplingOverride, thinkingMode, toolsPayload, signal } = ctx.c;
@@ -348,10 +347,7 @@ export async function callLlm(
     thinkingParts.push(tok);
     await emit(onEvent, { type: "thinking_token", text: tok });
   };
-  if (rec.deltaPendingIter !== null) {
-    await emit(onEvent, { type: "tool_call_delta", reset: true, index: -1, iter: rec.deltaPendingIter });
-    rec.deltaPendingIter = null;
-  }
+  await dropPendingCall(ctx, rec);
   const onToolCallDelta = async (index: unknown, nameDelta: string, argsDelta: string): Promise<void> => {
     await live.flush();
     const evt: Dict = { type: "tool_call_delta", index, iter: iteration };
@@ -364,7 +360,7 @@ export async function callLlm(
   let ppJournalise = false;
   const onPromptProgress = async (pp: Dict): Promise<void> => {
     const { total, processed: fait, cache, timeMs } = readPromptProgress(pp);
-    if (rec.usageAcc !== null && total > 0) rec.usageAcc.inflight_in = total;
+    if (total > 0) rec.inflightIn = total;
     const final = total > 0 && fait >= total;
     const maintenant = performance.now() / 1000;
     if (final || maintenant - ppDernier >= 0.5) {
@@ -405,6 +401,45 @@ export async function callLlm(
   let envoyee = false;
   /** Requête coupée : son usage tel que le flux l'a vu rapporté par le moteur. */
   const noterCoupee = (): void => rec.noterCoupee(usageRequeteCoupee(fluxCoupe));
+  /** One compaction of the working messages; when it succeeds, the next one starts from its state and the occupancy is measured anew. */
+  const compacter = async (
+    gate: Pick<
+      OptionsMaybeCompress,
+      "logPrefix" | "realTokens" | "usableTokens" | "triggerTokens" | "triggeredByOverflow"
+    >,
+  ): Promise<CompactionStats> => {
+    const [messages, stats] = await ctx.appelLLM(() =>
+      maybeCompressConversation(workingMessages, {
+        ...gate,
+        llamaChatFn: deps.llamaChat,
+        onEvent: onEvent ?? null,
+        model,
+        userId: username,
+        ctxSizeTokens: rec.ctxSize || null,
+        maxRounds: ctx.c.compactionMaxRounds,
+        prevState: st.comprStateCur,
+        extraFixedTokens: toolsFixedTok,
+        ftsSessionId: chatId,
+        ftsDejaIndexees: rec.runPruneKeys,
+        autoEnabled: ctx.c.compressionEnabled,
+        signal,
+      }),
+    );
+    workingMessages = messages;
+    rec.travail = messages;
+    if (stats.compressed) {
+      st.compactionsThisRun += 1;
+      rec.budgetDropFloor = 0;
+      st.lastRealCtxTok = null;
+      st.realCtxMsgCount = null;
+      st.occAnchorTok = null;
+      st.occAnchorCount = null;
+      const nouvel = stats.new_state;
+      if (nouvel !== undefined)
+        st.comprStateCur = { ...nouvel, applied_drop: true, applied_drop_turns: nouvel.covered_turns ?? 0 };
+    }
+    return stats;
+  };
   try {
     if (!rec.ctxSize || rec.ctxSize <= 0) {
       try {
@@ -422,8 +457,8 @@ export async function callLlm(
       }
     }
     if (rec.toolsTokCounted === null && toolsPayload.length && rec.ctxSize)
-      rec.toolsTokCounted = await countToolsTokensEx(toolsPayload, modele);
-    toolsFixedTok = rec.toolsTokCounted ? Math.trunc(rec.toolsTokCounted[0]) : 0;
+      rec.toolsTokCounted = await countToolsTokens(toolsPayload, modele);
+    toolsFixedTok = rec.toolsTokCounted ?? 0;
 
     if (autoCompactionOn(ctx) && !st.comprCapped && st.compactionsThisRun < st.runCompactionMax) {
       const enBackoff =
@@ -486,50 +521,18 @@ export async function callLlm(
         );
       }
       if (occ !== null && occ >= seuil) {
-        const occupation = occ;
-        const [messages, stats] = await ctx.appelLLM(() =>
-          maybeCompressConversation(workingMessages, {
-            llamaChatFn: deps.llamaChat,
-            onEvent: onEvent ?? null,
-            model,
-            userId: username,
-            logPrefix: `multi_mcp[iter${iteration}]`,
-            ctxSizeTokens: rec.ctxSize || null,
-            realTokens: occReelle ? occupation : null,
-            usableTokens: usable,
-            triggerTokens: seuil,
-            maxRounds: ctx.c.compactionMaxRounds,
-            prevState: st.comprStateCur,
-            extraFixedTokens: toolsFixedTok,
-            ftsSessionId: chatId,
-            ftsDejaIndexees: rec.runPruneKeys,
-            autoEnabled: ctx.c.compressionEnabled,
-            signal,
-          }),
-        );
-        workingMessages = messages;
-        rec.travail = workingMessages;
+        const stats = await compacter({
+          logPrefix: `multi_mcp[iter${iteration}]`,
+          realTokens: occReelle ? occ : null,
+          usableTokens: usable,
+          triggerTokens: seuil,
+        });
         if (stats.reason === "max_rounds_reached") st.comprCapped = true;
-        const nouvel = stats.new_state;
-        if (nouvel !== undefined)
-          st.comprStateCur = {
-            ...nouvel,
-            applied_drop: true,
-            applied_drop_turns: nouvel.covered_turns ?? 0,
-          };
         if (compressionWasAttempted(stats) || stats.defer_retry) {
           st.comprFailStreak =
             stats.compressed && !stats.defer_retry ? 0 : Math.min(st.comprFailStreak + 1, 3);
           st.lastCompressionIter = iteration;
-          if (stats.compressed) {
-            st.compactionsThisRun += 1;
-            rec.budgetDropFloor = 0;
-            st.ctxOverflowRetries = 0;
-            st.lastRealCtxTok = null;
-            st.realCtxMsgCount = null;
-            st.occAnchorTok = null;
-            st.occAnchorCount = null;
-          }
+          if (stats.compressed) st.ctxOverflowRetries = 0;
         } else if (stats.reason === "threshold_not_reached" && stats.occupancy_tokens) {
           st.occAnchorTok = Math.trunc(stats.occupancy_tokens);
           st.occAnchorCount = workingMessages.length;
@@ -604,7 +607,7 @@ export async function callLlm(
     rec.envoye = compacted.filter(estDict);
     resumeReq = resume.take();
     resumeConsumed = true;
-    coupure = coupureAEcheance(o.murRestantS?.() ?? null, iteration, o.conclure ?? null);
+    coupure = coupureAEcheance(o.murRestantS?.() ?? null, iteration, ctx.c.conclure ?? null);
     const signalFlux = coupure
       ? signal
         ? AbortSignal.any([signal, coupure.ctrl.signal])
@@ -677,45 +680,17 @@ export async function callLlm(
           : null;
       let stats: CompactionStats;
       try {
-        [workingMessages, stats] = await ctx.appelLLM(() =>
-          maybeCompressConversation(workingMessages, {
-            llamaChatFn: deps.llamaChat,
-            onEvent: onEvent ?? null,
-            model,
-            userId: username,
-            logPrefix: `multi_mcp[iter${iteration}:overflow]`,
-            ctxSizeTokens: rec.ctxSize || null,
-            usableTokens: porte ? porte.usableTokens : null,
-            triggerTokens: porte ? porte.triggerTokens : null,
-            maxRounds: ctx.c.compactionMaxRounds,
-            triggeredByOverflow: true,
-            prevState: st.comprStateCur,
-            extraFixedTokens: toolsFixedTok,
-            ftsSessionId: chatId,
-            ftsDejaIndexees: rec.runPruneKeys,
-            autoEnabled: ctx.c.compressionEnabled,
-            signal,
-          }),
-        );
+        stats = await compacter({
+          logPrefix: `multi_mcp[iter${iteration}:overflow]`,
+          usableTokens: porte ? porte.usableTokens : null,
+          triggerTokens: porte ? porte.triggerTokens : null,
+          triggeredByOverflow: true,
+        });
       } catch (e) {
         if (estErreurAnnulation(e) || signal?.aborted) await rec.emitPartialSnapshot(onEvent);
         throw e;
       }
-      rec.travail = workingMessages;
       if (stats.compressed) {
-        st.compactionsThisRun += 1;
-        rec.budgetDropFloor = 0;
-        st.lastRealCtxTok = null;
-        st.realCtxMsgCount = null;
-        st.occAnchorTok = null;
-        st.occAnchorCount = null;
-        const nouvel = stats.new_state;
-        if (nouvel !== undefined)
-          st.comprStateCur = {
-            ...nouvel,
-            applied_drop: true,
-            applied_drop_turns: nouvel.covered_turns ?? 0,
-          };
         log.warn(
           `[run_chat_multi_mcp] context exceeded iter ${iteration} → compaction then retry (${st.ctxOverflowRetries}/${CTX_OVERFLOW_RETRY_MAX} ` +
             "of the series)",

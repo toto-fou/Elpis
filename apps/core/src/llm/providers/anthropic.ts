@@ -27,7 +27,7 @@ import { z } from "zod";
 
 import { journal } from "../../journal";
 import { avecFlux, CancelledError, getLlmClient } from "../client-http";
-import type { ReponseFlux } from "../client-http";
+import type { ReponseHttp } from "../client-http";
 import { count, parseByField } from "../engine-replies-schema";
 import { executions } from "../ports";
 import { providerHttpError, ProviderError, ProviderEventError, ProviderRefusal } from "../reprises";
@@ -447,7 +447,7 @@ export function buildBody(
 }
 
 /** Decoded JSON of each `data:` line of an Anthropic SSE stream; a line that is not JSON is skipped and traced. */
-export async function* iterSse(resp: Pick<ReponseFlux, "aiterLines">): AsyncGenerator<unknown> {
+export async function* iterSse(resp: Pick<ReponseHttp, "aiterLines">): AsyncGenerator<unknown> {
   for await (const raw of resp.aiterLines()) {
     let line = raw.trim();
     if (!line || line.startsWith("event:") || line.startsWith(":")) continue;
@@ -808,7 +808,6 @@ interface OptionsChat {
   thinkingMode?: boolean;
   isCancelled?: (() => boolean) | null;
   samplingOverride?: unknown;
-  chatId?: string | null;
   signal?: AbortSignal;
 }
 

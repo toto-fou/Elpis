@@ -65,8 +65,7 @@ async function apercuPrompt(req: FastifyRequest): Promise<Dict> {
     .split(",")
     .map((c) => c.trim())
     .filter((c) => c);
-  const serveurs = actives.length > 0 ? [{ type: "stdio", name: "Local", filter_categories: actives }] : [];
-  const entreesSysteme = { customSys: user_prompt, activeMcpServers: serveurs };
+  const entreesSysteme = { customSys: user_prompt };
   const messages = await assembleSystemMessages(entreesSysteme);
   const texte = await preview(entreesSysteme);
   const [jetons, exact] = await compterJetons(texte);

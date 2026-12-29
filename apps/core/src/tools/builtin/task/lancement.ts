@@ -8,7 +8,6 @@ import type { Dict } from "@elpis/common";
 import { emit } from "../../../loop/evenements";
 import { tokenHex } from "../../../loop/ports";
 import { TASK_CHILD_TIMEOUT_S } from "../../../llm/constantes";
-import type { Priorite } from "../../../llm/scheduler";
 import type { AppelIntegre } from "../../catalogue";
 import { err } from "../../erreur-outil";
 import { bilanRefus } from "./bilan";
@@ -16,7 +15,7 @@ import type { Bilan } from "./bilan";
 import { debutTrace } from "./concurrence";
 import { rendreSiTourAnnule } from "./conclusion";
 import { bilanDe, creerRun } from "./enfant";
-import type { Cadre, RunEnfant } from "./enfant";
+import type { Cadre, Demande, RunEnfant } from "./enfant";
 import { reserveSouple } from "./echeances";
 import { emitFinalStep } from "./evenements";
 import { executer } from "./execution";
@@ -30,20 +29,6 @@ import { legendeSousLesYeux, plafondAtteint } from "./tour";
 import type { TourTaches } from "./tour";
 import { taskArgumentsSchema, taskIdentitySchema } from "./task-arguments-schema";
 import type { TaskArguments } from "./task-arguments-schema";
-
-/** Ce que l'appel demande, lu sans rien valider encore ; `agentType` devient celui de l'agent repris. */
-interface Demande {
-  readonly debutMs: number;
-  readonly debutS: number;
-  readonly callId: string | null;
-  agentType: string;
-  readonly prompt: string;
-  readonly taskId: string;
-  readonly description: string;
-  readonly fond: boolean;
-  readonly delaiMaxS: number;
-  readonly prioriteRun: Priorite;
-}
 
 /** What the call asks for: entry into `task` (monotonic and wall clock), its text fields trimmed, background or not. */
 function lireDemande(
@@ -142,16 +127,8 @@ function cadrer(t: TourTaches, d: Demande, s: AgentSpec, lus: TaskArguments, res
   const reserveS = reserveSouple(dureeMax);
   const signalTour = d.fond ? undefined : o.signal;
   return {
+    ...d,
     t,
-    debutMs: d.debutMs,
-    debutS: d.debutS,
-    callId: d.callId,
-    agentType: d.agentType,
-    prompt: d.prompt,
-    taskId: d.taskId,
-    description: d.description,
-    fond: d.fond,
-    prioriteRun: d.prioriteRun,
     resumed,
     s,
     lus,

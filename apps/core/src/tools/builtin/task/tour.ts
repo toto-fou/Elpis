@@ -11,7 +11,6 @@ import { portTodos } from "../../../loop/ports";
 import type { SortieRun } from "../../../loop/sortie";
 import { journal } from "../../../journal";
 import { plafondParSlots, TASK_RESUMES_MAX_PAR_TOUR } from "../../../llm/constantes";
-import type { Priorite } from "../../../llm/scheduler";
 import type { AppelIntegre } from "../../catalogue";
 import { hoteTacheParDefaut } from "./controles";
 import type { PortsHoteTache } from "./controles";
@@ -36,7 +35,7 @@ export interface OptionsTache {
   customAgents?: readonly unknown[] | null;
   userMcpConfigs?: readonly McpConfig[] | null;
   userId?: number | null;
-  priority?: Priorite;
+  priority?: "high" | "low";
   /** Réflexion du tour de l'agent principal, suivie par les agents réglés sur `inherit`. */
   thinkingMode?: boolean;
   /** Dernier slot llama.cpp pris par le parent, qui attend le résultat de `task` : les enfants l'évitent ; absent ou `null`, rien à éviter. */
@@ -51,7 +50,7 @@ export interface OptionsTache {
 export interface TourTaches {
   readonly o: OptionsTache;
   readonly agents: ReadonlyMap<string, AgentSpec>;
-  readonly priority: Priorite;
+  readonly priority: "high" | "low";
   readonly runner: (o: OptionsRun) => Promise<SortieRun>;
   readonly hote: PortsHoteTache;
   /** Numéro du dernier enfant neuf de ce tour (identifiant `t<n>-…`). */

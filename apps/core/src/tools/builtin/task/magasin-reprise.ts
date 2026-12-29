@@ -1,20 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/builtin/task/magasin-reprise.ts — store disque du travail partiel d'un sous-agent (reprise par `task_id`) : dossier 0700 du compte système du core, JSON 0600 atomique par compte (écriture synchrone ou asynchrone, un seul write en vol par fichier), TTL et cap sur la mtime. */
+/** apps/core/src/tools/builtin/task/magasin-reprise.ts — disk store of a sub-agent's partial work (resumed by `task_id`): 0700 folder of the core's system account, one atomic 0600 JSON per account (a single write in flight per file), TTL and cap on the mtime. */
 import { createHash } from "node:crypto";
 import {
   chmodSync,
-  closeSync,
   constants,
   lstatSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
-  renameSync,
   statSync,
   unlinkSync,
-  utimesSync,
-  writeSync,
 } from "node:fs";
 import { open, rename, unlink, utimes } from "node:fs/promises";
 import path from "node:path";
@@ -82,49 +77,6 @@ function dossierSur(creer: boolean): boolean {
   return true;
 }
 
-/** Persiste un enregistrement de reprise ; `true` s'il est écrit (mtime calée sur `ts`). */
-export function put(username: string, childId: string, record: Dict): boolean {
-  if (!dossierSur(true)) return false;
-  let blob: Buffer;
-  try {
-    blob = Buffer.from(JSON.stringify(record), "utf8");
-  } catch (e) {
-    log.warn(`[task_resume] record not serializable (${String(e)})`);
-    return false;
-  }
-  if (blob.length > MAX_BYTES) {
-    log.info(`[task_resume] ${username}/${childId}: ${blob.length} bytes > cap — resume limited to memory`);
-    return false;
-  }
-  const p = cheminEnregistrement(username, childId);
-  const tmp = p.replace(/\.json$/u, ".tmp");
-  try {
-    const fd = openSync(
-      tmp,
-      constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW,
-      0o600,
-    );
-    try {
-      writeSync(fd, blob);
-    } finally {
-      closeSync(fd);
-    }
-    renameSync(tmp, p);
-    const ts = record["ts"];
-    if (typeof ts === "number" && ts > 0)
-      try {
-        utimesSync(p, ts, ts);
-      } catch (e2) {
-        warnThrottled("[task_resume] record mtime not set", e2);
-      }
-    return true;
-  } catch (e) {
-    log.warn(`[task_resume] write of ${p} failed (${String(e)})`);
-    supprimer(tmp);
-    return false;
-  }
-}
-
 /** Borne basse de la taille JSON d'un enregistrement (somme des textes de ses messages) : au-delà du plafond, rien à sérialiser. */
 function borneBasse(record: Dict): number {
   const textes = (v: unknown): number =>
@@ -152,7 +104,7 @@ async function supprimerAsync(chemin: string): Promise<void> {
   }
 }
 
-/** The write of `put`, the file written without blocking: `O_NOFOLLOW`, `.tmp` then an atomic rename; never throws. */
+/** Writes a resume record without blocking, its mtime set on `ts`: `O_NOFOLLOW`, `.tmp` then an atomic rename; `true` once written, never throws. */
 async function ecrireAsync(username: string, childId: string, record: Dict): Promise<boolean> {
   if (!dossierSur(true)) return false;
   if (borneBasse(record) > MAX_BYTES) {

@@ -34,7 +34,6 @@ interface InfosServeur {
   contexte: number | null;
   capaciteKv: number | null;
   maxRequetes: number | null;
-  metriquesActives: boolean | null;
   jetonsEnCacheActifs: boolean | null;
   /** `undefined` = le moteur ne l'expose pas ; `null` = aucun parseur. */
   parseurReflexion: string | null | undefined;
@@ -56,7 +55,6 @@ const VIDE: InfosServeur = {
   contexte: null,
   capaciteKv: null,
   maxRequetes: null,
-  metriquesActives: null,
   jetonsEnCacheActifs: null,
   parseurReflexion: undefined,
   parseurOutils: undefined,
@@ -91,7 +89,6 @@ export function lireInfos(type: TypeMoteur, corps: unknown): InfosServeur {
     contexte: positive(info.context_length) ?? null,
     capaciteKv: positive(info.max_total_num_tokens) ?? null,
     maxRequetes: positive(info.max_running_requests) ?? null,
-    metriquesActives: info.enable_metrics ?? null,
     jetonsEnCacheActifs: info.enable_cache_report ?? null,
     parseurReflexion: trimmedOrNull(info.reasoning_parser),
     parseurOutils: trimmedOrNull(info.tool_call_parser),
@@ -99,16 +96,13 @@ export function lireInfos(type: TypeMoteur, corps: unknown): InfosServeur {
 }
 
 /** Informations du moteur (`/props`, `/version`, `/server_info`), mémorisées 5 min (30 s après un échec) par serveur. */
-export async function infosServeur(
-  engine: EngineRef,
-  options: { force?: boolean } = {},
-): Promise<InfosServeur> {
+export async function infosServeur(engine: EngineRef): Promise<InfosServeur> {
   const profil = engine.profil;
   const chemin = profil.chemins.infos ?? profil.chemins.version;
   if (chemin === null) return { ...VIDE };
   const cle = `${engine.key}|${engine.baseRoot}`;
   const hit = infos.get(cle);
-  if (!options.force && hit !== undefined && monotonic() - hit.t < hit.ttl) return hit.valeur;
+  if (hit !== undefined && monotonic() - hit.t < hit.ttl) return hit.valeur;
   let valeur: InfosServeur = { ...VIDE };
   let ttl = INFOS_ECHEC_TTL_S;
   try {

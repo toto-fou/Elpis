@@ -7,7 +7,7 @@ import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
-import type { ClientHttp, Delais, ReponseFlux } from "../client-http";
+import type { ClientHttp, Delais, ReponseHttp } from "../client-http";
 import { currentEngine } from "../moteurs";
 import { isAcknowledged, readLiveStreams } from "./llama-control-schema";
 
@@ -15,8 +15,8 @@ const log = journal("llama_stream");
 
 const CONV_HEADER = "X-Conversation-Id";
 
-/** Identifiant de session stable et non devinable : HMAC du secret d'instance sur `purpose:chat` (l'utilisateur n'y entre pas). */
-export function conversationId(_userId: unknown, chatId: string | null, purpose = "chat"): string {
+/** Stable session identifier nobody can guess: HMAC of the instance secret over `chat:<chat id>` (the account plays no part). */
+export function conversationId(chatId: string | null): string {
   if (!chatId) return "";
   let secret: string;
   try {
@@ -24,7 +24,7 @@ export function conversationId(_userId: unknown, chatId: string | null, purpose 
   } catch {
     secret = "";
   }
-  return createHmac("sha256", secret).update(`${purpose}:${chatId}`).digest("hex").slice(0, 32);
+  return createHmac("sha256", secret).update(`chat:${chatId}`).digest("hex").slice(0, 32);
 }
 
 /** Copie de `headers` portant l'en-tête de session (no-op sans identifiant). */
@@ -71,7 +71,7 @@ export function resumeRequest(
   fromBytes = 0,
   timeout?: number | Delais | null,
   options: { headers?: Readonly<Record<string, string>> | null; signal?: AbortSignal } = {},
-): Promise<ReponseFlux> {
+): Promise<ReponseHttp> {
   const params: Record<string, string | number> = { conv_id: convId, from: Math.trunc(fromBytes) };
   if (model) params["model"] = model;
   return client.stream("GET", `${trimEndChars(baseUrl, "/")}/v1/stream`, {

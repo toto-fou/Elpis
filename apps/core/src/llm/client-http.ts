@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/client-http.ts — HTTP clients of the engine on undici: timeouts, bounded pool, explicit TLS and named transport errors. */
+import { randomBytes } from "node:crypto";
+import { STATUS_CODES } from "node:http";
 import * as tls from "node:tls";
 
 import { Agent, request } from "undici";
@@ -36,9 +38,6 @@ export class ConnectTimeout extends TimeoutException {
 }
 export class ReadTimeout extends TimeoutException {
   override name = "ReadTimeout";
-}
-export class WriteTimeout extends TimeoutException {
-  override name = "WriteTimeout";
 }
 export class PoolTimeout extends TimeoutException {
   override name = "PoolTimeout";
@@ -92,74 +91,18 @@ interface ReponseLisible {
   readonly text: string;
 }
 
-/** Standard reason phrase of an HTTP status code. */
+/** Status texts that differ from those of Node. */
 const LIBELLES: Readonly<Record<number, string>> = {
-  100: "Continue",
-  101: "Switching Protocols",
-  102: "Processing",
-  103: "Early Hints",
-  200: "OK",
-  201: "Created",
-  202: "Accepted",
-  203: "Non-Authoritative Information",
-  204: "No Content",
-  205: "Reset Content",
-  206: "Partial Content",
-  207: "Multi-Status",
-  208: "Already Reported",
-  226: "IM Used",
-  300: "Multiple Choices",
-  301: "Moved Permanently",
-  302: "Found",
-  303: "See Other",
-  304: "Not Modified",
-  305: "Use Proxy",
-  307: "Temporary Redirect",
-  308: "Permanent Redirect",
-  400: "Bad Request",
-  401: "Unauthorized",
-  402: "Payment Required",
-  403: "Forbidden",
-  404: "Not Found",
-  405: "Method Not Allowed",
-  406: "Not Acceptable",
-  407: "Proxy Authentication Required",
-  408: "Request Timeout",
-  409: "Conflict",
-  410: "Gone",
-  411: "Length Required",
-  412: "Precondition Failed",
   413: "Request Entity Too Large",
   414: "Request-URI Too Long",
-  415: "Unsupported Media Type",
   416: "Requested Range Not Satisfiable",
-  417: "Expectation Failed",
   418: "I'm a teapot",
-  421: "Misdirected Request",
-  422: "Unprocessable Entity",
-  423: "Locked",
-  424: "Failed Dependency",
-  425: "Too Early",
-  426: "Upgrade Required",
-  428: "Precondition Required",
-  429: "Too Many Requests",
-  431: "Request Header Fields Too Large",
-  451: "Unavailable For Legal Reasons",
-  500: "Internal Server Error",
-  501: "Not Implemented",
-  502: "Bad Gateway",
-  503: "Service Unavailable",
-  504: "Gateway Timeout",
-  505: "HTTP Version Not Supported",
-  506: "Variant Also Negotiates",
-  507: "Insufficient Storage",
-  508: "Loop Detected",
-  510: "Not Extended",
-  511: "Network Authentication Required",
+  509: "",
 };
 
+/** Standard reason phrase of an HTTP status code; empty for an unknown one. */
 export function getReasonPhrase(code: number): string {
-  return LIBELLES[code] ?? "";
+  return LIBELLES[code] ?? STATUS_CODES[code] ?? "";
 }
 
 const TYPES_ERREUR: Readonly<Record<number, string>> = {
@@ -209,19 +152,25 @@ function decoderTexte(contenu: Uint8Array, headers: Headers): string {
   return new TextDecoder(encodage, { ignoreBOM: encodage === "utf-8" }).decode(contenu);
 }
 
-/** JSON of a UTF-8 body read by `read` (`JSON.parse` by default), a leading BOM skipped; text that is not JSON throws a SyntaxError. */
-function decodeJson(contenu: Uint8Array, read?: (text: string) => unknown): unknown {
-  return parseStoredJson(new TextDecoder("utf-8").decode(contenu), read);
+/** Body of a stream: read on demand, its connection released once it is closed. */
+interface FluxHttp {
+  readonly corps: AsyncIterable<Uint8Array> & { destroy(e?: Error): unknown };
+  readonly liberer: () => void;
+  readonly traduire: (e: unknown) => unknown;
 }
 
-/** Response read in full. */
+const FINS_DE_LIGNE = /\r\n|\r|\n/;
+
+/** Response read in full, or a stream (`client.stream(...)`): body read on demand, closing it cuts the connection. */
 export class ReponseHttp implements ReponseLisible {
   readonly statusCode: number;
   readonly headers: Headers;
   readonly request: RequeteHttp;
   readonly reasonPhrase: string;
-  readonly content: Uint8Array;
-  private texte: string | null = null;
+  /** The open stream; `null` once closed, and for a response read in full. */
+  private flux: FluxHttp | null;
+  private contenu: Uint8Array | null;
+  private texte: string | null;
 
   constructor(champs: {
     statusCode: number;
@@ -230,13 +179,21 @@ export class ReponseHttp implements ReponseLisible {
     text?: string;
     headers?: EntetesInit | null;
     reasonPhrase?: string;
+    flux?: FluxHttp;
   }) {
     this.statusCode = champs.statusCode;
     this.request = champs.request;
     this.headers = new Headers(champs.headers ?? undefined);
     this.reasonPhrase = champs.reasonPhrase ?? getReasonPhrase(champs.statusCode);
-    this.content = champs.content ?? new TextEncoder().encode(champs.text ?? "");
-    if (champs.text !== undefined) this.texte = champs.text;
+    this.flux = champs.flux ?? null;
+    this.contenu = champs.flux ? null : (champs.content ?? new TextEncoder().encode(champs.text ?? ""));
+    this.texte = champs.text ?? null;
+  }
+
+  /** The body; a stream has one once read (`aread`). */
+  get content(): Uint8Array {
+    if (this.contenu === null) throw new ResponseNotRead();
+    return this.contenu;
   }
 
   get text(): string {
@@ -244,8 +201,9 @@ export class ReponseHttp implements ReponseLisible {
     return this.texte;
   }
 
+  /** JSON of a UTF-8 body read by `read` (`JSON.parse` by default), a leading BOM skipped; text that is not JSON throws a SyntaxError. */
   json(read?: (text: string) => unknown): unknown {
-    return decodeJson(this.content, read);
+    return parseStoredJson(new TextDecoder("utf-8").decode(this.content), read);
   }
 
   get isSuccess(): boolean {
@@ -255,43 +213,6 @@ export class ReponseHttp implements ReponseLisible {
   raiseForStatus(): this {
     return raiseForStatus(this);
   }
-}
-
-const FINS_DE_LIGNE = /\r\n|\r|\n/;
-
-/** Réponse en flux (`client.stream(...)`) : corps lu à la demande, fermeture = coupure de la connexion. */
-export class ReponseFlux implements ReponseLisible {
-  readonly statusCode: number;
-  readonly headers: Headers;
-  readonly request: RequeteHttp;
-  readonly reasonPhrase: string;
-  private readonly corps: AsyncIterable<Uint8Array> & { destroy(e?: Error): unknown };
-  private readonly liberer: () => void;
-  private readonly traduire: (e: unknown) => unknown;
-  private contenu: Uint8Array | null = null;
-  private ferme = false;
-
-  constructor(champs: {
-    statusCode: number;
-    headers: Headers;
-    request: RequeteHttp;
-    reasonPhrase: string;
-    corps: AsyncIterable<Uint8Array> & { destroy(e?: Error): unknown };
-    liberer: () => void;
-    traduire: (e: unknown) => unknown;
-  }) {
-    this.statusCode = champs.statusCode;
-    this.headers = champs.headers;
-    this.request = champs.request;
-    this.reasonPhrase = champs.reasonPhrase;
-    this.corps = champs.corps;
-    this.liberer = champs.liberer;
-    this.traduire = champs.traduire;
-  }
-
-  get isClosed(): boolean {
-    return this.ferme;
-  }
 
   /** Raw chunks; a transport error is translated to a named error, the end releases the connection. */
   async *aiterBytes(): AsyncGenerator<Uint8Array> {
@@ -299,18 +220,20 @@ export class ReponseFlux implements ReponseLisible {
       yield this.contenu;
       return;
     }
-    if (this.ferme) throw new Error("Attempted to read or stream content, but the stream has been closed.");
+    const flux = this.flux;
+    if (flux === null)
+      throw new Error("Attempted to read or stream content, but the stream has been closed.");
     try {
-      for await (const morceau of this.corps) yield morceau;
+      for await (const morceau of flux.corps) yield morceau;
     } catch (e) {
-      if (this.ferme) return;
-      throw this.traduire(e);
+      if (this.flux === null) return;
+      throw flux.traduire(e);
     } finally {
       await this.aclose();
     }
   }
 
-  /** Stream lines per the SSE standard: `\n`, `\r\n`, `\r` (also split on \x0b, \x0c, \x1c-\x1e, U+0085, U+2028, U+2029). */
+  /** Stream lines per the SSE standard: only `\n`, `\r\n` and `\r` end one. */
   async *aiterLines(): AsyncGenerator<string> {
     const decodeur = new TextDecoder("utf-8");
     let reste = "";
@@ -335,27 +258,12 @@ export class ReponseFlux implements ReponseLisible {
     return this.contenu;
   }
 
-  get text(): string {
-    if (this.contenu === null) throw new ResponseNotRead();
-    return decoderTexte(this.contenu, this.headers);
-  }
-
-  json(): unknown {
-    if (this.contenu === null) throw new ResponseNotRead();
-    return decodeJson(this.contenu);
-  }
-
-  raiseForStatus(): this {
-    return raiseForStatus(this);
-  }
-
   /** `aclose()` : un corps non lu jusqu'au bout coupe la connexion (le serveur voit la déconnexion). */
   aclose(): Promise<void> {
-    if (!this.ferme) {
-      this.ferme = true;
-      if (this.contenu === null) this.corps.destroy();
-      this.liberer();
-    }
+    const flux = this.flux;
+    this.flux = null;
+    if (this.contenu === null) flux?.corps.destroy();
+    flux?.liberer();
     return Promise.resolve();
   }
 }
@@ -364,18 +272,12 @@ export class ReponseFlux implements ReponseLisible {
 export interface Delais {
   readonly connect: number | null;
   readonly read: number | null;
-  readonly write: number | null;
   readonly pool: number | null;
 }
 
 /** Timeouts from one default `t` with `connect`/`read`/... overrides: absent fields equal `t`. */
 export function delais(t: number | null, autres: Partial<Delais> = {}): Delais {
-  return {
-    connect: autres.connect !== undefined ? autres.connect : t,
-    read: autres.read !== undefined ? autres.read : t,
-    write: autres.write !== undefined ? autres.write : t,
-    pool: autres.pool !== undefined ? autres.pool : t,
-  };
+  return { connect: t, read: t, pool: t, ...autres };
 }
 
 function versDelais(t: number | Delais | null): Delais {
@@ -385,7 +287,6 @@ function versDelais(t: number | Delais | null): Delais {
 /** Connection pool limits. */
 export interface Limites {
   readonly maxConnections: number | null;
-  readonly maxKeepaliveConnections: number | null;
   readonly keepaliveExpiry: number | null;
 }
 
@@ -400,8 +301,8 @@ export interface OptionsRequete {
 
 const contextesTls = new WeakMap<readonly string[], tls.SecureContext>();
 
-/** Contexte TLS d'une liste de CA, construit une fois (et non à chaque connexion). */
-function contexteTls(autorites: readonly string[]): tls.SecureContext {
+/** TLS context of a CA list, built once (and not at each connection). */
+export function contexteTls(autorites: readonly string[]): tls.SecureContext {
   let ctx = contextesTls.get(autorites);
   if (ctx === undefined) {
     ctx = tls.createSecureContext({ ca: [...autorites] });
@@ -422,6 +323,49 @@ export function corpsJsonSortant(valeur: unknown): Buffer {
 
 class ErreurEncodage extends Error {
   override name = "UnicodeEncodeError";
+}
+
+type FichierMultipart = { nom: string; nomFichier: string; type: string; data: Uint8Array };
+export type Multipart = {
+  champs: readonly (readonly [string, string])[];
+  fichiers: readonly FichierMultipart[];
+};
+
+const ECHAPPEMENTS_FORM: Readonly<Record<string, string>> = { '"': "%22", "\\": "\\\\" };
+
+/** Form-data parameter: quote, backslash and control characters (except ESC) escaped. */
+function parametreForm(nom: string, valeur: string): string {
+  let v = "";
+  for (const c of valeur) {
+    const code = c.charCodeAt(0);
+    const e = ECHAPPEMENTS_FORM[c];
+    if (e !== undefined) v += e;
+    else if (code <= 0x1f && code !== 0x1b) v += "%" + code.toString(16).toUpperCase().padStart(2, "0");
+    else v += c;
+  }
+  return `${nom}="${v}"`;
+}
+
+/** `multipart/form-data` body: fields then files, 32-hex-character boundary. */
+export function multipartHttpx(
+  m: Multipart,
+  frontiere = randomBytes(16).toString("hex"),
+): { octets: Buffer; type: string } {
+  const morceaux: Buffer[] = [];
+  for (const [nom, valeur] of m.champs) {
+    morceaux.push(
+      Buffer.from(`--${frontiere}\r\nContent-Disposition: form-data; ${parametreForm("name", nom)}\r\n\r\n`),
+    );
+    morceaux.push(Buffer.from(valeur, "utf-8"), Buffer.from("\r\n"));
+  }
+  for (const f of m.fichiers) {
+    const tete =
+      `--${frontiere}\r\nContent-Disposition: form-data; ${parametreForm("name", f.nom)}; ` +
+      `${parametreForm("filename", f.nomFichier)}\r\nContent-Type: ${f.type}\r\n\r\n`;
+    morceaux.push(Buffer.from(tete), Buffer.from(f.data), Buffer.from("\r\n"));
+  }
+  morceaux.push(Buffer.from(`--${frontiere}--\r\n`));
+  return { octets: Buffer.concat(morceaux), type: `multipart/form-data; boundary=${frontiere}` };
 }
 
 /** A query value as a form writes it: percent-encoded UTF-8, a space as `+`. */
@@ -454,6 +398,16 @@ const CODES_DNS: Readonly<Record<string, string>> = {
   ENOTFOUND: "name or service not known",
   EAI_AGAIN: "temporary failure in name resolution",
 };
+
+/** Response headers of undici; a repeated one keeps each of its values. */
+export function versHeaders(recus: Dispatcher.ResponseData["headers"]): Headers {
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(recus)) {
+    if (Array.isArray(v)) for (const x of v) headers.append(k, x);
+    else if (v !== undefined) headers.set(k, v);
+  }
+  return headers;
+}
 
 function code(e: unknown): string {
   const c = (e as { code?: unknown } | null)?.code;
@@ -495,10 +449,6 @@ export function traduireErreur(e: unknown, entetes: boolean): unknown {
 /** User agent of the engine's requests (a firewall may refuse a request without one). */
 export const AGENT_UTILISATEUR = "elpis-core";
 
-function valeurOu(v: number | null | undefined, defaut: number): number | null {
-  return v === undefined ? defaut : v;
-}
-
 function enMs(s: number | null): number {
   return s === null ? 0 : Math.max(1, Math.round(s * 1000));
 }
@@ -517,11 +467,7 @@ export class ClientHttp {
     options: { delais?: Delais | null; limites?: Partial<Limites>; autorites?: readonly string[] } = {},
   ) {
     this.delais = options.delais === undefined ? delais(5) : options.delais;
-    this.limites = {
-      maxConnections: valeurOu(options.limites?.maxConnections, 100),
-      maxKeepaliveConnections: valeurOu(options.limites?.maxKeepaliveConnections, 20),
-      keepaliveExpiry: valeurOu(options.limites?.keepaliveExpiry, 5),
-    };
+    this.limites = { maxConnections: 100, keepaliveExpiry: 5, ...options.limites };
     this.autorites = options.autorites ?? autoritesTls();
   }
 
@@ -590,7 +536,7 @@ export class ClientHttp {
   }
 
   /** `client.stream(méthode, url, …)` : la réponse arrive avant le corps ; l'appelant DOIT la fermer (`aclose`), un corps coupé sans lecteur ne lève jamais hors de lui. */
-  async stream(methode: string, url: string, options: OptionsRequete = {}): Promise<ReponseFlux> {
+  async stream(methode: string, url: string, options: OptionsRequete = {}): Promise<ReponseHttp> {
     if (this.ferme) throw new ClientFerme();
     const d = options.timeout === undefined ? (this.delais ?? delais(null)) : versDelais(options.timeout);
     const cible = avecParametres(url, options.params);
@@ -626,40 +572,27 @@ export class ClientHttp {
       throw traduireErreur(e, false);
     }
     reponse.body.on("error", () => undefined);
-    const headers = new Headers();
-    for (const [k, v] of Object.entries(reponse.headers)) {
-      if (Array.isArray(v)) for (const x of v) headers.append(k, x);
-      else if (v !== undefined) headers.set(k, v);
-    }
-    return new ReponseFlux({
+    return new ReponseHttp({
       statusCode: reponse.statusCode,
-      headers,
+      headers: versHeaders(reponse.headers),
       request: { method: methode, url: cible },
-      reasonPhrase: reponse.statusText ?? getReasonPhrase(reponse.statusCode),
-      corps: reponse.body,
-      liberer,
-      traduire: (e) =>
-        signal?.aborted
-          ? new CancelledError("request canceled", { cause: signal.reason })
-          : traduireErreur(e, true),
+      reasonPhrase: reponse.statusText,
+      flux: {
+        corps: reponse.body,
+        liberer,
+        traduire: (e) =>
+          signal?.aborted
+            ? new CancelledError("request canceled", { cause: signal.reason })
+            : traduireErreur(e, true),
+      },
     });
   }
 
   /** `client.request(...)` : corps lu en entier, connexion rendue. */
   async request(methode: string, url: string, options: OptionsRequete = {}): Promise<ReponseHttp> {
-    const flux = await this.stream(methode, url, options);
-    try {
-      const contenu = await flux.aread();
-      return new ReponseHttp({
-        statusCode: flux.statusCode,
-        headers: flux.headers,
-        request: flux.request,
-        reasonPhrase: flux.reasonPhrase,
-        content: contenu,
-      });
-    } finally {
-      await flux.aclose();
-    }
+    const reponse = await this.stream(methode, url, options);
+    await reponse.aread();
+    return reponse;
   }
 
   get(url: string, options: OptionsRequete = {}): Promise<ReponseHttp> {
@@ -690,7 +623,7 @@ export async function avecFlux<T>(
   methode: string,
   url: string,
   options: OptionsRequete,
-  fn: (reponse: ReponseFlux) => Promise<T>,
+  fn: (reponse: ReponseHttp) => Promise<T>,
 ): Promise<T> {
   const reponse = await client.stream(methode, url, options);
   try {
@@ -700,13 +633,12 @@ export async function avecFlux<T>(
   }
 }
 
-// ── Clients LLM partagés (`_client.py`) ─────────────────────────────────────
+// ── Shared LLM clients ──────────────────────────────────────────────────────
 
 const LLAMA_TIMEOUT_SEC = config.LLAMA_TIMEOUT_SEC;
 
 /** Pool vers un moteur sans plafond : la file d'Elpis borne llama.cpp à ses slots, vLLM et SGLang règlent eux-mêmes leur parallélisme. */
 const LIMITES_LLM: Limites = {
-  maxKeepaliveConnections: null,
   maxConnections: null,
   keepaliveExpiry: 300,
 };
@@ -766,7 +698,7 @@ export function dedicatedClientKeys(): string[] {
   return [...clientsParBase.keys()];
 }
 
-/** Arrêt du process (lifespan) : ferme le client partagé et les clients dédiés. */
+/** Closes the shared client and the dedicated ones; only the tests need it. */
 export async function closeLlmClient(): Promise<void> {
   if (clientLlm !== null && !clientLlm.isClosed) await clientLlm.aclose();
   clientLlm = null;

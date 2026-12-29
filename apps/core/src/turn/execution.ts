@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/execution.ts — a turn: generator of the stream events and its worker (model state, tool loop, title, saving the turn or the partial, `final`), then detaching or closing the run (chatbot_app/turn/execution.py; tools path only, E23). */
+/** apps/core/src/turn/execution.ts — a turn: generator of the stream events and its worker (model state, tool loop, title, saving the turn or the partial, `final`), then detaching or closing the run. */
 import {
   CancelledError,
   dormirMs,
@@ -492,7 +492,7 @@ export async function* runTurn(
     const lancerTitre = (): { fini: boolean; valeur: string | null } => {
       const t = { fini: false, valeur: null as string | null };
       void bestEffortUnlessAborted("[turn] title generation", () =>
-        useLlmTarget(target, () => reglages.titre(selectedModel, plan.titleContent, "", { chatId })),
+        useLlmTarget(target, () => reglages.titre(selectedModel, plan.titleContent, { chatId })),
       ).then(async (generated) => {
         const v = generated ?? null;
         t.fini = true;

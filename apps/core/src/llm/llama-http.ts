@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/llama-http.ts — appels courts au serveur d'inférence (client d'administration partagé) : GET, POST, DELETE, routes par modèle d'un routeur. */
+/** apps/core/src/llm/llama-http.ts — short calls to the inference server (shared administration client): GET, POST, per-model routes of a router. */
 import { setTimeout as attendre } from "node:timers/promises";
 
 import { raisonAnnulation, estDict, bestEffort, warnThrottled, safeSlice } from "@elpis/common";
@@ -42,7 +42,7 @@ export function getAdminClient(): ClientHttp {
   if (clientAdmin !== null && !clientAdmin.isClosed) return clientAdmin;
   clientAdmin = new ClientHttp({
     delais: null,
-    limites: { maxKeepaliveConnections: 4, maxConnections: 8, keepaliveExpiry: 120 },
+    limites: { maxConnections: 8, keepaliveExpiry: 120 },
   });
   return clientAdmin;
 }
@@ -199,23 +199,5 @@ export async function llamaPost(
       error: e instanceof Error ? e.message : String(e),
       error_type: e instanceof Error ? e.name : typeof e,
     };
-  }
-}
-
-export async function llamaDelete(
-  path: string,
-  timeout = 30.0,
-  options: { engine?: EngineRef | null } = {},
-): Promise<Dict> {
-  const [url, headers] = engineUrlHeaders(path, options.engine);
-  try {
-    const r = await getAdminClient().delete(url, { timeout, headers });
-    return reponseDict(
-      r.statusCode,
-      () => r.json(),
-      () => r.text,
-    );
-  } catch (e) {
-    return { _status: 0, error: e instanceof Error ? e.message : String(e) };
   }
 }

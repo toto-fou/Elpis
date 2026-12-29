@@ -7,39 +7,21 @@ import type { Dict } from "@elpis/common";
 
 import { inertTag } from "../context/compresseur";
 import type { LlamaChatFn } from "../context/compresseur";
+import type { SlotAffinity } from "../llm/constantes";
 import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
 import { t } from "../language";
 import { splitOrphanThinkClose } from "./chat-commun";
 import { llamaChatWithToolsStream } from "./flux-llm";
-import type { SurTexte } from "./flux-llm";
+import type { OptionsFlux } from "./flux-llm";
 import { recordTurnUsage } from "./ports";
 import { reconcileThinkingContent } from "./reconciliation-raisonnement";
 import { contentText } from "../llm/history-message";
 
 const log = journal("boucle.appels-uniques");
 
-/** Affinité de slot llama.cpp d'un run (cf. `OptionsRun`), pour qu'un appel unique le suive. */
-interface AffiniteSlot {
-  slotKey?: string | null;
-  slotAvoid?: (() => Iterable<number>) | null;
-  slotPrefere?: (() => number | null) | null;
-  surSlot?: ((slot: number) => void) | null;
-}
-
-interface OptionsAppelUnique extends AffiniteSlot {
-  userId?: string | null;
-  modelOverride?: string | null;
-  samplingOverride?: Dict | null;
-  thinkingMode?: boolean;
-  reasoningBudget?: number | null;
-  chatId?: string | null;
-  slotAvoidOwn?: boolean;
-  isCancelled?: (() => boolean) | null;
-  signal?: AbortSignal | undefined;
-  onThinkingToken?: SurTexte;
-  onContentToken?: SurTexte;
+interface OptionsAppelUnique extends Omit<OptionsFlux, "samplingTask"> {
   usageScope?: string;
 }
 
@@ -54,25 +36,12 @@ export async function llamaChatStreamTokens(
   let reponse: Dict;
   try {
     reponse = await llamaChatWithToolsStream(messages, [], {
-      modelOverride: o.modelOverride ?? null,
-      userId: o.userId ?? "guest",
-      thinkingMode: o.thinkingMode ?? false,
-      reasoningBudget: o.reasoningBudget ?? null,
-      samplingOverride: o.samplingOverride ?? null,
-      chatId: o.chatId ?? null,
-      slotAvoidOwn: o.slotAvoidOwn ?? false,
-      slotKey: o.slotKey ?? null,
-      slotAvoid: o.slotAvoid ?? null,
-      slotPrefere: o.slotPrefere ?? null,
-      surSlot: o.surSlot ?? null,
+      ...o,
       samplingTask: "chat",
-      isCancelled: o.isCancelled ?? null,
-      signal: o.signal,
       onThinkingToken: async (t) => {
         pensees.push(t);
         if (o.onThinkingToken) await o.onThinkingToken(t);
       },
-      onContentToken: o.onContentToken ?? null,
     });
   } catch (e) {
     if (estErreurAnnulation(e) || o.signal?.aborted) throw e;
@@ -160,16 +129,8 @@ export async function llamaChat(
 }
 
 /** Résumé de compaction pour B1-18 : appel unique dans le slot déjà tenu par l'appelant, sur l'affinité de slot du run s'il en a une (sous-agent : sans elle, le serveur choisit et peut prendre le slot du parent ou d'un frère). */
-export function compactionAvecSlot(slot: AffiniteSlot = {}): LlamaChatFn {
-  return (messages, o) =>
-    llamaChat(messages, {
-      userId: o.userId,
-      modelOverride: o.modelOverride,
-      samplingOverride: o.samplingOverride,
-      signal: o.signal,
-      usageScope: o.usageScope,
-      ...slot,
-    });
+export function compactionAvecSlot(slot: SlotAffinity = {}): LlamaChatFn {
+  return (messages, o) => llamaChat(messages, { ...o, ...slot });
 }
 
 export const llamaChatCompaction: LlamaChatFn = compactionAvecSlot();
@@ -187,14 +148,13 @@ const TITLE_PROMPT =
   "emoji, no Markdown. Never answer or continue the conversation.";
 
 /** The title request: the conversation inside tags and the instruction after it, or a chat model answers the question instead. */
-export function titleMessages(question: string, reply: string): Dict[] {
-  const conversation = `User: ${question}` + (reply ? `\nAssistant (start of reply): ${reply}` : "");
+export function titleMessages(question: string): Dict[] {
   return [
     { role: "system", content: TITLE_PROMPT },
     {
       role: "user",
       content:
-        `<conversation>\n${neutraliserMarqueursTour(inertTag(conversation, "conversation"))}\n</conversation>\n\n` +
+        `<conversation>\n${neutraliserMarqueursTour(inertTag(`User: ${question}`, "conversation"))}\n</conversation>\n\n` +
         "Write the title of the conversation above. Output only the title.",
     },
   ];
@@ -214,18 +174,16 @@ export function titleFromReply(content: string, truncated: boolean): string | { 
   return safeSlice(title, 0, 60);
 }
 
-/** Title of a new chat (thinking off, temperature 0.2, 24 tokens, the chat's slot avoided, 45 s); `null` if doubtful. */
+/** Title of a new chat (thinking off, temperature 0.2, the chat's slot avoided, 45 s); `null` if doubtful. */
 export async function generateChatTitle(
   selectedModel: string | null,
   firstUserText: string | null,
-  assistantText: string | null,
   o: { chatId?: string | null; signal?: AbortSignal | undefined } = {},
 ): Promise<string | null> {
   const t0 = performance.now();
   try {
     const question = safeSlice((firstUserText || "").trim(), 0, 600);
     if (!question) return null;
-    const msgs = titleMessages(question, safeSlice((assistantText || "").trim(), 0, 240));
     const arret = new AbortController();
     const relais = (): void => arret.abort(o.signal?.reason);
     o.signal?.addEventListener("abort", relais, { once: true });
@@ -238,7 +196,7 @@ export async function generateChatTitle(
     let r: [string, string, Dict];
     try {
       if (o.signal?.aborted) relais();
-      r = await llamaChatStreamTokens(msgs, {
+      r = await llamaChatStreamTokens(titleMessages(question), {
         userId: "title",
         modelOverride: selectedModel,
         thinkingMode: false,

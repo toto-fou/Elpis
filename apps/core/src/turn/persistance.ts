@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/persistance.ts — enregistrement du tour : message assistant complet ou partiel (fusion d'un « Continuer »), écriture optimiste sur `updated_at` avec reprise du conflit bénin, décisions de méta de fin de tour (chatbot_app/turn/persistence.py). */
+/** apps/core/src/turn/persistance.ts — saving of a turn: whole or partial assistant message (merge of a "Continue"), optimistic write on `updated_at` with a retry of the harmless conflict, end-of-turn meta decisions. */
 import { isDeepStrictEqual } from "node:util";
 
 import { estDict, integerFromText } from "@elpis/common";

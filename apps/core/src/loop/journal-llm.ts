@@ -19,7 +19,7 @@ export function durationMsFromTimings(timings: unknown): number | null {
   return total > 0 ? Math.trunc(total) : null;
 }
 
-/** `_uid_for_username` : nom de compte → id, cache borné du process ; une base indisponible n'est pas mise en cache. */
+/** Account name → id, bounded cache of the process; an unavailable database is not cached. */
 export async function uidPourNom(nom: unknown): Promise<number | null> {
   if (!nom || typeof nom !== "string") return null;
   if (uidParNom.has(nom)) return uidParNom.get(nom) ?? null;
@@ -106,14 +106,19 @@ function sqlValue(v: string | number | null | undefined): Valeur {
   return v ?? null;
 }
 
-interface AppelLlm {
+/** What a stored call and the exchange it comes from both carry. */
+interface TracedCall {
   reqId?: string | null;
-  userId?: number | null;
   chatId?: string | null;
   model?: string | null;
   path?: string;
   status?: string;
   finishReason?: string | null;
+  error?: string | null;
+}
+
+interface AppelLlm extends TracedCall {
+  userId?: number | null;
   promptTokens?: number | null;
   completionTokens?: number | null;
   durationMs?: number | null;
@@ -121,7 +126,6 @@ interface AppelLlm {
   nToolCalls?: number | null;
   requestJson?: string | null;
   responseJson?: string | null;
-  error?: string | null;
   maxEntries?: number;
 }
 
@@ -167,20 +171,13 @@ export async function recordLlmCall(a: AppelLlm): Promise<void> {
   }
 }
 
-export interface EchangeLlm {
-  reqId?: string | null;
+export interface EchangeLlm extends TracedCall {
   userId?: unknown;
-  chatId?: string | null;
-  model?: string | null;
-  path?: string;
   requestPayload?: unknown;
   content?: string | null;
   toolCalls?: readonly unknown[] | null;
   usage?: unknown;
   timings?: unknown;
-  finishReason?: string | null;
-  status?: string;
-  error?: string | null;
 }
 
 /** Account of the call: the id given, else the name resolved in the database (a name made of digits is an id), else the account of the usage context. */
@@ -224,13 +221,9 @@ export async function captureLlmExchange(e: EchangeLlm): Promise<void> {
     const usage = readReportedUsage(e.usage);
     const userId = await resoudreUid(e.userId);
     await recordLlmCall({
-      reqId: e.reqId ?? null,
+      ...e,
       userId,
-      chatId: e.chatId ?? null,
-      model: e.model ?? null,
       path: e.path ?? "classic",
-      status: e.status ?? "ok",
-      finishReason: e.finishReason ?? null,
       promptTokens: usage.promptReported ? usage.prompt : null,
       completionTokens: usage.completionReported ? usage.completion : null,
       durationMs: durationMsFromTimings(e.timings),
@@ -238,7 +231,6 @@ export async function captureLlmExchange(e: EchangeLlm): Promise<void> {
       nToolCalls: e.toolCalls?.length ?? 0,
       requestJson,
       responseJson,
-      error: e.error ?? null,
       maxEntries: config.LLM_DEBUG_MAX_ENTRIES,
     });
   } catch (err) {

@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/reprise.ts — reprises automatiques d'une génération coupée (raisonnement, rédaction) : demande en attente, restitution, décision. */
 import { config } from "@elpis/config";
-import type { Dict } from "@elpis/common";
 
 import { currentTarget } from "../llm/cible";
 import { continueFinalSupport } from "../llm/parametres";
-import type { ReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
 import { t } from "../language";
 import { stripToolCallMarkup } from "./analyse-appels";
 import { emit } from "./evenements";
 import { shouldAutoResume, shouldAutoResumeContent } from "./reprise-raisonnement";
 import type { RunContext } from "./run";
-import type { LiveText } from "./texte-direct";
+import type { LLMTurn } from "./tour-llm";
 
 const log = journal("boucle.reprise");
 
@@ -37,16 +35,10 @@ export interface ResumeRequest {
 
 export const AUCUNE_REPRISE: ResumeRequest = Object.freeze({ think: null, nativeOk: true, content: null });
 
-interface PlanReprise {
-  live: LiveText;
-  finish: string;
-  toolCalls: readonly unknown[];
-  legacyCalls: readonly unknown[] | null;
-  iterThinking: string;
-  iterClean: string;
-  rawContentExact: string;
-  rawResponse: Dict;
-  usage: ReportedUsage;
+interface PlanReprise extends Pick<
+  LLMTurn,
+  "live" | "finish" | "iterThinking" | "iterClean" | "rawContentExact" | "rawResponse" | "usage"
+> {
   gaugeCtxTotal: number;
   iteration: number;
 }
@@ -86,8 +78,7 @@ export class ResumeState {
   async plan(ctx: RunContext, p: PlanReprise): Promise<boolean> {
     const parts = p.live.parts;
     const coupe = p.finish === "length";
-    const sansAppel = !p.toolCalls.length && !(p.legacyCalls && p.legacyCalls.length);
-    if (coupe && sansAppel && limiteUtilisateur(ctx)) {
+    if (coupe && limiteUtilisateur(ctx)) {
       log.info(
         `[run_chat_multi_mcp] cut at the user's max_tokens limit: no automatic resume (iter ${p.iteration})`,
       );
@@ -95,7 +86,6 @@ export class ResumeState {
     }
     if (
       coupe &&
-      sansAppel &&
       !stripToolCallMarkup(parts.join("")).trim() &&
       (p.iterThinking || "").trim() &&
       !ctx.cancelled()
@@ -126,7 +116,7 @@ export class ResumeState {
         `[run_chat_multi_mcp] cut mid-reasoning without auto-resume: ${pourquoi} (iter ${p.iteration})`,
       );
     }
-    if (coupe && sansAppel && !ctx.cancelled()) {
+    if (coupe && !ctx.cancelled()) {
       let crRaw = p.iterClean || parts.join("");
       const exactStrip = (p.rawContentExact || "").trim();
       if (p.iterClean && p.rawContentExact && exactStrip && p.iterClean.trimEnd().endsWith(exactStrip))

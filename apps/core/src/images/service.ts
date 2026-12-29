@@ -10,7 +10,7 @@ import type { Dict } from "@elpis/common";
 import { base as baseApp } from "../base";
 import { journal } from "../journal";
 import { LLMQueueAborted } from "../llm/scheduler";
-import type { Priorite, Slot } from "../llm/scheduler";
+import type { Slot } from "../llm/scheduler";
 import { HORLOGES_SYSTEME, ImageError, imageRequest, QUEUE_MAX_S } from "./base";
 import type { Horloges, ImageProvider, ImageRequest, ImageResult, InfoProgres, SuiviProgres } from "./base";
 import { cleImages } from "./cle";
@@ -20,7 +20,7 @@ import { readEngineLimits } from "./engine-reply-schema";
 import { recentTimings, requestsAfter, saveImages } from "./magasin";
 import type { ImageLineage, RefImage } from "./magasin";
 import { OpenAIProvider } from "./openai";
-import { fileImages, PREFIXE_SERVEUR_IMAGES, reglerCapacite } from "./ports";
+import { fileImages, PREFIXE_SERVEUR_IMAGES } from "./ports";
 import { SdcppProvider } from "./sdcpp";
 
 const log = journal("image");
@@ -32,8 +32,6 @@ export { SOURCE_MAX_BYTES } from "@elpis/images";
 const CAPS_TTL = 60.0;
 const CAPS_FAIL_TTL = 10.0;
 const capsCache = new Map<string, [number, Dict | ImageError]>();
-/** The one model name of an image server in the queue: changing its model does not make the running jobs wait. */
-const QUEUE_MODEL = "image";
 
 const sec = (): number => performance.now() / 1000;
 
@@ -208,13 +206,12 @@ const cancelled = (): ImageError => new ImageError("Generation canceled.", { cod
 export async function takeSlot(
   url: string,
   cap: number,
-  priorite: Priorite,
   signal: AbortSignal | undefined,
   onWait: () => unknown,
   maxWaitS = QUEUE_MAX_S,
 ): Promise<QueueSlot> {
   const server = PREFIXE_SERVEUR_IMAGES + url;
-  reglerCapacite(server, cap);
+  fileImages().setCapacity(server, cap);
   const controller = new AbortController();
   let tooLong = false;
   const timer = setTimeout(() => {
@@ -227,12 +224,7 @@ export async function takeSlot(
   let waiting: Promise<Slot> | undefined;
   try {
     if (signal?.aborted) throw cancelled();
-    waiting = fileImages().acquire({
-      server,
-      model: QUEUE_MODEL,
-      priority: priorite,
-      signal: controller.signal,
-    });
+    waiting = fileImages().acquire({ server, signal: controller.signal });
     let taken = false;
     waiting.then(
       () => (taken = true),
@@ -263,7 +255,7 @@ export async function takeSlot(
   }
 }
 
-type GenerationOptions = { etaS?: number | null; priorite?: Priorite; horloges?: Horloges };
+type GenerationOptions = { etaS?: number | null; horloges?: Horloges };
 
 /** Generates `req.n` images; an OpenAI service goes through the image queue (sd-server keeps its own queue and publishes the position). */
 export async function runGeneration(
@@ -275,9 +267,7 @@ export async function runGeneration(
 ): Promise<ImageResult[]> {
   const provider = getProvider(await withKey(cfg), options.horloges);
   if (cfg.provider !== "openai") return provider.generate(req, onProgress, signal);
-  const slot = await takeSlot(cfg.url, cfg.max_concurrent, options.priorite ?? "high", signal, () =>
-    onProgress("waiting", null),
-  );
+  const slot = await takeSlot(cfg.url, cfg.max_concurrent, signal, () => onProgress("waiting", null));
   const t0 = sec();
   try {
     return await provider.generate(req, onProgress, signal);
@@ -394,7 +384,6 @@ type StoreOptions = {
   signal?: AbortSignal;
   tracker: ProgressTracker;
   extra?: Dict | null;
-  priorite?: Priorite;
   base?: Base;
   /** Where the images go: generated originals when absent. */
   lineage?: ImageLineage;
@@ -415,10 +404,7 @@ export async function generateAndStore(
     o.tracker.update(state, qp, info);
     await o.onProgress(state, qp, info);
   };
-  const results = await runGeneration(cfg, req, follow, o.signal, {
-    etaS: o.tracker.etaS,
-    ...(o.priorite === undefined ? {} : { priorite: o.priorite }),
-  });
+  const results = await runGeneration(cfg, req, follow, o.signal, { etaS: o.tracker.etaS });
   const gs = o.tracker.genSeconds();
   const duration = gs && gs > 0.2 ? Number(fixedText(gs, 2)) : null;
   const params: Dict = {

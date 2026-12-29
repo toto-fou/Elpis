@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/todo/normalisation.ts — normalisation de la liste de tâches du modèle (statuts, libellés, héritage de la liste précédente), port de llm_core/tools/todo_tools.py. */
+/** apps/core/src/tools/todo/normalisation.ts — normalisation of the model's task list (statuses, labels, what the previous list hands down). */
 import { caseFold, estDict, ratio, safeSlice, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-export const VALID_STATUS: readonly string[] = ["pending", "in_progress", "completed", "cancelled"];
-export const VALID_PRIORITY: readonly string[] = ["high", "medium", "low"];
-export const MAX_TODOS = 50;
-export const MAX_CONTENT_CHARS = 300;
+const VALID_STATUS: readonly string[] = ["pending", "in_progress", "completed", "cancelled"];
+const VALID_PRIORITY: readonly string[] = ["high", "medium", "low"];
+const MAX_TODOS = 50;
+const MAX_CONTENT_CHARS = 300;
 
 /** Tâche normalisée, telle que stockée dans `chats.meta_json["todos"]`. */
 export interface TodoNormalise {
@@ -34,22 +34,6 @@ const STATUS_SYNONYMS: ReadonlyMap<string, string> = new Map([
 ]);
 
 const SUITES_DE_BLANCS = /\p{White_Space}+/gu;
-
-/** `_strict_item_schema` : schéma d'une tâche vu par le modèle (content et status obligatoires, status énuméré, aucune clé en plus) ; modifie `schema`. */
-export function strictItemSchema(schema: Dict): void {
-  let props = schema["properties"];
-  if (!estDict(props)) {
-    props = {};
-    schema["properties"] = props;
-  }
-  (props as Dict)["status"] = {
-    type: "string",
-    enum: [...VALID_STATUS],
-    description: "pending | in_progress | completed | cancelled",
-  };
-  schema["required"] = ["content", "status"];
-  schema["additionalProperties"] = false;
-}
 
 /** A text field of an item, `""` when it is not text. */
 function textOf(v: unknown): string {

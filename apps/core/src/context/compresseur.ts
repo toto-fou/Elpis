@@ -88,7 +88,7 @@ function clientEndpoint(): ClientHttp {
   if (endpointClient === null || endpointClient.isClosed) {
     endpointClient = new ClientHttp({
       delais: null,
-      limites: { maxKeepaliveConnections: 2, maxConnections: 4, keepaliveExpiry: 120 },
+      limites: { maxConnections: 4, keepaliveExpiry: 120 },
     });
   }
   return endpointClient;
@@ -137,7 +137,7 @@ async function callExternalEndpoint(
   if (!estDict(data)) throw new ProviderEventError("summarizer reply: the body is not an object");
   const choices = data["choices"];
   if (choices === undefined || choices === null || (Array.isArray(choices) && choices.length === 0))
-    return ["", { model: options.model, error: "no_choices", external_endpoint: true }];
+    return ["", { model: options.model }];
   if (!Array.isArray(choices)) throw new ProviderEventError("summarizer reply: the choices are not a list");
   const content = choiceText(choices[0]);
   const finish = estDict(choices[0]) ? choices[0]["finish_reason"] : null;
@@ -147,8 +147,6 @@ async function callExternalEndpoint(
     {
       model: options.model,
       usage: estDict(usage) ? usage : {},
-      external_endpoint: true,
-      endpoint_url: options.url,
       truncated: finish === "length",
     },
   ];
@@ -305,10 +303,10 @@ function messageErreur(e: unknown): string {
 }
 
 /** Ligne d'index d'une sortie d'outil (format commun à la compression et à l'élagage) : 4 000 premiers caractères. */
-function ligneSortie(uid: number, app: string, sid: string, ts: number, c: string): LigneIndexSession {
+function ligneSortie(uid: number, sid: string, ts: number, c: string): LigneIndexSession {
   return {
     user_id: uid,
-    app,
+    app: "chat",
     session_id: sid,
     scope_key: "",
     role: "tool",
@@ -323,7 +321,6 @@ async function indexCoveredTurnsFts(
   username: string,
   sessionId: string | null,
   dejaIndexees: ReadonlySet<string> | null,
-  app = "chat",
 ): Promise<void> {
   try {
     const port = portCompresseur();
@@ -340,7 +337,7 @@ async function indexCoveredTurnsFts(
         const c = textContent(m);
         if (c === null || !c.trim() || estMarqueurElague(c) || ofMemory.has(resultId(m) ?? "")) continue;
         if (dejaIndexees?.size && dejaIndexees.has(pruneKey(m) ?? "\0")) continue;
-        rows.push(ligneSortie(uid, app, sid, now, c));
+        rows.push(ligneSortie(uid, sid, now, c));
       } else if (role === "assistant") {
         for (const tc of callsOf(m)) {
           const name = callName(tc);
@@ -349,7 +346,7 @@ async function indexCoveredTurnsFts(
           const txt = `${name} ${typeof args === "string" ? args : ""}`.trim();
           rows.push({
             user_id: uid,
-            app,
+            app: "chat",
             session_id: sid,
             scope_key: "",
             role: "tool_call",
@@ -385,7 +382,6 @@ export async function indexPrunedToolOutputs(
   cles: readonly string[],
   username: string,
   sessionId: string | null,
-  app = "chat",
 ): Promise<number> {
   const voulues = new Set(cles);
   const ofMemory = memoryCalls(messages);
@@ -401,7 +397,7 @@ export async function indexPrunedToolOutputs(
     if (uid === null) return 0;
     const sid = sessionId || "compressed";
     const now = Date.now() / 1000;
-    const n = await port.sessionIndexMessages(sorties.map((c) => ligneSortie(uid, app, sid, now, c)));
+    const n = await port.sessionIndexMessages(sorties.map((c) => ligneSortie(uid, sid, now, c)));
     if (n)
       log.info(`[pruning] ${n} tool output(s) indexed in FTS before clearing (session ${sid.slice(0, 12)})`);
     return n;
@@ -418,7 +414,6 @@ interface OptionsCompress {
   endpointUrl?: string | null;
   endpointModel?: string | null;
   endpointTimeoutSec?: number;
-  ctxSizeTokens?: number | null;
   usableTokens?: number | null;
   force?: boolean;
   precomputedTokensBefore?: [number, boolean] | null;
@@ -964,7 +959,6 @@ export async function maybeCompressConversation(
       endpointUrl: endpointUrl || null,
       endpointModel: endpointModel || null,
       endpointTimeoutSec: config.COMPRESSION_ENDPOINT_TIMEOUT_SEC,
-      ctxSizeTokens: ctx,
       usableTokens: trigger,
       force: manual,
       countExact,

@@ -120,15 +120,9 @@ async function contexteAnnonceDuMoteur(eng: EngineRef, modelId?: string | null):
   return n;
 }
 
-/** Sans argument : tout le cache ; avec `modelId` : cette clé brute seulement (`""` = défaut). */
-export function invalidateContextSizeCache(modelId?: string | null): void {
-  if (modelId === undefined || modelId === null) {
-    cachedContextSize.clear();
-    cachedContextSizeTs.clear();
-  } else {
-    cachedContextSize.delete(modelId || "");
-    cachedContextSizeTs.delete(modelId || "");
-  }
+export function invalidateContextSizeCache(): void {
+  cachedContextSize.clear();
+  cachedContextSizeTs.clear();
 }
 
 let cachedTotalSlots = 0;

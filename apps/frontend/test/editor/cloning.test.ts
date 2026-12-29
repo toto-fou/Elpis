@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/editor/cloning.test.ts — the clone-a-repo window: address read, account that will serve, folder created, scopes of the typed credentials, proposed account; cloning with credentials (scope sent, access refusal, purge); mounted window (list or address, summary, in-place entry, repos of the proposed account). */
 import { installI18n } from "../../src/platform/i18n";
-import { createApp, defineComponent, h, nextTick, proxyRefs, ref } from "vue";
+import { createApp, defineComponent, h, nextTick, provide, proxyRefs, ref } from "vue";
 import type { App } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -20,7 +20,8 @@ import {
   refusingServer,
 } from "../../src/features/editor/cloning";
 import type { CloneAccount } from "../../src/features/editor/cloning";
-import { provideEditorDomain } from "../../src/features/editor/domain";
+import { EDITOR_KEY } from "../../src/features/editor/domain";
+import type { EditorDomain } from "../../src/features/editor/domain";
 import { setupEditorGit } from "../../src/features/editor/git";
 import { clientSurFetch, json } from "../aides";
 
@@ -400,7 +401,7 @@ describe("mounted window", () => {
     app = createApp(
       defineComponent({
         setup() {
-          provideEditorDomain(root);
+          provide(EDITOR_KEY, root as unknown as EditorDomain);
           return () => h(CloneModal);
         },
       }),

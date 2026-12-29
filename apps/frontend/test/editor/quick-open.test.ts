@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/editor/quick-open.test.ts — quick open (results, keyboard, Ctrl+P), shortcuts help (Ctrl+/ outside code), status bar problems and the editor's injected domain (components mounted with the root as provider). */
 import { t } from "../../src/platform/i18n";
-import { createApp, defineComponent, h, nextTick, proxyRefs, ref } from "vue";
+import { createApp, defineComponent, h, nextTick, provide, proxyRefs, ref } from "vue";
 import type { App } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as M from "monaco-editor";
@@ -12,7 +12,8 @@ import { createKeyboard } from "../../src/app/root/keyboard";
 import type { KeyboardState } from "../../src/app/root/keyboard";
 import { setupEditorShortcutsHelp } from "../../src/features/editor/shortcuts-help";
 import { problemsOf } from "../../src/features/editor/status-bar";
-import { missingEditorKeys, provideEditorDomain } from "../../src/features/editor/domain";
+import { EDITOR_KEY } from "../../src/features/editor/domain";
+import type { EditorDomain } from "../../src/features/editor/domain";
 import type { EditorSettings } from "../../src/features/editor/instances";
 import { filesOf, rankQuickOpen, setupEditorQuickOpen } from "../../src/features/editor/quick-open";
 import type { TreeNode } from "../../src/features/editor/sandbox-schemas";
@@ -172,7 +173,7 @@ describe("domaine de l'éditeur", () => {
     app = createApp(
       defineComponent({
         setup() {
-          provideEditorDomain(root);
+          provide(EDITOR_KEY, root as EditorDomain);
           return () => h(component);
         },
       }),
@@ -188,11 +189,10 @@ describe("domaine de l'éditeur", () => {
     const errors: unknown[] = [];
     app.config.errorHandler = (e) => void errors.push(e);
     app.mount(host);
-    expect(String(errors[0])).toContain("editor domain not provided");
+    expect(String(errors[0])).toContain("domain not provided: elpis:editeur");
   });
 
-  it("racine incomplète signalée ; palette rendue depuis la racine, clic d'un résultat", async () => {
-    expect(missingEditorKeys({})).toContain("showEditor");
+  it("palette rendue depuis la racine, clic d'un résultat", async () => {
     const opened: string[] = [];
     const qo = setupEditorQuickOpen(
       {

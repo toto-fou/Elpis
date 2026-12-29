@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/page/chat-page.test.ts — chat page: injected domains (a missing one is reported, missing keys are listed), search, published welcome host, "/" menu, sending. */
+/** apps/frontend/test/chat/page/chat-page.test.ts — chat page: injected domains (a missing one is reported), search, published welcome host, "/" menu, sending. */
 /* eslint-disable vue/one-component-per-file -- probe component of the injection test */
 import { createApp, defineComponent, h, nextTick, reactive } from "vue";
 import type { App, Component, InjectionKey } from "vue";
@@ -9,13 +9,11 @@ import ChatWelcome from "../../../src/components/chat/page/ChatWelcome.vue";
 import SendButtons from "../../../src/components/chat/page/SendButtons.vue";
 import SlashMenu from "../../../src/components/chat/page/SlashMenu.vue";
 import MessageSearch from "../../../src/components/chat/page/MessageSearch.vue";
-import { DOMAIN_KEYS } from "../../../src/features/chat/page/keys";
 import {
   COMPOSER_DOMAIN_KEY,
   CHAT_DOMAIN_KEY,
   HEADER_DOMAIN_KEY,
   PAGE_DOMAIN_KEY,
-  missingKeys,
   useDomain,
 } from "../../../src/features/chat/page/domains";
 
@@ -61,7 +59,7 @@ function mount(
 }
 
 describe("injected domains", () => {
-  it("fails the mount when a domain is not provided, and lists the keys missing from the root", () => {
+  it("fails the mount when a domain is not provided", () => {
     const Probe = defineComponent({
       setup() {
         useDomain(HEADER_DOMAIN_KEY);
@@ -76,14 +74,7 @@ describe("injected domains", () => {
     };
     a.mount(document.createElement("div"));
     a.unmount();
-    expect(error).toContain("chat domain not provided");
-    const root = Object.fromEntries(Object.keys(DOMAIN_KEYS.header ?? {}).map((k) => [k, 1]));
-    delete root.openHelp;
-    const missing = missingKeys(root);
-    expect(missing.header).toEqual(["openHelp"]);
-    expect(Object.keys(DOMAIN_KEYS.list ?? {})).toEqual(
-      expect.arrayContaining(["visibleMessages", "settings"]),
-    );
+    expect(error).toContain("domain not provided: elpis:chat:entete");
   });
 });
 

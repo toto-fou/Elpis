@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/modals/modals.test.ts — fenêtres du chat en SFC : clés attendues de la racine (chat, console), détails d'exécution. */
+/** apps/frontend/test/chat/modals/modals.test.ts — chat dialogs in SFC: run details. */
 import { createApp, h, nextTick, reactive } from "vue";
 import type { App, Component, InjectionKey } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
@@ -16,7 +16,7 @@ import {
   runOutput,
   runTokensTitle,
 } from "../../../src/features/chat/details-run";
-import { MODALS_DOMAIN_KEY, missingModalKeys } from "../../../src/features/chat/modals/domain";
+import { MODALS_DOMAIN_KEY } from "../../../src/features/chat/modals/domain";
 
 let app: App | null = null;
 const appels: unknown[][] = [];
@@ -54,19 +54,6 @@ function monter(composant: Component, cle: InjectionKey<object>, domaine: object
   app.mount(hote);
   return hote;
 }
-
-describe("domaine des fenêtres", () => {
-  it("la console n'attend que les fenêtres communes ; le chat attend aussi les siennes", () => {
-    const communes = Object.fromEntries(missingModalKeys({}, true).map((k) => [k, 1]));
-    expect(Object.keys(communes)).toEqual(expect.arrayContaining(["runDetails", "exportRun"]));
-    expect(missingModalKeys(communes, true)).toEqual([]);
-    const chat = missingModalKeys(communes, false);
-    expect(chat).toEqual(
-      expect.arrayContaining(["templateFill", "imageViewer", "showAxModal", "taskModalRun"]),
-    );
-    expect(chat).not.toContain("runDetails");
-  });
-});
 
 describe("détails d'exécution", () => {
   const FORMATS = {

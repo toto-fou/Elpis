@@ -326,18 +326,7 @@ export class MarkdownStore {
       if (entrees instanceof StoreReadError) return this.lectureEchouee("add", entrees);
       if (entrees.includes(c))
         return this.resultat(true, "add", entrees, null, { before: entrees, unchanged: true });
-      const candidat = [...entrees, c];
-      const taille = serialize(candidat).length;
-      if (taille > this.charLimit)
-        return this.resultat(
-          false,
-          "add",
-          entrees,
-          `exceeds the limit (${taille}/${this.charLimit} chars); consolidate or remove an entry first`,
-          { error_code: "over_limit" },
-        );
-      await this.ecrireEntrees(candidat);
-      return this.resultat(true, "add", candidat, null, { before: entrees });
+      return this.writeWithinLimit("add", entrees, [...entrees, c], "; consolidate or remove an entry first");
     });
   }
 
@@ -356,21 +345,7 @@ export class MarkdownStore {
       if (entrees instanceof StoreReadError) return this.lectureEchouee("replace", entrees);
       const res = resolveTarget(entrees, target);
       if (res.index === null) return this.cibleIntrouvable("replace", entrees, res);
-      const candidat = [...entrees];
-      candidat[res.index] = c;
-      const taille = serialize(candidat).length;
-      if (taille > this.charLimit)
-        return this.resultat(
-          false,
-          "replace",
-          entrees,
-          `exceeds the limit (${taille}/${this.charLimit} chars)`,
-          {
-            error_code: "over_limit",
-          },
-        );
-      await this.ecrireEntrees(candidat);
-      return this.resultat(true, "replace", candidat, null, { before: entrees });
+      return this.writeWithinLimit("replace", entrees, entrees.with(res.index, c));
     });
   }
 
@@ -408,17 +383,7 @@ export class MarkdownStore {
           "empty content: rewrite replaces the WHOLE store and requires at least one entry (separate them with a --- line)",
           { error_code: "empty_content" },
         );
-      const taille = serialize(parts).length;
-      if (taille > this.charLimit)
-        return this.resultat(
-          false,
-          "rewrite",
-          courant,
-          `exceeds the limit (${taille}/${this.charLimit} chars); rewrite shorter`,
-          { error_code: "over_limit" },
-        );
-      await this.ecrireEntrees(parts);
-      return this.resultat(true, "rewrite", parts, null, { before: courant });
+      return this.writeWithinLimit("rewrite", courant, parts, "; rewrite shorter");
     });
   }
 
@@ -445,19 +410,7 @@ export class MarkdownStore {
             error_code: "changed",
           },
         );
-      const taille = serialize(parts).length;
-      if (taille > this.charLimit)
-        return this.resultat(
-          false,
-          "restore",
-          courant,
-          `exceeds the limit (${taille}/${this.charLimit} chars)`,
-          {
-            error_code: "over_limit",
-          },
-        );
-      await this.ecrireEntrees(parts);
-      return this.resultat(true, "restore", parts, null, { before: courant });
+      return this.writeWithinLimit("restore", courant, parts);
     });
   }
 
@@ -528,6 +481,26 @@ export class MarkdownStore {
         closest_index: res.closest_index,
       },
     );
+  }
+
+  /** Last step of a write: `next` takes the place of `before`, unless it is over the character limit. */
+  private async writeWithinLimit(
+    action: string,
+    before: readonly string[],
+    next: readonly string[],
+    advice = "",
+  ): Promise<StoreOpResult> {
+    const size = serialize(next).length;
+    if (size > this.charLimit)
+      return this.resultat(
+        false,
+        action,
+        before,
+        `exceeds the limit (${size}/${this.charLimit} chars)${advice}`,
+        { error_code: "over_limit" },
+      );
+    await this.ecrireEntrees(next);
+    return this.resultat(true, action, next, null, { before });
   }
 
   private async ecrireEntrees(entrees: readonly string[]): Promise<void> {

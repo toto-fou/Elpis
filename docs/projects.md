@@ -50,7 +50,7 @@ stored in English, shown in the language of the page. Only the user creates othe
 them. A note it files elsewhere is kept without folder, and it is given the list.
 
 **Room and recall.** A project keeps up to 60,000 characters of notes. The model sees the important ones, then the latest,
-whole and the others by title, grouped by folder, within a budget (`memory/fournisseur.ts`); `rewrite` is refused. At each question, the system
+whole and the others by title, grouped by folder, within a budget (`memory/turn-memory.ts`); `rewrite` is refused. At each question, the system
 looks for the notes and passages of the project's other chats that cover enough of its words, and joins them as
 `<memory_recall>` (`memory/recall.ts`), or nothing. No model is called: BM25 over French and English stems
 (`memory/ranking.ts`), so a question that shares no word with a note does not find it. A write also returns the

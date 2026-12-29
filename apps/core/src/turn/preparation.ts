@@ -35,10 +35,9 @@ import type { LlmTarget } from "../llm/cible";
 import { resolveOpenTarget } from "../llm/open-target";
 import { continueFinalSupport } from "../llm/parametres";
 import { diffusion, ErreurPortAbsent } from "../llm/ports";
-import { buildDefaultManager } from "../memory/gestionnaire";
 import { projectScope } from "../memory/portee";
 import { recallFor } from "../memory/recall";
-import type { MemoryManager } from "../memory/gestionnaire";
+import { indexTurn, turnMemoryBlock } from "../memory/turn-memory";
 import { hasActiveAgents } from "../tools/builtin/task/roster";
 import { VIEW_IMAGE } from "../tools/builtin/view-image";
 import { assembleSystemMessages } from "../prompts/system";
@@ -136,7 +135,8 @@ export interface TurnPlan {
 /** Chat writer and memory (closed by the worker). */
 export interface TurnResources {
   readonly persistChat: Persister;
-  readonly memManager: MemoryManager | null;
+  /** Puts the messages of the finished turn in the index of the sessions; absent without memory. */
+  readonly indexTurn?: (user: string, assistant: string) => Promise<void>;
 }
 
 /** Base de l'enregistrement optimiste et état de compression précédent ; recalée après une passation et par le tour. */
@@ -488,27 +488,12 @@ export async function prepareTurn(
   const epingles = data.pinned_skills.filter((s): s is string => typeof s === "string" && s !== "");
 
   const project = existingChat?.project_id ? await getProject(base, uid, existingChat.project_id) : null;
-  let memoireLue: string | null = null;
-  let memoireIllisible = false;
-  let memManager: MemoryManager | null = null;
-  try {
-    // Chat unread: its project is unknown, so is the memory it may show.
-    if (memoryOn && !chatReadFailed) {
-      memManager = buildDefaultManager(username, project ? projectScope(project.key) : "user", {
-        app: "chat",
-        sessionId: chatId,
-      });
-      await memManager.initialize(chatId);
-      memoireLue = await memManager.systemPromptBlock();
-    }
-  } catch (e) {
-    log.warn(`[chat.memory] memory unavailable (${String(e)})`);
-    memManager = null;
-    memoireIllisible = true;
-  }
+  // Chat unread: its project is unknown, so is the memory it may show.
+  const memoryScope = !memoryOn || chatReadFailed ? null : project ? projectScope(project.key) : "user";
+  let memoireLue = memoryScope === null ? null : await turnMemoryBlock(username, memoryScope);
   if (project) {
     const missing = project.folder !== "" && (await folderMissing(uid, username, project.folder));
-    memoireLue = [projectBlock(project, memManager !== null, missing), memoireLue]
+    memoireLue = [projectBlock(project, memoryScope !== null, missing), memoireLue]
       .filter(Boolean)
       .join("\n\n");
   }
@@ -523,15 +508,13 @@ export async function prepareTurn(
   }
   const figee = existingChat?.memory_snapshot ?? null;
   const manche = comprPrevState?.["round"];
-  const memoire = memoireIllisible
-    ? { bloc: figee?.text ?? memoireLue ?? "", annonce: null }
-    : memoireDuTour(memoireLue, figee, {
-        round: typeof manche === "number" ? manche : 0,
-        garder: !chatReadFailed,
-        annoncer: !isContinue && reveil === null,
-        rank: messages.filter((m) => m["role"] === "user").length - 1,
-        project: project?.key,
-      });
+  const memoire = memoireDuTour(memoireLue, figee, {
+    round: typeof manche === "number" ? manche : 0,
+    garder: !chatReadFailed,
+    annoncer: !isContinue && reveil === null,
+    rank: messages.filter((m) => m["role"] === "user").length - 1,
+    project: project?.key,
+  });
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
   const headDate = existingChat?.head_date ?? today;
@@ -582,7 +565,7 @@ export async function prepareTurn(
 
   // After the compaction: a note is recalled again once the model no longer reads it.
   const recalled =
-    project && memManager && !isContinue && reveil === null
+    project && memoryScope !== null && !isContinue && reveil === null
       ? await bestEffort("[chat.memory] recall", () =>
           recallFor(base, {
             uid,
@@ -727,7 +710,12 @@ export async function prepareTurn(
   const ex = existingChat;
   return [
     plan,
-    { persistChat, memManager },
+    {
+      persistChat,
+      ...(memoryScope === null
+        ? {}
+        : { indexTurn: (user, assistant) => indexTurn(username, memoryScope, chatId, user, assistant) }),
+    },
     {
       updatedAt: ex ? ex.updated_at : null,
       messages: ex ? ex.messages : null,

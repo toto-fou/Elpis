@@ -7,8 +7,8 @@ import { trimKeyText } from "@elpis/common";
 
 import { exigerUtf8, MarkdownStore } from "./magasin";
 
-export const DEFAULT_MEMORY_LIMIT = 2200;
-export const DEFAULT_USER_LIMIT = 1375;
+const DEFAULT_MEMORY_LIMIT = 2200;
+const DEFAULT_USER_LIMIT = 1375;
 /** Sous-dossier du magasin sous `{sandbox}/{compte}/`, créé par l'hôte (l'ancien `.memory` appartenait au conteneur). */
 export const MEMORY_SUBDIR = "memory";
 export const LEGACY_MEMORY_SUBDIR = ".memory";
@@ -52,7 +52,7 @@ export interface Limites {
   userLimit?: number;
 }
 
-/** Room of a project's notes: only a budget of them is shown at once (`fournisseur.ts`), nothing has to be shortened. */
+/** Room of a project's notes: only a budget of them is shown at once (`turn-memory.ts`), nothing has to be shortened. */
 const PROJECT_MEMORY_LIMIT = 60_000;
 
 /** The memory folder is that of a project, not of the account. */
